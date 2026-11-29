@@ -1,4 +1,4 @@
-# The vendored TypeScript sources olai consumes — ELEVEN SEED NAMES, and kolu
+# The vendored TypeScript sources olai consumes — TWELVE SEED NAMES, and kolu
 # computes the rest.
 #
 # This file used to carry the whole closure: a hand-written 32-entry `members`
@@ -144,7 +144,7 @@ let
     # are not seeds: they arrive through `@kolu/solid-dockrow`, whose closure is
     # 41 of the 48. That naming is load-bearing and was wrong here for a round —
     # it credited `@kolu/detect`, whose closure is ONE member, itself. Nothing
-    # was missing, because the eleven-seed union is the same 48 either way; but an
+    # was missing, because the twelve-seed union is the same 48 either way; but an
     # edit that believed it and dropped the dock row would hydrate a tree with no
     # `@kolu/padi-client` in it while `olai-plugin-kolu/appliance` still imports it, and
     # the sibling walk that used to catch exactly that is gone by design.

@@ -57,6 +57,7 @@
         "@olai/web": "workspace:*",
         "effect": "4.1.5",
         "olai-plugin-alerts": "workspace:*",
+        "olai-plugin-antigravity": "workspace:*",
         "olai-plugin-browsing": "workspace:*",
         "olai-plugin-capture": "workspace:*",
         "olai-plugin-chat": "workspace:*",
@@ -257,6 +258,21 @@
         "solid-js": "^1.9.0",
       },
       "devDependencies": {
+        "@olai/tests": "workspace:*",
+      },
+    },
+    "packages/plugins/antigravity": {
+      "name": "olai-plugin-antigravity",
+      "version": "0.1.0",
+      "dependencies": {
+        "@olai/plugin-api": "workspace:*",
+        "@olai/ui-primitives": "workspace:*",
+        "effect": "4.1.5",
+        "olai-plugin-chat": "workspace:*",
+        "solid-js": "^1.9.0",
+      },
+      "devDependencies": {
+        "@agentclientprotocol/sdk": "1.9.0",
         "@olai/tests": "workspace:*",
       },
     },
@@ -2143,6 +2159,8 @@
     "object-inspect": ["object-inspect@1.13.4", "", {}, "sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew=="],
 
     "olai-plugin-alerts": ["olai-plugin-alerts@workspace:packages/plugins/alerts"],
+
+    "olai-plugin-antigravity": ["olai-plugin-antigravity@workspace:packages/plugins/antigravity"],
 
     "olai-plugin-browsing": ["olai-plugin-browsing@workspace:packages/plugins/browsing"],
 

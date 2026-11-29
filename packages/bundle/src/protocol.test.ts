@@ -107,6 +107,7 @@ describe("the protocol enters this tree where the table says", () => {
   test("every package, and which half of @kolu/acp it names", () => {
     expect(reach.halves).toEqual({
       "plugin-api": ["@kolu/acp/engine"],
+      "plugins/antigravity": ["@kolu/acp/engine"],
       "plugins/chat": ["@kolu/acp/engine", "@kolu/acp/wire"],
       "plugins/claude": ["@kolu/acp/engine"],
       "plugins/codex": ["@kolu/acp/engine"],

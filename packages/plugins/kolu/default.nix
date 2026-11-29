@@ -24,10 +24,12 @@ let
 in
 {
   # THE TENANT SEEDS — `terminal-themes` the chat UI's color select reads,
-  # the Dock row and detector the plugin's own `appliance` door answers.
-  # `@kolu/surface*` stays the framework's (nix/kolu.nix); this list is what
-  # the root folds in with `extraSeeds`.
-  koluSeeds = [ "@kolu/detect" "@kolu/solid-dockrow" "terminal-themes" ];
+  # the Dock row and detector the plugin's own `appliance` door answers, and
+  # `kolu-antigravity`, whose mark the terminal-door scenarios import to say
+  # which glyph a row running `agy` draws. `@kolu/surface*` stays the
+  # framework's (nix/kolu.nix); this list is what the root folds in with
+  # `extraSeeds`.
+  koluSeeds = [ "@kolu/detect" "@kolu/solid-dockrow" "terminal-themes" "kolu-antigravity" ];
 
   # The osfacts graft, named the way the fold hands it to kolu's
   # `consumer.nix`: `src` is the npins osfacts tree's `client-ts` brother,
