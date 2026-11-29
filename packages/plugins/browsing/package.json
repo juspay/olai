@@ -23,7 +23,7 @@
     "@olai/plugin-kit": "workspace:*",
     "@olai/ui-primitives": "workspace:*",
     "@olai/web": "workspace:*",
-    "effect": "4.1.4",
+    "effect": "4.1.5",
     "olai-plugin-layout": "workspace:*",
     "olai-plugin-navigation": "workspace:*",
     "solid-js": "^1.9.0"

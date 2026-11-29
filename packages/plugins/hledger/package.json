@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@olai/plugin-api": "workspace:*",
-    "effect": "4.1.4",
+    "effect": "4.1.5",
     "@olai/web": "workspace:*",
     "@olai/ui-primitives": "workspace:*",
     "@olai/markdown-ui": "workspace:*",

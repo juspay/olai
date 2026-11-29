@@ -33,16 +33,16 @@ const measure = { lived: 1900, inFrames: 4, inBytes: 400, outFrames: 9, outBytes
 
 const table: ReadonlyArray<readonly [string, SurfaceAppEvent<string> | LinkFact, string, string, Record<string, unknown>]> = [
   ["a connection", { _tag: "Connected", connection }, "Debug", "tab connected", { conn: 7, tab: TAB, dial: 3, peer: "127.0.0.1" }],
-  ["an ordinary close", { _tag: "Disconnected", connection, code: 1000, reason: "" }, "Debug", "tab disconnected", { conn: 7, code: 1000, means: "normal" }],
-  ["a tab going away", { _tag: "LinkEnded", ended: { _tag: "Disconnected", connection, code: 1001, reason: "" }, measure }, "Debug", "tab disconnected", { code: 1001, means: "going away", lived: "1.9s" }],
+  ["an ordinary close", { _tag: "Disconnected", connection, code: 1000, reason: "", reaped: false }, "Debug", "tab disconnected", { conn: 7, code: 1000, means: "normal" }],
+  ["a tab going away", { _tag: "LinkEnded", ended: { _tag: "Disconnected", connection, code: 1001, reason: "", reaped: false }, measure }, "Debug", "tab disconnected", { code: 1001, means: "going away", lived: "1.9s" }],
   [
     "an abnormal close, with what it carried",
-    { _tag: "LinkEnded", ended: { _tag: "Disconnected", connection, code: 1006, reason: "" }, measure },
+    { _tag: "LinkEnded", ended: { _tag: "Disconnected", connection, code: 1006, reason: "", reaped: false }, measure },
     "Warn",
     "tab disconnected",
     { conn: 7, tab: TAB, dial: 3, code: 1006, means: "abnormal", lived: "1.9s", inFrames: 4, inBytes: 400, outFrames: 9, outBytes: 9000, largestOut: 4000, sincePong: "300ms", sinceInbound: "20ms" },
   ],
-  ["a frame too big", { _tag: "Disconnected", connection, code: 1009, reason: "MaxBufferSizeExceeded" }, "Warn", "tab disconnected", { code: 1009, means: "too big", reason: "MaxBufferSizeExceeded" }],
+  ["a frame too big", { _tag: "Disconnected", connection, code: 1009, reason: "MaxBufferSizeExceeded", reaped: false }, "Warn", "tab disconnected", { code: 1009, means: "too big", reason: "MaxBufferSizeExceeded" }],
   [
     "a frame over the cap",
     { _tag: "FrameOverCap", connection, bytes: 16_777_217, cap: 16_777_216, kind: "Chunk", request: "41" },
@@ -108,7 +108,7 @@ class TabSocket extends EventTarget {
   close(): void {
     if (this.readyState === 3) return
     this.readyState = 3
-    this.dispatchEvent(Object.assign(new Event("close"), { code: 1000, reason: "" }))
+    this.dispatchEvent(Object.assign(new Event("close"), { code: 1000, reason: "", reaped: false }))
   }
   frame(data: unknown): void { this.dispatchEvent(Object.assign(new Event("message"), { data: `${JSON.stringify(data)}\n` })) }
 }
