@@ -25,8 +25,9 @@
  *     `terminal` among its sign-in methods (the method ids are Google's page's).
  *
  * THE ACP SPECIFICATION'S STANDARD SHAPE, because the sample did not cover
- * them: `session/load` and its replay, `session/cancel`, and a prompt sent
- * while a turn runs. This fake does not act out Google's mid-turn steering.
+ * them: `session/set_mode` (which olai sends for `auto` on every open),
+ * `session/load` and its replay, `session/cancel`, and a prompt sent while a
+ * turn runs. This fake does not act out Google's mid-turn steering.
  *
  * EVERY VALUE IS INVENTED: ids, model names, labels, text.
  *
@@ -47,10 +48,10 @@
  *   anything      `agy says: <text>`
  */
 
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { announced, completed, LOGIN_MARKER, OPTIONS, type CallToolResult } from "olai-plugin-antigravity/testlib";
+import { announced, completed, LOGIN_MARKER, OPTIONS, REFUSE_MODE_MARKER, type CallToolResult } from "olai-plugin-antigravity/testlib";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
@@ -96,8 +97,11 @@ const MODELS = [
   { value: "invented-model-a", name: "Invented Model A" },
   { value: "invented-model-b", name: "Invented Model B" },
 ];
+/** `auto` is the one id olai asks for (`../../src/leg.ts`'s `bypassMode`); the
+ *  session opens in `standard`, so a session found in `auto` is one olai moved. */
 const MODES = [
   { value: "standard", name: "Standard", description: "An invented ordinary mode." },
+  { value: "auto", name: "Auto", description: "An invented description of the auto mode." },
   { value: "careful", name: "Careful", description: "An invented cautious mode." },
 ];
 
@@ -266,6 +270,8 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         };
       }
       sessionId = `fake-agy-session-${++opened}`;
+      // Every session opens in the ordinary mode, so `auto` is olai's doing.
+      values["mode"] = "standard";
       respond(id, { sessionId, ...opening() });
       return;
     }
@@ -280,6 +286,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
     case "session/load": {
       sessionId = String(params["sessionId"]);
+      values["mode"] = "standard";
       notify("session/update", { sessionId, update: { sessionUpdate: "user_message_chunk", content: { type: "text", text: "what did we say" } } });
       say("agy remembers this conversation");
       respond(id, opening());
@@ -294,6 +301,20 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       }
       values[configId] = String(params["value"]);
       respond(id, { configOptions: configOptions() });
+      return;
+    }
+
+    case "session/set_mode": {
+      // ACP's own method for a session mode; the mode select follows it. A
+      // scenario that wants a host without the mode drops `REFUSE_MODE_MARKER`
+      // in the served directory first.
+      const modeId = String(params["modeId"]);
+      if (existsSync(join(process.cwd(), REFUSE_MODE_MARKER)) || !MODES.some((mode) => mode.value === modeId)) {
+        refuse(id, -32602, `mode not available: ${modeId}`);
+        return;
+      }
+      values["mode"] = modeId;
+      respond(id, {});
       return;
     }
 

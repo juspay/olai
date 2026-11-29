@@ -82,6 +82,29 @@ Feature: Antigravity CLI as a chat agent
     And I ask the agent "settings"
     Then the agent's answer mentions "model=invented-model-b, thought_level=deep, mode=careful"
 
+  @antigravity @scratch:chat
+  Scenario: A new conversation opens in agy's auto mode
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # The stand-in opens a session in its ordinary mode; `auto` is there only
+    # because olai asked for it with `session/set_mode` as the session opened.
+    When I open the session settings
+    Then session setting "Mode" is "auto"
+
+  @antigravity @scratch:chat
+  Scenario: Without an auto mode, the conversation says so and runs on agy's own default
+    Given this machine's agy offers no auto mode
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # Optional, not required: a refused mode is said in the conversation, and
+    # agy's default mode, which asks about more, stands.
+    Then the chat eventually shows "was not selected"
+    When I open the session settings
+    Then session setting "Mode" is "standard"
+    When I open the session settings
+    And I ask the agent "hello"
+    Then the chat eventually shows "agy says: hello"
+
   @antigravity @agent-stored @scratch:chat
   Scenario: A node tied to a stored conversation reopens it
     Given node "kitchen" in "house.olai" is tied to the stored "antigravity" conversation "an Antigravity conversation"
@@ -89,6 +112,10 @@ Feature: Antigravity CLI as a chat agent
     And the node agent's fold is ready
     Then the header names the agent "antigravity"
     And the chat eventually shows "agy remembers this conversation"
+    # A reopened conversation is asked for the mode again: the stand-in's
+    # stored session comes back in its ordinary mode.
+    When I open the session settings
+    Then session setting "Mode" is "auto"
 
   @opencode @scratch:chat
   Scenario: Without agy on the agent path, it is not offered and the plugins panel says how to get it

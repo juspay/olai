@@ -8,15 +8,15 @@
  * a package this one already depends on.
  */
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
+import { existsSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { Then } from "@olai/tests/harness/runner.ts"
+import { Given, Then } from "@olai/tests/harness/runner.ts"
 import { HYDRATION_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/ui-primitives/testids.ts"
 import { TESTID } from "olai-plugin-chat/testids"
 import { INSTALL, NAME } from "../../src/install.ts"
 import { name } from "../../src/index.ts"
-import { LOGIN_MARKER } from "../../src/testlib.ts"
+import { LOGIN_MARKER, REFUSE_MODE_MARKER } from "../../src/testlib.ts"
 
 /** The absence line on the plugins panel's row for an engine. */
 const missing = selector(TESTID.engineMissing)
@@ -36,4 +36,11 @@ Then("the Antigravity CLI inspector row explains its absence under Needs attenti
 Then("no Antigravity CLI sign-in was started", function(this: OlaiWorld) {
   const ran = join(this.scratch(), LOGIN_MARKER)
   assert.ok(!existsSync(ran), `a sign-in process ran: ${ran} exists`)
+})
+
+/** A HOST WHOSE `agy` HAS NO `auto` MODE: the stand-in refuses `session/set_mode`
+ *  while this file sits in the served directory. A property of the machine, so
+ *  it is written before the conversation opens. */
+Given("this machine's agy offers no auto mode", function(this: OlaiWorld) {
+  writeFileSync(join(this.scratch(), REFUSE_MODE_MARKER), "")
 })

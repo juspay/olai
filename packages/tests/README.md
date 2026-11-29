@@ -57,7 +57,7 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 316 features and 2509 Gherkin `Scenario`/`Scenario Outline` entries, which cucumber runs as about 2677 scenarios: 64 of the entries are outlines, and their examples expand to 232. It is 143 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 298 of the 316 and 132 of the 143, with 18 features and 11 step files left here as the app's own:
+This suite is 316 features and 2511 Gherkin `Scenario`/`Scenario Outline` entries, which cucumber runs as about 2679 scenarios: 64 of the entries are outlines, and their examples expand to 232. It is 143 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 298 of the 316 and 132 of the 143, with 18 features and 11 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
@@ -74,14 +74,14 @@ This suite is 316 features and 2509 Gherkin `Scenario`/`Scenario Outline` entrie
 | `pins` | 8 | 50 | | `capture` | 3 | 11 |
 | `git` | 9 | 41 | | `odu` | 1 | 11 |
 | `preferences` | 5 | 41 | | `sidebar` | 2 | 10 |
-| `mail` | 3 | 40 | | `identity` | 2 | 9 |
-| `hledger` | 7 | 38 | | `antigravity` | 1 | 8 |
+| `mail` | 3 | 40 | | `antigravity` | 1 | 10 |
+| `hledger` | 7 | 38 | | `identity` | 2 | 9 |
 | `search` | 8 | 36 | | `omp` | 1 | 3 |
 | `link-preview` | 2 | 35 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 
-1386 of the 1697 entries run under a scratch copy. 37 features carry `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
+1388 of the 1699 entries run under a scratch copy. 37 features carry `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
 
 A 2026-08-19 audit cut ~160 that did not earn the browser; the grammar, the destination refusals, the trash wording, the install fetch and the rest of that list live in the unit suites now. Four browser-only claims the first cut left unpinned (anchor jump, sidebar inner scroll, same-page never-inside-itself, a preview's height after a late picture) are back. The second doorbell (2026-08-31) is the latest movement in both directions, and it moved a whole FILE as well as its scenarios. `the_feed_shows_its_mutes.feature` is `the_feed_opens_its_config.feature` now and lost half of itself: four of its eight scenarios went with the mute list the drawer's foot used to name, and a fifth — the one pinning what a config that muted nobody said — is a knobs scenario under a new title, since the `kolu` node in `_olai/Settings.olai` keeps the watch knobs and a conversation's wake FILTER FILE is the silence control. What the renamed file still holds is the WRENCH and its four states, which is the whole of what the foot is about once the mutes line is gone. Coming the other way, `the_doorbell_rings.feature` arrived carrying ONE scenario, which is all the doorbell earns here: what a filter file claims, what a wake MEANS and what the sentence says are pure functions over a parsed vault (`olai-plugin-kolu`'s `doorbell.test.ts`) and the three delivery arms run through a real chat against a real subprocess agent (`olai-plugin-chat`'s `deliveries.test.ts`), so what is left for a browser is the mechanics alone — a sentence nobody typed landing in the transcript, wearing a face that is not the person's, without the composer they were half way through typing in moving under them. Net: one feature more than before, and the census above counts both.
 
@@ -905,11 +905,14 @@ every MCP call with an allow option first and nothing naming the server apart
 from the tool (so olai answers none of them, and a scenario presses the
 card), the completion carries the tool's
 text rather than its structured answer, and the model is a `configOptions`
-select of category `model`. Every value in it is invented. `session/load`,
-`session/cancel` and a mid-turn prompt are the ACP specification's plain
-shape, because the sample did not cover them. Behaviour is keyed on the prompt
-text: `hello`, `done <node>` (asks, then marks the node once allowed),
-`foreign` (a tool of a server olai did not hand) and `settings`.
+select of category `model`. Every value in it is invented. `session/set_mode`,
+`session/load`, `session/cancel` and a mid-turn prompt are the ACP
+specification's plain shape, because the sample did not cover them. Every
+session opens in an ordinary mode, so a session found in `auto` is one olai
+moved; with `REFUSE_MODE_MARKER` (`testlib`) in its directory it refuses
+`session/set_mode`, which is a host without that mode. Behaviour is keyed on
+the prompt text: `hello`, `done <node>` (asks, then marks the node once
+allowed), `foreign` (a tool of a server olai did not hand) and `settings`.
 
 ## The fake kolu
 

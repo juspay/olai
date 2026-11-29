@@ -61,3 +61,8 @@ export const OPTIONS: ReadonlyArray<PermissionOption> = [
  *  here, for the stand-in and the step that reads it: a typo on either side
  *  would make that scenario pass for the wrong reason. */
 export const LOGIN_MARKER = ".agy-login-ran"
+
+/** The file that makes the stand-in refuse `session/set_mode`, standing in for a
+ *  host whose `agy` has no `auto` mode. Spelled once, for the stand-in that reads
+ *  it and the step that writes it. */
+export const REFUSE_MODE_MARKER = ".agy-refuse-mode"
