@@ -5495,8 +5495,8 @@ const planEditDocument = (
   if (first === -1) {
     return refuse(
       `\`old\` is not in \`${request.file}\` as given, so nothing was written. It must ` +
-        `match exactly, whitespace and line breaks included: read the document with ` +
-        `\`markdown_read\` and copy the passage from what it says now.`,
+        `match exactly, whitespace and line breaks included: read the document again ` +
+        `and copy the passage from what it says now.`,
     )
   }
   if (request.all === true) {

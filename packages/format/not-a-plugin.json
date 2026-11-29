@@ -60,7 +60,7 @@
     "src/searching.ts": 1,
     "src/set.ts": 6,
     "src/validate.ts": 2,
-    "src/writing.ts": 4
+    "src/writing.ts": 3
   },
   "mcp": {
     "src/committing.ts": 1
