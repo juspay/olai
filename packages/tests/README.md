@@ -57,7 +57,7 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 315 features and 2500 Gherkin `Scenario`/`Scenario Outline` entries, which cucumber runs as about 2668 scenarios: 64 of the entries are outlines, and their examples expand to 232. It is 142 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 297 of the 315 and 131 of the 142, with 18 features and 11 step files left here as the app's own:
+This suite is 316 features and 2509 Gherkin `Scenario`/`Scenario Outline` entries, which cucumber runs as about 2677 scenarios: 64 of the entries are outlines, and their examples expand to 232. It is 143 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 298 of the 316 and 132 of the 143, with 18 features and 11 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
@@ -65,7 +65,7 @@ This suite is 315 features and 2500 Gherkin `Scenario`/`Scenario Outline` entrie
 | `outlines` | 65 | 578 | | `vault` | 5 | 31 |
 | `navigation` | 15 | 145 | | `codex` | 4 | 26 |
 | `markdown` | 13 | 130 | | `layout` | 6 | 24 |
-| `journal` | 9 | 94 | | `kolu` | 3 | 23 |
+| `journal` | 9 | 94 | | `kolu` | 3 | 24 |
 | `vault-plugins` | 11 | 79 | | `theme` | 4 | 23 |
 | *the app itself* | 18 | 77 | | `trash` | 3 | 21 |
 | `tabs` | 13 | 76 | | `claude` | 3 | 19 |
@@ -75,13 +75,13 @@ This suite is 315 features and 2500 Gherkin `Scenario`/`Scenario Outline` entrie
 | `git` | 9 | 41 | | `odu` | 1 | 11 |
 | `preferences` | 5 | 41 | | `sidebar` | 2 | 10 |
 | `mail` | 3 | 40 | | `identity` | 2 | 9 |
-| `hledger` | 7 | 38 | | `omp` | 1 | 3 |
-| `search` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
-| `link-preview` | 2 | 35 | | | | |
+| `hledger` | 7 | 38 | | `antigravity` | 1 | 8 |
+| `search` | 8 | 36 | | `omp` | 1 | 3 |
+| `link-preview` | 2 | 35 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 
-1377 of the 1688 entries run under a scratch copy. 37 features carry `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
+1386 of the 1697 entries run under a scratch copy. 37 features carry `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
 
 A 2026-08-19 audit cut ~160 that did not earn the browser; the grammar, the destination refusals, the trash wording, the install fetch and the rest of that list live in the unit suites now. Four browser-only claims the first cut left unpinned (anchor jump, sidebar inner scroll, same-page never-inside-itself, a preview's height after a late picture) are back. The second doorbell (2026-08-31) is the latest movement in both directions, and it moved a whole FILE as well as its scenarios. `the_feed_shows_its_mutes.feature` is `the_feed_opens_its_config.feature` now and lost half of itself: four of its eight scenarios went with the mute list the drawer's foot used to name, and a fifth — the one pinning what a config that muted nobody said — is a knobs scenario under a new title, since the `kolu` node in `_olai/Settings.olai` keeps the watch knobs and a conversation's wake FILTER FILE is the silence control. What the renamed file still holds is the WRENCH and its four states, which is the whole of what the foot is about once the mutes line is gone. Coming the other way, `the_doorbell_rings.feature` arrived carrying ONE scenario, which is all the doorbell earns here: what a filter file claims, what a wake MEANS and what the sentence says are pure functions over a parsed vault (`olai-plugin-kolu`'s `doorbell.test.ts`) and the three delivery arms run through a real chat against a real subprocess agent (`olai-plugin-chat`'s `deliveries.test.ts`), so what is left for a browser is the mechanics alone — a sentence nobody typed landing in the transcript, wearing a face that is not the person's, without the composer they were half way through typing in moving under them. Net: one feature more than before, and the census above counts both.
 
@@ -697,7 +697,7 @@ A later Darwin-only miss of the same scenario (221px asked, 77px held, retry gre
 
 There are several — one per engine that has a fake — and that is the point
 rather than an accident of history: each is shaped like its own adapter (the
-Claude Code one, opencode, Oh My Pi, codex, omp), and what they share is the
+Claude Code one, opencode, Oh My Pi, codex, omp, Antigravity CLI's `agy`), and what they share is the
 transport (`support/scripted.ts`, `support/ndjson.ts`) and the generic core
 `agent/scripted-acp.ts`, which takes an engine's tool vocabulary and flavour
 (`scripted({ tool, flavour })`) and nothing else. Every frame shape each fake
@@ -890,6 +890,24 @@ Behaviour is keyed on the prompt text (`hello`, `bash`, `context <id>`,
 conversation` — whose `session/list` entry carries a real `{ messageCount: 21,
 size: 8192 }` and whose `session/load` replay says `omp remembers this
 conversation`.
+
+### The Antigravity-shaped one
+
+`packages/plugins/antigravity/e2e/fake/agy` goes on `OLAI_AGENT_PATH` for a
+scenario tagged `@antigravity`. It refuses to start under any command line but
+`acp --process-per-session`, so every turn it answers is also the proof that
+olai started it that way, and started as `acp --login` it writes
+`.agy-login-ran` in its directory, which is how a sign-in scenario says
+nothing was started. The shapes it is faithful to were read against `agy`
+1.5.19 in one sampled turn: a tool's name is a `name` field spelled
+`mcp_<server>_<tool>` beside a display `title`, a permission is asked before
+every MCP call with an allow option first, the completion carries the tool's
+text rather than its structured answer, and the model is a `configOptions`
+select of category `model`. Every value in it is invented. `session/load`,
+`session/cancel` and a mid-turn prompt are the ACP specification's plain
+shape, because the sample did not cover them. Behaviour is keyed on the prompt
+text: `hello`, `done <node>`, `foreign` (a tool of a server olai did not hand)
+and `settings`.
 
 ## The fake kolu
 

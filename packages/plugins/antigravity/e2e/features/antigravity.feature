@@ -1,0 +1,99 @@
+Feature: Antigravity CLI as a chat agent
+  olai finds `agy` on its agent search path and starts it as
+  `agy acp --process-per-session`. The stand-in on the path here
+  (`e2e/fake/agy.ts`) speaks the frame shapes read against `agy` 1.5.19 with
+  invented values, and refuses to start under any other command line, so every
+  scenario that reaches a turn is also the proof that both arguments arrive.
+
+  Background:
+    Given I open the outline "house.olai"
+    And I show the done nodes
+    And I mark the page
+
+  @antigravity @scratch:chat
+  Scenario: The node menu offers Antigravity CLI by its own name
+    When I open the node menu of "kitchen"
+    Then chat's "Start an agent" in the node menu opens a submenu
+    When I open the node menu's "Start an agent" agents
+    # The name is kolu's (`antigravityVocab.displayName`), the one a kolu
+    # terminal row running `agy` is labelled with too.
+    Then the node menu's "Start an agent" offers the agents "Claude Code|Antigravity CLI"
+
+  @antigravity @scratch:chat
+  Scenario: A turn with Antigravity CLI, from the box to the answer
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    Then the header names the agent "antigravity"
+    And the header draws that agent's own mark
+    When I ask the agent "hello"
+    Then the chat eventually shows "agy says: hello"
+    And the page has not reloaded
+    And there should be no page errors
+
+  @antigravity @scratch:chat
+  Scenario: One of olai's own tools is answered without anybody being asked
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # `agy` asks before an MCP tool. The request names the tool in its `name`
+    # field as `mcp_<server>_<tool>`, the server is the one olai handed, and an
+    # allow option is offered, so olai answers it by that option's kind.
+    And I ask the agent "done order"
+    Then the chat eventually shows "marked order done"
+    And node "order" is done
+    And the chat shows no question
+    And the page has not reloaded
+
+  @antigravity @scratch:chat
+  Scenario: A tool of a server olai did not hand is put to the person
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # The same spelling for a server that is not olai's: nothing recognises
+    # it, so a person is asked.
+    And I ask the agent "foreign"
+    Then the chat shows a question
+
+  @antigravity @scratch:chat @signin
+  Scenario: Signing in is a command to run by hand, and nothing is started
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I type "/login" into the chat
+    And I send the chat message
+    Then the panel offers a sign-in
+    # Google documents `agy acp --login` for signing in from a terminal; whether
+    # it reads a pasted code from a pipe is not tried, so the card shows the
+    # command with the file the probe found in front of it, and has no button.
+    And the sign-in shows "terminal-login" as a command to run by hand
+    And the command to run by hand includes "e2e/fake/agy acp --login"
+    And no Antigravity CLI sign-in was started
+
+  @antigravity @scratch:chat
+  Scenario: The agent's options are drawn as settings, and the header names the model
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    Then the panel header names the model "Invented Model A"
+    When I choose the chat model "Invented Model B"
+    Then the panel header names the model "Invented Model B"
+    When I open the session settings
+    And I set session setting "Thinking" to "deep"
+    And I set session setting "Mode" to "careful"
+    And I open the session settings
+    And I ask the agent "settings"
+    Then the agent's answer mentions "model=invented-model-b, thought_level=deep, mode=careful"
+
+  @antigravity @agent-stored @scratch:chat
+  Scenario: A node tied to a stored conversation reopens it
+    Given node "kitchen" in "house.olai" is tied to the stored "antigravity" conversation "an Antigravity conversation"
+    When I press the agent "kitchen"
+    And the node agent's fold is ready
+    Then the header names the agent "antigravity"
+    And the chat eventually shows "agy remembers this conversation"
+
+  @opencode @scratch:chat
+  Scenario: Without agy on the agent path, it is not offered and the plugins panel says how to get it
+    When I open the node menu of "kitchen"
+    Then chat's "Start an agent" in the node menu opens a submenu
+    When I open the node menu's "Start an agent" agents
+    Then the node menu's "Start an agent" offers the agents "Claude Code|OpenCode"
+    When I press "Escape"
+    And I open the plugins panel
+    Then the Antigravity CLI inspector row explains its absence under Needs attention
