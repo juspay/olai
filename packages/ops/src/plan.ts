@@ -5437,16 +5437,14 @@ const planUnmirror = (
  *
  *   - a path the set does not hold, with the closest one that exists — the
  *     `write`/`create` split, so a typo cannot mint a file;
- *   - a `was` or a `version` the file no longer answers ({@link moved}).
+ *   - a `was` or a `version` the file no longer answers ({@link heldDocument}).
  */
 const planWriteDocument = (
   scope: Scope,
   request: Extract<Request, { op: "doc" }>,
 ): Planned => {
-  const held = heldDocument(scope, request.file)
+  const held = heldDocument(scope, request)
   if (Result.isFailure(held)) return Result.fail(held.failure)
-  const conflict = moved(request.file, held.success, request)
-  if (conflict !== null) return Result.fail(conflict)
   return Result.succeed(documentPlan(request.file, request.text, `doc: ${request.file}`))
 }
 
@@ -5479,20 +5477,16 @@ const planEditDocument = (
   scope: Scope,
   request: Extract<Request, { op: "edit-doc" }>,
 ): Planned => {
-  const held = heldDocument(scope, request.file)
+  const held = heldDocument(scope, request)
   if (Result.isFailure(held)) return Result.fail(held.failure)
   const body = held.success
-  // BEFORE the search, so a document that moved is told it moved rather than
-  // that its passage is missing — the condition is the truer answer.
-  const conflict = moved(request.file, body, request)
-  if (conflict !== null) return Result.fail(conflict)
   const refuse = (reason: string): Planned => Result.fail(new UsageFailure({ reason }))
   if (request.old === "") return refuse("`old` is empty — name the exact text to replace")
   if (request.old === request.new) {
     return refuse("`old` and `new` are the same text — nothing would change")
   }
-  const first = body.indexOf(request.old)
-  if (first === -1) {
+  const count = overlapping(body, request.old)
+  if (count === 0) {
     return refuse(
       `\`old\` is not in \`${request.file}\` as given, so nothing was written. It must ` +
         `match exactly, whitespace and line breaks included: read the document again ` +
@@ -5504,20 +5498,20 @@ const planEditDocument = (
       documentPlan(request.file, body.split(request.old).join(request.new), `edit: ${request.file}`),
     )
   }
-  if (body.indexOf(request.old, first + 1) !== -1) {
+  if (count > 1) {
     return refuse(
-      `\`old\` is in \`${request.file}\` ${overlapping(body, request.old)} times, so which ` +
+      `\`old\` is in \`${request.file}\` ${count} times, so which ` +
         `one to replace is not decided and nothing was written. Give more of the ` +
         `surrounding text until it is there once, or pass \`all: true\` to replace every one.`,
     )
   }
+  const first = body.indexOf(request.old)
   const text = body.slice(0, first) + request.new + body.slice(first + request.old.length)
   return Result.succeed(documentPlan(request.file, text, `edit: ${request.file}`))
 }
 
-/** How many places `needle` starts in `haystack`, overlaps counted — the same
- *  count the uniqueness rule above makes, said as the number a refusal
- *  quotes. */
+/** How many places `needle` starts in `haystack`, OVERLAPS COUNTED — the
+ *  uniqueness rule above, and the number its refusal quotes. */
 const overlapping = (haystack: string, needle: string): number => {
   let count = 0
   for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) count++
@@ -5525,13 +5519,28 @@ const overlapping = (haystack: string, needle: string): number => {
 }
 
 /**
- * The document an existing-document write is about, as the text it holds —
- * or the refusal that says why there is none to write. Both halves are the
- * FLOOR's: which of the set's bodied files are documents, and what a path
- * that is not one is told. `markdown_read` refuses the same miss, and the only
- * thing the two say differently is where to go instead.
+ * The document an existing-document write is about, as the text it holds
+ * NOW — or the refusal that says why that is not the text to write over.
+ *
+ * Which of the set's bodied files are documents, and what a path that is not
+ * one is told, are both the FLOOR's: `markdown_read` refuses the same miss,
+ * and the only thing the two say differently is where to go instead.
+ *
+ * THE CONFLICT STORY rides here too, said once for both verbs that replace a
+ * document, and checked BEFORE an edit searches for its passage, so a document
+ * that moved is told it moved rather than that its words are missing. The same
+ * file can be edited in vim while a browser holds it open, so a caller says
+ * what it read — the whole text as `was`, or its `version` — and is refused,
+ * on every retry the write gate makes, when the disk has moved since
+ * ({@link TitleRequest}'s `was`, at file size). Given both, both must hold.
+ * The refusal quotes neither text nor the version the file has now: a caller
+ * handed the new version could retry without reading what changed.
  */
-const heldDocument = (scope: Scope, file: string): Result.Result<string, OpFailure> => {
+const heldDocument = (
+  scope: Scope,
+  request: { readonly file: string; readonly was?: string; readonly version?: string },
+): Result.Result<string, OpFailure> => {
+  const { file } = request
   const document = scope.asked.markdown(file)
   if (document === undefined) {
     return Result.fail(
@@ -5551,32 +5560,14 @@ const heldDocument = (scope: Scope, file: string): Result.Result<string, OpFailu
   // `writable`'s own rule, read of the other kind of file.
   const may = writable(scope, file)
   if (Result.isFailure(may)) return Result.fail(may.failure)
-  return Result.succeed(document.body)
-}
-
-/**
- * THE CONFLICT STORY for a document, said once for both verbs that replace
- * one. The same file can be edited in vim while a browser holds it open, so a
- * caller says what it read — the whole text as `was`, or its `version` — and
- * is refused, on every retry the write gate makes, when the disk has moved
- * since ({@link TitleRequest}'s `was`, at file size). Given both, both must
- * hold.
- *
- * The refusal deliberately quotes neither text nor the version the file has
- * now: a document is not a title, and a caller handed the new version could
- * retry without reading what changed. It re-reads the file instead.
- */
-const moved = (
-  file: string,
-  body: string,
-  request: { readonly was?: string; readonly version?: string },
-): OpFailure | null => {
+  const body = document.body
   const reason =
     `\`${file}\` has changed since it was read — the text on disk is ` +
     `not what this write expected to replace, so nothing was written. Read the ` +
     `document again and re-derive your edit from what it says now.`
-  return stale(request.was, body, reason) ??
+  const conflict = stale(request.was, body, reason) ??
     stale(request.version, request.version === undefined ? null : documentVersion(body), reason)
+  return conflict === null ? Result.succeed(body) : Result.fail(conflict)
 }
 
 /** The plan both existing-document verbs make: one document, whole. */
