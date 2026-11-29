@@ -118,13 +118,20 @@ const PLAN = {
   beside: false,
 }
 
-test("a note's agent is told whose note it is, that it IS the memory, and to read it", () => {
+test("a note's agent is told whose note it is, that it IS the memory, and how to hold it current", () => {
   const lines = teachingFor(PLAN)
   expect(lines).toHaveLength(4)
   expect(lines[0]).toContain("notes/plan.md")
   expect(lines[0]).toContain("plan")
-  expect(lines[1]).toContain("markdown_read")
-  expect(lines[1]).toContain("notes/plan.md")
+  const memory = lines[1] ?? ""
+  expect(memory).toContain("markdown_read")
+  expect(memory).toContain("notes/plan.md")
+  // Read before answering FROM it or changing it — not before every answer —
+  // and the cheap check that says whether a held copy still stands.
+  expect(memory).toContain("Before you answer from `notes/plan.md` or change it")
+  expect(memory).toContain("`version`")
+  expect(memory).toContain("`fields: []`")
+  expect(memory).not.toContain("before every answer")
 })
 
 test("...and that it is the person's file: changed only when asked, front matter untouched", () => {
@@ -143,5 +150,11 @@ test("a note is told nothing about a subtree, a write trigger or a shape", () =>
 test("the reminder a chat gets is the one its own contract is about", () => {
   expect(remindingFor(SPACES)).toEqual(REMINDING)
   expect(remindingFor(PLAN)).toEqual([`[olai] ${NOTE_REMINDER}`])
-  expect(remindingFor(PLAN)[0]).toContain("read the note again")
+  // ONE sentence, naming the check and the reason to read again after a
+  // compaction took the text away.
+  expect(NOTE_REMINDER.split(/[.!?](\s|$)/).filter((part) => part.trim() !== "")).toHaveLength(1)
+  expect(NOTE_REMINDER).toContain("`version`")
+  expect(NOTE_REMINDER).toContain("`fields: []`")
+  expect(NOTE_REMINDER).toContain("no longer hold its text")
+  expect(NOTE_REMINDER).toContain("only when the person asks")
 })

@@ -57,10 +57,13 @@
  * ## What it says, and what it deliberately does not
  *
  * The node this conversation belongs to, that the node's own note is its
- * charter, WHEN to write to the subtree and in what shape. No tool names —
- * which verbs are reachable is a property of the servers that conversation was
- * handed (`@kolu/acp-client`'s `servers.ts`), and an instruction naming a call the session
- * does not have would be teaching a contract it cannot keep. The charter is
+ * charter, WHEN to write to the subtree and in what shape. No tool names for a
+ * node agent — which verbs are reachable is a property of the servers that
+ * conversation was handed (`@kolu/acp-client`'s `servers.ts`), and an
+ * instruction naming a call the session does not have would be teaching a
+ * contract it cannot keep. A NOTE's contract is the one exception, and names
+ * `markdown_read` and its `version`, because what it teaches — how to tell
+ * the note has not changed — is a property of that one read. The charter is
  * POINTED AT, never quoted: the node's `desc` IS the charter and the agent can
  * read it, so quoting it here would be the second copy this whole design
  * exists to avoid — but an agent never told that the note is its charter reads
@@ -116,18 +119,26 @@ export const lines = (sentences: ReadonlyArray<string>): ReadonlyArray<string> =
  * The law above is about a SUBTREE — when to write to it, in what shape — and
  * a note has none: the file itself is the memory. So a note's agent is told
  * four things and not five, and the two that differ are the two that matter:
- * READ the note before every answer, because it is what the conversation
- * knows; and change it only when the person asks, because it is their file and
- * not a place to take notes in. The front-matter block is named as off limits
- * for the same reason the write fence refuses it — the keys at the top are
- * what seat the chat, and an agent rewriting them would be seating itself.
+ * answer from the note only as it stands NOW, because it is what the
+ * conversation knows; and change it only when the person asks, because it is
+ * their file and not a place to take notes in. The front-matter block is named
+ * as off limits for the same reason the write fence refuses it — the keys at
+ * the top are what seat the chat, and an agent rewriting them would be seating
+ * itself.
+ *
+ * "As it stands now" is a `version` check, not a read before every answer. A
+ * turn that does not use the note costs no call; a turn that does costs one
+ * small one (`fields: []`); the whole text crosses the wire again only when the
+ * version moved or the agent no longer holds it. The cost of that, named: no
+ * line here can force the check, so an agent that skips it answers from a
+ * stale copy. Being told how cheap the check is, is what this buys instead.
  */
 export const teachingFor = (agent: NodeAgent): ReadonlyArray<string> => {
   // A NOTE'S CONTRACT IS ITS OWN, and shorter by three lines: there is no
   // subtree to write into, so none of the law about WHEN to write and in what
   // SHAPE applies. What is left is the whole of the arrangement — which note
-  // this is, that it is the memory, that it is read before every answer, and
-  // that it changes only when the person asks.
+  // this is, that it is the memory, how to know what it says now, and that it
+  // changes only when the person asks.
   if (agent.kind === "note") {
     return lines([
       NOTE_WHO(agent),
@@ -148,12 +159,13 @@ export const teachingFor = (agent: NodeAgent): ReadonlyArray<string> => {
 const NOTE_WHO = (agent: NodeAgent): string =>
   `This conversation belongs to the note \`${agent.file}\` — “${agent.title}”.`
 
-/** ...AND WHAT THE NOTE IS: the memory, read every time rather than
- *  remembered. The path rides the sentence because the tool call needs it and
+/** ...AND WHAT THE NOTE IS: the memory, held as it stands now rather than
+ *  remembered — read once, then checked by its `version`, and read again when
+ *  that moved. The path rides the sentence because the tool call needs it and
  *  an agent that had to derive it from the line above would derive it once and
  *  then trust its own copy. */
 const NOTE_IS_MEMORY = (agent: NodeAgent): string =>
-  `That note IS your memory: read \`${agent.file}\` with markdown_read before every answer, so what you say is what it says now.`
+  `That note IS your memory. Before you answer from \`${agent.file}\` or change it, hold what it says now: read it with markdown_read and keep the \`version\` that answers. After that, markdown_read with \`fields: []\` answers the \`version\` alone — the same one means the note has not changed and what you read stands; any other means read it again.`
 
 /** ...AND WHOSE IT IS, which is the clause that keeps a note a person's own
  *  file. The front-matter block is olai's bookkeeping — the tie and the switch
@@ -186,17 +198,20 @@ export const REMINDER =
 export const REMINDING: ReadonlyArray<string> = lines([REMINDER])
 
 /**
- * ...AND A NOTE'S REMINDER, which is the other law in one sentence: the note
- * is read again before this answer, and it changes only when asked.
+ * ...AND A NOTE'S REMINDER, which is the other law in one sentence: answer
+ * from the note only as it stands now, and change it only when asked.
  *
  * A SEPARATE SENTENCE rather than a paraphrase of the one above, for the
  * reason the two contracts are separate: there is no subtree here, so a
  * reminder about writing to one is a reminder about something the agent
- * cannot do, and the thing it CAN forget — that the note has moved since it
- * last read it — would go unsaid.
+ * cannot do, and the thing it CAN forget — that the note may have moved since
+ * it last read it, and how cheaply it can ask — would go unsaid. Its last
+ * clause before the write rule is for compaction: an agent whose copy of the
+ * text was compacted away holds a `version` that still matches and nothing to
+ * answer from, so "no longer hold its text" is a reason to read on its own.
  */
 export const NOTE_REMINDER =
-  "Reminder: read the note again before you answer, and change it only when the person asks."
+  "Reminder: answer from the note only as it stands now — check its `version` with markdown_read (`fields: []`), and read it again if that changed or you no longer hold its text — and change it only when the person asks."
 
 const NOTE_REMINDING: ReadonlyArray<string> = lines([NOTE_REMINDER])
 
