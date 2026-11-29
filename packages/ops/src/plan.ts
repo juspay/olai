@@ -113,6 +113,7 @@ import { Result } from "effect"
 
 import { type Asked, askedOf } from "./asked.ts"
 import { folding } from "./following.ts"
+import { documentVersion } from "./version.ts"
 import {
   missingId,
   notANode,
@@ -141,7 +142,7 @@ export interface DocumentPlan {
 export interface Plan {
   readonly files: ReadonlyArray<FilePlan>
   /** The documents this write replaces or creates, whole. Absent for every op
-   *  about nodes, which is all of them but two. */
+   *  about nodes, which is all of them but three. */
   readonly documents?: ReadonlyArray<DocumentPlan>
   /** The files this write REMOVES, whole. Absent for every op but one —
    *  `delete`, whose whole plan is "this path goes": the gate unlinks what it
@@ -5436,22 +5437,111 @@ const planUnmirror = (
  *
  *   - a path the set does not hold, with the closest one that exists — the
  *     `write`/`create` split, so a typo cannot mint a file;
- *   - a `was` the file no longer says. THE CONFLICT STORY: the same file can be
- *     edited in vim while a browser holds it open, and a caller that says what
- *     it read is refused, on every retry the write gate makes, when the disk
- *     has moved since ({@link TitleRequest}'s `was`, at file size). The refusal
- *     deliberately does not quote either text — a document is not a title, and
- *     the caller re-reads the file rather than a sentence.
+ *   - a `was` or a `version` the file no longer answers ({@link heldDocument}).
  */
 const planWriteDocument = (
   scope: Scope,
   request: Extract<Request, { op: "doc" }>,
 ): Planned => {
-  // Both halves are the FLOOR's — which of the set's bodied files are
-  // documents, and what a path that is not one is told. This verb and
-  // `markdown_read` refuse the same miss, and the only thing they say
-  // differently is where to go instead.
-  const document = scope.asked.markdown(request.file)
+  const held = heldDocument(scope, request)
+  if (Result.isFailure(held)) return Result.fail(held.failure)
+  return Result.succeed(documentPlan(request.file, request.text, `doc: ${request.file}`))
+}
+
+/**
+ * ONE EXACT PASSAGE OF A DOCUMENT, replaced — `doc` without the caller sending
+ * the document back.
+ *
+ * The splice happens HERE, against the text this round's snapshot holds, and
+ * what it makes is {@link planWriteDocument}'s plan to the byte: one document,
+ * whole. So every guarantee the gate gives a document write is this verb's by
+ * construction — nothing downstream knows an edit from a write, and nothing
+ * downstream should. Because the gate re-plans every round, `old` is searched
+ * in the text actually being replaced: a passage that moved, vanished or
+ * doubled since the caller read is refused on the round that sees it.
+ *
+ * THREE RULES about the splice, each of which a plausible implementation gets
+ * wrong:
+ *
+ *   - uniqueness counts OVERLAPPING positions — `aa` is in `aaa` twice, so
+ *     which one is meant is not decided;
+ *   - `all` replaces non-overlapping occurrences left to right, which is
+ *     what `split`/`join` does;
+ *   - never `String.prototype.replace` with a string: it reads `$&`, `$1` and
+ *     `$$` in the replacement, and a document may well say `$1`.
+ *
+ * No normalisation of any kind — not trimming, not line endings: the text is
+ * stored exactly as given, so it is matched exactly as held.
+ */
+const planEditDocument = (
+  scope: Scope,
+  request: Extract<Request, { op: "edit-doc" }>,
+): Planned => {
+  const held = heldDocument(scope, request)
+  if (Result.isFailure(held)) return Result.fail(held.failure)
+  const body = held.success
+  const refuse = (reason: string): Planned => Result.fail(new UsageFailure({ reason }))
+  if (request.old === "") return refuse("`old` is empty — name the exact text to replace")
+  if (request.old === request.new) {
+    return refuse("`old` and `new` are the same text — nothing would change")
+  }
+  const count = overlapping(body, request.old)
+  if (count === 0) {
+    return refuse(
+      `\`old\` is not in \`${request.file}\` as given, so nothing was written. It must ` +
+        `match exactly, whitespace and line breaks included: read the document again ` +
+        `and copy the passage from what it says now.`,
+    )
+  }
+  if (request.all === true) {
+    return Result.succeed(
+      documentPlan(request.file, body.split(request.old).join(request.new), `edit: ${request.file}`),
+    )
+  }
+  if (count > 1) {
+    return refuse(
+      `\`old\` is in \`${request.file}\` ${count} times, so which ` +
+        `one to replace is not decided and nothing was written. Give more of the ` +
+        `surrounding text until it is there once, or pass \`all: true\` to replace every one.`,
+    )
+  }
+  const first = body.indexOf(request.old)
+  const text = body.slice(0, first) + request.new + body.slice(first + request.old.length)
+  return Result.succeed(documentPlan(request.file, text, `edit: ${request.file}`))
+}
+
+/** How many places `needle` starts in `haystack`, OVERLAPS COUNTED — the
+ *  uniqueness rule above, and the number its refusal quotes. */
+const overlapping = (haystack: string, needle: string): number => {
+  let count = 0
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) count++
+  return count
+}
+
+/**
+ * The document an existing-document write is about, as the text it holds
+ * NOW — or the refusal that says why that is not the text to write over.
+ *
+ * Which of the set's bodied files are documents, and what a path that is not
+ * one is told, are both the FLOOR's: `markdown_read` refuses the same miss,
+ * and the only thing the two say differently is where to go instead.
+ *
+ * THE CONFLICT STORY rides here too, said once for both verbs that replace a
+ * document, and checked BEFORE an edit searches for its passage, so a document
+ * that moved is told it moved rather than that its words are missing. The same
+ * file can be edited in vim while a browser holds it open, so a caller says
+ * what it read — the whole text as `was`, or its `version` — and is refused,
+ * on every retry the write gate makes, when the disk has moved since
+ * ({@link TitleRequest}'s `was`, at file size). Given both, both must hold.
+ * The refusal quotes neither text nor the version the file has now: a caller
+ * handed the new version could retry without reading what changed.
+ */
+const heldDocument = (
+  scope: Scope,
+  request: { readonly file: string; readonly was?: string; readonly version?: string },
+): Result.Result<string, OpFailure> => {
+  const { file } = request
+  const document = scope.asked.markdown(file)
   if (document === undefined) {
     return Result.fail(
       noSuchDocument(
@@ -5460,39 +5550,35 @@ const planWriteDocument = (
         // near-miss list is a reading of the whole directory, so it goes through
         // the one thing here that answers about the directory ({@link ./asked.ts}).
         scope.asked.set,
-        request.file,
+        file,
         "`markdown_create` is what starts one",
       ),
     )
   }
-
   // A document the directory holds but could not READ decodes to nothing, and
   // overwriting nothing would drop whatever the file really says — which is
   // `writable`'s own rule, read of the other kind of file.
-  const may = writable(scope, request.file)
+  const may = writable(scope, file)
   if (Result.isFailure(may)) return Result.fail(may.failure)
-
-  // The same conditional-write check the two text fields make, over a whole
-  // file: one function decides "did this still say what the caller thought",
-  // and the callers differ only in the sentence a reader gets.
-  const conflict = stale(
-    request.was,
-    document.body,
-    `\`${request.file}\` has changed since it was read — the text on disk is ` +
-      `not what this write expected to replace, so nothing was written. Read the ` +
-      `document again and re-derive your edit from what it says now.`,
-  )
-  if (conflict !== null) return Result.fail(conflict)
-
-  return Result.succeed({
-    files: [],
-    documents: [{ file: request.file, text: request.text }],
-    id: request.file,
-    title: request.file,
-    file: request.file,
-    summary: `doc: ${request.file}`,
-  })
+  const body = document.body
+  const reason =
+    `\`${file}\` has changed since it was read — the text on disk is ` +
+    `not what this write expected to replace, so nothing was written. Read the ` +
+    `document again and re-derive your edit from what it says now.`
+  const conflict = stale(request.was, body, reason) ??
+    stale(request.version, request.version === undefined ? null : documentVersion(body), reason)
+  return conflict === null ? Result.succeed(body) : Result.fail(conflict)
 }
+
+/** The plan both existing-document verbs make: one document, whole. */
+const documentPlan = (file: string, text: string, summary: string): Plan => ({
+  files: [],
+  documents: [{ file, text }],
+  id: file,
+  title: file,
+  file,
+  summary,
+})
 
 /**
  * A brand-new document under the served directory.
@@ -5849,6 +5935,7 @@ const PLANNERS: {
   unmirror: planUnmirror,
   after: planAfter,
   doc: planWriteDocument,
+  "edit-doc": planEditDocument,
   "create-doc": planCreateDocument,
   delete: planDelete,
   // The two that plan no outline of their own: both fold this same table over a
@@ -5888,7 +5975,7 @@ export const plan = (scope: Scope, request: Request): Planned => {
   if (request.op !== "create" && request.op !== "create-doc" && "file" in request && typeof request.file === "string"
     && claimedOf(scope.claims, request.file) === null) return Result.fail(unclaimedPath(request.file, [...scope.asked.serves]))
   const planned = (PLANNERS[request.op] as (scope: Scope, request: Request) => Planned)(scope, request)
-  if (Result.isFailure(planned) || !["title", "desc", "add", "create", "doc", "create-doc"].includes(request.op)) return planned
+  if (Result.isFailure(planned) || !["title", "desc", "add", "create", "doc", "edit-doc", "create-doc"].includes(request.op)) return planned
   const next = planned.success
   const served = new Set([...scope.set.documents.map(one => one.path), ...next.files.map(one => one.file), ...(next.documents ?? []).map(one => one.file)])
   // The reading's own name index unless this write adds a file, which a

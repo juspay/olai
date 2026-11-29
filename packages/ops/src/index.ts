@@ -92,5 +92,9 @@ export {
 } from "./tools.ts"
 
 export * as Query from "./query.ts"
+/** A document's `version` — what `markdown_read` answers and a document write
+ *  takes as its condition. Exported so a test or a caller above this layer
+ *  names a version the way the read does. */
+export { documentVersion } from "./version.ts"
 
 export { liveOps } from "./live.ts"

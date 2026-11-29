@@ -1,5 +1,5 @@
 /**
- * THE DOCUMENT ROW'S AGENT VERBS — the four tools that name a whole `.md`.
+ * THE DOCUMENT ROW'S AGENT VERBS — the five tools that name a `.md`.
  *
  * They were entries in `@olai/ops`' one closed `TOOLS` table, which meant a
  * general package spelled this row's vocabulary and a serve without this row
@@ -7,20 +7,29 @@
  * leaves with the row that owns it now (juspay/olai#546).
  *
  * THE UNIT IS A WHOLE DOCUMENT, and it is the closest this surface comes to
- * file access while deliberately not being it: these four name a `.md` the SET
- * serves and carry its text ENTIRELY — `markdown_write` through the same plan →
- * validate → stage → rename → commit gate every other write goes through,
- * `markdown_read` out of the same snapshot every other read answers from — so
- * there is no offset, no range and nothing for a caller to splice at either
- * end. `markdown_index` is that closure said out loud: what an agent may read
- * is what the served set holds, so the listing IS the namespace and there is no
- * directory walk under it.
+ * file access while deliberately not being it: these five name a `.md` the SET
+ * serves, and every write hands the gate its text ENTIRELY — `markdown_write`
+ * as the caller sent it, `markdown_edit` as the planner spliced it from one
+ * quoted passage — through the same plan → validate → stage → rename → commit
+ * gate every other write goes through, while `markdown_read` answers out of the
+ * same snapshot every other read answers from. So there is no offset, no range
+ * and nothing for a caller to splice at either end: an edit QUOTES the words it
+ * replaces, and is refused unless they are there exactly once. `markdown_index`
+ * is that closure said out loud: what an agent may read is what the served set
+ * holds, so the listing IS the namespace and there is no directory walk under
+ * it.
  *
  * THE READS CAME LATE (`md-second-class`) and their absence was not a policy:
  * an agent could `markdown_create` a file it could never read back, and
  * `markdown_write`'s `was` — the conditional write that refuses to land on
  * words nobody saw — asked callers for text no tool of theirs could fetch. A
  * surface with a write and no read is not a narrow surface, it is a broken one.
+ *
+ * THE PASSAGE AND THE VERSION CAME TOGETHER (juspay/olai#744), for one cost: a
+ * one-line change to a long note used to be the note three times over — read
+ * whole, written whole, and its old text again as `was`. `markdown_edit` sends
+ * the passage, `version` stands in for the old text, and `fields: []` asks
+ * whether a held copy is still current for the price of a stamp.
  */
 
 import {
@@ -28,6 +37,7 @@ import {
   DocumentAnswer,
   DocumentBody,
   DocumentRequest,
+  EditDocumentRequest,
   WriteDocumentRequest,
 } from "@olai/format"
 import { NoArgs, read, type Tool, write } from "@olai/ops"
@@ -44,7 +54,7 @@ export const tools: ReadonlyArray<Tool> = [
   read(
     "read",
     "Read a document",
-    "One document, whole and verbatim: the text `markdown_write` would replace, out of the same snapshot every other read here answers from. `file` is a `.md` path exactly as `markdown_index` lists it.\n\nREAD BEFORE YOU WRITE, and pass back what you read as `markdown_write`'s `was`. That makes the write CONDITIONAL: if the document changed since — another editor, a `git pull` — the write is refused instead of landing on top of words you have not seen. Reading, editing the text you were given and writing it back is the whole loop, and it is the only one there is: there is no offset and no line range at either end, because a document is one text.\n\nREFUSED, NOT ANSWERED EMPTY, when the path is not one. A path the set does not hold comes back with the closest one that does, in the same words `markdown_write` refuses a missing path in — one typo, one answer, whichever verb you typed it at. A `.html` is refused the same way: the set keeps its path and not its body. And a file the directory holds but could NOT read is refused with the validator's own rows, because handing back an empty text for a file that is not empty would be a lie an edit is then written against.\n\nWHAT POINTS AT IT, AND WHAT IT POINTS AT THAT IS NOT THERE: `referencedBy` lists every row and document that refers to this one, as the document's page draws it, and each entry carries the `ways` it refers in. The vocabulary is four — `see`, `mention`, `link`, `property` — and a FILE is reached by two of them: `link`, a standard link or a wikilink, `[[name]]`, in a title, a note or a body; and `property`, a value under a key declared `doc` in `_olai/Properties.olai` that names this file (`see` and `mention` name a row, so they reach one of those instead). One source doing both is ONE entry with its ways merged. `deadLinks` is every link in it that finds nothing served, each with its `kind` — `path` for a standard link whose file is not served (a `?query` is not part of the file), `name` for a wikilink no file is named by — and the nearest names. Each is absent when empty.\n\nMarkdown, stored exactly as on disk and interpreted only at view time. Nothing about it is validated.",
+    "One document, out of the same snapshot every other read here answers from: its text, whole and verbatim, and the `version` of that text. `file` is a `.md` path exactly as `markdown_index` lists it.\n\n`version` IS HOW YOU KNOW IT HAS NOT CHANGED. It is a short stamp of the text: the same text always answers the same one, and any change moves it. Pass it as the `version` of `markdown_edit` or `markdown_write` and that write is CONDITIONAL: if the document changed since — another editor, a `git pull` — it is refused instead of landing on top of words you have not seen. Every document write answers the new `version`, so the next edit needs no read in between.\n\n`fields` NAMES WHAT COMES BACK: `text`, `referencedBy`, or both; `file` and `version` always come, and `deadLinks` comes with `text`. `fields: []` answers the `version` alone — the cheap way to ask whether a document you already hold has changed: the same `version` means what you read stands, any other means read it again. Absent answers everything.\n\nTO CHANGE IT, a small change is `markdown_edit` — quote the passage and say what replaces it — and a large one is `markdown_write` with the whole new text. Neither takes an offset or a line range: a passage is named by its words.\n\nREFUSED, NOT ANSWERED EMPTY, when the path is not one. A path the set does not hold comes back with the closest one that does, in the same words `markdown_write` refuses a missing path in — one typo, one answer, whichever verb you typed it at. A `.html` is refused the same way: the set keeps its path and not its body. And a file the directory holds but could NOT read is refused with the validator's own rows, because handing back an empty text for a file that is not empty would be a lie an edit is then written against.\n\nWHAT POINTS AT IT, AND WHAT IT POINTS AT THAT IS NOT THERE: `referencedBy` lists every row and document that refers to this one, as the document's page draws it, and each entry carries the `ways` it refers in. The vocabulary is four — `see`, `mention`, `link`, `property` — and a FILE is reached by two of them: `link`, a standard link or a wikilink, `[[name]]`, in a title, a note or a body; and `property`, a value under a key declared `doc` in `_olai/Properties.olai` that names this file (`see` and `mention` name a row, so they reach one of those instead). One source doing both is ONE entry with its ways merged. `deadLinks` is every link in it that finds nothing served, each with its `kind` — `path` for a standard link whose file is not served (a `?query` is not part of the file), `name` for a wikilink no file is named by — and the nearest names. Each is absent when empty.\n\nMarkdown, stored exactly as on disk and interpreted only at view time. Nothing about it is validated.",
     DocumentRequest,
     DocumentBody,
     (asking, args) => asking.document(args),
@@ -60,8 +70,15 @@ export const tools: ReadonlyArray<Tool> = [
   write(
     "write",
     "Write a document",
-    "Replace a document's text, whole and verbatim. `file` names a `.md` the set already holds (refused with the closest path otherwise); `text` is the entire new content — markdown, stored exactly as given, interpreted only at view time, never validated. Read the document first (`markdown_read`) and pass what you read back as `was` to make the write CONDITIONAL: if the file has changed since — another editor, a `git pull` — the write is refused instead of landing on top of words you have not seen, and the answer says to read again. Omit `was` only when overwriting whatever is there is what you mean. The write lands on disk, reaches every open page on its own revision, and waits for `git_commit`. And the success is EARNED, not reported: the landed file is read back off the disk first, and one holding anything but `text` is refused — with what it holds, the revision it still published, and this same verb as the way back. A relative link resolves beside this document, not beside the reader; a wikilink, `[[name]]`, finds the file of that name anywhere in the directory. The answer names any link that lands on nothing served, with the nearest names.",
+    "Replace a document's text, whole and verbatim. `file` names a `.md` the set already holds (refused with the closest path otherwise); `text` is the entire new content — markdown, stored exactly as given, interpreted only at view time, never validated. For a small change to a long document, `markdown_edit` sends only the passage instead. Pass the `version` `markdown_read` answered — or `was`, the whole text you read — to make the write CONDITIONAL: if the file has changed since — another editor, a `git pull` — the write is refused instead of landing on top of words you have not seen, and the answer says to read again. Omit both only when overwriting whatever is there is what you mean. The write lands on disk, reaches every open page on its own revision, and waits for `git_commit`. And the success is EARNED, not reported: the landed file is read back off the disk first, and one holding anything but `text` is refused — with what it holds, the revision it still published, and this same verb as the way back. The answer carries the document's new `version`. A relative link resolves beside this document, not beside the reader; a wikilink, `[[name]]`, finds the file of that name anywhere in the directory. The answer names any link that lands on nothing served, with the nearest names.",
     WriteDocumentRequest,
     { op: "doc" },
+  ),
+  write(
+    "edit",
+    "Edit a document",
+    "Replace ONE EXACT PASSAGE of a document and leave every other byte of it alone. `file` names a `.md` the set already holds (refused with the closest path otherwise); `old` is the passage exactly as the document has it now — every space and line break included — and `new` is what goes in its place, verbatim; an empty `new` removes the passage. No offset, no line number, no pattern: the passage is named by its words.\n\n`old` MUST BE THERE EXACTLY ONCE. Not there, and the edit is refused: copy the passage from what `markdown_read` says now. There more than once, and it is refused with the count: give more of the surrounding text until it is there once, or pass `all: true` to replace every one. A refused edit writes nothing.\n\nIT IS THE SAME WRITE `markdown_write` MAKES, without sending the document back: the passage is spliced into the text the server holds, and the whole result lands in one rename, is read back off the disk before the answer goes out, reaches every open page on its own revision, and waits for `git_commit`. A link the edit writes that lands on nothing served is named, with the nearest names. The answer carries the document's new `version`, so the next edit can be conditional without a read.\n\nCONDITIONAL ON THE PASSAGE ALWAYS, AND ON THE WHOLE DOCUMENT WHEN YOU ASK. The passage is searched in the text as it stands when the write lands, so an edit never lands where its words are not — but without a condition it can land in a document that changed elsewhere since you read it. Pass the `version` `markdown_read` or the last write answered, or `was`, the whole text you read, exactly as `markdown_write` takes them: `version` asks the same thing without sending the text back. Any change anywhere in the document then refuses the edit instead.",
+    EditDocumentRequest,
+    { op: "edit-doc" },
   ),
 ]

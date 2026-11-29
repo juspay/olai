@@ -346,6 +346,19 @@ describe("a reserved key in a document's front matter", () => {
     expect(asked({ op: "create-doc", file: "notes/new.md", text: "# New\n" })).toBeNull()
   })
 
+  // THE SAME FENCE THROUGH THE PASSAGE VERB: the door reads the plan's whole
+  // text, so an edit is judged by what the note would say after it, not by
+  // the few words it quoted.
+  test("an edit that moves the binding is refused; one that edits the prose lands", () => {
+    expect(asked({ op: "edit-doc", file: note, old: "claude:a1", new: "grok" }))
+      .toEqual({ why: "document", file: note, key: SEATING, says: SAYS_SEATS })
+    expect(asked({ op: "edit-doc", file: note, old: "chat-agent-session: claude:a1\n", new: "" }))
+      .toEqual({ why: "document", file: note, key: SEATING, says: SAYS_SEATS })
+    expect(asked({ op: "edit-doc", file: "spare.md", old: "a document", new: "---\nchat-agent-session: claude\n---\na document" }))
+      .toEqual({ why: "document", file: "spare.md", key: SEATING, says: SAYS_SEATS })
+    expect(asked({ op: "edit-doc", file: note, old: "# Plan\n", new: "# Plan for the hinges\n" })).toBeNull()
+  })
+
   test("the refusal names the file, and says why in the ticket's words", () => {
     const words = doorRefusal({ why: "document", file: note, key: SEATING, says: SAYS_SEATS })
     expect(words).toContain(note)

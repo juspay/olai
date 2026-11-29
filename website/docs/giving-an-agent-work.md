@@ -26,9 +26,9 @@ Each tool call is one line you can unfold.[^fold] A file the agent rewrote shows
 
 Paste a file into the box, drag one onto the panel, or press **Attach a file**.[^camera][^kinds] While a file goes up the box says **attaching…**.[^progress] The file is stored outside the directory olai serves.[^temp]
 
-[^tools]: The tools an agent is given are a fixed list it cannot add to. The outline tools each name one row, or one row with everything under it. The document tools read or replace one whole `.md` file, and `trash_empty` empties the Trash.
+[^tools]: The tools an agent is given are a fixed list it cannot add to. The outline tools each name one row, or one row with everything under it. The document tools read one `.md` file, replace it whole, or replace one exact passage of it, and `trash_empty` empties the Trash.
 
-    Nothing smaller than a row, a document or the whole Trash can be named, so an agent cannot ask for part of a file through these tools. Every tool is listed in the closed block at the foot of this page.
+    A tool names a row, a document or the whole Trash, never an offset or a range of lines in a file. Every tool is listed in the closed block at the foot of this page.
 
 [^validator]: A write by an agent is checked by the same validator that checks your own edits. A write it refuses comes back as the validator's own messages, each attached to the line it is about. A write that is allowed but worth a second look comes back with advice instead of a refusal.
 
@@ -79,10 +79,10 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 | --- | --- |
 | outlines | search, read a row with everything under it, create an outline, add a row, mark it, retitle it, write its note, schedule it, move it, trash it, mirror it, and set what a row waits on |
 | `outlines_update`, `outlines_apply` | several fields of one row as one write; a list of operations over many rows |
-| documents | `markdown_index` and `markdown_read` find one document and read it whole; `markdown_create` and `markdown_write` make one and replace its text |
+| documents | `markdown_index` and `markdown_read` find one document and read it, whole or just its version; `markdown_create`, `markdown_write` and `markdown_edit` make one, replace its text, or replace one exact passage |
 | the Trash | `trash_empty` empties the whole of `_olai/Trash.olai`, and is refused while a row still in use points into it |
 
-Neither document tool names an offset or a range of lines, because a document is handled as one whole text.
+No document tool names an offset or a range of lines: `markdown_edit` quotes the exact text it replaces.
 
 </details>
 

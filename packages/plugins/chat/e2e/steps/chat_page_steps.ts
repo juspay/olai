@@ -229,6 +229,23 @@ Then("the chat page's first message names the note {string}", async function (th
     `the first message to name the note ${note}`, HYDRATION_TIMEOUT);
 });
 
+/** WHEN THE AGENT IS TOLD TO READ THE NOTE, read where a person reads it: before
+ *  it answers FROM the note or changes it, holding the note's `version` and
+ *  asking for that alone after — and never "before every answer", which is the
+ *  contract this replaced. The sentence is the server's
+ *  (`../../src/teaching.ts`); what this holds is its promise. */
+Then(
+  "the chat page's first message says to check the note {string} before answering from it",
+  async function (this: OlaiWorld, note: string) {
+    await this.waitUntil(async () => (await page(this).innerText()).includes(`Before you answer from \`${note}\` or change it`),
+      `the first message to say when to read ${note}`, HYDRATION_TIMEOUT);
+    const words = await page(this).innerText();
+    assert.ok(words.includes("`version`"), `the first message names no version: ${JSON.stringify(words)}`);
+    assert.ok(words.includes("`fields: []`"), `the first message names no cheap check: ${JSON.stringify(words)}`);
+    assert.ok(!words.includes("before every answer"), `the first message still says "before every answer"`);
+  },
+);
+
 /** NOTHING HAS BEEN ANSWERED in the conversation on this page — the half of
  *  "the words waited" that says they were not sent on somebody's behalf. */
 Then("the agent has said nothing yet", async function (this: OlaiWorld) {

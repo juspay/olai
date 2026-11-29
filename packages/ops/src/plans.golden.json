@@ -330,5 +330,37 @@
   {
     "what": "delete a page of the kinds olai only shows — refused",
     "sha": "59bbb47df2e81688"
+  },
+  {
+    "what": "edit one passage of a document",
+    "sha": "8a85983dffb21ef3"
+  },
+  {
+    "what": "edit at the version the document answers",
+    "sha": "345eac8591f79e77"
+  },
+  {
+    "what": "edit at a version the document has moved past — refused",
+    "sha": "7897666829aff551"
+  },
+  {
+    "what": "edit a passage that is not there — refused",
+    "sha": "fbba383abd2dd9c8"
+  },
+  {
+    "what": "edit a passage that is there twice — refused with the count",
+    "sha": "04dcefe926be0e9b"
+  },
+  {
+    "what": "edit every occurrence with `all`",
+    "sha": "00deed16547679c4"
+  },
+  {
+    "what": "edit with a `was` the document has moved past — refused",
+    "sha": "7897666829aff551"
+  },
+  {
+    "what": "edit with the `was` the document holds",
+    "sha": "db87e67b20ca938f"
   }
 ]

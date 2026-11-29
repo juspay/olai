@@ -616,3 +616,18 @@ Then("the served bytes of {string} are unchanged", function(this: OlaiWorld, fil
   assert.notEqual(bytes, undefined, `no remembered bytes for ${file}`);
   assert.equal(fs.readFileSync(path.join(this.scratch(), file), "utf8"), bytes);
 });
+
+/** The remembered bytes with every `was` replaced by `now`, and nothing else
+ *  moved — what a passage edit is held to. `\n` in the step's words is a
+ *  newline, as in every step that spells file text on one line. */
+Then(
+  "the served bytes of {string} are the remembered ones with {string} replaced by {string}",
+  function(this: OlaiWorld, file: string, was: string, now: string) {
+    const bytes = rememberedFiles.get(this)?.get(file);
+    assert.notEqual(bytes, undefined, `no remembered bytes for ${file}`);
+    const from = was.replace(/\\n/g, "\n");
+    assert.ok(bytes!.includes(from), `the remembered ${file} never said ${JSON.stringify(from)}`);
+    const expected = bytes!.split(from).join(now.replace(/\\n/g, "\n"));
+    assert.equal(fs.readFileSync(path.join(this.scratch(), file), "utf8"), expected);
+  },
+);

@@ -365,6 +365,23 @@ export const DocumentAnswer = Schema.Struct({
 })
 export type DocumentAnswer = typeof DocumentAnswer.Type
 
+/**
+ * WHAT A DOCUMENT READ MAY BE ASKED FOR — the `fields` dial a node read has,
+ * at file size. Two names, and the rest is not a name: `file` and `version`
+ * ride every answer (the way `id` rides every row), and `deadLinks` rides with
+ * `text` because it is a reading of that text — with no text asked there is no
+ * reading to report, exactly as the node reads keep it outside their dial.
+ */
+export const DOCUMENT_FIELDS = ["text", "referencedBy"] as const
+export type DocumentField = (typeof DOCUMENT_FIELDS)[number]
+
+/** The vocabulary as one sentence, read by the parameter's description and by
+ *  the refusal of a name outside it — {@link LEGAL_FIELDS}' arrangement, so
+ *  the two cannot teach different lists. */
+export const LEGAL_DOCUMENT_FIELDS =
+  DOCUMENT_FIELDS.map((name) => `\`${name}\``).join(", ") +
+  "; `file` and `version` ride every answer already"
+
 /** Asking for one document. A node read names an id because a node HAS one; a
  *  document has no identity below the file, so this names the path — the same
  *  spelling the listing answers with and `markdown_write` takes. */
@@ -373,11 +390,22 @@ export const DocumentRequest = Schema.Struct({
     description:
       "Path of a document (`.md`) under the served directory, exactly as `markdown_index` lists it.",
   }),
+  fields: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "Name what the answer carries: " +
+        LEGAL_DOCUMENT_FIELDS +
+        ". `deadLinks` rides with `text`. `[]` answers `file` and `version` alone — " +
+        "the cheap way to ask whether a document changed since you read it. An " +
+        "unknown name is refused with this same list. Absent: everything.",
+    }),
+  ),
 })
 export type DocumentRequest = typeof DocumentRequest.Type
 
 /**
- * One document, whole: the path that was asked for and the text under it.
+ * One document: the path that was asked for, the `version` of the text under
+ * it, and as much of the rest — the text, who refers to it — as `fields` named.
  *
  * NO `{ missing }` ARM, which is where this parts company with
  * {@link NodeAnswer} and {@link SubtreeAnswer}, and the difference is real
@@ -397,13 +425,21 @@ export type DocumentRequest = typeof DocumentRequest.Type
 export const DocumentBody = Schema.Struct({
   deadLinks: Schema.optionalKey(Schema.Array(DeadLink)),
   file: Schema.String,
+  /** Sixteen hex digits of the SHA-256 of the document's text, as UTF-8 — the
+   *  text this read would answer, whether or not `fields` asked for it, the
+   *  same rule `bytes` follows in the listing. The same text answers the same
+   *  version on every server and after every restart; any change to it moves
+   *  the version. What a document write takes as its condition. */
+  version: Schema.String,
   /** Verbatim, exactly as on disk. Markdown, interpreted only at view time —
    *  never `null` here, unlike the set's own `Document`: what the set does not
    *  keep the body of is not a document this read answers (`./references/written.ts`
-   *  holds that split, and the tool refuses the other kinds by name). */
-  text: Schema.String,
+   *  holds that split, and the tool refuses the other kinds by name). Absent
+   *  only when `fields` did not name it. */
+  text: Schema.optionalKey(Schema.String),
   /** Who refers to the document — its page's **Referenced by**, standard links
-   *  and wikilinks alike. Absent when nothing does. */
+   *  and wikilinks alike. Absent when nothing does, or when `fields` did not
+   *  name it. */
   referencedBy: Schema.optionalKey(Schema.Array(Reference)),
 })
 export type DocumentBody = typeof DocumentBody.Type

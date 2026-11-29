@@ -849,44 +849,124 @@ export const CreateRequest = Schema.Struct({
   ),
 })
 
+/** A document's path as both document writes take it — one description, so
+ *  the two verbs cannot drift on what a path is. */
+const DocumentFile = Schema.String.annotate({
+  description:
+    "Path of a document (`.md`) under the served directory, exactly as the set lists it.",
+})
+
+/**
+ * The document-write condition said as a STAMP rather than as the text:
+ * sixteen hex digits of the SHA-256 of the document's text, which
+ * `markdown_read` answers and every document write answers for what it left.
+ * A content hash and not the store's revision, which starts again in every
+ * process and moves on every write anywhere in the directory. Computed in
+ * `@olai/ops` (`version.ts`), because this package runs in a browser too.
+ */
+const DocumentVersion = Schema.optionalKey(
+  Schema.String.annotate({
+    description:
+      "The `version` a read of this document answered, or the one your last write of " +
+      "it answered. Supply it to make the write CONDITIONAL on the whole document: if " +
+      "any byte of it has changed since, the write is refused and nothing is written. " +
+      "Given with `was`, both must hold.",
+  }),
+)
+
+/**
+ * The same condition said as the TEXT — {@link TitleRequest}'s `was` at file
+ * size, and one declaration for both document writes, as {@link
+ * DocumentVersion} is. Both verbs carry it for `UpdateRequest`'s reason: a
+ * guard one sibling has and the other cannot spell is a caller moving between
+ * them with its `was` and being handed the write minus the check, because a
+ * struct drops a key it does not declare.
+ */
+const DocumentWas = Schema.optionalKey(
+  Schema.String.annotate({
+    description:
+      "The whole text this write expects the document to hold right now — what you " +
+      "read before changing it. Supply it to make the write CONDITIONAL: if the file " +
+      "has changed since (another editor, a `git pull`), the write is refused instead " +
+      "of landing on top of words you have not seen. `version` asks the same thing " +
+      "without sending the text back. Absent, the whole document is not checked.",
+  }),
+)
+
 /**
  * Replace a DOCUMENT's text — the one write that is not about a node, because
  * a document has none: a `.md` is content the way a `desc` is, and its unit is
  * the file.
  *
- * WHOLE TEXT, deliberately. A patch language here would be a second way to
- * assemble bytes, and the glued-line bug is what this layer exists to make
- * unrepresentable; a document handed over whole is stored verbatim, and there
- * is nothing between the caller's text and the file for anyone to get wrong.
- * Nothing about the text is validated — markdown is interpreted at view time,
- * and a `.md` cannot make a set invalid (website/docs/format.md's Documents).
+ * WHOLE TEXT is what is STORED, by this verb and by {@link EditDocumentRequest}
+ * alike: the plan either one makes carries the document's whole new text, and
+ * the gate writes, reads back and publishes that, verbatim. What the two differ
+ * in is how a caller SAYS that text — here whole, there as one exact passage
+ * and what replaces it, spliced by the server into the text it holds. No patch
+ * language and no offset: the glued-line bug is what this layer exists to make
+ * unrepresentable, and a passage quoted exactly is refused when it is not
+ * there rather than applied somewhere near it. Nothing about the text is
+ * validated — markdown is interpreted at view time, and a `.md` cannot make a
+ * set invalid (website/docs/format.md's Documents).
  *
- * `was` is the conflict story, and it is {@link TitleRequest}'s `was` at file
- * size: the same file can be edited in vim mid-session, so a caller that read
- * the document and is writing back what it edited says what it read — and the
- * write is refused, on EVERY retry the write gate makes, if the file has moved
- * since. Absent overwrites, which is what "set this document to X" means.
+ * `was` and `version` are the conflict story, and `was` is
+ * {@link TitleRequest}'s at file size: the same file can be edited in vim
+ * mid-session, so a caller that read the document and is writing back what it
+ * edited says what it read — the whole text, or the short `version` the read
+ * answered — and the write is refused, on EVERY retry the write gate makes, if
+ * the file has moved since. Absent overwrites, which is what "set this
+ * document to X" means.
  */
 export const WriteDocumentRequest = Schema.Struct({
   op: Schema.Literal("doc"),
-  file: Schema.String.annotate({
-    description:
-      "Path of a document (`.md`) under the served directory, exactly as the set lists it.",
-  }),
+  file: DocumentFile,
   text: Schema.String.annotate({
     description:
       "The document's new text, whole and verbatim. Markdown, stored exactly as given " +
       "and interpreted only at view time.",
   }),
-  was: Schema.optionalKey(
-    Schema.String.annotate({
+  was: DocumentWas,
+  version: DocumentVersion,
+})
+
+/**
+ * Replace ONE EXACT PASSAGE of a document — {@link WriteDocumentRequest}
+ * said without sending the document back.
+ *
+ * The planner finds `old` in the text the server holds and splices `new` in
+ * its place; the plan it makes is the same whole-text plan `doc` makes, so
+ * every guarantee the gate gives a document write — one rename, the read-back,
+ * the revision every open page follows, the dead-link report, the front-matter
+ * fence — is the same write's. The passage is quoted, never located: no
+ * offset, no line number, no pattern. It must be there exactly once (or `all`
+ * says every occurrence), byte for byte; anything else is refused and nothing
+ * is written.
+ *
+ * Conditional on the passage always, because every gate round searches the
+ * text it is about to replace; conditional on the whole document only with
+ * `version` or `was`, exactly as `doc` is.
+ */
+export const EditDocumentRequest = Schema.Struct({
+  op: Schema.Literal("edit-doc"),
+  file: DocumentFile,
+  old: Schema.String.annotate({
+    description:
+      "The passage to replace, exactly as the document has it now — every space and " +
+      "line break included. Refused if it is not there, or if it is there more than " +
+      "once and `all` is not `true`.",
+  }),
+  new: Schema.String.annotate({
+    description:
+      "What goes in the passage's place, verbatim. Empty removes the passage.",
+  }),
+  all: Schema.optionalKey(
+    Schema.Boolean.annotate({
       description:
-        "The text this write expects the document to hold right now — what you read " +
-        "before editing. Supply it to make the write CONDITIONAL: if the file has " +
-        "changed since (another editor, a `git pull`), the write is refused instead of " +
-        "landing on top of words you have not seen. Absent overwrites whatever is there.",
+        "`true` replaces every occurrence of `old` instead of requiring exactly one.",
     }),
   ),
+  was: DocumentWas,
+  version: DocumentVersion,
 })
 
 /**
@@ -1232,15 +1312,16 @@ const arm = <F extends Schema.Struct.Fields>(schema: Schema.Struct<F>): Schema.S
  * {@link arm} takes off is the PROSE and nothing else, so the two still decode
  * identically and are still one declaration.
  *
- * **WHAT IS LEFT OUT, and why it is exactly five.** The file ops —
- * `files_create`, `markdown_create`, `markdown_write`, `files_delete` — are
- * the writes whose subject is a FILE rather than a node, and the tool
- * surface's own sentence is that everything there is about nodes. Each is
- * already atomic over the thing it makes (a `create` with a seed that is
- * refused leaves no file behind; a document is one text, whole), so a batch
- * buys them nothing but a way to make a mistyped path part of somebody else's
- * transaction. `apply` itself is the fifth, for a plainer reason: a batch of
- * batches is one flat batch with an index nobody can name.
+ * **WHAT IS LEFT OUT, and why it is exactly six.** The file ops —
+ * `files_create`, `markdown_create`, `markdown_write`, `markdown_edit`,
+ * `files_delete` — are the writes whose subject is a FILE rather than a node,
+ * and the tool surface's own sentence is that everything there is about nodes.
+ * Each is already atomic over the thing it makes (a `create` with a seed that
+ * is refused leaves no file behind; a document is one text, whole, however the
+ * caller said it), so a batch buys them nothing but a way to make a mistyped
+ * path part of somebody else's transaction. `apply` itself is the sixth, for a
+ * plainer reason: a batch of batches is one flat batch with an index nobody can
+ * name.
  *
  * `update` IS in, and that is the pair working: a batch of `update`s is the
  * shape "reconcile these five lanes" actually has.
@@ -1368,6 +1449,7 @@ export const WriteRequest = Schema.Union([
   UnmirrorRequest,
   AfterRequest,
   WriteDocumentRequest,
+  EditDocumentRequest,
   CreateDocumentRequest,
   DeleteRequest,
   UpdateRequest,
@@ -1455,6 +1537,14 @@ export const WriteResult = Schema.Struct({
   captured: Schema.optionalKey(Schema.Array(Minted)),
   /** The store revision this write produced. */
   rev: Schema.Int,
+  /** The document's `version` after this write — sixteen hex digits of the
+   *  SHA-256 of the text the read-back just proved is on disk, the same stamp
+   *  `markdown_read` answers. Present on a write that carries exactly one
+   *  document (`markdown_write`, `markdown_edit`, `markdown_create`), so an
+   *  agent chains its next conditional write without reading again; absent
+   *  on every write about nodes. NOT {@link rev}: that one names the whole
+   *  directory and moves on every write anywhere in it. */
+  version: Schema.optionalKey(Schema.String),
   /**
    * WHY THIS WRITE IS NOT IN THE HISTORY YET, in one sentence.
    *

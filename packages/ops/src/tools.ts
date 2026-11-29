@@ -19,12 +19,15 @@
  * `md-editing`), a whole TRASH (since `empty-trash`), and a whole FILE. There is
  * no shell, no grep, no listing of the DIRECTORY, and no read or write that
  * names a byte — no offset, no range, nothing for a caller to splice at either
- * end. A listing is that closure said out loud: what an agent may read is what
- * the served set holds, so the listing IS the namespace and there is no
- * directory walk under it. A row that grows a fifth unit is making a decision
- * this comment is the record of.
+ * end. `markdown_edit` is not one: it QUOTES the passage it replaces, is
+ * refused unless that text is there exactly once, and the unit it writes is
+ * still the whole document — the planner splices, and the plan carries the
+ * whole text, exactly as `markdown_write`'s does. A listing is that closure
+ * said out loud: what an agent may read is what the served set holds, so the
+ * listing IS the namespace and there is no directory walk under it. A row that
+ * grows a fifth unit is making a decision this comment is the record of.
  *
- * Two consequences follow from the whole-text rule, and both were paid for:
+ * Two consequences follow from writing whole units, and both were paid for:
  *
  *   - a malformed outline is unrepresentable through this path. Every write
  *     goes through {@link ./plan.ts} to whole records and the format's own
@@ -203,7 +206,8 @@ export interface Asking {
   /** Every document under the served directory — `markdown_index`. The other
    *  kind of file, listed the way the outlines are. */
   readonly documents: Effect.Effect<DocumentAnswer, OpFailure>
-  /** One document, whole — `markdown_read`. The only read here that REFUSES a
+  /** One document's `version`, and as much of the rest as `fields` names —
+   *  `markdown_read`. The only read here that REFUSES a
    *  miss instead of answering it: a path is not an id, and the useful answer
    *  to a typo is the near miss ({@link ./query.ts}). */
   readonly document: (
@@ -297,7 +301,7 @@ export const asking = (
   // between this package's pure half and its effectful one is a library call
   // rather than a spelling of one.
   document: (request) =>
-    Effect.flatMap(read, (at) => Effect.fromResult(Query.document(at, request.file))),
+    Effect.flatMap(read, (at) => Effect.fromResult(Query.document(at, request))),
 })
 
 /**

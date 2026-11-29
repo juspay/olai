@@ -33,6 +33,7 @@ import type { Store as OutlineStore } from "./deps.ts"
 import type { SessionRule } from "./door.ts"
 import { STAMP, STAMP_SHAPE, steady, unheard } from "./fixtures.testlib.ts"
 import * as Ops from "./ops.ts"
+import { documentVersion } from "./version.ts"
 
 /** The codec this suite validates through — the vocabulary of a build that
  *  composed no plugin, which is what every test in this package runs under
@@ -1198,6 +1199,86 @@ test("a conditional write refuses when the field moves under the retry", () =>
       expect(fixture.read("house.olai")).not.toContain("put back what I replaced")
     })))
 
+// ── one passage of a document, through the real gate ─────────────────────
+
+const HINGES = "# Hinges\n\n- brass\n- steel\n\nOrder from the yard on Friday.\n"
+
+test("an edit lands as the splice, and answers the version the next read reports", () =>
+  withOps({ "house.olai": HOUSE, "notes/hinges.md": HINGES }, (fixture) =>
+    Effect.gen(function*() {
+      const applied = yield* run(fixture, { op: "edit-doc", file: "notes/hinges.md", old: "- steel\n", new: "- steel, satin\n" })
+      const spliced = "# Hinges\n\n- brass\n- steel, satin\n\nOrder from the yard on Friday.\n"
+      expect(fixture.read("notes/hinges.md")).toBe(spliced)
+      expect(applied.summary).toBe("edit: notes/hinges.md")
+      expect(applied.version).toBe(documentVersion(spliced))
+      const read = yield* fixture.ops.document({ file: "notes/hinges.md", fields: [] })
+      expect(read).toEqual({ file: "notes/hinges.md", version: applied.version! })
+      // …and that version is a condition the next edit can carry without a read.
+      const chained = yield* run(fixture, { op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday", version: applied.version! })
+      expect(fixture.read("notes/hinges.md")).toContain("Order from the yard on Monday.")
+      expect(chained.version).toBe(documentVersion(fixture.read("notes/hinges.md")!))
+    })))
+
+test("every document write answers a version; a write about nodes does not", () =>
+  withOps({ "house.olai": HOUSE, "notes/hinges.md": HINGES }, (fixture) =>
+    Effect.gen(function*() {
+      expect((yield* run(fixture, { op: "doc", file: "notes/hinges.md", text: "# Hinges\n" })).version)
+        .toBe(documentVersion("# Hinges\n"))
+      expect((yield* run(fixture, { op: "create-doc", file: "notes/screws.md", text: "# Screws\n" })).version)
+        .toBe(documentVersion("# Screws\n"))
+      expect(yield* run(fixture, { op: "done", id: "order" })).not.toHaveProperty("version")
+    })))
+
+/**
+ * The two conditions an edit can carry, under the retry the title test above
+ * sets up: another writer changes the document before the gate's own probe,
+ * so the edit is planned once against the text the caller read and again
+ * against the new one.
+ *
+ * With `version`, every round must refuse — the other writer's words stay.
+ * Without it, the edit is conditional on its passage alone, so it is searched
+ * in the text actually being replaced and lands beside the other change.
+ */
+const CONDITIONED: ReadonlyArray<readonly [string, Request]> = [
+  ["an edit at a `version`", { op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday", version: documentVersion(HINGES) }],
+  ["an edit with `was`", { op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday", was: HINGES }],
+  ["a whole write at a `version`", { op: "doc", file: "notes/hinges.md", text: "# Hinges\n", version: documentVersion(HINGES) }],
+  ["a whole write with `was`", { op: "doc", file: "notes/hinges.md", text: "# Hinges\n", was: HINGES }],
+]
+for (const [what, request] of CONDITIONED) {
+  test(`${what} refuses when the document moves under the retry`, () =>
+    withOps({ "house.olai": HOUSE, "notes/hinges.md": HINGES }, (fixture) =>
+      Effect.gen(function*() {
+        const theirs = HINGES.replace("- brass", "- brass, from the old shed")
+        fixture.write("notes/hinges.md", theirs)
+        const outcome = yield* Effect.result(fixture.ops.run(request, "mcp"))
+        expect(Result.isFailure(outcome)).toBe(true)
+        if (Result.isFailure(outcome)) expect(outcome.failure.message).toContain("has changed since it was read")
+        expect(fixture.read("notes/hinges.md")).toBe(theirs)
+      })))
+}
+
+test("without a `version`, an edit is re-located in the text that moved under it", () =>
+  withOps({ "house.olai": HOUSE, "notes/hinges.md": HINGES }, (fixture) =>
+    Effect.gen(function*() {
+      fixture.write("notes/hinges.md", HINGES.replace("- brass", "- brass, from the old shed"))
+      yield* run(fixture, { op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday" })
+      expect(fixture.read("notes/hinges.md"))
+        .toBe("# Hinges\n\n- brass, from the old shed\n- steel\n\nOrder from the yard on Monday.\n")
+    })))
+
+test("an edit whose passage the other writer took away is refused, and writes nothing", () =>
+  withOps({ "house.olai": HOUSE, "notes/hinges.md": HINGES }, (fixture) =>
+    Effect.gen(function*() {
+      const theirs = HINGES.replace("Order from the yard on Friday.", "Ordered.")
+      fixture.write("notes/hinges.md", theirs)
+      const outcome = yield* Effect.result(
+        fixture.ops.run({ op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday" }, "mcp"),
+      )
+      expect(Result.isFailure(outcome)).toBe(true)
+      expect(fixture.read("notes/hinges.md")).toBe(theirs)
+    })))
+
 test("concurrent ops all land, each re-derived from the set the last one left", () =>
   withOps({ "house.olai": HOUSE }, (fixture) =>
     Effect.gen(function*() {
@@ -1356,6 +1437,22 @@ describe("a document's write cannot lose bytes (the 2026-09-01 incident)", () =>
       try {
         expect(failure._tag).toBe("ValidationFailure")
         expect(failure.message).toContain("notes/plan.md` landed")
+        expect(failure.message).toContain("0 bytes where")
+        expect(failure.message).toContain("markdown_write")
+        expect(fs.readFileSync(path.join(root, "notes/plan.md"), "utf8")).toBe("")
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true })
+      }
+    })
+
+    test("a markdown_edit: the read-back refuses it the same way, and names the way back", async () => {
+      const { failure, root } = await looted(
+        { "house.olai": HOUSE, "notes/plan.md": BRIEF },
+        { op: "edit-doc", file: "notes/plan.md", old: "## The work", new: "## The work, in order" },
+      )
+      try {
+        expect(failure._tag).toBe("ValidationFailure")
+        expect(failure.message).toContain("edit: notes/plan.md` landed")
         expect(failure.message).toContain("0 bytes where")
         expect(failure.message).toContain("markdown_write")
         expect(fs.readFileSync(path.join(root, "notes/plan.md"), "utf8")).toBe("")

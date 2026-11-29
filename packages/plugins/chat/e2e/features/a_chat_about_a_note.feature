@@ -164,6 +164,35 @@ Feature: A chat about a note
     Then the note "notes/plan.md" carries a chat as "plan-chat"
     And the chat page conversation is ready
     And the chat page's first message names the note "notes/plan.md"
+    # WHEN TO READ IT, not "before every answer": before answering from the
+    # note or changing it, keeping the note's version — and the cheap read
+    # that answers the version alone says whether what it read still stands.
+    And the chat page's first message says to check the note "notes/plan.md" before answering from it
+    And there should be no page errors
+
+  # THE NOTE'S REMINDER, on its Nth message. A long conversation compacts and
+  # drops the first message's preamble, so every Nth message carries one line:
+  # answer from the note only as it stands now, check its version, read again
+  # if it moved or the text is gone. Three here (`@remind-every:3`).
+  @remind-every:3
+  Scenario: A note's agent is reminded to check the note on its Nth message
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And I open the document "notes/plan.md"
+    When I ask about this page "question one"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the agent has answered "question one" exactly once
+    When I ask the agent "question two"
+    And the agent has answered "question two" exactly once
+    Then the agent was reminded to check its note 0 times
+    When I ask the agent "question three"
+    And the agent has answered "question three" exactly once
+    Then the agent was reminded to check its note 1 time
+    # ...and it is the note's reminder, never the node agent's writing rule.
+    And the agent was reminded of its writing rule 0 times
+    When I ask the agent "question four"
+    And the agent has answered "question four" exactly once
+    Then the agent was reminded to check its note 1 time
     And there should be no page errors
 
   # A REFUSED START KEEPS THE WORDS. The agent will not start, so there is no
@@ -280,6 +309,61 @@ Feature: A chat about a note
     And the terminal refusal says "it is what ties a conversation to a node or a note"
     And the terminal refusal says "in `notes/plan.md`'s front matter as anywhere else"
     And the note "notes/plan.md" has no chat
+    And there should be no page errors
+
+  # ...AND NOT THROUGH ONE PASSAGE EITHER. The fence reads the text a write
+  # would leave, so an edit that quotes three words and slips a front-matter
+  # block above them is judged by the whole note it would make.
+  Scenario: An agent cannot write the tie into a note through an edit
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And I open the app
+    And a terminal agent is connected to the served directory
+    And I remember the served bytes of "notes/plan.md"
+    When the terminal agent tries "markdown_edit" with:
+      """
+      {"file":"notes/plan.md","old":"# Plan","new":"---\nchat-agent-session: claude:sneaky\n---\n# Plan"}
+      """
+    Then the terminal refusal says "notes/plan.md"
+    And the terminal refusal says "`chat-agent-session` is a property this door may not write"
+    And the served bytes of "notes/plan.md" are unchanged
+    And the note "notes/plan.md" has no chat
+    And there should be no page errors
+
+  # THE ISSUE'S OWN WORKFLOW, through the chat's own door rather than a
+  # terminal's: the document's chat reads the version alone, changes one
+  # passage at it, and every other byte — the tie in the front matter
+  # included — is what it was. The open page draws the new words in place.
+  Scenario: A document's chat changes one passage of its document
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan\n\nThe cabinets land on Tuesday."
+    And I open the document "notes/plan.md"
+    And I mark the page
+    When I ask about this page "first question"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the agent has answered "first question" exactly once
+    When I remember the served bytes of "notes/plan.md"
+    And I ask the agent "passage notes/plan.md from on Tuesday to on **Thursday**"
+    Then the agent has answered "edit: notes/plan.md" exactly once
+    And the served bytes of "notes/plan.md" are the remembered ones with "on Tuesday" replaced by "on **Thursday**"
+    And the note "notes/plan.md" carries a chat as "plan-chat"
+    And the document renders bold text "Thursday"
+    And the page has not reloaded
+    And there should be no page errors
+
+  # ...AND THAT DOOR IS FENCED TOO: the same chat, editing its own tie through
+  # one passage, is refused by the key's name, and the file is as it was.
+  Scenario: A document's chat cannot move its own tie through an edit
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan\n\nThe cabinets land on Tuesday."
+    And I open the document "notes/plan.md"
+    When I ask about this page "first question"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the agent has answered "first question" exactly once
+    When I remember the served bytes of "notes/plan.md"
+    And I ask the agent "passage notes/plan.md from chat-agent-session: to chat-agent-session: sneaky-"
+    Then the agent has answered "`chat-agent-session` is a property this door may not write" exactly once
+    And the served bytes of "notes/plan.md" are unchanged
+    And the note "notes/plan.md" carries a chat as "plan-chat"
     And there should be no page errors
 
   # ...NOR MAY IT MOVE THE SWITCH. `chat-opens` says whether this note's chat
