@@ -1202,16 +1202,16 @@
       hasInstallScript = false;
     };
   };
-  "@effect/platform-browser@4.1.4" = fetchurl
+  "@effect/platform-browser@4.1.5" = fetchurl
     {
-      url = "https://registry.npmjs.org/@effect/platform-browser/-/platform-browser-4.1.4.tgz";
-      hash = "sha512-oh6SxR62VaU8xzpVloHRJwK4ADBXCzlnjgcvV6zHc9h4PwmdhQvlfrXFu38tvqJTgK31Z1VnzbkLtymWHbEUSA==";
+      url = "https://registry.npmjs.org/@effect/platform-browser/-/platform-browser-4.1.5.tgz";
+      hash = "sha512-48wRnowGMrUtcF8A0xlqPh6HY/01NTYoA9HNwqGRLNGUXbQHbN97zhr6+qvsxJ4seHipjLXazegSwMkUHarPdQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@effect/platform-browser/-/platform-browser-4.1.4.tgz";
+      tarballUrl = "https://registry.npmjs.org/@effect/platform-browser/-/platform-browser-4.1.5.tgz";
       dependencies = { };
       peerDependencies = {
-        "effect" = "^4.1.4";
+        "effect" = "^4.1.5";
       };
       optionalDependencies = { };
       optionalPeers = [ ];
@@ -1221,19 +1221,19 @@
       hasInstallScript = false;
     };
   };
-  "@effect/platform-node-shared@4.1.4" = fetchurl
+  "@effect/platform-node-shared@4.1.5" = fetchurl
     {
-      url = "https://registry.npmjs.org/@effect/platform-node-shared/-/platform-node-shared-4.1.4.tgz";
-      hash = "sha512-DWdfphHGOFJNj/mYadgpT3jIm8aRXDcPrQiGXFBH4p2H4XmA7iYMrPsI8NxVgZ7kNX0q1+FGJZJama0tINHRAg==";
+      url = "https://registry.npmjs.org/@effect/platform-node-shared/-/platform-node-shared-4.1.5.tgz";
+      hash = "sha512-JzlrYe4uKaBFTWihBRXo2pDjkUVB39kQpKdGfXdbp7Co5sKT8hbcjOmdB5pg/WOYESdGTddd3fxD4lwlZELbZQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@effect/platform-node-shared/-/platform-node-shared-4.1.4.tgz";
+      tarballUrl = "https://registry.npmjs.org/@effect/platform-node-shared/-/platform-node-shared-4.1.5.tgz";
       dependencies = {
         "@types/ws" = "^8.18.2";
-        "ws" = "^8.22.1";
+        "ws" = "^8.23.0";
       };
       peerDependencies = {
-        "effect" = "^4.1.4";
+        "effect" = "^4.1.5";
       };
       optionalDependencies = { };
       optionalPeers = [ ];
@@ -1243,19 +1243,19 @@
       hasInstallScript = false;
     };
   };
-  "@effect/platform-node@4.1.4" = fetchurl
+  "@effect/platform-node@4.1.5" = fetchurl
     {
-      url = "https://registry.npmjs.org/@effect/platform-node/-/platform-node-4.1.4.tgz";
-      hash = "sha512-h7QExTPq/RfYtHP/8tMlgfBvqYsuJKhxfkU6w0+NaF/ihqQ8Y3GH9t28ltupQjoqMM7P6W5gy8rOji7F0qVrmg==";
+      url = "https://registry.npmjs.org/@effect/platform-node/-/platform-node-4.1.5.tgz";
+      hash = "sha512-tFnRvxF9EKc3oU17sDHj1JeLP+TL/IkaOEl3IUk2EjgMS0x7AWs0ioUXjdNKLb3Z1LdjVfMf/DxsNh9PW5FFAg==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@effect/platform-node/-/platform-node-4.1.4.tgz";
+      tarballUrl = "https://registry.npmjs.org/@effect/platform-node/-/platform-node-4.1.5.tgz";
       dependencies = {
-        "@effect/platform-node-shared" = "4.1.4";
+        "@effect/platform-node-shared" = "4.1.5";
         "undici" = "^8.12.4";
       };
       peerDependencies = {
-        "effect" = "^4.1.4";
+        "effect" = "^4.1.5";
         "redis" = ">=5.1.0 <7.0.0";
       };
       optionalDependencies = { };
@@ -4135,13 +4135,13 @@
       hasInstallScript = false;
     };
   };
-  "effect@4.1.4" = fetchurl
+  "effect@4.1.5" = fetchurl
     {
-      url = "https://registry.npmjs.org/effect/-/effect-4.1.4.tgz";
-      hash = "sha512-Tgrv/9FN+TZYyOn8XSli+fVqAfwDrDAkiX5Uu9vztINb675VTQdhD0gWI5Kzvhlh9QqzjZvw72iugqw5pwoghQ==";
+      url = "https://registry.npmjs.org/effect/-/effect-4.1.5.tgz";
+      hash = "sha512-xyR20KhQI0vg2gD8ILUSQRTTESEYJ0JKdP+QD8J37xbwPTqXRxFM/l0+vUVD9fuSvoYruoTqyt33C4FZv1s4TQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/effect/-/effect-4.1.4.tgz";
+      tarballUrl = "https://registry.npmjs.org/effect/-/effect-4.1.5.tgz";
       dependencies = { };
       peerDependencies = { };
       optionalDependencies = { };
