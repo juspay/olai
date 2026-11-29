@@ -47,6 +47,8 @@
 
 import type { WriteRequest } from "@olai/format"
 
+import { documentVersion } from "./version.ts"
+
 /** The outlines the script runs over. A tree with marks, dates, properties,
  *  edges and a mirror; a second outline so a cross-file placement and a
  *  same-file rule can both be asked; a trash with a real pile in it (a source
@@ -417,5 +419,39 @@ export const SCRIPT: ReadonlyArray<Step> = [
   {
     what: "delete a page of the kinds olai only shows — refused",
     op: { op: "delete", file: "notes/page.html" },
+  },
+  // ONE PASSAGE (`edit-doc`, appended): an answer, one at a `version` the text
+  // still answers, the `all` dial, and the refusals that are the verb's own —
+  // a passage not there, one there twice, a moved `version`. Against the
+  // document `doc` above left: `# Plan\n\nthe second draft\n`.
+  {
+    what: "edit one passage of a document",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "second", new: "third" },
+  },
+  {
+    what: "edit at the version the document answers",
+    op: {
+      op: "edit-doc",
+      file: "notes/plan.md",
+      old: "third",
+      new: "fourth",
+      version: documentVersion("# Plan\n\nthe third draft\n"),
+    },
+  },
+  {
+    what: "edit at a version the document has moved past — refused",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "fourth", new: "fifth", version: "0000000000000000" },
+  },
+  {
+    what: "edit a passage that is not there — refused",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "first", new: "fifth" },
+  },
+  {
+    what: "edit a passage that is there twice — refused with the count",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "r", new: "R" },
+  },
+  {
+    what: "edit every occurrence with `all`",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "r", new: "R", all: true },
   },
 ]

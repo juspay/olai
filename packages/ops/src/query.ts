@@ -50,6 +50,9 @@ import {
   declarationsOf,
   type Detail,
   type DocumentBody,
+  DOCUMENT_FIELDS,
+  type DocumentField,
+  type DocumentRequest,
   type DocumentSummary,
   errorLine,
   follow,
@@ -62,6 +65,7 @@ import {
   type KindVocabulary,
   NO_KINDS,
   isRegular,
+  LEGAL_DOCUMENT_FIELDS,
   LEGAL_FIELDS,
   type LocatedRegular,
   markdownAt,
@@ -124,6 +128,7 @@ import { Result } from "effect"
 
 import { askedOf } from "./asked.ts"
 import { noSuchDocument, notLoaded, outlineAt } from "./refusals.ts"
+import { documentVersion } from "./version.ts"
 
 /**
  * Every shape an answer here has is `@olai/format`'s, and none of them is
@@ -1302,7 +1307,7 @@ export const documents = (set: OutlineSet): ReadonlyArray<DocumentSummary> => {
 }
 
 /**
- * One document, whole — or the refusal that says why not.
+ * One document — or the refusal that says why not.
  *
  * A REFUSAL and not a `{ missing }` arm, which is the one place a document
  * read parts company with a node read; {@link DocumentBody} carries that
@@ -1318,12 +1323,26 @@ export const documents = (set: OutlineSet): ReadonlyArray<DocumentSummary> => {
  * ({@link ./plan.ts}); the CONSEQUENCE is this verb's own, and it comes back
  * with the validator's rows for the reason a refused write does — fix the
  * file, then read it.
+ *
+ * `fields` is the dial the node reads have, and what it leaves out is NOT
+ * COMPUTED rather than computed and dropped: the references walk runs only
+ * when `referencedBy` is named, the dead-link reading only when `text` is. The
+ * `version` rides every answer, because it is what `fields: []` is for.
  */
 export const document = (
   at: Reading,
-  file: string,
+  request: DocumentRequest,
 ): Result.Result<DocumentBody, OpFailure> => {
   const { claims, set } = at
+  const { file } = request
+  const named = new Set<DocumentField>(DOCUMENT_FIELDS)
+  if (request.fields !== undefined) {
+    named.clear()
+    for (const field of request.fields) {
+      if (!isDocumentField(field)) return Result.fail(unknownDocumentField(field))
+      named.add(field)
+    }
+  }
   const entry = markdownAt(set, file)
   if (entry === undefined) {
     return Result.fail(
@@ -1334,11 +1353,29 @@ export const document = (
   if (broken !== undefined) return Result.fail(notLoaded(claims, file, broken))
   // WHO REFERS TO IT, as the document's page draws it under **Referenced by**
   // — standard links and wikilinks alike — omitted when nothing does.
-  const referencedBy = referencesOf(at, { kind: "document", path: entry.path })
+  const referencedBy = named.has("referencedBy")
+    ? referencesOf(at, { kind: "document", path: entry.path })
+    : []
   return Result.succeed({
     file,
-    text: entry.body,
-    ...deadLinkFields(deadLinksIn(at.names, file, [bodyRead(entry)])),
+    version: documentVersion(entry.body),
+    ...(named.has("text")
+      ? { text: entry.body, ...deadLinkFields(deadLinksIn(at.names, file, [bodyRead(entry)])) }
+      : {}),
     ...(referencedBy.length === 0 ? {} : { referencedBy }),
   })
 }
+
+const isDocumentField = (name: string): name is DocumentField =>
+  (DOCUMENT_FIELDS as ReadonlyArray<string>).includes(name)
+
+/** What an unknown document `fields` name is told — {@link unknownField}'s
+ *  sentence over the document's own vocabulary, read off the list that
+ *  accepts names. */
+const unknownDocumentField = (field: string): UsageFailure =>
+  new UsageFailure({
+    reason:
+      `\`${field}\` is not a field \`fields\` names — the legal ones are ` +
+      LEGAL_DOCUMENT_FIELDS +
+      ".",
+  })

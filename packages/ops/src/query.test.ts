@@ -54,6 +54,7 @@ import {
   subtree,
   tags,
 } from "./query.ts"
+import { documentVersion } from "./version.ts"
 
 /** The hits on RECORDS, which is what nearly every case below is about: a
  *  search answers with both kinds now, and a reader that draws one says so. */
@@ -1630,12 +1631,12 @@ describe("wikilinks in what an agent reads", () => {
     references?.map((one) => `${one.source.path ?? one.source.node?.id} ${one.ways.join("+")}`)
 
   test("`markdown_read` says who wikilinks to a document, rows and documents alike", () => {
-    const answered = succeeded(document(derivedOf(WIKI()), "finishes.md"), "`markdown_read` to answer")
+    const answered = succeeded(document(derivedOf(WIKI()), { file: "finishes.md" }), "`markdown_read` to answer")
     expect(said(answered.referencedBy)).toEqual(["kitchen link", "plan.md link"])
   })
 
   test("`markdown_read` reports a document's unresolved wikilinks with the nearest name", () => {
-    const answered = succeeded(document(derivedOf(WIKI()), "plan.md"), "`markdown_read` to answer")
+    const answered = succeeded(document(derivedOf(WIKI()), { file: "plan.md" }), "`markdown_read` to answer")
     expect(answered.deadLinks).toEqual([{ kind: "name", written: "[[finsihes]]", resolved: "finsihes", suggest: ["[[finishes]]"] }])
     expect(answered).not.toHaveProperty("referencedBy")
   })
@@ -1648,5 +1649,70 @@ describe("wikilinks in what an agent reads", () => {
       { kind: "name", written: "[[nowhere]]", resolved: "nowhere", suggest: [] },
       { kind: "name", written: "[[house]]", resolved: "house", suggest: ["[[house.olai]]"] },
     ])
+  })
+
+  // ── the version, and the `fields` dial ─────────────────────────────────
+
+  test("a document's `version` is its text's, and nothing else's", () => {
+    const first = succeeded(document(derivedOf(WIKI()), { file: "finishes.md" }), "a read").version
+    expect(first).toMatch(/^[0-9a-f]{16}$/)
+    expect(first).toBe(documentVersion("# Finishes\n\n## Doors\n"))
+    // The same text answers the same version from another reading of it…
+    expect(succeeded(document(derivedOf(WIKI()), { file: "finishes.md" }), "a read").version).toBe(first)
+    // …a write to ANOTHER file does not move it…
+    const elsewhere = setOf({ "house.olai": `{"id":"kitchen","ord":"a0","title":"kitchen"}` }, [
+      ["finishes.md", "# Finishes\n\n## Doors\n"],
+      ["plan.md", "# Plan, rewritten\n"],
+    ])
+    expect(succeeded(document(derivedOf(elsewhere), { file: "finishes.md" }), "a read").version).toBe(first)
+    // …and a change to its own text does.
+    const changed = setOf({}, [["finishes.md", "# Finishes\n\n## Doors\n\noak\n"]])
+    expect(succeeded(document(derivedOf(changed), { file: "finishes.md" }), "a read").version).not.toBe(first)
+  })
+
+  test("`fields` shapes the answer; `file` and `version` ride every one", () => {
+    const at = derivedOf(WIKI())
+    const version = documentVersion("# Plan\n\n[[finishes#Doors]], [[house.olai#sink]] and [[finsihes]]\n")
+    const full = succeeded(document(at, { file: "plan.md" }), "a read")
+    expect(full.version).toBe(version)
+    expect(full.text).toBeDefined()
+    expect(full.deadLinks).toHaveLength(1)
+
+    expect(succeeded(document(at, { file: "plan.md", fields: [] }), "a read")).toEqual({ file: "plan.md", version })
+
+    const text = succeeded(document(at, { file: "finishes.md", fields: ["text"] }), "a read")
+    expect(text).toEqual({ file: "finishes.md", version: documentVersion("# Finishes\n\n## Doors\n"), text: "# Finishes\n\n## Doors\n" })
+    // The dead links are a reading of the text, so they ride with it.
+    expect(succeeded(document(at, { file: "plan.md", fields: ["text"] }), "a read").deadLinks).toHaveLength(1)
+
+    const referrers = succeeded(document(at, { file: "finishes.md", fields: ["referencedBy"] }), "a read")
+    expect(Object.keys(referrers).sort()).toEqual(["file", "referencedBy", "version"])
+    expect(said(referrers.referencedBy)).toEqual(["kitchen link", "plan.md link"])
+  })
+
+  test("an unknown `fields` name is refused with the legal list", () => {
+    const failure = failed(document(derivedOf(WIKI()), { file: "plan.md", fields: ["text", "title"] }), "an unknown name")
+    expect(failure._tag).toBe("UsageFailure")
+    expect(failure.message).toBe(
+      "`title` is not a field `fields` names — the legal ones are `text`, `referencedBy`; " +
+        "`file` and `version` ride every answer already.",
+    )
+  })
+
+  // NOT COMPUTED rather than computed and dropped: the readings a lean read
+  // left out are unreachable here, so a read that reached for one throws.
+  test("what `fields` leaves out is never computed", () => {
+    const at = derivedOf(WIKI())
+    const untouchable = (name: string) => () => {
+      throw new Error(`${name} was read for a read that did not ask for it`)
+    }
+    const noReferences = Object.defineProperty({ ...at }, "pointing", { get: untouchable("pointing") })
+    expect(succeeded(document(noReferences, { file: "finishes.md", fields: ["text"] }), "a read").text).toBeDefined()
+    const neither = Object.defineProperty(
+      Object.defineProperty({ ...at }, "pointing", { get: untouchable("pointing") }),
+      "names",
+      { get: untouchable("names") },
+    )
+    expect(succeeded(document(neither, { file: "plan.md", fields: [] }), "a read")).toHaveProperty("version")
   })
 })

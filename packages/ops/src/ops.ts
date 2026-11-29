@@ -71,6 +71,7 @@ import * as Query from "./query.ts"
 import { standing } from "./standing.ts"
 import { sortOfWrite } from "./sorted.ts"
 import { asking, type Asking } from "./tools.ts"
+import { documentVersion } from "./version.ts"
 
 /**
  * THE LEDGER DOOR, as this layer calls it — record, push, and the two things
@@ -821,8 +822,8 @@ export const make = (options: Options): Ops & { readonly close: Effect.Effect<vo
          * re-probes, and takes the promised bytes only where the disk reads
          * back as them — but an EMPTY `.md` still VALIDATES, so a loss inside
          * the write's own window is published and answered the same as a
-         * landing. `documents` is the whole of what this asks: both verbs
-         * that carry bytes verbatim.
+         * landing. `documents` is the whole of what this asks: every verb
+         * whose plan carries a document's bytes verbatim.
          *
          * What this read-back PROVES is narrower than durability: the bytes
          * come back through the page cache over a stage+rename that never
@@ -849,6 +850,10 @@ export const make = (options: Options): Ops & { readonly close: Effect.Effect<vo
         // what arms a pending sweep is the git survey, and the file a looted
         // write left behind is dirty there exactly as any other write's is.
         ledger.wrote(writer)
+        // The texts the disk read back as, one per document — what the answer's
+        // `version` is minted from, so the stamp an agent chains its next write
+        // on names the bytes this proved rather than the bytes it asked for.
+        const proved: string[] = []
         for (const document of documents) {
           const held = yield* Effect.result(store.body(document.file))
           if (Result.isFailure(held)) {
@@ -887,6 +892,7 @@ export const make = (options: Options): Ops & { readonly close: Effect.Effect<vo
               verdict: NOTHING_WRONG,
             })
           }
+          proved.push(held.success)
         }
 
         /** WHY this write is not in the history — always a sentence, because
@@ -910,6 +916,7 @@ export const make = (options: Options): Ops & { readonly close: Effect.Effect<vo
           rev: written.success,
           why,
           ...(sort === undefined ? {} : { sort }),
+          ...(proved.length === 1 ? { version: documentVersion(proved[0]!) } : {}),
         }
       }
 

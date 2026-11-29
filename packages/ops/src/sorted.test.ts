@@ -103,6 +103,13 @@ describe("what a write is called", () => {
     expect(sorting(house(), { op: "create", file: "garden.olai" })).toBe("created")
   })
 
+  test("a document rewritten whole or by one passage is edited; a new one is created", () => {
+    const set = setOf({ "house.olai": KITCHEN }, [["notes/hinges.md", "# Hinges\n\n- brass\n"]])
+    expect(sorting(set, { op: "edit-doc", file: "notes/hinges.md", old: "brass", new: "steel" })).toBe("edited")
+    expect(sorting(set, { op: "doc", file: "notes/hinges.md", text: "# Hinges\n" })).toBe("edited")
+    expect(sorting(set, { op: "create-doc", file: "notes/screws.md", text: "# Screws\n" })).toBe("created")
+  })
+
   test("a write that changes no record says nothing rather than `edited`", () => {
     // Retyping a title as it already reads. The planner refuses most no-ops
     // outright (`outlines_done` on a node that is already done is a refusal, not a

@@ -29,6 +29,7 @@ import {
   succeeded,
 } from "./fixtures.testlib.ts"
 import { plan, type Plan, scoping } from "./plan.ts"
+import { documentVersion } from "./version.ts"
 
 const KITCHEN = [
   `{"id":"kitchen","ord":"a0","title":"Kitchen remodel"}`,
@@ -4978,6 +4979,143 @@ describe("documents", () => {
       expect(failure.message).toContain("the serve's walk prunes")
     }
   })
+
+  // ── one exact passage, replaced ──────────────────────────────────────
+  //
+  // The plan an edit makes is `doc`'s, whole: what these pin is the SPLICE —
+  // which bytes land — and the refusals that leave every byte where it was.
+  const LIST = "# Hinges\n\n- brass\n- steel\n- brass again\n"
+  const listed = (text = LIST): OutlineSet =>
+    setOf({ "house.olai": KITCHEN }, [["notes/hinges.md", text], "flat.md"])
+  const edit = (old: string, replacement: string, more: { all?: boolean; version?: string } = {}) =>
+    ({ op: "edit-doc" as const, file: "notes/hinges.md", old, new: replacement, ...more })
+
+  test("an edit replaces one exact passage and leaves every other byte alone", () => {
+    const outcome = planned(listed(), edit("- steel\n", "- steel, satin finish\n"))
+    expect(outcome.files).toEqual([])
+    expect(outcome.documents).toEqual([
+      { file: "notes/hinges.md", text: "# Hinges\n\n- brass\n- steel, satin finish\n- brass again\n" },
+    ])
+    expect(outcome.id).toBe("notes/hinges.md")
+    expect(outcome.summary).toBe("edit: notes/hinges.md")
+  })
+
+  test("a passage that is not there is refused, and says how to find it", () => {
+    const failure = refused(listed(), edit("- copper\n", "- bronze\n"))
+    expect(failure._tag).toBe("UsageFailure")
+    expect(failure.message).toContain("`old` is not in `notes/hinges.md` as given, so nothing was written")
+    expect(failure.message).toContain("`markdown_read`")
+  })
+
+  test("a passage that is there twice is refused with the count; `all` replaces both", () => {
+    const failure = refused(listed(), edit("brass", "bronze"))
+    expect(failure._tag).toBe("UsageFailure")
+    expect(failure.message).toContain("`old` is in `notes/hinges.md` 2 times")
+    expect(failure.message).toContain("`all: true`")
+    expect(planned(listed(), edit("brass", "bronze", { all: true })).documents).toEqual([
+      { file: "notes/hinges.md", text: "# Hinges\n\n- bronze\n- steel\n- bronze again\n" },
+    ])
+  })
+
+  test("uniqueness counts overlapping places: `aa` is in `aaa` twice", () => {
+    const failure = refused(listed("aaa"), edit("aa", "b"))
+    expect(failure.message).toContain("2 times")
+    // …and `all` replaces left to right without overlap, which is what
+    // a reader of "every occurrence" expects of `aaaa`.
+    expect(planned(listed("aaaa"), edit("aa", "b", { all: true })).documents?.[0]?.text).toBe("bb")
+  })
+
+  test("`all` over a passage that is not there is refused, not a no-op", () => {
+    const failure = refused(listed(), edit("copper", "bronze", { all: true }))
+    expect(failure.message).toContain("is not in `notes/hinges.md` as given")
+  })
+
+  test("dollar signs in the replacement land verbatim", () => {
+    const outcome = planned(listed(), edit("steel", "$& and $$ and $1 and $`"))
+    expect(outcome.documents?.[0]?.text).toBe("# Hinges\n\n- brass\n- $& and $$ and $1 and $`\n- brass again\n")
+    const every = planned(listed(), edit("brass", "$&$&", { all: true }))
+    expect(every.documents?.[0]?.text).toBe("# Hinges\n\n- $&$&\n- steel\n- $&$& again\n")
+  })
+
+  test("an empty `old` and an unchanged passage are refused", () => {
+    expect(refused(listed(), edit("", "x")).message).toContain("`old` is empty")
+    expect(refused(listed(), edit("steel", "steel")).message).toContain("the same text — nothing would change")
+  })
+
+  test("an empty `new` removes the passage", () => {
+    expect(planned(listed(), edit("- steel\n", "")).documents?.[0]?.text).toBe("# Hinges\n\n- brass\n- brass again\n")
+  })
+
+  test("text beyond ASCII is matched and spliced by its characters", () => {
+    const outcome = planned(listed("# Scharniere\n\nMessing — 3 Stück 🔩\n"), edit("3 Stück 🔩", "4 Stück 🔩"))
+    expect(outcome.documents?.[0]?.text).toBe("# Scharniere\n\nMessing — 4 Stück 🔩\n")
+  })
+
+  test("nothing is normalised: a CRLF document needs CRLF in `old`", () => {
+    const crlf = "# Hinges\r\n\r\n- brass\r\n- steel\r\n"
+    expect(refused(listed(crlf), edit("- brass\n- steel", "x")).message).toContain("is not in")
+    expect(planned(listed(crlf), edit("- brass\r\n- steel", "- bronze\r\n- steel")).documents?.[0]?.text)
+      .toBe("# Hinges\r\n\r\n- bronze\r\n- steel\r\n")
+  })
+
+  test("a missing path, a `.html` and an unreadable `.md` are refused as `doc` refuses them", () => {
+    const missing = { op: "edit-doc" as const, file: "notes/hingez.md", old: "a", new: "b" }
+    const near = refused(listed(), missing)
+    const asWrite = refused(listed(), { op: "doc", file: "notes/hingez.md", text: "b" })
+    expect(near._tag).toBe("NotFoundFailure")
+    expect(near.message).toBe(asWrite.message)
+
+    const html = setOf({ "house.olai": KITCHEN }, [["notes/hinges.md", LIST], "report.html"])
+    const page = refused(html, { op: "edit-doc", file: "report.html", old: "a", new: "b" })
+    expect(page._tag).toBe("NotFoundFailure")
+    expect(page.message).toContain("is not a document under the served directory")
+
+    const broken = setOf({}, [], { "broken.md": "anything at all" })
+    const unread = refused(broken, { op: "edit-doc", file: "broken.md", old: "anything", new: "x" })
+    expect(unread._tag).toBe("ValidationFailure")
+    expect(unread.message).toContain("Fix the file first")
+  })
+
+  // THE CONDITION, on both verbs: a `version` the file still answers plans, and
+  // one it has moved past is refused in `was`'s own sentence — which quotes
+  // neither text nor the version the file holds now, so a caller cannot retry
+  // without reading.
+  test("a `version` that matches plans; one the file has moved past is refused, on both verbs", () => {
+    const now = documentVersion(LIST)
+    const before = documentVersion("# Hinges\n\n- brass\n")
+    expect(planned(listed(), edit("steel", "iron", { version: now })).documents?.[0]?.text).toContain("- iron\n")
+    expect(planned(listed(), { op: "doc", file: "notes/hinges.md", text: "new", version: now }).documents)
+      .toEqual([{ file: "notes/hinges.md", text: "new" }])
+
+    for (const request of [
+      edit("steel", "iron", { version: before }),
+      { op: "doc" as const, file: "notes/hinges.md", text: "new", version: before },
+    ]) {
+      const failure = refused(listed(), request)
+      expect(failure._tag).toBe("UsageFailure")
+      expect(failure.message).toBe(
+        "`notes/hinges.md` has changed since it was read — the text on disk is not what this " +
+          "write expected to replace, so nothing was written. Read the document again and " +
+          "re-derive your edit from what it says now.",
+      )
+      expect(failure.message).not.toContain(now)
+      expect(failure.message).not.toContain(before)
+    }
+  })
+
+  test("a moved document is told it moved, not that its passage is missing", () => {
+    const failure = refused(listed(), edit("- copper\n", "x", { version: documentVersion("older") }))
+    expect(failure.message).toContain("has changed since it was read")
+  })
+
+  test("a whole write given `was` and `version` together needs both to hold", () => {
+    const now = documentVersion(LIST)
+    const write = (was: string, version: string) =>
+      ({ op: "doc" as const, file: "notes/hinges.md", text: "y", was, version })
+    expect(planned(listed(), write(LIST, now)).documents).toEqual([{ file: "notes/hinges.md", text: "y" }])
+    expect(refused(listed(), write(LIST, documentVersion("x"))).message).toContain("has changed since it was read")
+    expect(refused(listed(), write("x", now)).message).toContain("has changed since it was read")
+  })
 })
 
 describe("delete", () => {
@@ -6218,6 +6356,11 @@ describe("dead-link nudges", () => {
     expect(planned(set(), { op: "add", file: "projects/olai.olai", title: "[x](nix-flakes.md)" }).nudge).toContain("projects/nix-flakes.md")
     expect(planned(set(), { op: "doc", file: "projects/readme.md", text: "[x](nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
     expect(planned(set(), { op: "create-doc", file: "projects/new.md", text: "[x](nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
+    expect(planned(set(), { op: "edit-doc", file: "projects/readme.md", old: "before", new: "[x](nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
+  })
+  test("an edit that leaves a document's existing dead link alone is not nudged", () => {
+    const existing = setOf({}, [["notes/hinges.md", "[x](missing.md)\n\n- brass\n"]])
+    expect(planned(existing, { op: "edit-doc", file: "notes/hinges.md", old: "brass", new: "bronze" }).nudge).toBeUndefined()
   })
   test("a note cannot finish an incomplete link in the title", () => {
     const existing = setOf({ "a.olai": '{"id":"a","ord":"a0","title":"[unfinished"}' })
