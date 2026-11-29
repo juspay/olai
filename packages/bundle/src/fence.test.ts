@@ -853,9 +853,9 @@ describe("a plugin is a sibling, and core computes none of its addresses", () =>
  *  five plugins and two general packages import by design.
  *  `kolu-antigravity/schemas` is kolu's browser-safe vocabulary for the
  *  Antigravity CLI agent — its name, its mark and its binary's name — read by
- *  the Antigravity engine plugin and by the kolu row's terminal-door scenario:
- *  a fact about an agent, as `@kolu/acp-claude` is, and the `/schemas` door
- *  alone, because the package's root reads the filesystem.
+ *  the Antigravity engine plugin: a fact about an agent, as `@kolu/acp-claude`
+ *  is, and the `/schemas` door alone, because the package's root reads the
+ *  filesystem.
  *
  *  `cordis` AND `@cordisjs/plugin-*` USED TO BE ON THE SAME SIDE and are not any
  *  more: it is an ENGINE behind one package now, weighed as an ordinary hydrated
