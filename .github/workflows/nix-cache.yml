@@ -34,9 +34,12 @@ jobs:
     steps:
       # pull_request's default ref is the synthetic merge commit; warm the
       # branch head (what `nix run github:juspay/olai/<branch>` builds).
-      - uses: actions/checkout@v4
+      # No git credential is kept: nothing below talks to git, and the push
+      # step reaches the bucket with its own token.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       # The bucket's public half: the same pair every flake advertises, so this
       # job substitutes what an earlier run pushed instead of rebuilding it.
