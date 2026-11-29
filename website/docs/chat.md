@@ -13,6 +13,7 @@ A conversation is one chat with one agent, drawn on its own page, which a pane s
 | [OpenCode](plugins/opencode.md) | `opencode` on the server's `PATH` |
 | [Pi](plugins/pi.md) | `pi` on the server's `PATH` |
 | [Oh My Pi](plugins/omp.md) | `omp` on the server's `PATH` |
+| [Antigravity CLI](plugins/antigravity.md) | `agy` on the server's `PATH` |
 
 With none installed, the conversation says **No agent yet.** and lists what to install.[^none]
 
@@ -28,6 +29,7 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | OpenCode | reaches the agent during the turn and changes what it is doing; a plain second message is refused with *Session already has an active ACP prompt* | **Interrupt** | their work opens behind a button of its own |
 | Pi | waits at the agent, which tells you its place in the queue | no control is drawn | every call is drawn in the main column |
 | Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
+| Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
 Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
 
@@ -35,7 +37,7 @@ Each agent's own page says what else it supports. What a conversation does with 
 
 ## Sign in
 
-An agent that is not signed in cannot answer, so olai shows the ways it offers. Type `/login` to sign in first.[^methods] There are three kinds:
+An agent not signed in cannot answer, so olai shows the ways it offers. Type `/login` to sign in first.[^methods] There are three kinds:
 
 - a command olai runs for you[^command]
 - a sign-in page the agent opens[^card]
@@ -45,7 +47,7 @@ One sign-in runs at a time per agent.[^one]
 
 ## Read the chat page
 
-The top line says what the chat is about.[^where] The agent line says who you are talking to and what it is doing:[^line]
+The top line says what the chat is about.[^where] The agent line says who you are talking to and what it does:[^line]
 
 - the account it is signed in as[^account]
 - the model, which you can change[^model]
@@ -57,7 +59,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 ## Type while the agent works
 
-Press **Send** at any time.[^send] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a turn that is running.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
+Press **Send** any time.[^send] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a turn that is running.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
 
 <details>
 <summary>What the word under your message means</summary>

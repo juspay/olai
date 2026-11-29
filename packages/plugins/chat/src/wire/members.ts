@@ -969,7 +969,7 @@ export type Listed = typeof Listed.Type
  * fix here was the type checker holding them equal.
  *
  * An engine is a PLUGIN now — `packages/plugins/claude/`, `codex/`, `opencode/`,
- * `pi/`, `omp/` — so neither table can exist: `packages/bundle/src/fence.test.ts`
+ * `pi/`, `omp/`, `antigravity/` — so neither table can exist: `packages/bundle/src/fence.test.ts`
  * holds as an equality per package that no general package spells a plugin's
  * name in code.
  *

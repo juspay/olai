@@ -42,7 +42,7 @@ Chat with a coding agent, such as Claude Code, beside your notes, and give it wo
 
 ### Each agent
 
-The five coding agents olai can run.
+The six coding agents olai can run.
 
 | Page | What it covers |
 | --- | --- |
@@ -51,6 +51,7 @@ The five coding agents olai can run.
 | [opencode, as a chat agent](plugins/opencode.md) | opencode in olai: how olai finds it on the `PATH`, how its tool calls are wrapped, how its child sessions are shown, and which versions work. |
 | [pi, as a chat agent](plugins/pi.md) | pi in olai: `OLAI_ACP_PI`, what a message sent while it works does, and how pi gets olai's tools. |
 | [Oh My Pi, as a chat agent](plugins/omp.md) | Oh My Pi in olai: how olai finds it, its approval mode, how olai's tools reach it, and what a message sent while it works does. |
+| [Antigravity CLI, as a chat agent](plugins/antigravity.md) | Antigravity CLI in olai: how olai finds and starts `agy`, what it asks you about, what olai reads from it, and signing in. |
 
 ## Your files and git
 
