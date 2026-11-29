@@ -52,9 +52,9 @@ describe("finding Antigravity CLI on a host", () => {
     ).toBe(INSTALL)
   })
 
-  test("never auto-approves through a flag: no permission bypass is passed", () => {
+  test("no permission bypass flag is passed; the session asks for agy's auto mode instead", () => {
     const at = ENGINE.at({ env: {}, cwd: CWD, found: () => FOUND })
     expect(at).toMatchObject({ args: expect.not.arrayContaining(["--dangerously-skip-permissions"]) })
-    expect(ENGINE.leg.bypassMode).toBeNull()
+    expect(ENGINE.leg.bypassMode).toBe("auto")
   })
 })

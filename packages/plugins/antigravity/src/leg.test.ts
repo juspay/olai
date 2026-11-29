@@ -85,6 +85,13 @@ describe("what the leg promises a person", () => {
     expect(ANTIGRAVITY.terminalAuth).toEqual({ byHand: ["acp", "--login"] })
   })
 
+  test("every conversation asks for agy's auto mode, and a refusal leaves agy's own default standing", () => {
+    // Optional: a host without `auto` keeps a working agent on a mode that asks
+    // about more, never less. A required mode would end the conversation.
+    expect(ANTIGRAVITY.bypassMode).toBe("auto")
+    expect(ANTIGRAVITY.bypassModeRequired).toBe(false)
+  })
+
   test("a completed call carries no structured reply to draw", () => {
     expect(ANTIGRAVITY.replyIn("some text", [{ type: "content", content: { type: "text", text: "{\"a\":1}" } }])).toBeUndefined()
   })

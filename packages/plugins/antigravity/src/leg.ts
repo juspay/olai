@@ -23,12 +23,15 @@
  *     the model reported current is one of its values, so the header reads it
  *     exactly ({@link ANTIGRAVITY}'s `models`).
  *
+ * ONE MODE IS ASKED FOR: `agy`'s `auto` execution mode, on every conversation
+ * olai opens or reopens ({@link ANTIGRAVITY}'s `bypassMode`).
+ *
  * EVERYTHING ELSE IS `null`, and each `null` is a corner nothing published or
  * sampled says anything about: no subagent stamp, no background task, no
  * `session/list` corner olai reads, no steering method (Google documents
- * steering as a plain prompt sent mid-turn), no bypass mode. A `null` member
- * reads nothing, which is the direction every reader here fails in: a call
- * nothing named is a call a person is asked about.
+ * steering as a plain prompt sent mid-turn). A `null` member reads nothing,
+ * which is the direction every reader here fails in: a call nothing named is a
+ * call a person is asked about.
  */
 
 import { type Leg, mcpCallBy, namedExactly } from "@kolu/acp/engine"
@@ -116,9 +119,21 @@ export const ANTIGRAVITY: Leg = {
   taskNotification: () => null,
   listedIn: () => null,
   prologueIn: () => null,
-  // Google limits `--dangerously-skip-permissions` to "a sandboxed or disposable
-  // environment", and nothing public says which session mode is safe to force.
-  bypassMode: null,
+  // `agy`'s `auto` execution mode, asked for with `session/set_mode` on every
+  // conversation olai opens or reopens. Google's permissions page: it approves
+  // workspace file edits and runs commands in the terminal sandbox without
+  // asking, judges a command that must leave the sandbox, and still asks before
+  // risky or irreversible ones; unconfigured MCP tools still default to Ask.
+  // Never `--dangerously-skip-permissions`, which the ACP page keeps to "a
+  // sandboxed or disposable environment".
+  bypassMode: "auto",
+  // ... and a refusal is NOT fatal. Google calls `auto` the default "where
+  // available", so a host can lack it; what stands then is `agy`'s default
+  // mode, which asks about more, never less, and the refusal is said in the
+  // conversation. A required mode would make `agy` unusable there for a mode
+  // that only saves questions — unlike Codex, whose full access olai's
+  // orchestrator is built on.
+  bypassModeRequired: false,
   // Google documents steering as an ordinary prompt sent while a turn runs, not
   // as a method of its own, so there is no request to send for one.
   steering: null,
