@@ -122,7 +122,7 @@ Pressing the line, or **Open beside ›** at its end, opens the conversation in 
 | the palette | that name, with the document's path on the second line, `Agents · notes/plan.md` |
 | a pane's header, a tab and the phone's strip | that name and the word chat, `plan · chat`, so the chat's column is not the document's column |
 
-The agent is told in its first message that the conversation belongs to `notes/plan.md`. It is told that the document is its only memory, and to read it again before every answer. It is also told to change it only when you ask, and to leave the `---` block at its top exactly as it is.
+The agent is told in its first message that the conversation belongs to `notes/plan.md`. It is told that the document is its only memory, and to read it before it answers from it or changes it. After that, it is told to check the document's version and to read it again only when that changed. It is also told to change it only when you ask, and to leave the `---` block at its top exactly as it is.
 
 A chat on a row is told what a node agent is told: the rows under that row are its memory.
 

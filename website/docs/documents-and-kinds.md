@@ -54,9 +54,11 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
 [^chips]: Frontmatter properties are not a row's properties: a `date:` is not the day the journal reads, a `done:` is not a mark, and a `tags:` is not a tag, so `is:done`, `has:date` and `date:today` never match a document. The page draws them as chips, the way a row's page does, under the path heading and above the body. They are hidden while the editor is open, and `markdown_index` reports them.
 
-[^gate]: olai writes a whole document at a time, never a range of bytes. `create` refuses a path that already exists, and refuses anything but a relative `.md` path, judged one path segment at a time. `write` refuses a path that does not exist, so a typo cannot create a file. `delete` refuses a file anything still names, and an outline that is not empty.
+[^gate]: olai writes a whole document at a time, never a range of bytes. `create` refuses a path that already exists, and refuses anything but a relative `.md` path, judged one path segment at a time. `write` refuses a path that does not exist, so a typo cannot create a file.
 
-[^was]: A write may carry `was`, the text the caller last read, and is refused if the file changed in the meantime, which is checked on every retry. A delete looks for links in live titles and notes, links in document bodies, and values of properties declared `doc` in `_olai/Properties.olai`. Links from trashed rows do not hold a file back; declared property values still do.
+    `edit` replaces one exact passage, and is refused unless that passage is there exactly once or the call asks for every one. `delete` refuses a file anything still names, and an outline that is not empty.
+
+[^was]: A write may carry `version`, the short stamp `markdown_read` answers, or `was`, the text the caller last read, and an edit may carry `version`. Either is then refused if the file changed in the meantime, which is checked on every retry. A delete looks for links in live titles and notes, links in document bodies, and values of properties declared `doc` in `_olai/Properties.olai`. Links from trashed rows do not hold a file back; declared property values still do.
 
 [^body]: A relative `![](art/shot.png)` in a document is looked for in that document's own directory, where the same link in a note is looked for beside the note's outline. It is served from `/media/`, and only picture suffixes are allowed. A `..` that would climb above the served directory stops at its root. Nothing else is drawn: no remote host, no `data:` URI, no absolute path, no `.svg`. olai knows pictures by their paths and never loads their bytes.
 
@@ -84,7 +86,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
 [^registry]: The list of file kinds is called `vault.file-kinds` and belongs to the vault plugin. It matches suffixes exactly as they are registered, so `IMG_1234.JPG` and `a.OLAI` are claimed by nothing. A plugin may claim more suffixes, as hledger does for its ledger files ([plugins/hledger.md](plugins/hledger.md)). A picture is the one kind with a list of suffixes, because `.png` and `.webp` are two encodings of the same thing.
 
-[^shown]: The four kinds olai only shows have no editor and no tool that creates one. `markdown_create`, `markdown_write`, `markdown_index` and `markdown_read` take a `.md` file and refuse the rest. olai does not hold the contents of these files: it holds the path, and reads the contents when a reader opens the file.
+[^shown]: The four kinds olai only shows have no editor and no tool that creates one. `markdown_create`, `markdown_write`, `markdown_edit`, `markdown_index` and `markdown_read` take a `.md` file and refuse the rest. olai does not hold the contents of these files: it holds the path, and reads the contents when a reader opens the file.
 
     A `.html` page, a picture and a `.pdf` are served from `/media/`; a `.csv` is sent as text, the way a document's body is, which the `/media/` route will not do.
 

@@ -80,9 +80,11 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^memory]: The agent's own memory files are switched off under olai, and the instruction says so, so the agent does not go looking for a second memory.
 
-[^about]: A document's chat is told which document it belongs to, and that the document is its memory, to be read with `markdown_read` before every answer. It is told that the file is yours and changes only when you ask, and that the `---` block at the top is to be left exactly as it is. There are no rows under a document to write to, so none of the law about writing them is sent.
+[^about]: A document's chat is told which document it belongs to, and that the document is its memory. It is told to read it with `markdown_read` before it answers from it or changes it, then to check only its version and read it again when that changed.
 
-[^remind]: The reminder is one line, carried by every twentieth message a person sends. A document's chat is reminded to read the document again before answering. The number is `remind-every` on the chat row in `_olai/Settings.olai`, where `0` never reminds.
+    It is told that the file is yours and changes only when you ask, and to leave the `---` block at the top as it is. A document has no rows under it, so no law about writing rows is sent.
+
+[^remind]: The reminder is one line, carried by every twentieth message a person sends. A document's chat is reminded to answer from the document only as it stands now: check its version, and read it again if that changed or the text has dropped out of the conversation. The number is `remind-every` on the chat row in `_olai/Settings.olai`, where `0` never reminds.
 
 [^tidy]: The rows under an agent grow and nothing shortens them. Tidying is one turn olai starts itself: when the chat has been quiet long enough and enough rows have moved, the agent is asked to shorten its own rows and file them away. Nothing is tidied until you ask for it, chat by chat.
 

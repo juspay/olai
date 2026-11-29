@@ -100,7 +100,7 @@ ops: { /**
    * read (`markdown_write`'s `was`) through a channel it may not have.
    */
   documents: { output: DocumentAnswer, error: OpFailure },
-/** One document, whole — `markdown_read`. Refuses a path the set does not
+/** One document and its `version`, as much of it as `fields` names — `markdown_read`. Refuses a path the set does not
    *  hold rather than answering it, and refuses one the set could not read
    *  rather than answering empty: see `@olai/format`'s `DocumentBody`, and the
    *  paragraph above for how that differs from the collection's `get`. */
