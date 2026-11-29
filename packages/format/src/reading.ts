@@ -404,7 +404,8 @@ export const DocumentRequest = Schema.Struct({
 export type DocumentRequest = typeof DocumentRequest.Type
 
 /**
- * One document, whole: the path that was asked for and the text under it.
+ * One document: the path that was asked for, the `version` of the text under
+ * it, and as much of the rest — the text, who refers to it — as `fields` named.
  *
  * NO `{ missing }` ARM, which is where this parts company with
  * {@link NodeAnswer} and {@link SubtreeAnswer}, and the difference is real

@@ -206,7 +206,8 @@ export interface Asking {
   /** Every document under the served directory — `markdown_index`. The other
    *  kind of file, listed the way the outlines are. */
   readonly documents: Effect.Effect<DocumentAnswer, OpFailure>
-  /** One document, whole — `markdown_read`. The only read here that REFUSES a
+  /** One document's `version`, and as much of the rest as `fields` names —
+   *  `markdown_read`. The only read here that REFUSES a
    *  miss instead of answering it: a path is not an id, and the useful answer
    *  to a typo is the near miss ({@link ./query.ts}). */
   readonly document: (
