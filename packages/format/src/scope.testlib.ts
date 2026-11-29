@@ -584,7 +584,12 @@ export const readingOfVault = (vault: ReadonlyMap<string, string>): Reading =>
 export const vaultAt = (dir: string): ReadonlyMap<string, string> => {
   const vault = new Map<string, string>()
   const walk = (at: string): void => {
-    for (const entry of fs.readdirSync(path.join(dir, at), { withFileTypes: true })) {
+    // SORTED BY NAME: `readdirSync`'s order is the filesystem's, so an unsorted
+    // walk made the corpus — and every seeded draw over it — differ from one
+    // machine to the next for the same pinned vault.
+    const entries = fs.readdirSync(path.join(dir, at), { withFileTypes: true })
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const entry of entries) {
       const file = at === "" ? entry.name : `${at}/${entry.name}`
       if (entry.isDirectory()) walk(file)
       else if (fileKind(TEST_CLAIMS, file) !== null && !unkept(TEST_CLAIMS, file)) {
