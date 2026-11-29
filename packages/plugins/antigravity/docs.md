@@ -8,7 +8,7 @@ olai starts `agy acp --process-per-session` in the directory it serves.[^floor] 
 
 ## What it asks you about
 
-`agy` asks before it calls a tool of an MCP server, olai's own included.[^asks] olai puts every one of those questions to you, and answers none of them itself.[^rule] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
+olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] Whether `agy` still asks before olai's own tools in that mode is not tried yet.[^asks] olai puts every question `agy` asks to you, and answers none of them itself.[^rule] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
 
 ## What olai reads, and what it does not
 
@@ -28,7 +28,9 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^off]: Switch the plugin off either by putting `on: no` on the `antigravity` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
-[^asks]: Google's [permissions page](https://antigravity.google/docs/permissions) says "MCP tools default to Ask". Read against `agy` 1.5.19, the question names the tool as `mcp_<server>_<tool>` in a `name` field, and offers an allow option and a reject option.
+[^auto]: Google's [permissions page](https://antigravity.google/docs/permissions): in `auto`, `agy` edits files in your project and runs commands inside its terminal sandbox without asking. A command that must run outside the sandbox is judged automatically: safe, reversible ones run, risky or irreversible ones still ask. Files outside the project still ask. If `agy` refuses the mode, the conversation says so and carries on in `agy`'s default mode, which asks about more. The mode is one of the settings you can change.
+
+[^asks]: Google's [permissions page](https://antigravity.google/docs/permissions) says unconfigured MCP tools default to Ask, "subject to your active execution mode". Read against `agy` 1.5.19, a question names the tool as `mcp_<server>_<tool>` in a `name` field, and offers an allow option and a reject option.
 
 [^rule]: The question names a tool only as `mcp_<server>_<tool>`, with one underscore between server and tool. Tool names hold underscores too, so the name cannot say where the server's name ends: `mcp_olai_extra_x` could be olai's `extra_x` or a tool of a server called `olai_extra`. olai therefore approves nothing on its own, olai's own tools included.
 
