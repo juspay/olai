@@ -377,44 +377,39 @@ Then(
   },
 );
 
-/** How many times olai reminded this agent, counted by `REMINDER` itself the
- *  way {@link taughtTimes} counts the contract: the scripted agent says the
- *  prompt back, so each reminder is on the page twice — olai's notice, and the
- *  agent's echo of the message it rode under. */
-const remindedTimes = async (world: OlaiWorld): Promise<number> => {
+/** How many times olai reminded this agent, counted by the reminder's own
+ *  words the way {@link taughtTimes} counts the contract: the scripted agent
+ *  says the prompt back, so each reminder is on the page twice — olai's
+ *  notice, and the agent's echo of the message it rode under. */
+const remindedTimes = async (world: OlaiWorld, words: string): Promise<number> => {
   const said = await world.page.locator("body").innerText();
-  return Math.floor((said.split(REMINDER).length - 1) / 2);
+  return Math.floor((said.split(words).length - 1) / 2);
+};
+
+const remindedExactly = async (world: OlaiWorld, words: string, times: number): Promise<void> => {
+  await world.waitUntil(
+    async () => (await remindedTimes(world, words)) === times,
+    `the conversation to carry the reminder ${times} time(s), and it carries ` +
+      `${await remindedTimes(world, words)}`,
+  );
 };
 
 Then(
   "the agent was reminded of its writing rule {int} time(s)",
   async function (this: OlaiWorld, times: number) {
-    await this.waitUntil(
-      async () => (await remindedTimes(this)) === times,
-      `the conversation to carry the reminder ${times} time(s), and it carries ` +
-        `${await remindedTimes(this)}`,
-    );
+    await remindedExactly(this, REMINDER, times);
   },
 );
 
-/** ...AND A NOTE'S REMINDER, counted the same way by the words that open it:
- *  the sentence names `version` and `fields: []` in backticks, which a drawn
- *  echo may render as code, so the count reads the plain clause before the
- *  first dash rather than the whole sentence. */
+/** A NOTE'S REMINDER is counted by the words that open it: the sentence names
+ *  `version` and `fields: []` in backticks, which a drawn echo may render as
+ *  code, so the count reads the plain clause before the first dash. */
 const NOTE_REMINDER_OPENS = NOTE_REMINDER.split(" — ")[0] ?? NOTE_REMINDER;
 
 Then(
   "the agent was reminded to check its note {int} time(s)",
   async function (this: OlaiWorld, times: number) {
-    const remindedOfNote = async (): Promise<number> => {
-      const said = await this.page.locator("body").innerText();
-      return Math.floor((said.split(NOTE_REMINDER_OPENS).length - 1) / 2);
-    };
-    await this.waitUntil(
-      async () => (await remindedOfNote()) === times,
-      `the conversation to carry the note's reminder ${times} time(s), and it carries ` +
-        `${await remindedOfNote()}`,
-    );
+    await remindedExactly(this, NOTE_REMINDER_OPENS, times);
   },
 );
 
