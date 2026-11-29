@@ -41,6 +41,7 @@ import {
 import { readingOf, recordsOf } from "@olai/format/testlib"
 import {
   codecFor,
+  documentVersion,
   make as makeOps,
   type Store as OutlineStore,
   type Tool,
@@ -375,6 +376,7 @@ test("the tool list is reads and writes, and nothing that names a byte", async (
       "git_commit",
       "git_push",
       "markdown_create",
+      "markdown_edit",
       "markdown_index",
       "markdown_read",
       "markdown_write",
@@ -592,6 +594,9 @@ test("both annotation hints are pinned, for a read and for a write", async () =>
     // the disk, both answer out of the served snapshot.
     expect(of("markdown_index")).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     expect(of("markdown_read")).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+    // The passage verb is a write on the same terms as the whole-text one.
+    expect(of("markdown_edit")).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+    expect(of("markdown_write")).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     expect(of("outlines_done")).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     expect(of("outlines_trash")).toMatchObject({ readOnlyHint: false, destructiveHint: true })
   })
@@ -611,18 +616,18 @@ test("initialize tells a host what olai is, and nothing the tools disprove", asy
     // while `markdown_write` was already on the list, which is a claim an agent
     // disproves with its second call — after which the rest of the text is
     // decoration. So the one sentence that cannot come back is pinned against
-    // the tools actually offered: documents are files, and four of these verbs
+    // the tools actually offered: documents are files, and five of these verbs
     // name one.
     expect(said).not.toContain("no file access")
     const { tools } = await client.listTools()
     // BY ROW rather than by the word "document", and the filter had to change
     // because the NAMES did: a verb is named relative to the row that owns it
-    // now, so the four that are about documents say `markdown_` and no longer
+    // now, so the five that are about documents say `markdown_` and no longer
     // say `document` at all (#546). What is being asserted is unchanged — that
-    // this row's four verbs are offered, and that they are what makes the "no
+    // this row's verbs are offered, and that they are what makes the "no
     // file access" sentence above one this face would disprove.
     expect(tools.map((tool) => tool.name).filter((name) => name.startsWith("markdown_")).sort())
-      .toEqual(["markdown_create", "markdown_index", "markdown_read", "markdown_write"])
+      .toEqual(["markdown_create", "markdown_edit", "markdown_index", "markdown_read", "markdown_write"])
 
     // THE SAME PIN, ONE UNIT ALONG. `trash_empty` empties `_olai/Trash.olai`
     // and `files_delete` removes a file, so an enumeration that stopped at
@@ -646,10 +651,13 @@ test("initialize tells a host what olai is, and nothing the tools disprove", asy
     ).toEqual(["files_delete", "trash_empty"])
 
     // …and the claims that actually do the work still hold over the whole
-    // table: no path outside the served directory, and nothing that can name
-    // part of a file. Those are what make this a charter rather than a tour.
+    // table: no path outside the served directory, and no offset or range into
+    // a file — `markdown_edit` quotes the passage it replaces rather than
+    // naming a place. Those are what make this a charter rather than a tour.
     expect(said).toContain("no path outside the served directory")
-    expect(said).toContain("no way to name part of a file")
+    expect(said).toContain("no offset or range into a file")
+    expect(said).toContain("write one back whole or replace one exact passage")
+    expect(said).not.toContain("no way to name part of a file")
 
     // NO PANEL SENTENCE HERE, and that is the claim rather than an omission:
     // this fixture mounts no `chat` row, and "a person reads your answer in
@@ -1151,6 +1159,7 @@ test("markdown_read answers the text a write would replace", async () => {
     // this rather than from the title.
     expect(withoutAge(answered.structured)).toEqual({
       file: "notes/cabinets.md",
+      version: documentVersion("\n\n  Walnut, or birch.\n"),
       text: "\n\n  Walnut, or birch.\n",
       // Which vault this text came out of — on every answer, so a reader can
       // never be looking at the right document from the wrong directory.
@@ -1182,6 +1191,39 @@ test("read then write is one loop: what was read is what the guard takes", async
     // And the read moved with the write — same snapshot, no second read path.
     expect((await call(client, "markdown_read", { file: "finishes.md" })).structured["text"])
       .toBe("# Finishes\n\nDoors: matte.\nHandles: brass.\n")
+  })
+})
+
+/**
+ * THE SHORT LOOP: read the `version`, change one passage at it, and the answer
+ * hands back the version the next read reports — so a second edit chains on
+ * it without the document crossing the wire again.
+ */
+test("read, edit one passage at that version, read again", async () => {
+  await withTools(VAULT, async ({ client, read }) => {
+    const first = (await call(client, "markdown_read", { file: "finishes.md", fields: [] })).structured
+    expect(Object.keys(withoutAge(first)).sort()).toEqual(["file", "root", "version"])
+    const edited = await call(client, "markdown_edit", {
+      file: "finishes.md",
+      old: "Doors: matte.",
+      new: "Doors: matte.\nHinges: brass.",
+      version: first["version"],
+    })
+    expect(edited.isError).toBe(false)
+    expect(read("finishes.md")).toBe("# Finishes\n\nDoors: matte.\nHinges: brass.\n")
+    const again = (await call(client, "markdown_read", { file: "finishes.md" })).structured
+    expect(again["version"]).toBe(edited.structured["version"])
+    expect(again["version"]).not.toBe(first["version"])
+
+    // …and the version it started from is now stale: the same edit is refused.
+    const stale = await call(client, "markdown_edit", {
+      file: "finishes.md",
+      old: "Hinges: brass.",
+      new: "Hinges: steel.",
+      version: first["version"],
+    })
+    expect(stale.isError).toBe(true)
+    expect(read("finishes.md")).toBe("# Finishes\n\nDoors: matte.\nHinges: brass.\n")
   })
 })
 

@@ -134,7 +134,7 @@ ops: { /**
  */
 export const dispatch = {
   "edit.apply": ["doc", "docNew"],
-  "ops.run": ["doc", "create-doc"],
+  "ops.run": ["doc", "create-doc", "edit-doc"],
 } as const
 /**
  * WHICH FACE SEES WHAT — this row's whole grant, over this row's own spec.

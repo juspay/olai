@@ -146,9 +146,12 @@ export const SERVER_INFO = { name: "olai", version: "0.1.0" } as const
  * a range — a NODE for an outline, a whole TEXT for a document, a whole
  * TRASH for `trash_empty` — and the namespace is the served set rather than
  * a disk: there is no listing that is not this directory's own, no path outside
- * it, no shell and no grep. That is what the rows' own tables enforce between
- * them — the vocabulary is closed even though it is no longer written in one
- * place — so this sentence and those lists say one thing.
+ * it, no shell and no grep. `markdown_edit` does not break that: it QUOTES one
+ * exact passage and is refused unless the passage is there exactly once, so it
+ * names words rather than a place, and what it writes is still the whole text.
+ * That is what the rows' own tables enforce between them — the vocabulary is
+ * closed even though it is no longer written in one place — so this sentence
+ * and those lists say one thing.
  *
  * THE THIRD AND FOURTH UNITS ARE THE SAME LESSON READ ONCE MORE.
  * `trash_empty` empties `_olai/Trash.olai` and `files_delete` removes a file,
@@ -217,11 +220,11 @@ const INSTRUCTIONS =
   "olai serves a directory of outlines and the documents beside them. Everything here " +
   "is NODES and whole FILES, never bytes: search and read to find a node, then use " +
   "the write tools to change it; list and read a `.md` document by path, and write one " +
-  "back whole; `trash_empty` empties `_olai/Trash.olai`'s records; and `files_delete` " +
+  "back whole or replace one exact passage; `trash_empty` empties `_olai/Trash.olai`'s records; and `files_delete` " +
   "removes a document or an emptied outline — guarded, and not to be put back, so a " +
   "path you are not sure of is a refusal you want. There is no filesystem under this " +
-  "— no shell, no grep, no path outside the served directory, and no way to name part " +
-  "of a file — and that is deliberate.\n\n" +
+  "— no shell, no grep, no path outside the served directory, and no offset or range " +
+  "into a file — and that is deliberate.\n\n" +
   "An address is the app's own — there is no host or port to know: `/#<id>` names a " +
   "node to reveal in its outline; `/zoom/#<id>` opens its standalone page. `/<path>` names a document or an outline, `/<path>#<element>` a " +
   "row of that outline or a heading of that document. A tool's `at` (`#a1b2c3`, " +

@@ -126,7 +126,14 @@ export const CALLS: Record<string, ReadonlyArray<unknown>> = {
   // ways in or neither — is the MCP face's own test and
   // `an_external_agent.feature`'s, where the refusal travels as a tool result
   // rather than being discharged by an `orDie` that would simply throw.
-  markdown_read: [{ file: "notes/finishes.md" }, { file: "plain.md" }],
+  // …and SHAPED both ways the dial allows: the version alone, which is the
+  // freshness check, and the text without who refers to it.
+  markdown_read: [
+    { file: "notes/finishes.md" },
+    { file: "plain.md" },
+    { file: "notes/finishes.md", fields: [] },
+    { file: "notes/finishes.md", fields: ["text"] },
+  ],
 }
 
 /** The read arms of ONE ROW'S table — narrowed, so a caller gets `answers` and

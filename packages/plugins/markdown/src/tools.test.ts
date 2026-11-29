@@ -21,7 +21,7 @@
  * that would simply throw.
  */
 
-import { NO_SEARCH } from "@olai/ops"
+import { documentVersion, NO_SEARCH } from "@olai/ops"
 import {
   escapedIn,
   gaveOf,
@@ -81,11 +81,17 @@ test("the fixture reaches every optional field, so the check is not vacuous", ()
     { file: "torn.md", unreadable: [expect.any(String)] },
   ])
 
-  // And one body, whole — the text a `markdown_write` guard is judged against.
+  // And one body, whole — the text a `markdown_write` guard is judged against,
+  // with the version a write takes in its place.
+  const version = documentVersion("# Finishes\n\nDoors: matte.\n")
   expect(of("read")[0]).toEqual({
     file: "notes/finishes.md",
+    version,
     text: "# Finishes\n\nDoors: matte.\n",
   })
+  // The two shaped reads: the version alone, and the text alone.
+  expect(of("read")[2]).toEqual({ file: "notes/finishes.md", version })
+  expect(of("read")[3]).toEqual({ file: "notes/finishes.md", version, text: "# Finishes\n\nDoors: matte.\n" })
 })
 
 /** WHAT AN AGENT ACTUALLY READS — the flat ban {@link escapedIn} argues, over
@@ -97,4 +103,5 @@ test("no tool describes itself with an escaped newline", () => {
   expect(escapedIn(tools)).toEqual([])
   expect(paragraphsIn(tools, "index")).toBeGreaterThan(0)
   expect(paragraphsIn(tools, "read")).toBeGreaterThan(0)
+  expect(paragraphsIn(tools, "edit")).toBeGreaterThan(0)
 })
