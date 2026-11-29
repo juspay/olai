@@ -61,7 +61,7 @@
  */
 
 import { createHash } from "node:crypto"
-import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -486,7 +486,7 @@ export const mailAnswer = (verb: GmailVerb, args: ReadonlyArray<string>, directo
     const [head, ...body] = raw.split("\r\n\r\n")
     const headers = Object.fromEntries(Object.entries(headersOf(head!)).map(([name, value]) => [name, decodeWords(value)]))
     const record = { id, headers, ...draftContents(headers["Content-Type"] ?? "", body.join("\r\n\r\n")), args, file }
-    writeFileSync(saved, JSON.stringify(record))
+    writeWhole(saved, JSON.stringify(record))
     return ok({ id, "message-id": `message_${id}`, "thread-id": args.includes("--thread-id") ? flag("--thread-id") : null })
   }
   const originals = [...THREADS]
@@ -547,8 +547,20 @@ export const mailAnswer = (verb: GmailVerb, args: ReadonlyArray<string>, directo
   const remove = verb.id === "threads.untrash" ? ["TRASH"] : values("--remove-label")
   if ([...add, ...remove].some(id => !LABELS.labels.some(l => l.id === id))) return failed("Invalid label: unknown label id")
   for (const message of thread.messages) message["label-ids"] = [...new Set([...message["label-ids"], ...add])].filter(id => !remove.includes(id))
-  writeFileSync(path.join(directory, `thread-${thread.id}.json`), JSON.stringify(thread))
+  writeWhole(path.join(directory, `thread-${thread.id}.json`), JSON.stringify(thread))
   return ok(`Gmail thread ${thread.id} successfully modified`)
+}
+
+/** A state file written WHOLE: to a temporary name beside it, then renamed over
+ *  it. A bulk call runs several of these processes at once, each reading every
+ *  `thread-*.json` while another writes one, and a plain `writeFileSync`
+ *  truncates first — a reader in that instant parsed an empty or half-written
+ *  file ("JSON Parse error: Unexpected EOF") and the call failed. The temporary
+ *  name matches none of the patterns the readers list. */
+const writeWhole = (file: string, text: string): void => {
+  const temporary = `${file}.${process.pid}.tmp`
+  writeFileSync(temporary, text)
+  renameSync(temporary, file)
 }
 
 interface FakeHistory {
@@ -573,7 +585,7 @@ const deliverMail = (directory: string, id: string, subject: string, inbox: bool
   }
   const message = { payload: { mimeType: "text/plain", parts: [] }, id: id + history.latest, "label-ids": inbox ? ["INBOX", "UNREAD"] : ["UNREAD"], snippet: subject + " preview", headers: [{ name: "Subject", value: subject }, { name: "From", value: "Ravi <ravi@example.com>" }, { name: "Date", value: "2026-09-15T09:15:00Z" }] }
   thread.messages.push(message)
-  writeFileSync(file, JSON.stringify(thread))
+  writeWhole(file, JSON.stringify(thread))
   history.records.push({ id: history.latest, "messages-added": [message.id], "messages-deleted": [], "labels-added": [], "labels-removed": [], "messages-added-details": [{ id: message.id, "thread-id": id, "label-ids": message["label-ids"] }] })
-  writeFileSync(path.join(directory, "history.json"), JSON.stringify(history))
+  writeWhole(path.join(directory, "history.json"), JSON.stringify(history))
 }
