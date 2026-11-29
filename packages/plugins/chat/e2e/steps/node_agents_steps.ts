@@ -34,7 +34,7 @@ import { selector } from "@olai/web/testlib";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 
 import { attr } from "@olai/tests/harness/selectors.ts";
-import { REMINDER } from "../../src/teaching.ts";
+import { NOTE_REMINDER, REMINDER } from "../../src/teaching.ts";
 
 import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -393,6 +393,27 @@ Then(
       async () => (await remindedTimes(this)) === times,
       `the conversation to carry the reminder ${times} time(s), and it carries ` +
         `${await remindedTimes(this)}`,
+    );
+  },
+);
+
+/** ...AND A NOTE'S REMINDER, counted the same way by the words that open it:
+ *  the sentence names `version` and `fields: []` in backticks, which a drawn
+ *  echo may render as code, so the count reads the plain clause before the
+ *  first dash rather than the whole sentence. */
+const NOTE_REMINDER_OPENS = NOTE_REMINDER.split(" — ")[0] ?? NOTE_REMINDER;
+
+Then(
+  "the agent was reminded to check its note {int} time(s)",
+  async function (this: OlaiWorld, times: number) {
+    const remindedOfNote = async (): Promise<number> => {
+      const said = await this.page.locator("body").innerText();
+      return Math.floor((said.split(NOTE_REMINDER_OPENS).length - 1) / 2);
+    };
+    await this.waitUntil(
+      async () => (await remindedOfNote()) === times,
+      `the conversation to carry the note's reminder ${times} time(s), and it carries ` +
+        `${await remindedOfNote()}`,
     );
   },
 );
