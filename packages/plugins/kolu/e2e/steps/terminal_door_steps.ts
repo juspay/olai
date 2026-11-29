@@ -85,7 +85,7 @@ Then(
     // (`data-glyph`, `@kolu/solid-statepip`'s own attribute) and its paths are
     // the ones kolu's own glyph table holds for that kind. Read off the table
     // rather than typed here, so a redrawn letter in kolu moves this with it.
-    const pip = rowOn(this, id).locator(`[data-glyph="${ANTIGRAVITY}"]`).first();
+    const pip = rowOn(this, id).locator(attr("data-glyph", ANTIGRAVITY)).first();
     await pip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const drawn = await pip.locator("path").evaluateAll((paths) => paths.map((p) => p.getAttribute("d")));
     for (const d of pipGlyph(ANTIGRAVITY).paths) {
