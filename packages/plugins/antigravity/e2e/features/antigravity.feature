@@ -31,24 +31,25 @@ Feature: Antigravity CLI as a chat agent
     And there should be no page errors
 
   @antigravity @scratch:chat
-  Scenario: One of olai's own tools is answered without anybody being asked
+  Scenario: One of olai's own tools is put to the person, and lands only once allowed
     When I open the "Antigravity CLI" agent on node "kitchen"
     And the node agent's fold is ready
-    # `agy` asks before an MCP tool. The request names the tool in its `name`
-    # field as `mcp_<server>_<tool>`, the server is the one olai handed, and an
-    # allow option is offered, so olai answers it by that option's kind.
+    # `agy` asks before an MCP tool, and its request names the tool only as
+    # `mcp_<server>_<tool>`: one underscore cannot say where the server's name
+    # ends, so olai approves nothing itself. The card is the person's.
     And I ask the agent "done order"
+    Then the chat shows a question
+    And node "order" is not done
+    When I choose "Permit"
     Then the chat eventually shows "marked order done"
     And node "order" is done
-    And the chat shows no question
     And the page has not reloaded
 
   @antigravity @scratch:chat
   Scenario: A tool of a server olai did not hand is put to the person
     When I open the "Antigravity CLI" agent on node "kitchen"
     And the node agent's fold is ready
-    # The same spelling for a server that is not olai's: nothing recognises
-    # it, so a person is asked.
+    # The same spelling for a server that is not olai's: a person is asked.
     And I ask the agent "foreign"
     Then the chat shows a question
 

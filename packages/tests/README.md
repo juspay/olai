@@ -901,13 +901,15 @@ olai started it that way, and started as `acp --login` it writes
 nothing was started. The shapes it is faithful to were read against `agy`
 1.5.19 in one sampled turn: a tool's name is a `name` field spelled
 `mcp_<server>_<tool>` beside a display `title`, a permission is asked before
-every MCP call with an allow option first, the completion carries the tool's
+every MCP call with an allow option first and nothing naming the server apart
+from the tool (so olai answers none of them, and a scenario presses the
+card), the completion carries the tool's
 text rather than its structured answer, and the model is a `configOptions`
 select of category `model`. Every value in it is invented. `session/load`,
 `session/cancel` and a mid-turn prompt are the ACP specification's plain
 shape, because the sample did not cover them. Behaviour is keyed on the prompt
-text: `hello`, `done <node>`, `foreign` (a tool of a server olai did not hand)
-and `settings`.
+text: `hello`, `done <node>` (asks, then marks the node once allowed),
+`foreign` (a tool of a server olai did not hand) and `settings`.
 
 ## The fake kolu
 

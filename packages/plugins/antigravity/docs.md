@@ -8,7 +8,7 @@ olai starts `agy acp --process-per-session` in the directory it serves.[^floor] 
 
 ## What it asks you about
 
-`agy` asks before it calls a tool of an MCP server.[^asks] olai answers that question itself when the tool is one of its own, and puts every other one to you.[^rule] To stop `agy` asking about another server's tools, add an allow rule in `agy`'s own permissions.[^allow]
+`agy` asks before it calls a tool of an MCP server, olai's own included.[^asks] olai puts every one of those questions to you, and answers none of them itself.[^rule] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
 
 ## What olai reads, and what it does not
 
@@ -30,9 +30,9 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^asks]: Google's [permissions page](https://antigravity.google/docs/permissions) says "MCP tools default to Ask". Read against `agy` 1.5.19, the question names the tool as `mcp_<server>_<tool>` in a `name` field, and offers an allow option and a reject option.
 
-[^rule]: olai answers without asking you only when the question names a tool, the name is `mcp_<server>_<tool>` for a server olai handed this conversation, and an option means allow. A tool of `agy`'s own, a server you configured, or an unnamed call reaches you. A server you configured whose name starts with olai's server name and an underscore would be read as olai's.
+[^rule]: The question names a tool only as `mcp_<server>_<tool>`, with one underscore between server and tool. Tool names hold underscores too, so the name cannot say where the server's name ends: `mcp_olai_extra_x` could be olai's `extra_x` or a tool of a server called `olai_extra`. olai therefore approves nothing on its own, olai's own tools included.
 
-[^allow]: Google spells an allow rule `mcp(server/tool)` for one tool, or `mcp(server/*)` for every tool of one server, in `agy`'s own permissions. olai never changes those settings ([permissions](https://antigravity.google/docs/permissions)).
+[^allow]: Google spells an allow rule `mcp(server/tool)` for one tool, or `mcp(server/*)` for every tool of one server, in `agy`'s own permissions ([permissions](https://antigravity.google/docs/permissions)). olai hands its own tools as the server `olai`, so the rule for them is `mcp(olai/*)`. Another server a conversation is handed, such as `browser` from the browsing plugin, goes by its own name. Whether such a rule stops the question in an olai chat is not tried. olai never changes those settings.
 
 [^read]: Read against `agy` 1.5.19: the tool name is the `name` field on the call, never its title. The model is the one session option of category `model`, shown under `agy`'s own label. Every option `agy` offers, such as the model, the thinking level and the mode, is drawn as a setting you can change.
 

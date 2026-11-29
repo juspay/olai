@@ -2,10 +2,10 @@
  * THE RULE THAT MUST NOT LOOSEN, over invented frames in the sampled shape.
  *
  * `agy` names an MCP tool `mcp_<server>_<tool>` in a `name` field beside the
- * title (read against `agy` 1.5.19, `./leg.ts`). What is held here is that the
- * leg recognises exactly that, off exactly that field, for exactly the servers
- * olai handed — and that every other spelling, a server olai did not hand, a
- * request with nothing to allow, and an unnamed call all reach a person.
+ * title (read against `agy` 1.5.19, `./leg.ts`). The leg reads that for
+ * DISPLAY, off exactly that field. It approves nothing: the request does not
+ * state the server apart from the tool, and one underscore cannot say where a
+ * server's name ends, so every permission request reaches a person.
  */
 
 import { describe, expect, test } from "bun:test"
@@ -14,15 +14,12 @@ import type { PermissionOption } from "@agentclientprotocol/sdk"
 import { ANTIGRAVITY, allowedWithoutAsking, mcpCall, toolNameIn } from "./leg.ts"
 import { announced, OPTIONS, toolName } from "./testlib.ts"
 
-const GIVEN = ["olai"]
+/** What a conversation hands when the kolu and browsing plugins are on. */
+const GIVEN = ["olai", "kolu", "browser"]
 const ALLOW_ALL: ReadonlyArray<PermissionOption> = [
   { optionId: "a1", name: "Permit", kind: "allow_once" },
   { optionId: "a2", name: "Permit always", kind: "allow_always" },
   { optionId: "r1", name: "Refuse", kind: "reject_once" },
-]
-const REFUSE_ONLY: ReadonlyArray<PermissionOption> = [
-  { optionId: "r1", name: "Refuse", kind: "reject_once" },
-  { optionId: "r2", name: "Refuse always", kind: "reject_always" },
 ]
 
 describe("which tool a call is", () => {
@@ -58,36 +55,23 @@ describe("which of olai's tools a row is (display)", () => {
 })
 
 describe("which permissions are answered without asking", () => {
-  test("the sampled spelling of a handed server's tool is allowed, by the option's kind", () => {
-    // Allow-first and reject-first lists alike: chosen by `kind`, never by place.
-    expect(allowedWithoutAsking(toolName("olai", "outlines_done"), GIVEN, OPTIONS)).toBe("fake-permit")
-    expect(allowedWithoutAsking(toolName("olai", "outlines_done"), GIVEN, [...ALLOW_ALL].reverse())).toBe("a2")
-  })
-
-  test("the same spelling for a server olai did not hand reaches a person", () => {
-    expect(allowedWithoutAsking(toolName("elsewhere", "outlines_done"), GIVEN, ALLOW_ALL)).toBeNull()
-  })
-
-  test("every other agent's spelling, and Google's rule spelling, reaches a person", () => {
-    for (const other of ["mcp__olai__outlines_done", "mcp__olai_outlines_done", "tools.olai.outlines_done", "olai/outlines_done", "olai_outlines_done"]) {
-      expect(allowedWithoutAsking(other, GIVEN, ALLOW_ALL)).toBeNull()
+  test("none: a server named after a handed one plus an underscore reads the same", () => {
+    for (const name of [
+      "mcp_olai_outlines_done",
+      "mcp_olai_extra_drop_everything",
+      "mcp_browser_use_run_task",
+      "mcp_kolu_tools_wipe",
+      "mcp_elsewhere_x",
+    ]) {
+      expect(allowedWithoutAsking(name, GIVEN, ALLOW_ALL)).toBeNull()
+      expect(allowedWithoutAsking(name, GIVEN, OPTIONS)).toBeNull()
     }
   })
 
-  test("a builtin of agy's own reaches a person", () => {
-    expect(allowedWithoutAsking("run_command", GIVEN, ALLOW_ALL)).toBeNull()
-  })
-
-  test("a request that offers nothing to allow reaches a person", () => {
-    expect(allowedWithoutAsking(toolName("olai", "outlines_done"), GIVEN, REFUSE_ONLY)).toBeNull()
-  })
-
-  test("an unnamed call reaches a person", () => {
-    expect(allowedWithoutAsking(null, GIVEN, ALLOW_ALL)).toBeNull()
-  })
-
-  test("with no server handed, nothing is ours", () => {
-    expect(allowedWithoutAsking(toolName("olai", "outlines_done"), [], ALLOW_ALL)).toBeNull()
+  test("none: every other agent's spelling, Google's rule spelling, a builtin, an unnamed call", () => {
+    for (const other of ["mcp__olai__outlines_done", "mcp__olai_outlines_done", "tools.olai.outlines_done", "olai/outlines_done", "olai_outlines_done", "run_command", null]) {
+      expect(allowedWithoutAsking(other, GIVEN, ALLOW_ALL)).toBeNull()
+    }
   })
 })
 

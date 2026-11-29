@@ -15,9 +15,10 @@
  *     `mcp_<server>_<tool>`, on the `tool_call`, on every `tool_call_update`
  *     and on the `toolCall` of a `session/request_permission` alike. The
  *     `title` beside it is display text and is never read here.
- *   - **`agy` asks before calling a tool of a server olai handed**, with an
- *     allow-flavoured option in the request, so olai's own tools can be
- *     answered by {@link allowedWithoutAsking} under the shared rule.
+ *   - **`agy` asks before calling a tool of an MCP server**, and its request
+ *     names the tool by that same `name` alone: nothing in the request states
+ *     the SERVER apart from the tool. So the request cannot say which server a
+ *     tool belongs to, and {@link allowedWithoutAsking} answers none of them.
  *   - **the model is the one `configOptions` entry of category `model`**, and
  *     the model reported current is one of its values, so the header reads it
  *     exactly ({@link ANTIGRAVITY}'s `models`).
@@ -30,7 +31,7 @@
  * nothing named is a call a person is asked about.
  */
 
-import { allowingOurs, type Leg, mcpCallBy, namedExactly } from "@kolu/acp/engine"
+import { type Leg, mcpCallBy, namedExactly } from "@kolu/acp/engine"
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
@@ -41,11 +42,10 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
  * What `agy` calls the tools of the MCP server named `server`: the prefix of
  * the frame's `name`. Read against `agy` 1.5.19.
  *
- * A PREFIX, so it carries one known limit, and it is the same one every prefix
- * spelling in kolu's helpers carries: `agy` joins server and tool with an
- * underscore, so a server of the person's own named `<ours>_<more>` would spell
- * its tools inside ours. olai hands one server under its own name; the docs
- * page says so beside the rule.
+ * DISPLAY ONLY. `agy` joins server and tool with one underscore and tool names
+ * carry underscores too, so a server named `<handed>_<more>` spells its tools
+ * inside a handed server's prefix: the name cannot say where the server ends.
+ * A row may be drawn under the wrong server for that; nothing is approved by it.
  */
 export const spelling = (server: string): string => `mcp_${server}_`
 
@@ -75,16 +75,17 @@ export const mcpCall: Leg["mcpCall"] = (frame, servers) =>
 // ── which permissions are answered without asking ──────────────────────
 
 /**
- * The option a permission request is answered with WITHOUT asking a person, or
- * `null` when it is a person's to answer.
+ * The option a permission request is answered with WITHOUT asking a person —
+ * never, on this wire.
  *
- * kolu's shared rule over this wire's spelling, and nothing wider: the tool is
- * named ({@link toolNameIn}), the name is `mcp_<server>_…` for a server WE
- * handed this session, and the request offers an allow-flavoured option, chosen
- * by its `kind` and never by its place. A builtin of `agy`'s own, a server of the
- * person's own configuring, an unnamed call — every one of those is a person's.
+ * Positive recognition needs the request to say WHICH SERVER a tool belongs to,
+ * exactly, and `agy`'s does not: the server is only the head of a name whose
+ * joint is an underscore ({@link spelling}), so `mcp_olai_extra_x` could be
+ * olai's `extra_x` or a tool of a server called `olai_extra`. Every request is
+ * therefore the person's. `agy`'s own permission rules, which know each server
+ * exactly (Google's `mcp(<server>/*)`), are where a person stops being asked.
  */
-export const allowedWithoutAsking: Leg["allowedWithoutAsking"] = allowingOurs(spelling)
+export const allowedWithoutAsking: Leg["allowedWithoutAsking"] = () => null
 
 // ── the leg ────────────────────────────────────────────────────────────
 

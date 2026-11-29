@@ -10,9 +10,11 @@
  *     field, spelled `mcp_<server>_<tool>`, beside a display `title`; its
  *     arguments are under both `rawInput` and `args`; its kind is `other`
  *     (`olai-plugin-antigravity/testlib`'s `announced`);
- *   - before calling a tool of a handed server it sends
+ *   - before calling a tool of an MCP server it sends
  *     `session/request_permission` whose `toolCall` carries the same frame,
- *     with an allow option first and a reject option second;
+ *     with an allow option first and a reject option second; nothing in the
+ *     request names the server apart from the tool, so olai answers none of
+ *     them itself and every one is put to the person;
  *   - the completion carries the tool's text under `rawOutput` and as one
  *     content block (`completed`);
  *   - `session/new` answers `configOptions` with a `model` select (category
@@ -39,7 +41,7 @@
  * Behaviour is keyed on the prompt text:
  *
  *   hello         one chunk of prose
- *   done <node>   asks to call olai's `outlines_done`, then calls it
+ *   done <node>   asks to call olai's `outlines_done`, then calls it if allowed
  *   foreign       asks to call a tool of a server olai did not hand
  *   settings      says the session's current option values
  *   anything      `agy says: <text>`
