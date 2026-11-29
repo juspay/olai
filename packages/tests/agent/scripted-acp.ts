@@ -25,6 +25,12 @@ import { nativeActivity } from "./native-activity.ts"
  *                vault does unprompted, and what used to reload the whole app
  *   done <id>    call `outlines_done` on that node, then say so
  *   add <title>  call `outlines_add` under the first outline's first root
+ *   passage <file> from <old> to <new>   change ONE PASSAGE of a document
+ *                through this session's own door: read its `version`
+ *                (`markdown_read` with `fields: []`), then `markdown_edit`
+ *                `<old>` to `<new>` at that version (`\n` is a newline in
+ *                either), and say what the edit answered, a refusal
+ *                included, as JSON
  *   edit [file]  report a DIRECT file edit, as a `diff` content block — an
  *                outline if the name ends `.olai` (`yard.olai`'s gains a
  *                wikilink in a title), an over-budget rewrite for
@@ -1768,6 +1774,24 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (property) {
     const answer = await useTool("outlines_prop", { id: property[1], key: property[2], value: property[3] })
     say(JSON.stringify(answer))
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+  // ONE PASSAGE, through the session's door: the read the note chat's contract
+  // teaches (the version alone), then the edit conditional on it — the two
+  // calls an agent changing a document makes, in that order.
+  const passage = /^passage (\S+) from (.+?) to (.+)$/.exec(mailWords)
+  if (passage) {
+    const file = passage[1]!
+    const read = await useTool("markdown_read", { file, fields: [] })
+    const version = (read["structuredContent"] as { readonly version?: unknown } | undefined)?.version
+    const answer = await useTool("markdown_edit", {
+      file,
+      old: passage[2]!.replace(/\\n/g, "\n"),
+      new: passage[3]!.replace(/\\n/g, "\n"),
+      ...(typeof version === "string" ? { version } : {}),
+    })
+    say("```json\n" + JSON.stringify(answer) + "\n```")
     reply(id, { stopReason: "end_turn" })
     return
   }

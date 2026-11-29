@@ -329,6 +329,43 @@ Feature: A chat about a note
     And the note "notes/plan.md" has no chat
     And there should be no page errors
 
+  # THE ISSUE'S OWN WORKFLOW, through the chat's own door rather than a
+  # terminal's: the document's chat reads the version alone, changes one
+  # passage at it, and every other byte — the tie in the front matter
+  # included — is what it was. The open page draws the new words in place.
+  Scenario: A document's chat changes one passage of its document
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan\n\nThe cabinets land on Tuesday."
+    And I open the document "notes/plan.md"
+    And I mark the page
+    When I ask about this page "first question"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the agent has answered "first question" exactly once
+    When I remember the served bytes of "notes/plan.md"
+    And I ask the agent "passage notes/plan.md from on Tuesday to on **Thursday**"
+    Then the agent has answered "edit: notes/plan.md" exactly once
+    And the served bytes of "notes/plan.md" are the remembered ones with "on Tuesday" replaced by "on **Thursday**"
+    And the note "notes/plan.md" carries a chat as "plan-chat"
+    And the document renders bold text "Thursday"
+    And the page has not reloaded
+    And there should be no page errors
+
+  # ...AND THAT DOOR IS FENCED TOO: the same chat, editing its own tie through
+  # one passage, is refused by the key's name, and the file is as it was.
+  Scenario: A document's chat cannot move its own tie through an edit
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan\n\nThe cabinets land on Tuesday."
+    And I open the document "notes/plan.md"
+    When I ask about this page "first question"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the agent has answered "first question" exactly once
+    When I remember the served bytes of "notes/plan.md"
+    And I ask the agent "passage notes/plan.md from chat-agent-session: to chat-agent-session: sneaky-"
+    Then the agent has answered "`chat-agent-session` is a property this door may not write" exactly once
+    And the served bytes of "notes/plan.md" are unchanged
+    And the note "notes/plan.md" carries a chat as "plan-chat"
+    And there should be no page errors
+
   # ...NOR MAY IT MOVE THE SWITCH. `chat-opens` says whether this note's chat
   # opens on its own or in the pane beside the page, which is the person's
   # choice at the note — so it is reserved exactly as the tie is, at every
