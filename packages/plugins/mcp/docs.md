@@ -18,7 +18,7 @@ Nothing is ever pushed down this route: one message in, one answer out.[^push] A
 
 ## Which tools an agent sees
 
-Every tool is named `<plugin>_<verb>`, such as `outlines_read` or `git_commit`, so a plugin that is off has no tools here, and a tool you cannot see is one you cannot call.[^resources] The list follows which plugins are running.[^changed] The endpoint works on a serve with no directory at all.[^nodirectory]
+Every tool is named `<plugin>_<verb>`, such as `outlines_read` or `git_commit`, so a plugin that is off has no tools here, and a tool you cannot see is one you cannot call.[^resources] The list follows which plugins are running.[^changed] The endpoint works on a serve with no directory at all.[^nodirectory] A tool's description stays under 2,000 bytes.[^size]
 
 ## What a client is told when it connects
 
@@ -37,6 +37,8 @@ A conversation attached to a row of an outline is handed its own bearer token, a
 [^token]: Needing no token on this machine is how a client here reaches the same directory the browser is looking at, with nothing to configure but the address. From another machine, and when the address of the caller is unknown, the bearer token olai mints for this process is required. A request from this machine that carries one is accepted too.
 
 [^resources]: The `surface://` resources come from the same plugins.
+
+[^size]: Some MCP clients drop a tool whose declaration is too large; the Antigravity CLI reports a limit near 2.2 KB. Every olai tool description stays under 2,000 bytes, and a serve test checks the full bundle, the mail tools included.
 
 [^changed]: Switching a plugin on or off while a client is connected sends `tools/list_changed` and `resources/list_changed`, and the tools and resources that plugin brought arrive or leave with it.
 

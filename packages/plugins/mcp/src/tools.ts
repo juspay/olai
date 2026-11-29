@@ -68,6 +68,20 @@ import { ownerIn, runnerIn, type Row } from "./bundle.ts"
  *  the union is spelled here rather than exported as a fourth name upstream. */
 type Door = Running & Asking & Acting
 
+/**
+ * THE MOST A TOOL DESCRIPTION MAY WEIGH, in UTF-8 bytes.
+ *
+ * The Antigravity CLI drops MCP tools it cannot fit, and its own account puts
+ * the bound near 2.2 KB per tool declaration. That is a correlation we have
+ * measured here, not a cause we have tested — agy itself is not in this
+ * suite. 2,000 leaves margin for a host that counts the whole declaration
+ * rather than the description.
+ *
+ * A TEST HOLDS IT over the full bundle (`@olai/server`'s `profiles.test.ts`):
+ * a description is authored in a row's own table, which cannot see the MCP
+ * host that will read it.
+ */
+export const MAX_TOOL_DESCRIPTION_BYTES = 2000
 
 /**
  * Every verb the ROWS brought, as bespoke MCP tools over the SURFACE.

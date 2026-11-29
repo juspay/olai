@@ -10,6 +10,7 @@ import { createSurfaceSocket } from "@kolu/surface-app/connect"
 import { SURFACE_WS_PATH } from "@kolu/surface-app"
 import { surface } from "@olai/surface"
 import { findSaid } from "@olai/log/testlib"
+import { MAX_TOOL_DESCRIPTION_BYTES } from "olai-plugin-mcp/testlib"
 import { Effect } from "effect"
 import { WebSocket as WsClient } from "ws"
 import { served, withServe, withServing } from "./serve.testlib.ts"
@@ -407,5 +408,46 @@ test("the chat panel's sentence to an agent is on the wire exactly while chat is
     expect(said).toContain("NODES and whole FILES")
     expect(said).toContain(BESIDE)
     expect(Buffer.byteLength(said, "utf8")).toBeLessThan(2000)
+  })
+}, 30_000)
+
+/**
+ * EVERY TOOL DESCRIPTION FITS THE MCP HOST'S BOUND — the per-tool counterpart
+ * of the `instructions` ceiling above.
+ *
+ * The Antigravity CLI drops MCP tools it cannot fit, and the olai tools that
+ * vanished there were the ones whose declarations were longest. That is a
+ * correlation read off a real agy session, not a cause this suite has tested:
+ * agy is not run here. The bound is held on the DESCRIPTION, and over the full
+ * bundle — mail included, since that row is off by default and a subset serve
+ * would never see its twelve verbs.
+ *
+ * A tool whose description grows past the bound is not a style problem: it is
+ * a tool an agent is never offered.
+ */
+test("every advertised tool description fits the MCP host's size bound", async () => {
+  await withServing({
+    root: served(),
+    profile: "web",
+    plugins: [
+      "vault", "ws", "mcp", "web-app", "chat", "mail", "outline-olai", "outlines",
+      "markdown", "files", "pins", "capture", "trash", "search", "git", "vault-plugins",
+    ],
+  }, async url => {
+    const tools = (await (await request(url)).json()).result.tools as ReadonlyArray<{
+      readonly name: string
+      readonly description?: string
+    }>
+    // A serve that lost the mail row would pass this test for the wrong reason.
+    expect(tools.some(tool => tool.name === "mail_bulk")).toBe(true)
+    const over = tools
+      .map(tool => ({ name: tool.name, bytes: Buffer.byteLength(tool.description ?? "", "utf8") }))
+      .filter(tool => tool.bytes > MAX_TOOL_DESCRIPTION_BYTES)
+    expect(
+      over,
+      `an MCP host drops a tool declaration over ~2.2 KB, and every olai description must stay under ${MAX_TOOL_DESCRIPTION_BYTES} bytes; shorten: ${
+        over.map(tool => `${tool.name} (${tool.bytes})`).join(", ")
+      }`,
+    ).toEqual([])
   })
 }, 30_000)
