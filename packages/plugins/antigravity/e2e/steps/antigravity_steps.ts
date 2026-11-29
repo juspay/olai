@@ -16,6 +16,7 @@ import { selector } from "@olai/ui-primitives/testids.ts"
 import { TESTID } from "olai-plugin-chat/testids"
 import { INSTALL, NAME } from "../../src/install.ts"
 import { name } from "../../src/index.ts"
+import { LOGIN_MARKER } from "../../src/testlib.ts"
 
 /** The absence line on the plugins panel's row for an engine. */
 const missing = selector(TESTID.engineMissing)
@@ -33,6 +34,6 @@ Then("the Antigravity CLI inspector row explains its absence under Needs attenti
 /** NOTHING WAS SPAWNED, said by the fake itself: it writes this file the moment
  *  anybody starts it with `acp --login`, so its ABSENCE is the claim. */
 Then("no Antigravity CLI sign-in was started", function(this: OlaiWorld) {
-  const ran = join(this.scratch(), ".agy-login-ran")
+  const ran = join(this.scratch(), LOGIN_MARKER)
   assert.ok(!existsSync(ran), `a sign-in process ran: ${ran} exists`)
 })

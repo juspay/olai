@@ -55,3 +55,9 @@ export const OPTIONS: ReadonlyArray<PermissionOption> = [
   { optionId: "fake-permit", name: "Permit", kind: "allow_once" },
   { optionId: "fake-refuse", name: "Refuse", kind: "reject_once" },
 ]
+
+/** The file the stand-in writes in its directory the moment anybody starts it
+ *  as `acp --login`, so a scenario can say no sign-in was started. Spelled once,
+ *  here, for the stand-in and the step that reads it: a typo on either side
+ *  would make that scenario pass for the wrong reason. */
+export const LOGIN_MARKER = ".agy-login-ran"

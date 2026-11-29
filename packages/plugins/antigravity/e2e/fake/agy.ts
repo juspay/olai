@@ -30,8 +30,8 @@
  *
  * It refuses loudly unless started as `acp --process-per-session`, the one
  * command line olai's engine uses, so a spawn that drops the flag fails here.
- * Started as `acp --login`, it writes `.agy-login-ran` in its directory first,
- * so a scenario can say that nothing started a sign-in.
+ * Started as `acp --login`, it writes `LOGIN_MARKER` (`testlib`) in its
+ * directory first, so a scenario can say that nothing started a sign-in.
  *
  * `OLAI_FAKE_ANTIGRAVITY_STORED`: unset means nothing is stored; set means
  * `session/list` answers one conversation and `session/load` replays it.
@@ -48,7 +48,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { announced, completed, OPTIONS, type CallToolResult } from "olai-plugin-antigravity/testlib";
+import { announced, completed, LOGIN_MARKER, OPTIONS, type CallToolResult } from "olai-plugin-antigravity/testlib";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
@@ -57,7 +57,7 @@ import { emitter, speaking } from "@olai/tests/harness/scripted.ts";
 const args = process.argv.slice(2);
 
 if (args[0] === "acp" && args.includes("--login")) {
-  writeFileSync(join(process.cwd(), ".agy-login-ran"), args.join(" "));
+  writeFileSync(join(process.cwd(), LOGIN_MARKER), args.join(" "));
   process.stderr.write("the fake agy does not sign anybody in\n");
   process.exit(1);
 }
