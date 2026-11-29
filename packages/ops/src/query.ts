@@ -557,13 +557,14 @@ interface Wants {
  *  than respelled, because this sentence is the vocabulary's face and the
  *  day it disagrees with the list that accepts names, it teaches the wrong
  *  list. REFUSED rather than silently dropped — a read that quietly answered
- *  without the field the caller asked for is the walk's own shape of a lie. */
-const unknownField = (field: string): UsageFailure =>
+ *  without the field the caller asked for is the walk's own shape of a lie.
+ *  The document read passes its own vocabulary ({@link LEGAL_DOCUMENT_FIELDS}). */
+const unknownField = (
+  field: string,
+  legal = `${LEGAL_FIELDS}; \`id\` rides every row already`,
+): UsageFailure =>
   new UsageFailure({
-    reason:
-      `\`${field}\` is not a field \`fields\` names — the legal ones are ` +
-      LEGAL_FIELDS +
-      "; `id` rides every row already.",
+    reason: `\`${field}\` is not a field \`fields\` names — the legal ones are ${legal}.`,
   })
 
 /**
@@ -1334,15 +1335,10 @@ export const document = (
   request: DocumentRequest,
 ): Result.Result<DocumentBody, OpFailure> => {
   const { claims, set } = at
-  const { file } = request
-  const named = new Set<DocumentField>(DOCUMENT_FIELDS)
-  if (request.fields !== undefined) {
-    named.clear()
-    for (const field of request.fields) {
-      if (!isDocumentField(field)) return Result.fail(unknownDocumentField(field))
-      named.add(field)
-    }
-  }
+  const { file, fields } = request
+  const unknown = fields?.find((field) => !(DOCUMENT_FIELDS as ReadonlyArray<string>).includes(field))
+  if (unknown !== undefined) return Result.fail(unknownField(unknown, LEGAL_DOCUMENT_FIELDS))
+  const named = (field: DocumentField): boolean => fields === undefined || fields.includes(field)
   const entry = markdownAt(set, file)
   if (entry === undefined) {
     return Result.fail(
@@ -1353,29 +1349,15 @@ export const document = (
   if (broken !== undefined) return Result.fail(notLoaded(claims, file, broken))
   // WHO REFERS TO IT, as the document's page draws it under **Referenced by**
   // — standard links and wikilinks alike — omitted when nothing does.
-  const referencedBy = named.has("referencedBy")
+  const referencedBy = named("referencedBy")
     ? referencesOf(at, { kind: "document", path: entry.path })
     : []
   return Result.succeed({
     file,
     version: documentVersion(entry.body),
-    ...(named.has("text")
+    ...(named("text")
       ? { text: entry.body, ...deadLinkFields(deadLinksIn(at.names, file, [bodyRead(entry)])) }
       : {}),
     ...(referencedBy.length === 0 ? {} : { referencedBy }),
   })
 }
-
-const isDocumentField = (name: string): name is DocumentField =>
-  (DOCUMENT_FIELDS as ReadonlyArray<string>).includes(name)
-
-/** What an unknown document `fields` name is told — {@link unknownField}'s
- *  sentence over the document's own vocabulary, read off the list that
- *  accepts names. */
-const unknownDocumentField = (field: string): UsageFailure =>
-  new UsageFailure({
-    reason:
-      `\`${field}\` is not a field \`fields\` names — the legal ones are ` +
-      LEGAL_DOCUMENT_FIELDS +
-      ".",
-  })
