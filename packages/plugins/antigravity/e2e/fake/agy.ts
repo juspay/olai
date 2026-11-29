@@ -90,18 +90,19 @@ const values: Record<string, string> = {
   mode: "standard",
 };
 
+/** Each model and mode once: the `configOptions` selects and the `models` /
+ *  `modes` objects beside them are two readings of the same list. */
+const MODELS = [
+  { value: "invented-model-a", name: "Invented Model A" },
+  { value: "invented-model-b", name: "Invented Model B" },
+];
+const MODES = [
+  { value: "standard", name: "Standard", description: "An invented ordinary mode." },
+  { value: "careful", name: "Careful", description: "An invented cautious mode." },
+];
+
 const configOptions = () => [
-  {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select",
-    currentValue: values["model"],
-    options: [
-      { value: "invented-model-a", name: "Invented Model A" },
-      { value: "invented-model-b", name: "Invented Model B" },
-    ],
-  },
+  { id: "model", name: "Model", category: "model", type: "select", currentValue: values["model"], options: MODELS },
   {
     id: "thought_level",
     name: "Thinking",
@@ -114,34 +115,18 @@ const configOptions = () => [
       { value: "deep", name: "Deep" },
     ],
   },
-  {
-    id: "mode",
-    name: "Mode",
-    category: "mode",
-    type: "select",
-    currentValue: values["mode"],
-    options: [
-      { value: "standard", name: "Standard", description: "An invented ordinary mode." },
-      { value: "careful", name: "Careful", description: "An invented cautious mode." },
-    ],
-  },
+  { id: "mode", name: "Mode", category: "mode", type: "select", currentValue: values["mode"], options: MODES },
 ];
 
 const opening = () => ({
   configOptions: configOptions(),
   models: {
-    availableModels: [
-      { modelId: "invented-model-a", name: "Invented Model A" },
-      { modelId: "invented-model-b", name: "Invented Model B" },
-    ],
+    availableModels: MODELS.map(({ value, name }) => ({ modelId: value, name })),
     currentModelId: values["model"],
   },
   modes: {
     currentModeId: values["mode"],
-    availableModes: [
-      { id: "standard", name: "Standard" },
-      { id: "careful", name: "Careful" },
-    ],
+    availableModes: MODES.map(({ value, name }) => ({ id: value, name })),
   },
 });
 
