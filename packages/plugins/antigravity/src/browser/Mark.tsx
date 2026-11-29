@@ -31,6 +31,9 @@ export const AntigravityMark = (): JSX.Element => (
     transform={`scale(${TARGET_BOX / sourceBox})`}
     fill={mark.paint === "fill" ? "currentColor" : "none"}
     stroke={mark.paint === "fill" ? "none" : "currentColor"}
+    // kolu's own width, in kolu's units: the group's scale carries it into
+    // this box with the paths, so a stroked mark keeps its weight.
+    stroke-width={mark.paint === "fill" ? undefined : mark.strokeWidth}
   >
     <For each={mark.paths}>{(d) => <path d={d} />}</For>
   </g>
