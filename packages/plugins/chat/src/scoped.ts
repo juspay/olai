@@ -915,7 +915,13 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       working(node, undefined, ({ slot, fresh }) =>
         Effect.gen(function*() {
           if (foreground) activate(slot)
-          if (fresh) yield* open(slot.panel)
+          // UNDER THE SLOT'S OWN `opening` PERMIT, as every reader's open is. A
+          // tab arriving while the boot's reopen pass is still loading would
+          // otherwise see no session yet, load the same one again, and leave
+          // the first (`session/close`) — and a message sent in that gap is
+          // refused with "the agent has no session open". Holding the permit
+          // makes that reader wait, then find the conversation already open.
+          if (fresh) yield* slot.opening.withPermit(open(slot.panel))
           yield* flush(slot)
           return slot
         }))
