@@ -10,9 +10,6 @@
     "src/file/delete.ts": 1,
     "src/tools.ts": 2
   },
-  "markdown": {
-    "src/tools.ts": 1
-  },
   "navigation": {
     "src/browser.tsx": 3
   },
@@ -33,7 +30,7 @@
     "src/tools.ts": 1
   },
   "trash": {
-    "src/tools.ts": 5
+    "src/tools.ts": 3
   },
   "vault": {
     "src/Files.tsx": 7,

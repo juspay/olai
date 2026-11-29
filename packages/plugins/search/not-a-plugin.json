@@ -1,21 +1,16 @@
 {
   "claude": {
-    "src/tools.ts": 2
+    "src/tools.ts": 1
   },
   "files": {
     "src/browser.tsx": 3,
     "src/browser/KindSelector.tsx": 1,
     "src/table.ts": 5
   },
-  "markdown": {
-    "src/tools.ts": 1
-  },
   "outlines": {
-    "src/matcher.ts": 4,
-    "src/tools.ts": 4
+    "src/matcher.ts": 4
   },
   "vault": {
-    "src/server.ts": 9,
-    "src/tools.ts": 1
+    "src/server.ts": 9
   }
 }
