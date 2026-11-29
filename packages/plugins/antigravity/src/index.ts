@@ -9,9 +9,9 @@
  * BOTH halves need it and neither may be the other's source. It IS the row's
  * `id` — the word the fiber is bound under, the settings namespace, the key the
  * tab's slot table stamps a mark with, and the address of this plugin's docs
- * page. It is kolu's own kind word for this agent (`antigravityVocab.kind`),
- * written here as a literal because `@olai/bundle`'s `composition.test.ts` and
- * the generated registry read it as one.
+ * page. It is kolu's own kind word for this agent (`antigravityVocab.kind`), and
+ * `@olai/bundle`'s `composition.test.ts` holds it equal to the row's `id` by
+ * loading the module the row names and reading this.
  */
 
 export const name = "antigravity"

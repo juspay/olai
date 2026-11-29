@@ -26,14 +26,17 @@ const TARGET_BOX = 16
 /** The box the mark was drawn in, read off its own `viewBox` (`minX minY width height`). */
 const sourceBox = Number(mark.viewBox.split(/\s+/)[2])
 
+/** Whether kolu draws the mark with strokes rather than fills. */
+const stroked = mark.paint === "stroke"
+
 export const AntigravityMark = (): JSX.Element => (
   <g
     transform={`scale(${TARGET_BOX / sourceBox})`}
-    fill={mark.paint === "fill" ? "currentColor" : "none"}
-    stroke={mark.paint === "fill" ? "none" : "currentColor"}
+    fill={stroked ? "none" : "currentColor"}
+    stroke={stroked ? "currentColor" : "none"}
     // kolu's own width, in kolu's units: the group's scale carries it into
     // this box with the paths, so a stroked mark keeps its weight.
-    stroke-width={mark.paint === "fill" ? undefined : mark.strokeWidth}
+    stroke-width={stroked ? mark.strokeWidth : undefined}
   >
     <For each={mark.paths}>{(d) => <path d={d} />}</For>
   </g>

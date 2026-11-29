@@ -40,10 +40,6 @@ import { ANTIGRAVITY } from "./leg.ts"
  *  its ROW names. */
 export { name } from "./index.ts"
 
-/** The arguments `agy` is started with. Exported so the unit bench holds the
- *  exact list rather than a copy of it. */
-export const ARGS = ["acp", "--process-per-session"] as const
-
 /** THIS ENGINE, as a VALUE: what a plugin registers is data, and data is a
  *  thing a unit test can hold. */
 export const ENGINE: Registering = {
@@ -57,7 +53,7 @@ export const ENGINE: Registering = {
     // The absolute file found, never the bare word: the spawn must start the
     // build that answered the probe. No directory argument: the spawn already
     // runs the child in the served directory.
-    return { command: bin, args: [...ARGS] }
+    return { command: bin, args: ["acp", "--process-per-session"] }
   },
   // There is no system-prompt door on this wire, so the standing instruction
   // rides the first turn (`@kolu/acp/engine`'s `PromptChannel`).

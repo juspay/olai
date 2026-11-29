@@ -33,9 +33,6 @@
 
 import { type Leg, mcpCallBy, namedExactly } from "@kolu/acp/engine"
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
-
 // ── which tool a call is ───────────────────────────────────────────────
 
 /**
@@ -52,11 +49,11 @@ export const spelling = (server: string): string => `mcp_${server}_`
 /**
  * The programmatic name of a tool, out of the FIELD the frame carries it in —
  * `name`, never `title`. Only a non-empty string is believed; a frame with no
- * `name` is a call this cannot name, which is a call a person is asked about.
- * The `_meta` argument is unread: nothing sampled carried a tool's name there.
+ * `name` is a call this cannot name. The `_meta` argument is unread: nothing
+ * sampled carried a tool's name there.
  */
 export const toolNameIn = (_meta: unknown, frame?: unknown): string | null => {
-  const named = record(frame)?.["name"]
+  const named = typeof frame === "object" && frame !== null && "name" in frame ? frame.name : undefined
   return typeof named === "string" && named !== "" ? named : null
 }
 
