@@ -13,7 +13,7 @@ A conversation is one chat with one agent, drawn on its own page, which a pane s
 | [OpenCode](plugins/opencode.md) | `opencode` on the server's `PATH` |
 | [Pi](plugins/pi.md) | `pi` on the server's `PATH` |
 | [Oh My Pi](plugins/omp.md) | `omp` on the server's `PATH` |
-| [Antigravity CLI](plugins/antigravity.md) | `agy` on the server's `PATH` |
+| [Antigravity CLI](plugins/antigravity.md) | `agy` on olai's `PATH` |
 
 With none installed, the conversation says **No agent yet.** and lists what to install.[^none]
 
@@ -47,7 +47,7 @@ One sign-in runs at a time per agent.[^one]
 
 ## Read the chat page
 
-The top line says what the chat is about.[^where] The agent line says who you are talking to and what it does:[^line]
+The top line says what the chat is about.[^where] The agent line says who you are talking to and what it is doing:[^line]
 
 - the account it is signed in as[^account]
 - the model, which you can change[^model]
