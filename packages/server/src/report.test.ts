@@ -108,7 +108,7 @@ class TabSocket extends EventTarget {
   close(): void {
     if (this.readyState === 3) return
     this.readyState = 3
-    this.dispatchEvent(Object.assign(new Event("close"), { code: 1000, reason: "", reaped: false }))
+    this.dispatchEvent(Object.assign(new Event("close"), { code: 1000, reason: "" }))
   }
   frame(data: unknown): void { this.dispatchEvent(Object.assign(new Event("message"), { data: `${JSON.stringify(data)}\n` })) }
 }
