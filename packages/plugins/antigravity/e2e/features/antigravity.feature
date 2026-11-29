@@ -41,6 +41,7 @@ Feature: Antigravity CLI as a chat agent
     Then the chat shows a question
     And node "order" is not done
     When I choose "Permit"
+    And I answer the question
     Then the chat eventually shows "marked order done"
     And node "order" is done
     And the page has not reloaded
