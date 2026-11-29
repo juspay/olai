@@ -345,7 +345,7 @@
   },
   {
     "what": "edit a passage that is not there — refused",
-    "sha": "13765af1279eb46c"
+    "sha": "fbba383abd2dd9c8"
   },
   {
     "what": "edit a passage that is there twice — refused with the count",
@@ -354,5 +354,13 @@
   {
     "what": "edit every occurrence with `all`",
     "sha": "00deed16547679c4"
+  },
+  {
+    "what": "edit with a `was` the document has moved past — refused",
+    "sha": "7897666829aff551"
+  },
+  {
+    "what": "edit with the `was` the document holds",
+    "sha": "db87e67b20ca938f"
   }
 ]

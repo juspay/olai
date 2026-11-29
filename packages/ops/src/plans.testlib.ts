@@ -454,4 +454,14 @@ export const SCRIPT: ReadonlyArray<Step> = [
     what: "edit every occurrence with `all`",
     op: { op: "edit-doc", file: "notes/plan.md", old: "r", new: "R", all: true },
   },
+  // …and `was`, the same condition as the text, on the edit too (appended
+  // after the rows above, so none of theirs moves).
+  {
+    what: "edit with a `was` the document has moved past — refused",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "fouRth", new: "fifth", was: "# Plan\n\nthe second draft\n" },
+  },
+  {
+    what: "edit with the `was` the document holds",
+    op: { op: "edit-doc", file: "notes/plan.md", old: "fouRth", new: "fifth", was: "# Plan\n\nthe fouRth dRaft\n" },
+  },
 ]

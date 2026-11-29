@@ -1224,6 +1224,18 @@ test("read, edit one passage at that version, read again", async () => {
     })
     expect(stale.isError).toBe(true)
     expect(read("finishes.md")).toBe("# Finishes\n\nDoors: matte.\nHinges: brass.\n")
+
+    // …and so is a `was` holding the text it started from: the edit carries
+    // the whole-write guard, so the argument is checked rather than dropped.
+    const staleWas = await call(client, "markdown_edit", {
+      file: "finishes.md",
+      old: "Hinges: brass.",
+      new: "Hinges: steel.",
+      was: "# Finishes\n\nDoors: matte.\n",
+    })
+    expect(staleWas.isError).toBe(true)
+    expect(JSON.stringify(staleWas.structured)).toContain("has changed since it was read")
+    expect(read("finishes.md")).toBe("# Finishes\n\nDoors: matte.\nHinges: brass.\n")
   })
 })
 

@@ -4987,7 +4987,7 @@ describe("documents", () => {
   const LIST = "# Hinges\n\n- brass\n- steel\n- brass again\n"
   const listed = (text = LIST): OutlineSet =>
     setOf({ "house.olai": KITCHEN }, [["notes/hinges.md", text], "flat.md"])
-  const edit = (old: string, replacement: string, more: { all?: boolean; version?: string } = {}) =>
+  const edit = (old: string, replacement: string, more: { all?: boolean; version?: string; was?: string } = {}) =>
     ({ op: "edit-doc" as const, file: "notes/hinges.md", old, new: replacement, ...more })
 
   test("an edit replaces one exact passage and leaves every other byte alone", () => {
@@ -5004,7 +5004,7 @@ describe("documents", () => {
     const failure = refused(listed(), edit("- copper\n", "- bronze\n"))
     expect(failure._tag).toBe("UsageFailure")
     expect(failure.message).toContain("`old` is not in `notes/hinges.md` as given, so nothing was written")
-    expect(failure.message).toContain("`markdown_read`")
+    expect(failure.message).toContain("read the document again and copy the passage")
   })
 
   test("a passage that is there twice is refused with the count; `all` replaces both", () => {
@@ -5108,13 +5108,26 @@ describe("documents", () => {
     expect(failure.message).toContain("has changed since it was read")
   })
 
-  test("a whole write given `was` and `version` together needs both to hold", () => {
+  // `was` on BOTH verbs, with the meaning it has on the whole write: a caller
+  // moving from `markdown_write` to `markdown_edit` keeps its guard.
+  test("an edit with a `was` the file still holds lands; a stale one is refused", () => {
+    expect(planned(listed(), edit("steel", "iron", { was: LIST })).documents?.[0]?.text).toContain("- iron\n")
+    const failure = refused(listed(), edit("steel", "iron", { was: "# Hinges\n\n- brass\n" }))
+    expect(failure._tag).toBe("UsageFailure")
+    expect(failure.message).toContain("has changed since it was read")
+    expect(failure.message).not.toContain("- brass")
+  })
+
+  test("given `was` and `version` together, both must hold, on both verbs", () => {
     const now = documentVersion(LIST)
-    const write = (was: string, version: string) =>
-      ({ op: "doc" as const, file: "notes/hinges.md", text: "y", was, version })
-    expect(planned(listed(), write(LIST, now)).documents).toEqual([{ file: "notes/hinges.md", text: "y" }])
-    expect(refused(listed(), write(LIST, documentVersion("x"))).message).toContain("has changed since it was read")
-    expect(refused(listed(), write("x", now)).message).toContain("has changed since it was read")
+    const requests = (was: string, version: string) => [
+      edit("steel", "iron", { was, version }),
+      { op: "doc" as const, file: "notes/hinges.md", text: "y", was, version },
+    ]
+    for (const request of requests(LIST, now)) expect(planned(listed(), request).documents).toHaveLength(1)
+    for (const request of [...requests(LIST, documentVersion("x")), ...requests("x", now)]) {
+      expect(refused(listed(), request).message).toContain("has changed since it was read")
+    }
   })
 })
 

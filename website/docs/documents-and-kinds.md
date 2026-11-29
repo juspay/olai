@@ -58,7 +58,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
     `edit` replaces one exact passage, and is refused unless that passage is there exactly once or the call asks for every one. `delete` refuses a file anything still names, and an outline that is not empty.
 
-[^was]: A write may carry `version`, the short stamp `markdown_read` answers, or `was`, the text the caller last read, and an edit may carry `version`. Either is then refused if the file changed in the meantime, which is checked on every retry. A delete looks for links in live titles and notes, links in document bodies, and values of properties declared `doc` in `_olai/Properties.olai`. Links from trashed rows do not hold a file back; declared property values still do.
+[^was]: A write or an edit may carry `version`, the short stamp `markdown_read` answers, or `was`, the text the caller last read. It is then refused if the file changed in the meantime, which is checked on every retry. A delete looks for links in live titles and notes, links in document bodies, and values of properties declared `doc` in `_olai/Properties.olai`. Links from trashed rows do not hold a file back; declared property values still do.
 
 [^body]: A relative `![](art/shot.png)` in a document is looked for in that document's own directory, where the same link in a note is looked for beside the note's outline. It is served from `/media/`, and only picture suffixes are allowed. A `..` that would climb above the served directory stops at its root. Nothing else is drawn: no remote host, no `data:` URI, no absolute path, no `.svg`. olai knows pictures by their paths and never loads their bytes.
 

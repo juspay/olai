@@ -867,10 +867,29 @@ const DocumentFile = Schema.String.annotate({
 const DocumentVersion = Schema.optionalKey(
   Schema.String.annotate({
     description:
-      "The `version` `markdown_read` answered for this document, or the one the last " +
-      "write of it answered. Supply it to make the write CONDITIONAL on the whole " +
-      "document: if any byte of it has changed since, the write is refused and nothing " +
-      "is written. Given with `was`, both must hold.",
+      "The `version` a read of this document answered, or the one your last write of " +
+      "it answered. Supply it to make the write CONDITIONAL on the whole document: if " +
+      "any byte of it has changed since, the write is refused and nothing is written. " +
+      "Given with `was`, both must hold.",
+  }),
+)
+
+/**
+ * The same condition said as the TEXT — {@link TitleRequest}'s `was` at file
+ * size, and one declaration for both document writes, as {@link
+ * DocumentVersion} is. Both verbs carry it for `UpdateRequest`'s reason: a
+ * guard one sibling has and the other cannot spell is a caller moving between
+ * them with its `was` and being handed the write minus the check, because a
+ * struct drops a key it does not declare.
+ */
+const DocumentWas = Schema.optionalKey(
+  Schema.String.annotate({
+    description:
+      "The whole text this write expects the document to hold right now — what you " +
+      "read before changing it. Supply it to make the write CONDITIONAL: if the file " +
+      "has changed since (another editor, a `git pull`), the write is refused instead " +
+      "of landing on top of words you have not seen. `version` asks the same thing " +
+      "without sending the text back. Absent, the whole document is not checked.",
   }),
 )
 
@@ -906,16 +925,7 @@ export const WriteDocumentRequest = Schema.Struct({
       "The document's new text, whole and verbatim. Markdown, stored exactly as given " +
       "and interpreted only at view time.",
   }),
-  was: Schema.optionalKey(
-    Schema.String.annotate({
-      description:
-        "The text this write expects the document to hold right now — what you read " +
-        "before editing. Supply it to make the write CONDITIONAL: if the file has " +
-        "changed since (another editor, a `git pull`), the write is refused instead of " +
-        "landing on top of words you have not seen. Absent overwrites whatever is there. " +
-        "`version` asks the same thing without sending the text back.",
-    }),
-  ),
+  was: DocumentWas,
   version: DocumentVersion,
 })
 
@@ -934,7 +944,7 @@ export const WriteDocumentRequest = Schema.Struct({
  *
  * Conditional on the passage always, because every gate round searches the
  * text it is about to replace; conditional on the whole document only with
- * `version`.
+ * `version` or `was`, exactly as `doc` is.
  */
 export const EditDocumentRequest = Schema.Struct({
   op: Schema.Literal("edit-doc"),
@@ -955,6 +965,7 @@ export const EditDocumentRequest = Schema.Struct({
         "`true` replaces every occurrence of `old` instead of requiring exactly one.",
     }),
   ),
+  was: DocumentWas,
   version: DocumentVersion,
 })
 

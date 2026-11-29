@@ -1241,6 +1241,7 @@ test("every document write answers a version; a write about nodes does not", () 
  */
 const CONDITIONED: ReadonlyArray<readonly [string, Request]> = [
   ["an edit at a `version`", { op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday", version: documentVersion(HINGES) }],
+  ["an edit with `was`", { op: "edit-doc", file: "notes/hinges.md", old: "Friday", new: "Monday", was: HINGES }],
   ["a whole write at a `version`", { op: "doc", file: "notes/hinges.md", text: "# Hinges\n", version: documentVersion(HINGES) }],
   ["a whole write with `was`", { op: "doc", file: "notes/hinges.md", text: "# Hinges\n", was: HINGES }],
 ]
