@@ -1,6 +1,6 @@
 import { siteMap } from "./sitemap.ts"
 
-export const AGENTS = ["Claude Code", "Codex", "OpenCode", "Pi", "Oh My Pi"] as const
+export const AGENTS = ["Claude Code", "Codex", "OpenCode", "Pi", "Oh My Pi", "Antigravity CLI"] as const
 
 export const agentList = `${AGENTS.slice(0, -1).join(", ")}, or ${AGENTS[AGENTS.length - 1]}`
 

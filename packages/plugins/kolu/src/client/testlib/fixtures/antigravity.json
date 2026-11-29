@@ -1,0 +1,54 @@
+{
+  "//": "One terminal running Antigravity CLI (`agy`), blocked on the person — kolu#2443's kind, read and folded inside kolu and carried here as padi's own record. Its own fleet rather than a row in `lanes.json`, so the counts the `@padi:lanes` scenarios read do not move. The id is the one `lanes.olai`'s `door-review` node already names, so the outline needs no change; every other value is invented.",
+  "terminals": {
+    "22222222-2222-4222-8222-222222222222": {
+      "state": "active",
+      "agent": {
+        "kind": "antigravity",
+        "state": "awaiting_user",
+        "sessionId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "model": null,
+        "summary": "an invented conversation",
+        "taskProgress": null,
+        "contextTokens": null,
+        "startedAt": 1700000000000
+      },
+      "cwd": "/srv/work/demo",
+      "git": {
+        "kind": "repo",
+        "info": {
+          "repoRoot": "/srv/work/demo",
+          "repoName": "demo",
+          "worktreePath": "/srv/work/demo",
+          "branch": "main",
+          "isWorktree": false,
+          "mainRepoRoot": "/srv/work/demo",
+          "remoteUrl": "https://example.invalid/demo"
+        }
+      },
+      "pr": {
+        "kind": "absent"
+      },
+      "foreground": null,
+      "ports": {
+        "status": "unknown"
+      },
+      "intent": "an invented conversation",
+      "lastActivityAt": 1700000000000,
+      "location": {
+        "kind": "local"
+      }
+    }
+  },
+  "screens": {
+    "22222222-2222-4222-8222-222222222222": "Allow this command? (y/n)\n> "
+  },
+  "urgency": {
+    "awaitingIds": [
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "finishedIds": [],
+    "workingIds": [],
+    "lingerIds": []
+  }
+}

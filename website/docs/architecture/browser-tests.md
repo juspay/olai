@@ -78,6 +78,7 @@ Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group 
 | `codex` | `codex-acp`, the activity messages it sends and its refusal to be steered mid-turn |
 | `opencode` | opencode's version 2 messages, found by a probe on the agent search path |
 | `omp` | Oh My Pi, found by the same kind of probe |
+| `antigravity` | Antigravity CLI's `agy acp`, found by the same kind of probe, refusing any other command line |
 | `pi` | both parts of pi: the `pi` on the agent path, which is what offers to link your account, and `pi-acp` |
 | `kolu` | kolu's padi socket, placed on the server's `PATH` |
 | `browsing` | the Playwright MCP that a conversation's browser attaches to |
@@ -112,7 +113,7 @@ One row per group of feature files.
 | The ledger | 38 | A `.journal` page whose arithmetic adds up by hand, odd lines, a broken or empty file, and one rewritten under an open page. |
 | Mail | 49 | Connecting a mailbox, listing threads, inbox wakes for a conversation, and the tools an agent calls on it. |
 | Git | 40 | The Commit readout, choosing files, committing automatically and pausing that, push policy, and the git plugin going away and coming back. |
-| Choosing an agent, and signing in | 142 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, and a shutdown in the middle of a turn. |
+| Choosing an agent, and signing in | 152 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, and a shutdown in the middle of a turn. |
 | A conversation | 158 | Sending, streaming, tool rows and diffs, refused writes, the chat in the pane beside the page, and a restart with chats still live. |
 | Drafts, completions and context | 89 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 18 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
@@ -120,7 +121,7 @@ One row per group of feature files.
 | Node agents | 171 | A conversation bound to a node: folds, the node's page, fresh sessions, capacity and sleep, reconnection and filing. |
 | Tool servers | 37 | Which servers a conversation names, one that fails to start, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
-| Terminals and CI runs | 34 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
+| Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
 | Plugins, settings and transports | 74 | Plugins switched off and on, settings files and their policy, transports, and failures. |
 | A plugin the directory defines | 58 | Asking for one and watching it built, its page in every state, turning it on, trusting and deleting it, its environment variables, the sidebar section and what rings. |
 | Preferences, theme and identity | 68 | The three headings, theme and font, promoted plugin settings, forced colours, and who the proxy says you are. |
@@ -185,7 +186,7 @@ The suite passing is necessary, and it does not show that something nothing test
 - A conversation whose node agent is evicted between a line being heard and the tab acknowledging it.
 - Live model output: every scenario drives a scripted agent.
 - A live `claude auth login` or Codex device-code sign-in, and the sign-in card's colours and phone layout.
-- A real `omp` process: everything the tests know about how it talks comes from the stand-in.
+- A real `omp` or `agy` process: everything the tests know about how either talks comes from its stand-in.
 - The memory-tidying pass, run against a real agent.
 - A host that refuses Chromium's sandbox, and a Chromium that crashes while the browsing plugin runs.
 - The browsing plugin switched off while a conversation's own browser is attached, and IME composition, drag-and-drop or file upload inside a browsed page.

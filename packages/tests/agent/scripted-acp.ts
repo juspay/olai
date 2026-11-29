@@ -4004,7 +4004,17 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // ...and BEFORE any of it too, for the same reason: a load that is still
       // on the wire has opened nothing, and what a scenario looks at in that
       // window is a client that is between conversations.
-      if (holdsLoad()) await released()
+      if (holdsLoad()) {
+        await released()
+        // ...AND ASKED AGAIN AFTER IT. A load held on the wire is one a
+        // scenario can tell the agent to refuse while it waits (a restart's own
+        // open, refused once released), and an agent that decided before the
+        // hold would answer a question it was no longer being asked.
+        if (refusesToOpen("load")) {
+          refuse(id, -32603, `no such conversation: ${String(params["sessionId"])}`)
+          return
+        }
+      }
       {
         const directory = typeof params["cwd"] === "string" ? params["cwd"] : cwd
         const disk = sessionStore(directory)

@@ -60,6 +60,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | Plugin | What it is |
 | --- | --- |
 | `alerts` | Permission to notify you, the sound, and the badge on the icon, owned by a channel that belongs to one browser tab. |
+| `antigravity` | Running Antigravity CLI, found as `agy` on the search path agents are looked for on. |
 | `browsing` | The web browser olai runs for your agents: the pane it draws, shared sign-ins and per-conversation overrides. |
 | `capture` | Capturing a row into the inbox, and the command palette prefix that does it. |
 | `chat` | Conversations with coding agents: the chat pages, the scheduler for agents bound to a row, and the slots it reserves. |

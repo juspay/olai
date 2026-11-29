@@ -1,0 +1,342 @@
+#!/usr/bin/env bun
+/**
+ * An `agy acp` server, shaped the way the real one is on the wire.
+ *
+ * WHERE THE SHAPES COME FROM. The frames this fake sends that are not the ACP
+ * specification's plain shape were read against **`agy` 1.5.19**, in one
+ * sampled turn (`packages/plugins/antigravity/src/leg.ts`'s header):
+ *
+ *   - an MCP tool call is announced with its programmatic name in a `name`
+ *     field, spelled `mcp_<server>_<tool>`, beside a display `title`; its
+ *     arguments are under both `rawInput` and `args`; its kind is `other`
+ *     (`olai-plugin-antigravity/testlib`'s `announced`);
+ *   - before calling a tool of an MCP server it sends
+ *     `session/request_permission` whose `toolCall` carries the same frame,
+ *     with an allow option first and a reject option second; nothing in the
+ *     request names the server apart from the tool, so olai answers none of
+ *     them itself and every one is put to the person;
+ *   - the completion carries the tool's text under `rawOutput` and as one
+ *     content block (`completed`);
+ *   - `session/new` answers `configOptions` with a `model` select (category
+ *     `model`), a thought-level select and a mode select, beside `models` and
+ *     `modes` objects;
+ *   - `initialize` advertises `mcpCapabilities.http`, `loadSession` and
+ *     `sessionCapabilities.list`, and lists a `terminal-login` method of type
+ *     `terminal` among its sign-in methods (the method ids are Google's page's).
+ *
+ * THE ACP SPECIFICATION'S STANDARD SHAPE, because the sample did not cover
+ * them: `session/set_mode` (which olai sends for `auto` on every open),
+ * `session/load` and its replay, `session/cancel`, and a prompt sent while a
+ * turn runs. This fake does not act out Google's mid-turn steering.
+ *
+ * EVERY VALUE IS INVENTED: ids, model names, labels, text.
+ *
+ * It refuses loudly unless started as `acp --process-per-session`, the one
+ * command line olai's engine uses, so a spawn that drops the flag fails here.
+ * Started as `acp --login`, it writes `LOGIN_MARKER` (`testlib`) in its
+ * directory first, so a scenario can say that nothing started a sign-in.
+ *
+ * `OLAI_FAKE_ANTIGRAVITY_STORED`: unset means nothing is stored; set means
+ * `session/list` answers one conversation and `session/load` replays it.
+ *
+ * Behaviour is keyed on the prompt text:
+ *
+ *   hello         one chunk of prose
+ *   done <node>   asks to call olai's `outlines_done`, then calls it if allowed
+ *   foreign       asks to call a tool of a server olai did not hand
+ *   settings      says the session's current option values
+ *   anything      `agy says: <text>`
+ */
+
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { announced, completed, LOGIN_MARKER, OPTIONS, REFUSE_MODE_MARKER, type CallToolResult } from "olai-plugin-antigravity/testlib";
+
+import { commandLine } from "@olai/tests/agent/command.ts";
+import { readMessages } from "@olai/tests/harness/ndjson.ts";
+import { emitter, speaking } from "@olai/tests/harness/scripted.ts";
+
+const args = process.argv.slice(2);
+
+if (args[0] === "acp" && args.includes("--login")) {
+  writeFileSync(join(process.cwd(), LOGIN_MARKER), args.join(" "));
+  process.stderr.write("the fake agy does not sign anybody in\n");
+  process.exit(1);
+}
+
+if (args.length !== 2 || args[0] !== "acp" || args[1] !== "--process-per-session") {
+  process.stderr.write(
+    `fake agy: started as \`agy ${args.join(" ")}\`; olai must start \`agy acp --process-per-session\`\n`,
+  );
+  process.exit(2);
+}
+
+const emit = emitter(process.stdout);
+const { notify, refuse, request, respond, take } = speaking(emit, "agy");
+
+const STORED = process.env.OLAI_FAKE_ANTIGRAVITY_STORED ?? "";
+const STORED_SESSION = "fake-agy-stored";
+
+let sessionId = "";
+let opened = 0;
+let nextCall = 0;
+let mcp: { url: string; headers: Record<string, string>; name: string } | null = null;
+
+// ── the session's options ──────────────────────────────────────────────
+
+const values: Record<string, string> = {
+  model: "invented-model-a",
+  thought_level: "middling",
+  mode: "standard",
+};
+
+/** Each model and mode once: the `configOptions` selects and the `models` /
+ *  `modes` objects beside them are two readings of the same list. */
+const MODELS = [
+  { value: "invented-model-a", name: "Invented Model A" },
+  { value: "invented-model-b", name: "Invented Model B" },
+];
+/** `auto` is the one id olai asks for (`../../src/leg.ts`'s `bypassMode`); the
+ *  session opens in `standard`, so a session found in `auto` is one olai moved. */
+const MODES = [
+  { value: "standard", name: "Standard", description: "An invented ordinary mode." },
+  { value: "auto", name: "Auto", description: "An invented description of the auto mode." },
+  { value: "careful", name: "Careful", description: "An invented cautious mode." },
+];
+
+const configOptions = () => [
+  { id: "model", name: "Model", category: "model", type: "select", currentValue: values["model"], options: MODELS },
+  {
+    id: "thought_level",
+    name: "Thinking",
+    category: "thought_level",
+    type: "select",
+    currentValue: values["thought_level"],
+    options: [
+      { value: "light", name: "Light" },
+      { value: "middling", name: "Middling" },
+      { value: "deep", name: "Deep" },
+    ],
+  },
+  { id: "mode", name: "Mode", category: "mode", type: "select", currentValue: values["mode"], options: MODES },
+];
+
+const opening = () => ({
+  configOptions: configOptions(),
+  models: {
+    availableModels: MODELS.map(({ value, name }) => ({ modelId: value, name })),
+    currentModelId: values["model"],
+  },
+  modes: {
+    currentModeId: values["mode"],
+    availableModes: MODES.map(({ value, name }) => ({ id: value, name })),
+  },
+});
+
+// ── talking to olai's own MCP server ───────────────────────────────────
+
+const callMcp = async (method: string, params: unknown): Promise<Record<string, unknown>> => {
+  if (mcp === null) throw new Error("no MCP server was configured");
+  const response = await fetch(mcp.url, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...mcp.headers },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++nextCall, method, params }),
+  });
+  if (response.status === 202) return {};
+  const body = (await response.json()) as { result?: Record<string, unknown> };
+  return body.result ?? {};
+};
+
+// ── the frames ─────────────────────────────────────────────────────────
+
+const say = (text: string): void => {
+  notify("session/update", { sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } });
+};
+
+/** A permission's answer, as the client sends it. */
+const allowed = (answer: unknown): boolean => {
+  const outcome = (answer as { outcome?: { outcome?: string; optionId?: string } } | null)?.outcome;
+  return outcome?.outcome === "selected" && outcome.optionId === OPTIONS[0]?.optionId;
+};
+
+/**
+ * One MCP tool call the way `agy` makes it: announce, ask, and only on an allow
+ * call the tool and complete. A refusal ends the call `failed`.
+ */
+const toolCall = async (server: string, tool: string, toolArgs: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+  const toolCallId = `call_fake_${++nextCall}`;
+  const frame = announced(server, tool, toolArgs);
+  notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
+  notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "pending" } });
+  const answer = await request("session/request_permission", {
+    sessionId,
+    toolCall: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "pending" },
+    options: OPTIONS,
+  });
+  if (!allowed(answer)) {
+    notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "failed" } });
+    return null;
+  }
+  notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "in_progress" } });
+  const result = await callMcp("tools/call", { name: tool, arguments: toolArgs });
+  notify("session/update", {
+    sessionId,
+    update: {
+      sessionUpdate: "tool_call_update",
+      toolCallId,
+      ...frame,
+      status: result["isError"] === true ? "failed" : "completed",
+      ...completed(result as unknown as CallToolResult),
+    },
+  });
+  return result;
+};
+
+// ── turns ──────────────────────────────────────────────────────────────
+
+const turn = async (text: string): Promise<string> => {
+  const said = commandLine(text);
+
+  if (said === "hello") {
+    say("agy says: hello");
+    return "end_turn";
+  }
+
+  if (said.startsWith("done ")) {
+    const node = said.slice("done ".length).trim();
+    const result = await toolCall(mcp?.name ?? "olai", "outlines_done", { id: node });
+    say(result === null ? `not allowed to mark ${node} done` : `marked ${node} done`);
+    return "end_turn";
+  }
+
+  if (said === "foreign") {
+    const result = await toolCall("elsewhere", "outlines_done", { id: "kitchen" });
+    say(result === null ? "the other server's call was refused" : "the other server's call ran");
+    return "end_turn";
+  }
+
+  if (said === "settings") {
+    say(`model=${values["model"]}, thought_level=${values["thought_level"]}, mode=${values["mode"]}`);
+    return "end_turn";
+  }
+
+  say(`agy says: ${said}`);
+  return "end_turn";
+};
+
+// ── the protocol ───────────────────────────────────────────────────────
+
+/** ONE TURN AT A TIME, in arrival order. */
+let queue: Promise<unknown> = Promise.resolve();
+
+const handle = async (message: Record<string, unknown>): Promise<void> => {
+  const id = message["id"];
+  const method = message["method"];
+  const params = (message["params"] ?? {}) as Record<string, unknown>;
+
+  if (method === undefined) {
+    take(id)?.(message["result"] ?? null);
+    return;
+  }
+
+  switch (method) {
+    case "initialize":
+      respond(id, {
+        protocolVersion: 1,
+        agentInfo: { name: "Antigravity ACP Server", version: "1.5.19" },
+        agentCapabilities: {
+          loadSession: true,
+          promptCapabilities: { image: true, audio: false, embeddedContext: true },
+          sessionCapabilities: { list: {}, load: {}, close: {} },
+          mcpCapabilities: { http: true },
+        },
+        authMethods: [
+          { id: "oauth-personal", name: "Sign in with Google", description: "An invented description." },
+          { id: "terminal-login", name: "Sign in from a terminal", description: "An invented description.", type: "terminal", args: ["acp", "--login"] },
+        ],
+      });
+      return;
+
+    case "session/new": {
+      const servers = (params["mcpServers"] ?? []) as ReadonlyArray<Record<string, unknown>>;
+      const http = servers.find((server) => server["type"] === "http");
+      if (http !== undefined) {
+        const headers = (http["headers"] ?? []) as ReadonlyArray<{ name: string; value: string }>;
+        mcp = {
+          url: String(http["url"]),
+          name: String(http["name"]),
+          headers: Object.fromEntries(headers.map((header) => [header.name, header.value])),
+        };
+      }
+      sessionId = `fake-agy-session-${++opened}`;
+      // Every session opens in the ordinary mode, so `auto` is olai's doing.
+      values["mode"] = "standard";
+      respond(id, { sessionId, ...opening() });
+      return;
+    }
+
+    case "session/list":
+      respond(id, {
+        sessions: STORED === ""
+          ? []
+          : [{ sessionId: STORED_SESSION, cwd: String(params["cwd"] ?? process.cwd()), title: "an Antigravity conversation", updatedAt: "2026-11-01T09:00:00Z" }],
+      });
+      return;
+
+    case "session/load": {
+      sessionId = String(params["sessionId"]);
+      values["mode"] = "standard";
+      notify("session/update", { sessionId, update: { sessionUpdate: "user_message_chunk", content: { type: "text", text: "what did we say" } } });
+      say("agy remembers this conversation");
+      respond(id, opening());
+      return;
+    }
+
+    case "session/set_config_option": {
+      const configId = String(params["configId"]);
+      if (!(configId in values)) {
+        refuse(id, -32602, `unknown config option: ${configId}`);
+        return;
+      }
+      values[configId] = String(params["value"]);
+      respond(id, { configOptions: configOptions() });
+      return;
+    }
+
+    case "session/set_mode": {
+      // ACP's own method for a session mode; the mode select follows it. A
+      // scenario that wants a host without the mode drops `REFUSE_MODE_MARKER`
+      // in the served directory first.
+      const modeId = String(params["modeId"]);
+      if (existsSync(join(process.cwd(), REFUSE_MODE_MARKER)) || !MODES.some((mode) => mode.value === modeId)) {
+        refuse(id, -32602, `mode not available: ${modeId}`);
+        return;
+      }
+      values["mode"] = modeId;
+      respond(id, {});
+      return;
+    }
+
+    case "session/prompt": {
+      const blocks = (params["prompt"] ?? []) as ReadonlyArray<Record<string, unknown>>;
+      const text = blocks.map((block) => (block["type"] === "text" ? String(block["text"] ?? "") : "")).join("");
+      queue = queue.then(async () => {
+        const stopReason = await turn(text);
+        respond(id, { stopReason });
+      });
+      return;
+    }
+
+    case "session/cancel":
+      return;
+
+    default:
+      if (id !== undefined) refuse(id, -32601, `method not found: ${String(method)}`);
+      return;
+  }
+};
+
+readMessages<Record<string, unknown>>(process.stdin, (message) => {
+  void handle(message);
+});

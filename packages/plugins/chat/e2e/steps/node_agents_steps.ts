@@ -801,6 +801,7 @@ const STORED_SESSIONS: Record<string, Record<string, string>> = {
   opencode: { "an opencode conversation": "ses_opencode_stored" },
   omp: { "an Oh My Pi conversation": "ses_omp_stored" },
   pi: { "a pi conversation": "pi_stored_session" },
+  antigravity: { "an Antigravity conversation": "fake-agy-stored" },
 };
 
 Given(

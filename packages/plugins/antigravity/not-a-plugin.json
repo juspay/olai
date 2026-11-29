@@ -1,0 +1,6 @@
+{
+  "//mcp": "`agy` names an MCP server's tools `mcp_<server>_<tool>`, and the leg's readers are named for what they read: the MCP row's word is this wire's prefix here, not that row.",
+  "mcp": {
+    "src/leg.ts": 6
+  }
+}

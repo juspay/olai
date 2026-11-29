@@ -26,6 +26,11 @@ import { attr } from "@olai/tests/harness/selectors.ts";
 
 import { APP_HEADER, type OlaiWorld, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 
+import { pipGlyph } from "@kolu/solid-statepip/pipVariant";
+
+/** The pip glyph a row running Antigravity CLI draws: kolu#2443's kind word. */
+const ANTIGRAVITY = "antigravity";
+
 const BLOCK = `[data-testid="terminal-block"]`;
 const ROW = `[data-dock-row]`;
 const SAYS = `[data-testid="terminal-says"]`;
@@ -70,6 +75,22 @@ Then(
       .locator(`${ROW}[data-asking]`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  },
+);
+
+Then(
+  "the terminal row on {string} draws Antigravity CLI's mark",
+  async function (this: OlaiWorld, id: string) {
+    // THE GLYPH IS KOLU'S, end to end: the pip names the kind it drew
+    // (`data-glyph`, `@kolu/solid-statepip`'s own attribute) and its paths are
+    // the ones kolu's own glyph table holds for that kind. Read off the table
+    // rather than typed here, so a redrawn letter in kolu moves this with it.
+    const pip = rowOn(this, id).locator(attr("data-glyph", ANTIGRAVITY)).first();
+    await pip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const drawn = await pip.locator("path").evaluateAll((paths) => paths.map((p) => p.getAttribute("d")));
+    for (const d of pipGlyph(ANTIGRAVITY).paths) {
+      assert.ok(drawn.includes(d), `the ${id} pip should draw kolu's Antigravity mark; it drew ${JSON.stringify(drawn)}`);
+    }
   },
 );
 

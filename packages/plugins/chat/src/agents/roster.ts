@@ -20,7 +20,7 @@
  * other two shared.
  *
  * Each engine is a PLUGIN now — `packages/plugins/claude/`, `codex/`, `opencode/`,
- * `pi/`, `omp/`, one row each in `olai.yml` — and what arrives here is whatever
+ * `pi/`, `omp/`, `antigravity/`, one row each in `olai.yml` — and what arrives here is whatever
  * those plugins registered on the `Agents` service (`@olai/plugin-api`'s
  * `services.ts`). This package never learns that a plugin system exists: it is
  * handed `ReadonlyArray<Engine>` by the composition root, exactly as it is

@@ -88,6 +88,34 @@ describe("a fleet row", () => {
     expect(idle.pip.asking).toBe(false)
     expect(asking.bucket).not.toBe(idle.bucket)
   })
+
+  it("draws a terminal running Antigravity CLI with its own glyph, awaiting you", () => {
+    // kolu#2443's kind: nothing of olai's names it. The glyph, the state and the
+    // bucket all come from the pinned kolu folds, so this pins that the pin
+    // carries the kind end to end rather than any table of olai's.
+    const row = rowOf(
+      "t-agy",
+      record({
+        agent: {
+          kind: "antigravity",
+          state: "awaiting_user",
+          sessionId: "00000000-0000-4000-8000-000000000001",
+          model: null,
+          summary: null,
+          taskProgress: null,
+          contextTokens: null,
+          startedAt: null,
+        },
+        cwd: "/srv/work/demo",
+        git: { kind: "repo", info: { repoName: "demo", branch: "main", worktreePath: "/srv/work/demo" } },
+      }),
+      UNOWNED,
+      { klass: "asking", live: false },
+    )
+    expect(row.pip.glyph).toBe("antigravity")
+    expect(row.agentState).toBe("awaiting_user")
+    expect(row.bucket).toBe("awaiting")
+  })
 })
 
 describe("the ownership overlay", () => {

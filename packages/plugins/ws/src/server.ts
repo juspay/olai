@@ -50,10 +50,16 @@ export { name } from "./index.ts"
 export const upgrade = (shared: TransportSurface) => Effect.gen(function*() {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: RPC_MAX_FRAME_BYTES })
   const report = shared.report
+  // The sockets the heartbeat reaper terminated, read when each one's `close`
+  // arrives: the reaper reports in the same turn as `terminate()`, and `ws`
+  // emits the `close` on a later tick. A reaped socket closes with the same
+  // 1006 as a network drop, so its close code alone cannot tell the two apart.
+  const reaped = new WeakSet<object>()
   const acceptor = acceptSurfaceSocket({
     server: sockets,
     onError: (error, url) => report({ _tag: "SocketError", error, url }),
     onReject: (claimedPid, url) => report({ _tag: "StaleTab", claimedPid, url }),
+    onReaped: (peer) => { reaped.add(peer) },
   })
   const servings = new Set<SurfaceSocketServing>()
   let accepted = 0
@@ -112,7 +118,7 @@ export const upgrade = (shared: TransportSurface) => Effect.gen(function*() {
             report({ _tag: "Connected", connection })
             peer.once("close", (code, reason) => report({
               _tag: "LinkEnded",
-              ended: { _tag: "Disconnected", connection, code, reason: reason.toString() },
+              ended: { _tag: "Disconnected", connection, code, reason: reason.toString(), reaped: reaped.has(peer) },
               measure: counted.measure(),
             }))
             const services = closeFrame === undefined ? shared.services(connection) : undefined

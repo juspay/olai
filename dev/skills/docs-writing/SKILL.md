@@ -90,7 +90,7 @@ A reader gives a page a few seconds to a minute. The **main flow** is what they 
 | the sidebar | the left column of files, and the rail beside it | "the tree", "the left panel" |
 | the palette | what `Cmd` + `K` opens, labelled **Command palette** | "the command bar", "the launcher" |
 | a conversation | one chat with one agent, drawn on its chat page, which a pane shows | "the dock", "a thread", "a session" outside an agent's own page |
-| an agent | Claude Code, Codex, opencode, pi or Oh My Pi | "an engine", which is the plugin that runs one |
+| an agent | Claude Code, Codex, opencode, pi, Oh My Pi or Antigravity CLI | "an engine", which is the plugin that runs one |
 | a plugin | one of the parts the **Plugins** panel lists | "a row" for a plugin, "a capability", "a module" |
 | a property | a key and a value on a row | "a field", "an attribute" |
 | a mark | **To do**, **Doing**, **Done** or **Cancelled** on a row | "a status", "a checkbox", "a state" |

@@ -81,9 +81,9 @@ the header bar, beside the health dot.[^trust]
     inside it, so the service needs nothing else installed on the machine.
 
 [^agents]: At startup olai looks for the fixed Claude Code, Codex and pi
-    adapters it ships with, and for an `opencode`, a `pi` or an `omp` on its
-    own search path. So an `opencode` that you can run in a terminal is not
-    necessarily one the service can find.
+    adapters it ships with, and for an `opencode`, a `pi`, an `omp` or an
+    `agy` on its own search path. So an `opencode` that you can run in a
+    terminal is not necessarily one the service can find.
 
 [^pathvar]: When you list packages in `services.olai.agents`, the module
     starts olai with `OLAI_AGENT_PATH` set to those packages' `bin`

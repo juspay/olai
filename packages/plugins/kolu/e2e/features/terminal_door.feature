@@ -175,6 +175,17 @@ Feature: The `terminal` property is a DOOR
     And the pane refuses with "may have closed"
     And there should be no page errors
 
+  @scratch:lanes @padi:antigravity
+  Scenario: A terminal running Antigravity CLI wears kolu's own mark and state
+    # kolu#2443's agent kind, with nothing of olai's for it: kolu reads `agy`'s
+    # state, padi carries it, and kolu's row draws it. A fleet of its own so the
+    # `@padi:lanes` counts do not move; `door-review` names its terminal.
+    Given I open the outline "lanes.olai"
+    Then the terminal row on "door-review" is awaiting
+    And the terminal row on "door-review" is asking for you
+    And the terminal row on "door-review" draws Antigravity CLI's mark
+    And there should be no page errors
+
   @scratch:lanes @padi:ahead
   Scenario: A padi this build cannot speak to is a SKEW, and says which two versions
     # The other half of the silence. "Start kolu" and "these two builds

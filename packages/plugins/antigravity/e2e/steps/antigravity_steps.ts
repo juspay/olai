@@ -1,0 +1,46 @@
+/**
+ * WHAT A MACHINE WITHOUT AGY IS TOLD, and that a sign-in card starts nothing.
+ *
+ * THESE STEPS ARE THIS ROW'S because the scenarios name this row: the sentence
+ * checked is this package's own `INSTALL`, and the marker read is the one this
+ * package's own fake writes. What they assert about is chat's and the plugins
+ * panel's DOM, through `olai-plugin-chat/testids`, a declared contract door of
+ * a package this one already depends on.
+ */
+import assert from "node:assert/strict"
+import { existsSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { Given, Then } from "@olai/tests/harness/runner.ts"
+import { HYDRATION_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts"
+import { selector } from "@olai/ui-primitives/testids.ts"
+import { TESTID } from "olai-plugin-chat/testids"
+import { INSTALL, NAME } from "../../src/install.ts"
+import { name } from "../../src/index.ts"
+import { LOGIN_MARKER, REFUSE_MODE_MARKER } from "../../src/testlib.ts"
+
+/** The absence line on the plugins panel's row for an engine. */
+const missing = selector(TESTID.engineMissing)
+
+Then("the Antigravity CLI inspector row explains its absence under Needs attention", async function(this: OlaiWorld) {
+  const row = this.pluginsPanel().locator(`[data-section="Needs attention"] [data-pref="plugin-${name}"]`)
+  const said = row.locator(missing)
+  await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  // This engine's OWN sentence, and where `agy` comes from as a link.
+  assert.ok((await said.innerText()).includes(INSTALL.why), `the ${name} row to carry ${JSON.stringify(INSTALL.why)}, and it reads ${JSON.stringify(await said.innerText())}`)
+  assert.equal(await said.getByRole("link").getAttribute("href"), INSTALL.where)
+  assert.equal(await row.getByRole("switch", { name: `Enable ${NAME}` }).getAttribute("aria-checked"), "true")
+})
+
+/** NOTHING WAS SPAWNED, said by the fake itself: it writes this file the moment
+ *  anybody starts it with `acp --login`, so its ABSENCE is the claim. */
+Then("no Antigravity CLI sign-in was started", function(this: OlaiWorld) {
+  const ran = join(this.scratch(), LOGIN_MARKER)
+  assert.ok(!existsSync(ran), `a sign-in process ran: ${ran} exists`)
+})
+
+/** A HOST WHOSE `agy` HAS NO `auto` MODE: the stand-in refuses `session/set_mode`
+ *  while this file sits in the served directory. A property of the machine, so
+ *  it is written before the conversation opens. */
+Given("this machine's agy offers no auto mode", function(this: OlaiWorld) {
+  writeFileSync(join(this.scratch(), REFUSE_MODE_MARKER), "")
+})

@@ -1,4 +1,4 @@
-# The vendored TypeScript sources olai consumes — ELEVEN SEED NAMES, and kolu
+# The vendored TypeScript sources olai consumes — TWELVE SEED NAMES, and kolu
 # computes the rest.
 #
 # This file used to carry the whole closure: a hand-written 32-entry `members`
@@ -104,6 +104,13 @@
 #     settings replace it. Both Nix files are imported by path, so a rename in
 #     kolu fails olai's eval at the bump. https://github.com/juspay/kolu/pull/2431
 #
+#   * PR #2443 — `kolu-antigravity`: the Antigravity CLI (`agy`) as an agent
+#     kind. A kolu terminal running `agy` reaches the kolu plugin's Dock row
+#     with kolu's "A" mark and its states, through `@kolu/solid-dockrow`'s
+#     closure and nothing of olai's; and `kolu-antigravity/schemas` gives
+#     `olai-plugin-antigravity` the name, the mark and the binary's name its
+#     chat engine shows and looks for. https://github.com/juspay/kolu/pull/2443
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.
@@ -135,9 +142,9 @@ let
     #
     # `@kolu/padi-client` and `@kolu/terminal-vocab` are not here because they
     # are not seeds: they arrive through `@kolu/solid-dockrow`, whose closure is
-    # 39 of the 46. That naming is load-bearing and was wrong here for a round —
+    # 41 of the 48. That naming is load-bearing and was wrong here for a round —
     # it credited `@kolu/detect`, whose closure is ONE member, itself. Nothing
-    # was missing, because the eleven-seed union is the same 46 either way; but an
+    # was missing, because the twelve-seed union is the same 48 either way; but an
     # edit that believed it and dropped the dock row would hydrate a tree with no
     # `@kolu/padi-client` in it while `olai-plugin-kolu/appliance` still imports it, and
     # the sibling walk that used to catch exactly that is gone by design.

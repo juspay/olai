@@ -6,7 +6,7 @@ Chat is on by default.[^workflow]
 
 ## What chat needs to work
 
-One engine plugin, the plugin that runs one agent program: [claude](claude.md), [codex](codex.md), [opencode](opencode.md), [pi](pi.md) or [omp](omp.md).[^none][^engine]
+One engine plugin, the plugin that runs one agent program: [claude](claude.md), [codex](codex.md), [opencode](opencode.md), [pi](pi.md), [omp](omp.md) or [antigravity](antigravity.md).[^none][^engine]
 
 ## Where a conversation is drawn
 

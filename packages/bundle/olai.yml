@@ -146,6 +146,10 @@
   name: olai-plugin-omp/server
   section: Agents
   label: Oh My Pi
+- id: antigravity
+  name: olai-plugin-antigravity/server
+  section: Agents
+  label: Antigravity CLI
 # ...AND THE TENANTS: olai's judgement about somebody else's appliance.
 - id: kolu
   name: olai-plugin-kolu/server

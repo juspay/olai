@@ -833,7 +833,7 @@ describe("a plugin is a sibling, and core computes none of its addresses", () =>
 
 /** THE FRAMEWORK TIER, and the only list in this block that a person wrote.
  *
- *  SIX kolu packages, each for its own reason. `@kolu/surface*` is the wire
+ *  SEVEN kolu packages, each for its own reason. `@kolu/surface*` is the wire
  *  framework the whole app is built on. `@kolu/acp` is the ACP vocabulary —
  *  kolu owns it because kolu seats an ACP conversation of its own, and olai
  *  consumes it the way it consumes the surface: `./engine` under every engine
@@ -851,11 +851,16 @@ describe("a plugin is a sibling, and core computes none of its addresses", () =>
  *  agent client, git's runner, the browser's chromium, the web build and the
  *  server's process-boundary tests. A tier rule cannot hold a package that
  *  five plugins and two general packages import by design.
+ *  `kolu-antigravity/schemas` is kolu's browser-safe vocabulary for the
+ *  Antigravity CLI agent — its name, its mark and its binary's name — read by
+ *  the Antigravity engine plugin: a fact about an agent, as `@kolu/acp-claude`
+ *  is, and the `/schemas` door alone, because the package's root reads the
+ *  filesystem.
  *
  *  `cordis` AND `@cordisjs/plugin-*` USED TO BE ON THE SAME SIDE and are not any
  *  more: it is an ENGINE behind one package now, weighed as an ordinary hydrated
  *  specifier with {@link BRIDGE} as the one package allowed to reach it. */
-const FRAMEWORK = /^@kolu\/(acp(-claude|-client|-harness)?|child|surface(-[a-z]+)*)(\/|$)/
+const FRAMEWORK = /^(?:@kolu\/(acp(-claude|-client|-harness)?|child|surface(-[a-z]+)*)(\/|$)|kolu-antigravity\/schemas$)/
 
 /** THE ENGINE, and the one package that may see it. */
 const BRIDGE = "effect-cordis"
