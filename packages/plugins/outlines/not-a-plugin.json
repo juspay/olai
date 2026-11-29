@@ -6,10 +6,10 @@
   "capture": {
     "src/browser/drag/Handle.tsx": 1,
     "src/browser/palette/adapter.tsx": 1,
-    "src/tools.ts": 12
+    "src/tools.ts": 7
   },
   "claude": {
-    "src/tools.ts": 2
+    "src/tools.ts": 1
   },
   "files": {
     "src/browser.tsx": 2,
@@ -19,20 +19,20 @@
     "src/browser/page.ts": 2,
     "src/contracts/page.ts": 1,
     "src/projection.ts": 3,
-    "src/tools.ts": 12
+    "src/tools.ts": 6
   },
   "identity": {
     "src/tools.ts": 1
   },
   "journal": {
-    "src/tools.ts": 6
+    "src/tools.ts": 5
   },
   "markdown": {
     "src/browser/Note.tsx": 2,
     "src/browser/document-properties.tsx": 2,
     "src/browser/note/Line.tsx": 2,
     "src/charter.ts": 2,
-    "src/tools.ts": 6
+    "src/tools.ts": 3
   },
   "navigation": {
     "src/browser.tsx": 3,
@@ -47,7 +47,7 @@
     "src/browser/menu/actions.ts": 5,
     "src/browser/palette/ops.ts": 2,
     "src/browser/pins.ts": 2,
-    "src/tools.ts": 5
+    "src/tools.ts": 4
   },
   "preferences": {
     "src/browser.tsx": 2
@@ -60,12 +60,11 @@
     "src/browser/palette/ops.ts": 1,
     "src/browser/search.ts": 2,
     "src/testids.ts": 4,
-    "src/tools.ts": 10
+    "src/tools.ts": 5
   },
   "sidebar": {
     "src/browser/NotFound.tsx": 1,
-    "src/browser/menu/verbs.ts": 2,
-    "src/tools.ts": 1
+    "src/browser/menu/verbs.ts": 2
   },
   "trash": {
     "src/browser/PageView.tsx": 2,
@@ -79,10 +78,10 @@
     "src/contracts/page.ts": 3,
     "src/surface.ts": 2,
     "src/testids.ts": 1,
-    "src/tools.ts": 28
+    "src/tools.ts": 22
   },
   "vault": {
     "src/server.ts": 6,
-    "src/tools.ts": 3
+    "src/tools.ts": 1
   }
 }
