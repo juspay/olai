@@ -32,7 +32,7 @@
     "src/browser/document-properties.tsx": 2,
     "src/browser/note/Line.tsx": 2,
     "src/charter.ts": 2,
-    "src/tools.ts": 5
+    "src/tools.ts": 6
   },
   "navigation": {
     "src/browser.tsx": 3,
