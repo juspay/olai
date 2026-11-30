@@ -63,8 +63,9 @@ export const MAX_VIDEO_ATTACHMENT_BYTES = 200 * 1024 * 1024
  * not a policy, and a denylist is a promise to have thought of everything.
  *
  * `.svg` is absent from BOTH lists, and that is the one absence worth stating
- * out loud: an SVG is a document that can script, so it is neither a picture
- * this app will paint nor a text file it will pass on.
+ * out loud: an SVG is a document that can script. The app draws one only in
+ * an `<img>`, which does not run it, and never hands one to an agent, as a
+ * picture or as a document.
  */
 export const DOCUMENT_EXTENSIONS: ReadonlyArray<string> = [
   ".pdf",
