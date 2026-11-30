@@ -37,12 +37,11 @@ import {
   wikilinkPicture,
 } from "@olai/format"
 import type { WikilinkName } from "@olai/prose/wikilink.ts"
-import { TESTID } from "@olai/markdown-ui/testids.ts"
 import { mediaHref } from "@olai/surface"
 import type { Element } from "hast"
 
 import { type Aim, DEAD_LINK, linkDrawing, textIn } from "./rewrite/links.ts"
-import { type Pictures, UNDRAWN, waits } from "./rewrite/pictures.ts"
+import { type Pictures, undrawn, waits, WRITTEN_SRC } from "./rewrite/pictures.ts"
 
 /** One wikilink as the page keeps it: the name it looks up, whether it was an
  *  embed, and the size an embed's `|200` or `|200x100` asks for. */
@@ -72,7 +71,7 @@ export type Drawn =
   /** A picture embed whose name finds a picture this page may draw. */
   | { readonly kind: "picture"; readonly src: string }
   /** A picture embed that finds nothing it may draw, in words. */
-  | { readonly kind: "undrawn"; readonly words: string }
+  | { readonly kind: "undrawn" }
   /** A picture embed drawn before the membership is known. */
   | { readonly kind: "waiting" }
 
@@ -83,10 +82,10 @@ export type Drawn =
  * name is looked up, as a picture embed waits.
  *
  * A picture embed (`![[handle.png]]`) is the picture, through the same
- * allowlist a `![](…)` meets: a picture kind's file, inside the directory,
- * never an inert `.svg`. Anything else — and every embed in a title, which is
- * one line high — is a link, to the page its name finds, or, when it finds
- * nothing, to the page that says so.
+ * allowlist a `![](…)` meets: a picture kind's file, `.svg` included, inside
+ * the directory. Anything else — and every embed in a title, which is one line
+ * high — is a link, to the page its name finds, or, when it finds nothing, to
+ * the page that says so.
  */
 export const drawnWikilink = (
   claims: Claims | undefined,
@@ -101,7 +100,7 @@ export const drawnWikilink = (
     const path = wikilinkPath(names, claims, from, target)
     return path !== null && isPicture(claims, path)
       ? { kind: "picture", src: mediaHref(path) }
-      : { kind: "undrawn", words: `this picture could not be drawn: ${target}` }
+      : { kind: "undrawn" }
   }
   if (claims === undefined || names === undefined) return { kind: "link" }
   const landing = wikilinkLanding(names, claims, from, written.link)
@@ -150,6 +149,7 @@ export const drawingOf = (drawn: Drawn, written: Written, words: string): Drawin
         src: drawn.src,
         alt: written.link.target,
         decoding: "async",
+        [WRITTEN_SRC]: written.link.target,
         ...(width === undefined || width === "" ? {} : { width }),
         ...(height === undefined ? {} : { height }),
         ...picture,
@@ -157,11 +157,8 @@ export const drawingOf = (drawn: Drawn, written: Written, words: string): Drawin
     }
   }
   if (drawn.kind === "undrawn") {
-    return {
-      tag: "span",
-      attributes: { class: UNDRAWN, "data-testid": TESTID.undrawnPicture, "data-src": written.link.target, ...picture },
-      text: drawn.words,
-    }
+    const box = undrawn(written.link.target)
+    return { tag: "span", attributes: { ...box.attributes, ...picture }, text: box.text }
   }
   return { tag: "span", attributes: picture, text: "" }
 }
@@ -203,7 +200,7 @@ export const drawWikilink = (
 
 /** The attributes {@link drawingOf} may write, so a drawing that no longer
  *  carries one takes it away. */
-const MANAGED = ["href", "data-dead", "aria-label", "src", "alt", "width", "height", "decoding", "data-src", "data-testid"]
+const MANAGED = ["href", "data-dead", "aria-label", "src", "alt", "width", "height", "decoding", WRITTEN_SRC, "data-testid"]
 
 /**
  * A wikilink already on the page, brought in step with what it now finds —

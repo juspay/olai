@@ -615,6 +615,17 @@ a[data-node-chip] code:hover {
   vertical-align: top;
 }
 
+/* A column the table was written with `:-:` or `--:` keeps that alignment:
+ * GFM writes it as the cell's `align`, which the rule above would otherwise
+ * override, since an attribute is weaker than any stylesheet. */
+.olai-md :is(th, td)[align="center"] {
+  text-align: center;
+}
+
+.olai-md :is(th, td)[align="right"] {
+  text-align: right;
+}
+
 .olai-md th {
   background: var(--olai-md-tint);
   border-bottom-color: var(--color-muted);

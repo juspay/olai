@@ -5,6 +5,8 @@ import { Given, When, Then } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { TESTID } from "../../src/testids.ts"
+import { TESTID as MARKDOWN } from "@olai/markdown-ui/testids.ts"
+import { BLOCK_ROOT } from "@olai/markdown-ui/root.ts"
 
 const card = (world: OlaiWorld) => world.page.getByTestId(TESTID.linkPreview)
 const link = (world: OlaiWorld, label: string) => world.page.locator('[data-testid="desc"] a').getByText(label, { exact: true }).first()
@@ -169,6 +171,65 @@ Then("the removed anchor has only its original description", async function (thi
 })
 Then("the preview source has no description token", async function (this: OlaiWorld) {
   assert.equal(await link(this, "target").getAttribute("aria-describedby"), null)
+})
+
+// ── a footnote's marker ────────────────────────────────────────────────
+
+/** A footnote's marker on the page by its number — the same reach the
+ *  markdown steps give it, so one scenario's two steps name one marker. */
+const marker = (world: OlaiWorld, number: string) =>
+  world.page.locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first()
+Given("the preview source has footnotes", async function (this: OlaiWorld) {
+  write(this, records().map(row => row.id === "preview-source" && "desc" in row ? { ...row, desc: `${row.desc}\n\nBrass[^b] and oak[^o].\n\n[^b]: Brass note, with [nested](/#preview-destination).\n[^o]: Oak note.` } : row))
+  await marker(this, "1").waitFor({ state: "visible" })
+})
+Given("the preview document has footnotes", function (this: OlaiWorld) {
+  this.writeServed("preview.md", "# Document\n\nOpening paragraph[^b].\n\n## Section\n\nFirst section text\n\n[^b]: Brass note.\n")
+})
+When("I hover the footnote marker {string}", async function (this: OlaiWorld, number: string) { await marker(this, number).hover() })
+When("I focus the footnote marker {string}", async function (this: OlaiWorld, number: string) { await marker(this, number).focus() })
+Then("the footnote preview is read-only and fits the viewport", async function (this: OlaiWorld) {
+  assert.equal(await card(this).locator('input:not([disabled]), textarea, [contenteditable="true"], button').count(), 0)
+  const bounds = (await card(this).boundingBox())!
+  const viewport = this.page.viewportSize()!
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height + 1 && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1)
+  const foot = await card(this).locator("footer").textContent()
+  assert.ok(foot?.includes("Click goes to the note") && foot.includes("read-only"), `the card's foot reads ${foot}`)
+})
+Then("the page holds no id twice", async function (this: OlaiWorld) {
+  const twice = await this.page.evaluate(() => {
+    const ids = [...document.querySelectorAll("[id]")].map(element => element.id)
+    return ids.filter((id, at) => ids.indexOf(id) !== at)
+  })
+  assert.deepEqual(twice, [])
+})
+/** The marker's own label: the hidden heading over the notes of its block. */
+const describedBy = (world: OlaiWorld, number: string) => marker(world, number).evaluate((element, root) => ({
+  tokens: (element.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean),
+  label: element.closest(root)?.querySelector("section[data-footnotes] > h2")?.id,
+}), BLOCK_ROOT)
+Then("the footnote marker {string} is described by its label alone", async function (this: OlaiWorld, number: string) {
+  const { tokens, label } = await describedBy(this, number)
+  assert.ok(label)
+  assert.deepEqual(tokens, [label])
+})
+Then("the footnote marker {string} is described by its label and the card", async function (this: OlaiWorld, number: string) {
+  const { tokens, label } = await describedBy(this, number)
+  assert.deepEqual(tokens, [label, await card(this).getAttribute("id")])
+})
+Then("the document card draws footnote {string} as a number", async function (this: OlaiWorld, number: string) {
+  assert.equal(await card(this).locator("a[data-footnote-ref]").count(), 0)
+  assert.ok((await card(this).locator("sup").allTextContents()).includes(number))
+})
+/** Four hundred short paragraphs between the marker and its note, and a
+ *  picture above them that is the block's first, so the page's own copy of the
+ *  note's picture is lazy and never asked for. */
+Given("a long document whose footnote holds a missing picture is served as {string}", function (this: OlaiWorld, file: string) {
+  this.writeServed(file, `# Far\n\n![the handle](art/handle.png)\n\nA marker[^p] at the top.\n\n${"A short paragraph.\n\n".repeat(400)}[^p]: Picture note ![gone](art/nope-far.png) end.\n`)
+})
+Then("the footnote card says the picture {string} could not be drawn", async function (this: OlaiWorld, written: string) {
+  await card(this).locator(`${attr("data-testid", MARKDOWN.undrawnPicture)}${attr("data-src", written)}`).waitFor({ state: "visible" })
+  assert.equal(await card(this).locator("img").count(), 0)
 })
 
 const longTitle = "A complete preview title " + "with important details that must remain readable ".repeat(9) + "TITLE END"

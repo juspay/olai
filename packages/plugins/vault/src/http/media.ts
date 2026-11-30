@@ -157,14 +157,15 @@ const NOSNIFF = { "x-content-type-options": "nosniff" } as const
  * said about it — the other half of the picture kind's promise.
  *
  * An SVG is a DOCUMENT THAT CAN SCRIPT, and that is the whole of the problem
- * this closes. A picture's page draws one in an `<img>` (`@olai/web`'s
- * `Image.tsx`), which is the element that will not run it — but this route is a
- * URL, and a URL can be typed into an address bar, opened from a link, or
- * pulled into a frame by a previewed `.html` next door. Reached that way it is
- * a document of THIS ORIGIN: its script would run beside this app's own, with
- * this app's storage and this app's cookies, which is exactly what a file
- * somebody else wrote may never have. Until the viewers, an SVG was simply
- * refused by the allowlist, at the cost of refusing it to the `<img>` too.
+ * this closes. A picture's page and a markdown `![](…)` draw one in an
+ * `<img>` (`@olai/web`'s `Image.tsx`), which is the element that will not run
+ * it — but this route is a URL, and a URL can be typed into an address bar,
+ * opened from a link, or pulled into a frame by a previewed `.html` next door.
+ * Reached that way it is a document of THIS ORIGIN: its script would run
+ * beside this app's own, with this app's storage and this app's cookies, which
+ * is exactly what a file somebody else wrote may never have. Until the
+ * viewers, an SVG was simply refused by the allowlist, at the cost of refusing
+ * it to the `<img>` too.
  *
  * So the response says what the file may do, rather than the route saying who
  * may ask for it:

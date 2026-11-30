@@ -289,6 +289,114 @@ Feature: Live read-only internal link previews
     Then the link preview closes
     And the preview source has no description token
 
+  # A footnote's marker is not a route, so no page's card draws it: its card
+  # draws the note it names, copied out of the same block, with no way back
+  # and no id the page already holds.
+  Scenario: A footnote's marker in a note previews its note
+    Given the preview source has footnotes
+    When I hover the footnote marker "1"
+    Then the link preview contains "Brass note, with nested"
+    And the link preview does not contain "↩"
+    And the link preview does not contain "Oak note."
+    And the footnote preview is read-only and fits the viewport
+    And the page holds no id twice
+    And there should be no page errors
+
+  Scenario: A footnote's marker in a document previews its note
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the document "footnoted.md"
+    And I hover the footnote marker "1"
+    Then the link preview contains "Brass note."
+    And the link preview does not contain "Nothing at"
+    And the link preview does not contain "↩"
+    And the footnote preview is read-only and fits the viewport
+    And the page holds no id twice
+    And there should be no page errors
+
+  Scenario: The keyboard opens a footnote's card and Escape closes it
+    Given the preview source has footnotes
+    Then the footnote marker "1" is described by its label alone
+    When I focus the footnote marker "1"
+    Then the link preview contains "Brass note"
+    And the footnote marker "1" is described by its label and the card
+    When I dismiss the link preview with Escape
+    Then the link preview closes
+    And the footnote marker "1" is described by its label alone
+
+  Scenario: Pressing a footnote's marker closes its card and goes to the note
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the document "footnoted.md"
+    And I hover the footnote marker "1"
+    Then the link preview contains "Brass note."
+    When I press the footnote marker "1"
+    Then the link preview closes
+    And the footnote "Brass note." is in view
+    And the press left the address and the history alone
+
+  # The card follows its marker into the block's new drawing, the way a route
+  # link's card does, and goes with the marker.
+  Scenario: A footnote's card shows the note as it changes on disk
+    Given I rewrite "footnoted.md" as:
+      """
+      # Footnoted
+
+      Brass[^b] here.
+
+      [^b]: Brass note.
+      """
+    When I open the document "footnoted.md"
+    And I hover the footnote marker "1"
+    Then the link preview contains "Brass note."
+    When I rewrite "footnoted.md" as:
+      """
+      # Footnoted
+
+      Brass[^b] here.
+
+      [^b]: Bronze note.
+      """
+    Then the link preview contains "Bronze note."
+    And there is exactly one link preview
+    When I rewrite "footnoted.md" as:
+      """
+      # Footnoted
+
+      No notes here.
+      """
+    Then the link preview closes
+
+  # The card for a document shows its opening blocks, not its notes, so a
+  # marker there is its number: a way to a note the card does not hold would
+  # lead nowhere.
+  Scenario: A document's card draws a footnote's marker as its number
+    Given the preview document has footnotes
+    When I hover the preview link "document"
+    Then the link preview contains "Opening paragraph"
+    And the document card draws footnote "1" as a number
+
+  # A picture in a footnote's card is markdown's picture, so when its file is
+  # not there the card says so in the box, as the page does. A note far below
+  # the fold has a page copy that was never fetched, so only the card asks.
+  Scenario: A picture in a footnote's card that does not load says so
+    Given a long document whose footnote holds a missing picture is served as "far.md"
+    When I open the document "far.md"
+    And I hover the footnote marker "1"
+    Then the link preview contains "Picture note"
+    And the footnote card says the picture "art/nope-far.png" could not be drawn
+    And the only page error is the browser saying the picture was not found
+
+  Scenario: With link previews off, a footnote's marker still goes to its note
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the plugins panel
+    And I switch the plugin "link-preview" off
+    And I close the plugins panel
+    And I open the document "footnoted.md"
+    And I hover the footnote marker "1"
+    Then the link preview stays closed
+    When I press the footnote marker "1"
+    Then the footnote "Brass note." is in view
+    And the press left the address and the history alone
+
   Scenario Outline: Long titles and descriptions stay complete in node and row previews
     Given the preview target has a long <style> title and description
     When I hover the preview link "<link>"

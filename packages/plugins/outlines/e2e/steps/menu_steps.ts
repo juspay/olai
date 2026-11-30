@@ -185,12 +185,18 @@ const entry = async (
 };
 
 /** The `•••` pressed: the row's gutter revealed first (it is `opacity-0` until
- *  the row is hovered), then the press itself. `force` because opacity is not
- *  something Playwright's actionability check can see through. */
+ *  the row is hovered), then the press itself.
+ *
+ *  NOT FORCED. A row's place can still move while the page above it is being
+ *  drawn: on `lanes.olai`, with a conversation fold open, `lane-fresh` moved
+ *  one line down between the aim and the press, and a forced press, aimed
+ *  where the `•••` was, landed on the row above and opened nothing. The
+ *  ordinary press waits until the `•••` holds still and is what the pointer
+ *  would hit, as a person's press does; `opacity-0` still counts as visible. */
 const pressDots = async (world: OlaiWorld, id: string): Promise<void> => {
   world.menuNode = id;
   await revealGutter(world, id);
-  await world.within(id, NODE_MENU).click({ force: true });
+  await world.within(id, NODE_MENU).click();
   await world.waitForFrame();
 };
 

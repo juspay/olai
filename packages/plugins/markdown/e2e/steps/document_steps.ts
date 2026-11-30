@@ -585,3 +585,19 @@ Then(
     );
   },
 );
+
+/** Every cell of the column headed with these words, header and body, as the
+ *  browser sets it: the alignment the table was written with is the one read. */
+Then(
+  "the document's table column {string} is set {word}",
+  async function (this: OlaiWorld, header: string, alignment: string) {
+    const table = (await body(this)).locator("table").first();
+    await table.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    const set = await table.evaluate((element, words) => {
+      const at = [...element.querySelectorAll("thead th")].findIndex((cell) => cell.textContent?.trim() === words);
+      return [...element.querySelectorAll("tr")].map((row) => getComputedStyle(row.children[at]!).textAlign);
+    }, header);
+    assert.ok(set.length > 1, `the column ${header} has no body cells`);
+    assert.deepStrictEqual(set, set.map(() => alignment), `the column ${header} is set ${set.join(", ")}`);
+  },
+);

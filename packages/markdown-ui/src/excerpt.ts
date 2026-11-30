@@ -1,5 +1,9 @@
+import { unlinkStrayMarkers } from "./footnotes.ts"
+
 /** Select sanitized rendered blocks without losing heading identity (including
- * duplicate slugs). Markdown still owns waiting, failure and link decoration. */
+ * duplicate slugs). Markdown still owns waiting, failure and link decoration.
+ * A footnote's marker whose note was not selected keeps its number and loses
+ * its link. */
 export function markdownExcerpt(html: string, excerpt: { readonly after?: string; readonly blocks: number }) {
   const template = document.createElement("template")
   template.innerHTML = html
@@ -13,5 +17,6 @@ export function markdownExcerpt(html: string, excerpt: { readonly after?: string
     selected.push(node)
     if (selected.length >= excerpt.blocks) break
   }
+  unlinkStrayMarkers(selected)
   return selected.map(node => node.outerHTML).join("")
 }

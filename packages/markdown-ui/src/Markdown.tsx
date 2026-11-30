@@ -51,6 +51,7 @@ import { escapeHtml } from "./tags.ts"
 import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
+import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
 
 /**
@@ -196,6 +197,7 @@ export function Markdown(props: {
           // wrapper, because what the rule blurs is what is inside it.
           data-markdown={waitingMark(waiting())}
           aria-busy={busyMark(waiting())}
+          {...blockRoot}
           // Safe because the pipeline sanitises (see ./render.ts), and because
           // the text of the file it came from is escaped when there is no
           // pipeline yet.

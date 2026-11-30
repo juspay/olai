@@ -127,8 +127,9 @@ export const mediaPath = (url: string): string | null => {
  *
  * It is WIDER than the allowlist the renderer rewrites a relative `![](…)`
  * against, and deliberately: markdown may still name a picture and nothing
- * else — an `.svg` excluded — because that is a rule about what markdown
- * MEANS, while this is a rule about what a browser may ask this server for.
+ * else — an `.svg` among them, drawn in an `<img>` — because that is a rule
+ * about what markdown MEANS, while this is a rule about what a browser may ask
+ * this server for.
  */
 export const mediaTarget = (claims: Claims, url: string): string | null => {
   const file = mediaPath(url)

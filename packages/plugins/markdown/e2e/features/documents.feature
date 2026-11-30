@@ -161,6 +161,34 @@ Feature: Documents
     And the address names the heading "Footnotes"
     And the heading "Footnotes" is at the top of the pane
 
+  # The footnote handler puts a hidden "Footnotes" heading over the notes, for
+  # a screen reader to jump to. The author wrote no such heading, so it is no
+  # line of the contents — it was, aimed at an anchor the reader never saw.
+  @scratch:good
+  Scenario: The footnotes' own label is not a line of the contents
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the document "footnoted.md"
+    Then the contents lines are "Footnoted, Beds"
+
+  # A marker and its way back are links between two places of one text. In a
+  # document they were spelled as heading routes: a press rewrote the address
+  # and pushed history, and Alt opened a second pane on a heading that is not
+  # there. A press moves the reader and nothing else, as it does in a note.
+  @scratch:good
+  Scenario: A footnote in a document goes to its note and leaves the address alone
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the document "footnoted.md"
+    And I press the footnote marker "1"
+    Then the footnote "Brass note." is in view
+    And the press left the address and the history alone
+    When I press the way back from the footnote "Brass note."
+    Then the footnote marker "1" is in view
+    And the press left the address and the history alone
+    When I press the footnote marker "1" with Alt
+    Then there are 1 panes
+    And the press left the address and the history alone
+    And there should be no page errors
+
   # The page's verbs are words until pointed at: an outlined pair above every
   # document was louder than its path. The keyboard reaches each and draws its
   # border as the pointer does, so a person tabbing sees where they are.
@@ -315,6 +343,101 @@ Feature: Documents
     # resolved against the document's own directory rather than the root.
     When I open the document "notes/palette.md"
     Then the picture "/media/art/handle.png" is drawn in the document
+
+  # An SVG is a picture a document may draw. It reaches the page only as an
+  # `<img>`, which does not run it, and the route answers it sandboxed when it
+  # is reached any other way. `art/diagram.svg` carries a script that tries to
+  # mark this tab.
+  @scratch:good
+  Scenario: An SVG a document names is drawn, and does not run
+    Given I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![a diagram](art/diagram.svg)
+      """
+    When I open the document "pictured.md"
+    Then the picture "/media/art/diagram.svg" is drawn in the document
+    And no svg has run in this tab
+    And the page requested nothing off this server
+    And requesting "/media/art/diagram.svg" answers it sandboxed
+    And there should be no page errors
+
+  @scratch:good
+  Scenario: An SVG that gives no size of its own fits the column
+    Given I rewrite "art/wide.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 1000"><rect width="4000" height="1000" fill="#1E7656"/></svg>
+      """
+    And I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![a wide diagram](art/wide.svg)
+      """
+    When I open the document "pictured.md"
+    Then the picture "/media/art/wide.svg" has a box no wider than the document
+
+  # Whether a file is there is known only when its fetch fails, and then the
+  # page says so where the picture would have been, as it does for a name it
+  # could not resolve — never the browser's broken-image glyph.
+  @scratch:good
+  Scenario: A picture whose file is not there says so where it would be
+    Given I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![gone](art/nope.png)
+
+      ![the handle](art/handle.png)
+      """
+    When I open the document "pictured.md"
+    Then the document says the picture "art/nope.png" could not be drawn
+    And the picture "/media/art/handle.png" is drawn in the document
+    And the only page error is the browser saying the picture was not found
+
+  # The rule is the block's, for the pictures its own HTML drew. A picture a
+  # plugin's face draws inside a fence is the face's, whatever attributes it
+  # carries: it was redrawn as the box, under the face, naming the face's own
+  # lazy address.
+  @scratch:reader @own-scratch
+  Scenario: A plugin face's own picture is left alone, and the document's missing picture still says so
+    Given the reader's block face also draws a picture of its own that is not there
+    And I rewrite "notes.md" as:
+      """
+      # Notes on the book
+
+      ![gone](art/nope.png)
+
+      ```reader
+      Phileas Fogg vivait seul. | Phileas Fogg lived alone.
+      ```
+      """
+    And I open the app
+    When I approve the plugin "reader"
+    And I open the address "/notes.md"
+    Then the reader draws the block in "notes.md" as 1 sentence beside its English
+    And the reader's own picture is left as its face drew it
+    And the document says the picture "art/nope.png" could not be drawn
+    And the only page error is the browser saying the picture was not found
+
+  # A column written `:-:` or `--:` is set centred or right, header and body.
+  # The cells carried the alignment, and the stylesheet set every cell left.
+  @scratch:good
+  Scenario: A table column keeps the alignment it was written with
+    Given I rewrite "tabled.md" as:
+      """
+      # Tabled
+
+      | first | middle | last |
+      | --- | :-: | --: |
+      | a | b | c |
+      | longer a | longer b | longer c |
+      """
+    When I open the document "tabled.md"
+    Then the document's table column "first" is set left
+    And the document's table column "middle" is set center
+    And the document's table column "last" is set right
 
   # WHAT A LONG DOCUMENT COSTS TO OPEN. A vault's documents carry screenshots,
   # and a reader who opens one pays for every picture in it before they have

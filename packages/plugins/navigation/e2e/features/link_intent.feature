@@ -218,6 +218,20 @@ Feature: Every link has one destination and one gesture vocabulary
     When I go back
     Then the address is exactly "/intent.md"
 
+  # A relative link in a row's note is resolved beside the outline that wrote
+  # it, so it lands on the same row from the row's own zoom page, whose address
+  # is not a file: it opened "Page not found" there.
+  Scenario: A relative link to another outline's row lands on it from a zoom page
+    Given a relative row link is served in a nested outline
+    When I open the address "/zoom/#nested-source"
+    And I click the relative row link
+    Then the focused pane is drawing the outline "sub/deep.olai"
+    And the unified destination row "nested-target" is selected
+    And no page says it was not found
+    And there should be no page errors
+
+  # A document's own `[x](#heading)` is a route to that heading and leaves
+  # the block on purpose; its footnote's marker does not.
   Scenario Outline: Local note fragments have no app destination
     Given local fragment examples are served
     When I open local fragments at "<address>"
@@ -228,6 +242,7 @@ Feature: Every link has one destination and one gesture vocabulary
       | /preview.olai | footnote |
       | /zoom/#preview-source | note |
       | /zoom/#preview-source | footnote |
+      | /local-fragments.md | document-footnote |
 
   Scenario Outline: Bullet gestures explicitly zoom
     Given I open the outline "preview.olai"

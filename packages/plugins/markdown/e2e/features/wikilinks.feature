@@ -141,6 +141,38 @@ Feature: Wikilinks open the note their name finds
     And an embedded picture "handle.png" is 40 pixels wide
     And there should be no page errors
 
+  # An SVG is a picture, embedded by name or named in a row's note: drawn in
+  # an `<img>`, which does not run the script `art/diagram.svg` carries.
+  @scratch:wikilinks
+  Scenario: An SVG embedded by name, or named in a row's note, is drawn and does not run
+    Given I rewrite "embeds.md" as:
+      """
+      # Embeds
+
+      ![[diagram.svg]]
+      """
+    When I open the document "embeds.md"
+    Then the embedded picture "diagram.svg" is drawn
+    And no svg has run in this tab
+    Given the row "kitchen" of "house.olai" has the note "![a diagram](art/diagram.svg)"
+    When I open the node "kitchen"
+    Then the picture "/media/art/diagram.svg" is drawn in the note of "kitchen"
+    And no svg has run in this tab
+    And there should be no page errors
+
+  @scratch:wikilinks
+  Scenario: An embedded picture whose file cannot be fetched says so
+    Given I rewrite "embeds.md" as:
+      """
+      # Embeds
+
+      ![[handle.png]]
+      """
+    And the picture "art/handle.png" cannot be fetched
+    When I open the document "embeds.md"
+    Then the document says the picture "handle.png" could not be drawn
+    And the only page error is the browser saying the picture was not found
+
   @corpus:wikilinks
   Scenario: The picture's page lists the note that embeds it
     Given I open the document "art/handle.png"
