@@ -5,6 +5,7 @@ import { Given, When, Then } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { TESTID } from "../../src/testids.ts"
+import { TESTID as MARKDOWN } from "@olai/markdown-ui/testids.ts"
 
 const card = (world: OlaiWorld) => world.page.getByTestId(TESTID.linkPreview)
 const link = (world: OlaiWorld, label: string) => world.page.locator('[data-testid="desc"] a').getByText(label, { exact: true }).first()
@@ -217,6 +218,16 @@ Then("the footnote marker {string} is described by its label and the card", asyn
 Then("the document card draws footnote {string} as a number", async function (this: OlaiWorld, number: string) {
   assert.equal(await card(this).locator("a[data-footnote-ref]").count(), 0)
   assert.ok((await card(this).locator("sup").allTextContents()).includes(number))
+})
+/** Four hundred short paragraphs between the marker and its note, and a
+ *  picture above them that is the block's first, so the page's own copy of the
+ *  note's picture is lazy and never asked for. */
+Given("a long document whose footnote holds a missing picture is served as {string}", function (this: OlaiWorld, file: string) {
+  this.writeServed(file, `# Far\n\n![the handle](art/handle.png)\n\nA marker[^p] at the top.\n\n${"A short paragraph.\n\n".repeat(400)}[^p]: Picture note ![gone](art/nope-far.png) end.\n`)
+})
+Then("the footnote card says the picture {string} could not be drawn", async function (this: OlaiWorld, written: string) {
+  await card(this).locator(`${attr("data-testid", MARKDOWN.undrawnPicture)}${attr("data-src", written)}`).waitFor({ state: "visible" })
+  assert.equal(await card(this).locator("img").count(), 0)
 })
 
 const longTitle = "A complete preview title " + "with important details that must remain readable ".repeat(9) + "TITLE END"

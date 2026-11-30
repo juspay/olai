@@ -8,6 +8,8 @@
  */
 
 import * as assert from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { attr, DESC, HYDRATION_TIMEOUT, NODE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -88,4 +90,30 @@ Then("the only page error is the browser saying the picture was not found", func
   const notFound = (error: string) => error.startsWith("console.error: Failed to load resource: the server responded with a status of 404");
   assert.ok(errors.some(notFound), "the browser reported no failed fetch, so nothing was asked of the box");
   assert.deepStrictEqual(errors.filter((error) => !notFound(error)), [], "page errors other than the picture's 404");
+});
+
+// ── a picture a fence's face draws for itself ───────────────────────────
+
+/** The reader's block face, as the scratch copy holds it, drawing one more
+ *  thing: a picture of its own whose file is not there, carrying the
+ *  `data-src` a widget's own lazy address is usually kept in. */
+Given("the reader's block face also draws a picture of its own that is not there", function (this: OlaiWorld) {
+  const file = "plugins/reader/browser.tsx";
+  const face = '<section data-reader="block" data-file={props.file} class="flex flex-col py-2">';
+  const source = readFileSync(join(this.scratch(), file), "utf8");
+  assert.ok(source.includes(face), "the reader's block face is not where this step looks for it");
+  this.writeServed(file, source.replace(face, `${face}\n          <img data-reader="picture" data-src="their-own-lazy-address.png" src="/media/art/not-there.png" alt="" />`));
+});
+
+Then("the reader's own picture is left as its face drew it", async function (this: OlaiWorld) {
+  const picture = this.documentBody().locator('[data-reader="block"] img[data-reader="picture"]').first();
+  await picture.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  // Its fetch has failed: what a listener would have answered has happened.
+  await this.waitUntil(
+    async () => await picture.evaluate((node) => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth === 0),
+    "the face's own picture to have failed to load",
+  );
+  await this.waitForFrame();
+  assert.strictEqual(await picture.count(), 1, "the face's own picture was taken away");
+  assert.strictEqual(await this.documentBody().locator(`[data-reader="block"] ${attr("data-testid", TESTID.undrawnPicture)}`).count(), 0);
 });

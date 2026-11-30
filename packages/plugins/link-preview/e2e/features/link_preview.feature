@@ -374,6 +374,17 @@ Feature: Live read-only internal link previews
     Then the link preview contains "Opening paragraph"
     And the document card draws footnote "1" as a number
 
+  # A picture in a footnote's card is markdown's picture, so when its file is
+  # not there the card says so in the box, as the page does. A note far below
+  # the fold has a page copy that was never fetched, so only the card asks.
+  Scenario: A picture in a footnote's card that does not load says so
+    Given a long document whose footnote holds a missing picture is served as "far.md"
+    When I open the document "far.md"
+    And I hover the footnote marker "1"
+    Then the link preview contains "Picture note"
+    And the footnote card says the picture "art/nope-far.png" could not be drawn
+    And the only page error is the browser saying the picture was not found
+
   Scenario: With link previews off, a footnote's marker still goes to its note
     Given a document with footnotes is served as "footnoted.md"
     When I open the plugins panel

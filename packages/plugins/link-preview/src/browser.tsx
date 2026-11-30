@@ -10,6 +10,7 @@ import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { overlays } from "olai-plugin-layout/contract"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { footnoteNote, markerAt, markerPlace, type MarkerPlace } from "@olai/markdown-ui/footnotes.ts"
+import { unfetched } from "@olai/markdown-ui/rewrite/pictures.ts"
 import { name } from "./index.ts"
 import { TESTID } from "./testids.ts"
 import { matchPreview } from "./matching.ts"
@@ -124,10 +125,12 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
     return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><Dynamic component={props.renderer.Preview} route={route} /></div>
   }
   /** A footnote's note, copied out of the block its marker is in — copied
-   *  again whenever the card follows its marker into a new drawing. */
+   *  again whenever the card follows its marker into a new drawing. Its
+   *  pictures are markdown's, so a picture that does not load says so here
+   *  by the same rule as on the page. */
   function Note() {
     const note = createMemo(() => { const marker = anchor(); return [...(marker && footnoteNote(marker))?.childNodes ?? []] })
-    return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><div class="olai-md olai-md-compact">{note()}</div></div>
+    return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><div class="olai-md olai-md-compact" on:error={unfetched}>{note()}</div></div>
   }
   /** One open card, whatever it shows: its place beside the link, its name in
    *  the link's `aria-describedby`, and the watch that follows the link into a

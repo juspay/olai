@@ -13,7 +13,7 @@
  * A wikilink's picture embed (`![[handle.png]]`) meets the same allowlist and
  * draws the same box when it finds nothing — through `../wikilinks.ts`, which
  * takes {@link undrawn} and the per-block count from here. And a picture whose
- * file does not arrive becomes that box on the page (`../Markdown.tsx`), found
+ * file does not arrive becomes that box on the page ({@link unfetched}), found
  * by the address it was written with, which every drawn picture carries as
  * {@link WRITTEN_SRC}.
  */
@@ -21,6 +21,8 @@ import { type Claims, pictureOf } from "@olai/format"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
 import { mediaHref } from "@olai/surface"
 import type { Element } from "hast"
+
+import { BLOCK_ATTRIBUTE } from "./blocks.ts"
 
 /** What an undrawn picture looks like: a quiet inline box, in the same family
  *  as the app's other readouts. */
@@ -52,6 +54,39 @@ export const undrawn = (src: string): { readonly attributes: Readonly<Record<str
     ? "this picture could not be drawn: its address was empty, or not one this page may fetch"
     : `this picture could not be drawn: ${src}`,
 })
+
+/**
+ * A PICTURE WHOSE FILE DID NOT ARRIVE says so where it would have been, as
+ * {@link undrawn} — named by the address it was written with. Whether a file
+ * is there is only known when its fetch fails, so this is decided on the page,
+ * and a redraw of the block is what tries again.
+ *
+ * A listener for the ROOT of a block of markdown-drawn HTML — `../Markdown.tsx`'s
+ * container, and the card that shows a footnote's note — in the capture phase,
+ * because `error` does not bubble; it goes with that element. It covers the
+ * pictures that block's own HTML drew, and only those: a picture under a
+ * fence's face (the placeholder `./blocks.ts` makes) is the face's, whatever
+ * it carries, and a block drawn inside that face hears its own. A wikilink
+ * embed keeps its marks, so the directory moving redraws it as a picture
+ * again (`../wikilinks.ts`'s `applyWikilink`).
+ */
+export const unfetched = {
+  capture: true,
+  handleEvent: (event: Event): void => {
+    const block = event.currentTarget
+    const picture = event.target
+    if (!(block instanceof HTMLElement) || !(picture instanceof HTMLImageElement)) return
+    const src = picture.getAttribute(WRITTEN_SRC)
+    const face = picture.closest(`[${BLOCK_ATTRIBUTE}]`)
+    if (src === null || (face !== null && block.contains(face))) return
+    const box = undrawn(src)
+    const said = document.createElement("span")
+    for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
+    for (const { name, value } of picture.attributes) if (name.startsWith("data-wikilink")) said.setAttribute(name, value)
+    said.textContent = box.text
+    picture.replaceWith(said)
+  },
+}
 
 /** How many pictures this rendered block has drawn so far — the walk's own
  *  count, carried through it, because only the FIRST picture of a block is

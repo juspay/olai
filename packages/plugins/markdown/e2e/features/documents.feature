@@ -396,6 +396,31 @@ Feature: Documents
     And the picture "/media/art/handle.png" is drawn in the document
     And the only page error is the browser saying the picture was not found
 
+  # The rule is the block's, for the pictures its own HTML drew. A picture a
+  # plugin's face draws inside a fence is the face's, whatever attributes it
+  # carries: it was redrawn as the box, under the face, naming the face's own
+  # lazy address.
+  @scratch:reader @own-scratch
+  Scenario: A plugin face's own picture is left alone, and the document's missing picture still says so
+    Given the reader's block face also draws a picture of its own that is not there
+    And I rewrite "notes.md" as:
+      """
+      # Notes on the book
+
+      ![gone](art/nope.png)
+
+      ```reader
+      Phileas Fogg vivait seul. | Phileas Fogg lived alone.
+      ```
+      """
+    And I open the app
+    When I approve the plugin "reader"
+    And I open the address "/notes.md"
+    Then the reader draws the block in "notes.md" as 1 sentence beside its English
+    And the reader's own picture is left as its face drew it
+    And the document says the picture "art/nope.png" could not be drawn
+    And the only page error is the browser saying the picture was not found
+
   # A column written `:-:` or `--:` is set centred or right, header and body.
   # The cells carried the alignment, and the stylesheet set every cell left.
   @scratch:good
