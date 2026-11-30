@@ -84,10 +84,11 @@ import rehypeSanitize from "rehype-sanitize"
 import rehypeStringify from "rehype-stringify"
 import remarkRehype from "remark-rehype"
 import { unified } from "unified"
+import { calloutFamily, type CalloutNode, calloutShown } from "@olai/prose/callout.ts"
 import type { WikilinkNode } from "@olai/prose/obsidian.ts"
 import { guarded, parse, type Refusal } from "@olai/prose/parse.ts"
 import { type Read, readTree } from "@olai/prose/read.ts"
-import type { Element, Root } from "hast"
+import type { Element, ElementContent, Root } from "hast"
 import type { Nodes as MdastNodes, Root as MdastRoot } from "mdast"
 
 import { AUTOLINK } from "./anchors.ts"
@@ -156,10 +157,39 @@ const highlightElement: Handler = (state, node): Element => {
 /** A COMMENT, `%%words%%`, is drawn as nothing — no element, no word. */
 const commentElement: Handler = () => undefined
 
+/** A CALLOUT is a box holding its title line and, when it has one, its body
+ *  (./callouts.ts says what is drawn after the sanitiser). One that folds is a
+ *  `<details>` titled by its `<summary>`. A callout with no title written
+ *  draws its kind as one: `[!note]` is `Note`. */
+const calloutElement: Handler = (state, callout): Element => {
+  const node = callout as CalloutNode
+  const [title, ...body] = node.children
+  const folds = node.fold !== null
+  const words: Array<ElementContent> = title.children.length === 0
+    ? [{ type: "text", value: calloutShown(node.kind) }]
+    : state.all(title)
+  const children: Array<ElementContent> = [{ type: "element", tagName: folds ? "summary" : "div", properties: {}, children: words }]
+  if (body.length > 0) {
+    children.push({ type: "element", tagName: "div", properties: {}, children: state.wrap(state.all({ type: "blockquote", children: body }), true) })
+  }
+  const element: Element = {
+    type: "element",
+    tagName: folds ? "details" : "div",
+    properties: {},
+    children,
+    data: { callout: { family: calloutFamily(node.kind), open: node.fold === "+" } },
+  }
+  state.patch(node, element)
+  return element
+}
+
 /** Everything after the parse: the tree `@olai/prose` made, turned into HTML,
  *  anchored, sanitised and highlighted. */
 const rendering = unified()
-  .use(remarkRehype, { clobberPrefix: "", handlers: { wikilink: wikilinkElement, highlight: highlightElement, comment: commentElement } })
+  .use(remarkRehype, {
+    clobberPrefix: "",
+    handlers: { wikilink: wikilinkElement, highlight: highlightElement, comment: commentElement, callout: calloutElement },
+  })
   .use(rehypeAutolinkHeadings, AUTOLINK)
   .use(rehypeSanitize, SANITISE)
   .use(rehypeHighlight, { detect: false, languages })

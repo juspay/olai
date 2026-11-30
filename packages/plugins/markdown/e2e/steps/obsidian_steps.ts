@@ -8,7 +8,7 @@
  * found and a word that is really gone is the only way to pass.
  */
 import * as assert from "node:assert";
-import { Then } from "@olai/tests/harness/runner.ts";
+import { Then, When } from "@olai/tests/harness/runner.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { DESC, HYDRATION_TIMEOUT, oneLine, type OlaiWorld } from "@olai/tests/harness/world.ts";
 
@@ -72,3 +72,66 @@ Then(
     await hides(this, surfaces.row(this, id), words, shown, `the row "${id}"`);
   },
 );
+
+// ── callouts ───────────────────────────────────────────────────────────
+
+const exactly = (words: string): RegExp => new RegExp(`^\\s*${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`);
+
+/** The title line of the callout on the front page titled `title`. */
+const calloutTitle = async (world: OlaiWorld, title: string): Promise<Locator> =>
+  drawn(world.frontLane().locator(".olai-callout-title").filter({ hasText: exactly(title) }).first());
+
+/** The callout itself: the box its title line sits in. */
+const callout = async (world: OlaiWorld, title: string): Promise<Locator> => (await calloutTitle(world, title)).locator("xpath=..");
+
+Then(
+  "the callout {string} shows {string}",
+  async function (this: OlaiWorld, title: string, words: string) {
+    const body = (await callout(this, title)).locator(":scope > .olai-callout-body");
+    await this.waitUntil(
+      async () => await body.isVisible() && oneLine(await body.innerText()).includes(words),
+      `the callout ${JSON.stringify(title)} to show ${JSON.stringify(words)}`,
+    );
+  },
+);
+
+Then("the callout {string} hides its body", async function (this: OlaiWorld, title: string) {
+  const body = (await callout(this, title)).locator(":scope > .olai-callout-body");
+  await this.waitUntil(async () => !(await body.isVisible()), `the callout ${JSON.stringify(title)} to hide its body`);
+});
+
+Then("the callout {string} has no body", async function (this: OlaiWorld, title: string) {
+  assert.strictEqual(await (await callout(this, title)).locator(":scope > .olai-callout-body").count(), 0);
+});
+
+Then("the callout {string} looks like a {string}", async function (this: OlaiWorld, title: string, family: string) {
+  const box = await callout(this, title);
+  assert.strictEqual(await box.getAttribute("data-callout"), family);
+  // Its edge is drawn in its type's colour, and its title line in the same.
+  const [edge, ink] = await box.evaluate((element) => [
+    getComputedStyle(element).borderLeftColor,
+    getComputedStyle(element.firstElementChild as Element).color,
+  ]);
+  assert.strictEqual(edge, ink, `the callout ${JSON.stringify(title)}'s edge and title are different colours`);
+});
+
+Then("the callout {string} is inside the callout {string}", async function (this: OlaiWorld, inner: string, outer: string) {
+  const box = await callout(this, outer);
+  assert.strictEqual(await box.locator(".olai-callout .olai-callout-title").filter({ hasText: exactly(inner) }).count(), 1);
+});
+
+When("I click the callout {string}", async function (this: OlaiWorld, title: string) {
+  await (await calloutTitle(this, title)).click();
+});
+
+When("I press Enter on the callout {string}", async function (this: OlaiWorld, title: string) {
+  const line = await calloutTitle(this, title);
+  await line.focus();
+  await line.press("Enter");
+});
+
+Then("the document draws the quote {string} as a quote", async function (this: OlaiWorld, words: string) {
+  const quote = this.documentBody().locator("blockquote").filter({ hasText: words });
+  await this.waitUntil(async () => (await quote.count()) === 1, `a quote holding ${JSON.stringify(words)}`);
+  assert.strictEqual(await quote.locator(".olai-callout").count(), 0);
+});

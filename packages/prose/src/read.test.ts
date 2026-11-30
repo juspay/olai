@@ -125,6 +125,16 @@ test("a highlight's words are words, and its tags are tags", () => {
   expect([said.words, said.tags.map(String)]).toEqual(["a marked #home word", ["#home"]])
 })
 
+test("a callout's title and body are words, and its marker is not", () => {
+  const said = read("> [!tip]- Water #daily\n> Each **morning**.")
+  expect([said.words, said.tags.map(String)]).toEqual(["Water #daily\nEach morning.", ["#daily"]])
+})
+
+test("a document that opens with a callout has the callout's title as its first line", () => {
+  expect(read("> [!note] Read me first\n> Then this.").firstLine).toBe("Read me first")
+  expect(read("> [!note]\n> Then this.").firstLine).toBe("Then this.")
+})
+
 // ── headings ───────────────────────────────────────────────────────────
 
 test("a heading's slug is made from the words it draws, and repeats are numbered", () => {

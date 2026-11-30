@@ -119,7 +119,7 @@ describe("arbitrary lines", () => {
   })
 })
 
-describe("a comment and a highlight on the first line", () => {
+describe("Obsidian's marks and a quote on the first line", () => {
   const same: ReadonlyArray<readonly [string, string]> = [
     ["%%\nhidden\n%%\n\nShown", "Shown"],
     ["%%hidden%%\n\nShown", "Shown"],
@@ -129,6 +129,9 @@ describe("a comment and a highlight on the first line", () => {
     ["%%\nnot closed", "%%"],
     ["a ==marked== word", "a marked word"],
     ["a == b and c == d", "a == b and c == d"],
+    ["> [!note] Read me first\n> Then this.", "Read me first"],
+    ["> [!faq]-\n> The body first.", "The body first."],
+    ["> quoted words", "quoted words"],
   ]
   for (const [text, line] of same) {
     test(`${JSON.stringify(text)} draws ${JSON.stringify(line)}, as the parse does`, () => {

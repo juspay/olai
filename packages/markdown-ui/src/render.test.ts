@@ -839,6 +839,49 @@ test("a title draws a highlight and hides a comment", () => {
   expect(titleHtml("%%only a comment%%", NOTE)).toBe("")
 })
 
+// ── callouts ───────────────────────────────────────────────────────────
+
+/** {@link drawn}, with the line breaks between tags taken out. */
+const flat = (source: string): string => drawn(source).replace(/>\s*\n\s*</g, "><")
+
+test("a callout is a titled box: the title, then the body", () => {
+  expect(flat("> [!tip] My title\n> The body.")).toBe(
+    '<div class="olai-callout" data-callout="tip"><div class="olai-callout-title">My title</div><div class="olai-callout-body"><p>The body.</p></div></div>',
+  )
+  expect(flat("> [!note]\n> The body.")).toBe(
+    '<div class="olai-callout" data-callout="note"><div class="olai-callout-title">Note</div><div class="olai-callout-body"><p>The body.</p></div></div>',
+  )
+  expect(flat("> [!tip] Only a title")).toBe('<div class="olai-callout" data-callout="tip"><div class="olai-callout-title">Only a title</div></div>')
+})
+
+test("a callout's title draws its own marks", () => {
+  expect(flat("> [!tip] A **bold** `code` title")).toContain('<div class="olai-callout-title">A <strong>bold</strong> <code>code</code> title</div>')
+})
+
+test("a foldable callout is a details element, folded by `-` and open by `+`", () => {
+  expect(flat("> [!faq]- Folded\n> Hidden body.")).toBe(
+    '<details class="olai-callout" data-callout="question"><summary class="olai-callout-title">Folded</summary><div class="olai-callout-body"><p>Hidden body.</p></div></details>',
+  )
+  expect(flat("> [!faq]+ Open\n> Shown body.")).toBe(
+    '<details class="olai-callout" data-callout="question" open><summary class="olai-callout-title">Open</summary><div class="olai-callout-body"><p>Shown body.</p></div></details>',
+  )
+})
+
+test("a nested callout, a kind in capitals and a kind olai does not know", () => {
+  expect(flat("> [!note] Outer\n> > [!warning] Inner")).toBe(
+    '<div class="olai-callout" data-callout="note"><div class="olai-callout-title">Outer</div><div class="olai-callout-body"><div class="olai-callout" data-callout="warning"><div class="olai-callout-title">Inner</div></div></div></div>',
+  )
+  expect(flat("> [!NOTE]\n> x")).toContain('data-callout="note"><div class="olai-callout-title">Note</div>')
+  expect(flat("> [!Warning]\n> x")).toContain('data-callout="warning"><div class="olai-callout-title">Warning</div>')
+  expect(flat("> [!custom]\n> x")).toContain('data-callout="note"><div class="olai-callout-title">Custom</div>')
+})
+
+test("an ordinary quote is still a quote, and an author cannot spell a callout's marks", () => {
+  expect(flat("> just a quote")).toBe("<blockquote><p>just a quote</p></blockquote>")
+  expect(flat('<div class="olai-callout" data-callout="tip">raw</div>')).not.toContain("olai-callout")
+  expect(flat("> [!note] x\n> [y](#z)")).not.toContain("<details")
+})
+
 // ── wikilinks ──────────────────────────────────────────────────────────
 
 /** The served files of `packages/tests/fixtures/wikilinks/`, and the name

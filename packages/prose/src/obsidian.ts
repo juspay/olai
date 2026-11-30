@@ -27,8 +27,8 @@
  * An address with no space is read by CommonMark's own rule, untouched.
  *
  * Obsidian's other marks are constructs of their own, each in its file and
- * attached here with these: a comment (`./comment.ts`) and a highlight
- * (`./highlight.ts`).
+ * attached here with these: a comment (`./comment.ts`), a highlight
+ * (`./highlight.ts`) and a callout (`./callout.ts`).
  */
 import type { Parent, Text } from "mdast"
 import type { CompileContext, Extension as FromMarkdownExtension, Token as FromMarkdownToken } from "mdast-util-from-markdown"
@@ -38,6 +38,7 @@ import { factoryWhitespace } from "micromark-factory-whitespace"
 import { markdownLineEnding, markdownLineEndingOrSpace, markdownSpace } from "micromark-util-character"
 import type { Code, Construct, Effects, Extension, State, TokenizeContext } from "micromark-util-types"
 import type { Processor } from "unified"
+import { calloutFromMarkdown, calloutSyntax } from "./callout.ts"
 import { commentFromMarkdown, commentSyntax } from "./comment.ts"
 import { highlightFromMarkdown, highlightSyntax } from "./highlight.ts"
 import { readWikilink } from "./wikilink.ts"
@@ -338,6 +339,6 @@ export const obsidianFromMarkdown: FromMarkdownExtension = {
  *  footnote's `]`. */
 export function remarkObsidian(this: Processor): undefined {
   const data = this.data()
-  ;(data.micromarkExtensions ??= []).push(obsidianSyntax, commentSyntax, highlightSyntax)
-  ;(data.fromMarkdownExtensions ??= []).push(obsidianFromMarkdown, commentFromMarkdown, highlightFromMarkdown)
+  ;(data.micromarkExtensions ??= []).push(obsidianSyntax, commentSyntax, highlightSyntax, calloutSyntax)
+  ;(data.fromMarkdownExtensions ??= []).push(obsidianFromMarkdown, commentFromMarkdown, highlightFromMarkdown, calloutFromMarkdown)
 }

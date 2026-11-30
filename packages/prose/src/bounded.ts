@@ -28,11 +28,12 @@
  * each limit the shape parses in time that grows with its length
  * (`./parse.bench.ts` prints it).
  */
-import { blockQuote, list } from "micromark-core-commonmark"
+import { list } from "micromark-core-commonmark"
 import { gfmTable } from "micromark-extension-gfm-table"
 import { factorySpace } from "micromark-factory-space"
-import { markdownLineEnding, markdownSpace } from "micromark-util-character"
+import { markdownLineEnding } from "micromark-util-character"
 import type { Construct, Effects, Extension, State, TokenizeContext } from "micromark-util-types"
+import { calloutQuote, indentOf, quoteContinuation } from "./callout.ts"
 import type { Processor } from "unified"
 
 /** The three limits. */
@@ -111,29 +112,20 @@ const opensWithin = (construct: Construct) =>
     return (code) => this.now().column > LIMITS.column ? nok(code) : opens(code)
   }
 
-/** The indent CommonMark lets a container's next line start with: up to a
- *  tab's width, unless indented code is switched off. */
-const indentOf = (self: TokenizeContext): number | undefined =>
-  self.parser.constructs.disable.null?.includes("codeIndented") ? undefined : 4
-
 /**
  * EACH CONTINUATION NAMES THE BOUNDED CONSTRUCT. CommonMark's quote and list
  * go on to their next line by attempting THEMSELVES by name, and the name is
  * the one this extension switches off — so each is told here to attempt the
  * bounded one instead: a quote's next `>`, and a list's next item, after
  * CommonMark's own continuation has found the line is neither indented into
- * the item nor blank.
+ * the item nor blank. The quote bounded is Obsidian's, which reads a
+ * callout's head as it opens (`./callout.ts`).
  */
 const boundedBlockQuote: Construct = {
-  ...blockQuote,
+  ...calloutQuote,
   name: "boundedBlockQuote",
-  tokenize: opensWithin(blockQuote),
-  continuation: {
-    tokenize(this: TokenizeContext, effects: Effects, ok: State, nok: State): State {
-      const next: State = (code) => effects.attempt(boundedBlockQuote, ok, nok)(code)
-      return (code) => markdownSpace(code) ? factorySpace(effects, next, "linePrefix", indentOf(this))(code) : next(code)
-    },
-  },
+  tokenize: opensWithin(calloutQuote),
+  continuation: quoteContinuation(() => boundedBlockQuote),
 }
 
 const listGoesOn = list.continuation as Construct
@@ -153,7 +145,7 @@ const boundedList: Construct = {
 /** The extension: the three bounded constructs in place of the ones they
  *  bound. The long run is tried before CommonMark's emphasis, which stays. */
 export const boundedSyntax: Extension = {
-  disable: { null: ["table", "blockQuote", "list"] },
+  disable: { null: ["table", "blockQuote", "calloutQuote", "list"] },
   document: {
     42: boundedList,
     43: boundedList,

@@ -46,12 +46,20 @@ export const firstLine = (text: string): { readonly start: number; readonly raw:
         continue
       }
     }
-    if (raw.trim() !== "") return { start: at, raw: cutAtComment(text, at, raw) }
+    // A callout's marker with no title draws no words of its own: its body's
+    // first line is the note's (`./callout.ts`).
+    if (raw.trim() !== "" && !TITLELESS.test(raw)) return { start: at, raw: cutAtComment(text, at, raw) }
     if (newline === -1) break
     at = newline + 1
   }
   return undefined
 }
+
+/** A quote that opens with a callout's marker and nothing after it. */
+const TITLELESS = /^\s*>\s?\[![\w-]+\][+-]?\s*$/
+
+/** A quote's marks and a callout's marker, at the start of a line. */
+const QUOTED = /^(?:>\s?)+(?:\[![\w-]+\][+-]?\s*)?/
 
 /** The line, cut where a comment opens that closes on a later line. */
 const cutAtComment = (text: string, at: number, raw: string): string => {
@@ -88,7 +96,9 @@ export const withoutMarks = (line: string): string => {
   let text = line.replace(/%%[\s\S]*?%%/g, "")
   // A wikilink is the words it shows, as the drawn note shows it.
   text = wikilinksShown(text)
-  // Leading block marks: a heading or a list item is still a line of words.
+  // Leading block marks: a quote and a callout's marker, a heading or a list
+  // item is still a line of words.
+  text = text.replace(QUOTED, "")
   text = text.replace(/^#{1,6}\s+/, "")
   text = text.replace(/^([-*+]|\d+[.)])\s+/, "")
   // Images first, so their brackets are not mistaken for links.

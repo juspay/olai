@@ -9,6 +9,7 @@ import { join } from "node:path"
 
 import type { Link, Nodes } from "mdast"
 
+import { calloutFamily, calloutShown } from "./callout.ts"
 import type { WikilinkNode } from "./obsidian.ts"
 import { parse } from "./parse.ts"
 
@@ -253,4 +254,61 @@ test("an equals sign that marks nothing is the character it is", () => {
 test("a code span and an escape hold no highlight", () => {
   expect(blocks("`==x==`")).toEqual([["paragraph", "inlineCode:==x=="]])
   expect(blocks("\\==x==")).toEqual([["paragraph", "==x=="]])
+})
+
+// ── callouts ───────────────────────────────────────────────────────────
+
+/** A callout as a test says it: its kind, its fold, its title's shape and its
+ *  body's blocks. */
+const calloutOf = (node: Nodes): unknown =>
+  node.type === "callout"
+    ? [node.kind, node.fold, shapeOf(node.children[0]), node.children.slice(1).map(shapeOf)]
+    : shapeOf(node)
+
+const callouts = (text: string): ReadonlyArray<unknown> => parse(text).children.map(calloutOf)
+
+test("a quote whose first line is `[!type]` is a callout, its title and its body", () => {
+  expect(callouts("> [!note]\n> The body.")).toEqual([["note", null, ["calloutTitle"], [["paragraph", "The body."]]]])
+  expect(callouts("> [!tip] My title\n> The body.")).toEqual([["tip", null, ["calloutTitle", "My title"], [["paragraph", "The body."]]]])
+  expect(callouts("> [!tip] Only a title")).toEqual([["tip", null, ["calloutTitle", "Only a title"], []]])
+})
+
+test("a callout's title is phrasing: marks, code and a wikilink are drawn", () => {
+  expect(callouts("> [!tip] A **bold** `code` [[finishes]]")).toEqual([
+    ["tip", null, ["calloutTitle", "A ", ["strong", "bold"], " ", "inlineCode:code", " ", ["wikilink", "finishes"]], []],
+  ])
+})
+
+test("`-` folds a callout and `+` makes it foldable and open", () => {
+  expect(callouts("> [!faq]- Folded\n> Hidden body.")).toEqual([["faq", "-", ["calloutTitle", "Folded"], [["paragraph", "Hidden body."]]]])
+  expect(callouts("> [!faq]+ Open")).toEqual([["faq", "+", ["calloutTitle", "Open"], []]])
+})
+
+test("a callout nests inside a callout, and its body is any Markdown", () => {
+  expect(callouts("> [!note] Outer\n> > [!warning] Inner\n> > Inner body.\n>\n> Outer body.")).toEqual([
+    ["note", null, ["calloutTitle", "Outer"], [
+      ["callout", ["calloutTitle", "Inner"], ["paragraph", "Inner body."]],
+      ["paragraph", "Outer body."],
+    ]],
+  ])
+  const body = "> - a list\n>\n> ```\n> code\n> ```\n>\n> ![[handle.png]]"
+  const [callout] = parse(`> [!example]\n${body}`).children
+  const [quote] = parse(body).children
+  const strip = (nodes: unknown): string => JSON.stringify(nodes, (key, value) => key === "position" ? undefined : value)
+  expect(callout?.type).toBe("callout")
+  expect(strip(callout?.type === "callout" ? callout.children.slice(1) : null)).toBe(strip(quote?.type === "blockquote" ? quote.children : null))
+})
+
+test("a kind in any capitals names the same type, and an unknown one draws as a note", () => {
+  expect(callouts("> [!NOTE]\n> [!Warning] is words here")).toEqual([["NOTE", null, ["calloutTitle"], [["paragraph", "[!Warning] is words here"]]]])
+  expect(["NOTE", "Warning", "faq", "CITE", "custom"].map(calloutFamily)).toEqual(["note", "warning", "question", "quote", "note"])
+  expect(["NOTE", "faq", "custom"].map(calloutShown)).toEqual(["Note", "Faq", "Custom"])
+})
+
+test("a `[!type]` that does not open a quote is the text it is", () => {
+  expect(callouts("> first\n> [!note] second")).toEqual([["blockquote", ["paragraph", "first\n[!note] second"]]])
+  expect(callouts("> first\n>\n> [!note] second")).toEqual([["blockquote", ["paragraph", "first"], ["paragraph", "[!note] second"]]])
+  expect(callouts("> [!]\n> body")).toEqual([["blockquote", ["paragraph", "[!]\nbody"]]])
+  expect(callouts("[!note] outside")).toEqual([["paragraph", "[!note] outside"]])
+  expect(callouts("```\n> [!note]\n```")).toEqual(["code:> [!note]"])
 })

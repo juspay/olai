@@ -130,7 +130,7 @@ const definitionsOf = (tree: Root): ReadonlyMap<string, string> => {
 }
 
 /** The nodes that are blocks: each one starts a line of the words. */
-const BLOCKS = new Set(["paragraph", "heading", "code", "listItem", "tableRow", "blockquote", "footnoteDefinition", "html", "thematicBreak", "definition"])
+const BLOCKS = new Set(["paragraph", "heading", "code", "listItem", "tableRow", "blockquote", "callout", "footnoteDefinition", "html", "thematicBreak", "definition"])
 
 /** One walk of a tree, collecting as it goes. */
 class Walk {
@@ -164,7 +164,9 @@ class Walk {
       this.end()
       return
     }
-    if (node.type === "paragraph" || node.type === "tableCell") {
+    // A callout's title is a line of words, as a paragraph is; the type in
+    // its marker is not a word (`./callout.ts`).
+    if (node.type === "paragraph" || node.type === "tableCell" || node.type === "calloutTitle") {
       this.say(this.phrasing(node, false))
       if (node.type === "tableCell") this.say(" ")
       else this.end()

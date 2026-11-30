@@ -426,6 +426,55 @@ mark.olai-hit {
   color: var(--color-muted);
 }
 
+/* A CALLOUT (`./callouts.ts`) is a quote with a title: the quote's edge and
+ * pad, in its type's colour, and the title line tinted with the same colour.
+ * One colour per family of types, each a colour the theme already has, so
+ * every palette olai ships answers it. A folding one's title is the
+ * `<summary>` a reader clicks, and the browser's own marker says it folds.
+ * The body is not dimmed as a quote's is: a callout is the author's own
+ * words. */
+.olai-md .olai-callout {
+  --olai-callout-ink: var(--color-accent);
+  margin: 0 0 var(--olai-md-space-block);
+  border-left: var(--olai-md-border-quote) solid var(--olai-callout-ink);
+  padding-left: var(--olai-md-pad-quoteX);
+}
+
+.olai-md .olai-callout:is([data-callout="tip"], [data-callout="success"]) {
+  --olai-callout-ink: var(--color-done);
+}
+
+.olai-md .olai-callout:is([data-callout="question"], [data-callout="warning"]) {
+  --olai-callout-ink: var(--color-doing);
+}
+
+.olai-md .olai-callout:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) {
+  --olai-callout-ink: var(--color-alarm);
+}
+
+.olai-md .olai-callout[data-callout="quote"] {
+  --olai-callout-ink: var(--color-muted);
+}
+
+.olai-md .olai-callout-title {
+  padding: var(--olai-md-pad-cellY) var(--olai-md-pad-cellX);
+  background-color: color-mix(in srgb, var(--olai-callout-ink) 14%, transparent);
+  color: var(--olai-callout-ink);
+  font-weight: var(--olai-md-weight-heading);
+}
+
+.olai-md summary.olai-callout-title {
+  cursor: pointer;
+}
+
+.olai-md .olai-callout-body {
+  padding-top: var(--olai-md-pad-cellY);
+}
+
+.olai-md :is(.olai-callout, .olai-callout-body) > :last-child {
+  margin-bottom: var(--olai-md-space-none);
+}
+
 /* The fence carries the CODE's size and leading itself, rather than leaving
  * them on the `<code>` inside it. That is not tidiness: a `<pre>` at the
  * body's 16px sets a 24px strut, the code lines inside it are 21px, and the

@@ -2,3 +2,4 @@
 {"id":"sink","parent":"kitchen","ord":"a0","title":"fit the sink","desc":"Measure against [[kitchen-sink#Tables|the sink table]]."}
 {"id":"shed","ord":"a1","title":"paint the shed"}
 {"id":"herbs","ord":"a2","title":"sow ==the basil== %%zanzibar%% soon","desc":"Water ==every morning==. %%zanzibar blend%%\n\n%%\nzanzibar again\n%%\n\nNot too much."}
+{"id":"tray","ord":"a3","title":"seed tray","desc":"> [!tip] Keep it damp\n> Mist the tray each evening."}

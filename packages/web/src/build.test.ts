@@ -40,14 +40,14 @@ import { buildClient } from "./build.ts"
 
 /** A source file of the Markdown parser, as a source map names it: the
  *  libraries the dialect is built from, and `@olai/prose`'s own modules that
- *  reach them (`parse.ts`, the constructs in `obsidian.ts`, `comment.ts` and
- *  `highlight.ts`, and `read.ts` which calls the parse). */
+ *  reach them (`parse.ts`, the constructs in `obsidian.ts`, `comment.ts`,
+ *  `highlight.ts` and `callout.ts`, and `read.ts` which calls the parse). */
 const PARSER: ReadonlyArray<RegExp> = [
   /\/micromark[^/]*\//,
   /\/unified\//,
   /\/remark-[^/]+\//,
   /\/mdast-util-from-markdown\//,
-  /prose\/src\/(?:parse|obsidian|comment|highlight|read)\.ts$/,
+  /prose\/src\/(?:parse|obsidian|comment|highlight|callout|read)\.ts$/,
 ]
 
 /** The source files one emitted chunk was built from.

@@ -146,6 +146,8 @@ completion scenarios count the names that hold them.
 | a name that finds nothing | `[[nowhere]]` |
 | a comment and a highlight in a document, in a heading and around emphasis | `marks.md` |
 | a comment and a highlight in a row's title and in its note | `herbs` in `house.olai` |
+| a callout of each form: no title, a title with marks, no body, folded, open, nested, in capitals, of an unknown type, and an ordinary quote | `asides.md` |
+| a callout in a row's note | `tray` in `house.olai` |
 
 ## `move-chats/` — a vault written by the phase before notes had chats
 
