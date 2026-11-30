@@ -31,6 +31,7 @@
  */
 
 import { litBy } from "@olai/format"
+import { commentsBlanked } from "@olai/prose/preview.ts"
 
 import { type Run, runsIn } from "@olai/markdown-ui/lit.ts"
 
@@ -66,9 +67,12 @@ const ELLIPSIS = "…"
  * have moved every landing.
  */
 export const excerptOf = (
-  desc: string,
+  written: string,
   needles: ReadonlyArray<string>,
 ): ReadonlyArray<Run> | undefined => {
+  // A comment (`%%…%%`) is blanked first: its words are found by nothing and
+  // drawn nowhere, and the blanks keep every other word at its offset.
+  const desc = commentsBlanked(written)
   const hits = litBy(desc, needles)
   const first = hits[0]
   if (first === undefined) return undefined

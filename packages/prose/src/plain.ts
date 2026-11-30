@@ -40,6 +40,11 @@ export const isPlain = (title: string): boolean => {
   // below rather than here, because a tag is made of one.
   if (/[*_`[\]<>\\~|]/.test(title)) return false
 
+  // Obsidian's two marks of two characters: `==` highlights and `%%` hides
+  // (./highlight.ts, ./comment.ts). Either pair refuses the line, whether or
+  // not it closes.
+  if (/==|%%/.test(title)) return false
+
   // An `&` is only markup as the head of a character reference — `&amp;`,
   // `&#39;` — so it is judged by what follows it. `Zoom & navigation` is a
   // title this repository's own roadmap has eight of, and an ampersand

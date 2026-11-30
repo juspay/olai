@@ -119,6 +119,28 @@ describe("arbitrary lines", () => {
   })
 })
 
+describe("a comment and a highlight on the first line", () => {
+  const same: ReadonlyArray<readonly [string, string]> = [
+    ["%%\nhidden\n%%\n\nShown", "Shown"],
+    ["%%hidden%%\n\nShown", "Shown"],
+    ["%%hidden%% shown", "shown"],
+    ["%%\nhidden\n%% shown after", "shown after"],
+    ["kept %%hidden%% words", "kept  words"],
+    ["%%\nnot closed", "%%"],
+    ["a ==marked== word", "a marked word"],
+    ["a == b and c == d", "a == b and c == d"],
+  ]
+  for (const [text, line] of same) {
+    test(`${JSON.stringify(text)} draws ${JSON.stringify(line)}, as the parse does`, () => {
+      expect([previewLine(text), read(text).firstLine]).toEqual([line, line])
+    })
+  }
+
+  test("a comment that runs past the line hides the rest of it, never less than the parse", () => {
+    expect(previewLine("kept %%hidden\nmore%% words")).toBe("kept")
+  })
+})
+
 // ── the shortcut, held to the parse ────────────────────────────────────
 
 /**

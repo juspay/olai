@@ -143,10 +143,23 @@ const wikilinkElement: Handler = (state, wikilink): Element => {
   return element
 }
 
+/** A HIGHLIGHT, `==words==`, is a `<mark>` holding what it marks — the one
+ *  tag this app adds to the sanitiser's list (./sanitise.ts), and with no
+ *  attribute: a search's own hit is a `mark` too, and only its class, written
+ *  after the sanitiser, tells the two apart. */
+const highlightElement: Handler = (state, node): Element => {
+  const element: Element = { type: "element", tagName: "mark", properties: {}, children: state.all(node) }
+  state.patch(node, element)
+  return state.applyData(node, element)
+}
+
+/** A COMMENT, `%%words%%`, is drawn as nothing — no element, no word. */
+const commentElement: Handler = () => undefined
+
 /** Everything after the parse: the tree `@olai/prose` made, turned into HTML,
  *  anchored, sanitised and highlighted. */
 const rendering = unified()
-  .use(remarkRehype, { clobberPrefix: "", handlers: { wikilink: wikilinkElement } })
+  .use(remarkRehype, { clobberPrefix: "", handlers: { wikilink: wikilinkElement, highlight: highlightElement, comment: commentElement } })
   .use(rehypeAutolinkHeadings, AUTOLINK)
   .use(rehypeSanitize, SANITISE)
   .use(rehypeHighlight, { detect: false, languages })
@@ -185,6 +198,13 @@ export interface Pipeline {
    * check is how the two get read as the same number.
    */
   readonly sourceTextOf: (source: string) => string
+  /**
+   * Whether a source is all comment (`%%…%%`): text its author hid whole,
+   * which draws as nothing ON PURPOSE. ./title.ts asks, so a title that is
+   * one comment is drawn empty rather than as its source — the fallback that
+   * would put the hidden words on the row.
+   */
+  readonly hiddenWhole: (source: string) => boolean
   /** A tree that pipeline ran → the HTML string an element may be given. */
   readonly htmlOf: (tree: Root) => string
 }
@@ -251,6 +271,17 @@ export const refusedSaying = (refusal: Refusal): string =>
 export const sourceTextOf = (source: string): string => {
   const parsed = guarded(source)
   return parsed.refused === undefined ? toString(parsed.tree) : source
+}
+
+export const hiddenWhole = (source: string): boolean => {
+  const parsed = guarded(source)
+  if (parsed.refused !== undefined) return false
+  const hidden = (node: MdastNodes): boolean =>
+    node.type === "comment" ||
+    (node.type === "text" && node.value.trim() === "") ||
+    (node.type === "paragraph" && node.children.every(hidden))
+  // A paragraph is never empty, so one that is all hidden holds a comment.
+  return parsed.tree.children.length > 0 && parsed.tree.children.every(hidden)
 }
 
 export const htmlOf = (tree: Root): string => rendering.stringify(tree)

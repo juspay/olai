@@ -83,6 +83,13 @@ test("a document is found by its title, its path, its tags and its body", () => 
   expect(selected(set, "counters")).toEqual(["brief.md"])
 })
 
+test("a word only in a comment finds no document; one beside it does", () => {
+  const set = setOf({}, [["hidden.md", "# Hidden\n\nwater the basil %%zanzibar mix%% daily\n\n%%\nquixotic\n%%\n"]])
+  expect(selected(set, "zanzibar")).toEqual([])
+  expect(selected(set, "quixotic")).toEqual([])
+  expect(selected(set, "daily")).toEqual(["hidden.md"])
+})
+
 // A saved page has a NAME and no body the set keeps, so it is found by what it
 // is called and by nothing inside it. A door that left it out would be the one
 // place in this app where a page in your vault is not a thing you can find.

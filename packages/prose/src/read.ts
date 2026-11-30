@@ -8,8 +8,9 @@
  * one way.
  *
  * WHAT IS TEXT is the parser's call: code holds no link, wikilink, tag,
- * mention or heading, and neither does an HTML comment. Tags and mentions are
- * read from the tree's text outside code and outside links — the page's rule,
+ * mention or heading, and neither does a comment — HTML's `<!-- -->`, or
+ * Obsidian's `%%…%%` (`./comment.ts`), which holds no words either. Tags and
+ * mentions are read from the tree's text outside code and outside links — the page's rule,
  * the one place a `#` was already drawn as a tag — with the splitter in
  * `./tags.ts`, ONE TEXT NODE AT A TIME. So the end of a piece of markup
  * starts a word as a space does: `**sam**@pat` writes the mention `@pat`,
@@ -57,6 +58,12 @@ export interface ReadHeading {
   readonly slug: Slug | null
 }
 
+/** A stretch of the text read, by offset: from `start` up to `end`. */
+export interface Span {
+  readonly start: number
+  readonly end: number
+}
+
 /** Everything a text says. */
 export interface Read {
   readonly links: ReadonlyArray<ReadLink>
@@ -68,9 +75,28 @@ export interface Read {
   readonly firstLine: string
   /** Every word the text draws, its blocks one line each. */
   readonly words: string
+  /** Where the text's comments (`%%…%%`) are, in order: what a reader of the
+   *  text as written must not find a word in ({@link shownText}). */
+  readonly hidden: ReadonlyArray<Span>
   /** Why the text was read as plain words, when the parser could not read
    *  it. */
   readonly refused?: Refusal
+}
+
+/**
+ * The text as written, each comment in it blanked to spaces — the same
+ * length and the same lines, so an offset or a line number found in it is
+ * one in the text. What a search looks for a word in: a comment holds none.
+ */
+export const shownText = (text: string, said: Read): string => {
+  if (said.hidden.length === 0) return text
+  let shown = ""
+  let at = 0
+  for (const { start, end } of said.hidden) {
+    shown += text.slice(at, start) + text.slice(start, end).replace(/[^\n]/g, " ")
+    at = end
+  }
+  return shown + text.slice(at)
 }
 
 const NONE: ReadonlyArray<never> = []
@@ -88,6 +114,7 @@ const plainly = (text: string, refused?: Refusal): Read => {
     tags: refused === undefined ? tagsOf(text) : NONE,
     firstLine: first,
     words: text,
+    hidden: NONE,
     ...(refused === undefined ? {} : { refused }),
   }
 }
@@ -135,6 +162,7 @@ class Walk {
   private readonly tags: Array<Tag> = []
   private readonly slugs = new Map<string, number>()
   private readonly lines: Array<string> = []
+  private readonly hidden: Array<Span> = []
   private line = ""
 
   constructor(tree: Root) {
@@ -143,6 +171,7 @@ class Walk {
 
   /** A block: its words are a line of their own. */
   block(node: Nodes): void {
+    if (node.type === "comment") return this.hide(node)
     if (node.type === "heading") {
       const words = squeezed(this.phrasing(node, false))
       this.say(words)
@@ -204,6 +233,9 @@ class Walk {
       }
       case "html":
         return ""
+      case "comment":
+        this.hide(node)
+        return ""
       default:
         return "children" in node ? this.children(node, inLink) : ""
     }
@@ -213,6 +245,13 @@ class Walk {
     let words = ""
     for (const child of node.children) words += this.phrasing(child, inLink)
     return words
+  }
+
+  /** A comment: its place, filed, and nothing else of it. */
+  private hide(node: Nodes): void {
+    const start = node.position?.start.offset
+    const end = node.position?.end.offset
+    if (start !== undefined && end !== undefined) this.hidden.push({ start, end })
   }
 
   private say(words: string): void {
@@ -234,6 +273,7 @@ class Walk {
       tags: this.tags.length === 0 ? NONE : this.tags,
       firstLine: firstLineOf(words),
       words,
+      hidden: this.hidden.length === 0 ? NONE : this.hidden,
     }
   }
 }

@@ -109,3 +109,10 @@ test("a wikilink is the words it shows, never its brackets or its name", () => {
   )
   expect(previewLine("see `[[code]]` here")).toBe("see [[code]] here")
 })
+
+test("a comment above the first drawn line is not where a caret lands", () => {
+  const desc = "%%\nhidden\n%%\n\nShown here"
+  expect(previewLine(desc)).toBe("Shown here")
+  expect(measuredAt(desc, 0)).toBe(desc.indexOf("Shown"))
+  expect(measuredAt(desc, 6)).toBe(desc.indexOf("here"))
+})

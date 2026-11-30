@@ -16,7 +16,8 @@
  * by spreading a wider default over a narrower one, and no attribute is opened
  * to "whatever the caller writes".
  *
- * There are exactly two additions today, and each is a single VALUE:
+ * There are exactly three additions today: two are a single VALUE, and one
+ * is a single TAG with no attribute.
  *
  *   - **`className` on an `a`, restricted to {@link ANCHOR_CLASS}.** The link a
  *     heading carries to itself (./anchors.ts) has to be styled and has to be
@@ -44,6 +45,12 @@
  *     (../routes.ts's `routeIn`, pinned by its own test), and the browser hands
  *     an unknown scheme to the OS. `javascript:` and `data:` are the schemes
  *     that would be a different conversation, and neither is here.
+ *   - **the tag `mark`, and no attribute on it.** Obsidian's `==highlight==`
+ *     is marked text (`@olai/prose`'s `highlight.ts`), and `mark` is the
+ *     element HTML has for it; the default list does not hold it. With no
+ *     attribute admitted, a `mark` that reaches the page carries nothing an
+ *     author chose — a search's hit, `mark.olai-hit`, gets its class after
+ *     this boundary, where nothing written can spell it.
  *
  * Two things the anchors need and did NOT need admitting, listed because
  * "we had to widen the schema" is a sentence that ends in a blanket
@@ -103,10 +110,12 @@ export const MESSAGE_PROTOCOL = "message"
  *  list rather than a copy — so a protocol upstream drops is dropped here too,
  *  and an upstream that stops restricting `href` at all is an empty array this
  *  app would notice rather than a silently wider allowlist. ./sanitise.test.ts
- *  holds it against the default for exactly that. */
+ *  holds it against the default for exactly that. The `tagNames` line is the
+ *  same shape for the same reason. */
 export const SANITISE: SanitiseSchema = {
   ...defaultSchema,
   clobberPrefix: "",
+  tagNames: [...(defaultSchema.tagNames ?? []), "mark"],
   attributes: { ...defaultSchema.attributes, a: admittingClass("a", ANCHOR_CLASS) },
   protocols: {
     ...defaultSchema.protocols,

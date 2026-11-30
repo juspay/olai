@@ -39,15 +39,15 @@ import { ASSET_PREFIX, chunkFile } from "@olai/surface"
 import { buildClient } from "./build.ts"
 
 /** A source file of the Markdown parser, as a source map names it: the
- *  libraries the dialect is built from, and `@olai/prose`'s own three modules
- *  that reach them (`parse.ts`, the constructs in `obsidian.ts`, and `read.ts`
- *  which calls the parse). */
+ *  libraries the dialect is built from, and `@olai/prose`'s own modules that
+ *  reach them (`parse.ts`, the constructs in `obsidian.ts`, `comment.ts` and
+ *  `highlight.ts`, and `read.ts` which calls the parse). */
 const PARSER: ReadonlyArray<RegExp> = [
   /\/micromark[^/]*\//,
   /\/unified\//,
   /\/remark-[^/]+\//,
   /\/mdast-util-from-markdown\//,
-  /prose\/src\/(?:parse|obsidian|read)\.ts$/,
+  /prose\/src\/(?:parse|obsidian|comment|highlight|read)\.ts$/,
 ]
 
 /** The source files one emitted chunk was built from.

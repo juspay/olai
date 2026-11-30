@@ -796,6 +796,49 @@ test("membership withdrawal and reconnection cannot reuse a stale warning", () =
   expect(renderMarkdown(TEST_CLAIMS, source, "a.md", missing)).toContain("data-dead")
 })
 
+// ── comments and highlights ────────────────────────────────────────────
+
+/** The HTML a source draws, its heading anchors and ids left out. */
+const drawn = (source: string): string =>
+  renderMarkdown(TEST_CLAIMS, source, NOTE).replace(/<a [^>]*class="olai-md-anchor"[^>]*>.*?<\/a>/g, "").replace(/ id="[^"]*"/g, "")
+
+test("a comment is not in the HTML at all, and the words around it are", () => {
+  expect(drawn("before %%words%% after")).toBe("<p>before  after</p>")
+  expect(drawn("before\n\n%%\n## A heading\n\n- a list\n\nwords\n%%\n\nafter")).toBe("<p>before</p>\n<p>after</p>")
+  expect(drawn("%%\nhidden\n%% and **shown**")).toBe("<p>and <strong>shown</strong></p>")
+  expect(drawn("%%only this%%")).toBe("")
+})
+
+test("a comment in a heading is out of its words and its address", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "## Heading with %%hidden%% words", NOTE)
+  expect(html).not.toContain("hidden")
+  expect(/<h2 id="([^"]+)"/.exec(html)?.[1]).toMatch(/-heading-with-words$/)
+  expect(outlineOf(TEST_CLAIMS, "## Heading with %%hidden%% words", NOTE).map((heading) => heading.text)).toEqual(["Heading with words"])
+})
+
+test("an unclosed comment, an escaped one and one in code are the characters as written", () => {
+  expect(drawn("%%\nnot closed")).toBe("<p>%%\nnot closed</p>")
+  expect(drawn("\\%\\%a\\%\\% `%%b%%`")).toBe("<p>%%a%% <code>%%b%%</code></p>")
+  expect(drawn("```\n%%c%%\n```")).toContain("%%c%%")
+})
+
+test("a highlight is marked text, nested with emphasis either way", () => {
+  expect(drawn("a ==marked== word")).toBe("<p>a <mark>marked</mark> word</p>")
+  expect(drawn("==a **bold** b==")).toBe("<p><mark>a <strong>bold</strong> b</mark></p>")
+  expect(drawn("**a ==b== c**")).toBe("<p><strong>a <mark>b</mark> c</strong></p>")
+})
+
+test("an equals sign that marks nothing, in code or after a backslash, is as today", () => {
+  expect(drawn("a == b and c == d")).toBe("<p>a == b and c == d</p>")
+  expect(drawn("`==x==` \\==y==")).toBe("<p><code>==x==</code> ==y==</p>")
+  expect(drawn("Title\n===")).toBe("<h1>Title</h1>")
+})
+
+test("a title draws a highlight and hides a comment", () => {
+  expect(titleHtml("sow ==the basil== %%by Friday%% today", NOTE)).toBe("sow <mark>the basil</mark>  today")
+  expect(titleHtml("%%only a comment%%", NOTE)).toBe("")
+})
+
 // ── wikilinks ──────────────────────────────────────────────────────────
 
 /** The served files of `packages/tests/fixtures/wikilinks/`, and the name

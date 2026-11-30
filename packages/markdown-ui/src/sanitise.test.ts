@@ -101,15 +101,23 @@ test("`href` may name a message, and no other attribute may", () => {
     .toEqual(Object.keys(defaultSchema.protocols ?? {}).sort())
 })
 
-// Everything else about the schema is upstream's. `tagNames` especially: the
-// anchor is an `a`, which was already allowed, and needing a new TAG would have
-// been a different conversation.
-test("nothing but the attributes and one href protocol was touched", () => {
-  expect(SANITISE.tagNames).toEqual(defaultSchema.tagNames)
+// Everything else about the schema is upstream's, with ONE tag more: `mark`,
+// which Obsidian's `==highlight==` is drawn as, with no attribute of its own.
+// The anchor is an `a`, which was already allowed, and needing any other new
+// TAG would be a different conversation.
+test("nothing but the attributes, one href protocol and the tag `mark` was touched", () => {
+  expect(SANITISE.tagNames).toEqual([...(defaultSchema.tagNames ?? []), "mark"])
+  expect(defaultSchema.tagNames).not.toContain("mark")
+  expect(SANITISE.attributes?.["mark"]).toBeUndefined()
   expect(SANITISE.clobber).toEqual(defaultSchema.clobber)
   // Off, as it has been since footnotes: ./rewrite/ids.ts mints every id on the
   // page against the block it is in, which is the stronger rule.
   expect(SANITISE.clobberPrefix).toBe("")
+})
+
+test("a highlight is a bare `mark`, and a `mark` an author writes is dropped as raw HTML is", () => {
+  const html = renderMarkdown(TEST_CLAIMS, '==lit== <mark class="olai-hit" style="color:red">raw</mark>', "a.md")
+  expect(html).toBe("<p><mark>lit</mark> raw</p>")
 })
 
 // THE MARKS THAT SAY "THIS IS A WIKILINK" are written after the sanitiser, as

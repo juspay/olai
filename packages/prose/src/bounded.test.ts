@@ -109,3 +109,35 @@ test("past its limit, each shape parses in time that grows with its length", () 
     expect({ what, linear: large / small < 30 }).toEqual({ what, linear: true })
   }
 })
+
+/** Obsidian's comment and highlight, each at a length and eight times it: no
+ *  run of `%%` or `==`, and no comment that never closes, makes the parser
+ *  read the same characters again and again. A closer with no opener, an
+ *  opener with no closer, and highlights nested inside each other are the
+ *  shapes a pairing that searched back from every closer would square. */
+test("comments and highlights parse in time that grows with their length", () => {
+  const shapes: ReadonlyArray<readonly [string, (n: number) => string]> = [
+    ["a run of %%", (n) => "%%".repeat(n)],
+    ["comments on one line", (n) => "%%a%% ".repeat(n / 2)],
+    ["openers on one line", (n) => "a %%b ".repeat(n / 2)],
+    ["an unclosed block comment", (n) => "%%\n" + "a line\n".repeat(n)],
+    ["unclosed block comments in quotes", (n) => "> %%\n> a\n\n".repeat(n / 4)],
+    ["a run of ==", (n) => "==".repeat(n)],
+    ["highlights on one line", (n) => "==a== ".repeat(n / 2)],
+    ["closers with no opener", (n) => "a== ".repeat(n)],
+    ["openers with no closer", (n) => " ==a".repeat(n)],
+    ["nested highlights", (n) => "==a ".repeat(n / 2) + "b== ".repeat(n / 2)],
+  ]
+  for (const [what, shape] of shapes) {
+    const time = (n: number): number => {
+      const text = shape(n)
+      const started = performance.now()
+      parse(text)
+      return performance.now() - started
+    }
+    time(1_250)
+    const small = Math.max(Math.min(time(1_250), time(1_250)), 1)
+    const large = Math.min(time(10_000), time(10_000))
+    expect({ what, linear: large / small < 30 }).toEqual({ what, linear: true })
+  }
+}, 30_000)

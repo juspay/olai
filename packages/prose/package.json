@@ -12,7 +12,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
-  "//dependencies": "The bottom of the layering, below @olai/format: how a text is read — its tags, its slugs, where a file's frontmatter ends, whether a title holds any markup, and the one Markdown parse (remark-parse with remark-gfm, src/parse.ts) with Obsidian's wikilinks and spaced addresses read as micromark constructs (src/obsidian.ts) and the bounds the parse keeps (src/bounded.ts, which wraps GitHub's table construct), built from the micromark pieces listed here. Nothing in the workspace, so everything above can read text the same way; no rendering — solid-js, rehype and highlight.js stay in @olai/markdown-ui.",
+  "//dependencies": "The bottom of the layering, below @olai/format: how a text is read — its tags, its slugs, where a file's frontmatter ends, whether a title holds any markup, and the one Markdown parse (remark-parse with remark-gfm, src/parse.ts) with Obsidian's marks read as micromark constructs (src/obsidian.ts, src/comment.ts, src/highlight.ts) and the bounds the parse keeps (src/bounded.ts, which wraps GitHub's table construct), built from the micromark pieces listed here — the highlight pairs its marks with the three utilities GitHub's strikethrough does. Nothing in the workspace, so everything above can read text the same way; no rendering — solid-js, rehype and highlight.js stay in @olai/markdown-ui.",
   "dependencies": {
     "effect": "4.1.5",
     "mdast-util-from-markdown": "^2.0.3",
@@ -22,6 +22,9 @@
     "micromark-factory-title": "^2.0.1",
     "micromark-factory-whitespace": "^2.0.1",
     "micromark-util-character": "^2.1.1",
+    "micromark-util-chunked": "^2.0.1",
+    "micromark-util-classify-character": "^2.0.1",
+    "micromark-util-resolve-all": "^2.0.1",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5"

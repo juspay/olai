@@ -173,3 +173,84 @@ test("no text makes the constructs read the same characters again and again", ()
     expect({ shape: shape(1), linear: growth / baseline < 3 }).toEqual({ shape: shape(1), linear: true })
   }
 }, 20_000)
+
+// ── comments and highlights ────────────────────────────────────────────
+
+/** A tree as a test says it: each node its type, a text its value, and a
+ *  node with children its type and theirs — positions left out. */
+type Shape = string | ReadonlyArray<Shape>
+
+const shapeOf = (node: Nodes): Shape => {
+  if (node.type === "text" || node.type === "inlineCode" || node.type === "code") return `${node.type === "text" ? "" : `${node.type}:`}${node.value}`
+  if ("children" in node) return [node.type, ...node.children.map(shapeOf)]
+  return node.type
+}
+
+/** The blocks a text parses into, as shapes. */
+const blocks = (text: string): ReadonlyArray<Shape> => parse(text).children.map(shapeOf)
+
+test("a comment in a line is not in the tree, and the words around it are", () => {
+  expect(blocks("before %%words%% after")).toEqual([["paragraph", "before ", "comment", " after"]])
+  expect(blocks("one %%across\ntwo%% lines")).toEqual([["paragraph", "one ", "comment", " lines"]])
+})
+
+test("a block between two `%%` lines is one comment, whatever it holds", () => {
+  expect(blocks("%%\n# a heading\n\n- a list\n> a quote\n\n```\ncode\n```\n%%")).toEqual(["comment"])
+  expect(blocks("before\n\n%%\nhidden\n\nstill hidden\n%%\n\nafter")).toEqual([["paragraph", "before"], "comment", ["paragraph", "after"]])
+})
+
+test("words after a block comment's closing `%%` are drawn, as markdown", () => {
+  expect(blocks("%%\nhidden\n%% and **shown**")).toEqual(["comment", ["paragraph", "and ", ["strong", "shown"]]])
+  expect(blocks("%%hidden%% and **shown**")).toEqual([["paragraph", "comment", " and ", ["strong", "shown"]]])
+})
+
+test("a line that is only a comment is nothing, and no empty paragraph", () => {
+  expect(blocks("%%only this%%")).toEqual(["comment"])
+  expect(blocks("one\n\n%%only this%%\n\ntwo")).toEqual([["paragraph", "one"], "comment", ["paragraph", "two"]])
+  // Inside a paragraph it is a comment in the paragraph, which stays one.
+  expect(blocks("one\n%%only this%%\ntwo")).toEqual([["paragraph", "one\n", "comment", "\ntwo"]])
+})
+
+test("a comment in a heading leaves the heading's words", () => {
+  expect(blocks("## Heading with %%hidden%% words")).toEqual([["heading", "Heading with ", "comment", " words"]])
+})
+
+test("a comment that is never closed is the characters as written", () => {
+  expect(blocks("%%\nnot closed")).toEqual([["paragraph", "%%\nnot closed"]])
+  expect(blocks("a %%b")).toEqual([["paragraph", "a %%b"]])
+  expect(blocks("> %%\n> quoted\n\noutside %%")).toEqual([["blockquote", ["paragraph", "%%\nquoted"]], ["paragraph", "outside %%"]])
+})
+
+test("an escaped `%`, a code span and a code block hold no comment", () => {
+  expect(blocks("\\%\\%a\\%\\%")).toEqual([["paragraph", "%%a%%"]])
+  expect(blocks("`%%a%%`")).toEqual([["paragraph", "inlineCode:%%a%%"]])
+  expect(blocks("```\n%%\na\n%%\n```")).toEqual(["code:%%\na\n%%"])
+})
+
+test("`==words==` is a highlight", () => {
+  expect(blocks("a ==marked== word")).toEqual([["paragraph", "a ", ["highlight", "marked"], " word"]])
+  expect(blocks("==across\nlines==")).toEqual([["paragraph", ["highlight", "across\nlines"]]])
+})
+
+test("a highlight and emphasis nest either way, as `~~` does", () => {
+  expect(blocks("==a **bold** b==")).toEqual([["paragraph", ["highlight", "a ", ["strong", "bold"], " b"]]])
+  expect(blocks("**a ==b== c**")).toEqual([["paragraph", ["strong", "a ", ["highlight", "b"], " c"]]])
+  expect(blocks("**a ==b** c==")).toEqual([["paragraph", ["strong", "a ==b"], " c=="]])
+})
+
+test("a highlight holds no highlight: a closer pairs with the last opener", () => {
+  expect(blocks("==a ==b== c==")).toEqual([["paragraph", "==a ", ["highlight", "b"], " c=="]])
+  expect(blocks("==a== ==b==")).toEqual([["paragraph", ["highlight", "a"], " ", ["highlight", "b"]]])
+})
+
+test("an equals sign that marks nothing is the character it is", () => {
+  expect(blocks("a == b and c == d")).toEqual([["paragraph", "a == b and c == d"]])
+  expect(blocks("a = b")).toEqual([["paragraph", "a = b"]])
+  expect(blocks("a ===b=== c")).toEqual([["paragraph", "a ===b=== c"]])
+  expect(blocks("Title\n===")).toEqual([["heading", "Title"]])
+})
+
+test("a code span and an escape hold no highlight", () => {
+  expect(blocks("`==x==`")).toEqual([["paragraph", "inlineCode:==x=="]])
+  expect(blocks("\\==x==")).toEqual([["paragraph", "==x=="]])
+})

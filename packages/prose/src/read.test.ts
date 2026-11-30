@@ -104,6 +104,27 @@ test("an HTML comment holds nothing", () => {
   expect([said.links, said.wikilinks, said.tags]).toEqual([[], [], []])
 })
 
+test("a comment holds no words, links, wikilinks, tags or headings, in a line or as a block", () => {
+  const inline = read("kept %%[x](a.md) [[Note]] #home hidden%% words")
+  expect([inline.links, inline.wikilinks, inline.tags, inline.words]).toEqual([[], [], [], "kept  words"])
+  const block = read("kept\n\n%%\n## A heading\n\n[x](a.md) [[Note]] #home hidden\n%%\n\nwords")
+  expect([block.links, block.wikilinks, block.tags, block.headings, block.words]).toEqual([[], [], [], [], "kept\nwords"])
+})
+
+test("a comment in a heading is not in its words or its slug", () => {
+  expect(read("## Heading with %%hidden%% words").headings.map((one) => [one.depth, one.words, String(one.slug)])).toEqual([[2, "Heading with words", "heading-with-words"]])
+})
+
+test("a text that opens with a comment has the next line as its first", () => {
+  expect(read("%%\nhidden\n%%\n\nShown").firstLine).toBe("Shown")
+  expect(read("%%hidden%%\n\nShown").firstLine).toBe("Shown")
+})
+
+test("a highlight's words are words, and its tags are tags", () => {
+  const said = read("a ==marked #home== word")
+  expect([said.words, said.tags.map(String)]).toEqual(["a marked #home word", ["#home"]])
+})
+
 // ── headings ───────────────────────────────────────────────────────────
 
 test("a heading's slug is made from the words it draws, and repeats are numbered", () => {

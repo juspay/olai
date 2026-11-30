@@ -83,6 +83,16 @@ mark.olai-hit {
   padding: 0 1px;
 }
 
+/* A HIGHLIGHT, `==words==` (`@olai/prose`'s `highlight.ts`), is a wash behind
+ * the words as a hit is, in the in-progress colour rather than the accent: a
+ * page filtered by a word its author also highlighted still tells the reader
+ * which band is the query's. The ink stays the text's own. A hit is a `mark`
+ * too, so the rule names what it is not. */
+.olai-md mark:not(.olai-hit) {
+  background-color: color-mix(in srgb, var(--color-doing) 35%, transparent);
+  color: inherit;
+}
+
 /* Rendered markdown — a whole document, a node's note, an agent's reply. Its
  * `<p>`, `<ul>`, `<code>` and `<pre>` are produced by the sanitiser at view
  * time and carry no classes, so they are the one place a descendant rule is
