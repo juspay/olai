@@ -10,6 +10,7 @@
     "src/TitleHtml.tsx": 1,
     "src/chunk.ts": 4,
     "src/excerpt.ts": 1,
+    "src/root.ts": 1,
     "src/testids.ts": 1,
     "src/title.ts": 4
   }

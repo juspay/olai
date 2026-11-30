@@ -21,11 +21,10 @@
 
 import type { Element as HastElement } from "hast"
 
+import { BLOCK_ROOT } from "./root.ts"
+
 /** A footnote's marker on the page. */
 const MARKER = "a[data-footnote-ref]"
-
-/** One rendered block: the element ./Markdown.tsx hands its HTML to. */
-const BLOCK = ".olai-md"
 
 /** A footnote's marker or its way back: a link inside this block, whatever the
  *  block is. The handler sets the first `true` and the second `""`, so the
@@ -78,7 +77,7 @@ export const unlinkStrayMarkers = (nodes: ReadonlyArray<ParentNode>): void => {
  * in a card leads nowhere.
  */
 export const footnoteNote = (element: Element): DocumentFragment | undefined => {
-  const block = element.closest(BLOCK)
+  const block = element.closest(BLOCK_ROOT)
   const note = block === null ? null : noteIn(element, block)
   if (note === null) return undefined
   const copy = document.createDocumentFragment()
@@ -100,7 +99,7 @@ export interface MarkerPlace {
 /** The place of a footnote's marker whose own block holds its note, or
  *  nothing for any other element. */
 export const markerPlace = (element: Element): MarkerPlace | undefined => {
-  const block = element.closest(BLOCK)
+  const block = element.closest(BLOCK_ROOT)
   if (block === null || noteIn(element, block) === null) return undefined
   return { block, index: [...block.querySelectorAll(MARKER)].indexOf(element) }
 }

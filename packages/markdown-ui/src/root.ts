@@ -1,0 +1,21 @@
+/**
+ * THE ROOT OF A RENDERED BLOCK — the one element a block of markdown-drawn HTML
+ * is handed to: ./Markdown.tsx's container, and the box a footnote's card
+ * draws a note in (the link-preview plugin).
+ *
+ * A question about "this block" is asked of its root and of nothing else:
+ * which note a footnote's marker names (./footnotes.ts), and which pictures a
+ * failed fetch is the block's to answer (./rewrite/pictures.ts's
+ * `unfetched`, which every root carries). `.olai-md` is not this: it is how a
+ * block LOOKS, and a title wears it too.
+ */
+
+import { unfetched } from "./rewrite/pictures.ts"
+
+const ROOT = "data-markdown-root"
+
+/** What a root wears: spread onto the element the block's HTML is given. */
+export const blockRoot = { [ROOT]: "", "on:error": unfetched } as const
+
+/** The root an element sits in, found by what roots wear. */
+export const BLOCK_ROOT = `[${ROOT}]`

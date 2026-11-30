@@ -61,8 +61,7 @@ export const undrawn = (src: string): { readonly attributes: Readonly<Record<str
  * is there is only known when its fetch fails, so this is decided on the page,
  * and a redraw of the block is what tries again.
  *
- * A listener for the ROOT of a block of markdown-drawn HTML — `../Markdown.tsx`'s
- * container, and the card that shows a footnote's note — in the capture phase,
+ * A listener every block root carries (`../root.ts`), in the capture phase,
  * because `error` does not bubble; it goes with that element. It covers the
  * pictures that block's own HTML drew, and only those: a picture under a
  * fence's face (the placeholder `./blocks.ts` makes) is the face's, whatever

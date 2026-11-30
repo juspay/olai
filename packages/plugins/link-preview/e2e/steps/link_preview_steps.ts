@@ -6,6 +6,7 @@ import { attr } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { TESTID } from "../../src/testids.ts"
 import { TESTID as MARKDOWN } from "@olai/markdown-ui/testids.ts"
+import { BLOCK_ROOT } from "@olai/markdown-ui/root.ts"
 
 const card = (world: OlaiWorld) => world.page.getByTestId(TESTID.linkPreview)
 const link = (world: OlaiWorld, label: string) => world.page.locator('[data-testid="desc"] a').getByText(label, { exact: true }).first()
@@ -202,10 +203,10 @@ Then("the page holds no id twice", async function (this: OlaiWorld) {
   assert.deepEqual(twice, [])
 })
 /** The marker's own label: the hidden heading over the notes of its block. */
-const describedBy = (world: OlaiWorld, number: string) => marker(world, number).evaluate(element => ({
+const describedBy = (world: OlaiWorld, number: string) => marker(world, number).evaluate((element, root) => ({
   tokens: (element.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean),
-  label: element.closest(".olai-md")?.querySelector("section[data-footnotes] > h2")?.id,
-}))
+  label: element.closest(root)?.querySelector("section[data-footnotes] > h2")?.id,
+}), BLOCK_ROOT)
 Then("the footnote marker {string} is described by its label alone", async function (this: OlaiWorld, number: string) {
   const { tokens, label } = await describedBy(this, number)
   assert.ok(label)
