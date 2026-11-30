@@ -200,6 +200,17 @@ Then("the missing reveal has no zoom renderer", async function(this: OlaiWorld) 
   assert.equal(await this.page.getByTestId("zoom-title").count(), 0)
 })
 
+Given("a relative row link is served in a nested outline", function(this: OlaiWorld) {
+  this.writeServed("sub/other.olai", JSON.stringify({ id: "nested-source", ord: "a0", title: "Nested source", desc: "[sibling row](deep.olai#nested-target)" }))
+  this.writeServed("sub/deep.olai", JSON.stringify({ id: "nested-target", ord: "a0", title: "Nested target" }))
+})
+When("I click the relative row link", async function(this: OlaiWorld) {
+  await this.page.locator('[data-node-id="nested-source"] [data-testid="desc"] a').getByText("sibling row", { exact: true }).first().click()
+})
+Then("no page says it was not found", async function(this: OlaiWorld) {
+  assert.equal(await this.page.getByText("Page not found", { exact: true }).count(), 0)
+})
+
 When("I open local fragments at {string}", async function(this: OlaiWorld, address: string) {
   await this.open(address)
   if (!address.startsWith("/zoom/") && !address.endsWith(".md")) await this.page.locator('[data-node-id="preview-source"] [data-testid="note-mark"]').click()

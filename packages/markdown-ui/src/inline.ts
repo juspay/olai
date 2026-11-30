@@ -5,7 +5,9 @@
  * that escaped into that row would grow it into a multi-line layout, so anything
  * block-shaped is unwrapped to the phrasing it contains (a fence becomes its
  * `<code>`, a heading becomes its words) and pure structure (`hr`, empty
- * wrappers) is dropped. The words stay; the boxes do not.
+ * wrappers) is dropped. The words stay; the boxes do not. A heading's own `#`
+ * anchor goes with the heading's box: it points at an id the title never
+ * carries.
  *
  * This is a walk over the finished HAST, not a second parser: the pipeline in
  * ./render.ts has already sanitised and highlighted, and this only rearranges
@@ -13,6 +15,8 @@
  */
 
 import type { ElementContent, Root, RootContent } from "hast"
+
+import { isAnchor } from "./anchors.ts"
 
 /**
  * HTML phrasing content — the tags a title may still carry after a block is
@@ -90,7 +94,7 @@ const phrasingOf = (
         push(node)
         continue
       }
-      if (node.type !== "element") continue
+      if (node.type !== "element" || isAnchor(node)) continue
 
       if (PHRASING.has(node.tagName)) {
         push(node)

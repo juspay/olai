@@ -396,6 +396,24 @@ Feature: Documents
     And the picture "/media/art/handle.png" is drawn in the document
     And the only page error is the browser saying the picture was not found
 
+  # A column written `:-:` or `--:` is set centred or right, header and body.
+  # The cells carried the alignment, and the stylesheet set every cell left.
+  @scratch:good
+  Scenario: A table column keeps the alignment it was written with
+    Given I rewrite "tabled.md" as:
+      """
+      # Tabled
+
+      | first | middle | last |
+      | --- | :-: | --: |
+      | a | b | c |
+      | longer a | longer b | longer c |
+      """
+    When I open the document "tabled.md"
+    Then the document's table column "first" is set left
+    And the document's table column "middle" is set center
+    And the document's table column "last" is set right
+
   # WHAT A LONG DOCUMENT COSTS TO OPEN. A vault's documents carry screenshots,
   # and a reader who opens one pays for every picture in it before they have
   # read a line — unless the pictures below the fold wait for them. They do

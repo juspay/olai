@@ -243,7 +243,15 @@ test("a link that is not a relative document is left exactly as written", () => 
     .toContain(`href="https://example.com/x.md"`)
   expect(renderMarkdown(TEST_CLAIMS, "[a](/finishes.md)", NOTE)).toContain(`href="/finishes.md"`)
   expect(renderMarkdown(TEST_CLAIMS, "[a](notes/rows.tsv)", NOTE)).toContain(`href="notes/rows.tsv"`)
-  expect(renderMarkdown(TEST_CLAIMS, "[a](house.olai)", NOTE)).toContain(`href="house.olai"`)
+})
+
+// A link to an outline, or to one of its rows, is a link to that outline's
+// page, resolved beside the file that wrote it like a link to a document — so
+// it lands on the row from any page the note is drawn on, the row's own zoom
+// page included, whose address is not a file.
+test("a link to an outline, and to one of its rows, opens that page", () => {
+  expect(renderMarkdown(TEST_CLAIMS, "[a](house.olai)", NOTE)).toContain(`href="/house.olai"`)
+  expect(renderMarkdown(TEST_CLAIMS, "[r](deep.olai#d1)", "sub/other.olai")).toContain(`href="/sub/deep.olai#d1"`)
 })
 
 // A PICTURE IS A PAGE NOW, so a link to one is rewritten like a link to a
@@ -544,6 +552,15 @@ test("a title keeps both markdown and its tags", () => {
   expect(html).toContain(`data-testid="tag"`)
   expect(html).toContain("#home")
   expect(html).not.toContain("**")
+})
+
+// A title written as a heading draws its words; the heading's own `#` anchor
+// would point at an id the title never carries, so it goes with the box.
+test("a title written as a heading carries no anchor", () => {
+  for (const html of [renderInlineMarkdown(TEST_CLAIMS, "# not a heading", NOTE), titleHtml("# not a heading", NOTE)]) {
+    expect(html).not.toContain("olai-md-anchor")
+    expect(html.replace(/<[^>]+>/g, "").trim()).toBe("not a heading")
+  }
 })
 
 // The space before a tag must survive. Assert the literal gap into the tag

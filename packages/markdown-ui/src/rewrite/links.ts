@@ -1,5 +1,5 @@
 /**
- * A LINK TO A `.md` IS A LINK TO THAT DOCUMENT'S PAGE.
+ * A LINK TO A FILE OF THE DIRECTORY IS A LINK TO THAT FILE'S PAGE.
  *
  * `[the deck](../projects/deck.md)` is how a vault of Markdown files points at
  * itself, and the browser would resolve it against whatever ROUTE the page is
@@ -8,10 +8,11 @@
  * all. So it is resolved beside the file the link was WRITTEN in (a relative
  * name, checked against the served directory and resolved beside the file that
  * wrote it — `@olai/format`'s `relativeTo` half) and spelled as this app's own
- * document route. Nothing else is touched: a fragment stays a fragment, a
- * relative path to anything that is not a document is left exactly as written,
- * and a `http:`/`https:` link still goes where it says — in a new tab, so
- * clicking one cannot navigate this app away ({@link openExternal}).
+ * route for that file: a document, an outline (`[r](deep.olai#d1)` is that
+ * outline's row), a picture. Nothing else is touched: a fragment stays a
+ * fragment, a relative path to anything no kind claims is left exactly as
+ * written, and a `http:`/`https:` link still goes where it says — in a new
+ * tab, so clicking one cannot navigate this app away ({@link openExternal}).
  *
  * ## One answer, written in two places
  *
@@ -36,7 +37,6 @@
  */
 import {
   addressOf,
-  bodyKind,
   type Claims,
   deadLinkSaid,
   type Names,
@@ -152,7 +152,7 @@ const deadSaid = (
  * (it is the security boundary, and it runs first), an `http:` link is somebody
  * pointing at the internet on purpose — {@link openExternal} is the tab that
  * click opens, not a rewrite of the address — and a relative path to something
- * that is not a document is not this app's to reinterpret.
+ * no kind claims is not this app's to reinterpret.
  *
  * Whether the directory HOLDS the document decides the dead mark and nothing
  * else: `/<anything>.md` stays an address a person may type, because the page
@@ -178,7 +178,7 @@ export const resolveDocument = (
   const dead = deadSaid(claims, names, from, written)
   // The authored query and fragment ride on after the file, as the link
   // carried them.
-  const address = claims === undefined || bodyKind(claims, path) === null ? null : addressOf(claims, path, null)
+  const address = claims === undefined ? null : addressOf(claims, path, null)
   const aim: Aim = {
     ...(address === null ? {} : {
       href: "/" + printAddress(address) + (place.query === null ? "" : `?${place.query}`) +
@@ -256,7 +256,7 @@ export const applyLink = (
  * Written after the sanitiser, so a note cannot carry a `target` of its own
  * choosing and so a relative `.md` that {@link resolveDocument} has just
  * pointed at its own page is not stamped. Everything else — a fragment, a path
- * that is not a document, an app `<Link>` this walk never sees — is untouched.
+ * no kind claims, an app `<Link>` this walk never sees — is untouched.
  */
 export const openExternal = (element: Element): void => {
   const href = element.properties?.["href"]
