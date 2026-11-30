@@ -312,6 +312,76 @@ When(
   },
 );
 
+/** HOW TALL THE BOX IS, measured — the behaviour below IS the geometry, so the
+ *  browser is what the step reads rather than a class or a style rule. */
+const composerHeight = async (world: OlaiWorld): Promise<number> => {
+  const box = await (await chatBox(world)).boundingBox();
+  assert.ok(box !== null, "the chat input is not drawn");
+  return box.height;
+};
+
+/** What the box measured before a long message, so the shrink is compared with
+ *  the same box rather than with a number written down here. */
+const restingComposer = new WeakMap<OlaiWorld, number>();
+
+When(
+  "I type a message long enough to fill the chat input",
+  async function (this: OlaiWorld) {
+    restingComposer.set(this, await composerHeight(this));
+    await (await chatBox(this)).fill(
+      Array.from({ length: 40 }, (_, at) => `line ${at + 1} of a message with room to grow`).join("\n"),
+    );
+  },
+);
+
+Then(
+  "the chat input has grown taller than its two empty lines",
+  async function (this: OlaiWorld) {
+    const resting = restingComposer.get(this);
+    assert.ok(resting !== undefined, "no resting height was measured before the message");
+    await this.waitUntil(
+      async () => (await composerHeight(this)) > resting + 8,
+      "the chat input to grow with the message",
+      POLL_TIMEOUT,
+    );
+  },
+);
+
+Then(
+  "the chat input scrolls inside rather than growing past its share of the window",
+  async function (this: OlaiWorld) {
+    const box = await chatBox(this);
+    await this.waitUntil(
+      async () => {
+        const read = await box.evaluate((field) => ({
+          overflow: getComputedStyle(field).overflowY,
+          content: field.scrollHeight,
+          visible: field.clientHeight,
+          viewport: window.innerHeight,
+        }));
+        return /auto|scroll/.test(read.overflow) &&
+          read.content > read.visible + 1 &&
+          read.visible <= read.viewport * 0.45;
+      },
+      "the chat input to scroll inside a bounded height",
+      POLL_TIMEOUT,
+    );
+  },
+);
+
+Then(
+  "the chat input is back at its resting height",
+  async function (this: OlaiWorld) {
+    const resting = restingComposer.get(this);
+    assert.ok(resting !== undefined, "no resting height was measured before the message");
+    await this.waitUntil(
+      async () => (await composerHeight(this)) <= resting + 1,
+      `the chat input to shrink back to ${resting}px`,
+      POLL_TIMEOUT,
+    );
+  },
+);
+
 /**
  * How many times this tab asked the set what the armed nodes are CALLED, since
  * the mark — the chip strip's one question (`client/chat/chips.ts`).

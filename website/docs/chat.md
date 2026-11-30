@@ -59,7 +59,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 ## Type while the agent works
 
-Press **Send** any time.[^send] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a turn that is running.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
+Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a turn that is running.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
 
 <details>
 <summary>What the word under your message means</summary>
@@ -119,6 +119,8 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 [^chips]: Each chip is there only while it has something to show: **Plan 2/5**, **✓ 4 tools** (a **×** when one did not connect), **2 running** and **Sleep · On**, which reads **Alert** for a chat that does not sleep. Clicking a chip opens that list over the conversation, with its own buttons, such as **Tidy memory** and the switches. Click it again or press `Escape` to close it. On a phone the lists sit under the agent line instead.
 
 [^send]: The box never locks, and **Send** says the same thing the whole time. While a turn runs, **Cancel** sits beside **Send**, and on an agent that takes interruptions, **Interrupt** sits between them. What you send goes to the conversation on screen when you press. A browser tab that has moved to another row cannot send, interrupt, cancel or retry here, and the refused text, with the files and rows attached to it, goes back to the conversation it came from.
+
+[^grow]: The box grows as the message gets longer, up to just under half the height of the window, then scrolls. Sending the message takes it back to two lines.
 
 [^cancel]: Pressing **Cancel** stops the turn and nothing else. Messages waiting behind it are already at the agent, so they survive and are answered next.
 
