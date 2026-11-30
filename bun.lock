@@ -634,6 +634,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@kobalte/core": "^0.13.13",
+        "@olai/markdown-ui": "workspace:*",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",

@@ -30,3 +30,11 @@ Feature: Chat links share live previews
     And the link preview does not contain "you said: hello"
     And the link preview does not contain "Start an agent"
     And there should be no page errors
+
+  Scenario: A footnote's marker in an answer previews its note
+    When I ask the agent "fragments"
+    Then the agent's answer mentions "Local footnote"
+    When I hover the footnote marker "1"
+    Then the link preview contains "Local footnote"
+    And the link preview does not contain "↩"
+    And there should be no page errors

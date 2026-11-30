@@ -171,6 +171,54 @@ Then("the preview source has no description token", async function (this: OlaiWo
   assert.equal(await link(this, "target").getAttribute("aria-describedby"), null)
 })
 
+// ── a footnote's marker ────────────────────────────────────────────────
+
+/** A footnote's marker on the page by its number, never a copy in a card. */
+const marker = (world: OlaiWorld, number: string) =>
+  world.page.locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first()
+Given("the preview source has footnotes", async function (this: OlaiWorld) {
+  write(this, records().map(row => row.id === "preview-source" && "desc" in row ? { ...row, desc: `${row.desc}\n\nBrass[^b] and oak[^o].\n\n[^b]: Brass note, with [nested](/#preview-destination).\n[^o]: Oak note.` } : row))
+  await marker(this, "1").waitFor({ state: "visible" })
+})
+Given("the preview document has footnotes", function (this: OlaiWorld) {
+  this.writeServed("preview.md", "# Document\n\nOpening paragraph[^b].\n\n## Section\n\nFirst section text\n\n[^b]: Brass note.\n")
+})
+When("I hover the footnote marker {string}", async function (this: OlaiWorld, number: string) { await marker(this, number).hover() })
+When("I focus the footnote marker {string}", async function (this: OlaiWorld, number: string) { await marker(this, number).focus() })
+Then("the footnote preview is read-only and fits the viewport", async function (this: OlaiWorld) {
+  assert.equal(await card(this).locator('input:not([disabled]), textarea, [contenteditable="true"], button').count(), 0)
+  const bounds = (await card(this).boundingBox())!
+  const viewport = this.page.viewportSize()!
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height + 1 && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1)
+  const foot = await card(this).locator("footer").textContent()
+  assert.ok(foot?.includes("Click goes to the note") && foot.includes("read-only"), `the card's foot reads ${foot}`)
+})
+Then("the page holds no id twice", async function (this: OlaiWorld) {
+  const twice = await this.page.evaluate(() => {
+    const ids = [...document.querySelectorAll("[id]")].map(element => element.id)
+    return ids.filter((id, at) => ids.indexOf(id) !== at)
+  })
+  assert.deepEqual(twice, [])
+})
+/** The marker's own label: the hidden heading over the notes of its block. */
+const describedBy = (world: OlaiWorld, number: string) => marker(world, number).evaluate(element => ({
+  tokens: (element.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean),
+  label: element.closest(".olai-md")?.querySelector("section[data-footnotes] > h2")?.id,
+}))
+Then("the footnote marker {string} is described by its label alone", async function (this: OlaiWorld, number: string) {
+  const { tokens, label } = await describedBy(this, number)
+  assert.ok(label)
+  assert.deepEqual(tokens, [label])
+})
+Then("the footnote marker {string} is described by its label and the card", async function (this: OlaiWorld, number: string) {
+  const { tokens, label } = await describedBy(this, number)
+  assert.deepEqual(tokens, [label, await card(this).getAttribute("id")])
+})
+Then("the document card draws footnote {string} as a number", async function (this: OlaiWorld, number: string) {
+  assert.equal(await card(this).locator("a[data-footnote-ref]").count(), 0)
+  assert.ok((await card(this).locator("sup").allTextContents()).includes(number))
+})
+
 const longTitle = "A complete preview title " + "with important details that must remain readable ".repeat(9) + "TITLE END"
 const longParagraphs = Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1}: ` + "The description remains complete and reachable in the preview. ".repeat(5) + `END ${index + 1}`)
 Given("the preview target has a long {word} title and description", function (this: OlaiWorld, style: string) {

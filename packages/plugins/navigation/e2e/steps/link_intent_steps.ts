@@ -158,9 +158,17 @@ Then("the local {string} fragment stays in its content", async function(this: Ol
   assert.equal(this.page.url(), before)
   await anchor.click({ button: "right" })
   assert.equal(await this.page.getByRole("menuitem", { name: "Open in new tab", exact: true }).count(), 0)
+  // From off the link, so the rest is a pointer arriving at it.
+  await this.page.mouse.move(0, 0)
   await anchor.hover()
-  await this.page.waitForTimeout(500)
-  assert.equal(await this.page.getByTestId("link-preview").count(), 0)
+  const card = this.page.getByTestId("link-preview")
+  // A footnote's marker previews its note; any other local fragment has no
+  // card at all.
+  if (kind.includes("footnote")) await this.waitUntil(async () => (await card.textContent())?.includes("Local footnote") === true, "the card to hold the note")
+  else {
+    await this.page.waitForTimeout(500)
+    assert.equal(await card.count(), 0)
+  }
 })
 Given("a dated title link is served", function(this: OlaiWorld) {
   const rows = this.servedNodesSoFar("preview.olai")

@@ -21,7 +21,8 @@
     "olai-plugin-navigation": "workspace:*",
     "olai-plugin-layout": "workspace:*",
     "@kobalte/core": "^0.13.13",
-    "@olai/ui-primitives": "workspace:*"
+    "@olai/ui-primitives": "workspace:*",
+    "@olai/markdown-ui": "workspace:*"
   },
   "devDependencies": {
     "@olai/tests": "workspace:*"
