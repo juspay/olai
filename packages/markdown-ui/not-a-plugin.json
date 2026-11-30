@@ -4,6 +4,10 @@
   "capture": {
     "src/rewrite/pictures.ts": 1
   },
+  "//image": "pipeline.ts sizes the parser's `image` and `imageReference` nodes with mdast-util-to-hast's own handlers for them, Markdown's words for a picture, not the image row.",
+  "image": {
+    "src/pipeline.ts": 6
+  },
   "markdown": {
     "src/Markdown.tsx": 11,
     "src/pipeline.ts": 6,

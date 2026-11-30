@@ -33,6 +33,7 @@ import { isPlain } from "./plain.ts"
 import { claim, type Slug, slugOf } from "./slug.ts"
 import { type Tag, tagsOf } from "./tags.ts"
 import { type Cut, cut } from "./cut.ts"
+import { sizedWords } from "./size.ts"
 import type { Span } from "./hidden.ts"
 
 /** A link or a picture, in the order the text writes them: `[words](address)`,
@@ -73,6 +74,9 @@ export interface Read {
   /** Where the text's comments (`%%…%%`) are, in order: what a reader of the
    *  text as written must not find a word in (`./hidden.ts`). */
   readonly hidden: ReadonlyArray<Span>
+  /** The ids of the blocks a link can land on (`^fact1`, `./block.ts`),
+   *  without their `^`, in order. An id is not a word. */
+  readonly blockIds: ReadonlyArray<string>
   /** Why the text was read as plain words, when the parser could not read
    *  it. */
   readonly refused?: Refusal
@@ -94,6 +98,7 @@ const plainly = (text: string, refused?: Refusal): Read => {
     firstLine: first,
     words: text,
     hidden: NONE,
+    blockIds: NONE,
     ...(refused === undefined ? {} : { refused }),
   }
 }
@@ -142,6 +147,7 @@ class Walk {
   private readonly slugs = new Map<string, number>()
   private readonly lines: Array<string> = []
   private readonly hidden: Array<Span> = []
+  private readonly blockIds: Array<string> = []
   private line = ""
 
   constructor(tree: Root) {
@@ -151,6 +157,7 @@ class Walk {
   /** A block: its words are a line of their own. */
   block(node: Nodes): void {
     if (node.type === "comment") return this.hide(node)
+    if (node.data?.blockId !== undefined) this.blockIds.push(node.data.blockId)
     if (node.type === "heading") {
       const words = squeezed(this.phrasing(node, false))
       this.say(words)
@@ -205,13 +212,14 @@ class Walk {
         return words
       }
       case "image":
-        this.links.push({ ...cut(node.url), words: node.alt ?? "", picture: true })
+        this.links.push({ ...cut(node.url), words: sizedWords(node.alt ?? "").words, picture: true })
         return ""
       case "imageReference": {
         const url = this.definitions.get(node.identifier)
-        if (url !== undefined) this.links.push({ ...cut(url), words: node.alt ?? "", picture: true })
+        if (url !== undefined) this.links.push({ ...cut(url), words: sizedWords(node.alt ?? "").words, picture: true })
         return ""
       }
+      case "blockId":
       case "html":
         return ""
       case "comment":
@@ -255,6 +263,7 @@ class Walk {
       firstLine: firstLineOf(words),
       words,
       hidden: this.hidden.length === 0 ? NONE : this.hidden,
+      blockIds: this.blockIds.length === 0 ? NONE : this.blockIds,
     }
   }
 }

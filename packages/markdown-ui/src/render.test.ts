@@ -28,6 +28,7 @@ import {
   outlineOf,
   renderInlineMarkdown,
   renderMarkdown,
+  landingId,
   renderStreaming,
 } from "./render.ts"
 import type { TitleRender } from "./title.ts"
@@ -882,6 +883,51 @@ test("an ordinary quote is still a quote, and an author cannot spell a callout's
   expect(flat("> [!note] x\n> [y](#z)")).not.toContain("<details")
 })
 
+// ── block ids ──────────────────────────────────────────────────────────
+
+test("a block carries its id, and its marker is not drawn", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "A fact. ^fact1\n\n- an item ^item-1\n\n> a quote\n\n^the-quote", NOTE)
+  expect(html).toMatch(/<p id="md-[a-z0-9]+-\^fact1">A fact. <\/p>/)
+  expect(html).toMatch(/<li id="md-[a-z0-9]+-\^item-1">an item <\/li>/)
+  expect(html).toMatch(/<blockquote id="md-[a-z0-9]+-\^the-quote">/)
+  expect(html).not.toContain("^fact1<")
+  expect(html).not.toContain(">^the-quote")
+})
+
+test("a block id lands where its id says", () => {
+  const source = "Intro.\n\nA fact. ^fact1"
+  expect(renderMarkdown(TEST_CLAIMS, source, "notes/beds.md")).toContain(`id="${landingId(source, "notes/beds.md", "^fact1")}"`)
+})
+
+test("a title has no blocks, so a block id in one is drawn as written", () => {
+  expect(titleHtml("raise it **twice** ^2", NOTE)).toBe("raise it <strong>twice</strong> ^2")
+})
+
+// ── links in Obsidian's standard form, and sized pictures ──────────────
+
+test("a standard link that names no file as written is found by its name, and a heading by its words", () => {
+  const names = namesOf(TEST_CLAIMS, ["almanac.md", "trips/ledger.md"])
+  const html = renderMarkdown(TEST_CLAIMS, "[a](almanac.md) [b](../almanac) [c](almanac.md#Diet) [d](almanac.md#Why%20dogs%3F) [e](almanac.md#L12)", "trips/ledger.md", names)
+  expect([...html.matchAll(/href="([^"]+)"/g)].map((one) => one[1])).toEqual([
+    "/almanac.md", "/almanac.md", "/almanac.md#diet", "/almanac.md#why-dogs", "/almanac.md#L12",
+  ])
+  expect(html).not.toContain("data-dead")
+})
+
+test("a relative link that works as written opens what it opened before", () => {
+  const names = namesOf(TEST_CLAIMS, ["almanac.md", "trips/almanac.md", "trips/ledger.md"])
+  expect(renderMarkdown(TEST_CLAIMS, "[a](almanac.md#diet)", "trips/ledger.md", names)).toContain('href="/trips/almanac.md#diet"')
+})
+
+test("a standard picture takes the size written after its words' bar", () => {
+  const sized = (source: string) => /<img ([^>]*)>/.exec(renderMarkdown(TEST_CLAIMS, source, NOTE))?.[1] ?? ""
+  expect(sized("![the shot|100](shot.png)")).toMatch(/alt="the shot".*width="100"/)
+  expect(sized("![the shot|100x20](shot.png)")).toMatch(/alt="the shot".*width="100" height="20"/)
+  expect(sized("![100](shot.png)")).toMatch(/alt="".*width="100"/)
+  expect(sized("![a|b](shot.png)")).toContain('alt="a|b"')
+  expect(sized("![a|b](shot.png)")).not.toContain("width")
+})
+
 // ── wikilinks ──────────────────────────────────────────────────────────
 
 /** The served files of `packages/tests/fixtures/wikilinks/`, and the name
@@ -951,7 +997,7 @@ const WIKI_FORMS: ReadonlyArray<readonly [written: string, href: string, words: 
   ["[[kitchen-sink#Tables]]", "/kitchen-sink.md#tables", "kitchen-sink > Tables"],
   ["[[kitchen-sink#Lists#Nested]]", "/kitchen-sink.md#nested", "kitchen-sink > Lists > Nested"],
   ["[[#Further down]]", "/every-form.md#further-down", "Further down"],
-  ["[[finishes#^abc123]]", "/finishes.md", "finishes > ^abc123"],
+  ["[[finishes#^abc123]]", "/finishes.md#%5Eabc123", "finishes > ^abc123"],
   ["[[Note]]", "/garden/Note.md", "Note"],
   ["[[greenhouse]]", "/Greenhouse.md", "greenhouse"],
   ["[[Café]]", "/Caf%C3%A9.md", "Café"],

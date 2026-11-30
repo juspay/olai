@@ -1,7 +1,8 @@
 {
   "//": "How a text is read: tags, slugs, the frontmatter edge, the plain-title test, the parse and its reading.",
-  "//markdown": "bounded.ts, obsidian.ts, comment.ts and callout.ts extend the Markdown parser: micromark's and mdast's own names for it (`markdownLineEnding`, `markdownSpace`, `FromMarkdownExtension`) and remark's (`micromarkExtensions`, `fromMarkdownExtensions`), not the markdown row.",
+  "//markdown": "bounded.ts, obsidian.ts, comment.ts, callout.ts and block.ts extend the Markdown parser: micromark's and mdast's own names for it (`markdownLineEnding`, `markdownSpace`, `FromMarkdownExtension`) and remark's (`micromarkExtensions`, `fromMarkdownExtensions`), not the markdown row.",
   "markdown": {
+    "src/block.ts": 4,
     "src/bounded.ts": 2,
     "src/callout.ts": 6,
     "src/comment.ts": 6,

@@ -45,7 +45,7 @@ import { fileKind, stemOf } from "../kinds.ts"
 import { isMirror, isPutAway, isRegular, type Located } from "../node.ts"
 import type { OutlineSet } from "../set.ts"
 import { namesOf } from "../links/names.ts"
-import { wikilinkAddress } from "../links/wikilink.ts"
+import { nameAddress } from "../links/landing.ts"
 import type { WikilinkName } from "@olai/prose/wikilink.ts"
 
 // ── the reading as it STOOD, before the links index ────────────────────
@@ -81,7 +81,7 @@ export const scannedReferrers = (
 ): ReadonlyArray<Reference> => {
   const names = namesOf(TEST_CLAIMS, served)
   const wikis = (from: string, written: ReadonlyArray<WikilinkName>): ReadonlyArray<Address> =>
-    written.flatMap((link) => wikilinkAddress(names, TEST_CLAIMS, from, link) ?? [])
+    written.flatMap((link) => nameAddress(names, TEST_CLAIMS, from, link) ?? [])
   /** Ways merged per source, in the reading's own order. */
   const found = new Map<object, { source: Reference["source"]; ways: Set<Way> }>()
   const add = (source: Reference["source"], ...ways: ReadonlyArray<Way>): void => {

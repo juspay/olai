@@ -28,7 +28,8 @@
  *
  * Obsidian's other marks are constructs of their own, each in its file and
  * attached here with these: a comment (`./comment.ts`), a highlight
- * (`./highlight.ts`) and a callout (`./callout.ts`).
+ * (`./highlight.ts`), a callout (`./callout.ts`) and a block id
+ * (`./block.ts`).
  */
 import type { Parent, Text } from "mdast"
 import type { CompileContext, Extension as FromMarkdownExtension, Token as FromMarkdownToken } from "mdast-util-from-markdown"
@@ -38,6 +39,7 @@ import { factoryWhitespace } from "micromark-factory-whitespace"
 import { markdownLineEnding, markdownLineEndingOrSpace, markdownSpace } from "micromark-util-character"
 import type { Code, Construct, Effects, Extension, State, TokenizeContext } from "micromark-util-types"
 import type { Processor } from "unified"
+import { blockIdFromMarkdown, blockIdSyntax } from "./block.ts"
 import { calloutFromMarkdown, calloutSyntax } from "./callout.ts"
 import { commentFromMarkdown, commentSyntax } from "./comment.ts"
 import { highlightFromMarkdown, highlightSyntax } from "./highlight.ts"
@@ -339,6 +341,6 @@ export const obsidianFromMarkdown: FromMarkdownExtension = {
  *  footnote's `]`. */
 export function remarkObsidian(this: Processor): undefined {
   const data = this.data()
-  ;(data.micromarkExtensions ??= []).push(obsidianSyntax, commentSyntax, highlightSyntax, calloutSyntax)
-  ;(data.fromMarkdownExtensions ??= []).push(obsidianFromMarkdown, commentFromMarkdown, highlightFromMarkdown, calloutFromMarkdown)
+  ;(data.micromarkExtensions ??= []).push(obsidianSyntax, commentSyntax, highlightSyntax, calloutSyntax, blockIdSyntax)
+  ;(data.fromMarkdownExtensions ??= []).push(obsidianFromMarkdown, commentFromMarkdown, highlightFromMarkdown, calloutFromMarkdown, blockIdFromMarkdown)
 }

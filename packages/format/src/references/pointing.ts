@@ -880,9 +880,10 @@ const joined = <T>(
   return added.length === 0 ? held : [...held, ...added]
 }
 
-/** Two wikilinks name one thing when their targets and their `#` parts do. */
+/** Two names name one thing when their targets, their `#` parts and the
+ *  address a standard link was written with do. */
 const sameName = (one: WikilinkName, other: WikilinkName): boolean =>
-  one.target === other.target && one.fragments.length === other.fragments.length &&
+  one.target === other.target && one.written === other.written && one.fragments.length === other.fragments.length &&
   one.fragments.every((part, at) => part === other.fragments[at])
 
 const samePath = (one: string, other: string): boolean => one === other

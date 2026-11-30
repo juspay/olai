@@ -110,6 +110,8 @@ export const withoutMarks = (line: string): string => {
   text = text.replace(/\*([^*]+)\*/g, "$1")
   text = text.replace(/_([^_]+)_/g, "$1")
   text = text.replace(/`([^`]+)`/g, "$1")
+  // A block id that ends the line is the block's name, not a word.
+  text = text.replace(/\s\^[A-Za-z0-9-]+\s*$/, "")
   // A highlight, opened where a word starts and closed where one ends.
   text = text.replace(/==(?![\s=])([^=]*?[^\s=])==/g, "$1")
   // Closing ATX hashes, counted off the end rather than `replace(/\s+#+$/, "")`

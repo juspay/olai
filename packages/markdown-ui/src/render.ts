@@ -253,7 +253,7 @@ const walked = (
   names: Names | undefined,
   fences: ReadonlySet<string> | undefined,
 ): { readonly tree: Root; readonly headings: readonly Heading[] } => {
-  const tree = pipelineNow().treeOf(source)
+  const tree = pipelineNow().treeOf(source, shape === "inline")
   if (shape === "inline") toInline(tree)
   const headings = rewrite(tree, {
     claims, from, ids: idsFor(keyFor(shape, from, source)), inline: shape === "inline",

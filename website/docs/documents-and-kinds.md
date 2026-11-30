@@ -64,7 +64,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
     The first picture of a block is fetched at once, and the rest wait until you scroll near them.
 
-[^links]: A relative `[the deck](../projects/deck.md)` opens that document's page, as does a link to any file with a page: `[the kitchen](house.olai#kitchen)` opens that outline at its row. A filename holding a space may be written `the%20brief.md`, `<the brief.md>` or `the brief.md`, and one holding a bracket too as `<…>`. A `[shot](art/handle.png)` opens that picture's page, while `![](art/handle.png)` draws the picture from `/media/`. An `http:` or `https:` link opens in a new tab; anything else in this tab.
+[^links]: A relative `[the deck](../projects/deck.md)` opens that document's page, as does a link to any file with a page: `[the kitchen](house.olai#kitchen)` opens that outline at its row. A path that names no file is looked up by its name, as Obsidian does ([obsidian.md](obsidian.md)). A filename holding a space may be written `the%20brief.md`, `<the brief.md>` or `the brief.md`. A `[shot](art/handle.png)` opens that picture's page, while `![](art/handle.png)` draws the picture from `/media/`. An `http:` or `https:` link opens in a new tab.
 
 [^shelf]: The pins are the rows of the file named `Pins` directly inside `_olai/`, whatever its capitals, with any suffix that holds rows ([validation.md](validation.md)). A directory without that file has no pins, and when the configured outline plugin is off the sidebar says so. olai creates `_olai/Pins.olai` with that plugin's suffix. The top level of the file is the list of pins, in `ord` order, one row per pin; what you nest under a pin is your own business.
 

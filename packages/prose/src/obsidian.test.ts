@@ -312,3 +312,46 @@ test("a `[!type]` that does not open a quote is the text it is", () => {
   expect(callouts("[!note] outside")).toEqual([["paragraph", "[!note] outside"]])
   expect(callouts("```\n> [!note]\n```")).toEqual(["code:> [!note]"])
 })
+
+// ── block ids ──────────────────────────────────────────────────────────
+
+/** Each block of a text that carries an id: its type and the id. */
+const named = (text: string): ReadonlyArray<readonly [string, string]> => {
+  const found: Array<readonly [string, string]> = []
+  const visit = (node: Nodes): void => {
+    if (node.data?.blockId !== undefined) found.push([node.type, node.data.blockId])
+    if ("children" in node) for (const child of node.children) visit(child)
+  }
+  visit(parse(text))
+  return found
+}
+
+test("an id at the end of a paragraph names the paragraph, and an item's names the item", () => {
+  expect(named("A paragraph. ^fact1")).toEqual([["paragraph", "fact1"]])
+  expect(blocks("A paragraph. ^fact1")).toEqual([["paragraph", "A paragraph. ", "blockId"]])
+  expect(named("- an item ^item-1\n- another")).toEqual([["listItem", "item-1"]])
+  expect(named("Two lines\nand an id ^two")).toEqual([["paragraph", "two"]])
+})
+
+test("an id alone on a line names the block above it, and is not drawn", () => {
+  for (const [above, type] of [
+    ["- a\n- b", "list"],
+    ["> quoted", "blockquote"],
+    ["> [!note] A callout", "callout"],
+    ["| a |\n| --- |\n| b |", "table"],
+    ["```\ncode\n```", "code"],
+  ] as const) {
+    expect([above, named(`${above}\n\n^the-block`)]).toEqual([above, [[type, "the-block"]]])
+    expect([above, parse(`${above}\n\n^the-block`).children.length]).toEqual([above, 1])
+  }
+})
+
+test("an id with no block above it, and a caret that is not an id, are text", () => {
+  expect(blocks("^alone")).toEqual([["paragraph", "^alone"]])
+  expect(blocks("x^2 and a ^ b")).toEqual([["paragraph", "x^2 and a ^ b"]])
+  expect(blocks("^word in the middle")).toEqual([["paragraph", "^word in the middle"]])
+  expect(blocks("an id ^mid then words")).toEqual([["paragraph", "an id ^mid then words"]])
+  expect(blocks("## A heading ^no")).toEqual([["heading", "A heading ^no"]])
+  expect(blocks("`code ^no`")).toEqual([["paragraph", "inlineCode:code ^no"]])
+  expect(named("x^2 ^ a [^1]\n\n[^1]: note")).toEqual([])
+})

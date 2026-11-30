@@ -22,10 +22,16 @@
  */
 
 /** What a wikilink looks up: the target, and each `#` part after it in order.
- *  An empty target is a heading of the writing document itself. */
+ *  An empty target is a heading of the writing document itself.
+ *
+ *  A STANDARD LINK is looked up as a name too, when the path it writes names
+ *  no file (Obsidian writes `[the plan](plan.md)` from any folder): then
+ *  `written` is the address as the link wrote it, and the target is its path,
+ *  which is the name the index files it under. */
 export interface WikilinkName {
   readonly target: string
   readonly fragments: ReadonlyArray<string>
+  readonly written?: string
 }
 
 /** What the text between `[[` and `]]` says: the name, the alias, and the

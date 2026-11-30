@@ -12,12 +12,16 @@ olai draws the marks Obsidian adds to Markdown, so a directory written in Obsidi
 | `==words==` | the words, highlighted[^highlight] |
 | `> [!tip] Title`, then `>` lines | a box with the title in the type's colour, then the body[^callout] |
 | `> [!faq]- Title` or `> [!faq]+ Title` | the same box, folded or open, that you click to fold or unfold[^fold] |
+| `A sentence. ^fact1` | the sentence, and a name a link can land on[^block] |
+| `[[finishes#^fact1]]` | a link that opens the note at that block |
+| `[the plan](plan.md)` from any folder, `[the plan](plan)`, `[the plan](plan.md#Next steps)` | a link to the document by that name, and to the heading by its words[^standard] |
+| `![the plan\|200](plan.png)` | the picture, 200 pixels wide[^size] |
 
 Each mark works in a document, in a row's title and note, in a day note and in what an agent says.[^code]
 
 ## The marks olai shows as written
 
-These are shown as the characters you typed: a block id (`^abc123`), a tag in a document's text, math (`$x^2$`), an inline footnote (`^[words]`), a Mermaid diagram, and raw HTML, which olai drops.[^html]
+These are shown as the characters you typed: a tag in a document's text, math (`$x^2$`), an inline footnote (`^[words]`), a Mermaid diagram, and raw HTML, which olai drops.[^html]
 
 [^comment]: A comment holds no words: search does not find a document or a row by a word in it, a link in it counts for nothing, and a heading in it is not in the contents. A comment that is never closed is shown as you typed it, so no text disappears because of a mistyped `%%`. A row whose title is only a comment draws an empty title.
 
@@ -26,6 +30,12 @@ These are shown as the characters you typed: a block id (`^abc123`), a tag in a 
 [^callout]: A callout is a quote whose first line starts `[!type]`. The type is one of Obsidian's thirteen or an alias of one, in any capitals: note, abstract, info, todo, tip, success, question, warning, failure, danger, bug, example and quote. Another type looks like a note. With no title, the box is titled by its type, so `[!note]` shows **Note**. The body is any Markdown, a callout included.
 
 [^fold]: `-` folds the callout and `+` shows it open. Click the title, or press `Enter` on it, to fold or unfold it. olai does not remember the fold when the page is drawn again.
+
+[^block]: An id is letters, digits and dashes after a `^`, at the end of a paragraph or a list item. On a line of its own after a blank line, it names the block above it: a list, a quote, a callout, a table or a code block. A link to a block the note does not have opens the note at its top. In a row's title, `^fact1` is text.
+
+[^standard]: olai first looks for the path as written, beside the file that wrote it. When nothing is there, it tries the path as a document, then looks the path up the way a wikilink's name is looked up. A typo that happens to match a document elsewhere therefore opens that document. A heading may be written by its words, `#Next steps` or `#Next%20steps`.
+
+[^size]: Write a width, or a width and a height such as `200x100`, after a bar in the picture's words. `![200](plan.png)` sets the width and leaves the picture with no words.
 
 [^code]: A mark inside a code span, a code block, or after a backslash, such as `\==words==`, stays text.
 

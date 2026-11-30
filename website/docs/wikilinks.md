@@ -26,7 +26,7 @@ A note's **Referenced by** section lists every row and document that wikilinks t
 
 [^bar]: Inside a table cell, write the bar as `\|`, as in Obsidian. The words after the bar are shown as plain text, never as markdown.
 
-[^heading]: The heading is matched the way olai names headings, so capitals and punctuation do not matter. `[[kitchen-sink#Lists#Nested]]` lands on the last heading named. `[[#Tables]]` names a heading of the same document, and in a row or an agent's answer opens nothing. A missing heading opens the document at its top, as does a block reference, `[[finishes#^abc123]]`. A heading holding a wikilink is named by its shown words: `## See [[finishes|the finishes]]` is `#see-the-finishes`.
+[^heading]: The heading is matched the way olai names headings, so capitals and punctuation do not matter. `[[kitchen-sink#Lists#Nested]]` lands on the last heading named. `[[#Tables]]` names a heading of the same document, and in a row or an agent's answer opens nothing. A missing heading opens the document at its top. `[[finishes#^abc123]]` lands on the block named `^abc123` ([obsidian.md](obsidian.md)). A heading holding a wikilink is named by its shown words: `## See [[finishes|the finishes]]` is `#see-the-finishes`.
 
 [^suffix]: An outline is always written with its suffix: `[[house.olai]]` opens the outline, and `[[house.olai#kitchen]]` lands on the row with the id `kitchen`.
 

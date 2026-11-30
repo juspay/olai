@@ -24,6 +24,14 @@ import type { Element } from "hast"
 
 import { BLOCK_ATTRIBUTE } from "./blocks.ts"
 
+declare module "hast" {
+  interface ElementData {
+    /** The size a standard picture's words ask for after their bar
+     *  (`![the handle|100](…)`), from the pipeline's handler. */
+    pictureSize?: string
+  }
+}
+
 /** What an undrawn picture looks like: a quiet inline box, in the same family
  *  as the app's other readouts. */
 const UNDRAWN = "inline-block rounded border border-rule px-1.5 py-0.5 " +
@@ -128,9 +136,14 @@ export const resolvePicture = (
   const src = typeof written === "string" ? written : ""
   const picture = src === "" || claims === undefined ? null : pictureOf(claims, from, src)
   if (picture !== null) {
+    // The size Obsidian writes after the words' bar: a width, or a width and
+    // a height.
+    const [width, height] = (element.data?.pictureSize ?? "").split("x")
     // Which ones wait, and the one that may not: {@link waits}.
     element.properties = { ...element.properties,
-      src: mediaHref(picture), loading: waits(pictures) ? "lazy" : "eager", decoding: "async", [WRITTEN_SRC]: src }
+      src: mediaHref(picture), loading: waits(pictures) ? "lazy" : "eager", decoding: "async", [WRITTEN_SRC]: src,
+      ...(width === undefined || width === "" ? {} : { width }),
+      ...(height === undefined ? {} : { height }) }
     return
   }
 

@@ -126,7 +126,9 @@ const depthOf = (path: string): number => {
  *
  * The LAST `#` part is the one it lands on: a heading of a document by its
  * slug, the way olai names headings, or a row of an outline by its id. A part
- * opening with `^` is a block reference, which opens the file. An empty
+ * opening with `^` is a block of a document (`@olai/prose`'s `block.ts`),
+ * landed on by that id as written, `#^fact1`; of any other file, it opens the
+ * file. An empty
  * target is a heading of the writing DOCUMENT itself; written anywhere else —
  * a row of an outline, an agent's answer — it has no file to be a heading
  * of, and names nothing.
@@ -165,8 +167,10 @@ const landing = (names: Names, claims: Claims, from: string, link: WikilinkName)
     : wikilinkPath(names, claims, from, link.target)
   if (path === null) return null
   const last = link.fragments.at(-1) ?? ""
-  if (last === "" || last.startsWith("^")) return addressOf(claims, path, null)
-  return addressOf(claims, path, holdsBodyAt(claims, path) ? slugOf(last) : last)
+  if (last === "") return addressOf(claims, path, null)
+  const body = holdsBodyAt(claims, path)
+  if (last.startsWith("^")) return addressOf(claims, path, body ? last : null)
+  return addressOf(claims, path, body ? slugOf(last) : last)
 }
 
 /** Whether a path is a file whose content is a body — one with headings. */

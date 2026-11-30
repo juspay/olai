@@ -29,19 +29,21 @@
  *     leaving heals or kills a link without the prose being rendered again and
  *     without a reader losing their selection.
  *
- * The two kinds differ in what the index can MOVE. A wikilink finds its file by
- * name, so the index decides its whole drawing — where it points included. A
- * standard link's address is already a path: the index can only say whether
- * anything is served under it, so the page re-decides the dead mark and nothing
- * else, and the href is settled once, here, at render time.
+ * Both kinds can MOVE with the index. A wikilink finds its file by name, so
+ * the index decides its whole drawing. A standard link is a path first, and
+ * only when that path names no file is it a name (Obsidian writes
+ * `[the plan](plan.md)` from any folder), so the index decides its dead mark
+ * and, for that link, which file its name finds ({@link standardAim}).
  */
 import {
   addressOf,
   type Claims,
   deadLinkSaid,
+  landsOn,
   type Names,
   placeOf,
   printAddress,
+  standardAddress,
   standardLanding,
 } from "@olai/format"
 import { cut } from "@olai/prose/cut.ts"
@@ -116,36 +118,55 @@ export const textIn = (node: { readonly type: string; readonly value?: unknown; 
   return children.map((child) => textIn(child as Parameters<typeof textIn>[0])).join("")
 }
 
-/** THE DEAD DECISION for a standard link, which is the reading's own
- *  (`@olai/format`'s `standardLanding`, asked with the href AS WRITTEN and the
- *  file that wrote it): the sentence to name the link with when the directory
- *  serves nothing under the path it resolves to, or `undefined` — for a link
- *  that lands somewhere, and with no claims or no name index in hand, which
- *  judges nothing and guesses nothing. Asked by the tree and by the page, so
- *  neither can drift from the other, and a link is dead for an agent exactly
- *  when it is drawn dead. */
-const deadSaid = (
+/**
+ * WHERE A STANDARD LINK TO A FILE GOES, for one membership — or `null` for a
+ * link that is not to a file of the directory (a scheme, a fragment of this
+ * page, a row by its id), which this leaves exactly as written.
+ *
+ * The file is the one the directory finds for it — the path as written beside
+ * the file that wrote it, or, when that names nothing, the name it spells
+ * (`@olai/format`'s `standardAddress`, which the index and the dead-link
+ * reading ask too) — with the query it carried, and its fragment as that file
+ * lands on it: a heading by the words written (`#Diet` is `#diet`), a block by
+ * its `^id`, anything else as written (`landsOn`). With no name index in
+ * hand, the path as written, judged neither way.
+ *
+ * THE DEAD DECISION is the reading's own (`standardLanding`), so a link is
+ * dead for an agent exactly when it is drawn dead. Whether the directory
+ * HOLDS a file under the path decides the dead mark and not the href:
+ * `/<anything>.md` stays an address a person may type, because the page model
+ * already has a screen that names a document it does not have, and a link
+ * quietly left relative would send the reader somewhere with nothing to say at
+ * all.
+ */
+const standardAim = (
   claims: Claims | undefined,
   names: Names | undefined,
   from: string,
   written: string,
-): string | undefined => {
-  if (claims === undefined || names === undefined) return undefined
-  const landing = standardLanding(claims, names.served, from, cut(written))
-  return landing === null || !("lookedFor" in landing)
-    ? undefined
-    : deadLinkSaid({ kind: "path", resolved: landing.lookedFor, suggest: [] })
+): Aim | null => {
+  const link = cut(written)
+  const place = placeOf(from, link)
+  if (place === null || place.kind !== "file") return null
+  const judged = claims !== undefined && names !== undefined
+  const found = judged ? standardAddress(names, claims, from, link) : null
+  const path = found === null || found.kind === "node" ? place.path : found.path
+  const address = claims === undefined ? null : addressOf(claims, path, null)
+  const at = claims === undefined ? place.fragment : landsOn(claims, path, place.fragment)
+  const landing = judged ? standardLanding(names, claims, from, link) : null
+  return {
+    ...(address === null ? {} : {
+      href: "/" + printAddress(address) + (place.query === null ? "" : `?${place.query}`) +
+        (at === null ? "" : `#${at === place.fragment ? at : encodeURIComponent(at)}`),
+    }),
+    ...(landing === null || !("lookedFor" in landing)
+      ? {}
+      : { dead: deadLinkSaid({ kind: "path", resolved: landing.lookedFor, suggest: [] }) }),
+  }
 }
 
 /**
- * The one thing this decides that the path resolver does not is the FRAGMENT.
- * A vault writes `[the bed](garden.md#beds)`, and the path and the anchor are
- * two different questions: the path is a file to resolve, the anchor is what
- * to do once the page is there. So it is cut off before the arithmetic and put
- * back afterwards, verbatim — the walk mints ids per rendered BLOCK
- * (`./ids.ts`), so an anchor into another page is a thing that page will have
- * to answer for, and dropping it here would be this pass deciding it never
- * existed.
+ * A standard link in the TREE, aimed by {@link standardAim}.
  *
  * A link this leaves alone is a link that goes exactly where it says. There is
  * no allowlist to widen and no refusal to draw: the sanitiser has already run
@@ -153,12 +174,6 @@ const deadSaid = (
  * pointing at the internet on purpose — {@link openExternal} is the tab that
  * click opens, not a rewrite of the address — and a relative path to something
  * no kind claims is not this app's to reinterpret.
- *
- * Whether the directory HOLDS the document decides the dead mark and nothing
- * else: `/<anything>.md` stays an address a person may type, because the page
- * model already has a screen that names a document it does not have, and a link
- * quietly left relative would send the reader somewhere with nothing to say at
- * all.
  */
 export const resolveDocument = (
   element: Element,
@@ -168,29 +183,15 @@ export const resolveDocument = (
 ): void => {
   const written = element.properties?.["href"]
   if (typeof written !== "string") return
-  // One rule for where a link goes (`@olai/format`'s `placeOf`): the index and
-  // the dead-link reading ask it too.
-  const place = placeOf(from, cut(written))
-  if (place === null || place.kind !== "file") return
-  const path = place.path
+  const aim = standardAim(claims, names, from, written)
+  if (aim === null) return
   const title = element.properties["title"]
   const authored = typeof title === "string" ? title : ""
-  const dead = deadSaid(claims, names, from, written)
-  // The authored query and fragment ride on after the file, as the link
-  // carried them.
-  const address = claims === undefined ? null : addressOf(claims, path, null)
-  const aim: Aim = {
-    ...(address === null ? {} : {
-      href: "/" + printAddress(address) + (place.query === null ? "" : `?${place.query}`) +
-        (place.fragment === null ? "" : `#${place.fragment}`),
-    }),
-    ...(dead === undefined ? {} : { dead }),
-  }
   const { class: classes, ...attributes } = linkDrawing(
     aim,
     // Only a dead link is named after its words, and reading them is a walk
     // over the subtree.
-    dead === undefined ? "" : textIn(element).trim(),
+    aim.dead === undefined ? "" : textIn(element).trim(),
     { "data-link-written": written, "data-link-title": authored },
     authored,
   )
@@ -202,21 +203,21 @@ export const resolveDocument = (
 }
 
 /** The attributes {@link applyLink} writes, so a link that no longer carries
- *  one takes it away. `href` is not among them: a standard link's address is
- *  decided once, by {@link resolveDocument}, and nothing the name index does
- *  can move it. */
-const MANAGED = ["data-dead", "aria-label"]
+ *  one takes it away. */
+const MANAGED = ["href", "data-dead", "aria-label"]
 
 /**
  * A standard link already on the page, brought in step with the directory it
  * now has — in place, so a reader's selection and the open folds around it
- * stay. The marks {@link resolveDocument} left are what it reads: the href as
- * WRITTEN, which with `from` is the whole of the dead question, and the
- * authored title, which the name says after the words and which this must NOT
- * restore onto `title` — markdown's own `title` attribute is in the HTML
- * already and is the document's, not ours. It takes the directory the way
- * `../wikilinks.ts`'s `applyWikilink` does, because both ask one question of
- * it.
+ * stay. The directory decides its dead mark and, for a link whose path names
+ * no file as written, the file its name finds: a file arriving can heal it and
+ * re-aim it, as one can a wikilink. The marks {@link resolveDocument} left are
+ * what it reads: the href as WRITTEN, which with `from` is the whole question,
+ * and the authored title, which the name says after the words and which this
+ * must NOT restore onto `title` — markdown's own `title` attribute is in the
+ * HTML already and is the document's, not ours. It takes the directory the
+ * way `../wikilinks.ts`'s `applyWikilink` does, because both ask one question
+ * of it.
  */
 export const applyLink = (
   element: HTMLElement,
@@ -226,10 +227,11 @@ export const applyLink = (
 ): void => {
   const written = element.dataset["linkWritten"]
   if (written === undefined) return
-  const dead = deadSaid(claims, names, from, written)
+  const aim = standardAim(claims, names, from, written)
+  if (aim === null) return
   const attributes = linkDrawing(
-    dead === undefined ? {} : { dead },
-    dead === undefined ? "" : (element.textContent ?? "").trim(),
+    aim,
+    aim.dead === undefined ? "" : (element.textContent ?? "").trim(),
     {},
     element.dataset["linkTitle"] ?? "",
   )

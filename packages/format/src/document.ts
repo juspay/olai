@@ -106,10 +106,12 @@ import { fileKind, type Claims, stemOf } from "./kinds.ts"
 import { isMirror, Located } from "./node.ts"
 
 /** A wikilink as the name it looks up (`@olai/prose`'s `wikilink.ts`), on the
- *  wire: the target and its `#` parts, never joined into one string. */
+ *  wire: the target and its `#` parts, never joined into one string — and, for
+ *  a standard link looked up by name, the address it was written with. */
 export const WikilinkName = Schema.Struct({
   target: Schema.String,
   fragments: Schema.Array(Schema.String),
+  written: Schema.optionalKey(Schema.String),
 })
 
 /**

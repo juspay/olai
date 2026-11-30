@@ -10,7 +10,7 @@
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
-import { DESC, HYDRATION_TIMEOUT, oneLine, type OlaiWorld } from "@olai/tests/harness/world.ts";
+import { attr, DESC, HYDRATION_TIMEOUT, oneLine, type OlaiWorld } from "@olai/tests/harness/world.ts";
 
 /** A highlight the author wrote — a `mark` that is not a search's hit. */
 const HIGHLIGHT = "mark:not(.olai-hit)";
@@ -134,4 +134,56 @@ Then("the document draws the quote {string} as a quote", async function (this: O
   const quote = this.documentBody().locator("blockquote").filter({ hasText: words });
   await this.waitUntil(async () => (await quote.count()) === 1, `a quote holding ${JSON.stringify(words)}`);
   assert.strictEqual(await quote.locator(".olai-callout").count(), 0);
+});
+
+// ── blocks, standard links and sized pictures ──────────────────────────
+
+/** Whether an element is wholly inside the window. */
+const inView = async (world: OlaiWorld, element: Locator): Promise<boolean> => {
+  const box = await element.boundingBox();
+  const size = world.page.viewportSize();
+  return box !== null && size !== null && box.y >= 0 && box.y + box.height <= size.height;
+};
+
+Then("the block {string} is in view", async function (this: OlaiWorld, id: string) {
+  // The page mints every id into its block's namespace, `md-…-^fact1`.
+  const block = this.frontLane().locator(`[id$="-${id}"]`).first();
+  await block.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => await inView(this, block), `the block ${id} to be in view`);
+});
+
+Then("the document is at its top", async function (this: OlaiWorld) {
+  const body = await drawn(this.documentBody());
+  await this.waitUntil(async () => await inView(this, body.locator("h1").first()), "the document's first heading to be in view");
+});
+
+When("I click the document link {string}", async function (this: OlaiWorld, words: string) {
+  await (await drawn(this.documentBody().locator("a").filter({ hasText: exactly(words) }).first())).click();
+});
+
+Then("the document link {string} is not marked dead", async function (this: OlaiWorld, words: string) {
+  const link = await drawn(this.documentBody().locator("a").filter({ hasText: exactly(words) }).first());
+  assert.strictEqual(await link.getAttribute("data-dead"), null, `the link ${JSON.stringify(words)} is marked dead`);
+});
+
+When("I hover the wikilink {string}", async function (this: OlaiWorld, words: string) {
+  await (await drawn(this.frontLane().locator("a[data-wikilink]").filter({ hasText: exactly(words) }).first())).hover();
+});
+
+Then("the picture {string} is drawn {int} pixels wide", async function (this: OlaiWorld, words: string, width: number) {
+  const picture = this.documentBody().locator(`img${attr("alt", words)}`).first();
+  await picture.scrollIntoViewIfNeeded({ timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(
+    async () => Math.round((await picture.boundingBox())?.width ?? 0) === width,
+    `the picture ${JSON.stringify(words)} drawn ${width} pixels wide`,
+  );
+});
+
+Then("the picture {string} is drawn {int} by {int} pixels", async function (this: OlaiWorld, words: string, width: number, height: number) {
+  const picture = this.documentBody().locator(`img${attr("alt", words)}`).first();
+  await picture.scrollIntoViewIfNeeded({ timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => {
+    const box = await picture.boundingBox();
+    return Math.round(box?.width ?? 0) === width && Math.round(box?.height ?? 0) === height;
+  }, `the picture ${JSON.stringify(words)} drawn ${width} by ${height}`);
 });

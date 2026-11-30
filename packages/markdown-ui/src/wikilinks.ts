@@ -58,10 +58,6 @@ declare module "hast" {
   }
 }
 
-/** The size a picture embed's alias asks for, or nothing. */
-export const sizeOf = (alias: string | null): string | undefined =>
-  alias !== null && /^\d+(?:x\d+)?$/.test(alias) ? alias : undefined
-
 /** What a wikilink is drawn as, for one membership. */
 export type Drawn =
   /** A link, aimed and marked as any link is (`./rewrite/links.ts`): its page,

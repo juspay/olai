@@ -283,8 +283,8 @@ export {
    *  itself whether it serves the answer. */
   pathedOf,
 } from "./links/paths.ts"
-export { addressOfPlace, pictureOf, type Place, placeOf } from "./links/standard.ts"
-export { type Landing, standardLanding, wikilinkLanding } from "./links/landing.ts"
+export { addressOfPlace, landsOn, pictureOf, type Place, placeOf, standardAddress } from "./links/standard.ts"
+export { type Landing, nameAddress, standardLanding, wikilinkLanding } from "./links/landing.ts"
 export { namesOf, type Names } from "./links/names.ts"
 export {
   wikilinkAddress,

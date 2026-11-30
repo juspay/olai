@@ -74,8 +74,9 @@ export function Markdown(props: {
    *  prefix of a growing answer is a string that will never be asked for
    *  again. See ./render.ts. */
   readonly live?: boolean
-  /** A clipped document/section face, using the same decoration and states. */
-  readonly excerpt?: { readonly after?: string; readonly blocks: number }
+  /** A clipped document/section face, using the same decoration and states:
+   *  from the heading or block whose id is `at` (./excerpt.ts). */
+  readonly excerpt?: { readonly at?: string; readonly blocks: number }
   readonly landing?: { readonly line: number; readonly needles: ReadonlyArray<string> }
   /**
    * A drawing per fence language. A fence in one of these languages is drawn
@@ -118,11 +119,10 @@ export function Markdown(props: {
     const names = props.names
     const claims = props.claims
     const from = props.from
-    // A STANDARD LINK'S ADDRESS CANNOT MOVE: it is a path, resolved once when
-    // the prose was rendered. What the index decides is whether anything is
-    // served under it, so what is redrawn here is the dead mark and the name
-    // that carries its reason — asked of the href as written, which is the
-    // mark each link carries.
+    // A STANDARD LINK is a path, and a name only when that path names no
+    // file: the index decides its dead mark and, then, which file its name
+    // finds — asked of the href as written, which is the mark each link
+    // carries.
     for (const link of container?.querySelectorAll<HTMLAnchorElement>("a[data-link-written]") ?? []) {
       applyLink(link, claims, names, from)
     }

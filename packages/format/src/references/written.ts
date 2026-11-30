@@ -38,6 +38,7 @@ import { type Address, addressOf, printAddress } from "../address.ts"
 import { writtenTags } from "../derive.ts"
 import { type Face } from "../document.ts"
 import { recordRead } from "../kept.ts"
+import { decodeHref, pathedOf } from "../links/paths.ts"
 import { addressOfPlace, placeOf } from "../links/standard.ts"
 import { wikilinkKey, wikilinkRowNode } from "../links/wikilink.ts"
 import type { Read } from "@olai/prose/read.ts"
@@ -419,7 +420,10 @@ export const readAddresses = (claims: Claims, from: string, said: Read): Readonl
 }
 
 /** The wikilinks some readings write, each as the name it looks up, in order
- *  and never twice. */
+ *  and never twice — and every standard link to a path, as the name its path
+ *  spells, carrying the address it was written with: a link whose path names
+ *  no file is looked up by that name (`../links/standard.ts`), so the index
+ *  files it where a wikilink to the name is filed. */
 export const wikilinkNames = (reads: ReadonlyArray<Read>): ReadonlyArray<WikilinkName> => {
   let named: Map<string, WikilinkName> | undefined
   for (const said of reads) {
@@ -427,6 +431,12 @@ export const wikilinkNames = (reads: ReadonlyArray<Read>): ReadonlyArray<Wikilin
       // Told apart by a key of this loop's own, never read back.
       const key = [link.target, ...link.fragments].join("\0")
       if (!(named ??= new Map()).has(key)) named.set(key, { target: link.target, fragments: link.fragments })
+    }
+    for (const link of said.links) {
+      const target = link.picture || pathedOf("", link.path) === null ? null : decodeHref(link.path)
+      if (target === null) continue
+      const key = `\0${link.url}`
+      if (!(named ??= new Map()).has(key)) named.set(key, { target, fragments: [], written: link.url })
     }
   }
   return named === undefined ? NO_NAMES : [...named.values()]

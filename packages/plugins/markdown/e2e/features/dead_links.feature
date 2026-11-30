@@ -18,11 +18,11 @@ Feature: Relative links say where nothing is served
     And I open the outline "projects/olai.olai"
     And the terminal agent calls "outlines_desc" with:
       """
-      {"id":"link-test","desc":"[x](nix-flakes.md)"}
+      {"id":"link-test","desc":"[x](sub/nix-flakes.md)"}
       """
-    Then the tool nudge says "link resolves to nothing served: projects/nix-flakes.md — did you mean `../notes/nix-flakes.md`?"
-    And the page reports a dead link to "projects/nix-flakes.md"
-    And the dead-link aside says "link resolves to nothing served: projects/nix-flakes.md — did you mean `../notes/nix-flakes.md`?"
+    Then the tool nudge says "link resolves to nothing served: projects/sub/nix-flakes.md — did you mean `../notes/nix-flakes.md`?"
+    And the page reports a dead link to "projects/sub/nix-flakes.md"
+    And the dead-link aside says "link resolves to nothing served: projects/sub/nix-flakes.md — did you mean `../notes/nix-flakes.md`?"
     When the terminal agent calls "outlines_read" with:
       """
       {"id":"link-test"}
@@ -35,9 +35,9 @@ Feature: Relative links say where nothing is served
       """
     Then the tool answer contains "deadLinks"
     When I zoom into the node "link-test"
-    Then the page reports a dead link to "projects/nix-flakes.md"
+    Then the page reports a dead link to "projects/sub/nix-flakes.md"
     And the rendered link to "x" is marked dead
-    When I rewrite "projects/nix-flakes.md" as:
+    When I rewrite "projects/sub/nix-flakes.md" as:
       """
       # Now served
       """

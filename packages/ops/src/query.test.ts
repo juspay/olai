@@ -381,14 +381,14 @@ describe("what refers to a node", () => {
 test("a node read reports the dead links its note names, against the served set", () => {
   const set = setOf({
     "projects/olai.olai": [
-      `{"id":"link-test","ord":"a0","title":"Links","desc":"[x](nix-flakes.md)"}`,
+      `{"id":"link-test","ord":"a0","title":"Links","desc":"[x](sub/nix-flakes.md)"}`,
     ].join("\n"),
   }, ["notes/nix-flakes.md"])
   const answered = succeeded(
     detail(derivedOf(set), "link-test", undefined, true),
     "`outlines_read` to answer",
   )
-  expect(answered?.deadLinks?.map((one) => one.resolved)).toEqual(["projects/nix-flakes.md"])
+  expect(answered?.deadLinks?.map((one) => one.resolved)).toEqual(["projects/sub/nix-flakes.md"])
   expect(answered?.deadLinks?.[0]?.suggest).toEqual(["../notes/nix-flakes.md"])
 })
 

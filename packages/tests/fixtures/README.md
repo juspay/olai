@@ -148,6 +148,8 @@ completion scenarios count the names that hold them.
 | a comment and a highlight in a row's title and in its note | `herbs` in `house.olai` |
 | a callout of each form: no title, a title with marks, no body, folded, open, nested, in capitals, of an unknown type, and an ordinary quote | `asides.md` |
 | a callout in a row's note | `tray` in `house.olai` |
+| block ids to land on, on a paragraph, an item and a quote, and headings named by words with spaces and punctuation, far enough down to scroll to | `almanac.md`, and `^abc123` in `finishes.md` |
+| links into those written the way Obsidian writes them: to a block, by name from another folder, with no suffix, to a heading by its words; and standard pictures with a size | `trips/ledger.md` |
 
 ## `move-chats/` — a vault written by the phase before notes had chats
 

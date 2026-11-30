@@ -20,7 +20,7 @@ Feature: Wikilinks open the note their name finds
       | finishes.md                   | /finishes.md                |
       | the chosen finishes           | /finishes.md                |
       | kitchen-sink > Lists > Nested | /kitchen-sink.md#nested     |
-      | finishes > ^abc123            | /finishes.md                |
+      | finishes > ^abc123            | /finishes.md#%5Eabc123      |
       | greenhouse                    | /Greenhouse.md              |
       | Café                          | /Caf%C3%A9.md               |
       | paint colours                 | /paint%20colours.md         |
