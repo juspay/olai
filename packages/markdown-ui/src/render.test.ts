@@ -558,8 +558,7 @@ test("a title keeps both markdown and its tags", () => {
 // would point at an id the title never carries, so it goes with the box.
 test("a title written as a heading carries no anchor", () => {
   for (const html of [renderInlineMarkdown(TEST_CLAIMS, "# not a heading", NOTE), titleHtml("# not a heading", NOTE)]) {
-    expect(html).not.toContain("olai-md-anchor")
-    expect(html.replace(/<[^>]+>/g, "").trim()).toBe("not a heading")
+    expect(html).toBe("not a heading")
   }
 })
 
