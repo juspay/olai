@@ -39,6 +39,8 @@ function DocumentProperties(props: { readonly custom: Custom; readonly from: str
       at: kind => dressed("outline.row.placement").get(kind),
     })}
     from={props.from}
+    // A document's `tags:` are its tags (`@olai/format`'s `matterTags`).
+    tags="tags"
   />
 }
 

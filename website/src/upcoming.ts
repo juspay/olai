@@ -21,7 +21,6 @@ export const UPCOMING: ReadonlyArray<UpcomingGroup> = [
       { words: "Rename and move for a document", issue: 715 },
       { words: "Math", issue: 716 },
       { words: "Pictures that you add from the browser", issue: 717 },
-      { words: "Tags in a document", issue: 718 },
       { words: "Mermaid diagrams", issue: 719 },
       { words: "Files named <code>.MD</code>", issue: 720 },
     ],

@@ -197,6 +197,7 @@ export function Rendered(props: { readonly file: string }) {
           from={props.file}
           testid={IDS_MARKDOWN.documentBody}
           fences={fences()}
+          tags
         />
       </Show>
     </>

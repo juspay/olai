@@ -90,6 +90,7 @@ import { PropsDrawer, type SetProp } from "./props/PropsDrawer.tsx"
 import { EdgeRefs } from "./edges/EdgeRefs.tsx"
 import { ROW_NOTE } from "@olai/ui-primitives/touch.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
+import { onATag } from "./filter/tag.ts"
 
 /** What pressing an open note does. One string: the tip says it to a pointer
  *  and the `sr-only` copy inside the control says it to everybody else. */
@@ -258,6 +259,9 @@ export function NodeBody(props: {
                       tabindex={0}
                       onClick={(event) => {
                         if (event.target instanceof Element && event.target.closest("a")) return
+                        // A press on a tag belongs to the tag: it bubbles to
+                        // the page, which filters by it (./filter/tag.ts).
+                        if (onATag(event)) return
                         event.stopPropagation()
                         // Already open: the click is the caret's. Folding back is
                         // what the pilcrow does, and what clicking AWAY does

@@ -21,7 +21,8 @@ import { slotContracts } from "./slots.ts"
 import { Effect } from "effect"
 import { createRoot, createMemo, createEffect, on, onCleanup } from "solid-js"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
-import { navigation, content } from "olai-plugin-navigation/contract"
+import { navigation, content, paletteControl } from "olai-plugin-navigation/contract"
+import { holdPalette } from "./browser/tags.ts"
 import {fileAccess} from "olai-plugin-vault/contract"
 import { fileTypes, fileState } from "olai-plugin-files/contract"
 import { holdFileControls } from "./browser/files.tsx"
@@ -169,6 +170,13 @@ export const components = {
   }) }),
   files: definePlugin({ name: "files", needs: [browserState, rendererSlots], apply: Effect.gen(function*() {
     yield* (yield* rendererSlots).contribute(fileTypes, { making: documentMaking, Create: NewDocument })
+  }) }),
+  /** A press on a tag in a document opens the palette searching for it
+   *  (`./browser/tags.ts`) — a component of its own, so a serve with no
+   *  palette is a whole page whose tags do nothing when pressed. */
+  "tag-seek": definePlugin({ name: "tag-seek", needs: [paletteControl], apply: Effect.gen(function*() {
+    const box = yield* paletteControl
+    yield* Effect.acquireRelease(Effect.sync(() => holdPalette(box)), stop => Effect.sync(stop))
   }) }),
 }
 

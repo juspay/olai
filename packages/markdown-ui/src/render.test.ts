@@ -928,6 +928,20 @@ test("a standard picture takes the size written after its words' bar", () => {
   expect(sized("![a|b](shot.png)")).not.toContain("width")
 })
 
+// ── tags in a document and a note ──────────────────────────────────────
+
+test("a tag in a document's body or a row's note is a tag; in code or a link it is not", () => {
+  const source = "Meet #meeting with @alice.\n\n- an item #errand\n\n`#code` and [#linked](https://example.com)"
+  const html = renderMarkdown(TEST_CLAIMS, source, "notes/beds.md", undefined, undefined, true)
+  expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((one) => one[1])).toEqual(["#meeting", "@alice", "#errand"])
+  expect(html).toContain("<code>#code</code>")
+  expect(html).toMatch(/<a [^>]*>#linked<\/a>/)
+})
+
+test("an agent's answer, drawn without tags, is as it was", () => {
+  expect(renderMarkdown(TEST_CLAIMS, "Meet #meeting.", "notes/beds.md")).toBe("<p>Meet #meeting.</p>")
+})
+
 // ── wikilinks ──────────────────────────────────────────────────────────
 
 /** The served files of `packages/tests/fixtures/wikilinks/`, and the name

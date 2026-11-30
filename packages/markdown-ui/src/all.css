@@ -39,20 +39,22 @@
 
 /* ...and it is PRESSABLE only where the press has somewhere to go.
  *
- * Clicking one filters the page to it, and only two routes can carry a filter
- * (`client/routes.ts`) — so on a day page, the agenda, a document or the trash
- * the same tag is decoration, exactly as it was before the filter existed.
- * The pane says which it is (`data-narrowable` in `client/App.tsx`), and
- * `client/filter/tag.ts` declines the click on the same condition: one fact,
- * one place, drawn and answered consistently rather than looking pressable and
- * swallowing the press. The HOVER brightening is on the same condition for the
+ * In an outline, clicking one filters the page to it, and only two routes can
+ * carry a filter (`client/routes.ts`) — so on a day page, the agenda or the
+ * trash the same tag is decoration, exactly as it was before the filter
+ * existed. The pane says which it is (`data-narrowable` in `client/App.tsx`),
+ * and `client/filter/tag.ts` declines the click on the same condition: one
+ * fact, one place, drawn and answered consistently rather than looking
+ * pressable and swallowing the press. In a DOCUMENT a press opens the
+ * palette searching for the tag, and the page says so the same way
+ * (`data-tag-seek`). The HOVER brightening is on the same condition for the
  * same reason — a tag that lit up under a pointer that could not press it would
  * be the promise the cursor rule exists to withhold. */
-[data-narrowable="true"] .olai-tag {
+:is([data-narrowable="true"], [data-tag-seek="true"]) .olai-tag {
   cursor: pointer;
 }
 
-[data-narrowable="true"] .olai-tag:hover {
+:is([data-narrowable="true"], [data-tag-seek="true"]) .olai-tag:hover {
   color: var(--color-accent);
 }
 

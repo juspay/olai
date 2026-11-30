@@ -233,7 +233,7 @@ A search reaches both kinds of thing the directory holds, rows and files, ranked
 | --- | --- |
 | `title`, what it calls itself | `title`: its first non-empty line without the heading marks, or its filename |
 | `id`, for when you know which one | `path`, matched whole and by its filename alone, so `cabinets` finds `notes/cabinets.md` |
-| the `#topic` and `@person` in its prose | the same, found the same way |
+| the `#topic` and `@person` in its prose | the same, found the same way, and the tags its `tags:` property names |
 | `desc`, its note | `body`, the prose itself |
 
 - A `#topic` or `@person` inside a code span, a code block, or inside a link's words is not a tag, so typing it finds the row or document only if those words sit somewhere else in a field ([documents-and-kinds.md](documents-and-kinds.md)).

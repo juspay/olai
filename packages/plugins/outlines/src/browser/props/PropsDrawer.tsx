@@ -179,6 +179,8 @@ import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 
 import { TARGET } from "@olai/ui-primitives/touch.ts"
+import { matterTags } from "@olai/format"
+import { taggedHtml } from "@olai/markdown-ui/tags.ts"
 
 // WHERE THE TABLE IS FILLED, which is no longer here.
 //
@@ -274,6 +276,13 @@ export function PropsDrawer(props: {
    */
   readonly adding?: boolean
   readonly onAddingEnd?: () => void
+  /**
+   * The key whose values are TAGS of what these properties are written on —
+   * `tags`, on a document (`@olai/format`'s `matterTags`) — drawn as tag pills
+   * a press can answer, by the `data-tag` they carry. Absent on a row, whose
+   * tags are in its title.
+   */
+  readonly tags?: string
 }) {
   const names = useNames()
   const doors = useDoors()
@@ -388,6 +397,7 @@ export function PropsDrawer(props: {
             <>
               <Chip
                 entry={laid().entry}
+                tagged={props.tags !== undefined && props.tags === laid().entry.key}
                 doorOf={doorOf}
                 // A chip is open when the editor is open ON IT — asked by the
                 // chip's own identity ({@link keyOf}) rather than by its bare
@@ -499,6 +509,14 @@ export function PropsDrawer(props: {
   )
 }
 
+/** A `tags` chip's values, as the tag pills a title draws (`@olai/markdown-ui`'s
+ *  `taggedHtml`) — each value the tag it names, with or without its `#`
+ *  (`@olai/format`'s `matterTags`) — or nothing when none names a tag. */
+const tagsHtml = (values: ReadonlyArray<string>): string | undefined => {
+  const tags = matterTags({ tags: values.length === 1 ? values[0] as string : [...values] })
+  return tags.length === 0 ? undefined : tags.map((tag) => taggedHtml(String(tag))).join(" ")
+}
+
 /** What the system half is asked instead of the table — see the header. Takes
  *  the same pair the real lookup does so the two are one type at the call
  *  site, and reads neither. */
@@ -512,6 +530,9 @@ const CHIP = "inline-flex min-w-0 max-w-full gap-1.5 border border-rule bg-panel
 function Chip(props: {
   readonly entry: Entry
   readonly doorOf: (key: string, value: string) => Door | null
+  /** Its values are tags: drawn as tag pills, each one the tag the value
+   *  names, when it names any. */
+  readonly tagged?: boolean
   /** What this chip is being edited AS, or `undefined` when it is not. */
   readonly open?: Editing
   /** Open it. ABSENT wherever the run is read-only, and then no half of this
@@ -600,13 +621,20 @@ function Chip(props: {
           <Show
             when={folds()}
             fallback={
-              <span class="min-w-0 break-words text-ink" data-testid={IDS_UI_PRIMITIVES.propValue}>
-                <Values
-                  values={props.entry.values}
-                  doors={doors()}
-                  onOpen={opens()}
-                />
-              </span>
+              <Show
+                when={props.tagged === true && tagsHtml(props.entry.values)}
+                fallback={
+                  <span class="min-w-0 break-words text-ink" data-testid={IDS_UI_PRIMITIVES.propValue}>
+                    <Values
+                      values={props.entry.values}
+                      doors={doors()}
+                      onOpen={opens()}
+                    />
+                  </span>
+                }
+              >
+                {(html) => <span class="min-w-0 break-words text-ink" data-testid={IDS_UI_PRIMITIVES.propValue} innerHTML={html()} />}
+              </Show>
             }
           >
             <Folded value={props.entry.value} />

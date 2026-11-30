@@ -173,7 +173,7 @@ export {
  *  for the one gesture that sets them (`olai-plugin-chat`'s server). One
  *  splice, because a second writer would be a second answer to "what does this
  *  block say". */
-export { frontmatterIn, matterWith } from "./frontmatter.ts"
+export { frontmatterIn, matterTags, matterWith } from "./frontmatter.ts"
 /** WHAT A `.csv` SAYS — its rows, squared off to the rectangle a table needs,
  *  and bounded. Exported
  *  because the BROWSER is the only thing that draws one: a `.csv`'s page is

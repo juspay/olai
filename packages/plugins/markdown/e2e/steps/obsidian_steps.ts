@@ -187,3 +187,36 @@ Then("the picture {string} is drawn {int} by {int} pixels", async function (this
     return Math.round(box?.width ?? 0) === width && Math.round(box?.height ?? 0) === height;
   }, `the picture ${JSON.stringify(words)} drawn ${width} by ${height}`);
 });
+
+// ── tags in a document and a note ──────────────────────────────────────
+
+/** The tag pill `tag` draws, inside `where`. */
+const pill = (where: Locator, tag: string): Locator => where.locator(attr("data-tag", tag)).first();
+
+/** The run of chips a document's frontmatter draws, its `tags` chip. */
+const tagsChip = (world: OlaiWorld): Locator => world.frontLane().locator(attr("data-key", "tags")).first();
+
+Then("the document draws the tag {string}", async function (this: OlaiWorld, tag: string) {
+  await drawn(pill(this.documentBody(), tag));
+});
+
+Then("the document does not draw the tag {string}", async function (this: OlaiWorld, tag: string) {
+  await drawn(this.documentBody());
+  assert.strictEqual(await this.documentBody().locator(attr("data-tag", tag)).count(), 0, `the document draws ${tag} as a tag`);
+});
+
+When("I press the tag {string} in the document", async function (this: OlaiWorld, tag: string) {
+  await this.press(await drawn(pill(this.documentBody(), tag)));
+});
+
+Then("the tags property draws the tag {string}", async function (this: OlaiWorld, tag: string) {
+  await drawn(pill(tagsChip(this), tag));
+});
+
+When("I press the tag {string} in the tags property", async function (this: OlaiWorld, tag: string) {
+  await this.press(await drawn(pill(tagsChip(this), tag)));
+});
+
+When("I press the tag {string} in the note of {string}", async function (this: OlaiWorld, tag: string, id: string) {
+  await this.press(await drawn(pill(surfaces.note(this, id), tag)));
+});

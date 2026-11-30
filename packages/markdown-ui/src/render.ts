@@ -97,8 +97,9 @@ const renderingOf = (
   shape: "block" | "inline",
   names?: Names,
   fences?: ReadonlySet<string>,
+  tagged = false,
 ): Rendered => {
-  if (claims === undefined) return render(claims, source, from, shape, names, fences)
+  if (claims === undefined) return render(claims, source, from, shape, names, fences, tagged)
   let revisions = renderings.get(claims)
   if (revisions === undefined) {
     revisions = new WeakMap()
@@ -111,20 +112,23 @@ const renderingOf = (
     rendered = new Map()
     revisions.set(namespace, rendered)
   }
-  const key = keyFor(shape, from, source) + fencesKey(fences)
+  // Whether its tags are drawn rides the cache's key alone, as the fences do.
+  const key = keyFor(shape, from, source) + fencesKey(fences) + (tagged ? "\ntagged" : "")
   const hit = rendered.get(key)
   if (hit !== undefined) return hit
 
-  const result = render(claims, source, from, shape, names, fences)
+  const result = render(claims, source, from, shape, names, fences, tagged)
   if (rendered.size >= CACHE_LIMIT) rendered.clear()
   rendered.set(key, result)
   return result
 }
 
 /** `fences` is the languages the caller has a drawing for: a fence in one is
- *  a placeholder holding its text (`./rewrite/blocks.ts`). */
-export const renderMarkdown = (claims: Claims | undefined, source: string, from: string, names?: Names, fences?: ReadonlySet<string>): string =>
-  renderingOf(claims, source, from, "block", names, fences).html
+ *  a placeholder holding its text (`./rewrite/blocks.ts`). `tagged` draws the
+ *  text's `#tags` and `@mentions` as a title's are (`./tags.ts`): what a
+ *  document and a row's note ask for, and an agent's answer does not. */
+export const renderMarkdown = (claims: Claims | undefined, source: string, from: string, names?: Names, fences?: ReadonlySet<string>, tagged = false): string =>
+  renderingOf(claims, source, from, "block", names, fences, tagged).html
 
 /**
  * The same pipeline as {@link renderMarkdown}, forced down to phrasing content.
@@ -184,7 +188,8 @@ export const renderToTree = (
   shape: "block" | "inline",
   names?: Names,
   fences?: ReadonlySet<string>,
-): Root => walked(claims, source, from, shape, names, fences).tree
+  tagged = false,
+): Root => walked(claims, source, from, shape, names, fences, tagged).tree
 
 /**
  * The text markdown reads in a source — the same reading {@link renderToTree}
@@ -237,14 +242,17 @@ const render = (
   shape: "block" | "inline",
   names?: Names,
   fences?: ReadonlySet<string>,
+  tagged = false,
 ): Rendered => {
-  const { tree, headings } = walked(claims, source, from, shape, names, fences)
+  const { tree, headings } = walked(claims, source, from, shape, names, fences, tagged)
   return { html: pipelineNow().htmlOf(tree), headings }
 }
 
 /** ONE RUN OF THE WALK, for both entry points: the pipeline's tree, cut down
  *  to phrasing content for a title, then {@link rewrite}'s walk over it, its
- *  ids minted from the one key a block's rendering is known by. */
+ *  ids minted from the one key a block's rendering is known by — and, for a
+ *  caller that asks, its tags drawn as pills, by the split a title's are
+ *  (`./tags.ts`'s `styleTags`: not in code, not in a link). */
 const walked = (
   claims: Claims | undefined,
   source: string,
@@ -252,6 +260,7 @@ const walked = (
   shape: "block" | "inline",
   names: Names | undefined,
   fences: ReadonlySet<string> | undefined,
+  tagged = false,
 ): { readonly tree: Root; readonly headings: readonly Heading[] } => {
   const tree = pipelineNow().treeOf(source, shape === "inline")
   if (shape === "inline") toInline(tree)
@@ -260,6 +269,7 @@ const walked = (
     ...(names === undefined ? {} : { names }),
     ...(fences === undefined ? {} : { fences }),
   })
+  if (tagged) styleTags(tree)
   return { tree, headings }
 }
 
@@ -288,8 +298,8 @@ const idsFor = (key: string): string => {
 
 /** Render a source-line landing through the existing parsed tree and highlight walk.
  * No shared cache retains a page's query or highlights. */
-export const renderLineLanding = (claims: Claims | undefined, source: string, from: string, line: number, needles: ReadonlyArray<string>, names?: Names, fences?: ReadonlySet<string>): string => {
-  const tree = renderToTree(claims, source, from, "block", names, fences)
+export const renderLineLanding = (claims: Claims | undefined, source: string, from: string, line: number, needles: ReadonlyArray<string>, names?: Names, fences?: ReadonlySet<string>, tagged = false): string => {
+  const tree = renderToTree(claims, source, from, "block", names, fences, tagged)
   if (line < 1 || line > source.split("\n").length) return hastToHtml(tree)
   const lines = source.split("\n")
   const blocks = new Set(["p", "pre", "li", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "hr"])

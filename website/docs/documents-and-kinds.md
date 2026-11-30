@@ -52,7 +52,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
 [^values]: A frontmatter value is text, or a list of text: `[a, b]` and a block of `- ` lines are both lists, and a number, a boolean or a date is read as the text somebody typed. A key whose value is a nested map, a block scalar (`|`, `>`), a flow map or an anchor is not read, so the document does not carry that key at all.
 
-[^chips]: Frontmatter properties are not a row's properties: a `date:` is not the day the journal reads, a `done:` is not a mark, and a `tags:` is not a tag, so `is:done`, `has:date` and `date:today` never match a document. The page draws them as chips, the way a row's page does, under the path heading and above the body. They are hidden while the editor is open, and `markdown_index` reports them.
+[^chips]: Frontmatter properties are not a row's properties: a `date:` is not the day the journal reads and a `done:` is not a mark, so `is:done`, `has:date` and `date:today` never match a document. A `tags:` property holds the document's tags, so `tags: [project]` makes it found by `#project`. The page draws the properties as chips under the path heading and above the body, `tags` as tags. They are hidden while the editor is open, and `markdown_index` reports them.
 
 [^gate]: olai writes a whole document at a time, never a range of bytes. `create` refuses a path that already exists, and refuses anything but a relative `.md` path, judged one path segment at a time. `write` refuses a path that does not exist, so a typo cannot create a file.
 

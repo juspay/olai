@@ -99,7 +99,7 @@ import { Tag } from "@olai/prose/tags.ts"
 import { Address, addressOf, DocumentPath, printAddress } from "./address.ts"
 import { Custom } from "./custom.ts"
 import { writtenTags } from "./derive.ts"
-import { frontmatterIn } from "./frontmatter.ts"
+import { frontmatterIn, matterTags } from "./frontmatter.ts"
 import { readAddresses, recordLinks, wikilinkNames } from "./references/written.ts"
 import { keepBodyRead, recordRead } from "./kept.ts"
 import { fileKind, type Claims, stemOf } from "./kinds.ts"
@@ -143,8 +143,9 @@ export const Face = Schema.Struct({
    *  This is the forward half of the graph; a page that shows who points AT
    *  something reads it backwards (`./references/referring.ts`). */
   links: Schema.Array(Address),
-  /** The tags its prose writes, as written — both sigils, `#topic` and
-   *  `@person`, which are two namespaces over one alphabet (`./derive.ts`). */
+  /** The tags it writes, as written — both sigils, `#topic` and `@person`,
+   *  which are two namespaces over one alphabet (`./derive.ts`): its prose's,
+   *  and for a Markdown document, those its `tags:` property names. */
   tags: Schema.Array(Tag),
   /** The WIKILINKS its prose writes, each as the name it looks up — the
    *  target and its `#` parts, kept apart — and never twice; absent when it
@@ -173,12 +174,13 @@ export const Face = Schema.Struct({
    * these to be custom relative to.
    *
    * They are PROPERTIES and not a record. A `date:` here is a property named
-   * "date" and not the journal's day, a `done:` is a property and not a mark,
-   * a `tags:` is a property and not one of the tags above — which this format
-   * writes with a sigil in prose. `./frontmatter.ts`'s header argues that
-   * ruling; the short of it is that a document carrying a real date would have
-   * to appear on the day page, the agenda and the calendar, all three of which
-   * read a NODE.
+   * "date" and not the journal's day, and a `done:` is a property and not a
+   * mark. ONE KEY SAYS MORE: a `tags:` is a property AND the document's tags,
+   * beside the ones its prose writes with a sign, because Obsidian files a
+   * note's tags there (`./frontmatter.ts`'s `matterTags`). `./frontmatter.ts`'s
+   * header argues both rulings; the short of the first is that a document
+   * carrying a real date would have to appear on the day page, the agenda and
+   * the calendar, all three of which read a NODE.
    */
   props: Custom,
 })
@@ -535,6 +537,7 @@ export const bodiedFace = (
   // is everything a later reader asks of the body — its dead links, its
   // references.
   const said = prose(body)
+  const props = frontmatterIn(body)
   const named = wikilinkNames([said])
   return keepBodyRead({
     kind: claim.kind,
@@ -546,11 +549,13 @@ export const bodiedFace = (
     // and the name they have is the one the sidebar already draws.
     title: said.firstLine || stemOf(claims, file),
     links: readAddresses(claims, file, said),
-    tags: said.tags,
+    // The tags its `tags:` property names, then the ones its prose writes,
+    // each once (`./frontmatter.ts`'s `matterTags`).
+    tags: taggedBy(props, said.tags),
     ...(named.length === 0 ? {} : { wikilinks: named }),
     // The record a document is allowed to write about itself, and the one
     // field of this face that is not derived from prose at all.
-    props: frontmatterIn(body),
+    props,
     body,
     // THE WEIGHT, ONCE — `bytesOf` is the definition of the number a listing
     // reports, and calling it here (cached with the decode) is what makes a
@@ -558,6 +563,15 @@ export const bodiedFace = (
     bytes: bytesOf(body),
     headings: said.headings.flatMap((heading) => heading.slug === null ? [] : [heading.slug]),
   } satisfies Markdown, said)
+}
+
+/** A document's tags: the ones its `tags:` property names, then the ones its
+ *  prose writes, each once. */
+const taggedBy = (props: Custom, written: ReadonlyArray<Tag>): ReadonlyArray<Tag> => {
+  const named = matterTags(props)
+  if (named.length === 0) return written
+  const seen = new Set(named.map(String))
+  return [...named, ...written.filter((tag) => !seen.has(String(tag)))]
 }
 
 /**
