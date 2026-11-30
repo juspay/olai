@@ -7,11 +7,6 @@ export const UPCOMING: ReadonlyArray<UpcomingGroup> = [
     heading: "For Markdown documents",
     entries: [
       {
-        words: "A note drawn inside another note",
-        after: ", such as <code>![[page]]</code>. Today olai draws it as a link to the note.",
-        issue: 711,
-      },
-      {
         words: "Documents beside outlines in the sidebar and on the home page",
         after: ". Today the sidebar lists documents in a section named <strong>Reference</strong>.",
         issue: 712,

@@ -11,6 +11,7 @@ Write `[[finishes]]` and olai links to the document named `finishes`, in whateve
 | `[[kitchen-sink#Tables]]` | the heading `Tables` in it[^heading] | kitchen-sink > Tables |
 | `[[house.olai#kitchen]]` | the row `kitchen` of the outline[^suffix] | house.olai > kitchen |
 | `![[handle.png\|200]]` | nothing: it draws the picture, 200 pixels wide[^picture] | the picture |
+| `![[finishes]]` alone on its line | nothing: it draws the note `finishes` in a box[^embed] | the note's words, under its name |
 
 A wikilink works in a document, in a row's title and note, in a day note and in what an agent says.[^where] Typing `[[` in a row offers the files you can name ([editing.md](editing.md)).
 
@@ -30,7 +31,9 @@ A note's **Referenced by** section lists every row and document that wikilinks t
 
 [^suffix]: An outline is always written with its suffix: `[[house.olai]]` opens the outline, and `[[house.olai#kitchen]]` lands on the row with the id `kitchen`.
 
-[^picture]: `![[handle.png]]` draws the picture at its own size, and `\|200x100` sets a width and a height. The picture, an `.svg` included, must be a file in the directory. A file that is not there or cannot be fetched, and a remote address, are refused with a sentence where the picture would be. `![[finishes]]` and any other embed of a file that is not a picture is drawn as a link. In a row's title, every embed is a link.
+[^picture]: `![[handle.png]]` draws the picture at its own size, and `\|200x100` sets a width and a height. The picture, an `.svg` included, must be a file in the directory. A file that is not there or cannot be fetched, and a remote address, are refused with a sentence where the picture would be. An embed of an outline, a PDF or any other file is drawn as a link. In a row's title, every embed is a link.
+
+[^embed]: `![[finishes#Paint]]` draws the part under the heading `Paint`, up to the next heading of its level or higher, and `![[finishes#^abc123]]` draws that one block. A heading or block the note lacks is said in words. The note's properties are not drawn. This works on a document's page and in a day's note; anywhere else the embed is a link. A note embedding itself, a loop of notes, and a fourth note down are links too.
 
 [^where]: A wikilink inside a code span, a code block, or after a backslash, `\[[finishes]]`, stays text. One in a row's title is edited as you wrote it, brackets and all, and drawn as a link again when you leave the row.
 

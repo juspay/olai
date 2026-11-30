@@ -12,13 +12,14 @@
  *   - **ids belong to the page, not to the parser** — `./rewrite/ids.ts`;
  *   - **a fence somebody claimed is a place for their drawing** — `./rewrite/
  *     blocks.ts`, which turns it into a placeholder and leaves every other
- *     fence alone;
+ *     fence alone; so is **a note embed alone on its line**, when the caller
+ *     asks — `./rewrite/embeds.ts`;
  *   - **a callout wears its type's look** — `./callouts.ts`, which writes
  *     the classes and the fold its handler put on the element's `data`.
  *
- * None of the five is about markdown: each is about the rendered block's
+ * None of these is about markdown: each is about the rendered block's
  * relationship to the page around it, which is why they are one walk over the
- * finished tree rather than five plugins inside the pipeline.
+ * finished tree rather than plugins inside the pipeline.
  *
  * It runs LAST, after the sanitiser, and that order is what makes it safe to
  * write attributes here: what the sanitiser passed is a URL we then narrow, and
@@ -39,6 +40,7 @@ import { type Heading, headingOf } from "./outline.ts"
 import { type HeadingRoute, headingRoute, mint } from "./rewrite/ids.ts"
 import { openExternal, resolveDocument } from "./rewrite/links.ts"
 import { claimedLanguage, toPlaceholder } from "./rewrite/blocks.ts"
+import { embedsANote, toEmbedPlaceholder } from "./rewrite/embeds.ts"
 import { isPicture, type Pictures, resolvePicture } from "./rewrite/pictures.ts"
 import { drawWikilink, wikilinkOf } from "./wikilinks.ts"
 
@@ -59,6 +61,9 @@ export interface Rewrite {
   /** The languages a caller has a drawing for: a fence in one is a
    *  placeholder (`./rewrite/blocks.ts`). */
   readonly fences?: ReadonlySet<string>
+  /** The caller can draw a note: an embed of one alone on its line is a
+   *  placeholder (`./rewrite/embeds.ts`). */
+  readonly embeds?: boolean
 }
 
 /** Rewrite the tree in place, and say what headings it turned out to have —
@@ -84,6 +89,9 @@ const walk = (
       toPlaceholder(child, claimed)
       continue
     }
+    // The link inside is walked and drawn as any wikilink is: it is what the
+    // placeholder shows until a drawing is mounted, and what that reads.
+    if (options.embeds === true && embedsANote(child, options.claims)) toEmbedPlaceholder(child)
     if (isPicture(child)) resolvePicture(child, options.claims, options.from, pictures)
     const callout = calloutOf(child)
     if (callout !== undefined) drawCallout(child, callout)

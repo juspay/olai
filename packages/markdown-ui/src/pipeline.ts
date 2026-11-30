@@ -89,6 +89,7 @@ import type { WikilinkNode } from "@olai/prose/obsidian.ts"
 import { guarded, parse, type Refusal } from "@olai/prose/parse.ts"
 import { sizedWords, sizeOf } from "@olai/prose/size.ts"
 import { type Read, readTree } from "@olai/prose/read.ts"
+import { type Part, partOf } from "@olai/prose/section.ts"
 import type { Element, ElementContent, Root } from "hast"
 import type { Nodes as MdastNodes, Root as MdastRoot } from "mdast"
 
@@ -262,6 +263,10 @@ export interface Pipeline {
   readonly hiddenWhole: (source: string) => boolean
   /** A tree that pipeline ran → the HTML string an element may be given. */
   readonly htmlOf: (tree: Root) => string
+  /** What a note embed shows of a note's prose (`@olai/prose`'s
+   *  `section.ts`): here because it reads the parse's positions, and the
+   *  parser arrives with this file. */
+  readonly partOf: (prose: string, fragments: ReadonlyArray<string>) => Part
 }
 
 /**
@@ -351,6 +356,8 @@ export const hiddenWhole = (source: string): boolean => {
 }
 
 export const htmlOf = (tree: Root): string => rendering.stringify(tree)
+
+export { partOf }
 
 /**
  * A node of the markdown tree BEFORE anything turns it into HTML — paragraphs,

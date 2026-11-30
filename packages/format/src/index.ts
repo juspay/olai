@@ -293,6 +293,7 @@ export {
   wikilinkOffers,
   type WikilinkOffer,
   wikilinkPath,
+  wikilinkNote,
   wikilinkPicture,
   wikilinkSuggestions,
 } from "./links/wikilink.ts"

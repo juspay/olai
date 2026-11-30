@@ -40,7 +40,7 @@ import { intentOf } from "@olai/surface"
  * document whose renderer never came would otherwise be a page of source with
  * no explanation.
  */
-import type { Claims, Names } from "@olai/format"
+import { type Claims, type Names, wikilinkPath } from "@olai/format"
 import { createComponent, createEffect, createMemo, createRoot, getOwner, type JSX, onCleanup, Show } from "solid-js"
 import { insert } from "solid-js/web"
 
@@ -52,6 +52,7 @@ import { tagPressed } from "./tag-contract.ts"
 import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
+import { EMBED_ATTRIBUTE } from "./rewrite/embeds.ts"
 import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
 
@@ -61,6 +62,31 @@ import { applyWikilink } from "./wikilinks.ts"
  * written and the file the text is in.
  */
 export type FenceFace = (props: { readonly text: string; readonly file: string }) => JSX.Element
+
+/**
+ * A DRAWING OF A NOTE AN EMBED FINDS — what a caller hands {@link Markdown}
+ * for `![[Dog]]` alone on its line, once the name finds `file`: the `#` parts
+ * the embed was written with, and the address and words of the link it would
+ * otherwise be.
+ */
+export type EmbedFace = (props: {
+  readonly file: string
+  readonly fragments: ReadonlyArray<string>
+  readonly href: string | undefined
+  readonly words: string
+}) => JSX.Element
+
+/** The attribute an embed's mounted drawing carries — what tells a block the
+ *  elements under it are another block's, drawn from another file. */
+const EMBEDDED = "data-olai-embedded"
+
+/** The elements matching `selector` that belong to this block: not the ones
+ *  of a note an embed drew inside it, which that note's own block keeps. */
+const own = <E extends Element>(container: HTMLElement | undefined, selector: string): ReadonlyArray<E> =>
+  [...(container?.querySelectorAll<E>(selector) ?? [])].filter((element) => {
+    const drawn = element.parentElement?.closest(`[${EMBEDDED}]`)
+    return drawn === null || drawn === undefined || !container?.contains(drawn)
+  })
 
 export function Markdown(props: {
   readonly claims: Claims | undefined
@@ -94,6 +120,15 @@ export function Markdown(props: {
    *  without it a press falls through to the page around, as a row's note's
    *  does to the outline's own filter. A tag inside a link is the link's. */
   readonly onTag?: (tag: string) => void
+  /**
+   * A drawing for the note an embed alone on its line finds, or `undefined`
+   * to leave that one a link — so a caller decides, per file, how deep and
+   * how circular it lets embeds go. The render makes each such embed a
+   * placeholder holding its link (`./rewrite/embeds.ts`), and each drawing is
+   * mounted into it and disposed as a fence's is. Without it every embed of a
+   * note is a link.
+   */
+  readonly embeds?: (file: string) => EmbedFace | undefined
 }) {
   let container: HTMLDivElement | undefined
   /** The languages the page has a drawing for, which the render makes into
@@ -102,6 +137,7 @@ export function Markdown(props: {
    *  languages is the one the render's cache already holds. */
   const fenceLanguages = (): ReadonlySet<string> | undefined =>
     props.fences === undefined || props.fences.size === 0 ? undefined : new Set(props.fences.keys())
+  const asked = () => ({ fences: fenceLanguages(), tags: props.tags === true, embeds: props.embeds !== undefined })
   // `markdownReady()` both answers and asks — reading it here is what starts
   // the fetch, and what re-runs this memo when the file lands.
   const rendered = createMemo(() =>
@@ -109,8 +145,8 @@ export function Markdown(props: {
       ? props.live === true
         ? renderStreaming(props.claims, props.source, props.from)
         : props.landing !== undefined
-          ? renderLineLanding(props.claims, props.source, props.from, props.landing.line, props.landing.needles, undefined, fenceLanguages(), props.tags === true)
-          : renderMarkdown(props.claims, props.source, props.from, undefined, fenceLanguages(), props.tags === true)
+          ? renderLineLanding(props.claims, props.source, props.from, props.landing.line, props.landing.needles, undefined, asked())
+          : renderMarkdown(props.claims, props.source, props.from, undefined, asked())
       : undefined
   )
   const html = createMemo(() => {
@@ -131,14 +167,14 @@ export function Markdown(props: {
     // file: the index decides its dead mark and, then, which file its name
     // finds — asked of the href as written, which is the mark each link
     // carries.
-    for (const link of container?.querySelectorAll<HTMLAnchorElement>("a[data-link-written]") ?? []) {
+    for (const link of own<HTMLAnchorElement>(container, "a[data-link-written]")) {
       applyLink(link, claims, names, from)
     }
     // A WIKILINK FINDS ITS FILE BY NAME, so a file arriving or leaving can
     // heal one, kill one or re-aim one at a nearer namesake. Each is brought
     // in step here, in place — the prose is not rendered again, so a reader's
     // selection and the folds around it stay where they were.
-    for (const link of container?.querySelectorAll<HTMLElement>("[data-wikilink]") ?? []) {
+    for (const link of own<HTMLElement>(container, "[data-wikilink]")) {
       applyWikilink(link, claims, names, from)
     }
   })
@@ -160,7 +196,7 @@ export function Markdown(props: {
     const file = props.from
     unmount()
     if (faces === undefined) return
-    for (const placeholder of container?.querySelectorAll<HTMLElement>(`[${BLOCK_ATTRIBUTE}]`) ?? []) {
+    for (const placeholder of own<HTMLElement>(container, `[${BLOCK_ATTRIBUTE}]`)) {
       const Face = faces.get(placeholder.getAttribute(BLOCK_ATTRIBUTE) ?? "")
       if (Face === undefined) continue
       const code = placeholder.firstElementChild
@@ -176,6 +212,49 @@ export function Markdown(props: {
           code?.removeAttribute("hidden")
         })
         insert(host, () => createComponent(Face, { text, file }))
+        return dispose
+      }, owner))
+    }
+  })
+  // EACH NOTE EMBED'S DRAWING, mounted the same way, after the links above
+  // are in step: the note is the one the embed's own link finds now, so a
+  // file arriving or leaving mounts it again, and one the caller declines
+  // stays the link. The link is hidden under the drawing, never removed.
+  let embedded: Array<() => void> = []
+  const unembed = (): void => {
+    for (const dispose of embedded) dispose()
+    embedded = []
+  }
+  onCleanup(unembed)
+  createEffect(() => {
+    html()
+    const faceFor = props.embeds
+    const names = props.names
+    const claims = props.claims
+    const from = props.from
+    unembed()
+    if (faceFor === undefined || names === undefined || claims === undefined) return
+    for (const placeholder of own<HTMLElement>(container, `[${EMBED_ATTRIBUTE}]`)) {
+      const link = placeholder.querySelector<HTMLElement>("[data-wikilink]")
+      const target = link?.dataset["wikilink"]
+      if (link === null || target === undefined) continue
+      const file = wikilinkPath(names, claims, from, target)
+      const Face = file === null ? undefined : faceFor(file)
+      if (file === null || Face === undefined) continue
+      const parts = link.dataset["wikilinkFragments"]
+      const fragments = parts === undefined ? [] : JSON.parse(parts) as ReadonlyArray<string>
+      const href = link.getAttribute("href") ?? undefined
+      const words = (link.textContent ?? "").trim()
+      embedded.push(createRoot((dispose) => {
+        const host = document.createElement("div")
+        host.setAttribute(EMBEDDED, "")
+        link.setAttribute("hidden", "")
+        placeholder.append(host)
+        onCleanup(() => {
+          host.remove()
+          link.removeAttribute("hidden")
+        })
+        insert(host, () => createComponent(Face, { file, fragments, href, words }))
         return dispose
       }, owner))
     }

@@ -189,7 +189,7 @@ Feature: Wikilinks open the note their name finds
     And there should be no page errors
 
   @scratch:wikilinks
-  Scenario: A note embedded by name is a link to it, and counts on its page
+  Scenario: A note embedded by name is drawn in place, and counts on its page
     Given I open the app
     And I rewrite "embeds.md" as:
       """
@@ -198,8 +198,9 @@ Feature: Wikilinks open the note their name finds
       ![[paint colours]]
       """
     When I open the document "embeds.md"
-    Then the wikilink "paint colours" opens "/paint%20colours.md"
-    When I click the wikilink "paint colours"
+    Then the embed of "paint colours.md" reads "Sage for the kitchen, white for the hall."
+    And the embed of "paint colours.md" does not read "# Paint colours"
+    When I click the name over the embed of "paint colours.md"
     Then the address is "/paint%20colours.md"
     When I open what points at the document
     Then what points at the document is "Embeds, Every form"

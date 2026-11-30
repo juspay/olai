@@ -318,3 +318,12 @@ export const wikilinkPicture = (claims: Claims, target: string): boolean => {
   }
   return false
 }
+
+/**
+ * Whether a target names a NOTE by its suffix — none, which only a document
+ * is found by, or a document's own. An embed of one alone on its line is
+ * drawn as the note, where the page can; an embed of an outline, a PDF or
+ * any other file draws as a link.
+ */
+export const wikilinkNote = (claims: Claims, target: string): boolean =>
+  target !== "" && (!hasSuffix(claims, target) || isProse(claims, target))

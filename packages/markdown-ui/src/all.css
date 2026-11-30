@@ -477,6 +477,27 @@ mark.olai-hit {
   margin-bottom: var(--olai-md-space-none);
 }
 
+/* A NOTE EMBED (`./rewrite/embeds.ts`) is the other note's words in a box of
+ * the page's rule colour, under that note's name: framed, so a reader can
+ * tell where this note's words stop and the other's start. */
+.olai-md .olai-embed {
+  margin: 0 0 var(--olai-md-space-block);
+  border: var(--olai-md-border-rule) solid var(--color-rule);
+  border-radius: 0.25rem;
+  padding: var(--olai-md-pad-fenceY) var(--olai-md-pad-fenceX);
+}
+
+.olai-md .olai-embed-name {
+  display: block;
+  margin-bottom: var(--olai-md-pad-cellY);
+  color: var(--color-muted);
+  font-size: calc(var(--olai-md-of-code) * 1em);
+}
+
+.olai-md .olai-embed .olai-md > :last-child {
+  margin-bottom: var(--olai-md-space-none);
+}
+
 /* The fence carries the CODE's size and leading itself, rather than leaving
  * them on the `<code>` inside it. That is not tidiness: a `<pre>` at the
  * body's 16px sets a 24px strut, the code lines inside it are 21px, and the

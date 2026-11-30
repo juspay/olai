@@ -932,7 +932,7 @@ test("a standard picture takes the size written after its words' bar", () => {
 
 test("a tag in a document's body or a row's note is a tag; in code or a link it is not", () => {
   const source = "Meet #meeting with @alice.\n\n- an item #errand\n\n`#code` and [#linked](https://example.com)"
-  const html = renderMarkdown(TEST_CLAIMS, source, "notes/beds.md", undefined, undefined, true)
+  const html = renderMarkdown(TEST_CLAIMS, source, "notes/beds.md", undefined, { tags: true })
   expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((one) => one[1])).toEqual(["#meeting", "@alice", "#errand"])
   expect(html).toContain("<code>#code</code>")
   expect(html).toMatch(/<a [^>]*>#linked<\/a>/)
@@ -1182,6 +1182,17 @@ test("an embed of a note, a pdf or an outline is a link to it", () => {
   expect(wikiAnchor("![[finishes]]").attributes["href"]).toBe("/finishes.md")
   expect(wikiAnchor("![[report.pdf]]").attributes["href"]).toBe("/reports/report.pdf")
   expect(wikiAnchor("![[house.olai#kitchen]]").attributes["href"]).toBe("/house.olai#kitchen")
+})
+
+test("asked for, a note embed alone on its line is a place for the note holding its link; any other stays a link", () => {
+  const asked = (source: string): string => renderMarkdown(TEST_CLAIMS, source, "a.md", WIKI_NAMES, { embeds: true })
+  expect(asked("![[finishes#Paint]]")).toMatch(/^<div data-olai-embed=""><a [^>]*data-wikilink="finishes"[^>]*>finishes > Paint<\/a><\/div>$/)
+  expect(asked("![[finishes]]\n\nAfter.")).toMatch(/^<div data-olai-embed=""><a [^>]*href="\/finishes\.md"/)
+  for (const kept of ["The ![[finishes]] here.", "![[report.pdf]]", "![[house.olai#kitchen]]", "![[handle.png]]", "[[finishes]]", "![[#Paint]]"]) {
+    expect(asked(kept)).not.toContain("data-olai-embed")
+  }
+  expect(renderMarkdown(TEST_CLAIMS, "![[finishes]]", "a.md", WIKI_NAMES)).not.toContain("data-olai-embed")
+  expect(asked('<div data-olai-embed="">forged</div>')).not.toContain("data-olai-embed")
 })
 
 test("a picture embedded in a title is a link, since a title is one line high", () => {

@@ -8,6 +8,7 @@ olai draws the marks Obsidian adds to Markdown, so a directory written in Obsidi
 | --- | --- |
 | `[[finishes]]` and its other forms | a link to the document by that name ([wikilinks.md](wikilinks.md)) |
 | `![[handle.png]]` | the picture ([wikilinks.md](wikilinks.md)) |
+| `![[plan]]` or `![[plan#Next steps]]` alone on a line | the note, or the part under that heading, in a box ([wikilinks.md](wikilinks.md)) |
 | `%%words%%`, or a block between two `%%` lines | nothing[^comment] |
 | `==words==` | the words, highlighted[^highlight] |
 | `> [!tip] Title`, then `>` lines | a box with the title in the type's colour, then the body[^callout] |

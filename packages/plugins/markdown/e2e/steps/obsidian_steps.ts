@@ -11,6 +11,7 @@ import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { attr, DESC, HYDRATION_TIMEOUT, oneLine, type OlaiWorld } from "@olai/tests/harness/world.ts";
+import { TESTID } from "../../src/testids.ts";
 
 /** A highlight the author wrote — a `mark` that is not a search's hit. */
 const HIGHLIGHT = "mark:not(.olai-hit)";
@@ -219,4 +220,34 @@ When("I press the tag {string} in the tags property", async function (this: Olai
 
 When("I press the tag {string} in the note of {string}", async function (this: OlaiWorld, tag: string, id: string) {
   await this.press(await drawn(pill(surfaces.note(this, id), tag)));
+});
+
+// ── a note drawn inside another ────────────────────────────────────────
+
+/** The boxes the page draws for the note `file`, embedded. */
+const embedsOf = (world: OlaiWorld, file: string): Locator =>
+  world.frontLane().locator(`${attr("data-testid", TESTID.noteEmbed)}${attr("data-file", file)}`);
+
+Then("the embed of {string} reads {string}", async function (this: OlaiWorld, file: string, words: string) {
+  const box = embedsOf(this, file).first();
+  await this.waitUntil(async () => (await box.count()) === 1 && oneLine(await box.innerText()).includes(words), `the embed of ${file} to read ${JSON.stringify(words)}`);
+});
+
+Then("the embed of {string} does not read {string}", async function (this: OlaiWorld, file: string, words: string) {
+  const box = await drawn(embedsOf(this, file).first());
+  assert.ok(!oneLine(await box.innerText()).includes(words), `the embed of ${file} reads ${JSON.stringify(words)}`);
+});
+
+Then("the embed of {string} says {string}", async function (this: OlaiWorld, file: string, words: string) {
+  const said = await drawn(embedsOf(this, file).locator(attr("data-testid", TESTID.noteEmbedMissing)).first());
+  assert.strictEqual(oneLine(await said.innerText()), words);
+});
+
+Then("the page draws {int} embed(s) of {string}", async function (this: OlaiWorld, count: number, file: string) {
+  await drawn(this.documentBody());
+  await this.waitUntil(async () => (await embedsOf(this, file).count()) === count, `${count} embeds of ${file}`);
+});
+
+When("I click the name over the embed of {string}", async function (this: OlaiWorld, file: string) {
+  await this.press(await drawn(embedsOf(this, file).locator(".olai-embed-name").first()));
 });
