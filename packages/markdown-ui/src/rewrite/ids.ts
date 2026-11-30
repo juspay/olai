@@ -10,10 +10,18 @@
  *
  * A link into a DOCUMENT's own heading is the one that leaves the block: it
  * carries the app route that heading stands for ({@link headingRoute}), so a
- * contents entry and a `[…](#beds)` in the prose land in the same place.
+ * contents entry and a `[…](#beds)` in the prose land in the same place. A
+ * footnote's marker and its way back never do, in any block: they are the
+ * handler's links between two places in this block (../footnotes.ts), not a
+ * heading the author aimed at.
+ *
+ * An id REFERENCE is an id too: `aria-describedby` and `aria-labelledby` name
+ * ids of this block, so they move into its namespace with the ids they name.
  */
 import { addressOf, bodyKind, type Claims, printAddress } from "@olai/format"
 import type { Element } from "hast"
+
+import { isFootnoteLink } from "../footnotes.ts"
 
 /** The app route a heading of this block stands for, by its authored slug — or
  *  `undefined` where the slug names no heading of a document. */
@@ -35,11 +43,16 @@ export const headingRoute = (claims: Claims | undefined, from: string): HeadingR
   }
 }
 
-/** Move this element's id, and any link into this block, into the block's own
- *  namespace. Applied to every id rather than to the footnote ids alone: the
- *  rule is "the ids on the page are ours", and a rule with an exception is a
- *  rule with a collision. A link into a document's own heading also carries
- *  its route, by the AUTHORED slug — the one `landingId` translates. */
+/** The attributes whose value is a list of ids — HAST holds each as an array
+ *  of tokens. */
+const ID_REFERENCES = ["ariaDescribedBy", "ariaLabelledBy"] as const
+
+/** Move this element's id, the ids it refers to, and any link into this block,
+ *  into the block's own namespace. Applied to every id rather than to the
+ *  footnote ids alone: the rule is "the ids on the page are ours", and a rule
+ *  with an exception is a rule with a collision. A link into a document's own
+ *  heading also carries its route, by the AUTHORED slug — the one `landingId`
+ *  translates; a footnote's own links never do. */
 export const mint = (element: Element, ids: string, route: HeadingRoute | null): void => {
   const properties = element.properties
   if (properties === undefined) return
@@ -47,9 +60,14 @@ export const mint = (element: Element, ids: string, route: HeadingRoute | null):
   const id = properties["id"]
   if (typeof id === "string") properties["id"] = `${ids}-${id}`
 
+  for (const name of ID_REFERENCES) {
+    const named = properties[name]
+    if (Array.isArray(named)) properties[name] = named.map(token => `${ids}-${token}`)
+  }
+
   const href = properties["href"]
   if (typeof href === "string" && href.startsWith("#")) {
-    const at = href.length > 1 ? route?.(authored(href.slice(1))) : undefined
+    const at = href.length > 1 && !isFootnoteLink(element) ? route?.(authored(href.slice(1))) : undefined
     properties["href"] = at ?? `#${ids}-${href.slice(1)}`
   }
 }

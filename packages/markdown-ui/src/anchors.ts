@@ -27,6 +27,8 @@
 import type { Element } from "hast"
 import type { Options as AutolinkOptions } from "rehype-autolink-headings"
 
+import { isFootnoteLabel } from "./footnotes.ts"
+
 /** The class the anchor carries — the one value ./sanitise.ts admits, the hook
  *  `styles.css` draws it by, and what {@link textOf} skips. One spelling, so
  *  those three cannot disagree. */
@@ -44,9 +46,14 @@ export const ANCHOR_CLASS = "olai-md-anchor"
  * anchor whose whole text is `#` is a link that says nothing, and a page of
  * them is a link list of identical hashes for anyone reading by ear. So it
  * names the section, and is built per heading rather than declared once.
+ *
+ * Not on the label GFM's footnote handler puts over the notes: the author
+ * wrote no such heading, so there is no section to hand to somebody
+ * (./footnotes.ts).
  */
 export const AUTOLINK: AutolinkOptions = {
   behavior: "append",
+  test: (heading) => !isFootnoteLabel(heading),
   content: { type: "text", value: "#" },
   properties: (heading) => ({
     className: [ANCHOR_CLASS],

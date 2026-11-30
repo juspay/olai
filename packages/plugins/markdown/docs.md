@@ -67,7 +67,7 @@ Switching `markdown` off takes away document pages and the read and write proced
 
 [^click]: A plain click records the heading in the address and scrolls to it once the page's typefaces have loaded, so where you land is measured in the type you will actually read.
 
-[^alt]: The pane that opens on the right includes a preview card. A link to a part of the text you are already in, such as a footnote inside an outline's note, scrolls in place and leaves the address alone.
+[^alt]: The pane that opens on the right includes a preview card. A link to another part of the same text scrolls in place and leaves the address alone, with or without `Alt`. Such links are a footnote's number and its `↩`, in a document or in an outline's note, and any `#` link in an outline's note.
 
 [^unresolved]: A wikilink whose name finds no file is marked as a dead link is, and a screen reader hears `no file is named plan` after its words. Clicking it opens **Page not found** for that name. It is marked or cleared as files arrive and leave, without drawing the page again, so a selection you made stays.
 

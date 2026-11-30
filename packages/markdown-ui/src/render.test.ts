@@ -282,6 +282,60 @@ test("a fragment-only link is still minted, not routed", () => {
   expect(html).not.toContain("/projects/")
 })
 
+// ── footnotes, in a document as well as in a note ────────────────────────
+//
+// A document's own `#fragment` is a heading route (the test above's note has
+// none), so a footnote's marker and its way back are asked of a DOCUMENT too:
+// they are the handler's links between two places of this block, whatever
+// the block is, and never a heading the author aimed at.
+const DOCUMENT = "notes/beds.md"
+const FOOTNOTED = "Brass[^b] and oak[^o], brass again[^b].\n\n## Beds\n\n[^b]: Brass note.\n[^o]: Oak note.\n"
+
+test("in a document, a footnote's marker and its way back stay in the block", () => {
+  const html = renderMarkdown(TEST_CLAIMS, FOOTNOTED, DOCUMENT)
+  // Every marker's and way back's href, in document order.
+  const hrefs = [...html.matchAll(/<a href="([^"]*)"[^>]*\bdata-footnote-(?:ref|backref)\b/g)].map((match) => match[1]!)
+  // Three markers, and three ways back (the note cited twice has two).
+  expect(hrefs).toHaveLength(6)
+  for (const href of hrefs) {
+    expect(href).toMatch(/^#md-[a-z0-9]+-/)
+    expect(html).toContain(`id="${href.slice(1)}"`)
+  }
+  expect(html).not.toContain(`/${DOCUMENT}#fn`)
+})
+
+// The control beside it: a fragment the AUTHOR wrote is still a heading route
+// in a document — including one that names no heading, whose card saying the
+// heading is missing is the right answer for a link aimed at one.
+test("a link the author aimed at a heading keeps its route", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "## Beds\n\n[x](#beds) and [y](#absent)\n", DOCUMENT)
+  expect(html).toContain(`href="/${DOCUMENT}#beds"`)
+  expect(html).toContain(`href="/${DOCUMENT}#absent"`)
+})
+
+// The handler's label over the notes is not a heading the author wrote: no
+// line in the contents and no `#` anchor — and still the hidden `h2` a screen
+// reader jumps to.
+test("the footnotes' label is not one of the document's headings", () => {
+  const source = "## Beds\n\nBrass[^b].\n\n[^b]: Brass note.\n"
+  expect(outlineOf(TEST_CLAIMS, source, DOCUMENT).map((heading) => heading.text)).toEqual(["Beds"])
+  const html = renderMarkdown(TEST_CLAIMS, source, DOCUMENT)
+  const label = /<h2 class="sr-only" id="[^"]+">(.*?)<\/h2>/.exec(html)
+  expect(label?.[1]).toBe("Footnotes")
+})
+
+// `aria-describedby` names an id, so it moves into the block's namespace with
+// the id it names — or it describes the marker by nothing on the page.
+test("a marker is described by an element that is on the page", () => {
+  for (const from of [NOTE, DOCUMENT]) {
+    const html = renderMarkdown(TEST_CLAIMS, FOOTNOTED, from)
+    const label = /<h2 class="sr-only" id="([^"]+)"/.exec(html)?.[1]
+    expect(label).toMatch(/^md-[a-z0-9]+-footnote-label$/)
+    const described = [...html.matchAll(/data-footnote-ref aria-describedby="([^"]+)"/g)].map((match) => match[1])
+    expect(described).toEqual([label, label, label])
+  }
+})
+
 // ── heading anchors, and the contents derived from them ──────────────────
 //
 // The anchor is minted INSIDE the boundary (./anchors.ts), so what is pinned

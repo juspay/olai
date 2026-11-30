@@ -60,12 +60,14 @@ interface Line {
  * The heading's own anchor is dropped from the text — it is a CHILD of the
  * heading, so `textContent` alone would put a `#` on the end of every one.
  * Normalised on this side rather than in the page, so both halves of every
- * comparison below go through the one `oneLine`.
+ * comparison below go through the one `oneLine`. The hidden label the
+ * footnote handler puts over the notes is not a heading the text has, so it
+ * is not one of them.
  */
 const headings = async (world: OlaiWorld, within: "document" | "note"): Promise<Line[]> => {
   const block = within === "document" ? world.documentBody() : world.page.locator(DESC).first();
   const read = await block.locator(HEADINGS).evaluateAll((nodes) =>
-    nodes.map((node) => ({
+    nodes.filter((node) => !node.matches("section[data-footnotes] > h2.sr-only")).map((node) => ({
       fragment: node.querySelector<HTMLAnchorElement>("a[href]")?.hash.slice(1) ?? node.id,
       parts: [...node.childNodes]
         .filter((child) => !(child instanceof HTMLAnchorElement))

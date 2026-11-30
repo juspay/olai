@@ -161,6 +161,34 @@ Feature: Documents
     And the address names the heading "Footnotes"
     And the heading "Footnotes" is at the top of the pane
 
+  # The footnote handler puts a hidden "Footnotes" heading over the notes, for
+  # a screen reader to jump to. The author wrote no such heading, so it is no
+  # line of the contents — it was, aimed at an anchor the reader never saw.
+  @scratch:good
+  Scenario: The footnotes' own label is not a line of the contents
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the document "footnoted.md"
+    Then the contents lines are "Footnoted, Beds"
+
+  # A marker and its way back are links between two places of one text. In a
+  # document they were spelled as heading routes: a press rewrote the address
+  # and pushed history, and Alt opened a second pane on a heading that is not
+  # there. A press moves the reader and nothing else, as it does in a note.
+  @scratch:good
+  Scenario: A footnote in a document goes to its note and leaves the address alone
+    Given a document with footnotes is served as "footnoted.md"
+    When I open the document "footnoted.md"
+    And I press the footnote marker "1"
+    Then the footnote "Brass note." is in view
+    And the press left the address and the history alone
+    When I press the way back from the footnote "Brass note."
+    Then the footnote marker "1" is in view
+    And the press left the address and the history alone
+    When I press the footnote marker "1" with Alt
+    Then there are 1 panes
+    And the press left the address and the history alone
+    And there should be no page errors
+
   # The page's verbs are words until pointed at: an outlined pair above every
   # document was louder than its path. The keyboard reaches each and draws its
   # border as the pointer does, so a person tabbing sees where they are.

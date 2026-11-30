@@ -14,12 +14,15 @@
  * do not exist.
  *
  * A heading with no id contributes nothing — it cannot be jumped to, so a line
- * naming it would be a dead entry rather than a survey.
+ * naming it would be a dead entry rather than a survey. Nor does the label the
+ * footnote handler puts over the notes (./footnotes.ts): it is not one of the
+ * text's headings.
  */
 
 import type { Element } from "hast"
 
 import { textOf } from "./anchors.ts"
+import { isFootnoteLabel } from "./footnotes.ts"
 
 /** One line of a table of contents. */
 export interface Heading {
@@ -53,6 +56,6 @@ export const headingOf = (element: Element): Heading | null => {
   if (!(depth >= 1 && depth <= 6)) return null
 
   const id = element.properties?.["id"]
-  if (typeof id !== "string" || id === "") return null
+  if (typeof id !== "string" || id === "" || isFootnoteLabel(element)) return null
   return { depth, id, text: textOf(element) }
 }

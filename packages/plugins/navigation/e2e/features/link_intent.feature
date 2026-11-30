@@ -218,6 +218,8 @@ Feature: Every link has one destination and one gesture vocabulary
     When I go back
     Then the address is exactly "/intent.md"
 
+  # A document's own `[x](#heading)` is a route to that heading and leaves
+  # the block on purpose; its footnote's marker does not.
   Scenario Outline: Local note fragments have no app destination
     Given local fragment examples are served
     When I open local fragments at "<address>"
@@ -228,6 +230,7 @@ Feature: Every link has one destination and one gesture vocabulary
       | /preview.olai | footnote |
       | /zoom/#preview-source | note |
       | /zoom/#preview-source | footnote |
+      | /local-fragments.md | document-footnote |
 
   Scenario Outline: Bullet gestures explicitly zoom
     Given I open the outline "preview.olai"

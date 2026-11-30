@@ -139,12 +139,16 @@ Given("a legacy zoom history entry is restored", async function(this: OlaiWorld)
   await this.page.reload()
 })
 
+const LOCAL_FRAGMENTS = "[local](#local)\n\n## Local\n\nA footnote[^one].\n\n[^one]: Local footnote."
 Given("local fragment examples are served", function(this: OlaiWorld) {
   const rows = this.servedNodesSoFar("preview.olai")
-  this.writeServed("preview.olai", rows.map(row => JSON.stringify(row.id === "preview-source" ? { ...row, desc: "[local](#local)\n\n## Local\n\nA footnote[^one].\n\n[^one]: Local footnote." } : row)).join("\n"))
+  this.writeServed("preview.olai", rows.map(row => JSON.stringify(row.id === "preview-source" ? { ...row, desc: LOCAL_FRAGMENTS } : row)).join("\n"))
+  this.writeServed("local-fragments.md", LOCAL_FRAGMENTS)
 })
 Then("the local {string} fragment stays in its content", async function(this: OlaiWorld, kind: string) {
-  const root = this.page.locator(kind.startsWith("chat") ? '[data-testid="chat-said"]' : '[data-node-id="preview-source"] [data-testid="desc"]').last()
+  const root = kind.startsWith("chat") ? this.page.locator('[data-testid="chat-said"]').last()
+    : kind.startsWith("document") ? this.documentBody()
+    : this.page.locator('[data-node-id="preview-source"] [data-testid="desc"]').last()
   const anchor = kind.includes("footnote") ? root.locator('a[data-footnote-ref]').first() : root.getByRole("link", { name: "local", exact: true })
   await anchor.waitFor({ state: "visible" })
   assert.ok((await anchor.getAttribute("href"))?.startsWith("#"))
@@ -190,7 +194,7 @@ Then("the missing reveal has no zoom renderer", async function(this: OlaiWorld) 
 
 When("I open local fragments at {string}", async function(this: OlaiWorld, address: string) {
   await this.open(address)
-  if (!address.startsWith("/zoom/")) await this.page.locator('[data-node-id="preview-source"] [data-testid="note-mark"]').click()
+  if (!address.startsWith("/zoom/") && !address.endsWith(".md")) await this.page.locator('[data-node-id="preview-source"] [data-testid="note-mark"]').click()
 })
 Then("the files sidebar remains collapsed", async function(this: OlaiWorld) {
   assert.equal(await this.page.getByTestId("sidebar-collapse").isVisible(), false)
