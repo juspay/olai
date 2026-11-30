@@ -167,6 +167,19 @@ const LOGIN = "login"
  * and for the same reason: the honest alternative, `field-sizing: content`, is
  * not yet everywhere olai runs.
  *
+ * AN EMPTY BOX IS NEVER MEASURED. `rows` owns that height, and a measurement
+ * taken for it is the bug this function was rewritten for: an engine that
+ * reports an empty textarea's `scrollHeight` short of its rows — or a layout
+ * that has not happened yet — pins a height nothing later revisits, so the
+ * placeholder is clipped and a scrollbar sits beside it until the next
+ * keystroke. Leaving no inline height also lets the box follow a change of
+ * type size, which a pixel height cannot.
+ *
+ * Once there are words, the BOX'S NATURAL HEIGHT is the floor. `scrollHeight`
+ * is the source of growth, but some engines under-report the box around a
+ * nearly-empty value, so the measured height is never allowed below the height
+ * the box asks for with no inline size.
+ *
  * The MAXIMUM and the scrolling are the class list's (`max-h-[40vh]
  * overflow-y-auto`). Past that height the inline size is clamped and the rest
  * scrolls, so a pasted essay cannot push the conversation above it off the
@@ -178,8 +191,24 @@ const LOGIN = "login"
  * own scroll area.
  */
 const fit = (field: HTMLTextAreaElement): void => {
+  if (field.value === "") {
+    field.style.height = ""
+    return
+  }
   field.style.height = "auto"
-  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`
+  // A field in a closed tab or a detached panel measures every dimension as
+  // zero. There is nothing honest to pin; leave `rows` in charge until it is
+  // on screen and has something to measure.
+  if (field.offsetHeight === 0) {
+    field.style.height = ""
+    return
+  }
+  // With no inline height the box asks for its own: `rows` while the words are
+  // short, the content once they are not. That natural height is the floor;
+  // the border is the difference between it and what `scrollHeight` counts.
+  const natural = field.offsetHeight
+  const border = natural - field.clientHeight
+  field.style.height = `${Math.max(natural, field.scrollHeight + border)}px`
 }
 
 export function Composer(props: {
