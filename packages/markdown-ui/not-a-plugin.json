@@ -1,5 +1,9 @@
 {
   "//markdown": "Markdown rendering helpers name the document language, not a runtime plugin lookup.",
+  "//capture": "The DOM listener capture-phase option is not the capture plugin.",
+  "capture": {
+    "src/Markdown.tsx": 1
+  },
   "markdown": {
     "src/Markdown.tsx": 11,
     "src/pipeline.ts": 6,
