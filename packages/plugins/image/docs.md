@@ -8,7 +8,7 @@ Writing `![](art/shot.png)` in a document, which is a `.md` file, draws the pict
 
 A reference in a document matches a picture's suffix whatever its case, so `![](art/SHOT.PNG)` draws the picture. olai claims the file itself only in lower case. So `SHOT.PNG` has no page of its own, and the sidebar does not list it.
 
-A picture replaced on disk is fetched again rather than drawn from the browser's cache, and a picture that goes missing or comes back updates an open page without a reload.
+On a picture's own page, a picture replaced on disk is fetched again rather than drawn from the browser's cache, and a picture that goes missing or comes back updates the page without a reload. In a document, a picture, or the line that stands for it, stays as the page last drew it until the document is drawn again, for example when you reload it.
 
 ## What an agent can do with it
 
