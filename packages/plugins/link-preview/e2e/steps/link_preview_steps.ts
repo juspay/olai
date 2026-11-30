@@ -175,7 +175,8 @@ Then("the preview source has no description token", async function (this: OlaiWo
 
 // ── a footnote's marker ────────────────────────────────────────────────
 
-/** A footnote's marker on the page by its number, never a copy in a card. */
+/** A footnote's marker on the page by its number — the same reach the
+ *  markdown steps give it, so one scenario's two steps name one marker. */
 const marker = (world: OlaiWorld, number: string) =>
   world.page.locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first()
 Given("the preview source has footnotes", async function (this: OlaiWorld) {

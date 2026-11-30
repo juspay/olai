@@ -23,8 +23,10 @@ const FOOTNOTED = `# Footnoted\n\nBrass[^b] and oak[^o], brass again[^b].\n\n${F
 /** Where the page stood when the last press was made. */
 const before = new WeakMap<OlaiWorld, { readonly url: string; readonly history: number }>();
 
+/** A footnote's marker on the page by its number — the same reach the
+ *  link-preview steps give it, so one scenario's two steps name one marker. */
 const marker = (world: OlaiWorld, number: string): Locator =>
-  world.documentBody().locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first();
+  world.page.locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first();
 
 const note = (world: OlaiWorld, words: string): Locator =>
   world.documentBody().locator("section[data-footnotes] li").filter({ hasText: words }).first();
