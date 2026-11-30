@@ -44,7 +44,7 @@ import type { Outline } from "./document.ts"
 import { Schema } from "effect"
 
 import { proseIn, proseLineOffset } from "@olai/prose/frontmatter.ts"
-import { shownText } from "@olai/prose/read.ts"
+import { shownText } from "@olai/prose/hidden.ts"
 import {
   ancestorsOf,
   byCorpus,
@@ -165,7 +165,7 @@ const foldOf = (
 ): Record<SearchField, ReadonlyArray<string>> => {
   const said = recordRead(node)
   return {
-    title: [shownText(node.title, said.title).toLowerCase()],
+    title: [shownText(node.title, said.title.hidden).toLowerCase()],
     id: [node.id.toLowerCase()],
     // The TITLE's tags as decode read them (`./kept.ts`): outside code and
     // outside links, the one rule the page draws pills by.
@@ -173,7 +173,7 @@ const foldOf = (
       const written = tag.toLowerCase()
       return [written.slice(1), written]
     }),
-    desc: node.desc === undefined || said.desc === null ? [] : [shownText(node.desc, said.desc).toLowerCase()],
+    desc: node.desc === undefined || said.desc === null ? [] : [shownText(node.desc, said.desc.hidden).toLowerCase()],
   }
 }
 
@@ -3230,7 +3230,7 @@ const documentHay = (
     // held it was a property — two answers to "why is this here", from one
     // block, in one row.
     // Its comments blanked, as a record's are in `foldOf`.
-    body: isMarkdown(document) ? [shownText(proseIn(document.body), bodyRead(document)).toLowerCase()] : [],
+    body: isMarkdown(document) ? [shownText(proseIn(document.body), bodyRead(document).hidden).toLowerCase()] : [],
   }
   foldedDocuments.set(document, now)
   return now

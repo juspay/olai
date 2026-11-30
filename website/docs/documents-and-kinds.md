@@ -118,7 +118,7 @@ olai reads a note as Markdown once, and every part of olai asks that reading. A 
 | `[@herbs](…)` — a link's text | no | no |
 | `*@herbs*` / `**@herbs**` — emphasis around it | yes | yes |
 
-A link inside an HTML comment, `<!-- [x](finishes.md) -->` or `<!-- [[finishes]] -->`, counts for nothing, and the page draws nothing there. A reference-style link, `[the finishes][f]` with `[f]: finishes.md` on a line of its own, counts like any other.
+A link inside a comment counts for nothing, and the page draws nothing there. That holds for an HTML comment, `<!-- [[finishes]] -->`, and for an Obsidian comment, `%% [[finishes]] %%`, which also holds no tag and no word search finds ([obsidian.md](obsidian.md)). A reference-style link, `[the finishes][f]` with `[f]: finishes.md` on a line of its own, counts like any other.
 
 Quotes and lists stop nesting at column 100, and a run of over 100 `*` or `_`, or a table row of over 100 cells, stays plain text. A note olai fails to read, a bug the server logs, shows as its words.
 

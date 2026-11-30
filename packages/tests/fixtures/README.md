@@ -127,8 +127,10 @@ anything about the nodes' children.
 ## `wikilinks/` — notes that link to each other by name
 
 A directory written the way an Obsidian vault is: notes that name each other
-with `[[…]]` rather than with paths. `good/` holds none on purpose, because
-many scenarios list its files exactly.
+with `[[…]]` rather than with paths, and the other marks Obsidian adds to
+Markdown. `good/` holds none on purpose, because many scenarios list its files
+exactly. A new file here keeps `o` and `fin` out of its name: the `[[`
+completion scenarios count the names that hold them.
 
 | what | where |
 |---|---|
@@ -142,6 +144,8 @@ many scenarios list its files exactly.
 | wikilinks in a row's title and in its note | `kitchen` and `sink` in `house.olai` |
 | a picture, an SVG and a PDF named by name alone | `art/handle.png`, `art/diagram.svg`, `reports/report.pdf` |
 | a name that finds nothing | `[[nowhere]]` |
+| a comment and a highlight in a document, in a heading and around emphasis | `marks.md` |
+| a comment and a highlight in a row's title and in its note | `herbs` in `house.olai` |
 
 ## `move-chats/` — a vault written by the phase before notes had chats
 

@@ -33,6 +33,7 @@ import { isPlain } from "./plain.ts"
 import { claim, type Slug, slugOf } from "./slug.ts"
 import { type Tag, tagsOf } from "./tags.ts"
 import { type Cut, cut } from "./cut.ts"
+import type { Span } from "./hidden.ts"
 
 /** A link or a picture, in the order the text writes them: `[words](address)`,
  *  `![words](address)`, or either through a definition (`[words][label]`). A
@@ -58,12 +59,6 @@ export interface ReadHeading {
   readonly slug: Slug | null
 }
 
-/** A stretch of the text read, by offset: from `start` up to `end`. */
-export interface Span {
-  readonly start: number
-  readonly end: number
-}
-
 /** Everything a text says. */
 export interface Read {
   readonly links: ReadonlyArray<ReadLink>
@@ -76,27 +71,11 @@ export interface Read {
   /** Every word the text draws, its blocks one line each. */
   readonly words: string
   /** Where the text's comments (`%%…%%`) are, in order: what a reader of the
-   *  text as written must not find a word in ({@link shownText}). */
+   *  text as written must not find a word in (`./hidden.ts`). */
   readonly hidden: ReadonlyArray<Span>
   /** Why the text was read as plain words, when the parser could not read
    *  it. */
   readonly refused?: Refusal
-}
-
-/**
- * The text as written, each comment in it blanked to spaces — the same
- * length and the same lines, so an offset or a line number found in it is
- * one in the text. What a search looks for a word in: a comment holds none.
- */
-export const shownText = (text: string, said: Read): string => {
-  if (said.hidden.length === 0) return text
-  let shown = ""
-  let at = 0
-  for (const { start, end } of said.hidden) {
-    shown += text.slice(at, start) + text.slice(start, end).replace(/[^\n]/g, " ")
-    at = end
-  }
-  return shown + text.slice(at)
 }
 
 const NONE: ReadonlyArray<never> = []

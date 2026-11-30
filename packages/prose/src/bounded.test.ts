@@ -114,7 +114,12 @@ test("past its limit, each shape parses in time that grows with its length", () 
  *  run of `%%` or `==`, and no comment that never closes, makes the parser
  *  read the same characters again and again. A closer with no opener, an
  *  opener with no closer, and highlights nested inside each other are the
- *  shapes a pairing that searched back from every closer would square. */
+ *  shapes a pairing that searched back from every closer would square.
+ *
+ *  Held against COMMONMARK'S OWN LINKS of the same two lengths, parsed in the
+ *  same moment, as `./obsidian.test.ts` holds the wikilink: a loaded machine
+ *  slows both alike, so the ratio of the two growths is what is left of the
+ *  constructs, and a square would be eight of it. */
 test("comments and highlights parse in time that grows with their length", () => {
   const shapes: ReadonlyArray<readonly [string, (n: number) => string]> = [
     ["a run of %%", (n) => "%%".repeat(n)],
@@ -128,16 +133,18 @@ test("comments and highlights parse in time that grows with their length", () =>
     ["openers with no closer", (n) => " ==a".repeat(n)],
     ["nested highlights", (n) => "==a ".repeat(n / 2) + "b== ".repeat(n / 2)],
   ]
-  for (const [what, shape] of shapes) {
-    const time = (n: number): number => {
-      const text = shape(n)
-      const started = performance.now()
-      parse(text)
-      return performance.now() - started
-    }
-    time(1_250)
-    const small = Math.max(Math.min(time(1_250), time(1_250)), 1)
-    const large = Math.min(time(10_000), time(10_000))
-    expect({ what, linear: large / small < 30 }).toEqual({ what, linear: true })
+  const time = (text: string): number => {
+    const started = performance.now()
+    parse(text)
+    return performance.now() - started
   }
-}, 30_000)
+  const best = (text: string): number => Math.max(Math.min(time(text), time(text), time(text)), 0.05)
+  const links = (length: number): string => "[a](b) ".repeat(Math.ceil(length / 7)).slice(0, length)
+  for (const [what, shape] of shapes) {
+    time(shape(1_250))
+    const [small, large] = [shape(1_250), shape(10_000)]
+    const growth = best(large) / best(small)
+    const baseline = best(links(large.length)) / best(links(small.length))
+    expect({ what, linear: growth / baseline < 3 }).toEqual({ what, linear: true })
+  }
+}, 60_000)
