@@ -22,29 +22,28 @@ const suffixed = (path: string, extensions: ReadonlyArray<string>): boolean => {
 /**
  * Whether Markdown may draw this path as an inline picture.
  *
- * READ OFF THE CLAIMS: `picture` admits the case-folded suffix, and `inert`
- * excludes suffixes that must not become inline pictures. A picture used to
- * be the one thing under the served directory that was neither an outline nor a document — nothing loaded one,
- * nothing validated one, and one existed only as the target of a relative
- * `![](…)` — so this was a closed allowlist typed out here. A picture is a
- * KIND now (`./kinds.ts`): it is in the set, it is in the sidebar, and it has a
- * page. Two hand-kept lists of the same suffixes would be two chances to add
- * `.heic` to one of them, and the way that reads is a file the sidebar draws
- * and a document cannot point at, or the reverse.
+ * READ OFF THE CLAIMS: `picture` admits the case-folded suffix. A picture used
+ * to be the one thing under the served directory that was neither an outline
+ * nor a document — nothing loaded one, nothing validated one, and one existed
+ * only as the target of a relative `![](…)` — so this was a closed allowlist
+ * typed out here. A picture is a KIND now (`./kinds.ts`): it is in the set, it
+ * is in the sidebar, and it has a page. Two hand-kept lists of the same
+ * suffixes would be two chances to add `.heic` to one of them, and the way that
+ * reads is a file the sidebar draws and a document cannot point at, or the
+ * reverse.
  *
- * The image row declares `.svg` inert, preserving the ruling
- * (`@olai/surface`'s `attach.ts` keeps the same one for what may be handed to
- * an agent): an SVG is a document that can script, and markdown pointing at one
- * is this app promising to draw a file it has not read. That the kind claims
- * `.svg` is not the same permission — a picture's PAGE draws it in an `<img>`,
- * which is the element that will not run it, and the response it is fetched
- * with says so too (the vault's `http/media.ts`).
+ * `.svg` is one of them. An SVG is a document that can script, and markdown
+ * reaches a file only through an `<img>` — its syntax makes no `object`,
+ * `embed` or `iframe`, raw HTML never survives the sanitiser, and the walk turns
+ * every `img` into a `/media/` address or words — which is the element that
+ * will not run it, the same one a picture's PAGE draws it in. The `inert` a
+ * claim declares is about the RESPONSE ({@link servingOf}): reached any other
+ * way, the vault's `http/media.ts` answers an SVG sandboxed.
+ * (`@olai/surface`'s `attach.ts` keeps its own list of what may be handed to
+ * an agent, and that list holds no `.svg`.)
  */
-export const isPicture = (claims: Claims, path: string): boolean => {
-  const lower = path.toLowerCase()
-  return [...claims.byKind.values()].some(claim => claim.picture === true &&
-    suffixed(lower, claim.exts) && !suffixed(lower, claim.inert ?? []))
-}
+export const isPicture = (claims: Claims, path: string): boolean =>
+  [...claims.byKind.values()].some(claim => claim.picture === true && suffixed(path, claim.exts))
 
 /** Serving policy comes from the current claim, including case-folded images. */
 export const servingOf = (claims: Claims, path: string): { sealed: boolean; inert: boolean } => {

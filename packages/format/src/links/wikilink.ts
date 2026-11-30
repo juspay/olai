@@ -303,10 +303,9 @@ export const wikilinkFallback = (claims: Claims, target: string): string | null 
 }
 
 /**
- * Whether a target names a PICTURE by its suffix — any kind that draws inline,
- * including the suffixes it serves inert (`.svg`). An embed of one is drawn as
- * the picture, or as words saying why it is not; an embed of anything else
- * draws as a link.
+ * Whether a target names a PICTURE by its suffix — any suffix of a kind that
+ * draws inline, `.svg` among them. An embed of one is drawn as the picture, or
+ * as words saying why it cannot be; an embed of anything else draws as a link.
  */
 export const wikilinkPicture = (claims: Claims, target: string): boolean => {
   const lower = target.toLowerCase()

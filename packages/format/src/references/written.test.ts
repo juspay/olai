@@ -49,6 +49,7 @@ test("a relative picture resolves beside the file that names it", () => {
   // real arrangement, and the answer is under the root by construction.
   expect(pictureOf(TEST_CLAIMS, "docs/deep/notes.md", "../art/shot.png")).toBe("docs/art/shot.png")
   expect(pictureOf(TEST_CLAIMS, "notes.md", "../../art/shot.png")).toBe("art/shot.png")
+  expect(pictureOf(TEST_CLAIMS, "docs/notes.md", "logo.svg")).toBe("docs/logo.svg")
 })
 
 // Everything a page must not fetch, and everything it cannot draw. A remote
@@ -65,7 +66,6 @@ test("only a relative picture is drawn at all", () => {
     "#anchor",
     "",
     "notes.md",
-    "logo.svg",
   ]) {
     expect(pictureOf(TEST_CLAIMS, "docs/notes.md", src)).toBeNull()
   }
@@ -172,14 +172,15 @@ test("a relative link to a picture, a csv or a pdf is one too", () => {
   expect(pathedOf("notes/palette.md", "../q3.pdf")).toBe("q3.pdf")
 })
 
-// The suffixes MARKDOWN may name, which is the registry's picture kind minus
-// one: `.svg` is a document that can script, so a `![](…)` may not name one
-// even though the picture kind claims it and gives it a page. The set's own
-// files are not pictures either.
+// The suffixes MARKDOWN may name, which is the registry's picture kind —
+// `.svg` included: markdown draws it in an `<img>`, which will not run it,
+// while the route still answers its own response inert. The set's own files
+// are not pictures.
 test("picture references are case-folded within current image claims", () => {
   expect(isPicture(TEST_CLAIMS, "a/shot.png")).toBe(true)
   expect(isPicture(TEST_CLAIMS, "a/SHOT.JPEG")).toBe(true)
-  expect(isPicture(TEST_CLAIMS, "a/logo.svg")).toBe(false)
+  expect(isPicture(TEST_CLAIMS, "a/logo.svg")).toBe(true)
+  expect(servingOf(TEST_CLAIMS, "a/logo.svg")).toEqual({ sealed: false, inert: true })
   expect(isPicture(TEST_CLAIMS, "a/plan.olai")).toBe(false)
   expect(isPicture(TEST_CLAIMS, "a/notes.md")).toBe(false)
   expect(isPicture(TEST_CLAIMS, "png")).toBe(false)
@@ -191,11 +192,9 @@ test("picture references are case-folded within current image claims", () => {
 // page draws itself with. The set's own text files are out of this one because
 // they have pages of their own that are handed their content over the wire.
 //
-// `.svg` is the entry that moved: it is out of markdown's list above and IN
-// this one, because a picture's page draws it in an `<img>` fetched from here.
-// A `.csv` is the entry that did NOT move — it is a kind with a page, and its
-// page reads the text off the wire, so raw bytes over this route would be a
-// second way to read a file that already has one.
+// A picture is in both lists. A `.csv` is the entry that is in neither — it is
+// a kind with a page, and its page reads the text off the wire, so raw bytes
+// over this route would be a second way to read a file that already has one.
 test("a page, a picture, a pdf and the parts a page draws with are assets", () => {
   expect(isAsset(TEST_CLAIMS, "notes/report.html")).toBe(true)
   expect(isAsset(TEST_CLAIMS, "a/shot.png")).toBe(true)

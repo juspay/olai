@@ -30,7 +30,7 @@ A note's **Referenced by** section lists every row and document that wikilinks t
 
 [^suffix]: An outline is always written with its suffix: `[[house.olai]]` opens the outline, and `[[house.olai#kitchen]]` lands on the row with the id `kitchen`.
 
-[^picture]: `![[handle.png]]` draws the picture at its own size, and `\|200x100` sets a width and a height. The picture must be a file in the directory, and an `.svg`, a file that is not there or a remote address is refused with a sentence where the picture would be. `![[finishes]]` and any other embed of a file that is not a picture is drawn as a link. In a row's title, every embed is a link.
+[^picture]: `![[handle.png]]` draws the picture at its own size, and `\|200x100` sets a width and a height. The picture, an `.svg` included, must be a file in the directory. A file that is not there or cannot be fetched, and a remote address, are refused with a sentence where the picture would be. `![[finishes]]` and any other embed of a file that is not a picture is drawn as a link. In a row's title, every embed is a link.
 
 [^where]: A wikilink inside a code span, a code block, or after a backslash, `\[[finishes]]`, stays text. One in a row's title is edited as you wrote it, brackets and all, and drawn as a link again when you leave the row.
 

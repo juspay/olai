@@ -113,11 +113,22 @@ test("a relative picture points at the media route", () => {
 // not counted either, which is why the second one here is still the eager one.
 test("the first picture of a block is fetched at once and the rest wait", () => {
   const html = renderMarkdown(TEST_CLAIMS, "![a](art/shot.png)\n\n![b](../shot.png)\n", "notes/plan.md")
-  expect(html).toContain(`<img src="/media/notes/art/shot.png" alt="a" loading="eager" decoding="async">`)
-  expect(html).toContain(`<img src="/media/shot.png" alt="b" loading="lazy" decoding="async">`)
+  expect(html).toContain(`<img src="/media/notes/art/shot.png" alt="a" loading="eager" decoding="async" data-src="art/shot.png">`)
+  expect(html).toContain(`<img src="/media/shot.png" alt="b" loading="lazy" decoding="async" data-src="../shot.png">`)
   const after = renderMarkdown(TEST_CLAIMS, "![a](shot.pngg)\n\n![b](art/shot.png)\n", "notes/plan.md")
   expect(after).toContain(`loading="eager"`)
   expect(after).not.toContain(`loading="lazy"`)
+})
+
+// An SVG is a picture markdown may draw: it reaches the page only as an
+// `<img>`, which will not run it, and the route answers its own response
+// sandboxed. It carries the address it was written with, as every drawn
+// picture does, so a page whose fetch of it fails can say which one.
+test("an SVG beside the text is drawn from the media route", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "![a](logo.svg)", "notes/plan.md")
+  expect(html).toContain(`src="/media/notes/logo.svg"`)
+  expect(html).toContain(`data-src="logo.svg"`)
+  expect(html).not.toContain(TESTID.undrawnPicture)
 })
 
 // Anything else is not drawn AT ALL — a remote image would tell a third party
@@ -134,9 +145,9 @@ test("a picture this app will not fetch is not drawn", () => {
 // ...and it SAYS so where the picture would have been. Not drawing it is the
 // rule; deleting the element was the bug — a name this app will not resolve
 // came out as a page with a hole in it, which nothing and nobody can debug.
-// (A name that RESOLVES to a file that is not there is a different case and
-// not this module's: it points at `/media/…`, and the browser's own broken
-// image is what says so. What this module can see, it now says.)
+// (A name that RESOLVES to a file that is not there is a different case: it
+// points at `/media/…`, and the page draws this same box when the fetch fails,
+// which is a browser's to prove — `documents.feature`.)
 test("a picture that is not drawn says so, and names what it was", () => {
   const html = renderMarkdown(TEST_CLAIMS, "![a](shot.pngg)", NOTE)
   expect(html).toContain(`data-testid="${TESTID.undrawnPicture}"`)
@@ -146,7 +157,7 @@ test("a picture that is not drawn says so, and names what it was", () => {
 // The name is the one the MARKDOWN wrote, for every kind of refusal, because
 // that is the string a reader has to go and fix.
 test("every refused picture names the src that was written", () => {
-  for (const src of ["https://example.com/a.png", "/a.png", "logo.svg", "notes.md"]) {
+  for (const src of ["https://example.com/a.png", "/a.png", "notes.md"]) {
     expect(renderMarkdown(TEST_CLAIMS, `![a](${src})`, NOTE))
       .toContain(`this picture could not be drawn: ${src}`)
   }
@@ -985,7 +996,6 @@ test("a width, or a width and a height, after the bar sizes the picture", () => 
 
 test("an embed meets the allowlist a markdown picture meets, and is refused in words", () => {
   for (const [written, words] of [
-    ["![[diagram.svg]]", "this picture could not be drawn: diagram.svg"],
     ["![[gone.png]]", "this picture could not be drawn: gone.png"],
     ["![[https://example.com/a.png]]", "this picture could not be drawn: https://example.com/a.png"],
   ] as const) {
@@ -997,6 +1007,13 @@ test("an embed meets the allowlist a markdown picture meets, and is refused in w
     expect(html).not.toContain("<img")
     expect(html).not.toMatch(/\ssrc=/)
   }
+})
+
+test("an embed of an SVG is the picture", () => {
+  const [picture] = wikiPictures(renderMarkdown(TEST_CLAIMS, "![[diagram.svg]]", "a.md", WIKI_NAMES))
+  expect(picture?.tag).toBe("img")
+  expect(picture?.attributes["src"]).toBe("/media/art/diagram.svg")
+  expect(picture?.attributes["data-src"]).toBe("diagram.svg")
 })
 
 test("an embed of a note, a pdf or an outline is a link to it", () => {

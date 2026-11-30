@@ -13,7 +13,8 @@ export const ClaimData = Schema.Struct({
   serving: Schema.optionalKey(Schema.Literal("sealed-frame")),
   /** Case-folded picture references may be served and drawn inline. */
   picture: Schema.optionalKey(Schema.Boolean),
-  /** Claimed suffixes served inert and excluded from inline pictures. */
+  /** Claimed suffixes whose response is served inert: reached as a document
+   *  rather than as a picture, it runs and fetches nothing. */
   inert: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
    * WHERE THIS CLAIM APPLIES — a path prefix, ending in `/`, or absent for a

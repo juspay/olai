@@ -209,9 +209,8 @@ test("the shown kinds are the ones the set holds the path of and not the content
 test("the minting constants are the suffixes the walk claims", () => {
   expect(fileKind(TEST_CLAIMS, `a${OUTLINE_EXT}`)).toBe("outline-olai")
   expect(fileKind(TEST_CLAIMS, `a${DOCUMENT_EXT}`)).toBe("markdown")
-  // The third spelled constant is the one a SECOND rule has to name and not
-  // one anything mints: markdown may point at a picture and deliberately not
-  // at this one (`./references/written.ts`’s `isPicture`).
+  // The third spelled constant is one nothing mints: the suffix the picture
+  // kind serves inert (`./serving.ts`'s `servingOf`) is still a picture's.
   expect(fileKind(TEST_CLAIMS, `a${SVG_EXT}`)).toBe("image")
 })
 

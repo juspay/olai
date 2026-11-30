@@ -12,10 +12,11 @@
  * with this app's cookies and this app's storage, which is the one thing a file
  * somebody else wrote may never do. An `<img>` is the element that will not run
  * it — no script, no external fetch, no reach into the page around it — and it
- * is the same shape a markdown `![](…)` has always drawn. The other half of the
- * promise is the RESPONSE, since a reader can also type the media URL into
- * their own address bar: `@olai/server`'s `media.ts` answers an SVG with a
- * policy that sandboxes it, so the file is inert whichever way it is reached.
+ * is the same shape a markdown `![](…)` draws, an SVG included. The other
+ * half of the promise is the RESPONSE, since a reader can also type the media
+ * URL into their own address bar: `@olai/server`'s `media.ts` answers an SVG
+ * with a policy that sandboxes it, so the file is inert whichever way it is
+ * reached.
  *
  * NO INTRINSIC SIZE IS ASSUMED. The file says how big it is and this does not
  * — `max-w-full` and an auto height, so a screenshot four thousand pixels wide

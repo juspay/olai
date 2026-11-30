@@ -344,6 +344,58 @@ Feature: Documents
     When I open the document "notes/palette.md"
     Then the picture "/media/art/handle.png" is drawn in the document
 
+  # An SVG is a picture a document may draw. It reaches the page only as an
+  # `<img>`, which does not run it, and the route answers it sandboxed when it
+  # is reached any other way. `art/diagram.svg` carries a script that tries to
+  # mark this tab.
+  @scratch:good
+  Scenario: An SVG a document names is drawn, and does not run
+    Given I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![a diagram](art/diagram.svg)
+      """
+    When I open the document "pictured.md"
+    Then the picture "/media/art/diagram.svg" is drawn in the document
+    And no svg has run in this tab
+    And the page requested nothing off this server
+    And requesting "/media/art/diagram.svg" answers it sandboxed
+    And there should be no page errors
+
+  @scratch:good
+  Scenario: An SVG that gives no size of its own fits the column
+    Given I rewrite "art/wide.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 1000"><rect width="4000" height="1000" fill="#1E7656"/></svg>
+      """
+    And I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![a wide diagram](art/wide.svg)
+      """
+    When I open the document "pictured.md"
+    Then the picture "/media/art/wide.svg" has a box no wider than the document
+
+  # Whether a file is there is known only when its fetch fails, and then the
+  # page says so where the picture would have been, as it does for a name it
+  # could not resolve — never the browser's broken-image glyph.
+  @scratch:good
+  Scenario: A picture whose file is not there says so where it would be
+    Given I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![gone](art/nope.png)
+
+      ![the handle](art/handle.png)
+      """
+    When I open the document "pictured.md"
+    Then the document says the picture "art/nope.png" could not be drawn
+    And the picture "/media/art/handle.png" is drawn in the document
+    And the only page error is the browser saying the picture was not found
+
   # WHAT A LONG DOCUMENT COSTS TO OPEN. A vault's documents carry screenshots,
   # and a reader who opens one pays for every picture in it before they have
   # read a line — unless the pictures below the fold wait for them. They do

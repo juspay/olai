@@ -12,7 +12,10 @@
  *
  * A wikilink's picture embed (`![[handle.png]]`) meets the same allowlist and
  * draws the same box when it finds nothing — through `../wikilinks.ts`, which
- * takes {@link UNDRAWN} and the per-block count from here.
+ * takes {@link undrawn} and the per-block count from here. And a picture whose
+ * file does not arrive becomes that box on the page (`../Markdown.tsx`), found
+ * by the address it was written with, which every drawn picture carries as
+ * {@link WRITTEN_SRC}.
  */
 import { type Claims, pictureOf } from "@olai/format"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
@@ -21,8 +24,34 @@ import type { Element } from "hast"
 
 /** What an undrawn picture looks like: a quiet inline box, in the same family
  *  as the app's other readouts. */
-export const UNDRAWN = "inline-block rounded border border-rule px-1.5 py-0.5 " +
+const UNDRAWN = "inline-block rounded border border-rule px-1.5 py-0.5 " +
   "font-mono text-xs text-muted"
+
+/** The address a picture was WRITTEN with, as the markdown spelled it: on the
+ *  box that says it was not drawn, and on every picture that was, so the page
+ *  can say the same of one whose file does not arrive. */
+export const WRITTEN_SRC = "data-src"
+
+/**
+ * The box an undrawn picture is, as attributes and words — one shape for the
+ * tree (here, and `../wikilinks.ts`'s embed) and for the page, which draws it
+ * over a picture whose fetch failed (`../Markdown.tsx`).
+ *
+ * `src` is the address as written, because that is the string a reader has to
+ * go and fix. None at all is TWO things this cannot tell apart: an `![]()`
+ * with nothing in it, and an address the SANITISER already took away before
+ * the walk ran (a `data:` URI is the one that reaches here that way — the
+ * allowlist is the security boundary and runs first, which is the right order
+ * and not something to work around). So the sentence covers both rather than
+ * guessing at one, and no attribute holds prose in a slot every reader of the
+ * DOM takes for a src.
+ */
+export const undrawn = (src: string): { readonly attributes: Readonly<Record<string, string>>; readonly text: string } => ({
+  attributes: { class: UNDRAWN, "data-testid": TESTID.undrawnPicture, ...(src === "" ? {} : { [WRITTEN_SRC]: src }) },
+  text: src === ""
+    ? "this picture could not be drawn: its address was empty, or not one this page may fetch"
+    : `this picture could not be drawn: ${src}`,
+})
 
 /** How many pictures this rendered block has drawn so far — the walk's own
  *  count, carried through it, because only the FIRST picture of a block is
@@ -44,13 +73,13 @@ export const isPicture = (element: Element): boolean => element.tagName === "img
  * be. Nobody can debug a blank — not the person who wrote the typo, and not the
  * agent asked why its picture is missing.
  *
- * The allowlist is unchanged and deliberately so: what is drawn is still only a
- * relative picture under the served root ({@link pictureOf} owns that rule, and
- * `.svg`, `data:` and remote hosts are still refused). What changes is that a
- * refusal is now VISIBLE and names what it refused, which costs the reader
- * nothing and tells them everything. The name is the `src` the markdown wrote,
- * because that is the string a reader has to go and fix — never the resolved
- * path, which is ours.
+ * What is drawn is only a relative picture under the served root
+ * ({@link pictureOf} owns that rule: `data:` and remote hosts are refused, and
+ * an `.svg` is drawn in this same `<img>`, which does not run it). A refusal is
+ * VISIBLE and names what it refused, which costs the reader nothing and tells
+ * them everything. The name is the `src` the markdown wrote, because that is
+ * the string a reader has to go and fix — never the resolved path, which is
+ * ours.
  *
  * The element is REWRITTEN rather than replaced so the walk stays one pass over
  * one array: an `<img>` is void, so there is no subtree to carry.
@@ -67,31 +96,15 @@ export const resolvePicture = (
   if (picture !== null) {
     // Which ones wait, and the one that may not: {@link waits}.
     element.properties = { ...element.properties,
-      src: mediaHref(picture), loading: waits(pictures) ? "lazy" : "eager", decoding: "async" }
+      src: mediaHref(picture), loading: waits(pictures) ? "lazy" : "eager", decoding: "async", [WRITTEN_SRC]: src }
     return
   }
 
+  const box = undrawn(src)
+  const { class: classes, ...attributes } = box.attributes
   element.tagName = "span"
-  element.properties = {
-    className: [UNDRAWN],
-    "data-testid": TESTID.undrawnPicture,
-    // Only when there IS one. An `![](…)` with nothing in it has no name to
-    // carry, and an attribute holding the words "no file named" would be prose
-    // in a slot every reader of the DOM takes for a src.
-    ...(src === "" ? {} : { "data-src": src }),
-  }
-  element.children = [{
-    type: "text",
-    // No `src` at all is TWO things and this pass cannot tell them apart: an
-    // `![]()` with nothing in it, and an address the SANITISER already took
-    // away before this walk ran (a `data:` URI is the one that reaches here
-    // that way — the allowlist is the security boundary and runs first, which
-    // is the right order and not something to work around). So the sentence
-    // covers both rather than guessing at one.
-    value: src === ""
-      ? "this picture could not be drawn: its address was empty, or not one this page may fetch"
-      : `this picture could not be drawn: ${src}`,
-  }]
+  element.properties = { ...attributes, className: classes?.split(" ") ?? [] }
+  element.children = [{ type: "text", value: box.text }]
 }
 
 /**

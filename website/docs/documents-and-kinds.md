@@ -60,7 +60,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
 [^was]: A write or an edit may carry `version`, the short stamp `markdown_read` answers, or `was`, the text the caller last read. It is then refused if the file changed in the meantime, which is checked on every retry. A delete looks for links in live titles and notes, links in document bodies, and values of properties declared `doc` in `_olai/Properties.olai`. Links from trashed rows do not hold a file back; declared property values still do.
 
-[^body]: A relative `![](art/shot.png)` in a document is looked for in that document's own directory, where the same link in a note is looked for beside the note's outline. It is served from `/media/`, and only picture suffixes are allowed. A `..` that would climb above the served directory stops at its root. Nothing else is drawn: no remote host, no `data:` URI, no absolute path, no `.svg`. olai knows pictures by their paths and never loads their bytes.
+[^body]: A relative `![](art/shot.png)` in a document is looked for in that document's own directory; in a note, beside the note's outline. It is served from `/media/`, and only picture suffixes, `.svg` among them, are allowed. A `..` that would climb above the served directory stops at its root. No remote host, `data:` URI or absolute path is drawn. A missing file says `this picture could not be drawn:` and its address. olai knows pictures by their paths and never loads their bytes.
 
     The first picture of a block is fetched at once, and the rest wait until you scroll near them.
 
@@ -171,7 +171,7 @@ olai reads only part of a large file, and says so: "Showing the first 500 rows."
 
 ### A picture
 
-An `<img>` pointed at `/media/<its path>`, drawn at its own size, up to the width of the column. An `.svg` is drawn in that same element, which will not run it, and the `/media/` route answers an SVG with `default-src 'none'; sandbox`, so reaching that URL another way gives an inert document. Markdown may name a picture, but not an `.svg`.
+An `<img>` pointed at `/media/<its path>`, drawn at its own size, up to the width of the column. An `.svg` is drawn in that same element, which will not run it, whether its own page or a document draws it. The `/media/` route answers an SVG with `default-src 'none'; sandbox`, so reaching that URL another way gives an inert document.
 
 ### A `.pdf`
 

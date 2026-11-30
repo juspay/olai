@@ -51,7 +51,35 @@ import { escapeHtml } from "./tags.ts"
 import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
+import { undrawn, WRITTEN_SRC } from "./rewrite/pictures.ts"
 import { applyWikilink } from "./wikilinks.ts"
+
+/**
+ * A PICTURE WHOSE FILE DID NOT ARRIVE says so where it would have been, as the
+ * box a picture the render could not resolve is (./rewrite/pictures.ts) —
+ * named by the address it was written with, which every drawn picture
+ * carries. Whether a file is there is only known when its fetch fails, so it
+ * is decided here, on the page, and a redraw of the block is what tries again.
+ *
+ * Heard in the CAPTURE phase on the block's own element, because `error` does
+ * not bubble, and it goes with that element. A wikilink embed keeps its marks,
+ * so the directory moving redraws it as a picture again ({@link applyWikilink}).
+ */
+const unfetched = {
+  capture: true,
+  handleEvent: (event: Event): void => {
+    const picture = event.target
+    if (!(picture instanceof HTMLImageElement)) return
+    const src = picture.getAttribute(WRITTEN_SRC)
+    if (src === null) return
+    const box = undrawn(src)
+    const said = document.createElement("span")
+    for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
+    for (const { name, value } of picture.attributes) if (name.startsWith("data-wikilink")) said.setAttribute(name, value)
+    said.textContent = box.text
+    picture.replaceWith(said)
+  },
+}
 
 /**
  * A DRAWING FOR A FENCE — what a caller hands {@link Markdown} for a language,
@@ -196,6 +224,7 @@ export function Markdown(props: {
           // wrapper, because what the rule blurs is what is inside it.
           data-markdown={waitingMark(waiting())}
           aria-busy={busyMark(waiting())}
+          on:error={unfetched}
           // Safe because the pipeline sanitises (see ./render.ts), and because
           // the text of the file it came from is escaped when there is no
           // pipeline yet.
