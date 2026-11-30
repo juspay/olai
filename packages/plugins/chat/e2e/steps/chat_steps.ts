@@ -312,6 +312,124 @@ When(
   },
 );
 
+/** EVERYTHING THE COMPOSER'S HEIGHT IS MADE OF, read off the real box — the
+ *  behaviour below IS the geometry, so the browser is what the step reads
+ *  rather than a class or a style rule. */
+const readComposer = async (world: OlaiWorld) => {
+  const box = await chatBox(world);
+  return await box.evaluate((node) => {
+    const field = node as HTMLTextAreaElement;
+    const style = getComputedStyle(field);
+    return {
+      height: field.getBoundingClientRect().height,
+      client: field.clientHeight,
+      content: field.scrollHeight,
+      line: parseFloat(style.lineHeight),
+      padding: parseFloat(style.paddingTop) + parseFloat(style.paddingBottom),
+      border: parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth),
+      rows: field.rows,
+      overflow: style.overflowY,
+      viewport: window.innerHeight,
+      inline: field.style.height,
+      value: field.value,
+    };
+  });
+};
+
+/** What the box measured when it rested, so growth and the shrink after a send
+ *  are compared with the same box rather than with a number written down here.
+ *  The type size can change mid-scenario, so the resting height is re-recorded
+ *  every time the box is read at rest. */
+const restingComposer = new WeakMap<OlaiWorld, number>();
+
+/** THE BOX AT REST: as tall as its own `rows`, and not scrolling. Read as its
+ *  parts rather than against a pixel number, because the page's type size may
+ *  have changed since the box was mounted. */
+const expectTwoLines = async (world: OlaiWorld) => {
+  const read = await readComposer(world);
+  const floor = read.rows * read.line + read.padding + read.border;
+  assert.ok(
+    read.height + 1 >= floor,
+    `the composer is ${read.height}px tall, short of the ${floor}px its ` +
+      `${read.rows} rows need — its first line is clipped`,
+  );
+  assert.ok(
+    read.content <= read.client + 1,
+    `the composer is ${read.content}px of content in a ${read.client}px box ` +
+      "and scrolls; at rest it has nothing to scroll",
+  );
+  restingComposer.set(world, read.height);
+  return read;
+};
+
+Then(
+  "the chat input rests at two full lines without scrolling",
+  async function (this: OlaiWorld) {
+    const read = await expectTwoLines(this);
+    assert.strictEqual(read.value, "", "the composer is not empty");
+  },
+);
+
+Then(
+  "the chat input still rests at two full lines without scrolling",
+  async function (this: OlaiWorld) {
+    await expectTwoLines(this);
+  },
+);
+
+When(
+  "I type a message long enough to fill the chat input",
+  async function (this: OlaiWorld) {
+    await (await chatBox(this)).fill(
+      Array.from({ length: 40 }, (_, at) => `line ${at + 1} of a message with room to grow`).join("\n"),
+    );
+  },
+);
+
+Then(
+  "the chat input has grown taller than its resting height",
+  async function (this: OlaiWorld) {
+    const resting = restingComposer.get(this);
+    assert.ok(resting !== undefined, "no resting height was measured before the message");
+    await this.waitUntil(
+      async () => (await readComposer(this)).height > resting + 8,
+      "the chat input to grow with the message",
+      POLL_TIMEOUT,
+    );
+  },
+);
+
+Then(
+  "the chat input scrolls inside rather than growing past its share of the window",
+  async function (this: OlaiWorld) {
+    await this.waitUntil(
+      async () => {
+        const read = await readComposer(this);
+        return /auto|scroll/.test(read.overflow) &&
+          read.content > read.client + 1 &&
+          read.client <= read.viewport * 0.45;
+      },
+      "the chat input to scroll inside a bounded height",
+      POLL_TIMEOUT,
+    );
+  },
+);
+
+Then(
+  "the chat input is back at its resting height",
+  async function (this: OlaiWorld) {
+    const resting = restingComposer.get(this);
+    assert.ok(resting !== undefined, "no resting height was measured before the message");
+    await this.waitUntil(
+      async () => (await readComposer(this)).height <= resting + 1,
+      `the chat input to shrink back to ${resting}px`,
+      POLL_TIMEOUT,
+    );
+    const read = await expectTwoLines(this);
+    assert.strictEqual(read.value, "", "the composer is not empty after a send");
+  },
+);
+
 /**
  * How many times this tab asked the set what the armed nodes are CALLED, since
  * the mark — the chip strip's one question (`client/chat/chips.ts`).

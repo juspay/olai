@@ -161,6 +161,56 @@ const CONTROL =
  *  it: the row in the completion list, and the guard in the send. */
 const LOGIN = "login"
 
+/**
+ * A textarea as tall as what is in it — the same measurement
+ * `packages/plugins/outlines/src/browser/edit/RowEditor.tsx` uses for a note,
+ * and for the same reason: the honest alternative, `field-sizing: content`, is
+ * not yet everywhere olai runs.
+ *
+ * AN EMPTY BOX IS NEVER MEASURED. `rows` owns that height, and a measurement
+ * taken for it is the bug this function was rewritten for: an engine that
+ * reports an empty textarea's `scrollHeight` short of its rows — or a layout
+ * that has not happened yet — pins a height nothing later revisits, so the
+ * placeholder is clipped and a scrollbar sits beside it until the next
+ * keystroke. Leaving no inline height also lets the box follow a change of
+ * type size, which a pixel height cannot.
+ *
+ * Once there are words, the BOX'S NATURAL HEIGHT is the floor. `scrollHeight`
+ * is the source of growth, but some engines under-report the box around a
+ * nearly-empty value, so the measured height is never allowed below the height
+ * the box asks for with no inline size.
+ *
+ * The MAXIMUM and the scrolling are the class list's (`max-h-[40vh]
+ * overflow-y-auto`). Past that height the inline size is clamped and the rest
+ * scrolls, so a pasted essay cannot push the conversation above it off the
+ * page.
+ *
+ * The border is added here and not in the note's copy because this box has
+ * one: `scrollHeight` counts content and padding, while an inline `height` is
+ * the border box, so without it the last line sits a border-width inside its
+ * own scroll area.
+ */
+const fit = (field: HTMLTextAreaElement): void => {
+  if (field.value === "") {
+    field.style.height = ""
+    return
+  }
+  field.style.height = "auto"
+  // A field in a closed tab or a detached panel measures every dimension as
+  // zero. There is nothing honest to pin; leave `rows` in charge until it is
+  // on screen and has something to measure.
+  if (field.offsetHeight === 0) {
+    field.style.height = ""
+    return
+  }
+  // With no inline height the box asks for its own: `rows` while the words are
+  // short, the content once they are not. That natural height is the floor;
+  // the border is the difference between it and what `scrollHeight` counts.
+  const natural = field.offsetHeight
+  const border = natural - field.clientHeight
+  field.style.height = `${Math.max(natural, field.scrollHeight + border)}px`
+}
+
 export function Composer(props: {
   readonly chat: Chat
   /** The files attached and not yet sent. Made by the panel, because the
@@ -185,6 +235,25 @@ export function Composer(props: {
   let picker: HTMLInputElement | undefined
   let shutter: HTMLInputElement | undefined
   let camcorder: HTMLInputElement | undefined
+
+  /** THE BOX IS AS TALL AS WHAT IS IN IT, on every change to the draft and not
+   *  only the ones that arrive as keystrokes: taking a completion rewrites the
+   *  value, a refused send puts the words back, and `spend` empties it after a
+   *  send. Those last two are why this reads the draft rather than hanging off
+   *  `onInput` alone.
+   *
+   *  The microtask is load-bearing. Solid runs effects in creation order, and
+   *  this one is created before the JSX that binds `value`, so measuring here
+   *  would read the previous message on every keystroke. One turn later the
+   *  binding has run and the field holds what the draft says. */
+  createEffect(
+    on(draft, () => {
+      queueMicrotask(() => {
+        const field = input
+        if (field !== undefined) fit(field)
+      })
+    }),
+  )
 
   /**
    * What either file DOOR does with what it was handed.
@@ -783,10 +852,11 @@ export function Composer(props: {
 
       {/* The box takes the whole width and the controls sit UNDER it, rather
           than three things of three different shapes sharing a row. A textarea
-          two lines tall beside a pair of one-line buttons has no alignment that
-          is right: bottom-aligned they hang off its corner, centred they float
-          in the middle of it. A row of its own gives them one edge to line up
-          on, and gives the box the width it is actually for. */}
+          that starts two lines tall beside a pair of one-line buttons has no
+          alignment that is right: bottom-aligned they hang off its corner,
+          centred they float in the middle of it. A row of its own gives them
+          one edge to line up on, and gives the box the width it is actually
+          for. */}
       {/* NEVER disabled. It was, on the reasoning that the server refuses a
           send mid-turn — but the refusal was the thing to fix, not the box.
           Turning it off cost the caret, so coming back meant reaching for the
@@ -800,9 +870,14 @@ export function Composer(props: {
         // was a `box-shadow` under the app's own outline (the `outline-none`
         // never removed that one — `@olai/appearance/chrome.css` is
         // unlayered), and forced colours deletes box-shadows outright.
+        // ...AND IT GROWS WITH WHAT IS TYPED, up to a share of the window and
+        // no further: `fit` measures the content, `max-h-[40vh]` clamps the
+        // measurement, and `overflow-y-auto` scrolls the rest. The share is
+        // there so a pasted paragraph cannot take the conversation above it
+        // away, which is the one thing a chat box may not do.
         // ...AND ITS TWO LINES SIT TIGHTER ON A SHORT SCREEN, where the room
         // around them is room the conversation above does not get.
-        class="w-full resize-none rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1"
+        class="max-h-[40vh] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1"
         data-testid={TESTID.chatInput}
         // WHAT THE RETURN KEY DOES, said to the on-screen keyboard: this box's
         // Enter sends (`onKey`, one scroll down — Shift+Enter is the newline),
