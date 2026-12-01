@@ -3915,13 +3915,13 @@
       hasInstallScript = false;
     };
   };
-  "cross-spawn@7.0.6" = fetchurl
+  "cross-spawn@7.1.2" = fetchurl
     {
-      url = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz";
-      hash = "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==";
+      url = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz";
+      hash = "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz";
+      tarballUrl = "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz";
       dependencies = {
         "path-key" = "^3.1.0";
         "shebang-command" = "^2.0.0";
