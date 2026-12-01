@@ -20,13 +20,15 @@ const seeded = (seed: number): (() => number) => {
   }
 }
 
-/** `count` texts of up to `pieces` pieces each. */
-export const generatedTexts = (count: number, pieces: number, seed = 7): ReadonlyArray<string> => {
+/** `count` texts of up to `pieces` pieces each, drawn from the marks and
+ *  any `more` a test needs among them. */
+export const generatedTexts = (count: number, pieces: number, seed = 7, more: ReadonlyArray<string> = []): ReadonlyArray<string> => {
   const next = seeded(seed)
+  const from = [...PIECES, ...more]
   return Array.from({ length: count }, () => {
     const length = 1 + Math.floor(next() * pieces)
     let text = ""
-    for (let at = 0; at < length; at++) text += PIECES[Math.floor(next() * PIECES.length)]
+    for (let at = 0; at < length; at++) text += from[Math.floor(next() * from.length)]
     return text
   })
 }

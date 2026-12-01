@@ -82,6 +82,7 @@ import { excerptOf } from "./note/excerpt.ts"
 import { NoteLine } from "./note/Line.tsx"
 import { measuredAt } from "./note/preview.ts"
 import { previewLine } from "@olai/prose/preview.ts"
+import { type Span, spansFit } from "@olai/prose/hidden.ts"
 import { Note } from "./Note.tsx"
 import { useLicences } from "./reading.tsx"
 import { dressed } from "./faces.ts"
@@ -153,6 +154,14 @@ export function NodeBody(props: {
   const licences = useLicences()
   const zoomed = () => props.zoomed === true
   const open = () => props.expanded === true
+  /** Where the note's comments are, as the page's reading found them
+   *  (`@olai/format`'s `PageReading.noteComments`): the one answer the
+   *  preview, the excerpt, search and the open note take them from. Spans
+   *  that no longer fit the note (a frame behind a keystroke) are none. */
+  const noteHidden = (): ReadonlyArray<Span> => {
+    const spans = reading()?.noteComments?.[props.shows.node.id] ?? []
+    return spansFit(props.shows.node.desc ?? "", spans) ? spans : []
+  }
   /**
    * THE ONE DIM LINE a closed row draws under its title, as the runs it is
    * drawn from — or `undefined` for a row that draws none.
@@ -173,13 +182,13 @@ export function NodeBody(props: {
       const desc = props.shows.node.desc
       const runs = desc === undefined || desc === ""
         ? undefined
-        : excerptOf(desc, needles)
+        : excerptOf(desc, noteHidden(), needles)
       if (runs !== undefined) return { runs, hit: true }
     }
     if (props.preview !== true) return undefined
     const desc = props.shows.node.desc
     if (desc === undefined || desc === "") return undefined
-    return { runs: [{ text: previewLine(desc), lit: false }], hit: false }
+    return { runs: [{ text: previewLine(desc, noteHidden()), lit: false }], hit: false }
   })
 
   return (
@@ -237,7 +246,7 @@ export function NodeBody(props: {
                     at !== undefined && !one().hit &&
                     props.onEdit !== undefined
                   ) {
-                    props.onEdit(measuredAt(props.shows.node.desc ?? "", at))
+                    props.onEdit(measuredAt(props.shows.node.desc ?? "", noteHidden(), at))
                     return
                   }
                   props.onToggle?.()

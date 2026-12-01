@@ -29,3 +29,48 @@ export const shownText = (text: string, hidden: ReadonlyArray<Span>): string => 
   }
   return shown + text.slice(at)
 }
+
+/** Whether spans read from a text still fit `text`: each a stretch from a
+ *  `%%` to a `%%` of it. Spans that ride beside a text (a page carries a
+ *  note's beside its row) can fall behind a text being typed in, and spans
+ *  that do not fit are no answer about it. */
+export const spansFit = (text: string, hidden: ReadonlyArray<Span>): boolean =>
+  hidden.every(({ start, end }) =>
+    end <= text.length && text.startsWith("%%", start) && text.slice(start, end).trimEnd().endsWith("%%"))
+
+/** A text with its hidden stretches taken out, and the way back. */
+export interface Without {
+  /** What is left, as a line drawn from the text shows it. */
+  readonly text: string
+  /** The offset in the text of an offset in {@link Without.text}: where the
+   *  character it names was written; past the last, the text's end. */
+  readonly at: (offset: number) => number
+}
+
+/**
+ * The text with each hidden stretch taken out — what a line drawn from it
+ * reads, where `read`'s own words have nothing between the words around a
+ * comment (`kept %%x%% words` is `kept  words`). `hidden` is the reading's,
+ * in order.
+ */
+export const shownWithout = (text: string, hidden: ReadonlyArray<Span>): Without => {
+  if (hidden.length === 0) return { text, at: (offset) => offset }
+  // Each kept stretch: where it starts in the text, and in what is left.
+  const kept: Array<{ readonly from: number; readonly to: number; readonly left: number }> = []
+  let left = ""
+  let at = 0
+  for (const { start, end } of [...hidden, { start: text.length, end: text.length }]) {
+    kept.push({ from: at, to: start, left: left.length })
+    left += text.slice(at, start)
+    at = end
+  }
+  return {
+    text: left,
+    at: (offset) => {
+      // The character at `offset` is in the first kept stretch that holds it;
+      // past the last character, the end of the text.
+      const found = kept.find((one) => offset < one.left + (one.to - one.from)) ?? (kept.at(-1) as (typeof kept)[number])
+      return Math.min(found.from + Math.max(offset - found.left, 0), found.to)
+    },
+  }
+}

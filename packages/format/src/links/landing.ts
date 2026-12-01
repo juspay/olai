@@ -30,12 +30,17 @@ export type Landing =
 /** Where a standard link lands among the files `names` holds, or `null` for
  *  one this app does not resolve (`./standard.ts`'s `placeOf`) or one the
  *  address grammar has no address for. What it looked for, when it finds
- *  nothing, is the path as written beside the file that wrote it. */
+ *  nothing, is the path as written beside the file that wrote it.
+ *
+ *  A PICTURE is found by that path alone, never by the name it spells: the
+ *  page draws `![](x.png)` from the path as written (`./standard.ts`'s
+ *  `pictureOf`), and a picture the page cannot draw is one the reading calls
+ *  dead. */
 export const standardLanding = (
   names: Names,
   claims: Claims,
   from: string,
-  link: Cut,
+  link: Cut & { readonly picture?: boolean },
 ): Landing | null => {
   const place = placeOf(from, link)
   if (place === null) return null
@@ -43,7 +48,9 @@ export const standardLanding = (
     const found = addressOfPlace(claims, place)
     return found === null ? null : { found }
   }
-  const found = standardAddress(names, claims, from, link)
+  const found = link.picture === true
+    ? (names.served.has(place.path) ? addressOfPlace(claims, place) : null)
+    : standardAddress(names, claims, from, link)
   return found === null ? { lookedFor: place.path } : { found }
 }
 

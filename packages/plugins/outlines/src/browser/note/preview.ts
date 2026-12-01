@@ -14,6 +14,7 @@
  * for a row a filter found behind its ¶, and it keeps the marks the line
  * drops because it is about a POSITION and that one is about an opening.
  */
+import { type Span, shownWithout } from "@olai/prose/hidden.ts"
 import { firstLine, withoutMarks } from "@olai/prose/preview.ts"
 
 /**
@@ -35,18 +36,23 @@ import { firstLine, withoutMarks } from "@olai/prose/preview.ts"
  * the marks, the leading list marker, a first line that is not the first
  * line — is a unit test.
  */
-export const measuredAt = (desc: string, at: number): number => {
-  const first = firstLine(desc)
+export const measuredAt = (desc: string, hidden: ReadonlyArray<Span>, at: number): number => {
+  // The line is drawn from the note with its comments taken out (`@olai/
+  // prose`'s `previewLine`), so the walk is over that, and the answer is
+  // carried back to the note.
+  const shown = shownWithout(desc, hidden)
+  const text = shown.text
+  const first = firstLine(text)
   if (first === undefined) return 0
   const { start, raw } = first
   const view = withoutMarks(raw.trim())
   // The raw's leading space is off the view's left edge: the walk starts
   // where the trimmed line does.
   const base = start + (raw.length - raw.trimStart().length)
-  if (view.length === 0) return base
+  if (view.length === 0) return shown.at(base)
   let s = base
   // Past whatever marks the first letter was wrapped in, to the letter.
-  while (s < desc.length && desc[s] !== view[0]) s++
+  while (s < text.length && text[s] !== view[0]) s++
   let i = 0
   // Caret `at` in the view names the source position of the view's `at`th
   // character: the caret around a marked word is answered just past the
@@ -59,8 +65,8 @@ export const measuredAt = (desc: string, at: number): number => {
     // beyond the drawn words answers the end of the line, not the end of
     // the note.
     if (i < view.length) {
-      while (s < desc.length && desc[s] !== view[i]) s++
+      while (s < text.length && text[s] !== view[i]) s++
     }
   }
-  return Math.min(s, desc.length)
+  return shown.at(Math.min(s, text.length))
 }

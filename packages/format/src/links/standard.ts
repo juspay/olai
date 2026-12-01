@@ -14,25 +14,25 @@
  *
  *   1. the path as written, beside the file that wrote it — the rule a path
  *      has always had here, and it wins whenever it names a served file;
- *   2. when it names none and has no suffix, the same path as a Markdown
- *      document;
+ *   2. when it names none and has no suffix, the same path with a Markdown
+ *      document's suffix — that path, in that folder, and no other;
  *   3. when that names none either, the path looked up as a wikilink's name is
  *      (`./wikilink.ts`'s `wikilinkPath`): from the top of the directory,
  *      beside the writer, as the end of a path, or a bare name in any folder.
  *
- * And the fragment, for a document ({@link standardAddress}): a heading by the
- * words written, the way a wikilink's is, so `#Diet` and `#Why%20dogs%3F` land
- * where `#diet` and `#why-dogs` do; a block by its `^id`; and a line of a
- * search hit, `#L12`, which olai writes itself, untouched.
+ * And the fragment, for a Markdown document ({@link landsOn}): a heading by
+ * the words written, the way a wikilink's is, so `#Diet` and `#Why%20dogs%3F`
+ * land where `#diet` and `#why-dogs` do; a block by its `^id`; and a line of
+ * a search hit, `#L12`, which olai writes itself, untouched. Any other file's
+ * fragment is the one written: a link that worked opens what it opened.
  */
 import type { Cut } from "@olai/prose/cut.ts"
 import { slugOf } from "@olai/prose/slug.ts"
 
 import { type Address, addressOf } from "../address.ts"
-import { type Claims, fileKind, holdsBody, stemOf } from "../kinds.ts"
-import { basenameOf } from "../paths.ts"
+import type { Claims } from "../kinds.ts"
 import { isPicture } from "../serving.ts"
-import { fold, hasSuffix, type Names } from "./names.ts"
+import { hasSuffix, isProse, type Names } from "./names.ts"
 import { decodeHref, pathedOf } from "./paths.ts"
 import { wikilinkPath } from "./wikilink.ts"
 
@@ -94,28 +94,34 @@ export const addressOfPlace = (claims: Claims, place: Place): Address | null =>
 export const standardPath = (names: Names, claims: Claims, from: string, link: Cut, place: Place & { readonly kind: "file" }): string | null => {
   if (names.served.has(place.path)) return place.path
   if (!hasSuffix(claims, place.path)) {
-    const folder = place.path.slice(0, place.path.length - basenameOf(place.path).length)
-    const besides = (names.documents.get(fold(basenameOf(place.path))) ?? [])
-      .filter((path) => fold(folder + stemOf(claims, path)) === fold(place.path) && path.startsWith(folder))
-    const exact = besides.find((path) => folder + stemOf(claims, path) === place.path)
-    if (exact !== undefined || besides[0] !== undefined) return exact ?? besides[0] as string
+    const document = documentSuffixes(claims).map((ext) => place.path + ext).find((path) => names.served.has(path))
+    if (document !== undefined) return document
   }
   const written = decodeHref(link.path)
   return written === null ? null : wikilinkPath(names, claims, from, written)
+}
+
+/** The suffixes a Markdown document is served under — what a path with none
+ *  is tried with. */
+const documentSuffixes = (claims: Claims): ReadonlyArray<string> => {
+  const suffixes: Array<string> = []
+  for (const claim of claims.byKind.values()) {
+    if (claim.holds === "text" && claim.kept && claim.opaque !== true) suffixes.push(...claim.exts)
+  }
+  return suffixes
 }
 
 /** A LINE OF A SEARCH HIT, as olai writes its own fragment for one. */
 const LINE = /^L\d+$/
 
 /**
- * The fragment a standard link lands on in the file `path`: a heading by the
- * words written (`#Diet`, `#Why%20dogs%3F`), a block by its `^id`, and
- * anything else — a row of an outline, a line of a search hit — as written.
+ * The fragment a standard link lands on in the file `path`: in a Markdown
+ * document, a heading by the words written (`#Diet`, `#Why%20dogs%3F`) and a
+ * block by its `^id`; anything else — a row of an outline, a line of a search
+ * hit, a section of an HTML page — as written.
  */
 export const landsOn = (claims: Claims, path: string, fragment: string | null): string | null => {
-  if (fragment === null || fragment === "" || LINE.test(fragment)) return fragment
-  const kind = fileKind(claims, path)
-  if (kind === null || !holdsBody(claims, kind)) return fragment
+  if (fragment === null || fragment === "" || LINE.test(fragment) || !isProse(claims, path)) return fragment
   const words = decodeHref(fragment) ?? fragment
   return words.startsWith("^") ? words : slugOf(words)
 }

@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test"
 
-import { previewLine } from "@olai/prose/preview.ts"
-import { measuredAt } from "./preview.ts"
+import { previewLine as lineOf } from "@olai/prose/preview.ts"
+import { read } from "@olai/prose/read.ts"
+import { measuredAt as caretOf } from "./preview.ts"
+
+/** The note's clamped line, and where a caret on it lands, with the note's
+ *  comments where its reading says they are — as the row hands them. */
+const previewLine = (desc: string): string => lineOf(desc, read(desc).hidden)
+const measuredAt = (desc: string, at: number): number => caretOf(desc, read(desc).hidden, at)
 
 test("the first line is the first line with anything on it", () => {
   expect(previewLine("\n\n  Two ways to go:\n\n- more\n")).toBe("Two ways to go:")
@@ -115,4 +121,11 @@ test("a comment above the first drawn line is not where a caret lands", () => {
   expect(previewLine(desc)).toBe("Shown here")
   expect(measuredAt(desc, 0)).toBe(desc.indexOf("Shown"))
   expect(measuredAt(desc, 6)).toBe(desc.indexOf("here"))
+})
+
+test("a `%%` in code is text, and the comment after it is still hidden", () => {
+  const desc = "code `%%` and %%secretpreview%% b"
+  expect(previewLine(desc)).toBe("code %% and  b")
+  // The `b` after the comment is where the note keeps it.
+  expect(measuredAt(desc, "code %% and  ".length)).toBe(desc.indexOf(" b") + 1)
 })

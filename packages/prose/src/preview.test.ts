@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { fixtureRows, realDocuments } from "./corpus.testlib.ts"
+import { generatedTexts } from "./generated.testlib.ts"
 import { previewLine } from "./preview.ts"
 import { read } from "./read.ts"
 import { wikilinksShown } from "./shown.ts"
@@ -127,6 +128,9 @@ describe("Obsidian's marks and a quote on the first line", () => {
     ["%%\nhidden\n%% shown after", "shown after"],
     ["kept %%hidden%% words", "kept  words"],
     ["%%\nnot closed", "%%"],
+    ["kept %%hidden\nmore%% words", "kept  words"],
+    ["a `%%` and %%hidden%% b", "a %% and  b"],
+    ["a %%\n\nthen %%hidden%% end", "a %%"],
     ["a ==marked== word", "a marked word"],
     ["a == b and c == d", "a == b and c == d"],
     ["> [!note] Read me first\n> Then this.", "Read me first"],
@@ -135,12 +139,18 @@ describe("Obsidian's marks and a quote on the first line", () => {
   ]
   for (const [text, line] of same) {
     test(`${JSON.stringify(text)} draws ${JSON.stringify(line)}, as the parse does`, () => {
-      expect([previewLine(text), read(text).firstLine]).toEqual([line, line])
+      expect([previewLine(text, read(text).hidden), read(text).firstLine]).toEqual([line, line])
     })
   }
 
-  test("a comment that runs past the line hides the rest of it, never less than the parse", () => {
-    expect(previewLine("kept %%hidden\nmore%% words")).toBe("kept")
+  test("over generated texts, the line never holds a word the reading does not", () => {
+    // A fence's info string is not a word either, and the shortcut does not
+    // know fences: those texts are the fixtures' business, above.
+    for (const text of generatedTexts(3000, 12, 23, ["secret", "%%secret", "secret%%"]).filter((one) => !one.includes("```"))) {
+      const said = read(text)
+      if (said.words.includes("secret")) continue
+      expect([text, previewLine(text, said.hidden).includes("secret")]).toEqual([text, false])
+    }
   })
 })
 
@@ -158,6 +168,6 @@ test("the first line of every fixture note and docs page is the line the parse d
   ]
   expect(texts.length).toBeGreaterThan(50)
   for (const one of texts) {
-    expect([one.from, previewLine(one.text)]).toEqual([one.from, read(one.text).firstLine])
+    expect([one.from, previewLine(one.text, read(one.text).hidden)]).toEqual([one.from, read(one.text).firstLine])
   }
 })

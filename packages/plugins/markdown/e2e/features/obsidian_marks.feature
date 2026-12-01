@@ -65,3 +65,11 @@ Feature: Obsidian's comments are hidden and its highlights are marked
     Then the note of "herbs" is formatted
     And the row "herbs" hides "zanzibar" and draws "Water every morning."
     And there should be no page errors
+
+  @corpus:wikilinks
+  Scenario: A `%%` the parse reads as text does not uncover the comment after it
+    Given I open the outline "ledges.olai"
+    Then the row "coded" hides "secretpreview" and draws "and"
+    When I type "excerptword" into the filter box
+    Then the row "later" hides "secretexcerpt" and draws "excerptword"
+    And there should be no page errors

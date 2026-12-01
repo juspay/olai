@@ -127,7 +127,7 @@ test("a row found only behind its ¶ carries the words to excerpt", () => {
 })
 
 test("the excerpt is a window on the hit, one line, with the word lit in it", () => {
-  const runs = excerptOf(NOTE, ["alcove"])
+  const runs = excerptOf(NOTE, [], ["alcove"])
   expect(runs).toBeDefined()
   const said = (runs ?? []).map((run) => run.text).join("")
   expect(said).toContain("Measure the alcove before ordering.")
@@ -143,7 +143,7 @@ test("the marks around a word survive the cut, because they are what the note sa
   // opening, and tidies). Stripping `**` would move every offset after it away
   // from where the matcher found the hit — so the marks stay, and the word is
   // lit INSIDE them (grok, #240, asking for this pinned rather than argued).
-  const runs = excerptOf("- **walnut** — six week lead time", ["walnut"]) ?? []
+  const runs = excerptOf("- **walnut** — six week lead time", [], ["walnut"]) ?? []
   expect(runs.map((run) => run.text).join("")).toBe(
     "- **walnut** — six week lead time",
   )
@@ -155,9 +155,9 @@ test("the marks around a word survive the cut, because they are what the note sa
 })
 
 test("a note the query is not in has no excerpt to draw", () => {
-  expect(excerptOf("Two ways to go: walnut or birch.", ["alcove"])).toBeUndefined()
-  expect(excerptOf("", ["alcove"])).toBeUndefined()
-  expect(excerptOf("Two ways to go", [])).toBeUndefined()
+  expect(excerptOf("Two ways to go: walnut or birch.", [], ["alcove"])).toBeUndefined()
+  expect(excerptOf("", [], ["alcove"])).toBeUndefined()
+  expect(excerptOf("Two ways to go", [], [])).toBeUndefined()
 })
 
 test("the window opens on the hit's own LINE, not a fixed count back", () => {
@@ -166,6 +166,7 @@ test("the window opens on the hit's own LINE, not a fixed count back", () => {
   // back instead would start halfway through the item above.
   const runs = excerptOf(
     "Two ways to go:\n\n- **walnut** — six week lead time\n- *birch* — in stock today\n\nMeasure the alcove before ordering.",
+    [],
     ["alcove"],
   ) ?? []
   expect(runs.map((run) => run.text).join("")).toBe(
@@ -174,7 +175,7 @@ test("the window opens on the hit's own LINE, not a fixed count back", () => {
 })
 
 test("a short note is its own excerpt, with no marks pretending it was cut", () => {
-  const runs = excerptOf("walnut or birch", ["birch"]) ?? []
+  const runs = excerptOf("walnut or birch", [], ["birch"]) ?? []
   expect(runs.map((run) => run.text).join("")).toBe("walnut or birch")
   expect(runs).toEqual([
     { text: "walnut or ", lit: false },
