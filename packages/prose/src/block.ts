@@ -26,6 +26,8 @@ import type { CompileContext, Extension as FromMarkdownExtension, Token as FromM
 import { markdownLineEndingOrSpace, markdownSpace } from "micromark-util-character"
 import type { Construct, Effects, Extension, State, TokenizeContext } from "micromark-util-types"
 
+import { blockIdCode } from "./alphabets.ts"
+
 /** A block id where it was written. */
 export interface BlockIdNode extends Node {
   readonly type: "blockId"
@@ -56,11 +58,6 @@ declare module "micromark-util-types" {
 }
 
 const CARET = 94
-const DASH = 45
-
-/** A letter, a digit or `-`: what an id is spelled in. */
-const idCode = (code: number | null): boolean =>
-  code !== null && (code === DASH || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122))
 
 /** `^name` where a word starts, then nothing but spaces to the end of the
  *  text it is in. */
@@ -70,7 +67,7 @@ const blockId: Construct = {
     const previous = this.previous
     let size = 0
     const name: State = (code) => {
-      if (idCode(code)) {
+      if (blockIdCode(code)) {
         size++
         effects.consume(code)
         return name

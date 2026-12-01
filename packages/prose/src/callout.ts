@@ -28,6 +28,8 @@ import { factorySpace } from "micromark-factory-space"
 import { markdownLineEnding, markdownSpace } from "micromark-util-character"
 import type { Construct, Effects, Extension, State, TokenizeContext } from "micromark-util-types"
 
+import { calloutTypeCode } from "./alphabets.ts"
+
 /** A callout's title line: the words written after its marker. */
 export interface CalloutTitleNode extends Parent {
   readonly type: "calloutTitle"
@@ -98,11 +100,6 @@ const CLOSE = 93
 const BANG = 33
 const PLUS = 43
 const DASH = 45
-const UNDERSCORE = 95
-
-/** A letter, a digit, `-` or `_`: what a kind is spelled in. */
-const kindCode = (code: number | null): boolean =>
-  code !== null && (code === DASH || code === UNDERSCORE || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122))
 
 /** `[!kind]`, a fold, and a title, to the line's end. */
 const head: Construct = {
@@ -117,7 +114,7 @@ const head: Construct = {
       return kind
     }
     const kind: State = (code) => {
-      if (kindCode(code)) {
+      if (calloutTypeCode(code)) {
         size++
         effects.consume(code)
         return kind

@@ -20,6 +20,7 @@
  * no rule of its own for where a comment ends, so it cannot draw a word the
  * parse hid.
  */
+import { BLOCK_ID, CALLOUT_TYPE } from "./alphabets.ts"
 import { type Span, shownWithout } from "./hidden.ts"
 import { wikilinksShown } from "./shown.ts"
 
@@ -46,10 +47,13 @@ export const firstLine = (text: string): { readonly start: number; readonly raw:
 }
 
 /** A quote that opens with a callout's marker and nothing after it. */
-const TITLELESS = /^\s*>\s?\[![\w-]+\][+-]?\s*$/
+const TITLELESS = new RegExp(`^\\s*>\\s?\\[![${CALLOUT_TYPE}]+\\][+-]?\\s*$`)
 
 /** A quote's marks and a callout's marker, at the start of a line. */
-const QUOTED = /^(?:>\s?)+(?:\[![\w-]+\][+-]?\s*)?/
+const QUOTED = new RegExp(`^(?:>\\s?)+(?:\\[![${CALLOUT_TYPE}]+\\][+-]?\\s*)?`)
+
+/** A block id that ends a line. */
+const LAST_ID = new RegExp(`\\s\\^[${BLOCK_ID}]+\\s*$`)
 
 /** The first line a text draws, as words; `hidden` is the reading's comment
  *  spans. */
@@ -80,7 +84,7 @@ export const withoutMarks = (line: string): string => {
   text = text.replace(/_([^_]+)_/g, "$1")
   text = text.replace(/`([^`]+)`/g, "$1")
   // A block id that ends the line is the block's name, not a word.
-  text = text.replace(/\s\^[A-Za-z0-9-]+\s*$/, "")
+  text = text.replace(LAST_ID, "")
   // A highlight, opened where a word starts and closed where one ends.
   text = text.replace(/==(?![\s=])([^=]*?[^\s=])==/g, "$1")
   // Closing ATX hashes, counted off the end rather than `replace(/\s+#+$/, "")`
