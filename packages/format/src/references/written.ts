@@ -42,7 +42,7 @@ import { decodeHref, pathedOf } from "../links/paths.ts"
 import { addressOfPlace, placeOf } from "../links/standard.ts"
 import { wikilinkKey, wikilinkRowNode } from "../links/wikilink.ts"
 import type { Read } from "@olai/prose/read.ts"
-import type { WikilinkName } from "@olai/prose/wikilink.ts"
+import type { NamedLink } from "../document.ts"
 import { type Claims } from "../kinds.ts"
 import { isMirror, isRegular, type Located, targetsOf } from "../node.ts"
 import { declaredFor, isReference, type PropDeclarations, resolvedDoc } from "../typing.ts"
@@ -128,12 +128,13 @@ export interface Linked extends Points {
   readonly address: Address
 }
 
-/** A WIKILINK, with the name as written — what the reading resolves against
- *  the name index when it reads. */
+/** A link filed by NAME ({@link NamedLink}) — a wikilink, or a relative
+ *  standard link — what the reading resolves against the name index when it
+ *  reads. */
 export interface Named extends Points {
   readonly writes: "name"
   readonly way: "link"
-  readonly wikilink: WikilinkName
+  readonly link: NamedLink
 }
 
 /** A DECLARED PROPERTY VALUE, with the property KEY it was written under, AS
@@ -187,13 +188,13 @@ export const contributionsOf = (
       if (tag.charAt(0) !== "@") continue
       found.push({ writes: "plain", part: "tags", key: tag, way: "mention", at: undefined })
     }
-    for (const link of face.wikilinks ?? []) wikiInto(found, claims, link, undefined)
+    for (const link of face.named ?? []) namedInto(found, claims, link, undefined)
     return found
   }
   // THE FACE SAYS whether any record of the file writes a name — a wikilink,
   // or a relative standard link, which is filed by the name its path spells
   // too — so a file that writes neither pays no scan of its titles and notes.
-  const linking = face.wikilinks !== undefined
+  const linking = face.named !== undefined
   for (const located of records) {
     // THE FIELDS, under the ROWS they name — the mirror a placement points
     // with and the three edge fields a record writes, in declaration order.
@@ -215,7 +216,7 @@ export const contributionsOf = (
     for (const tag of writtenTags(located.node)) {
       found.push({ writes: "plain", part: "tags", key: tag, way: "tag", at: located })
     }
-    if (linking) for (const link of recordWikilinks(located)) wikiInto(found, claims, link, located)
+    if (linking) for (const link of recordNamedLinks(located)) namedInto(found, claims, link, located)
   }
   return found
 }
@@ -234,19 +235,19 @@ const linkInto = (found: Array<Written>, address: Address, at: Located | undefin
   )
 }
 
-/** A WIKILINK, filed under the name it writes rather than the file it finds
+/** A NAMED LINK, filed under the name it writes rather than the file it finds
  *  (`./links/wikilink.ts`'s `wikilinkKey`) — the NAMES part, and for its
  *  reason: which file a name finds moves with the directory, so the reading
  *  resolves it when it reads and a file arriving makes no one re-read another
  *  file. A link to the writer's own heading refers to nothing else, and is not
  *  filed. A link to a ROW is filed a second time, under the row's own id,
  *  which is where the node arm of the reading asks. */
-const wikiInto = (found: Array<Written>, claims: Claims, link: WikilinkName, at: Located | undefined): void => {
+const namedInto = (found: Array<Written>, claims: Claims, link: NamedLink, at: Located | undefined): void => {
   const key = wikilinkKey(claims, link.target)
-  if (key !== null) found.push({ writes: "name", part: "names", key, way: "link", at, wikilink: link })
+  if (key !== null) found.push({ writes: "name", part: "names", key, way: "link", at, link })
   const node = wikilinkRowNode(claims, link)
   if (node?.kind === "node") {
-    found.push({ writes: "name", part: "rows", key: node.id, way: "link", at, wikilink: link })
+    found.push({ writes: "name", part: "rows", key: node.id, way: "link", at, link })
   }
 }
 
@@ -420,13 +421,14 @@ export const readAddresses = (claims: Claims, from: string, said: Read): Readonl
   return found ?? NO_LINKS
 }
 
-/** The wikilinks some readings write, each as the name it looks up, in order
- *  and never twice — and every standard link to a path, as the name its path
- *  spells, carrying the address it was written with: a link whose path names
- *  no file is looked up by that name (`../links/standard.ts`), so the index
- *  files it where a wikilink to the name is filed. */
-export const wikilinkNames = (reads: ReadonlyArray<Read>): ReadonlyArray<WikilinkName> => {
-  let named: Map<string, WikilinkName> | undefined
+/** The links some readings write that are looked up by name, in order and
+ *  never twice: each wikilink, as the name it looks up, and every standard
+ *  link to a path, as the name its path spells, carrying the address it was
+ *  written with — a link whose path names no file is looked up by that name
+ *  (`../links/standard.ts`), so the index files it where a wikilink to the
+ *  name is filed. */
+export const namedLinks = (reads: ReadonlyArray<Read>): ReadonlyArray<NamedLink> => {
+  let named: Map<string, NamedLink> | undefined
   for (const said of reads) {
     for (const link of said.wikilinks) {
       // Told apart by a key of this loop's own, never read back.
@@ -443,13 +445,13 @@ export const wikilinkNames = (reads: ReadonlyArray<Read>): ReadonlyArray<Wikilin
   return named === undefined ? NO_NAMES : [...named.values()]
 }
 
-const NO_NAMES: ReadonlyArray<WikilinkName> = []
+const NO_NAMES: ReadonlyArray<NamedLink> = []
 
-/** The wikilinks one record writes in its title and its note — what the table
- *  files under each name, beside {@link recordContributions}. A placement
- *  writes none. */
-export const recordWikilinks = (located: Located): ReadonlyArray<WikilinkName> => {
+/** The named links one record writes in its title and its note — what the
+ *  table files under each name, beside {@link recordContributions}. A
+ *  placement writes none. */
+export const recordNamedLinks = (located: Located): ReadonlyArray<NamedLink> => {
   if (isMirror(located.node)) return NO_NAMES
   const said = recordRead(located.node)
-  return wikilinkNames(said.desc === null ? [said.title] : [said.title, said.desc])
+  return namedLinks(said.desc === null ? [said.title] : [said.title, said.desc])
 }

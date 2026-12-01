@@ -17,6 +17,7 @@ import { cut, type Cut } from "@olai/prose/cut.ts"
 import type { WikilinkName } from "@olai/prose/wikilink.ts"
 
 import type { Address } from "../address.ts"
+import type { NamedLink } from "../document.ts"
 import type { Claims } from "../kinds.ts"
 import type { Names } from "./names.ts"
 import { addressOfPlace, type Place, placeOf, standardAddress } from "./standard.ts"
@@ -68,11 +69,12 @@ export const wikilinkLanding = (
 }
 
 /**
- * The address a NAME the index filed lands on — a wikilink's, or a standard
- * link's that carries the address it was `written` with, which is resolved by
- * the standard rule, path as written first ({@link standardAddress}).
+ * The address a link the index filed by NAME lands on ({@link NamedLink}) —
+ * a wikilink's, or a standard link's, which carries the address it was
+ * `written` with and is resolved by the standard rule, path as written first
+ * ({@link standardAddress}).
  */
-export const nameAddress = (names: Names, claims: Claims, from: string, name: WikilinkName): Address | null =>
+export const nameAddress = (names: Names, claims: Claims, from: string, name: NamedLink): Address | null =>
   name.written === undefined ? wikilinkAddress(names, claims, from, name) : standardNameAddress(names, claims, from, name.written)
 
 /**

@@ -100,19 +100,22 @@ import { Address, addressOf, DocumentPath, printAddress } from "./address.ts"
 import { Custom } from "./custom.ts"
 import { writtenTags } from "./derive.ts"
 import { frontmatterIn, matterTags } from "./frontmatter.ts"
-import { readAddresses, recordLinks, wikilinkNames } from "./references/written.ts"
+import { readAddresses, recordLinks, namedLinks } from "./references/written.ts"
 import { keepBodyRead, recordRead } from "./kept.ts"
 import { fileKind, type Claims, stemOf } from "./kinds.ts"
 import { isMirror, Located } from "./node.ts"
 
-/** A wikilink as the name it looks up (`@olai/prose`'s `wikilink.ts`), on the
- *  wire: the target and its `#` parts, never joined into one string — and, for
- *  a standard link looked up by name, the address it was written with. */
-export const WikilinkName = Schema.Struct({
+/** A link the index files by the NAME it looks up, on the wire: a wikilink's
+ *  target and its `#` parts, never joined into one string (`@olai/prose`'s
+ *  `wikilink.ts`) — or a relative standard link's, its target the path it
+ *  writes and `written` the address as written, which is looked up by that
+ *  name when the path names no file (`./links/standard.ts`). */
+export const NamedLink = Schema.Struct({
   target: Schema.String,
   fragments: Schema.Array(Schema.String),
   written: Schema.optionalKey(Schema.String),
 })
+export type NamedLink = typeof NamedLink.Type
 
 /**
  * WHAT EVERY DOCUMENT HAS, whichever kind it is — the fields a feature is
@@ -147,14 +150,14 @@ export const Face = Schema.Struct({
    *  which are two namespaces over one alphabet (`./derive.ts`): its prose's,
    *  and for a Markdown document, those its `tags:` property names. */
   tags: Schema.Array(Tag),
-  /** The NAMES its prose writes, each as the name it looks up — a wikilink's
-   *  target and its `#` parts, kept apart, and every relative standard link
-   *  as the name its path spells, carrying the address it was written with
-   *  (`./references/written.ts`'s `wikilinkNames`) — never twice; absent
-   *  when it writes none. Names rather than addresses, because which file a
-   *  name finds moves with the directory (`./links/wikilink.ts`,
+  /** The links its prose writes that the reading looks up by NAME — each
+   *  wikilink, and every relative standard link as the name its path spells,
+   *  carrying the address it was written with ({@link NamedLink},
+   *  `./references/written.ts`'s `namedLinks`) — never twice; absent when it
+   *  writes none. Names rather than addresses, because which file a name
+   *  finds moves with the directory (`./links/wikilink.ts`,
    *  `./links/standard.ts`); the reading resolves them when it reads. */
-  wikilinks: Schema.optionalKey(Schema.Array(WikilinkName)),
+  named: Schema.optionalKey(Schema.Array(NamedLink)),
   /**
    * The named facts the file writes ABOUT ITSELF — a `.md`'s YAML frontmatter,
    * read by {@link ./frontmatter.ts} and answered by `prop:` in the query
@@ -237,14 +240,14 @@ const FACES = new WeakMap<Document, Face>()
 export const faceOf = (document: Document): Face => {
   const held = FACES.get(document)
   if (held !== undefined) return held
-  const { path, title, links, tags, props, wikilinks } = document
+  const { path, title, links, tags, props, named } = document
   const face: Face = {
     path,
     title,
     links,
     tags,
     props,
-    ...(wikilinks === undefined ? {} : { wikilinks }),
+    ...(named === undefined ? {} : { named }),
   }
   FACES.set(document, face)
   return face
@@ -411,7 +414,7 @@ export const outlineDocument = (
     reads.push(said.title)
     if (said.desc !== null) reads.push(said.desc)
   }
-  const named = wikilinkNames(reads)
+  const named = namedLinks(reads)
   return {
     kind: fileKind(claims, file) ?? (() => { throw new Error(`unclaimed outline: ${file}`) })(),
     holds: "nodes",
@@ -423,7 +426,7 @@ export const outlineDocument = (
     title: stemOf(claims, file),
     links,
     tags,
-    ...(named.length === 0 ? {} : { wikilinks: named }),
+    ...(named.length === 0 ? {} : { named }),
     // A FILE writes no properties of its own here: an outline's named facts
     // are on its records, where `outlines_prop` puts them, and a `.olai` has no
     // frontmatter to read. Empty because nothing wrote one, which is the same
@@ -540,7 +543,7 @@ export const bodiedFace = (
   // references.
   const said = prose(body)
   const props = frontmatterIn(body)
-  const named = wikilinkNames([said])
+  const named = namedLinks([said])
   return keepBodyRead({
     kind: claim.kind,
     holds: "text",
@@ -554,7 +557,7 @@ export const bodiedFace = (
     // The tags its `tags:` property names, then the ones its prose writes,
     // each once (`./frontmatter.ts`'s `matterTags`).
     tags: taggedBy(props, said.tags),
-    ...(named.length === 0 ? {} : { wikilinks: named }),
+    ...(named.length === 0 ? {} : { named }),
     // The record a document is allowed to write about itself, and the one
     // field of this face that is not derived from prose at all.
     props,

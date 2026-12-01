@@ -163,7 +163,7 @@ import { type Contribution, contributionsOf, type Part, PARTS, propertiesOf, typ
 import { byCorpus } from "../derive.ts"
 import { type Claims } from "../kinds.ts"
 import { type PropDeclarations, sameTyping } from "../typing.ts"
-import type { WikilinkName } from "@olai/prose/wikilink.ts"
+import type { NamedLink } from "../document.ts"
 
 /**
  * ONE SOURCE UNDER ONE KEY — a record of an outline, or the BODY itself when
@@ -186,7 +186,7 @@ import type { WikilinkName } from "@olai/prose/wikilink.ts"
  * well as in the type, so a stale link cannot lend its way to the rest
  * ({@link fileAt}).
  */
-export type Source = Outright | RowLink | Wikilink
+export type Source = Outright | RowLink | ByName
 
 /** What every source says: who points, and how it says the target. */
 interface Referrer {
@@ -220,14 +220,15 @@ export interface RowLink extends Referrer {
   readonly paths: ReadonlyArray<string>
 }
 
-/** A WIKILINK, with the names this source writes under the key: in the NAMES
- *  part, which the reading resolves against the revision's own membership; in
- *  the ROWS part, the names of the wikilinks to a ROW of that id. It counts
- *  where the name finds a file that draws what the key names
+/** A LINK BY NAME — a wikilink, or a relative standard link the index files
+ *  by the name its path spells — with the names this source writes under the
+ *  key: in the NAMES part, which the reading resolves against the revision's
+ *  own membership; in the ROWS part, the names that find a ROW of that id. It
+ *  counts where the name finds a file that draws what the key names
  *  ({@link ./referring.ts}). */
-export interface Wikilink extends Referrer {
-  readonly counts: "wikilink"
-  readonly written: ReadonlyArray<WikilinkName>
+export interface ByName extends Referrer {
+  readonly counts: "by name"
+  readonly written: ReadonlyArray<NamedLink>
 }
 
 /** The declared keys of a source that wrote the target under none, which is
@@ -470,7 +471,7 @@ const fileEach = (into: Filling, face: Face, contributions: ReadonlyArray<Contri
   for (const contribution of contributions) {
     const { at, way } = contribution
     const source: Source = contribution.writes === "name"
-      ? { counts: "wikilink", at, face, ways: [way], written: [contribution.wikilink] }
+      ? { counts: "by name", at, face, ways: [way], written: [contribution.link] }
       : {
         counts: "outright",
         at,
@@ -853,12 +854,12 @@ const grownBy = (held: Source, entry: Source): Source | undefined => {
       ? held
       : { counts: "row link", at: held.at, face: held.face, ways, paths }
   }
-  if (held.counts === "wikilink" && entry.counts === "wikilink") {
+  if (held.counts === "by name" && entry.counts === "by name") {
     const ways = withWay(held.ways, way)
     const written = joined(held.written, entry.written, sameName)
     return ways === held.ways && written === held.written
       ? held
-      : { counts: "wikilink", at: held.at, face: held.face, ways, written }
+      : { counts: "by name", at: held.at, face: held.face, ways, written }
   }
   return undefined
 }
@@ -882,7 +883,7 @@ const joined = <T>(
 
 /** Two names name one thing when their targets, their `#` parts and the
  *  address a standard link was written with do. */
-const sameName = (one: WikilinkName, other: WikilinkName): boolean =>
+const sameName = (one: NamedLink, other: NamedLink): boolean =>
   one.target === other.target && one.written === other.written && one.fragments.length === other.fragments.length &&
   one.fragments.every((part, at) => part === other.fragments[at])
 

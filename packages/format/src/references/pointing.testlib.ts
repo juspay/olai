@@ -38,7 +38,7 @@ import { type Address, addressOf } from "../address.ts"
 import type { Reference, Way } from "./referring.ts"
 import type { Derived } from "../derive.ts"
 import { type Document, type Face, faceOf, type FaceHead } from "../document.ts"
-import { readAddresses, recordLinks, recordWikilinks } from "./written.ts"
+import { readAddresses, recordLinks, recordNamedLinks } from "./written.ts"
 import { recordRead } from "../kept.ts"
 import { seeded } from "../fixtures.testlib.ts"
 import { fileKind, stemOf } from "../kinds.ts"
@@ -46,7 +46,7 @@ import { isMirror, isPutAway, isRegular, type Located } from "../node.ts"
 import type { OutlineSet } from "../set.ts"
 import type { Names } from "../links/names.ts"
 import { nameAddress } from "../links/landing.ts"
-import type { WikilinkName } from "@olai/prose/wikilink.ts"
+import type { NamedLink } from "../document.ts"
 
 // ── the reading as it STOOD, before the links index ────────────────────
 
@@ -79,7 +79,7 @@ export const scannedReferrers = (
   derived: Pick<Derived, "byFile">,
   names: Names,
 ): ReadonlyArray<Reference> => {
-  const wikis = (from: string, written: ReadonlyArray<WikilinkName>): ReadonlyArray<Address> =>
+  const wikis = (from: string, written: ReadonlyArray<NamedLink>): ReadonlyArray<Address> =>
     written.flatMap((link) => nameAddress(names, TEST_CLAIMS, from, link) ?? [])
   /** Ways merged per source, in the reading's own order. */
   const found = new Map<object, { source: Reference["source"]; ways: Set<Way> }>()
@@ -110,13 +110,13 @@ export const scannedReferrers = (
       const records = derived.byFile.get(face.path)
       if (records === undefined) {
         // A BODY: its prose names the node with a link or an `@`.
-        const ways = bodyWays(face, asked, naming, wikis(face.path, face.wikilinks ?? []))
+        const ways = bodyWays(face, asked, naming, wikis(face.path, face.named ?? []))
         if (ways.length > 0) add(headOf(face), ...ways)
         continue
       }
       for (const located of records) {
         if (!isRegular(located) || located.node.id === address.id) continue
-        const ways = recordWays(located, asked, naming, wikis(located.file, recordWikilinks(located)))
+        const ways = recordWays(located, asked, naming, wikis(located.file, recordNamedLinks(located)))
         if (ways.length > 0) add(located, ...ways)
       }
     }
@@ -132,7 +132,7 @@ export const scannedReferrers = (
       if (face.path === here || isPutAway(TEST_CLAIMS, face.path)) continue
       // The face is every link its file writes, so a file whose face names
       // nothing here holds no record that does.
-      if (!face.links.some(points) && !wikis(face.path, face.wikilinks ?? []).some(points)) continue
+      if (!face.links.some(points) && !wikis(face.path, face.named ?? []).some(points)) continue
       const records = derived.byFile.get(face.path)
       if (records === undefined) {
         add(headOf(face), "link")
@@ -140,7 +140,7 @@ export const scannedReferrers = (
       }
       for (const located of records) {
         if (!isRegular(located)) continue
-        if (!recordLinks(TEST_CLAIMS, located).some(points) && !wikis(located.file, recordWikilinks(located)).some(points)) continue
+        if (!recordLinks(TEST_CLAIMS, located).some(points) && !wikis(located.file, recordNamedLinks(located)).some(points)) continue
         add(located, "link")
       }
     }

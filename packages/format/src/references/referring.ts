@@ -101,7 +101,7 @@ import { byCorpus, type Derived } from "../derive.ts"
 import { Face, type FaceHead } from "../document.ts"
 import { isPutAway, isRegular, LocatedRegular } from "../node.ts"
 import { byPath } from "../paths.ts"
-import { type Pointing, pointingAt, type RowLink, type Source, type Wikilink } from "./pointing.ts"
+import { type ByName, type Pointing, pointingAt, type RowLink, type Source } from "./pointing.ts"
 import type { Way as Filed } from "./written.ts"
 import type { Reading } from "../validate.ts"
 import { nameAddress } from "../links/landing.ts"
@@ -349,7 +349,7 @@ const nodeRefs = (
  *  {@link nodeRefs}. */
 const lands = (
   at: Pick<Reading, "claims" | "names">,
-  source: RowLink | Wikilink,
+  source: RowLink | ByName,
   named: string,
   drawers: ReadonlyArray<string>,
 ): boolean => {
@@ -452,7 +452,7 @@ const wikiSourcesAt = (
   for (const source of filed) {
     // A NAME KEY IS WRITTEN BY A NAME: the fold files nothing else under this
     // part ({@link ./pointing.ts}), and the question below is about the names.
-    if (source.counts !== "wikilink") continue
+    if (source.counts !== "by name") continue
     for (const name of source.written) {
       const target = nameAddress(at.names, at.claims, source.face.path, name)
       if (target === null || target.kind === "node" || target.path !== address.path) continue
