@@ -19,7 +19,7 @@ import type { WikilinkName } from "@olai/prose/wikilink.ts"
 import type { Address } from "../address.ts"
 import type { Claims } from "../kinds.ts"
 import type { Names } from "./names.ts"
-import { addressOfPlace, placeOf, standardAddress } from "./standard.ts"
+import { addressOfPlace, type Place, placeOf, standardAddress } from "./standard.ts"
 import { wikilinkAddress } from "./wikilink.ts"
 
 /** The address a link found, or the path or name it looked for and did not. */
@@ -41,8 +41,8 @@ export const standardLanding = (
   claims: Claims,
   from: string,
   link: Cut & { readonly picture?: boolean },
+  place: Place | null = placeOf(from, link),
 ): Landing | null => {
-  const place = placeOf(from, link)
   if (place === null) return null
   if (place.kind === "row") {
     const found = addressOfPlace(claims, place)
@@ -50,7 +50,7 @@ export const standardLanding = (
   }
   const found = link.picture === true
     ? (names.served.has(place.path) ? addressOfPlace(claims, place) : null)
-    : standardAddress(names, claims, from, link)
+    : standardAddress(names, claims, from, link, place)
   return found === null ? { lookedFor: place.path } : { found }
 }
 

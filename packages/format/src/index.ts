@@ -272,6 +272,7 @@ export {
    *  MEAN stays the browser's. */
   splitAddress,
   writtenAddress,
+  SOURCE_LINE,
   titleAddress,
 } from "./address.ts"
 export { bytesOf } from "./document.ts"
@@ -283,7 +284,8 @@ export {
    *  itself whether it serves the answer. */
   pathedOf,
 } from "./links/paths.ts"
-export { addressOfPlace, landsOn, pictureOf, type Place, placeOf, standardAddress } from "./links/standard.ts"
+export { addressOfPlace, pictureOf, type Place, placeOf, standardAddress } from "./links/standard.ts"
+export { landsOn } from "./links/fragment.ts"
 export { type Landing, nameAddress, standardLanding, wikilinkLanding } from "./links/landing.ts"
 export { namesOf, type Names } from "./links/names.ts"
 export {

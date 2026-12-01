@@ -30,7 +30,7 @@
 import { type Address, addressOf } from "../address.ts"
 import { type Claims, fileKind, holdsBody, stemOf } from "../kinds.ts"
 import { basenameOf, byPath } from "../paths.ts"
-import { slugOf } from "@olai/prose/slug.ts"
+import { landsOn } from "./fragment.ts"
 import { type WikilinkName, wikilinkWritten } from "@olai/prose/wikilink.ts"
 import { nearestId } from "../suggest.ts"
 import { fold, hasSuffix, isProse, type Names } from "./names.ts"
@@ -124,14 +124,12 @@ const depthOf = (path: string): number => {
  * The address a wikilink lands on from `from`, or `null` when it finds
  * nothing.
  *
- * The LAST `#` part is the one it lands on: a heading of a document by its
- * slug, the way olai names headings, or a row of an outline by its id. A part
- * opening with `^` is a block of a document (`@olai/prose`'s `block.ts`),
- * landed on by that id as written, `#^fact1`; of any other file, it opens the
- * file. An empty
- * target is a heading of the writing DOCUMENT itself; written anywhere else —
- * a row of an outline, an agent's answer — it has no file to be a heading
- * of, and names nothing.
+ * The LAST `#` part is the one it lands on, by the rule a standard link
+ * lands by (`./fragment.ts`'s `landsOn`): in a document a heading by its
+ * words or a block by its `^id`; in an outline a row by its id; a `^` part
+ * of any other file opens the file. An empty target is a heading of the
+ * writing DOCUMENT itself; written anywhere else — a row of an outline, an
+ * agent's answer — it has no file to be a heading of, and names nothing.
  */
 export const wikilinkAddress = (names: Names, claims: Claims, from: string, link: WikilinkName): Address | null => {
   if (claims !== names.claims) return landing(names, claims, from, link)
@@ -165,12 +163,7 @@ const landing = (names: Names, claims: Claims, from: string, link: WikilinkName)
   const path = link.target === ""
     ? (holdsBodyAt(claims, from) ? from : null)
     : wikilinkPath(names, claims, from, link.target)
-  if (path === null) return null
-  const last = link.fragments.at(-1) ?? ""
-  if (last === "") return addressOf(claims, path, null)
-  const body = holdsBodyAt(claims, path)
-  if (last.startsWith("^")) return addressOf(claims, path, body ? last : null)
-  return addressOf(claims, path, body ? slugOf(last) : last)
+  return path === null ? null : addressOf(claims, path, landsOn(claims, path, link.fragments.at(-1) ?? null))
 }
 
 /** Whether a path is a file whose content is a body — one with headings. */

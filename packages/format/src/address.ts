@@ -102,6 +102,11 @@ export type DocumentPath = typeof DocumentPath.Type
 export const NodeId = Schema.String.pipe(Schema.brand("NodeId"))
 export type NodeId = typeof NodeId.Type
 
+/** A LINE OF A FILE, as olai writes its own fragment for one — `L` and a
+ *  line number from 1 (a search hit's `#L12`). The one spelling the router
+ *  and a standard link's landing read. */
+export const SOURCE_LINE = /^L[1-9][0-9]*$/
+
 /** A whole document: `Tasks.olai`, `notes/README.md`. */
 export const AtDocument = Schema.Struct({
   kind: Schema.Literal("document"),

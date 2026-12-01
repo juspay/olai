@@ -20,19 +20,19 @@
  *      (`./wikilink.ts`'s `wikilinkPath`): from the top of the directory,
  *      beside the writer, as the end of a path, or a bare name in any folder.
  *
- * And the fragment, for a Markdown document ({@link landsOn}): a heading by
+ * And the fragment, for a Markdown document (`./fragment.ts`'s `landsOn`): a heading by
  * the words written, the way a wikilink's is, so `#Diet` and `#Why%20dogs%3F`
  * land where `#diet` and `#why-dogs` do; a block by its `^id`; and a line of
  * a search hit, `#L12`, which olai writes itself, untouched. Any other file's
  * fragment is the one written: a link that worked opens what it opened.
  */
 import type { Cut } from "@olai/prose/cut.ts"
-import { slugOf } from "@olai/prose/slug.ts"
 
 import { type Address, addressOf } from "../address.ts"
 import type { Claims } from "../kinds.ts"
 import { isPicture } from "../serving.ts"
-import { hasSuffix, isProse, type Names } from "./names.ts"
+import { landsOn } from "./fragment.ts"
+import { hasSuffix, type Names } from "./names.ts"
 import { decodeHref, pathedOf } from "./paths.ts"
 import { wikilinkPath } from "./wikilink.ts"
 
@@ -91,7 +91,7 @@ export const addressOfPlace = (claims: Claims, place: Place): Address | null =>
  * steps of the module header — or `null` when it finds none. `place` is its
  * {@link placeOf}, the first step's path.
  */
-export const standardPath = (names: Names, claims: Claims, from: string, link: Cut, place: Place & { readonly kind: "file" }): string | null => {
+const standardPath = (names: Names, claims: Claims, from: string, link: Cut, place: Place & { readonly kind: "file" }): string | null => {
   if (names.served.has(place.path)) return place.path
   if (!hasSuffix(claims, place.path)) {
     const document = documentSuffixes(claims).map((ext) => place.path + ext).find((path) => names.served.has(path))
@@ -111,28 +111,19 @@ const documentSuffixes = (claims: Claims): ReadonlyArray<string> => {
   return suffixes
 }
 
-/** A LINE OF A SEARCH HIT, as olai writes its own fragment for one. */
-const LINE = /^L\d+$/
-
-/**
- * The fragment a standard link lands on in the file `path`: in a Markdown
- * document, a heading by the words written (`#Diet`, `#Why%20dogs%3F`) and a
- * block by its `^id`; anything else — a row of an outline, a line of a search
- * hit, a section of an HTML page — as written.
- */
-export const landsOn = (claims: Claims, path: string, fragment: string | null): string | null => {
-  if (fragment === null || fragment === "" || LINE.test(fragment) || !isProse(claims, path)) return fragment
-  const words = decodeHref(fragment) ?? fragment
-  return words.startsWith("^") ? words : slugOf(words)
-}
-
 /**
  * Where a standard link lands among the served files, or `null` for one this
  * app does not resolve or one that finds no file. The page and the index
- * both ask it once the directory is in hand.
+ * both ask it once the directory is in hand; a caller that has the link's
+ * {@link placeOf} already hands it in, so it is worked out once per link.
  */
-export const standardAddress = (names: Names, claims: Claims, from: string, link: Cut): Address | null => {
-  const place = placeOf(from, link)
+export const standardAddress = (
+  names: Names,
+  claims: Claims,
+  from: string,
+  link: Cut,
+  place: Place | null = placeOf(from, link),
+): Address | null => {
   if (place === null) return null
   if (place.kind === "row") return addressOfPlace(claims, place)
   const path = standardPath(names, claims, from, link, place)

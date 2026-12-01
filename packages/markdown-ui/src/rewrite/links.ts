@@ -43,7 +43,6 @@ import {
   type Names,
   placeOf,
   printAddress,
-  standardAddress,
   standardLanding,
 } from "@olai/format"
 import { cut } from "@olai/prose/cut.ts"
@@ -125,7 +124,7 @@ export const textIn = (node: { readonly type: string; readonly value?: unknown; 
  *
  * The file is the one the directory finds for it — the path as written beside
  * the file that wrote it, or, when that names nothing, the name it spells
- * (`@olai/format`'s `standardAddress`, which the index and the dead-link
+ * (`@olai/format`'s `standardLanding`, which the index and the dead-link
  * reading ask too) — with the query it carried, and its fragment as that file
  * lands on it: a heading by the words written (`#Diet` is `#diet`), a block by
  * its `^id`, anything else as written (`landsOn`). With no name index in
@@ -151,12 +150,12 @@ const standardAim = (
   const link = cut(written)
   const place = placeOf(from, link)
   if (place === null || place.kind !== "file") return null
-  const judged = claims !== undefined && names !== undefined
-  const found = judged ? standardAddress(names, claims, from, link) : null
-  const path = found === null || found.kind === "node" ? place.path : found.path
+  // One landing, asked once with the place in hand: where the link goes, and
+  // whether it is dead.
+  const landing = claims !== undefined && names !== undefined ? standardLanding(names, claims, from, link, place) : null
+  const path = landing !== null && "found" in landing && landing.found.kind !== "node" ? landing.found.path : place.path
   const address = claims === undefined ? null : addressOf(claims, path, null)
   const at = claims === undefined ? place.fragment : landsOn(claims, path, place.fragment)
-  const landing = judged ? standardLanding(names, claims, from, link) : null
   return {
     href: address === null
       ? written
