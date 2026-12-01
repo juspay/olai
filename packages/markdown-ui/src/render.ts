@@ -297,7 +297,9 @@ const walked = (
     ...(asked.fences === undefined ? {} : { fences: asked.fences }),
     ...(asked.embeds === true ? { embeds: true } : {}),
   })
-  if (asked.tags === true) styleTags(tree)
+  // A text the parser refused holds no tags, as its reading says; drawn as
+  // its words, it draws none either.
+  if (asked.tags === true && tree.data?.refused !== true) styleTags(tree)
   return { tree, headings }
 }
 

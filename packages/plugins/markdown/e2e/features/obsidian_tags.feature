@@ -23,6 +23,8 @@ Feature: Tags in a document and in a row's note
     Given I open the document "tagged.md"
     Then the tags property draws the tag "#project"
     And the tags property draws the tag "#area/kitchen"
+    # A value that is not one tag is drawn as the text it is.
+    And the tags property reads "#project, #area/kitchen, two words"
     When I press the tag "#project" in the tags property
     Then the palette box reads "#project"
     And the palette lists the document "matter.md"

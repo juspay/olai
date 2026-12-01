@@ -1,5 +1,5 @@
 ---
-tags: [project, area/kitchen]
+tags: [project, area/kitchen, two words]
 ---
 
 # Tagged

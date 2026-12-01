@@ -33,7 +33,7 @@
  * has widened, and ./plain.test.ts's sweep is what says so.
  */
 import { TESTID } from "@olai/markdown-ui/testids.ts"
-import { litBy, type Lit } from "@olai/format"
+import { litBy, type Lit, type MatterTagPart } from "@olai/format"
 import { mayHoldTag, tagParts, tagText } from "@olai/prose/tags.ts"
 import type { Element, ElementContent, Root } from "hast"
 
@@ -399,3 +399,8 @@ export const escapeHtml = (value: string): string =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
+
+/** A `tags:` value as a chip draws it (`@olai/format`'s `matterTagParts`):
+ *  every part, a tag as a tag pill and anything else as the text it is. */
+export const tagPartsHtml = (parts: ReadonlyArray<MatterTagPart>): string =>
+  parts.map((part) => (part.tag === null ? escapeHtml(part.text) : taggedHtml(String(part.tag)))).join("")

@@ -246,6 +246,11 @@ Then("the tags property draws the tag {string}", async function (this: OlaiWorld
   await drawn(pill(tagsChip(this), tag));
 });
 
+Then("the tags property reads {string}", async function (this: OlaiWorld, words: string) {
+  const value = await drawn(tagsChip(this).locator(attr("data-testid", UI_TESTID.propValue)).first());
+  await this.waitUntil(async () => oneLine(await value.innerText()) === words, `the tags property to read ${JSON.stringify(words)}`);
+});
+
 When("I press the tag {string} in the tags property", async function (this: OlaiWorld, tag: string) {
   await this.press(await drawn(pill(tagsChip(this), tag)));
 });

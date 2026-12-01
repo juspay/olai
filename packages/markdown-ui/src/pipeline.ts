@@ -312,9 +312,19 @@ const headingIds = (tree: MdastRoot, said: Read): void => {
   visit(tree)
 }
 
+declare module "hast" {
+  interface RootData {
+    /** The text could not be parsed and is drawn as the words it is
+     *  (`refusedTree`): its reading holds no tags, so neither does its
+     *  drawing (`./render.ts`). */
+    refused?: boolean
+  }
+}
+
 /** A refused text as the page draws it: its words, and the sentence. */
-const refusedTree = (source: string, refusal: Refusal): Root => ({
+export const refusedTree = (source: string, refusal: Refusal): Root => ({
   type: "root",
+  data: { refused: true },
   children: [
     { type: "element", tagName: "p", properties: { className: ["olai-refused"] }, children: [{ type: "text", value: source }] },
     {

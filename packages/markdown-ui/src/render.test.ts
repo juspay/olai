@@ -17,7 +17,8 @@
  * about a page, and is answered in the browser suite
  * (`packages/plugins/markdown/e2e/features/markdown_arrives.feature`).
  */
-import { claims, namesOf, type Names } from "@olai/format"
+import { claims, matterTagParts, namesOf, type Names } from "@olai/format"
+import { tagPartsHtml } from "./tags.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
 import { expect, test, spyOn } from "bun:test"
@@ -952,6 +953,28 @@ test("a tag in a document's body or a row's note is a tag; in code or a link it 
 
 test("an agent's answer, drawn without tags, is as it was", () => {
   expect(renderMarkdown(TEST_CLAIMS, "Meet #meeting.", "notes/beds.md")).toBe("<p>Meet #meeting.</p>")
+})
+
+test("a text the parser refused draws no tag, as its reading holds none", () => {
+  installPipeline({
+    ...pipeline,
+    treeOf: (source: string, inline: boolean) =>
+      source.startsWith("REFUSED") ? pipeline.refusedTree(source, { kind: "depth" }) : pipeline.treeOf(source, inline),
+  })
+  try {
+    const html = renderMarkdown(undefined, "REFUSED with #secrettag", "notes/beds.md", undefined, { tags: true })
+    expect(html).toContain("#secrettag")
+    expect(html).not.toContain("data-tag")
+  } finally {
+    installPipeline(pipeline)
+  }
+})
+
+test("a tags chip draws every value: a tag as a tag, anything else as its text", () => {
+  const html = tagPartsHtml(matterTagParts(["project", "café", "two words", "#hashed", "1984"]))
+  expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((one) => one[1])).toEqual(["#project", "#hashed", "#1984"])
+  expect(html.replace(/<[^>]+>/g, "")).toBe("#project, café, two words, #hashed, #1984")
+  expect(tagPartsHtml(matterTagParts("project, kitchen")).replace(/<[^>]+>/g, "")).toBe("#project, #kitchen")
 })
 
 // ── wikilinks ──────────────────────────────────────────────────────────

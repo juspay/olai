@@ -171,23 +171,47 @@ export const frontmatterIn = (body: string): Custom => {
  *  reason. */
 const NO_PROPS: Custom = {}
 
+/** The key whose values are also a document's tags. */
+export const TAGS_KEY = "tags"
+
+/** One part of a `tags:` value as it is written: a tag, or text that is not
+ *  one (a separator, `two words`, `café`). */
+export interface MatterTagPart {
+  readonly text: string
+  readonly tag: Tag | null
+}
+
+/**
+ * A `tags:` value, part by part, every character of it kept: a list's items
+ * with `, ` between them, or a line's words with the commas and spaces
+ * between them. A part is a tag when it is exactly one, written with or
+ * without its `#` — `no tag here!`, `two words` and `café` are not. What the
+ * chip draws and what {@link matterTags} files are this one reading.
+ */
+export const matterTagParts = (value: CustomValue): ReadonlyArray<MatterTagPart> => {
+  const items = typeof value === "string"
+    ? value.split(/([\s,]+)/)
+    : value.flatMap((item, at) => (at === 0 ? [item] : [", ", item]))
+  return items.filter((item) => item !== "").map((text) => ({ text, tag: tagIn(text) }))
+}
+
+/** The tag an item is, when it is exactly one. */
+const tagIn = (item: string): Tag | null => {
+  const bare = item.trim().replace(/^#/, "")
+  if (bare === "") return null
+  const [tag, ...more] = tagsOf(`#${bare}`)
+  return tag !== undefined && more.length === 0 && String(tag) === `#${bare}` ? tag : null
+}
+
 /**
  * The tags a document's `tags:` key holds, each as the prose writes one: a
  * list's items, or a line's words split at commas and spaces, each written
- * with or without its `#`. An item the tag grammar does not read as exactly
- * one tag — `no tag here!` — is not one.
+ * with or without its `#` ({@link matterTagParts}).
  */
 export const matterTags = (props: Custom): ReadonlyArray<Tag> => {
-  const value = props["tags"]
+  const value = props[TAGS_KEY]
   if (value === undefined) return NO_TAGS
-  const items = typeof value === "string" ? value.split(/[\s,]+/) : value
-  const found: Array<Tag> = []
-  for (const item of items) {
-    const bare = item.trim().replace(/^#/, "")
-    if (bare === "") continue
-    const [tag, ...more] = tagsOf(`#${bare}`)
-    if (tag !== undefined && more.length === 0 && String(tag) === `#${bare}`) found.push(tag)
-  }
+  const found = matterTagParts(value).flatMap((part) => (part.tag === null ? [] : [part.tag]))
   return found.length === 0 ? NO_TAGS : found
 }
 
