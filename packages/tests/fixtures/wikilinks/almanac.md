@@ -114,3 +114,5 @@ More filler paragraph 24: the almanac is long, so a link that lands on a block h
 ## The end
 
 Back to [[#^fact1|the fact above]].
+
+Or up to [the diet, by its words](#Diet).

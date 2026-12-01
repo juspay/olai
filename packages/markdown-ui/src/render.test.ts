@@ -919,6 +919,12 @@ test("a relative link that works as written opens what it opened before", () => 
   expect(renderMarkdown(TEST_CLAIMS, "[a](almanac.md#diet)", "trips/ledger.md", names)).toContain('href="/trips/almanac.md#diet"')
 })
 
+test("a link to a heading of the same document by its words lands on the heading", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "[far](#Far heading words) and [near](#far-heading-words)\n\n## Far heading words", "notes/beds.md")
+  expect(html).toContain('href="/notes/beds.md#far-heading-words">far</a>')
+  expect(html).toContain('href="/notes/beds.md#far-heading-words">near</a>')
+})
+
 test("a standard picture takes the size written after its words' bar", () => {
   const sized = (source: string) => /<img ([^>]*)>/.exec(renderMarkdown(TEST_CLAIMS, source, NOTE))?.[1] ?? ""
   expect(sized("![the shot|100](shot.png)")).toMatch(/alt="the shot".*width="100"/)

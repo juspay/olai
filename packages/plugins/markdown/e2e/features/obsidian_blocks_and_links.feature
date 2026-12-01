@@ -66,6 +66,23 @@ Feature: Links to a block, links written in Obsidian's standard form, and sized 
     And there should be no page errors
 
   @corpus:wikilinks
+  Scenario: A link to a far heading of the same document by its words lands on it
+    Given I open the document "almanac.md"
+    When I click the document link "the diet, by its words"
+    Then the address is "/almanac.md#diet"
+    And the heading "Diet" is in view
+    And there should be no page errors
+
+  @corpus:wikilinks
+  Scenario: A path with no suffix is that document, and another file's fragment is as written
+    # `almanac` at the top is `almanac.md`, not the namesake in `trips/`; a
+    # page's `#Section_One` is not a heading by its words.
+    Given I open the document "edges.md"
+    Then the document link "the almanac, no suffix" has the address "/almanac.md"
+    And the document link "a section" has the address "/art/page.html#Section_One"
+    And there should be no page errors
+
+  @corpus:wikilinks
   Scenario: A standard picture is drawn at the size written after its words
     Given I open the document "trips/ledger.md"
     Then the picture "the diagram" is drawn 40 pixels wide
@@ -74,8 +91,8 @@ Feature: Links to a block, links written in Obsidian's standard form, and sized 
     And there should be no page errors
 
   @corpus:wikilinks
-  Scenario: The almanac lists the ledger, whose standard links find it by name
+  Scenario: The almanac lists the notes whose standard links find it by name
     Given I open the document "almanac.md"
     When I open what points at the document
-    Then what points at the document is "Ledger"
+    Then what points at the document is "Edges, Ledger"
     And there should be no page errors

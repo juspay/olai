@@ -37,6 +37,11 @@ test("2. a path with no suffix that names nothing is the same path as a document
   expect(lands("trips/ledger.md", "almanac")).toBe("trips/almanac.md")
   expect(lands("trips/ledger.md", "../almanac")).toBe("almanac.md")
   expect(lands("x.md", "notes/plan")).toBe("notes/plan.md")
+  // That path in that folder, and no namesake below it: `plan` beside a
+  // `plan.md` is that `plan.md`, as `[[plan]]` and `plan.md` are.
+  const besides = namesOf(TEST_CLAIMS, ["plan.md", "deep/plan.md"])
+  const found = standardAddress(besides, TEST_CLAIMS, "x.md", cut("plan"))
+  expect(found === null ? null : printAddress(found)).toBe("plan.md")
 })
 
 test("3. a path that names nothing is looked up as a wikilink's name is", () => {
@@ -54,6 +59,11 @@ test("4. a fragment is a heading by its words, a block by its id, and anything e
   expect(lands("x.md", "almanac.md#^fact1")).toBe("almanac.md#%5Efact1")
   expect(lands("x.md", "almanac.md#L12")).toBe("almanac.md#L12")
   expect(lands("x.md", "house.olai#Kitchen")).toBe("house.olai#Kitchen")
+  // Any file that is not a Markdown document keeps the fragment written: a
+  // link that worked opens what it opened.
+  const pages = namesOf(TEST_CLAIMS, ["page.html"])
+  const section = standardAddress(pages, TEST_CLAIMS, "notes/x.md", cut("../page.html#Section_One"))
+  expect(section === null ? null : printAddress(section)).toBe("page.html#Section_One")
 })
 
 test("a link that is not to a file of the directory is not this rule's", () => {

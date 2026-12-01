@@ -19,6 +19,8 @@ A highlight ==marked here== after the comments.
 
 Links olai keeps as written: [a text file](art/notes.txt) and [a sound](art/sound.wav).
 
+Links found the way the plan says: [the almanac, no suffix](almanac), and [a section](art/page.html#Section_One) of a page.
+
 %%
 - unclosed list one
 - unclosed list two
