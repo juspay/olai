@@ -48,7 +48,6 @@ import { markdownFailure, markdownReady, markdownWaiting } from "./chunk.ts"
 import { renderMarkdown, renderStreaming, renderLineLanding } from "./render.ts"
 import { markdownExcerpt } from "./excerpt.ts"
 import { escapeHtml } from "./tags.ts"
-import { tagPressed } from "./tag-contract.ts"
 import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
@@ -114,12 +113,10 @@ export function Markdown(props: {
    */
   readonly fences?: ReadonlyMap<string, FenceFace>
   /** Draw the text's `#tags` and `@mentions` as tags, as a title's are — a
-   *  document's body and a row's note, where the index files them. */
+   *  document's body and a row's note, where the index files them. A press
+   *  on one is the page's around: a document's searches for it, an outline's
+   *  filters by it. */
   readonly tags?: boolean
-  /** What a plain press on one of those tags does, given the tag as written;
-   *  without it a press falls through to the page around, as a row's note's
-   *  does to the outline's own filter. A tag inside a link is the link's. */
-  readonly onTag?: (tag: string) => void
   /**
    * A drawing for the note an embed alone on its line finds, or `undefined`
    * to leave that one a link — so a caller decides, per file, how deep and
@@ -297,7 +294,6 @@ export function Markdown(props: {
           // `pre-wrap`, is the sheet's (../styles.css).
           class={classes()}
           data-testid={props.testid}
-          data-tag-seek={props.onTag === undefined ? undefined : "true"}
           // The waiting face, which every surface holding unrendered source
           // wears (./waiting.ts, ../styles.css) — this element rather than a
           // wrapper, because what the rule blurs is what is inside it.
@@ -309,12 +305,6 @@ export function Markdown(props: {
           // pipeline yet.
           onClick={event => {
             if (intentOf(event) === null || !(event.target instanceof Element)) return
-            const tag = props.onTag === undefined ? null : tagPressed(event)
-            if (tag !== null) {
-              event.preventDefault()
-              props.onTag?.(tag)
-              return
-            }
             // The sanitiser keeps neither `download` nor `target` on a `#` link.
             const href = event.target.closest("a[href]")?.getAttribute("href")
             if (!href?.startsWith("#")) return

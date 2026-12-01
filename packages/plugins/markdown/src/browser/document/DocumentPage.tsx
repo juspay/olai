@@ -22,8 +22,7 @@ import { referrersMemory } from "../memory.ts"
 import { noteFeet, noteHeads } from "../faces.ts"
 
 import { useRouter } from "olai-plugin-navigation/routing"
-import { tagPressed } from "@olai/markdown-ui/tag-contract.ts"
-import { seekTag } from "../tags.ts"
+import { seekPressedTag } from "../tags.ts"
 
 /**
  * A document page is a page OF A FILE, and this is what makes that true.
@@ -83,12 +82,7 @@ function OneDocument(props: { readonly file: string; readonly custom: Custom }) 
     // A PRESS ON A TAG anywhere on the page — the body's, or a `tags:` chip
     // in the record above it — opens the palette searching for that tag
     // (`../tags.ts`).
-    <section data-testid={TESTID.documentPage} data-file={props.file} data-tag-seek="true" onClick={(event) => {
-      const tag = tagPressed(event)
-      if (tag === null) return
-      event.preventDefault()
-      seekTag(tag)
-    }}>
+    <section data-testid={TESTID.documentPage} data-file={props.file} data-tag-seek="true" onClick={seekPressedTag}>
       <header class="mb-6">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h1 class="m-0 max-w-full break-all font-mono text-label tracking-tight text-muted">{props.file}</h1>

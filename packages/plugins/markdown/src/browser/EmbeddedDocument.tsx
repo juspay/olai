@@ -7,13 +7,15 @@ import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
 
 import { isServed, useDocument } from "./document/documents.tsx"
 import { BodyRefused } from "./document/BodyRefused.tsx"
-import { seekTag } from "./tags.ts"
+import { seekPressedTag } from "./tags.ts"
 import { embedsWithin } from "./NoteEmbed.tsx"
 export function EmbeddedDocument(props: {readonly file: string}) {
   const document = useDocument(() => props.file)
   const served = createMemo(() => { const entry = document(); return isServed(entry) ? entry : undefined })
-  return <>
-    <Show when={served()}>{entry => <Markdown names={servedDirectory()?.names()} claims={servedDirectory()?.claims()} source={proseIn(entry().text)} from={props.file} class="olai-md-compact" testid={TESTID.documentBody} tags onTag={seekTag} embeds={embedsWithin([props.file])} />}</Show>
+  // A PRESS ON A TAG in the note opens the palette searching for it, as on
+  // the document's own page (`./tags.ts`).
+  return <div data-tag-seek="true" onClick={seekPressedTag}>
+    <Show when={served()}>{entry => <Markdown names={servedDirectory()?.names()} claims={servedDirectory()?.claims()} source={proseIn(entry().text)} from={props.file} class="olai-md-compact" testid={TESTID.documentBody} tags embeds={embedsWithin([props.file])} />}</Show>
     <Show when={document()?.refused}><BodyRefused /></Show>
-  </>
+  </div>
 }
