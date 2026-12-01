@@ -37,8 +37,8 @@ import { remarkObsidian } from "./obsidian.ts"
 /** GitHub's dialect, then Obsidian's additions, then the bounds, which
  *  replace three of the constructs the two before them brought. */
 const dialect = unified().use(remarkParse).use(remarkGfm).use(remarkObsidian).use(remarkBounded).freeze()
-const extensions: ReadonlyArray<Extension> = dialect.data().micromarkExtensions ?? []
-const mdastExtensions: ReadonlyArray<FromMarkdownExtension> = dialect.data().fromMarkdownExtensions ?? []
+const extensions: ReadonlyArray<Extension> = (dialect.data().micromarkExtensions ?? []).flat()
+const mdastExtensions: ReadonlyArray<FromMarkdownExtension> = (dialect.data().fromMarkdownExtensions ?? []).flat()
 
 /**
  * The Markdown tree of a text, in the dialect this app reads — what

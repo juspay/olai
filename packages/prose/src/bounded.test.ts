@@ -23,7 +23,7 @@ import { read } from "./read.ts"
 const plain = unified().use(remarkParse).use(remarkGfm).use(remarkObsidian).freeze()
 const unbounded = {
   parse: (text: string): Root => fromMarkdown(text, {
-    extensions: [...(plain.data().micromarkExtensions ?? []), commentBlocks(text)],
+    extensions: [...(plain.data().micromarkExtensions ?? []).flat(), commentBlocks(text)],
     mdastExtensions: [...(plain.data().fromMarkdownExtensions ?? [])],
   }),
 }
