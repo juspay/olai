@@ -137,8 +137,10 @@ describe("which file a name finds", () => {
     expect(address("x.md", "kitchen-sink#A#Tables")).toBe("kitchen-sink.md#tables")
   })
 
-  test("a block reference opens the note", () => {
-    expect(address("x.md", "kitchen-sink#^abc123")).toBe("kitchen-sink.md")
+  test("a block reference lands on the block of a document, and opens any other file", () => {
+    expect(address("x.md", "kitchen-sink#^abc123")).toBe("kitchen-sink.md#%5Eabc123")
+    expect(address("kitchen-sink.md", "#^abc123")).toBe("kitchen-sink.md#%5Eabc123")
+    expect(address("x.md", "house.olai#^abc123")).toBe("house.olai")
   })
 
   test("a heading of the same document", () => {

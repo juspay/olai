@@ -90,9 +90,11 @@
  */
 
 import { DeadLink, deadLinksOf } from "./references/dead.ts"
+import { recordRead } from "./kept.ts"
 
 import type { Claims } from "./kinds.ts"
 import { Schema } from "effect"
+import type { Span } from "@olai/prose/hidden.ts"
 
 import { Address, addressOf } from "./address.ts"
 import { Agenda, type AgendaDay, agendaOf } from "./agenda.ts"
@@ -103,7 +105,7 @@ import { type Derived, type InTheWay, nodeNamed, nodesOf, Row, rowsOf } from "./
 import type { Face } from "./document.ts"
 import { bodyKind, FileKind, fileKind } from "./kinds.ts"
 import { consult, Door, Licence, type Vault } from "./meaning.ts"
-import { ID_SHAPE, isPutAway, isTrashed, type LocatedRegular, propertiesIn } from "./node.ts"
+import { ID_SHAPE, isMirror, isPutAway, isTrashed, type LocatedRegular, propertiesIn } from "./node.ts"
 import { markdownPaths } from "./rules.ts"
 import { BrokenFile } from "./set.ts"
 import { pinTargetIn } from "./shelf.ts"
@@ -290,6 +292,12 @@ export const PageReading = Schema.Struct({
   shows: Shown,
   /** Missing targets for rows and the zoomed subject, excluding other referenced records. */
   deadLinks: Schema.optional(Schema.Record(Schema.String, Schema.Array(DeadLink))),
+  /** Where the comments (`%%…%%`) of each shown row's note are, as its reading
+   *  found them (`@olai/prose`'s `read`) — for a row whose note has any. The
+   *  line under a closed row and the window a filter draws hide exactly these
+   *  (`olai-plugin-outlines`' `NodeBody.tsx`), so they hide what search does
+   *  and what the open note does, and no rule of their own. */
+  noteComments: Schema.optional(Schema.Record(Schema.String, Schema.Array(Schema.Struct({ start: Schema.Number, end: Schema.Number })))),
   /** Every node id this page mentions that the set declares, once each — see
    *  the names paragraph at the top of this module. An id the set does not
    *  declare is simply absent, which is the honest dead link: the drawing side
@@ -429,15 +437,19 @@ export const pageOf = (
   // chip that fell back to its id for no reason a reader could see.
   const { doors, licences } = answersFor(at, shows, kinds, served)
   const deadLinks: Record<string, ReadonlyArray<DeadLink>> = {}
+  const noteComments: Record<string, ReadonlyArray<Span>> = {}
   const warningRows = [...narrowableIn(shows)]
   if (shows.kind === "node" && shows.zoomed.kind === "node") warningRows.push(shows.zoomed.shows)
   for (const located of warningRows) {
     const links = deadLinksOf(at.names, located)
     if (links.length > 0) deadLinks[located.node.id] = links
+    const comments = isMirror(located.node) ? [] : recordRead(located.node).desc?.hidden ?? []
+    if (comments.length > 0) noteComments[located.node.id] = comments
   }
   return {
     shows,
     ...(Object.keys(deadLinks).length === 0 ? {} : { deadLinks }),
+    ...(Object.keys(noteComments).length === 0 ? {} : { noteComments }),
     names: namesFor(
       at.derived,
       shows,

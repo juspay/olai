@@ -4,7 +4,7 @@ import { definePlugin } from "@olai/plugin-api"
 import { Effect } from "effect"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { properties, browserState as markdownState } from "olai-plugin-markdown/contract"
-import type { Custom } from "@olai/format"
+import { type Custom, matterTagParts, TAGS_KEY } from "@olai/format"
 import { browserState } from "../index.ts"
 import { PropertyReading, useLicences } from "./reading.tsx"
 import { PropsDrawer } from "./props/PropsDrawer.tsx"
@@ -39,6 +39,8 @@ function DocumentProperties(props: { readonly custom: Custom; readonly from: str
       at: kind => dressed("outline.row.placement").get(kind),
     })}
     from={props.from}
+    // A document's `tags:` are its tags (`@olai/format`'s `matterTagParts`).
+    tags={props.custom[TAGS_KEY] === undefined ? undefined : matterTagParts(props.custom[TAGS_KEY])}
   />
 }
 

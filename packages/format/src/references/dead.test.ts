@@ -13,10 +13,19 @@ const deadLinksOf = (at: Located, served: ReadonlySet<string>) => deadLinksOfWit
 
 const served = new Set(["notes/nix-flakes.md", "other/nix-flakes.md", "the brief.md"])
 test("missing links name their resolved path and all basename matches beside the writer", () => {
-  expect(deadLinksIn("projects/olai.olai", "[x](nix-flakes.md#scope)", served)).toEqual([
-    { kind: "path", written: "nix-flakes.md#scope", resolved: "projects/nix-flakes.md", suggest: ["../notes/nix-flakes.md", "../other/nix-flakes.md"] },
+  expect(deadLinksIn("projects/olai.olai", "[x](sub/nix-flakes.md#scope)", served)).toEqual([
+    { kind: "path", written: "sub/nix-flakes.md#scope", resolved: "projects/sub/nix-flakes.md", suggest: ["../notes/nix-flakes.md", "../other/nix-flakes.md"] },
   ])
   expect(relativeFrom("projects/olai.olai", "projects/a.md")).toBe("a.md")
+})
+test("a standard link whose path names nothing beside the writer is found by the name it spells, and is not dead", () => {
+  expect(deadLinksIn("projects/olai.olai", "[x](nix-flakes.md#scope) [y](../the%20brief) [z](the brief)", served)).toEqual([])
+})
+test("a picture is found by its path alone, as the page draws it, never by the name it spells", () => {
+  expect(deadLinksIn("folder/a.md", "![](x.png)", new Set(["pics/x.png"]))).toEqual([
+    { kind: "path", written: "x.png", resolved: "folder/x.png", suggest: ["../pics/x.png"] },
+  ])
+  expect(deadLinksIn("folder/a.md", "![](../pics/x.png)", new Set(["pics/x.png"]))).toEqual([])
 })
 test("clamping, encoded and angle-bracket names, fragments and non-relative targets share the forward rule", () => {
   expect(deadLinksIn("projects/olai.olai", "[x](../../the%20brief.md#absent) [x](<../the brief.md>) [x](#missing) [x](/missing.md) [x](https://example.org/missing.md)", served)).toEqual([])

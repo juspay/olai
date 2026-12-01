@@ -187,6 +187,18 @@ Feature: A plugin the vault defines
     And there should be no page errors
 
   @scratch:plugins
+  Scenario: A link in the README keeps the address its author wrote
+    # The README is drawn with no directory to judge its links by: each is the
+    # path as written, relative to the README, a file olai does not open too.
+    Given I open the outline "colours.olai"
+    When I go to the plugin "swatch"
+    And the plugin's README links "the docs" to "./docs.md"
+    And the plugin's README links "a text file" to "notes.txt"
+    Then the plugin page's README links "the docs" to "./docs.md"
+    And the plugin page's README links "a text file" to "notes.txt"
+    And there should be no page errors
+
+  @scratch:plugins
   Scenario: Always trust changes, for a plugin somebody is iterating on
     # The escape hatch, under `•••`, and the argument for it is honest: a person
     # re-approving every edit an agent makes stops reading after the third time,

@@ -167,7 +167,7 @@ Feature: Outline and Markdown capabilities have independent lifetimes
       """
     And I save the document
     Then the document shows the property "agent" holding "independent-markdown"
-    And the document shows the property "tags" holding "one, two"
+    And the document shows the property "tags" holding "#one, #two"
     And the document renders bold text "updated independently"
     And there should be no page errors
 

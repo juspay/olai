@@ -39,20 +39,22 @@
 
 /* ...and it is PRESSABLE only where the press has somewhere to go.
  *
- * Clicking one filters the page to it, and only two routes can carry a filter
- * (`client/routes.ts`) — so on a day page, the agenda, a document or the trash
- * the same tag is decoration, exactly as it was before the filter existed.
- * The pane says which it is (`data-narrowable` in `client/App.tsx`), and
- * `client/filter/tag.ts` declines the click on the same condition: one fact,
- * one place, drawn and answered consistently rather than looking pressable and
- * swallowing the press. The HOVER brightening is on the same condition for the
+ * In an outline, clicking one filters the page to it, and only two routes can
+ * carry a filter (`client/routes.ts`) — so on a day page, the agenda or the
+ * trash the same tag is decoration, exactly as it was before the filter
+ * existed. The pane says which it is (`data-narrowable` in `client/App.tsx`),
+ * and `client/filter/tag.ts` declines the click on the same condition: one
+ * fact, one place, drawn and answered consistently rather than looking
+ * pressable and swallowing the press. In a DOCUMENT a press opens the
+ * palette searching for the tag, and the page says so the same way
+ * (`data-tag-seek`). The HOVER brightening is on the same condition for the
  * same reason — a tag that lit up under a pointer that could not press it would
  * be the promise the cursor rule exists to withhold. */
-[data-narrowable="true"] .olai-tag {
+:is([data-narrowable="true"], [data-tag-seek="true"]) .olai-tag {
   cursor: pointer;
 }
 
-[data-narrowable="true"] .olai-tag:hover {
+:is([data-narrowable="true"], [data-tag-seek="true"]) .olai-tag:hover {
   color: var(--color-accent);
 }
 
@@ -81,6 +83,16 @@ mark.olai-hit {
   color: inherit;
   border-radius: 2px;
   padding: 0 1px;
+}
+
+/* A HIGHLIGHT, `==words==` (`@olai/prose`'s `highlight.ts`), is a wash behind
+ * the words as a hit is, in the in-progress colour rather than the accent: a
+ * page filtered by a word its author also highlighted still tells the reader
+ * which band is the query's. The ink stays the text's own. A hit is a `mark`
+ * too, so the rule names what it is not. */
+.olai-md mark:not(.olai-hit) {
+  background-color: color-mix(in srgb, var(--color-doing) 35%, transparent);
+  color: inherit;
 }
 
 /* Rendered markdown — a whole document, a node's note, an agent's reply. Its
@@ -414,6 +426,76 @@ mark.olai-hit {
   border-left: var(--olai-md-border-quote) solid var(--color-rule);
   padding-left: var(--olai-md-pad-quoteX);
   color: var(--color-muted);
+}
+
+/* A CALLOUT (`./callouts.ts`) is a quote with a title: the quote's edge and
+ * pad, in its type's colour, and the title line tinted with the same colour.
+ * One colour per family of types, each a colour the theme already has, so
+ * every palette olai ships answers it. A folding one's title is the
+ * `<summary>` a reader clicks, and the browser's own marker says it folds.
+ * The body is not dimmed as a quote's is: a callout is the author's own
+ * words. */
+.olai-md .olai-callout {
+  --olai-callout-ink: var(--color-accent);
+  margin: 0 0 var(--olai-md-space-block);
+  border-left: var(--olai-md-border-quote) solid var(--olai-callout-ink);
+  padding-left: var(--olai-md-pad-quoteX);
+}
+
+.olai-md .olai-callout:is([data-callout="tip"], [data-callout="success"]) {
+  --olai-callout-ink: var(--color-done);
+}
+
+.olai-md .olai-callout:is([data-callout="question"], [data-callout="warning"]) {
+  --olai-callout-ink: var(--color-doing);
+}
+
+.olai-md .olai-callout:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) {
+  --olai-callout-ink: var(--color-alarm);
+}
+
+.olai-md .olai-callout[data-callout="quote"] {
+  --olai-callout-ink: var(--color-muted);
+}
+
+.olai-md .olai-callout-title {
+  padding: var(--olai-md-pad-cellY) var(--olai-md-pad-cellX);
+  background-color: color-mix(in srgb, var(--olai-callout-ink) 14%, transparent);
+  color: var(--olai-callout-ink);
+  font-weight: var(--olai-md-weight-heading);
+}
+
+.olai-md summary.olai-callout-title {
+  cursor: pointer;
+}
+
+.olai-md .olai-callout-body {
+  padding-top: var(--olai-md-pad-cellY);
+}
+
+.olai-md :is(.olai-callout, .olai-callout-body) > :last-child {
+  margin-bottom: var(--olai-md-space-none);
+}
+
+/* A NOTE EMBED (`./rewrite/embeds.ts`) is the other note's words in a box of
+ * the page's rule colour, under that note's name: framed, so a reader can
+ * tell where this note's words stop and the other's start. */
+.olai-md .olai-embed {
+  margin: 0 0 var(--olai-md-space-block);
+  border: var(--olai-md-border-rule) solid var(--color-rule);
+  border-radius: 0.25rem;
+  padding: var(--olai-md-pad-fenceY) var(--olai-md-pad-fenceX);
+}
+
+.olai-md .olai-embed-name {
+  display: block;
+  margin-bottom: var(--olai-md-pad-cellY);
+  color: var(--color-muted);
+  font-size: calc(var(--olai-md-of-code) * 1em);
+}
+
+.olai-md .olai-embed .olai-md > :last-child {
+  margin-bottom: var(--olai-md-space-none);
 }
 
 /* The fence carries the CODE's size and leading itself, rather than leaving

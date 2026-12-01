@@ -703,4 +703,4 @@ const emptyDocument = (claims: Claims, file: string): Document =>
 /** What a text that says nothing was read as — no links, no tags, no
  *  headings, no words. The one reading this package can make with no parser,
  *  and `@olai/prose`'s `read("")` is equal to it (`./set.test.ts`). */
-const SAYS_NOTHING: Read = { links: [], wikilinks: [], headings: [], tags: [], firstLine: "", words: "" }
+const SAYS_NOTHING: Read = { links: [], wikilinks: [], headings: [], tags: [], firstLine: "", words: "", hidden: [], blockIds: [] }

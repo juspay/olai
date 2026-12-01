@@ -101,10 +101,10 @@ import { byCorpus, type Derived } from "../derive.ts"
 import { Face, type FaceHead } from "../document.ts"
 import { isPutAway, isRegular, LocatedRegular } from "../node.ts"
 import { byPath } from "../paths.ts"
-import { type Pointing, pointingAt, type RowLink, type Source, type Wikilink } from "./pointing.ts"
+import { type ByName, type Pointing, pointingAt, type RowLink, type Source } from "./pointing.ts"
 import type { Way as Filed } from "./written.ts"
 import type { Reading } from "../validate.ts"
-import { wikilinkAddress } from "../links/wikilink.ts"
+import { nameAddress } from "../links/landing.ts"
 
 /**
  * How one record refers to another: an edge somebody wrote with `outlines_see`, or a
@@ -349,13 +349,13 @@ const nodeRefs = (
  *  {@link nodeRefs}. */
 const lands = (
   at: Pick<Reading, "claims" | "names">,
-  source: RowLink | Wikilink,
+  source: RowLink | ByName,
   named: string,
   drawers: ReadonlyArray<string>,
 ): boolean => {
   if (source.counts === "row link") return source.paths.some((path) => drawers.includes(path))
   for (const name of source.written) {
-    const found = wikilinkAddress(at.names, at.claims, source.face.path, name)
+    const found = nameAddress(at.names, at.claims, source.face.path, name)
     if (found?.kind === "row" && found.id === named && drawers.includes(found.path)) return true
   }
   return false
@@ -452,9 +452,9 @@ const wikiSourcesAt = (
   for (const source of filed) {
     // A NAME KEY IS WRITTEN BY A NAME: the fold files nothing else under this
     // part ({@link ./pointing.ts}), and the question below is about the names.
-    if (source.counts !== "wikilink") continue
+    if (source.counts !== "by name") continue
     for (const name of source.written) {
-      const target = wikilinkAddress(at.names, at.claims, source.face.path, name)
+      const target = nameAddress(at.names, at.claims, source.face.path, name)
       if (target === null || target.kind === "node" || target.path !== address.path) continue
       if (address.kind !== "document" && printAddress(target) !== (wanted ??= printAddress(address))) continue
       ;(found ??= []).push(source)

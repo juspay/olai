@@ -31,6 +31,7 @@
  */
 
 import { litBy } from "@olai/format"
+import { type Span, shownText } from "@olai/prose/hidden.ts"
 
 import { type Run, runsIn } from "@olai/markdown-ui/lit.ts"
 
@@ -66,9 +67,15 @@ const ELLIPSIS = "…"
  * have moved every landing.
  */
 export const excerptOf = (
-  desc: string,
+  written: string,
+  hidden: ReadonlyArray<Span>,
   needles: ReadonlyArray<string>,
 ): ReadonlyArray<Run> | undefined => {
+  // A comment (`%%…%%`) is blanked first, where the note's reading says it is
+  // — the search that found this row blanked the same spans: its words are
+  // found by nothing and drawn nowhere, and the blanks keep every other word
+  // at its offset.
+  const desc = shownText(written, hidden)
   const hits = litBy(desc, needles)
   const first = hits[0]
   if (first === undefined) return undefined

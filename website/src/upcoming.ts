@@ -7,11 +7,6 @@ export const UPCOMING: ReadonlyArray<UpcomingGroup> = [
     heading: "For Markdown documents",
     entries: [
       {
-        words: "A note drawn inside another note",
-        after: ", such as <code>![[page]]</code>. Today olai draws it as a link to the note.",
-        issue: 711,
-      },
-      {
         words: "Documents beside outlines in the sidebar and on the home page",
         after: ". Today the sidebar lists documents in a section named <strong>Reference</strong>.",
         issue: 712,
@@ -21,8 +16,7 @@ export const UPCOMING: ReadonlyArray<UpcomingGroup> = [
       { words: "Rename and move for a document", issue: 715 },
       { words: "Math", issue: 716 },
       { words: "Pictures that you add from the browser", issue: 717 },
-      { words: "Tags in a document", issue: 718 },
-      { words: "Callouts, highlights, and Mermaid diagrams", issue: 719 },
+      { words: "Mermaid diagrams", issue: 719 },
       { words: "Files named <code>.MD</code>", issue: 720 },
     ],
   },

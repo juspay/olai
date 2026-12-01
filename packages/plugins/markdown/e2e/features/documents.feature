@@ -302,14 +302,17 @@ Feature: Documents
     Then the document draws quotes 100 deep, the deepest holding the text "> far down"
     And there should be no page errors
 
-  # A property is a property and NOT a record. The block carries a `date:` and a
-  # `#`-looking value on purpose: neither becomes the thing it resembles, and
-  # both are still findable by the name they actually have.
+  # A property is a property and NOT a record — except `tags:`, which holds the
+  # document's tags, as Obsidian reads it. The block carries a `date:` and a
+  # list of names on purpose: neither becomes the thing it resembles, and both
+  # are still findable by the name they actually have.
   @corpus:good
-  Scenario: A frontmatter key is not a tag and not a day
+  Scenario: A frontmatter tags key holds tags; any other key is not a tag and not a day
     Given I open the outline "house.olai"
     When I press the palette shortcut
     And I type "#swatches" into the palette
+    Then the palette lists the document "notes/palette.md"
+    When I type "@alice" into the palette
     Then the palette lists no document "notes/palette.md"
     When I type "date:2026-09-01" into the palette
     Then the palette lists no document "notes/palette.md"

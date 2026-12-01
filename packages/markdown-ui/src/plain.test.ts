@@ -197,6 +197,9 @@ test.each([
   ["see www.example.com", "GFM autolink literal"],
   ["mail me at bob@example.com", "GFM email autolink"],
   ["mailto:bob@example.com", "GFM autolink literal"],
+  ["a ==b== c", "highlight"],
+  ["a %%b%% c", "comment"],
+  ["a %%b", "a `%%` is a comment's mark, closed or not"],
 ])("the fast path refuses %j (%s)", (title) => {
   expect(plainTitle(title)).toBeNull()
 })
@@ -221,7 +224,7 @@ test("a tag on the fast path is the same pill the pipeline draws", () => {
  */
 const ALPHABET = [
   ..."ab19 ",
-  ..."*_`[]()<>&\\~|!#-+.:/@=",
+  ..."*_`[]()<>&\\~|!#-+.:/@=%",
   '"',
   "'",
 ]

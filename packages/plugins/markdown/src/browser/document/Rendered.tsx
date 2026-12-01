@@ -16,6 +16,7 @@ import { BodyRefused } from "./BodyRefused.tsx"
 import { isServed, useDocument } from "./documents.tsx"
 import { Toc } from "./Toc.tsx"
 import { noteFences, sameFences } from "../faces.ts"
+import { embedsWithin } from "../NoteEmbed.tsx"
 
 export function Rendered(props: { readonly file: string }) {
   const here = useHere()
@@ -197,6 +198,10 @@ export function Rendered(props: { readonly file: string }) {
           from={props.file}
           testid={IDS_MARKDOWN.documentBody}
           fences={fences()}
+          tags
+          // A note embed alone on its line is the note, drawn in place
+          // (`../NoteEmbed.tsx`), from this note down.
+          embeds={embedsWithin([props.file])}
         />
       </Show>
     </>

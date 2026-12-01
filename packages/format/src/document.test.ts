@@ -83,6 +83,13 @@ test("a document is found by its title, its path, its tags and its body", () => 
   expect(selected(set, "counters")).toEqual(["brief.md"])
 })
 
+test("a word only in a comment finds no document; one beside it does", () => {
+  const set = setOf({}, [["hidden.md", "# Hidden\n\nwater the basil %%zanzibar mix%% daily\n\n%%\nquixotic\n%%\n"]])
+  expect(selected(set, "zanzibar")).toEqual([])
+  expect(selected(set, "quixotic")).toEqual([])
+  expect(selected(set, "daily")).toEqual(["hidden.md"])
+})
+
 // A saved page has a NAME and no body the set keeps, so it is found by what it
 // is called and by nothing inside it. A door that left it out would be the one
 // place in this app where a page in your vault is not a thing you can find.
@@ -150,9 +157,10 @@ test("a frontmatter key that spells a system field is still a property", () => {
 test("a document's face is read past its frontmatter", () => {
   const document = markdownIn(VAULT()).find((one) => one.path === "notes/plan.md")
   expect(document?.title).toBe("The plan")
-  // `#draft` is a YAML value and not a tag somebody wrote in prose; `@alice`
-  // is, and is still here.
-  expect(document?.tags.map(String)).toEqual(["@alice"])
+  // `tags:` in the block are the document's tags, read in front of the ones
+  // its prose writes; `#draft` is one, written with its sigil, and `@alice`
+  // is the prose's.
+  expect(document?.tags.map(String)).toEqual(["#draft", "@alice"])
   // The `[…](…)` in the block is not a link this document writes either.
   expect(document?.links.map(printAddress)).toEqual([])
   expect(document?.headings.map(String)).toEqual(["the-plan", "next-steps"])
@@ -199,15 +207,17 @@ test("a note is not a file, so a leading --- block is prose in one", () => {
   expect(said.tags.map(String)).toEqual(["#home", "@alice"])
   expect(readAddresses(TEST_CLAIMS, "house.olai", said).map(printAddress)).toEqual(["brief.md"])
 
-  // AS A DOCUMENT, the same six lines index neither — the block is the file's
-  // own record, and what it holds is a PROPERTY. One text, two readings, and
-  // the difference is entirely which kind of thing is asking.
+  // AS A DOCUMENT, the block is the file's own record: what it holds is a
+  // PROPERTY, and `tags:` are the one key that also says what the document is
+  // tagged — so `#home` is a tag again, read off the property this time, and
+  // the `[…](…)` is no link. One text, two readings, and the difference is
+  // entirely which kind of thing is asking.
   const set = setOf({ "house.olai": `{"id":"a","ord":"a0","title":"a"}` }, [
     ["notes/note.md", text],
     ["brief.md", "# Brief\n"],
   ])
   const document = markdownIn(set).find((one) => one.path === "notes/note.md")
-  expect(document?.tags.map(String)).toEqual(["@alice"])
+  expect(document?.tags.map(String)).toEqual(["#home", "@alice"])
   expect(document?.links.map(printAddress)).toEqual([])
   expect(document?.props).toEqual({ tags: "#home", seen: "[the brief](../brief.md)" })
 })
@@ -219,6 +229,25 @@ test("a note is not a file, so a leading --- block is prose in one", () => {
 test("a negated clause is satisfied by a document", () => {
   const set = VAULT()
   expect(selected(set, "-is:done plan")).toEqual(["notes/plan.md"])
+})
+
+test("`tags:` in frontmatter are the document's tags: a list, a line, with or without the sign", () => {
+  const set = setOf({}, [
+    ["listed.md", "---\ntags: [project, area/kitchen]\n---\n\n# Listed\n"],
+    ["lined.md", "---\ntags:\n  - project\n  - '#errand'\n---\n\n# Lined\n"],
+    ["spaced.md", "---\ntags: project errand\n---\n\n# Spaced\n"],
+    ["refused.md", "---\ntags: [no tag here!, '#ok']\n---\n\n# Refused #inline\n"],
+  ])
+  const tagsOf = (path: string): ReadonlyArray<string> => markdownIn(set).find((one) => one.path === path)?.tags.map(String) ?? []
+  expect(tagsOf("listed.md")).toEqual(["#project", "#area/kitchen"])
+  expect(tagsOf("lined.md")).toEqual(["#project", "#errand"])
+  expect(tagsOf("spaced.md")).toEqual(["#project", "#errand"])
+  expect(tagsOf("refused.md")).toEqual(["#ok", "#inline"])
+  expect(selected(set, "#project")).toEqual(["lined.md", "listed.md", "spaced.md"])
+  expect(selected(set, "#area")).toEqual(["listed.md"])
+  // ...and the key is still a property, matched as a property is: a value of
+  // a list, or the whole line.
+  expect(selected(set, "prop:tags=project")).toEqual(["lined.md", "listed.md"])
 })
 
 // `file` is one outline and `under` is one node's subtree — both questions

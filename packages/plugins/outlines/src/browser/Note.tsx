@@ -44,6 +44,7 @@ export function Note(props: {
         source={props.desc}
         from={props.from}
         class={`olai-md-compact ${props.class ?? ""}`}
+        tags
       />
     </div>
   )

@@ -182,6 +182,16 @@ test("a field holding nothing is a field the record does not carry", () => {
   expect(selectsIn(hollow, "has:after")).toEqual([])
 })
 
+test("a word only in a comment of a title or a note finds no record", () => {
+  const commented = derive(TEST_CLAIMS, nodesOfFiles({
+    "a.olai": `{"id":"basil","ord":"a0","title":"sow the basil %%zanzibar%%","desc":"water it %%quixotic%% daily"}`,
+  }))
+  expect(selectsIn(commented, "zanzibar")).toEqual([])
+  expect(selectsIn(commented, "quixotic")).toEqual([])
+  expect(selectsIn(commented, "daily")).toEqual(["basil"])
+  expect(selectsIn(commented, "basil")).toEqual(["basil"])
+})
+
 /**
  * ...AND A HOLLOW STAMP IS THE SAME ANSWER, which needs its own test because
  * it is not the same CODE: `desc` and the edge lists go through `carries`,

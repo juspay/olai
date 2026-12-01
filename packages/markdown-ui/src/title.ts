@@ -54,7 +54,7 @@ import type { Claims, Names } from "@olai/format"
 import type { Element, ElementContent, Root, RootContent, Text } from "hast"
 
 import { NO_NEEDLES } from "@olai/markdown-ui/lit.ts"
-import { markdownReady, markdownWaiting } from "./chunk.ts"
+import { markdownReady, markdownWaiting, pipelineNow } from "./chunk.ts"
 import { plainTitle } from "./plain.ts"
 import { hastToHtml, renderToTree, sourceText } from "./render.ts"
 import { escapeHtml, styleTags } from "./tags.ts"
@@ -279,10 +279,15 @@ const build = (
  * own escaped source with a stray `*` in it (the same for `**a *b* c**`, the
  * underscore spellings, and every `&amp;` — five characters of source and one
  * of text).
+ *
+ * A COMMENT IS NOT A LOSS. `%%…%%` holds no text the source accounts for, so
+ * the count already leaves it out; and a title that is nothing but comment
+ * draws empty on purpose, where every other empty drawing is a loss — the
+ * fallback would put the hidden words on the row.
  */
 const lostText = (title: string, tree: Root): boolean => {
   const drawn = collapse(renderedText(tree))
-  if (drawn === "") return true
+  if (drawn === "") return !pipelineNow().hiddenWhole(title)
   return drawn.length < collapse(sourceText(title)).length
 }
 

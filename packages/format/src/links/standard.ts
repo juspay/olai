@@ -3,13 +3,38 @@
  * `cut`: the path, the query and the fragment, cut once) to a place. The
  * references index, the dead-link reading and the page all ask it, so a
  * `[q](finishes.md?v=1)` is a link to `finishes.md` for all three.
+ *
+ * ## Which file, among the served ones
+ *
+ * Obsidian writes a link in its standard form as a NAME as often as a path:
+ * `[the plan](plan.md)` from any folder, `[the plan](plan)` with no suffix, a
+ * heading by its words, `plan.md#Next steps`. Its help calls that form and
+ * `[[plan]]` equivalent. So once the directory is in hand
+ * ({@link standardPath}):
+ *
+ *   1. the path as written, beside the file that wrote it — the rule a path
+ *      has always had here, and it wins whenever it names a served file;
+ *   2. when it names none and has no suffix, the same path with a Markdown
+ *      document's suffix — that path, in that folder, and no other;
+ *   3. when that names none either, the path looked up as a wikilink's name is
+ *      (`./wikilink.ts`'s `wikilinkPath`): from the top of the directory,
+ *      beside the writer, as the end of a path, or a bare name in any folder.
+ *
+ * And the fragment, for a Markdown document (`./fragment.ts`'s `landsOn`): a heading by
+ * the words written, the way a wikilink's is, so `#Diet` and `#Why%20dogs%3F`
+ * land where `#diet` and `#why-dogs` do; a block by its `^id`; and a line of
+ * a search hit, `#L12`, which olai writes itself, untouched. Any other file's
+ * fragment is the one written: a link that worked opens what it opened.
  */
 import type { Cut } from "@olai/prose/cut.ts"
 
 import { type Address, addressOf } from "../address.ts"
 import type { Claims } from "../kinds.ts"
 import { isPicture } from "../serving.ts"
+import { landsOn } from "./fragment.ts"
+import { hasSuffix, type Names } from "./names.ts"
 import { decodeHref, pathedOf } from "./paths.ts"
+import { wikilinkPath } from "./wikilink.ts"
 
 /**
  * The picture a markdown `![](…)` names, as a path relative to the served
@@ -42,7 +67,8 @@ export type Place =
  * does not resolve — a scheme, a host, an absolute path (`./paths.ts`'s
  * refusals), a folder or a `.`. Resolved from the PATH alone: a query is
  * where the page lands, never which file it is, so `finishes.md?v=1` is
- * `finishes.md`. Which files the directory holds is not asked here.
+ * `finishes.md`. Which files the directory holds is not asked here: that is
+ * {@link standardPath}'s question.
  */
 export const placeOf = (from: string, link: Cut): Place | null => {
   if (link.path === "") return link.query === null && link.fragment !== null && link.fragment !== "" ? { kind: "row", id: link.fragment } : null
@@ -54,8 +80,52 @@ export const placeOf = (from: string, link: Cut): Place | null => {
   return { kind: "file", path, query: link.query, fragment: link.fragment }
 }
 
-/** The address a place is in the grammar — a file, a heading or row of one,
- *  or a row by its id — or `null` where the grammar has none. */
+/** The address a place is in the grammar — a file, a heading, block or row
+ *  of one ({@link landsOn}), or a row by its id — or `null` where the grammar
+ *  has none. */
 export const addressOfPlace = (claims: Claims, place: Place): Address | null =>
-  place.kind === "row" ? addressOf(claims, null, place.id) : addressOf(claims, place.path, place.fragment)
+  place.kind === "row" ? addressOf(claims, null, place.id) : addressOf(claims, place.path, landsOn(claims, place.path, place.fragment))
 
+/**
+ * The served file a standard link to a file finds from `from` — the three
+ * steps of the module header — or `null` when it finds none. `place` is its
+ * {@link placeOf}, the first step's path.
+ */
+const standardPath = (names: Names, claims: Claims, from: string, link: Cut, place: Place & { readonly kind: "file" }): string | null => {
+  if (names.served.has(place.path)) return place.path
+  if (!hasSuffix(claims, place.path)) {
+    const document = documentSuffixes(claims).map((ext) => place.path + ext).find((path) => names.served.has(path))
+    if (document !== undefined) return document
+  }
+  const written = decodeHref(link.path)
+  return written === null ? null : wikilinkPath(names, claims, from, written)
+}
+
+/** The suffixes a Markdown document is served under — what a path with none
+ *  is tried with. */
+const documentSuffixes = (claims: Claims): ReadonlyArray<string> => {
+  const suffixes: Array<string> = []
+  for (const claim of claims.byKind.values()) {
+    if (claim.holds === "text" && claim.kept && claim.opaque !== true) suffixes.push(...claim.exts)
+  }
+  return suffixes
+}
+
+/**
+ * Where a standard link lands among the served files, or `null` for one this
+ * app does not resolve or one that finds no file. The page and the index
+ * both ask it once the directory is in hand; a caller that has the link's
+ * {@link placeOf} already hands it in, so it is worked out once per link.
+ */
+export const standardAddress = (
+  names: Names,
+  claims: Claims,
+  from: string,
+  link: Cut,
+  place: Place | null = placeOf(from, link),
+): Address | null => {
+  if (place === null) return null
+  if (place.kind === "row") return addressOfPlace(claims, place)
+  const path = standardPath(names, claims, from, link, place)
+  return path === null ? null : addressOfPlace(claims, { ...place, path })
+}

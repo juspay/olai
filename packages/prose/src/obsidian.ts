@@ -25,6 +25,11 @@
  * elsewhere names files with spaces all the time. The address runs to the
  * `)`, or to the title (`"…"`, `'…'` or `(…)`) when one follows a space.
  * An address with no space is read by CommonMark's own rule, untouched.
+ *
+ * Obsidian's other marks are constructs of their own, each in its file and
+ * attached here with these: a comment (`./comment.ts`), a highlight
+ * (`./highlight.ts`), a callout (`./callout.ts`) and a block id
+ * (`./block.ts`).
  */
 import type { Parent, Text } from "mdast"
 import type { CompileContext, Extension as FromMarkdownExtension, Token as FromMarkdownToken } from "mdast-util-from-markdown"
@@ -34,6 +39,10 @@ import { factoryWhitespace } from "micromark-factory-whitespace"
 import { markdownLineEnding, markdownLineEndingOrSpace, markdownSpace } from "micromark-util-character"
 import type { Code, Construct, Effects, Extension, State, TokenizeContext } from "micromark-util-types"
 import type { Processor } from "unified"
+import { blockIdFromMarkdown, blockIdSyntax } from "./block.ts"
+import { calloutFromMarkdown, calloutSyntax } from "./callout.ts"
+import { commentFromMarkdown, commentSyntax } from "./comment.ts"
+import { highlightFromMarkdown, highlightSyntax } from "./highlight.ts"
 import { readWikilink } from "./wikilink.ts"
 
 /** A wikilink as the tree holds it. */
@@ -327,10 +336,11 @@ export const obsidianFromMarkdown: FromMarkdownExtension = {
   },
 }
 
-/** Both halves, attached the way `remark-gfm` attaches its own — after it,
- *  so a spaced address is tried before a footnote's `]`. */
+/** Both halves of every construct here, attached the way `remark-gfm`
+ *  attaches its own — after it, so a spaced address is tried before a
+ *  footnote's `]`. */
 export function remarkObsidian(this: Processor): undefined {
   const data = this.data()
-  ;(data.micromarkExtensions ??= []).push(obsidianSyntax)
-  ;(data.fromMarkdownExtensions ??= []).push(obsidianFromMarkdown)
+  ;(data.micromarkExtensions ??= []).push(obsidianSyntax, commentSyntax, highlightSyntax, calloutSyntax, blockIdSyntax)
+  ;(data.fromMarkdownExtensions ??= []).push(obsidianFromMarkdown, commentFromMarkdown, highlightFromMarkdown, calloutFromMarkdown, blockIdFromMarkdown)
 }

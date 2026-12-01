@@ -45,7 +45,7 @@ export const deadLinksIn = (
   const found: DeadLink[] = []
   const seen = new Set<string>()
   for (const link of reads.flatMap((said) => said.links)) {
-    const landing = standardLanding(claims, served, from, link)
+    const landing = standardLanding(names, claims, from, link)
     if (landing === null || !("lookedFor" in landing) || seen.has(link.url)) continue
     seen.add(link.url)
     const resolved = landing.lookedFor

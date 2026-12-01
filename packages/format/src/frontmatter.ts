@@ -126,20 +126,29 @@
  *
  * The block does not become a RECORD. A `date:` in frontmatter is a property
  * named "date" and not the journal's day; a `done:` is a property and not a
- * mark; a `tags:` is a property and not the face's tags, which this format
- * writes with a sigil in prose (`./derive.ts`'s one alphabet). That is the
- * ruling this round takes and not an omission: a document carrying a real date
- * would have to appear on the day page, the agenda and the calendar, all three
- * of which are readings of a NODE — and a `date:` that a search selects on
- * while the day it names does not draw it is exactly the two-answers-to-one-word
- * this grammar refuses everywhere else. Properties are the half that needs no
- * such answer: `prop:` is an open namespace by construction, so a document's
- * keys answer it the same way a record's do, through one
- * `propKeyOf` (`./filter.ts`).
+ * mark. That is the ruling this round takes and not an omission: a document
+ * carrying a real date would have to appear on the day page, the agenda and
+ * the calendar, all three of which are readings of a NODE — and a `date:` that
+ * a search selects on while the day it names does not draw it is exactly the
+ * two-answers-to-one-word this grammar refuses everywhere else. Properties are
+ * the half that needs no such answer: `prop:` is an open namespace by
+ * construction, so a document's keys answer it the same way a record's do,
+ * through one `propKeyOf` (`./filter.ts`).
+ *
+ * ONE KEY ALSO SAYS SOMETHING, and it is `tags:` ({@link matterTags}). It
+ * stays a property — `prop:tags=project` finds it, its chip draws — and its
+ * values are the document's tags as well, beside the ones its prose writes
+ * with a sign. This reverses the ruling the key had: Obsidian files a note's
+ * tags there, a vault written in it tags most notes that way and none in the
+ * prose, and a tag is the one fact here that needs no second reading to agree
+ * with — the tag list, the search and the page all read the face's `tags`.
+ * The grammar a tag may hold is the prose's (`@olai/prose`'s `tags.ts`), so a
+ * value it would not read as one tag is no tag.
  */
 
 import type { Custom, CustomValue } from "./custom.ts"
 import { matterIn } from "@olai/prose/frontmatter.ts"
+import { type Tag, tagsOf } from "@olai/prose/tags.ts"
 import { nothing } from "./write.ts"
 
 /**
@@ -161,6 +170,52 @@ export const frontmatterIn = (body: string): Custom => {
  *  nearly all of them — `./references/written.ts`'s `NO_LINKS` next door, for its
  *  reason. */
 const NO_PROPS: Custom = {}
+
+/** The key whose values are also a document's tags. */
+export const TAGS_KEY = "tags"
+
+/** One part of a `tags:` value as it is written: a tag, or text that is not
+ *  one (a separator, `two words`, `café`). */
+export interface MatterTagPart {
+  readonly text: string
+  readonly tag: Tag | null
+}
+
+/**
+ * A `tags:` value, part by part, every character of it kept: a list's items
+ * with `, ` between them, or a line's words with the commas and spaces
+ * between them. A part is a tag when it is exactly one, written with or
+ * without its `#` — `no tag here!`, `two words` and `café` are not. What the
+ * chip draws and what {@link matterTags} files are this one reading.
+ */
+export const matterTagParts = (value: CustomValue): ReadonlyArray<MatterTagPart> => {
+  const items = typeof value === "string"
+    ? value.split(/([\s,]+)/)
+    : value.flatMap((item, at) => (at === 0 ? [item] : [", ", item]))
+  return items.filter((item) => item !== "").map((text) => ({ text, tag: tagIn(text) }))
+}
+
+/** The tag an item is, when it is exactly one. */
+const tagIn = (item: string): Tag | null => {
+  const bare = item.trim().replace(/^#/, "")
+  if (bare === "") return null
+  const [tag, ...more] = tagsOf(`#${bare}`)
+  return tag !== undefined && more.length === 0 && String(tag) === `#${bare}` ? tag : null
+}
+
+/**
+ * The tags a document's `tags:` key holds, each as the prose writes one: a
+ * list's items, or a line's words split at commas and spaces, each written
+ * with or without its `#` ({@link matterTagParts}).
+ */
+export const matterTags = (props: Custom): ReadonlyArray<Tag> => {
+  const value = props[TAGS_KEY]
+  if (value === undefined) return NO_TAGS
+  const found = matterTagParts(value).flatMap((part) => (part.tag === null ? [] : [part.tag]))
+  return found.length === 0 ? NO_TAGS : found
+}
+
+const NO_TAGS: ReadonlyArray<Tag> = []
 
 /**
  * THE BLOCK, WRITTEN — the few keys a gesture sets or takes off, and every

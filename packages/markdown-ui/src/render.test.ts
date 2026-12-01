@@ -17,7 +17,8 @@
  * about a page, and is answered in the browser suite
  * (`packages/plugins/markdown/e2e/features/markdown_arrives.feature`).
  */
-import { claims, namesOf, type Names } from "@olai/format"
+import { claims, matterTagParts, namesOf, type Names } from "@olai/format"
+import { escapeHtml, taggedHtml, tagPartsHtml } from "./tags.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
 import { expect, test, spyOn } from "bun:test"
@@ -25,9 +26,11 @@ import { expect, test, spyOn } from "bun:test"
 import { installPipeline } from "./chunk.ts"
 import * as pipeline from "./pipeline.ts"
 import {
+  blockIdsIn,
   outlineOf,
   renderInlineMarkdown,
   renderMarkdown,
+  landingId,
   renderStreaming,
 } from "./render.ts"
 import type { TitleRender } from "./title.ts"
@@ -796,6 +799,203 @@ test("membership withdrawal and reconnection cannot reuse a stale warning", () =
   expect(renderMarkdown(TEST_CLAIMS, source, "a.md", missing)).toContain("data-dead")
 })
 
+// ── comments and highlights ────────────────────────────────────────────
+
+/** The HTML a source draws, its heading anchors and ids left out. */
+const drawn = (source: string): string =>
+  renderMarkdown(TEST_CLAIMS, source, NOTE).replace(/<a [^>]*class="olai-md-anchor"[^>]*>.*?<\/a>/g, "").replace(/ id="[^"]*"/g, "")
+
+test("a comment is not in the HTML at all, and the words around it are", () => {
+  expect(drawn("before %%words%% after")).toBe("<p>before  after</p>")
+  expect(drawn("before\n\n%%\n## A heading\n\n- a list\n\nwords\n%%\n\nafter")).toBe("<p>before</p>\n<p>after</p>")
+  expect(drawn("%%\nhidden\n%% and **shown**")).toBe("<p>and <strong>shown</strong></p>")
+  expect(drawn("%%only this%%")).toBe("")
+})
+
+test("a comment in a heading is out of its words and its address", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "## Heading with %%hidden%% words", NOTE)
+  expect(html).not.toContain("hidden")
+  expect(/<h2 id="([^"]+)"/.exec(html)?.[1]).toMatch(/-heading-with-words$/)
+  expect(outlineOf(TEST_CLAIMS, "## Heading with %%hidden%% words", NOTE).map((heading) => heading.text)).toEqual(["Heading with words"])
+})
+
+test("an unclosed comment, an escaped one and one in code are the characters as written", () => {
+  expect(drawn("%%\nnot closed")).toBe("<p>%%\nnot closed</p>")
+  expect(drawn("\\%\\%a\\%\\% `%%b%%`")).toBe("<p>%%a%% <code>%%b%%</code></p>")
+  expect(drawn("```\n%%c%%\n```")).toContain("%%c%%")
+})
+
+test("a highlight is marked text, nested with emphasis either way", () => {
+  expect(drawn("a ==marked== word")).toBe("<p>a <mark>marked</mark> word</p>")
+  expect(drawn("==a **bold** b==")).toBe("<p><mark>a <strong>bold</strong> b</mark></p>")
+  expect(drawn("**a ==b== c**")).toBe("<p><strong>a <mark>b</mark> c</strong></p>")
+})
+
+test("an equals sign that marks nothing, in code or after a backslash, is as today", () => {
+  expect(drawn("a == b and c == d")).toBe("<p>a == b and c == d</p>")
+  expect(drawn("`==x==` \\==y==")).toBe("<p><code>==x==</code> ==y==</p>")
+  expect(drawn("Title\n===")).toBe("<h1>Title</h1>")
+})
+
+test("a title draws a highlight and hides a comment", () => {
+  expect(titleHtml("sow ==the basil== %%by Friday%% today", NOTE)).toBe("sow <mark>the basil</mark>  today")
+  expect(titleHtml("%%only a comment%%", NOTE)).toBe("")
+})
+
+// ── callouts ───────────────────────────────────────────────────────────
+
+/** {@link drawn}, with the line breaks between tags taken out. */
+const flat = (source: string): string => drawn(source).replace(/>\s*\n\s*</g, "><")
+
+test("a callout is a titled box: the title, then the body", () => {
+  expect(flat("> [!tip] My title\n> The body.")).toBe(
+    '<div class="olai-callout" data-callout="tip"><div class="olai-callout-title">My title</div><div class="olai-callout-body"><p>The body.</p></div></div>',
+  )
+  expect(flat("> [!note]\n> The body.")).toBe(
+    '<div class="olai-callout" data-callout="note"><div class="olai-callout-title">Note</div><div class="olai-callout-body"><p>The body.</p></div></div>',
+  )
+  expect(flat("> [!tip] Only a title")).toBe('<div class="olai-callout" data-callout="tip"><div class="olai-callout-title">Only a title</div></div>')
+})
+
+test("a callout's title draws its own marks", () => {
+  expect(flat("> [!tip] A **bold** `code` title")).toContain('<div class="olai-callout-title">A <strong>bold</strong> <code>code</code> title</div>')
+})
+
+test("a foldable callout is a details element, folded by `-` and open by `+`", () => {
+  expect(flat("> [!faq]- Folded\n> Hidden body.")).toBe(
+    '<details class="olai-callout" data-callout="question"><summary class="olai-callout-title">Folded</summary><div class="olai-callout-body"><p>Hidden body.</p></div></details>',
+  )
+  expect(flat("> [!faq]+ Open\n> Shown body.")).toBe(
+    '<details class="olai-callout" data-callout="question" open><summary class="olai-callout-title">Open</summary><div class="olai-callout-body"><p>Shown body.</p></div></details>',
+  )
+})
+
+test("a nested callout, a kind in capitals and a kind olai does not know", () => {
+  expect(flat("> [!note] Outer\n> > [!warning] Inner")).toBe(
+    '<div class="olai-callout" data-callout="note"><div class="olai-callout-title">Outer</div><div class="olai-callout-body"><div class="olai-callout" data-callout="warning"><div class="olai-callout-title">Inner</div></div></div></div>',
+  )
+  expect(flat("> [!NOTE]\n> x")).toContain('data-callout="note"><div class="olai-callout-title">Note</div>')
+  expect(flat("> [!Warning]\n> x")).toContain('data-callout="warning"><div class="olai-callout-title">Warning</div>')
+  expect(flat("> [!custom]\n> x")).toContain('data-callout="note"><div class="olai-callout-title">Custom</div>')
+})
+
+test("an ordinary quote is still a quote, and an author cannot spell a callout's marks", () => {
+  expect(flat("> just a quote")).toBe("<blockquote><p>just a quote</p></blockquote>")
+  expect(flat('<div class="olai-callout" data-callout="tip">raw</div>')).not.toContain("olai-callout")
+  expect(flat("> [!note] x\n> [y](#z)")).not.toContain("<details")
+})
+
+// ── block ids ──────────────────────────────────────────────────────────
+
+test("a block carries its id, and its marker is not drawn", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "A fact. ^fact1\n\n- an item ^item-1\n\n> a quote\n\n^the-quote", NOTE)
+  expect(html).toMatch(/<p id="md-[a-z0-9]+-\^fact1">A fact. <\/p>/)
+  expect(html).toMatch(/<li id="md-[a-z0-9]+-\^item-1">an item <\/li>/)
+  expect(html).toMatch(/<blockquote id="md-[a-z0-9]+-\^the-quote">/)
+  expect(html).not.toContain("^fact1<")
+  expect(html).not.toContain(">^the-quote")
+})
+
+test("a block id lands where its id says", () => {
+  const source = "Intro.\n\nA fact. ^fact1"
+  expect(renderMarkdown(TEST_CLAIMS, source, "notes/beds.md")).toContain(`id="${landingId(source, "notes/beds.md", "^fact1")}"`)
+})
+
+test("a title has no blocks, so a block id in one is drawn as written", () => {
+  expect(titleHtml("raise it **twice** ^2", NOTE)).toBe("raise it <strong>twice</strong> ^2")
+})
+
+// ── links in Obsidian's standard form, and sized pictures ──────────────
+
+test("a standard link that names no file as written is found by its name, and a heading by its words", () => {
+  const names = namesOf(TEST_CLAIMS, ["almanac.md", "trips/ledger.md"])
+  const html = renderMarkdown(TEST_CLAIMS, "[a](almanac.md) [b](../almanac) [c](almanac.md#Diet) [d](almanac.md#Why%20dogs%3F) [e](almanac.md#L12)", "trips/ledger.md", names)
+  expect([...html.matchAll(/href="([^"]+)"/g)].map((one) => one[1])).toEqual([
+    "/almanac.md", "/almanac.md", "/almanac.md#diet", "/almanac.md#why-dogs", "/almanac.md#L12",
+  ])
+  expect(html).not.toContain("data-dead")
+})
+
+test("a relative link that works as written opens what it opened before", () => {
+  const names = namesOf(TEST_CLAIMS, ["almanac.md", "trips/almanac.md", "trips/ledger.md"])
+  expect(renderMarkdown(TEST_CLAIMS, "[a](almanac.md#diet)", "trips/ledger.md", names)).toContain('href="/trips/almanac.md#diet"')
+})
+
+test("a link to a heading of the same document by its words lands on the heading", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "[far](#Far heading words) and [near](#far-heading-words)\n\n## Far heading words", "notes/beds.md")
+  expect(html).toContain('href="/notes/beds.md#far-heading-words">far</a>')
+  expect(html).toContain('href="/notes/beds.md#far-heading-words">near</a>')
+})
+
+test("a text's block ids are its reading's, asked through the renderer", () => {
+  expect(blockIdsIn("A fact. ^fact1\n\n- an item ^item-1\n\na\n\n^one\n\n^two")).toEqual(["fact1", "item-1", "one"])
+  expect(blockIdsIn("no ids here, x^2")).toEqual([])
+})
+
+test("a standard picture takes the size written after its words' bar", () => {
+  const sized = (source: string) => /<img ([^>]*)>/.exec(renderMarkdown(TEST_CLAIMS, source, NOTE))?.[1] ?? ""
+  expect(sized("![the shot|100](shot.png)")).toMatch(/alt="the shot".*width="100"/)
+  expect(sized("![the shot|100x20](shot.png)")).toMatch(/alt="the shot".*width="100" height="20"/)
+  expect(sized("![100](shot.png)")).toMatch(/alt="".*width="100"/)
+  expect(sized("![a|b](shot.png)")).toContain('alt="a|b"')
+  expect(sized("![a|b](shot.png)")).not.toContain("width")
+})
+
+// ── tags in a document and a note ──────────────────────────────────────
+
+test("a tag in a document's body or a row's note is a tag; in code or a link it is not", () => {
+  const source = "Meet #meeting with @alice.\n\n- an item #errand\n\n`#code` and [#linked](https://example.com)"
+  const html = renderMarkdown(TEST_CLAIMS, source, "notes/beds.md", undefined, { tags: true })
+  expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((one) => one[1])).toEqual(["#meeting", "@alice", "#errand"])
+  expect(html).toContain("<code>#code</code>")
+  expect(html).toMatch(/<a [^>]*>#linked<\/a>/)
+})
+
+test("an agent's answer, drawn without tags, is as it was", () => {
+  expect(renderMarkdown(TEST_CLAIMS, "Meet #meeting.", "notes/beds.md")).toBe("<p>Meet #meeting.</p>")
+})
+
+test("a text the parser refused draws no tag, as its reading holds none", () => {
+  installPipeline({
+    ...pipeline,
+    treeOf: (source: string, inline: boolean) =>
+      source.startsWith("REFUSED") ? pipeline.refusedTree(source, { kind: "depth" }) : pipeline.treeOf(source, inline),
+  })
+  try {
+    const html = renderMarkdown(undefined, "REFUSED with #secrettag", "notes/beds.md", undefined, { tags: true })
+    expect(html).toContain("#secrettag")
+    expect(html).not.toContain("data-tag")
+  } finally {
+    installPipeline(pipeline)
+  }
+})
+
+test("a tags chip draws every value: a tag as a tag, anything else as its text", () => {
+  const parts = matterTagParts(["project", "café", "two words", "#hashed", "1984"])
+  // Every character of the value is kept, a separator between items.
+  expect(parts.map((part) => part.text).join("")).toBe("project, café, two words, #hashed, 1984")
+  expect(parts.flatMap((part) => (part.tag === null ? [] : [String(part.tag)]))).toEqual(["#project", "#hashed", "#1984"])
+  // …and drawn in that order: a tag as its pill, anything else as its text.
+  const html = tagPartsHtml(parts)
+  let at = 0
+  for (const part of parts) {
+    const drawn = part.tag === null ? escapeHtml(part.text) : taggedHtml(String(part.tag))
+    const found = html.indexOf(drawn, at)
+    expect([part.text, found >= at]).toEqual([part.text, true])
+    at = found + drawn.length
+  }
+  expect(at).toBe(html.length)
+  expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((one) => one[1])).toEqual(["#project", "#hashed", "#1984"])
+})
+
+test("a tags value that holds markup is drawn as the text it is", () => {
+  const html = tagPartsHtml(matterTagParts(["<script>alert(1)</script>", "<b>bold</b> #real"]))
+  expect(html).not.toContain("<script")
+  expect(html).not.toContain("<b>")
+  expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;")
+  expect(html).toContain("&lt;b&gt;bold&lt;/b&gt; #real")
+})
+
 // ── wikilinks ──────────────────────────────────────────────────────────
 
 /** The served files of `packages/tests/fixtures/wikilinks/`, and the name
@@ -865,7 +1065,7 @@ const WIKI_FORMS: ReadonlyArray<readonly [written: string, href: string, words: 
   ["[[kitchen-sink#Tables]]", "/kitchen-sink.md#tables", "kitchen-sink > Tables"],
   ["[[kitchen-sink#Lists#Nested]]", "/kitchen-sink.md#nested", "kitchen-sink > Lists > Nested"],
   ["[[#Further down]]", "/every-form.md#further-down", "Further down"],
-  ["[[finishes#^abc123]]", "/finishes.md", "finishes > ^abc123"],
+  ["[[finishes#^abc123]]", "/finishes.md#%5Eabc123", "finishes > ^abc123"],
   ["[[Note]]", "/garden/Note.md", "Note"],
   ["[[greenhouse]]", "/Greenhouse.md", "greenhouse"],
   ["[[Café]]", "/Caf%C3%A9.md", "Café"],
@@ -1036,6 +1236,30 @@ test("an embed of a note, a pdf or an outline is a link to it", () => {
   expect(wikiAnchor("![[finishes]]").attributes["href"]).toBe("/finishes.md")
   expect(wikiAnchor("![[report.pdf]]").attributes["href"]).toBe("/reports/report.pdf")
   expect(wikiAnchor("![[house.olai#kitchen]]").attributes["href"]).toBe("/house.olai#kitchen")
+})
+
+test("asked for, a note embed alone on its line is a place for the note holding its link; any other stays a link", () => {
+  const asked = (source: string): string => renderMarkdown(TEST_CLAIMS, source, "a.md", WIKI_NAMES, { embeds: true })
+  expect(asked("![[finishes#Paint]]")).toMatch(/^<div data-olai-embed=""><a [^>]*data-wikilink="finishes"[^>]*>finishes > Paint<\/a><\/div>$/)
+  expect(asked("![[finishes]]\n\nAfter.")).toMatch(/^<div data-olai-embed=""><a [^>]*href="\/finishes\.md"/)
+  for (const kept of ["The ![[finishes]] here.", "![[report.pdf]]", "![[house.olai#kitchen]]", "![[handle.png]]", "[[finishes]]", "![[#Paint]]"]) {
+    expect(asked(kept)).not.toContain("data-olai-embed")
+  }
+  expect(renderMarkdown(TEST_CLAIMS, "![[finishes]]", "a.md", WIKI_NAMES)).not.toContain("data-olai-embed")
+  expect(asked('<div data-olai-embed="">forged</div>')).not.toContain("data-olai-embed")
+})
+
+test("an embed alone in a list item is a place in the item, tight list or loose", () => {
+  const asked = (source: string): string => renderMarkdown(TEST_CLAIMS, source, "a.md", WIKI_NAMES, { embeds: true })
+  expect(asked("- ![[finishes#^abc123]]\n- next")).toMatch(/<li><div data-olai-embed=""><a [^>]*data-wikilink="finishes"/)
+  expect(asked("- ![[finishes#^abc123]]\n\n- next")).toMatch(/<li>\s*<div data-olai-embed=""><a [^>]*data-wikilink="finishes"/)
+  expect(asked("- see ![[finishes]] here")).not.toContain("data-olai-embed")
+})
+
+test("an id after an embed names its place, and a link to it lands there", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "![[finishes#^abc123]] ^b1", "a.md", WIKI_NAMES, { embeds: true })
+  expect(html).toMatch(/^<div id="[^"]*-\^b1" data-olai-embed="">/)
+  expect(html).toContain(`id="${landingId("![[finishes#^abc123]] ^b1", "a.md", "^b1")}"`)
 })
 
 test("a picture embedded in a title is a link, since a title is one line high", () => {

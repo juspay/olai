@@ -104,6 +104,46 @@ test("an HTML comment holds nothing", () => {
   expect([said.links, said.wikilinks, said.tags]).toEqual([[], [], []])
 })
 
+test("a comment holds no words, links, wikilinks, tags or headings, in a line or as a block", () => {
+  const inline = read("kept %%[x](a.md) [[Note]] #home hidden%% words")
+  expect([inline.links, inline.wikilinks, inline.tags, inline.words]).toEqual([[], [], [], "kept  words"])
+  const block = read("kept\n\n%%\n## A heading\n\n[x](a.md) [[Note]] #home hidden\n%%\n\nwords")
+  expect([block.links, block.wikilinks, block.tags, block.headings, block.words]).toEqual([[], [], [], [], "kept\nwords"])
+})
+
+test("a comment in a heading is not in its words or its slug", () => {
+  expect(read("## Heading with %%hidden%% words").headings.map((one) => [one.depth, one.words, String(one.slug)])).toEqual([[2, "Heading with words", "heading-with-words"]])
+})
+
+test("a text that opens with a comment has the next line as its first", () => {
+  expect(read("%%\nhidden\n%%\n\nShown").firstLine).toBe("Shown")
+  expect(read("%%hidden%%\n\nShown").firstLine).toBe("Shown")
+})
+
+test("a highlight's words are words, and its tags are tags", () => {
+  const said = read("a ==marked #home== word")
+  expect([said.words, said.tags.map(String)]).toEqual(["a marked #home word", ["#home"]])
+})
+
+test("a callout's title and body are words, and its marker is not", () => {
+  const said = read("> [!tip]- Water #daily\n> Each **morning**.")
+  expect([said.words, said.tags.map(String)]).toEqual(["Water #daily\nEach morning.", ["#daily"]])
+})
+
+test("a document that opens with a callout has the callout's title as its first line", () => {
+  expect(read("> [!note] Read me first\n> Then this.").firstLine).toBe("Read me first")
+  expect(read("> [!note]\n> Then this.").firstLine).toBe("Then this.")
+})
+
+test("the reading lists a text's block ids, and an id is not a word", () => {
+  const said = read("A fact. ^fact1\n\n- an item ^item-1\n\n> a quote\n\n^the-quote")
+  expect([said.blockIds, said.words]).toEqual([["fact1", "item-1", "the-quote"], "A fact. \nan item \na quote"])
+  expect(read("x^2 and a ^ b").blockIds).toEqual([])
+  // One line or two, a text is read as the page draws it: the id names it.
+  expect(read("x^2 and ^alone").blockIds).toEqual(["alone"])
+  expect(read("x^2 and ^alone\n").blockIds).toEqual(["alone"])
+})
+
 // ── headings ───────────────────────────────────────────────────────────
 
 test("a heading's slug is made from the words it draws, and repeats are numbered", () => {

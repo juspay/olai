@@ -82,18 +82,20 @@ import rehypeAutolinkHeadings from "rehype-autolink-headings"
 import rehypeHighlight from "rehype-highlight"
 import rehypeSanitize from "rehype-sanitize"
 import rehypeStringify from "rehype-stringify"
-import remarkRehype from "remark-rehype"
+import remarkRehype, { defaultHandlers } from "remark-rehype"
 import { unified } from "unified"
+import { calloutFamily, type CalloutNode, calloutShown } from "@olai/prose/callout.ts"
 import type { WikilinkNode } from "@olai/prose/obsidian.ts"
 import { guarded, parse, type Refusal } from "@olai/prose/parse.ts"
+import { sizedWords, sizeOf } from "@olai/prose/size.ts"
 import { type Read, readTree } from "@olai/prose/read.ts"
-import type { Element, Root } from "hast"
+import { type Part, partOf } from "@olai/prose/section.ts"
+import type { Element, ElementContent, Root } from "hast"
 import type { Nodes as MdastNodes, Root as MdastRoot } from "mdast"
 
 import { AUTOLINK } from "./anchors.ts"
 import { SANITISE } from "./sanitise.ts"
 import { TESTID } from "./testids.ts"
-import { sizeOf } from "./wikilinks.ts"
 
 /**
  * The grammars a fence may name: `lowlight`'s common set, plus Nix.
@@ -143,10 +145,76 @@ const wikilinkElement: Handler = (state, wikilink): Element => {
   return element
 }
 
+/**
+ * A STANDARD PICTURE with a size after its words' bar, `![the handle|100](…)`
+ * or `![100](…)`, as Obsidian writes one: drawn with the words before the bar
+ * as its alternative text, and the size on the element's `data`, which the
+ * walk after the sanitiser writes as its width and height
+ * (./rewrite/pictures.ts) when the picture is drawn at all.
+ */
+const sized = (drawn: Handler): Handler => (state, node, parent) => {
+  const picture = node as Extract<MdastNodes, { type: "image" | "imageReference" }>
+  const { words, size } = sizedWords(picture.alt ?? "")
+  const result = drawn(state, { ...picture, alt: words } as never, parent)
+  if (size === undefined || result === undefined || Array.isArray(result) || result.type !== "element") return result
+  return { ...result, data: { ...result.data, pictureSize: size } }
+}
+
+/** A HIGHLIGHT, `==words==`, is a `<mark>` holding what it marks — the one
+ *  tag this app adds to the sanitiser's list (./sanitise.ts), and with no
+ *  attribute: a search's own hit is a `mark` too, and only its class, written
+ *  after the sanitiser, tells the two apart. */
+const highlightElement: Handler = (state, node): Element => {
+  const element: Element = { type: "element", tagName: "mark", properties: {}, children: state.all(node) }
+  state.patch(node, element)
+  return state.applyData(node, element)
+}
+
+/** A COMMENT, `%%words%%`, is drawn as nothing — no element, no word. So is
+ *  a BLOCK ID, `^fact1`: the block it names carries it as its element's id. */
+const nothing: Handler = () => undefined
+
+/** A CALLOUT is a box holding its title line and, when it has one, its body
+ *  (./callouts.ts says what is drawn after the sanitiser). One that folds is a
+ *  `<details>` titled by its `<summary>`. A callout with no title written
+ *  draws its kind as one: `[!note]` is `Note`. */
+const calloutElement: Handler = (state, callout): Element => {
+  const node = callout as CalloutNode
+  const [title, ...body] = node.children
+  const folds = node.fold !== null
+  const words: Array<ElementContent> = title.children.length === 0
+    ? [{ type: "text", value: calloutShown(node.kind) }]
+    : state.all(title)
+  const children: Array<ElementContent> = [{ type: "element", tagName: folds ? "summary" : "div", properties: {}, children: words }]
+  if (body.length > 0) {
+    children.push({ type: "element", tagName: "div", properties: {}, children: state.wrap(state.all({ type: "blockquote", children: body }), true) })
+  }
+  const element: Element = {
+    type: "element",
+    tagName: folds ? "details" : "div",
+    properties: {},
+    children,
+    data: { callout: { family: calloutFamily(node.kind), open: node.fold === "+" } },
+  }
+  state.patch(node, element)
+  return state.applyData(node, element)
+}
+
 /** Everything after the parse: the tree `@olai/prose` made, turned into HTML,
  *  anchored, sanitised and highlighted. */
 const rendering = unified()
-  .use(remarkRehype, { clobberPrefix: "", handlers: { wikilink: wikilinkElement } })
+  .use(remarkRehype, {
+    clobberPrefix: "",
+    handlers: {
+      wikilink: wikilinkElement,
+      highlight: highlightElement,
+      comment: nothing,
+      blockId: nothing,
+      callout: calloutElement,
+      image: sized(defaultHandlers.image),
+      imageReference: sized(defaultHandlers.imageReference),
+    },
+  })
   .use(rehypeAutolinkHeadings, AUTOLINK)
   .use(rehypeSanitize, SANITISE)
   .use(rehypeHighlight, { detect: false, languages })
@@ -165,8 +233,9 @@ const rendering = unified()
  */
 export interface Pipeline {
   /** Source → the sanitised, highlighted HAST, before anything of ours has
-   *  walked it. */
-  readonly treeOf: (source: string) => Root
+   *  walked it. `inline` for a title, which is one line and has no blocks, so
+   *  a block id in it is the text it is. */
+  readonly treeOf: (source: string, inline: boolean) => Root
   /**
    * Source → THE TEXT MARKDOWN READS IN IT, which is not the text the render
    * draws and is the whole point: this is the same parse one step earlier,
@@ -185,8 +254,23 @@ export interface Pipeline {
    * check is how the two get read as the same number.
    */
   readonly sourceTextOf: (source: string) => string
+  /**
+   * Whether a source is all comment (`%%…%%`): text its author hid whole,
+   * which draws as nothing ON PURPOSE. ./title.ts asks, so a title that is
+   * one comment is drawn empty rather than as its source — the fallback that
+   * would put the hidden words on the row.
+   */
+  readonly hiddenWhole: (source: string) => boolean
   /** A tree that pipeline ran → the HTML string an element may be given. */
   readonly htmlOf: (tree: Root) => string
+  /** What a note embed shows of a note's prose (`@olai/prose`'s
+   *  `section.ts`): here because it reads the parse's positions, and the
+   *  parser arrives with this file. */
+  readonly partOf: (prose: string, fragments: ReadonlyArray<string>) => Part
+  /** The ids of the blocks a text names, without their `^` — its reading's
+   *  own list (`@olai/prose`'s `read.ts`), which a card asks before it starts
+   *  at one. A text the parser could not read names none. */
+  readonly blockIdsOf: (source: string) => ReadonlyArray<string>
 }
 
 /**
@@ -194,13 +278,24 @@ export interface Pipeline {
  * each heading given the id `read` made for it — the one slug the face lists
  * too, numbered once — and the rest of the pipeline run over it. A text the
  * parser could not read is drawn as the words it is, with one sentence saying
- * why: the index read it as plain words too.
+ * why: the index read it as plain words too. A TITLE has no blocks to land
+ * on, so a block id in one is drawn as the characters it is.
  */
-export const treeOf = (source: string): Root => {
+export const treeOf = (source: string, inline: boolean): Root => {
   const parsed = guarded(source)
   if (parsed.refused !== undefined) return refusedTree(source, parsed.refused)
   headingIds(parsed.tree, readTree(parsed.tree))
+  if (inline) blockIdsWritten(parsed.tree)
   return rendering.runSync(parsed.tree) as Root
+}
+
+/** Each block id of a tree as the text it was written as. */
+const blockIdsWritten = (node: MdastNodes): void => {
+  if (!("children" in node)) return
+  node.children.forEach((child, at) => {
+    if (child.type === "blockId") node.children[at] = { type: "text", value: `^${child.id}` }
+    else blockIdsWritten(child)
+  })
 }
 
 /** Each heading of a tree, in document order, given the slug its reading
@@ -217,9 +312,19 @@ const headingIds = (tree: MdastRoot, said: Read): void => {
   visit(tree)
 }
 
+declare module "hast" {
+  interface RootData {
+    /** The text could not be parsed and is drawn as the words it is
+     *  (`refusedTree`): its reading holds no tags, so neither does its
+     *  drawing (`./render.ts`). */
+    refused?: boolean
+  }
+}
+
 /** A refused text as the page draws it: its words, and the sentence. */
-const refusedTree = (source: string, refusal: Refusal): Root => ({
+export const refusedTree = (source: string, refusal: Refusal): Root => ({
   type: "root",
+  data: { refused: true },
   children: [
     { type: "element", tagName: "p", properties: { className: ["olai-refused"] }, children: [{ type: "text", value: source }] },
     {
@@ -253,7 +358,25 @@ export const sourceTextOf = (source: string): string => {
   return parsed.refused === undefined ? toString(parsed.tree) : source
 }
 
+export const hiddenWhole = (source: string): boolean => {
+  const parsed = guarded(source)
+  if (parsed.refused !== undefined) return false
+  const hidden = (node: MdastNodes): boolean =>
+    node.type === "comment" ||
+    (node.type === "text" && node.value.trim() === "") ||
+    (node.type === "paragraph" && node.children.every(hidden))
+  // A paragraph is never empty, so one that is all hidden holds a comment.
+  return parsed.tree.children.length > 0 && parsed.tree.children.every(hidden)
+}
+
 export const htmlOf = (tree: Root): string => rendering.stringify(tree)
+
+export { partOf }
+
+export const blockIdsOf = (source: string): ReadonlyArray<string> => {
+  const parsed = guarded(source)
+  return parsed.refused === undefined ? readTree(parsed.tree).blockIds : []
+}
 
 /**
  * A node of the markdown tree BEFORE anything turns it into HTML — paragraphs,

@@ -30,7 +30,7 @@
 import { type Address, addressOf } from "../address.ts"
 import { type Claims, fileKind, holdsBody, stemOf } from "../kinds.ts"
 import { basenameOf, byPath } from "../paths.ts"
-import { slugOf } from "@olai/prose/slug.ts"
+import { landsOn } from "./fragment.ts"
 import { type WikilinkName, wikilinkWritten } from "@olai/prose/wikilink.ts"
 import { nearestId } from "../suggest.ts"
 import { fold, hasSuffix, isProse, type Names } from "./names.ts"
@@ -124,12 +124,12 @@ const depthOf = (path: string): number => {
  * The address a wikilink lands on from `from`, or `null` when it finds
  * nothing.
  *
- * The LAST `#` part is the one it lands on: a heading of a document by its
- * slug, the way olai names headings, or a row of an outline by its id. A part
- * opening with `^` is a block reference, which opens the file. An empty
- * target is a heading of the writing DOCUMENT itself; written anywhere else —
- * a row of an outline, an agent's answer — it has no file to be a heading
- * of, and names nothing.
+ * The LAST `#` part is the one it lands on, by the rule a standard link
+ * lands by (`./fragment.ts`'s `landsOn`): in a document a heading by its
+ * words or a block by its `^id`; in an outline a row by its id; a `^` part
+ * of any other file opens the file. An empty target is a heading of the
+ * writing DOCUMENT itself; written anywhere else — a row of an outline, an
+ * agent's answer — it has no file to be a heading of, and names nothing.
  */
 export const wikilinkAddress = (names: Names, claims: Claims, from: string, link: WikilinkName): Address | null => {
   if (claims !== names.claims) return landing(names, claims, from, link)
@@ -163,10 +163,7 @@ const landing = (names: Names, claims: Claims, from: string, link: WikilinkName)
   const path = link.target === ""
     ? (holdsBodyAt(claims, from) ? from : null)
     : wikilinkPath(names, claims, from, link.target)
-  if (path === null) return null
-  const last = link.fragments.at(-1) ?? ""
-  if (last === "" || last.startsWith("^")) return addressOf(claims, path, null)
-  return addressOf(claims, path, holdsBodyAt(claims, path) ? slugOf(last) : last)
+  return path === null ? null : addressOf(claims, path, landsOn(claims, path, link.fragments.at(-1) ?? null))
 }
 
 /** Whether a path is a file whose content is a body — one with headings. */
@@ -314,3 +311,12 @@ export const wikilinkPicture = (claims: Claims, target: string): boolean => {
   }
   return false
 }
+
+/**
+ * Whether a target names a NOTE by its suffix — none, which only a document
+ * is found by, or a document's own. An embed of one alone on its line is
+ * drawn as the note, where the page can; an embed of an outline, a PDF or
+ * any other file draws as a link.
+ */
+export const wikilinkNote = (claims: Claims, target: string): boolean =>
+  target !== "" && (!hasSuffix(claims, target) || isProse(claims, target))

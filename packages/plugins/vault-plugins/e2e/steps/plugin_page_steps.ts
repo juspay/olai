@@ -354,6 +354,15 @@ Then("the plugin page's README says {string}", async function (this: OlaiWorld, 
   )
 })
 
+/** A link in the README keeps the address its author wrote: the README is
+ *  drawn with no directory to judge its links by, so each is the path as
+ *  written, relative to the README. */
+Then("the plugin page's README links {string} to {string}", async function (this: OlaiWorld, words: string, address: string) {
+  const link = this.page.locator(`${PAGE} ${PAGE_README} a`).filter({ hasText: words }).first()
+  await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.waitUntil(async () => (await link.getAttribute("href")) === address, `the README's link ${JSON.stringify(words)} to go to ${address}`)
+})
+
 /** ...AND NOT THE BLOCK AT THE TOP OF IT. This README is also where the
  *  plugin's own chat is tied (`chat-agent-session` in its front matter), and
  *  front matter handed to a renderer as body is drawn as text above the

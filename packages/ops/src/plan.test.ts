@@ -6361,15 +6361,18 @@ describe("dead-link nudges", () => {
   const set = () => setOf({ "projects/olai.olai": '{"id":"a","ord":"a0","title":"A"}' }, [["notes/nix-flakes.md", "# Nix"], ["projects/readme.md", "before"]])
   for (const op of ["title", "desc"] as const) {
     test(`${op} names a new dead link without refusing the write`, () => {
-      const request = op === "title" ? { op, id: "a", title: "[x](nix-flakes.md)" } : { op, id: "a", desc: "[x](nix-flakes.md)" }
+      const request = op === "title" ? { op, id: "a", title: "[x](sub/nix-flakes.md)" } : { op, id: "a", desc: "[x](sub/nix-flakes.md)" }
       expect(planned(set(), request).nudge).toContain("did you mean `../notes/nix-flakes.md`?")
     })
   }
   test("capture and document writes carry the same nudge", () => {
-    expect(planned(set(), { op: "add", file: "projects/olai.olai", title: "[x](nix-flakes.md)" }).nudge).toContain("projects/nix-flakes.md")
-    expect(planned(set(), { op: "doc", file: "projects/readme.md", text: "[x](nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
-    expect(planned(set(), { op: "create-doc", file: "projects/new.md", text: "[x](nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
-    expect(planned(set(), { op: "edit-doc", file: "projects/readme.md", old: "before", new: "[x](nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
+    expect(planned(set(), { op: "add", file: "projects/olai.olai", title: "[x](sub/nix-flakes.md)" }).nudge).toContain("projects/sub/nix-flakes.md")
+    expect(planned(set(), { op: "doc", file: "projects/readme.md", text: "[x](sub/nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
+    expect(planned(set(), { op: "create-doc", file: "projects/new.md", text: "[x](sub/nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
+    expect(planned(set(), { op: "edit-doc", file: "projects/readme.md", old: "before", new: "[x](sub/nix-flakes.md)" }).nudge).toContain("../notes/nix-flakes.md")
+  })
+  test("a standard link found by the name it spells is not nudged", () => {
+    expect(planned(set(), { op: "doc", file: "projects/readme.md", text: "[x](nix-flakes.md)" }).nudge).toBeUndefined()
   })
   test("an edit that leaves a document's existing dead link alone is not nudged", () => {
     const existing = setOf({}, [["notes/hinges.md", "[x](missing.md)\n\n- brass\n"]])

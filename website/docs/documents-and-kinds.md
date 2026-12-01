@@ -52,7 +52,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
 [^values]: A frontmatter value is text, or a list of text: `[a, b]` and a block of `- ` lines are both lists, and a number, a boolean or a date is read as the text somebody typed. A key whose value is a nested map, a block scalar (`|`, `>`), a flow map or an anchor is not read, so the document does not carry that key at all.
 
-[^chips]: Frontmatter properties are not a row's properties: a `date:` is not the day the journal reads, a `done:` is not a mark, and a `tags:` is not a tag, so `is:done`, `has:date` and `date:today` never match a document. The page draws them as chips, the way a row's page does, under the path heading and above the body. They are hidden while the editor is open, and `markdown_index` reports them.
+[^chips]: Frontmatter properties are not a row's properties: a `date:` is not the day the journal reads and a `done:` is not a mark, so `is:done`, `has:date` and `date:today` never match a document. A `tags:` property holds the document's tags, so `tags: [project]` makes it found by `#project`. The page draws the properties as chips under the path heading and above the body, `tags` as tags. They are hidden while the editor is open, and `markdown_index` reports them.
 
 [^gate]: olai writes a whole document at a time, never a range of bytes. `create` refuses a path that already exists, and refuses anything but a relative `.md` path, judged one path segment at a time. `write` refuses a path that does not exist, so a typo cannot create a file.
 
@@ -64,7 +64,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
     The first picture of a block is fetched at once, and the rest wait until you scroll near them.
 
-[^links]: A relative `[the deck](../projects/deck.md)` opens that document's page, as does a link to any file with a page: `[the kitchen](house.olai#kitchen)` opens that outline at its row. A filename holding a space may be written `the%20brief.md`, `<the brief.md>` or `the brief.md`, and one holding a bracket too as `<…>`. A `[shot](art/handle.png)` opens that picture's page, while `![](art/handle.png)` draws the picture from `/media/`. An `http:` or `https:` link opens in a new tab; anything else in this tab.
+[^links]: A relative `[the deck](../projects/deck.md)` opens that document's page, as does a link to any file with a page: `[the kitchen](house.olai#kitchen)` opens that outline at its row. A path that names no file is looked up by its name, as Obsidian does ([obsidian.md](obsidian.md)). A filename holding a space may be written `the%20brief.md`, `<the brief.md>` or `the brief.md`. A `[shot](art/handle.png)` opens that picture's page, while `![](art/handle.png)` draws the picture from `/media/`. An `http:` or `https:` link opens in a new tab.
 
 [^shelf]: The pins are the rows of the file named `Pins` directly inside `_olai/`, whatever its capitals, with any suffix that holds rows ([validation.md](validation.md)). A directory without that file has no pins, and when the configured outline plugin is off the sidebar says so. olai creates `_olai/Pins.olai` with that plugin's suffix. The top level of the file is the list of pins, in `ord` order, one row per pin; what you nest under a pin is your own business.
 
@@ -118,7 +118,7 @@ olai reads a note as Markdown once, and every part of olai asks that reading. A 
 | `[@herbs](…)` — a link's text | no | no |
 | `*@herbs*` / `**@herbs**` — emphasis around it | yes | yes |
 
-A link inside an HTML comment, `<!-- [x](finishes.md) -->` or `<!-- [[finishes]] -->`, counts for nothing, and the page draws nothing there. A reference-style link, `[the finishes][f]` with `[f]: finishes.md` on a line of its own, counts like any other.
+A link inside a comment counts for nothing, and the page draws nothing there. That holds for an HTML comment, `<!-- [[finishes]] -->`, and for an Obsidian comment, `%% [[finishes]] %%`, which also holds no tag and no word search finds ([obsidian.md](obsidian.md)). A reference-style link, `[the finishes][f]` with `[f]: finishes.md` on a line of its own, counts like any other.
 
 Quotes and lists stop nesting at column 100, and a run of over 100 `*` or `_`, or a table row of over 100 cells, stays plain text. A note olai fails to read, a bug the server logs, shows as its words.
 

@@ -539,9 +539,9 @@ When(
  *  so the claim and the behaviour are held to each other.
  *
  *  There is no longer a step for the other side of it: every page that draws a
- *  title can be narrowed now, and a document — the one that cannot — draws its
- *  tags as prose, where they were never pills (`markdown/tags.ts` styles
- *  titles). "There is no filter bar" is what says it for that page. */
+ *  title can be narrowed now, and a document — the one that cannot — answers a
+ *  press on one of its tags by searching for it in the palette instead
+ *  (`olai-plugin-markdown`'s `browser/tags.ts`). */
 Then("tags on this page are pressable", async function (this: OlaiWorld) {
   await this.expectAttribute("main", "data-narrowable", "true", "the page");
   // The page kind is narrowable as soon as `main` is drawn; the tags live on

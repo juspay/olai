@@ -179,6 +179,8 @@ import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 
 import { TARGET } from "@olai/ui-primitives/touch.ts"
+import { type MatterTagPart, TAGS_KEY } from "@olai/format"
+import { tagPartsHtml } from "@olai/markdown-ui/tags.ts"
 
 // WHERE THE TABLE IS FILLED, which is no longer here.
 //
@@ -274,6 +276,13 @@ export function PropsDrawer(props: {
    */
   readonly adding?: boolean
   readonly onAddingEnd?: () => void
+  /**
+   * A document's `tags:` value, part by part (`@olai/format`'s
+   * `matterTagParts`): its chip draws every part, a tag as a tag pill a press
+   * can answer by the `data-tag` it carries, and anything else as the text it
+   * is. Absent on a row, whose tags are in its title.
+   */
+  readonly tags?: ReadonlyArray<MatterTagPart>
 }) {
   const names = useNames()
   const doors = useDoors()
@@ -388,6 +397,7 @@ export function PropsDrawer(props: {
             <>
               <Chip
                 entry={laid().entry}
+                tagged={laid().entry.key === TAGS_KEY ? props.tags : undefined}
                 doorOf={doorOf}
                 // A chip is open when the editor is open ON IT — asked by the
                 // chip's own identity ({@link keyOf}) rather than by its bare
@@ -512,6 +522,9 @@ const CHIP = "inline-flex min-w-0 max-w-full gap-1.5 border border-rule bg-panel
 function Chip(props: {
   readonly entry: Entry
   readonly doorOf: (key: string, value: string) => Door | null
+  /** The value's parts, when it is a document's `tags:` — drawn as they are
+   *  written, a tag as a tag. */
+  readonly tagged?: ReadonlyArray<MatterTagPart>
   /** What this chip is being edited AS, or `undefined` when it is not. */
   readonly open?: Editing
   /** Open it. ABSENT wherever the run is read-only, and then no half of this
@@ -600,13 +613,20 @@ function Chip(props: {
           <Show
             when={folds()}
             fallback={
-              <span class="min-w-0 break-words text-ink" data-testid={IDS_UI_PRIMITIVES.propValue}>
-                <Values
-                  values={props.entry.values}
-                  doors={doors()}
-                  onOpen={opens()}
-                />
-              </span>
+              <Show
+                when={props.tagged === undefined ? undefined : tagPartsHtml(props.tagged)}
+                fallback={
+                  <span class="min-w-0 break-words text-ink" data-testid={IDS_UI_PRIMITIVES.propValue}>
+                    <Values
+                      values={props.entry.values}
+                      doors={doors()}
+                      onOpen={opens()}
+                    />
+                  </span>
+                }
+              >
+                {(html) => <span class="min-w-0 break-words text-ink" data-testid={IDS_UI_PRIMITIVES.propValue} innerHTML={html()} />}
+              </Show>
             }
           >
             <Folded value={props.entry.value} />

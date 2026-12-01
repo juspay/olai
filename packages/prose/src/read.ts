@@ -8,8 +8,9 @@
  * one way.
  *
  * WHAT IS TEXT is the parser's call: code holds no link, wikilink, tag,
- * mention or heading, and neither does an HTML comment. Tags and mentions are
- * read from the tree's text outside code and outside links — the page's rule,
+ * mention or heading, and neither does a comment — HTML's `<!-- -->`, or
+ * Obsidian's `%%…%%` (`./comment.ts`), which holds no words either. Tags and
+ * mentions are read from the tree's text outside code and outside links — the page's rule,
  * the one place a `#` was already drawn as a tag — with the splitter in
  * `./tags.ts`, ONE TEXT NODE AT A TIME. So the end of a piece of markup
  * starts a word as a space does: `**sam**@pat` writes the mention `@pat`,
@@ -32,6 +33,8 @@ import { isPlain } from "./plain.ts"
 import { claim, type Slug, slugOf } from "./slug.ts"
 import { type Tag, tagsOf } from "./tags.ts"
 import { type Cut, cut } from "./cut.ts"
+import { sizedWords } from "./size.ts"
+import type { Span } from "./hidden.ts"
 
 /** A link or a picture, in the order the text writes them: `[words](address)`,
  *  `![words](address)`, or either through a definition (`[words][label]`). A
@@ -68,6 +71,12 @@ export interface Read {
   readonly firstLine: string
   /** Every word the text draws, its blocks one line each. */
   readonly words: string
+  /** Where the text's comments (`%%…%%`) are, in order: what a reader of the
+   *  text as written must not find a word in (`./hidden.ts`). */
+  readonly hidden: ReadonlyArray<Span>
+  /** The ids of the blocks a link can land on (`^fact1`, `./block.ts`),
+   *  without their `^`, in order. An id is not a word. */
+  readonly blockIds: ReadonlyArray<string>
   /** Why the text was read as plain words, when the parser could not read
    *  it. */
   readonly refused?: Refusal
@@ -88,6 +97,8 @@ const plainly = (text: string, refused?: Refusal): Read => {
     tags: refused === undefined ? tagsOf(text) : NONE,
     firstLine: first,
     words: text,
+    hidden: NONE,
+    blockIds: NONE,
     ...(refused === undefined ? {} : { refused }),
   }
 }
@@ -124,7 +135,7 @@ const definitionsOf = (tree: Root): ReadonlyMap<string, string> => {
 }
 
 /** The nodes that are blocks: each one starts a line of the words. */
-const BLOCKS = new Set(["paragraph", "heading", "code", "listItem", "tableRow", "blockquote", "footnoteDefinition", "html", "thematicBreak", "definition"])
+const BLOCKS = new Set(["paragraph", "heading", "code", "listItem", "tableRow", "blockquote", "callout", "footnoteDefinition", "html", "thematicBreak", "definition"])
 
 /** One walk of a tree, collecting as it goes. */
 class Walk {
@@ -135,6 +146,8 @@ class Walk {
   private readonly tags: Array<Tag> = []
   private readonly slugs = new Map<string, number>()
   private readonly lines: Array<string> = []
+  private readonly hidden: Array<Span> = []
+  private readonly blockIds: Array<string> = []
   private line = ""
 
   constructor(tree: Root) {
@@ -143,6 +156,8 @@ class Walk {
 
   /** A block: its words are a line of their own. */
   block(node: Nodes): void {
+    if (node.type === "comment") return this.hide(node)
+    if (node.data?.blockId !== undefined) this.blockIds.push(node.data.blockId)
     if (node.type === "heading") {
       const words = squeezed(this.phrasing(node, false))
       this.say(words)
@@ -156,7 +171,9 @@ class Walk {
       this.end()
       return
     }
-    if (node.type === "paragraph" || node.type === "tableCell") {
+    // A callout's title is a line of words, as a paragraph is; the type in
+    // its marker is not a word (`./callout.ts`).
+    if (node.type === "paragraph" || node.type === "tableCell" || node.type === "calloutTitle") {
       this.say(this.phrasing(node, false))
       if (node.type === "tableCell") this.say(" ")
       else this.end()
@@ -195,14 +212,18 @@ class Walk {
         return words
       }
       case "image":
-        this.links.push({ ...cut(node.url), words: node.alt ?? "", picture: true })
+        this.links.push({ ...cut(node.url), words: sizedWords(node.alt ?? "").words, picture: true })
         return ""
       case "imageReference": {
         const url = this.definitions.get(node.identifier)
-        if (url !== undefined) this.links.push({ ...cut(url), words: node.alt ?? "", picture: true })
+        if (url !== undefined) this.links.push({ ...cut(url), words: sizedWords(node.alt ?? "").words, picture: true })
         return ""
       }
+      case "blockId":
       case "html":
+        return ""
+      case "comment":
+        this.hide(node)
         return ""
       default:
         return "children" in node ? this.children(node, inLink) : ""
@@ -213,6 +234,13 @@ class Walk {
     let words = ""
     for (const child of node.children) words += this.phrasing(child, inLink)
     return words
+  }
+
+  /** A comment: its place, filed, and nothing else of it. */
+  private hide(node: Nodes): void {
+    const start = node.position?.start.offset
+    const end = node.position?.end.offset
+    if (start !== undefined && end !== undefined) this.hidden.push({ start, end })
   }
 
   private say(words: string): void {
@@ -234,6 +262,8 @@ class Walk {
       tags: this.tags.length === 0 ? NONE : this.tags,
       firstLine: firstLineOf(words),
       words,
+      hidden: this.hidden.length === 0 ? NONE : this.hidden,
+      blockIds: this.blockIds.length === 0 ? NONE : this.blockIds,
     }
   }
 }

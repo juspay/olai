@@ -18,7 +18,7 @@
  * An id REFERENCE is an id too: `aria-describedby` and `aria-labelledby` name
  * ids of this block, so they move into its namespace with the ids they name.
  */
-import { addressOf, bodyKind, type Claims, printAddress } from "@olai/format"
+import { addressOf, bodyKind, type Claims, landsOn, printAddress } from "@olai/format"
 import type { Element } from "hast"
 
 import { isFootnoteLink } from "../footnotes.ts"
@@ -32,13 +32,16 @@ export type HeadingRoute = (slug: string) => string | undefined
  * document's own body.
  *
  * A document heading has a route href (`notes/beds.md#beds`), while its
- * rendered element keeps a namespaced id. Outline-note fragments stay local:
- * interpreting those as outline rows would change what their author meant.
+ * rendered element keeps a namespaced id. The fragment lands as a standard
+ * link's does in that document (`@olai/format`'s `landsOn`): a heading by the
+ * words written, so `[x](#Far heading words)` finds `## Far heading words`.
+ * Outline-note fragments stay local: interpreting those as outline rows would
+ * change what their author meant.
  */
 export const headingRoute = (claims: Claims | undefined, from: string): HeadingRoute | null => {
   if (claims === undefined || bodyKind(claims, from) === null) return null
   return (slug) => {
-    const address = addressOf(claims, from, slug)
+    const address = addressOf(claims, from, landsOn(claims, from, slug))
     return address?.kind === "heading" ? "/" + printAddress(address) : undefined
   }
 }

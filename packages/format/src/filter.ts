@@ -44,6 +44,7 @@ import type { Outline } from "./document.ts"
 import { Schema } from "effect"
 
 import { proseIn, proseLineOffset } from "@olai/prose/frontmatter.ts"
+import { shownText } from "@olai/prose/hidden.ts"
 import {
   ancestorsOf,
   byCorpus,
@@ -52,7 +53,7 @@ import {
   isMirrored,
   type Row,
 } from "./derive.ts"
-import { recordRead } from "./kept.ts"
+import { bodyRead, recordRead } from "./kept.ts"
 import type { Markdown, Unkept } from "./document.ts"
 import { type Custom, customOf } from "./custom.ts"
 import { shiftDay, shiftMinutes, shiftMonth, weekdayOf } from "./calendar.ts"
@@ -154,20 +155,27 @@ const haystacksOf = (
  *  A tag is indexed TWICE, bare and as written, so `alice` finds `@alice` with
  *  the full start-of-field bonus and `@alice` finds only the one with that
  *  sigil. A single written form would have demoted every bare-word tag search
- *  by a character. One fold, and the bare name is a slice of it. */
+ *  by a character. One fold, and the bare name is a slice of it.
+ *
+ *  A title and a note are folded AS WRITTEN with their comments (`%%…%%`)
+ *  blanked (`@olai/prose`'s `shownText`): a comment holds no word to be found
+ *  by, and the blanks keep every offset a hit is lit at where it was. */
 const foldOf = (
   node: RegularNode,
-): Record<SearchField, ReadonlyArray<string>> => ({
-  title: [node.title.toLowerCase()],
-  id: [node.id.toLowerCase()],
-  // The TITLE's tags as decode read them (`./kept.ts`): outside code and
-  // outside links, the one rule the page draws pills by.
-  tag: recordRead(node).title.tags.flatMap((tag) => {
-    const written = tag.toLowerCase()
-    return [written.slice(1), written]
-  }),
-  desc: node.desc === undefined ? [] : [node.desc.toLowerCase()],
-})
+): Record<SearchField, ReadonlyArray<string>> => {
+  const said = recordRead(node)
+  return {
+    title: [shownText(node.title, said.title.hidden).toLowerCase()],
+    id: [node.id.toLowerCase()],
+    // The TITLE's tags as decode read them (`./kept.ts`): outside code and
+    // outside links, the one rule the page draws pills by.
+    tag: said.title.tags.flatMap((tag) => {
+      const written = tag.toLowerCase()
+      return [written.slice(1), written]
+    }),
+    desc: node.desc === undefined || said.desc === null ? [] : [shownText(node.desc, said.desc.hidden).toLowerCase()],
+  }
+}
 
 /**
  * THE SAME FOLD, RUN TOGETHER — the one string an index outside this file has
@@ -3221,7 +3229,8 @@ const documentHay = (
     // `title`, and would say a word was found in a document's prose when what
     // held it was a property — two answers to "why is this here", from one
     // block, in one row.
-    body: isMarkdown(document) ? [proseIn(document.body).toLowerCase()] : [],
+    // Its comments blanked, as a record's are in `foldOf`.
+    body: isMarkdown(document) ? [shownText(proseIn(document.body), bodyRead(document).hidden).toLowerCase()] : [],
   }
   foldedDocuments.set(document, now)
   return now

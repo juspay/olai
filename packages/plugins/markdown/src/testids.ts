@@ -23,6 +23,8 @@ export const TESTID = {
   documentDrifted: "document-drifted",
   toc: "toc",
   tocLink: "toc-link",
+  noteEmbed: "note-embed",
+  noteEmbedMissing: "note-embed-missing",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

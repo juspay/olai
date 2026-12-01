@@ -74,7 +74,7 @@ of each thing the view has to draw:
 | an `after` edge that must NOT block | `hinges` after `handles`, a bullet nobody marked: not work, so nothing to wait for |
 | a note link | `install` links to `finishes.md` |
 | a document no node links | `notes/palette.md` — still a page, still in the sidebar |
-| a document with YAML frontmatter | `notes/palette.md` again — the `---` block is off the page, off the title, out of the tag index, and its keys answer `prop:`. It carries a `date:` and a `#`-looking value on purpose: a property named `date` is not a day, and `#swatches` in the block is not a tag somebody wrote |
+| a document with YAML frontmatter | `notes/palette.md` again — the `---` block is off the page and off the title, and its keys answer `prop:`. It carries a `date:` and a `tags:` on purpose: a property named `date` is not a day, and `tags: '#swatches'` is the document's tag `#swatches`, as Obsidian files a note's tags there |
 | a nested outline | `Daily/2026-08.olai` — the sidebar's Outlines tree, not a path string |
 | a fenced code block, a footnote | `finishes.md` |
 | every mark the markdown pipeline draws, once each | `kitchen-sink.md` |
@@ -127,8 +127,10 @@ anything about the nodes' children.
 ## `wikilinks/` — notes that link to each other by name
 
 A directory written the way an Obsidian vault is: notes that name each other
-with `[[…]]` rather than with paths. `good/` holds none on purpose, because
-many scenarios list its files exactly.
+with `[[…]]` rather than with paths, and the other marks Obsidian adds to
+Markdown. `good/` holds none on purpose, because many scenarios list its files
+exactly. A new file here keeps `o` and `fin` out of its name: the `[[`
+completion scenarios count the names that hold them.
 
 | what | where |
 |---|---|
@@ -142,6 +144,15 @@ many scenarios list its files exactly.
 | wikilinks in a row's title and in its note | `kitchen` and `sink` in `house.olai` |
 | a picture, an SVG and a PDF named by name alone | `art/handle.png`, `art/diagram.svg`, `reports/report.pdf` |
 | a name that finds nothing | `[[nowhere]]` |
+| a comment and a highlight in a document, in a heading and around emphasis | `marks.md` |
+| a comment, a highlight and a tag in a row's title and in its note, and a note whose first line ends with an id and a space | `herbs` in `house.olai` |
+| a callout of each form: no title, a title with marks, no body, folded, open, nested, in capitals, of an unknown type, and an ordinary quote | `asides.md` |
+| a callout in a row's note | `tray` in `house.olai` |
+| block ids to land on, on a paragraph, an item and a quote, and headings named by words with spaces and punctuation, far enough down to scroll to | `almanac.md`, and `^abc123` in `finishes.md` |
+| links into those written the way Obsidian writes them: to a block, by name from another folder, with no suffix, to a heading by its words; and standard pictures with a size | `trips/ledger.md` |
+| tags in a document's text, in code and in a link, and `tags:` in its frontmatter | `tagged.md`; `matter.md` holds tags in its frontmatter alone |
+| an id with a space after it, a caret mid-line, words after a block comment's close, a block comment straight under a paragraph's line, and a `%%` that never closes above a list | `edges.md` |
+| a row's note with a `%%` in code before a comment, one with a `%%` that never closes above a comment, and one linking to a block | `ledges.olai` |
 
 ## `move-chats/` — a vault written by the phase before notes had chats
 

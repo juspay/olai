@@ -399,6 +399,20 @@ test("a link inside an HTML comment is not a reference, either spelling", () => 
   expect(referring(view, "finishes.md")).toEqual([])
 })
 
+// A STANDARD LINK THAT NAMES A FILE BY NAME — written in another folder, with
+// no suffix, or to a heading by its words, as Obsidian writes one — is found
+// by the name its path spells, and refers to that file as a wikilink would.
+test("a standard link found by its name is a referrer, and one to a heading by its words refers to that heading", () => {
+  const view = viewOf({ "house.olai": `{"id":"fit","ord":"a","title":"fit the doors, see [x](finishes.md#Doors)"}` }, [
+    FINISHES,
+    ["trips/by-name.md", "see [the finishes](finishes.md)"],
+    ["trips/no-suffix.md", "see [the finishes](../finishes)"],
+    ["trips/gone.md", "see [nothing](nowhere.md)"],
+  ])
+  expect(referring(view, "finishes.md")).toEqual(["fit link", "trips/by-name.md link", "trips/no-suffix.md link"])
+  expect(referring(view, "finishes.md", "doors")).toEqual(["fit link"])
+})
+
 // ── a declared property is a reference ─────────────────────────────────
 //
 // The one way whose meaning comes from outside the grammar: a value names a

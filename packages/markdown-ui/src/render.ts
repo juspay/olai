@@ -43,6 +43,7 @@ import type { Claims, Names } from "@olai/format"
 import { styleTags } from "./tags.ts"
 import type { Element } from "hast"
 import type { Root } from "hast"
+import type { Part } from "@olai/prose/section.ts"
 
 import { pipelineNow } from "./chunk.ts"
 import { toInline } from "./inline.ts"
@@ -85,10 +86,33 @@ const keyFor = (
   source: string,
 ): string => `${shape}\n${from}\n${source}`
 
-/** The cache key's tail for the fence languages: empty when there are none,
- *  so a caller that hands no fences shares the rendering everyone else has. */
-const fencesKey = (fences: ReadonlySet<string> | undefined): string =>
-  fences === undefined || fences.size === 0 ? "" : `\n${[...fences].sort().join(" ")}`
+/**
+ * WHAT A CALLER ASKS of a block's drawing beyond its text, which every entry
+ * point below takes as one value:
+ *
+ *   - `fences`: the languages it has a drawing for — a fence in one is a
+ *     placeholder holding its text (`./rewrite/blocks.ts`);
+ *   - `tags`: draw the text's `#tags` and `@mentions` as a title's are
+ *     (`./tags.ts`) — what a document and a row's note ask for, and an agent's
+ *     answer does not;
+ *   - `embeds`: a note embed alone on its line is a place for a drawing of
+ *     that note (`./rewrite/embeds.ts`) — what a page that can draw one asks.
+ *
+ * Each rides the cache's key alone: a caller that asks for none shares the
+ * rendering everyone else has.
+ */
+export interface Asked {
+  readonly fences?: ReadonlySet<string>
+  readonly tags?: boolean
+  readonly embeds?: boolean
+}
+
+const NOTHING_ASKED: Asked = {}
+
+const askedKey = (asked: Asked): string =>
+  (asked.fences === undefined || asked.fences.size === 0 ? "" : `\n${[...asked.fences].sort().join(" ")}`) +
+  (asked.tags === true ? "\ntagged" : "") +
+  (asked.embeds === true ? "\nembeds" : "")
 
 const renderingOf = (
   claims: Claims | undefined,
@@ -96,9 +120,9 @@ const renderingOf = (
   from: string,
   shape: "block" | "inline",
   names?: Names,
-  fences?: ReadonlySet<string>,
+  asked: Asked = NOTHING_ASKED,
 ): Rendered => {
-  if (claims === undefined) return render(claims, source, from, shape, names, fences)
+  if (claims === undefined) return render(claims, source, from, shape, names, asked)
   let revisions = renderings.get(claims)
   if (revisions === undefined) {
     revisions = new WeakMap()
@@ -111,20 +135,19 @@ const renderingOf = (
     rendered = new Map()
     revisions.set(namespace, rendered)
   }
-  const key = keyFor(shape, from, source) + fencesKey(fences)
+  const key = keyFor(shape, from, source) + askedKey(asked)
   const hit = rendered.get(key)
   if (hit !== undefined) return hit
 
-  const result = render(claims, source, from, shape, names, fences)
+  const result = render(claims, source, from, shape, names, asked)
   if (rendered.size >= CACHE_LIMIT) rendered.clear()
   rendered.set(key, result)
   return result
 }
 
-/** `fences` is the languages the caller has a drawing for: a fence in one is
- *  a placeholder holding its text (`./rewrite/blocks.ts`). */
-export const renderMarkdown = (claims: Claims | undefined, source: string, from: string, names?: Names, fences?: ReadonlySet<string>): string =>
-  renderingOf(claims, source, from, "block", names, fences).html
+/** A block's HTML, with what the caller {@link Asked} for. */
+export const renderMarkdown = (claims: Claims | undefined, source: string, from: string, names?: Names, asked: Asked = NOTHING_ASKED): string =>
+  renderingOf(claims, source, from, "block", names, asked).html
 
 /**
  * The same pipeline as {@link renderMarkdown}, forced down to phrasing content.
@@ -168,7 +191,7 @@ export const renderStreaming = (claims: Claims | undefined, source: string, from
   // ids are minted from the key {@link walked} derives, so a streamed answer
   // and its final render agree and no `href="#md-…-fn-1"` breaks when
   // streaming ends.
-  render(claims, source, from, "block").html
+  render(claims, source, from, "block", undefined, NOTHING_ASKED).html
 
 /**
  * The sanitised HAST for a source, before stringify.
@@ -183,8 +206,8 @@ export const renderToTree = (
   from: string,
   shape: "block" | "inline",
   names?: Names,
-  fences?: ReadonlySet<string>,
-): Root => walked(claims, source, from, shape, names, fences).tree
+  asked: Asked = NOTHING_ASKED,
+): Root => walked(claims, source, from, shape, names, asked).tree
 
 /**
  * The text markdown reads in a source — the same reading {@link renderToTree}
@@ -230,36 +253,53 @@ export const landingId = (source: string, from: string, at: string): string =>
 /** Stringify a tree the pipeline already ran — titles finish their own walk. */
 export const hastToHtml = (tree: Root): string => pipelineNow().htmlOf(tree)
 
+/** What a note embed shows of a note's prose: all of it, the part under the
+ *  heading or the block its last `#` part names, or that it names nothing
+ *  there (`@olai/prose`'s `section.ts`). Asked, like the rest, once the
+ *  renderer is here. */
+export const notePart = (prose: string, fragments: ReadonlyArray<string>): Part =>
+  pipelineNow().partOf(prose, fragments)
+
+/** The ids of the blocks a text names, without their `^` — its reading's own
+ *  list. Asked once the renderer is here. */
+export const blockIdsIn = (source: string): ReadonlyArray<string> => pipelineNow().blockIdsOf(source)
+
 const render = (
   claims: Claims | undefined,
   source: string,
   from: string,
   shape: "block" | "inline",
-  names?: Names,
-  fences?: ReadonlySet<string>,
+  names: Names | undefined,
+  asked: Asked,
 ): Rendered => {
-  const { tree, headings } = walked(claims, source, from, shape, names, fences)
+  const { tree, headings } = walked(claims, source, from, shape, names, asked)
   return { html: pipelineNow().htmlOf(tree), headings }
 }
 
 /** ONE RUN OF THE WALK, for both entry points: the pipeline's tree, cut down
  *  to phrasing content for a title, then {@link rewrite}'s walk over it, its
- *  ids minted from the one key a block's rendering is known by. */
+ *  ids minted from the one key a block's rendering is known by — and, for a
+ *  caller that asks, its tags drawn as pills, by the split a title's are
+ *  (`./tags.ts`'s `styleTags`: not in code, not in a link). */
 const walked = (
   claims: Claims | undefined,
   source: string,
   from: string,
   shape: "block" | "inline",
   names: Names | undefined,
-  fences: ReadonlySet<string> | undefined,
+  asked: Asked,
 ): { readonly tree: Root; readonly headings: readonly Heading[] } => {
-  const tree = pipelineNow().treeOf(source)
+  const tree = pipelineNow().treeOf(source, shape === "inline")
   if (shape === "inline") toInline(tree)
   const headings = rewrite(tree, {
     claims, from, ids: idsFor(keyFor(shape, from, source)), inline: shape === "inline",
     ...(names === undefined ? {} : { names }),
-    ...(fences === undefined ? {} : { fences }),
+    ...(asked.fences === undefined ? {} : { fences: asked.fences }),
+    ...(asked.embeds === true ? { embeds: true } : {}),
   })
+  // A text the parser refused holds no tags, as its reading says; drawn as
+  // its words, it draws none either.
+  if (asked.tags === true && tree.data?.refused !== true) styleTags(tree)
   return { tree, headings }
 }
 
@@ -288,8 +328,8 @@ const idsFor = (key: string): string => {
 
 /** Render a source-line landing through the existing parsed tree and highlight walk.
  * No shared cache retains a page's query or highlights. */
-export const renderLineLanding = (claims: Claims | undefined, source: string, from: string, line: number, needles: ReadonlyArray<string>, names?: Names, fences?: ReadonlySet<string>): string => {
-  const tree = renderToTree(claims, source, from, "block", names, fences)
+export const renderLineLanding = (claims: Claims | undefined, source: string, from: string, line: number, needles: ReadonlyArray<string>, names?: Names, asked: Asked = NOTHING_ASKED): string => {
+  const tree = renderToTree(claims, source, from, "block", names, asked)
   if (line < 1 || line > source.split("\n").length) return hastToHtml(tree)
   const lines = source.split("\n")
   const blocks = new Set(["p", "pre", "li", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr", "hr"])

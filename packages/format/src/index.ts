@@ -173,7 +173,7 @@ export {
  *  for the one gesture that sets them (`olai-plugin-chat`'s server). One
  *  splice, because a second writer would be a second answer to "what does this
  *  block say". */
-export { frontmatterIn, matterWith } from "./frontmatter.ts"
+export { frontmatterIn, type MatterTagPart, matterTagParts, matterTags, matterWith, TAGS_KEY } from "./frontmatter.ts"
 /** WHAT A `.csv` SAYS — its rows, squared off to the rectangle a table needs,
  *  and bounded. Exported
  *  because the BROWSER is the only thing that draws one: a `.csv`'s page is
@@ -272,6 +272,7 @@ export {
    *  MEAN stays the browser's. */
   splitAddress,
   writtenAddress,
+  SOURCE_LINE,
   titleAddress,
 } from "./address.ts"
 export { bytesOf } from "./document.ts"
@@ -283,8 +284,9 @@ export {
    *  itself whether it serves the answer. */
   pathedOf,
 } from "./links/paths.ts"
-export { addressOfPlace, pictureOf, type Place, placeOf } from "./links/standard.ts"
-export { type Landing, standardLanding, wikilinkLanding } from "./links/landing.ts"
+export { addressOfPlace, pictureOf, type Place, placeOf, standardAddress } from "./links/standard.ts"
+export { landsOn } from "./links/fragment.ts"
+export { type Landing, nameAddress, standardLanding, wikilinkLanding } from "./links/landing.ts"
 export { namesOf, type Names } from "./links/names.ts"
 export {
   wikilinkAddress,
@@ -293,6 +295,7 @@ export {
   wikilinkOffers,
   type WikilinkOffer,
   wikilinkPath,
+  wikilinkNote,
   wikilinkPicture,
   wikilinkSuggestions,
 } from "./links/wikilink.ts"

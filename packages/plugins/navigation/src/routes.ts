@@ -15,6 +15,7 @@ parseAddress,
 type Shown,
 type Split,
 splitAddress,
+SOURCE_LINE,
 writtenAddress,
 } from "@olai/format"
 
@@ -449,10 +450,11 @@ const atAddress = (address: Address | null): Extract<Route, { kind: "at" }> => (
  *  registry when it picks the page). */
 export const atFile = (file: string): Extract<Route, { kind: "at" }> => atAddress({ kind: "document", path: DocumentPath.make(file) })
 
-/** The source-line fragment grammar, shared by result routes and document pages. */
+/** The source-line fragment grammar, shared by result routes and document
+ *  pages: `@olai/format`'s `SOURCE_LINE`, which a standard link lands by too. */
 export const lineFragment = (line: number): string => `L${line}`
 export const lineAt = (fragment: string | undefined): number | undefined => {
-  if (fragment === undefined || !/^L[1-9][0-9]*$/.test(fragment)) return undefined
+  if (fragment === undefined || !SOURCE_LINE.test(fragment)) return undefined
   const line = Number(fragment.slice(1))
   return Number.isSafeInteger(line) ? line : undefined
 }

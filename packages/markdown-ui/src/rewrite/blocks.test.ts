@@ -14,12 +14,12 @@ import type { Element, Root } from "hast"
 
 import { installPipeline } from "../chunk.ts"
 import * as pipeline from "../pipeline.ts"
-import { renderLineLanding, renderMarkdown, renderToTree } from "../render.ts"
+import { type Asked, renderLineLanding, renderMarkdown, renderToTree } from "../render.ts"
 
 installPipeline(pipeline)
 
 const NOTE = "notes.md"
-const READER: ReadonlySet<string> = new Set(["reader"])
+const READER: Asked = { fences: new Set(["reader"]) }
 const fenced = (language: string, text: string): string => `Before.\n\n\`\`\`${language}\n${text}\n\`\`\`\n\nAfter.\n`
 
 /** Every element of a tree, in document order. */
@@ -66,7 +66,7 @@ test("with nothing claimed, a fence in the plugin's language is a code block as 
   expect(before).toContain(`<code class="hljs language-reader">`)
   expect(before).not.toContain("data-olai-block")
   expect(renderMarkdown(TEST_CLAIMS, fenced("reader", "un | one"), NOTE, undefined, READER)).toContain(`data-olai-block="reader"`)
-  expect(renderMarkdown(TEST_CLAIMS, fenced("reader", "un | one"), NOTE, undefined, new Set())).toBe(before)
+  expect(renderMarkdown(TEST_CLAIMS, fenced("reader", "un | one"), NOTE, undefined, { fences: new Set() })).toBe(before)
   expect(renderMarkdown(TEST_CLAIMS, fenced("reader", "un | one"), NOTE)).toBe(before)
 })
 
