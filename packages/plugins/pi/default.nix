@@ -33,7 +33,7 @@ let
     package = "pi-acp";
     entry = "dist/index.js";
     bin = "pi-acp";
-    npmDepsHash = "sha256-1bRrVwPBx5i6aGE6vbhI8UgjFkOsLXsHyrMDBXcDP9k=";
+    npmDepsHash = "sha256-ZiFdQpP4YIoyb7VllP235sVEU3322hvC9TJE0RQHcH0=";
     # This plugin's patches, beside the sources they are generated from.
     patches = ./acp/patches;
     # esbuild bundles the MCP bridge into one self-contained file (below),
