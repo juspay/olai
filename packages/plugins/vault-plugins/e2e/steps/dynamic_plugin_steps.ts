@@ -91,6 +91,13 @@ When("the plugin's README is improved", function (this: OlaiWorld) {
   this.writeServed(file, `${was.trimEnd()}\n\nIt draws the swatch beside the value, never instead of it.\n`)
 })
 
+/** A link in the README, as its author writes one: relative to the README. */
+When("the plugin's README links {string} to {string}", function (this: OlaiWorld, words: string, address: string) {
+  const file = fileOf("swatch", "README.md")
+  const was = served(this, file)
+  this.writeServed(file, `${was.trimEnd()}\n\nSee [${words}](${address}).\n`)
+})
+
 /**
  * A FOLDER COPIED IN FROM ANOTHER VAULT — the code travels, the consent does
  * not.

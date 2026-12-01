@@ -79,6 +79,11 @@ Then("the document draws {string} as an item of a list", async function (this: O
   await drawn(surfaces.document(this).locator("li").filter({ hasText: words }).first());
 });
 
+Then("the document link {string} has the address {string}", async function (this: OlaiWorld, words: string, address: string) {
+  const link = await drawn(surfaces.document(this).locator("a").filter({ hasText: words }).first());
+  await this.waitUntil(async () => (await link.getAttribute("href")) === address, `the link ${JSON.stringify(words)} to go to ${address}`);
+});
+
 Then("the title of {string} highlights {string}", async function (this: OlaiWorld, id: string, words: string) {
   await highlights(this, surfaces.title(this, id), words, `the title of "${id}"`);
 });

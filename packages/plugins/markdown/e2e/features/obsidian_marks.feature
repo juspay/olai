@@ -50,6 +50,9 @@ Feature: Obsidian's comments are hidden and its highlights are marked
     And the document hides "hidden-two" and draws "A paragraph line"
     And the document hides "hidden-three" and draws "A caret x ^not-at-end in the middle stays the words it is."
     And the document highlights "marked here"
+    # A link to a file olai does not open keeps the address as written.
+    And the document link "a text file" has the address "art/notes.txt"
+    And the document link "a sound" has the address "art/sound.wav"
     # A `%%` that never closes is its two characters, and the list under it
     # is still a list.
     And the document draws "unclosed list one" as an item of a list

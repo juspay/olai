@@ -16,6 +16,7 @@ import { expect, test } from "bun:test"
 import { installPipeline } from "../chunk.ts"
 import * as pipeline from "../pipeline.ts"
 import { renderMarkdown } from "../render.ts"
+import { applyLink } from "./links.ts"
 
 installPipeline(pipeline)
 
@@ -61,4 +62,51 @@ test("every link heals when the files it looks for arrive", () => {
   const whole = namesOf(TEST_CLAIMS, [...NAMES.served, "garden/pond.md", "garden gate.md"])
   expect(drawnDead(renderMarkdown(TEST_CLAIMS, SOURCE, FROM, whole))).toEqual([])
   expect(deadLinksIn(whole, FROM, [read(SOURCE)])).toEqual([])
+})
+
+// ── the page's writer and the tree's agree ─────────────────────────────
+
+/** The one `<a>` of a rendering, as its attributes. */
+const anchorOf = (html: string): Map<string, string> => {
+  const tag = /<a\b([^>]*)>/.exec(html)?.[1] ?? ""
+  return new Map([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((one) => [one[1] as string, one[2] as string]))
+}
+
+/** Just enough of an element for {@link applyLink}: its attributes, and the
+ *  `data-` ones read through `dataset`, as the page's own are. */
+const onThePage = (attributes: Map<string, string>, words: string): { readonly element: HTMLElement; readonly attributes: Map<string, string> } => {
+  const held = new Map(attributes)
+  const element = {
+    get dataset() {
+      return Object.fromEntries([...held].filter(([key]) => key.startsWith("data-"))
+        .map(([key, value]) => [key.slice(5).replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()), value]))
+    },
+    getAttribute: (key: string) => held.get(key) ?? null,
+    setAttribute: (key: string, value: string) => void held.set(key, value),
+    removeAttribute: (key: string) => void held.delete(key),
+    classList: { toggle: () => true },
+    textContent: words,
+  }
+  return { element: element as unknown as HTMLElement, attributes: held }
+}
+
+test("the page keeps a link's address as the tree drew it, a file olai does not open included", () => {
+  const cases: ReadonlyArray<readonly [string, string, boolean]> = [
+    ["[a text file](../art/notes.txt)", "notes/doc.md", true],
+    ["[a sound](../art/sound.wav)", "notes/doc.md", true],
+    ["[a canvas](../Board.canvas)", "notes/doc.md", true],
+    ["[the house](../house.md)", FROM, true],
+    // A plugin's README, drawn with no directory to judge it by.
+    ["[the docs](./docs.md)", "_olai/plugins/greeting/README.md", false],
+    ["[a text file](notes.txt)", "_olai/plugins/greeting/README.md", false],
+  ]
+  for (const [source, from, judged] of cases) {
+    const claims = judged ? TEST_CLAIMS : undefined
+    const names = judged ? NAMES : undefined
+    const tree = anchorOf(renderMarkdown(claims, source, from, names))
+    const page = onThePage(tree, "words")
+    applyLink(page.element, claims, names, from)
+    expect([source, page.attributes.get("href")]).toEqual([source, tree.get("href")])
+    expect([source, tree.get("href")]).not.toEqual([source, undefined])
+  }
 })

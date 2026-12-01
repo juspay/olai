@@ -17,6 +17,8 @@ hidden-three
 
 A highlight ==marked here== after the comments.
 
+Links olai keeps as written: [a text file](art/notes.txt) and [a sound](art/sound.wav).
+
 %%
 - unclosed list one
 - unclosed list two

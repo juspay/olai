@@ -129,7 +129,10 @@ export const textIn = (node: { readonly type: string; readonly value?: unknown; 
  * reading ask too) — with the query it carried, and its fragment as that file
  * lands on it: a heading by the words written (`#Diet` is `#diet`), a block by
  * its `^id`, anything else as written (`landsOn`). With no name index in
- * hand, the path as written, judged neither way.
+ * hand, the path as written, judged neither way. A file no kind opens (a
+ * `.txt`, a sound) has no page, and keeps the address as written — the one
+ * answer the tree and the page both draw, since the page's writer takes away
+ * an attribute its aim does not carry.
  *
  * THE DEAD DECISION is the reading's own (`standardLanding`), so a link is
  * dead for an agent exactly when it is drawn dead. Whether the directory
@@ -155,10 +158,10 @@ const standardAim = (
   const at = claims === undefined ? place.fragment : landsOn(claims, path, place.fragment)
   const landing = judged ? standardLanding(names, claims, from, link) : null
   return {
-    ...(address === null ? {} : {
-      href: "/" + printAddress(address) + (place.query === null ? "" : `?${place.query}`) +
+    href: address === null
+      ? written
+      : "/" + printAddress(address) + (place.query === null ? "" : `?${place.query}`) +
         (at === null ? "" : `#${at === place.fragment ? at : encodeURIComponent(at)}`),
-    }),
     ...(landing === null || !("lookedFor" in landing)
       ? {}
       : { dead: deadLinkSaid({ kind: "path", resolved: landing.lookedFor, suggest: [] }) }),
