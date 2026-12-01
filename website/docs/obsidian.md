@@ -26,7 +26,7 @@ Comments, highlights, callouts and wikilinks work in a document, in a row's titl
 
 These are shown as the characters you typed: math (`$x^2$`), an inline footnote (`^[words]`) and a Mermaid diagram. Raw HTML is dropped.[^html]
 
-[^comment]: A comment holds no words: search does not find a document or a row by a word in it, a link in it counts for nothing, and a heading in it is not in the contents. A line that opens `%%` without closing it starts a block comment, even under a paragraph. A `%%` never closed is shown as typed, and the rest reads as it would without it. A row whose title is only a comment draws an empty title.
+[^comment]: A comment holds no words: search does not find a document or a row by a word in it, a link in it counts for nothing, and a heading in it is not in the contents. A line that opens `%%` without closing it starts a block comment, even under a paragraph. A `%%` never closed is shown as typed, and the rest reads as without it. A row whose title is only a comment draws an empty title.
 
 [^highlight]: A highlight can hold bold, italics, code and links, and bold or italics can hold a highlight. A highlight cannot hold another highlight. `a == b` with spaces on both sides is not a highlight, and neither is `===`.
 
