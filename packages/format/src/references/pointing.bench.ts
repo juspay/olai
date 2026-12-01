@@ -74,6 +74,7 @@ import {
 import { decodedVault } from "../scope.testlib.ts"
 import { assemble, type OutlineSet } from "../set.ts"
 import { type Reading, reading } from "../validate.ts"
+import { namesOf } from "../links/names.ts"
 
 const OUTLINES = Number(process.env["OLAI_BENCH_OUTLINES"] ?? 300)
 const BODIES = Number(process.env["OLAI_BENCH_BODIES"] ?? 1500)
@@ -140,8 +141,10 @@ const leg = (label: string, wikilinks: number): void => {
 
   const readIndex = (at: Reading, which: ReadonlyArray<Address>): number =>
     which.reduce((held, address) => held + referencesOf(at, address).length, 0)
-  const readScan = (at: Reading, which: ReadonlyArray<Address>): number =>
-    which.reduce((held, address) => held + scannedReferrers(address, faces, at.derived, at.names.served).length, 0)
+  const readScan = (at: Reading, which: ReadonlyArray<Address>): number => {
+    const names = namesOf(TEST_CLAIMS, at.names.served)
+    return which.reduce((held, address) => held + scannedReferrers(address, faces, at.derived, names).length, 0)
+  }
 
   // The answers are compared before anything is timed: two arms that disagree
   // are not two arms of one comparison.

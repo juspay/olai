@@ -73,4 +73,28 @@ export const wikilinkLanding = (
  * the standard rule, path as written first ({@link standardAddress}).
  */
 export const nameAddress = (names: Names, claims: Claims, from: string, name: WikilinkName): Address | null =>
-  name.written === undefined ? wikilinkAddress(names, claims, from, name) : standardAddress(names, claims, from, cut(name.written))
+  name.written === undefined ? wikilinkAddress(names, claims, from, name) : standardNameAddress(names, claims, from, name.written)
+
+/**
+ * WHERE EACH STANDARD LINK THE INDEX FILED AS A NAME LANDS, kept as a
+ * wikilink's landing is (`./wikilink.ts`'s `LANDINGS`): by the name index it
+ * was asked of, then by the writer's folder and the address as written,
+ * since nothing else of the writer moves the answer. A reading asks the same
+ * link again on every read; this is what makes the second ask a lookup.
+ */
+const STANDARD_LANDINGS = new WeakMap<Names, Map<string, Address | null>>()
+
+const standardNameAddress = (names: Names, claims: Claims, from: string, written: string): Address | null => {
+  if (claims !== names.claims) return standardAddress(names, claims, from, cut(written))
+  const key = `${from.slice(0, Math.max(0, from.lastIndexOf("/")))}\0${written}`
+  let memo = STANDARD_LANDINGS.get(names)
+  if (memo === undefined) {
+    memo = new Map()
+    STANDARD_LANDINGS.set(names, memo)
+  }
+  const held = memo.get(key)
+  if (held !== undefined) return held
+  const found = standardAddress(names, claims, from, cut(written))
+  memo.set(key, found)
+  return found
+}

@@ -44,7 +44,7 @@ import { seeded } from "../fixtures.testlib.ts"
 import { fileKind, stemOf } from "../kinds.ts"
 import { isMirror, isPutAway, isRegular, type Located } from "../node.ts"
 import type { OutlineSet } from "../set.ts"
-import { namesOf } from "../links/names.ts"
+import type { Names } from "../links/names.ts"
 import { nameAddress } from "../links/landing.ts"
 import type { WikilinkName } from "@olai/prose/wikilink.ts"
 
@@ -77,9 +77,8 @@ export const scannedReferrers = (
   address: Address,
   faces: ReadonlyArray<Face>,
   derived: Pick<Derived, "byFile">,
-  served: ReadonlySet<string>,
+  names: Names,
 ): ReadonlyArray<Reference> => {
-  const names = namesOf(TEST_CLAIMS, served)
   const wikis = (from: string, written: ReadonlyArray<WikilinkName>): ReadonlyArray<Address> =>
     written.flatMap((link) => nameAddress(names, TEST_CLAIMS, from, link) ?? [])
   /** Ways merged per source, in the reading's own order. */

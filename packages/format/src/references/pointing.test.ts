@@ -164,12 +164,14 @@ const replay = (revisions: Iterable<Revision>, every = 1): Report => {
       if (same) named++
     }
 
-    // (1) THE ANSWERS: the index arm against the walk arm, per address.
+    // (1) THE ANSWERS: the index arm against the walk arm, per address — the
+    // walk over a membership built fresh from this revision's paths, once.
     const faces = facesIn(set)
+    const scanned = namesOf(TEST_CLAIMS, paths)
     for (const address of every === 1 ? addressesIn(set) : sampledAddresses(set, every)) {
       asked++
       const found = referencesOf(at, address)
-      const walked = scannedReferrers(address, faces, at.derived, new Set(paths))
+      const walked = scannedReferrers(address, faces, at.derived, scanned)
       if (found.length > 0) hits++
       if (!sameReferrers(found, walked)) {
         divergences.push(
