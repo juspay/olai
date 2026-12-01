@@ -18,7 +18,7 @@
  * (`packages/plugins/markdown/e2e/features/markdown_arrives.feature`).
  */
 import { claims, matterTagParts, namesOf, type Names } from "@olai/format"
-import { tagPartsHtml } from "./tags.ts"
+import { escapeHtml, taggedHtml, tagPartsHtml } from "./tags.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
 import { expect, test, spyOn } from "bun:test"
@@ -971,10 +971,29 @@ test("a text the parser refused draws no tag, as its reading holds none", () => 
 })
 
 test("a tags chip draws every value: a tag as a tag, anything else as its text", () => {
-  const html = tagPartsHtml(matterTagParts(["project", "café", "two words", "#hashed", "1984"]))
+  const parts = matterTagParts(["project", "café", "two words", "#hashed", "1984"])
+  // Every character of the value is kept, a separator between items.
+  expect(parts.map((part) => part.text).join("")).toBe("project, café, two words, #hashed, 1984")
+  expect(parts.flatMap((part) => (part.tag === null ? [] : [String(part.tag)]))).toEqual(["#project", "#hashed", "#1984"])
+  // …and drawn in that order: a tag as its pill, anything else as its text.
+  const html = tagPartsHtml(parts)
+  let at = 0
+  for (const part of parts) {
+    const drawn = part.tag === null ? escapeHtml(part.text) : taggedHtml(String(part.tag))
+    const found = html.indexOf(drawn, at)
+    expect([part.text, found >= at]).toEqual([part.text, true])
+    at = found + drawn.length
+  }
+  expect(at).toBe(html.length)
   expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((one) => one[1])).toEqual(["#project", "#hashed", "#1984"])
-  expect(html.replace(/<[^>]+>/g, "")).toBe("#project, café, two words, #hashed, #1984")
-  expect(tagPartsHtml(matterTagParts("project, kitchen")).replace(/<[^>]+>/g, "")).toBe("#project, #kitchen")
+})
+
+test("a tags value that holds markup is drawn as the text it is", () => {
+  const html = tagPartsHtml(matterTagParts(["<script>alert(1)</script>", "<b>bold</b> #real"]))
+  expect(html).not.toContain("<script")
+  expect(html).not.toContain("<b>")
+  expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;")
+  expect(html).toContain("&lt;b&gt;bold&lt;/b&gt; #real")
 })
 
 // ── wikilinks ──────────────────────────────────────────────────────────
