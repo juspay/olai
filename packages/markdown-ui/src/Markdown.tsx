@@ -217,47 +217,65 @@ export function Markdown(props: {
     }
   })
   // EACH NOTE EMBED'S DRAWING, mounted the same way, after the links above
-  // are in step: the note is the one the embed's own link finds now, so a
-  // file arriving or leaving mounts it again, and one the caller declines
-  // stays the link. The link is hidden under the drawing, never removed.
-  let embedded: Array<() => void> = []
-  const unembed = (): void => {
-    for (const dispose of embedded) dispose()
-    embedded = []
+  // are in step: the note is the one the embed's own link finds now, and one
+  // the caller declines stays the link. The link is hidden under the
+  // drawing, never removed.
+  //
+  // A BOX WHOSE NOTE DID NOT CHANGE IS LEFT ALONE. The name index moves when
+  // any file arrives or leaves, and the effects above answer that in place
+  // so the prose is not drawn again; a box is the same — kept, with the
+  // callout a reader unfolded in it still unfolded, unless its place is gone
+  // with new HTML or its name now finds another note.
+  const embedded = new Map<HTMLElement, { readonly file: string; readonly dispose: () => void }>()
+  const unembed = (placeholder: HTMLElement): void => {
+    embedded.get(placeholder)?.dispose()
+    embedded.delete(placeholder)
   }
-  onCleanup(unembed)
+  onCleanup(() => {
+    for (const placeholder of [...embedded.keys()]) unembed(placeholder)
+  })
   createEffect(() => {
     html()
     const faceFor = props.embeds
     const names = props.names
     const claims = props.claims
     const from = props.from
-    unembed()
-    if (faceFor === undefined || names === undefined || claims === undefined) return
-    for (const placeholder of own<HTMLElement>(container, `[${EMBED_ATTRIBUTE}]`)) {
+    const placed = new Set<HTMLElement>()
+    const candidates = faceFor === undefined || names === undefined || claims === undefined
+      ? []
+      : own<HTMLElement>(container, `[${EMBED_ATTRIBUTE}]`).map((placeholder) => ({ placeholder, faceFor, names, claims }))
+    for (const { placeholder, faceFor, names, claims } of candidates) {
       const link = placeholder.querySelector<HTMLElement>("[data-wikilink]")
       const target = link?.dataset["wikilink"]
       if (link === null || target === undefined) continue
       const file = wikilinkPath(names, claims, from, target)
       const Face = file === null ? undefined : faceFor(file)
       if (file === null || Face === undefined) continue
+      placed.add(placeholder)
+      if (embedded.get(placeholder)?.file === file) continue
+      unembed(placeholder)
       const parts = link.dataset["wikilinkFragments"]
       const fragments = parts === undefined ? [] : JSON.parse(parts) as ReadonlyArray<string>
       const href = link.getAttribute("href") ?? undefined
       const words = (link.textContent ?? "").trim()
-      embedded.push(createRoot((dispose) => {
-        const host = document.createElement("div")
-        host.setAttribute(EMBEDDED, "")
-        link.setAttribute("hidden", "")
-        placeholder.append(host)
-        onCleanup(() => {
-          host.remove()
-          link.removeAttribute("hidden")
-        })
-        insert(host, () => createComponent(Face, { file, fragments, href, words }))
-        return dispose
-      }, owner))
+      embedded.set(placeholder, {
+        file,
+        dispose: createRoot((dispose) => {
+          const host = document.createElement("div")
+          host.setAttribute(EMBEDDED, "")
+          link.setAttribute("hidden", "")
+          placeholder.append(host)
+          onCleanup(() => {
+            host.remove()
+            link.removeAttribute("hidden")
+          })
+          insert(host, () => createComponent(Face, { file, fragments, href, words }))
+          return dispose
+        }, owner),
+      })
     }
+    // A place the new HTML replaced, or one whose name finds no note now.
+    for (const placeholder of [...embedded.keys()]) if (!placed.has(placeholder)) unembed(placeholder)
   })
   /** Is this block still WAITING on the renderer — the arrival's own answer
    *  (./chunk.ts), not `html() === undefined`, which is "not rendered" and is

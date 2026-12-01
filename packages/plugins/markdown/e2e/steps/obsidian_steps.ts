@@ -13,6 +13,7 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { attr, DESC, HYDRATION_TIMEOUT, oneLine, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 import { TESTID as MARKDOWN_TESTID } from "@olai/markdown-ui/testids.ts";
+import { TESTID as UI_TESTID } from "@olai/ui-primitives/testids.ts";
 
 /** A highlight the author wrote — a `mark` that is not a search's hit. */
 const HIGHLIGHT = "mark:not(.olai-hit)";
@@ -281,4 +282,17 @@ Then("the page draws {int} embed(s) of {string}", async function (this: OlaiWorl
 
 When("I click the name over the embed of {string}", async function (this: OlaiWorld, file: string) {
   await this.press(await drawn(embedsOf(this, file).locator(".olai-embed-name").first()));
+});
+
+Then("the embed of {string} shows no properties", async function (this: OlaiWorld, file: string) {
+  const box = await drawn(embedsOf(this, file).first());
+  assert.strictEqual(await box.locator(attr("data-testid", UI_TESTID.prop)).count(), 0, `the embed of ${file} draws a property chip`);
+});
+
+/** No box for `file` on the page — held a beat after `words` are drawn, so
+ *  the absence is read off a page that has drawn its answer. */
+Then("there is no embed of {string} once {string} is drawn", async function (this: OlaiWorld, file: string, words: string) {
+  await drawn(this.frontLane().getByText(words).first());
+  await this.page.waitForTimeout(500);
+  assert.strictEqual(await embedsOf(this, file).count(), 0, `the page draws ${file} in place`);
 });

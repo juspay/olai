@@ -40,7 +40,7 @@ import { type Heading, headingOf } from "./outline.ts"
 import { type HeadingRoute, headingRoute, mint } from "./rewrite/ids.ts"
 import { openExternal, resolveDocument } from "./rewrite/links.ts"
 import { claimedLanguage, toPlaceholder } from "./rewrite/blocks.ts"
-import { embedsANote, toEmbedPlaceholder } from "./rewrite/embeds.ts"
+import { placeEmbed } from "./rewrite/embeds.ts"
 import { isPicture, type Pictures, resolvePicture } from "./rewrite/pictures.ts"
 import { drawWikilink, wikilinkOf } from "./wikilinks.ts"
 
@@ -91,7 +91,7 @@ const walk = (
     }
     // The link inside is walked and drawn as any wikilink is: it is what the
     // placeholder shows until a drawing is mounted, and what that reads.
-    if (options.embeds === true && embedsANote(child, options.claims)) toEmbedPlaceholder(child)
+    if (options.embeds === true) placeEmbed(child, options.claims)
     if (isPicture(child)) resolvePicture(child, options.claims, options.from, pictures)
     const callout = calloutOf(child)
     if (callout !== undefined) drawCallout(child, callout)

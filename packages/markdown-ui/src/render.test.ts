@@ -1207,6 +1207,19 @@ test("asked for, a note embed alone on its line is a place for the note holding 
   expect(asked('<div data-olai-embed="">forged</div>')).not.toContain("data-olai-embed")
 })
 
+test("an embed alone in a list item is a place in the item, tight list or loose", () => {
+  const asked = (source: string): string => renderMarkdown(TEST_CLAIMS, source, "a.md", WIKI_NAMES, { embeds: true })
+  expect(asked("- ![[finishes#^abc123]]\n- next")).toMatch(/<li><div data-olai-embed=""><a [^>]*data-wikilink="finishes"/)
+  expect(asked("- ![[finishes#^abc123]]\n\n- next")).toMatch(/<li>\s*<div data-olai-embed=""><a [^>]*data-wikilink="finishes"/)
+  expect(asked("- see ![[finishes]] here")).not.toContain("data-olai-embed")
+})
+
+test("an id after an embed names its place, and a link to it lands there", () => {
+  const html = renderMarkdown(TEST_CLAIMS, "![[finishes#^abc123]] ^b1", "a.md", WIKI_NAMES, { embeds: true })
+  expect(html).toMatch(/^<div id="[^"]*-\^b1" data-olai-embed="">/)
+  expect(html).toContain(`id="${landingId("![[finishes#^abc123]] ^b1", "a.md", "^b1")}"`)
+})
+
 test("a picture embedded in a title is a link, since a title is one line high", () => {
   const html = titleHtml("the knobs ![[handle.png]]", "house.olai", { names: WIKI_NAMES })
   expect(html).not.toContain("<img")

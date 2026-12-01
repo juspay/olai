@@ -124,3 +124,125 @@ Feature: A note drawn inside another
     When I open the day "2019-11-05"
     Then the embed of "pantry.md" reads "Rice and beans."
     And there should be no page errors
+
+  @scratch:wikilinks
+  Scenario: A box is left alone when another file arrives, its unfolded callout still open
+    Given I open the app
+    And I rewrite "shelf.md" as:
+      """
+      # Shelf
+
+      ![[asides]]
+      """
+    When I open the document "shelf.md"
+    Then the embed of "asides.md" reads "Callouts, one each way Obsidian writes them."
+    And the callout "Why is the soil dry?" hides its body
+    When I click the callout "Why is the soil dry?"
+    Then the callout "Why is the soil dry?" shows "The tray sits by the radiator."
+    When I rewrite "pantry.md" as:
+      """
+      # Pantry
+
+      A file nobody embeds, arriving.
+      """
+    Then the file list lists the file "pantry.md"
+    And the callout "Why is the soil dry?" shows "The tray sits by the radiator."
+    And there should be no page errors
+
+  @scratch:wikilinks
+  Scenario: An id after an embed names its box, and an embed alone in a list item is drawn in it
+    Given I open the app
+    And I rewrite "shelf.md" as:
+      """
+      # Shelf
+
+      ![[almanac#^fact1]] ^b1
+
+      - ![[pantry]]
+
+      Back to [[#^b1|the embedded fact]].
+      """
+    And I rewrite "pantry.md" as:
+      """
+      # Pantry
+
+      Rice and beans.
+      """
+    When I open the document "shelf.md"
+    Then the embed of "almanac.md" reads "Dogs eat twice a day."
+    And the embed of "pantry.md" reads "Rice and beans."
+    When I click the wikilink "the embedded fact"
+    Then the address is "/shelf.md#%5Eb1"
+    And the block "^b1" is in view
+    And there should be no page errors
+
+  @scratch:wikilinks
+  Scenario: A fourth note down, an embed in a sentence and one in a row's note are links
+    Given I open the app
+    And I rewrite "deep1.md" as:
+      """
+      Deep one.
+
+      ![[deep2]]
+      """
+    And I rewrite "deep2.md" as:
+      """
+      Deep two.
+
+      ![[deep3]]
+      """
+    And I rewrite "deep3.md" as:
+      """
+      Deep three.
+
+      ![[deep4]]
+      """
+    And I rewrite "deep4.md" as:
+      """
+      Deep four.
+
+      ![[deep5]]
+
+      See ![[deep1]] in a sentence.
+      """
+    And I rewrite "deep5.md" as:
+      """
+      Deep five.
+      """
+    When I open the document "deep1.md"
+    Then the embed of "deep4.md" reads "Deep four."
+    And there is no embed of "deep5.md" once "Deep four." is drawn
+    And the wikilink "deep5" opens "/deep5.md"
+    And there is no embed of "deep1.md" once "Deep four." is drawn
+    When I rewrite "rack.olai" as:
+      """
+      {"id":"rack","ord":"a0","title":"a rack","desc":"![[deep5]]"}
+      """
+    And I open the outline "rack.olai"
+    And I open the note of "rack"
+    Then there is no embed of "deep5.md" once "deep5" is drawn
+    And there should be no page errors
+
+  @scratch:wikilinks
+  Scenario: A missing block says so; an embedded note brings no properties and no contents
+    Given I open the app
+    And I rewrite "shelf.md" as:
+      """
+      # Shelf
+
+      ## First
+
+      ![[almanac#^nowhere]]
+
+      ## Second
+
+      ![[tagged]]
+
+      ![[almanac#Diet]]
+      """
+    When I open the document "shelf.md"
+    Then the embed of "almanac.md" says "There is no block ^nowhere in this note."
+    And the embed of "tagged.md" reads "A meeting note"
+    And the embed of "tagged.md" shows no properties
+    And the contents lines are "Shelf, First, Second"
+    And there should be no page errors
