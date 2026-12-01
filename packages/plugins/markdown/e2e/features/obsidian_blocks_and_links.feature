@@ -83,6 +83,17 @@ Feature: Links to a block, links written in Obsidian's standard form, and sized 
     And there should be no page errors
 
   @corpus:wikilinks
+  Scenario: A task's words are as written, and a second id under a named block is text
+    Given I open the document "edges.md"
+    Then the task "done thing" is drawn after its box with one space
+    And the task "open thing" is drawn after its box with one space
+    And the document hides "^one" and draws "^two"
+    When I click the wikilink "the paragraph named once"
+    Then the address is "/edges.md#%5Eone"
+    And the block "^one" is in view
+    And there should be no page errors
+
+  @corpus:wikilinks
   Scenario: A standard picture is drawn at the size written after its words
     Given I open the document "trips/ledger.md"
     Then the picture "the diagram" is drawn 40 pixels wide

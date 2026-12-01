@@ -137,8 +137,11 @@ const asText = (holder: Parent): void => {
 const top = (context: CompileContext, depth = 1): Nodes | undefined =>
   context.stack[context.stack.length - depth] as Nodes | undefined
 
-/** The tree half: the node where it was written, and the id on the block it
- *  names, decided as the paragraph that holds it closes. */
+/** The tree half: the node where it was written, and — once the tree is
+ *  whole — the id on the block it names. Decided by a TRANSFORM over the
+ *  finished tree rather than as each paragraph closes: a paragraph's exit
+ *  belongs to GitHub's task list too (a task's `[x] ` comes off its words
+ *  there), and a handler registered for it would take its place. */
 export const blockIdFromMarkdown: FromMarkdownExtension = {
   enter: {
     blockId(this: CompileContext, token: FromMarkdownToken): undefined {
@@ -155,30 +158,36 @@ export const blockIdFromMarkdown: FromMarkdownExtension = {
       const last = holder !== undefined && "children" in holder ? holder.children.at(-1) : undefined
       if (holder !== undefined && holder.type !== "paragraph" && last?.type === "blockId") asText(holder as Parent)
     },
-    paragraph(this: CompileContext, token: FromMarkdownToken): undefined {
-      const paragraph = top(this) as Parent & Nodes
-      const last = paragraph.children.at(-1)
-      if (last?.type !== "blockId") {
-        this.exit(token)
-        return
-      }
-      const id = (last as BlockIdNode).id
-      const parent = top(this, 2) as (Parent & Nodes) | undefined
-      const alone = paragraph.children.every((child) => child.type === "blockId" || (child.type === "text" && child.value.trim() === ""))
-      this.exit(token)
-      if (parent === undefined) return
-      if (!alone) {
-        // An item's id names the item, when its words are the item's first.
-        named(parent.type === "listItem" && parent.children[0] === paragraph ? parent : paragraph, id)
-        return
-      }
-      const above = parent.children.at(-2) as Nodes | undefined
-      if (above === undefined) {
-        asText(paragraph)
-        return
-      }
-      named(above, id)
-      parent.children.pop()
-    },
   },
+  transforms: [(tree) => { nameBlocks(tree as Parent & Nodes) }],
+}
+
+/**
+ * Each paragraph that ends in an id, in document order: its words name the
+ * paragraph, or the item whose first words they are; an id on a line of its
+ * own names the block above it and is not drawn — unless that block has an
+ * id already, or there is none, and then it is the text it is.
+ */
+const nameBlocks = (parent: Parent & Nodes): void => {
+  let at = 0
+  while (at < parent.children.length) {
+    const child = parent.children[at] as Nodes
+    const last = child.type === "paragraph" ? child.children.at(-1) : undefined
+    if (child.type === "paragraph" && last?.type === "blockId") {
+      const id = (last as BlockIdNode).id
+      const alone = child.children.every((one) => one.type === "blockId" || (one.type === "text" && one.value.trim() === ""))
+      if (!alone) named(parent.type === "listItem" && at === 0 ? parent : child, id)
+      else {
+        const above = parent.children[at - 1] as Nodes | undefined
+        if (above === undefined || above.data?.blockId !== undefined) asText(child)
+        else {
+          named(above, id)
+          parent.children.splice(at, 1)
+          continue
+        }
+      }
+    }
+    if ("children" in child) nameBlocks(child as Parent & Nodes)
+    at++
+  }
 }

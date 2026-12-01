@@ -260,6 +260,10 @@ export const hastToHtml = (tree: Root): string => pipelineNow().htmlOf(tree)
 export const notePart = (prose: string, fragments: ReadonlyArray<string>): Part =>
   pipelineNow().partOf(prose, fragments)
 
+/** The ids of the blocks a text names, without their `^` — its reading's own
+ *  list. Asked once the renderer is here. */
+export const blockIdsIn = (source: string): ReadonlyArray<string> => pipelineNow().blockIdsOf(source)
+
 const render = (
   claims: Claims | undefined,
   source: string,

@@ -138,7 +138,10 @@ test("a document that opens with a callout has the callout's title as its first 
 test("the reading lists a text's block ids, and an id is not a word", () => {
   const said = read("A fact. ^fact1\n\n- an item ^item-1\n\n> a quote\n\n^the-quote")
   expect([said.blockIds, said.words]).toEqual([["fact1", "item-1", "the-quote"], "A fact. \nan item \na quote"])
-  expect(read("x^2 and ^alone").blockIds).toEqual([])
+  expect(read("x^2 and a ^ b").blockIds).toEqual([])
+  // One line or two, a text is read as the page draws it: the id names it.
+  expect(read("x^2 and ^alone").blockIds).toEqual(["alone"])
+  expect(read("x^2 and ^alone\n").blockIds).toEqual(["alone"])
 })
 
 // ── headings ───────────────────────────────────────────────────────────

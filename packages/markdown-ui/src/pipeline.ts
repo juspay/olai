@@ -267,6 +267,10 @@ export interface Pipeline {
    *  `section.ts`): here because it reads the parse's positions, and the
    *  parser arrives with this file. */
   readonly partOf: (prose: string, fragments: ReadonlyArray<string>) => Part
+  /** The ids of the blocks a text names, without their `^` — its reading's
+   *  own list (`@olai/prose`'s `read.ts`), which a card asks before it starts
+   *  at one. A text the parser could not read names none. */
+  readonly blockIdsOf: (source: string) => ReadonlyArray<string>
 }
 
 /**
@@ -358,6 +362,11 @@ export const hiddenWhole = (source: string): boolean => {
 export const htmlOf = (tree: Root): string => rendering.stringify(tree)
 
 export { partOf }
+
+export const blockIdsOf = (source: string): ReadonlyArray<string> => {
+  const parsed = guarded(source)
+  return parsed.refused === undefined ? readTree(parsed.tree).blockIds : []
+}
 
 /**
  * A node of the markdown tree BEFORE anything turns it into HTML — paragraphs,

@@ -3,7 +3,7 @@ import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
 import { proseIn } from "@olai/prose/frontmatter.ts"
 import type { Route } from "olai-plugin-navigation/contract"
 import { markdownReady } from "@olai/markdown-ui/chunk.ts"
-import { outlineOf, landingId, renderMarkdown } from "@olai/markdown-ui/render.ts"
+import { blockIdsIn, landingId, outlineOf } from "@olai/markdown-ui/render.ts"
 import { isServed, useDocument } from "./document/documents.tsx"
 import { servedDirectory } from "./vault.ts"
 
@@ -22,8 +22,8 @@ export function MarkdownLinkPreview(props: { readonly route: Route }) {
     if (!isServed(body) || !markdownReady()) return undefined
     const at = address?.kind === "heading" ? landingId(proseIn(body.text), file, address.slug) : undefined
     if (address?.kind === "heading" && address.slug.startsWith("^")) {
-      const directory = servedDirectory()
-      const held = at !== undefined && renderMarkdown(directory?.claims(), text(), file, directory?.names()).includes(`id="${at}"`)
+      // The block is there when the document's reading names it.
+      const held = blockIdsIn(text()).includes(address.slug.slice(1))
       return { at, missing: !held, title: `${file} > ${address.slug}` }
     }
     const found = at === undefined ? undefined : outlineOf(servedDirectory()?.claims(), text(), file).find(item => item.id === at)

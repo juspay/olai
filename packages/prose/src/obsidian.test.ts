@@ -7,12 +7,17 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import type { Link, Nodes } from "mdast"
+import type { Link, ListItem, Nodes } from "mdast"
 
 import { calloutFamily, calloutShown } from "./callout.ts"
 import type { WikilinkNode } from "./obsidian.ts"
 import { generatedTexts } from "./generated.testlib.ts"
 import { parse } from "./parse.ts"
+import { read as readText } from "./read.ts"
+
+/** Every list item of a tree, in document order. */
+const listItems = (node: Nodes): ReadonlyArray<ListItem> =>
+  node.type === "listItem" ? [node, ...node.children.flatMap(listItems)] : "children" in node ? node.children.flatMap(listItems) : []
 
 /** A wikilink as a test says it: target, fragments, alias, embed. */
 type Said = readonly [target: string, fragments: ReadonlyArray<string>, alias: string | null, embed: boolean]
@@ -356,6 +361,21 @@ test("an id at the end of a paragraph names the paragraph, and an item's names t
   expect(blocks("A paragraph. ^fact1")).toEqual([["paragraph", "A paragraph. ", "blockId"]])
   expect(named("- an item ^item-1\n- another")).toEqual([["listItem", "item-1"]])
   expect(named("Two lines\nand an id ^two")).toEqual([["paragraph", "two"]])
+})
+
+test("a task's words are its own, as GitHub's task list reads them, with or without an id", () => {
+  const [item] = listItems(parse("- [x] done thing"))
+  expect(item?.checked).toBe(true)
+  expect(blocks("- [x] done thing")).toEqual([["list", ["listItem", ["paragraph", "done thing"]]]])
+  const words = item?.children[0]?.type === "paragraph" ? item.children[0].children[0] : undefined
+  expect(words?.position?.start.column).toBe(7)
+  expect(readText("- [x] done thing").words).toBe("done thing")
+  expect(named("- [ ] open task ^t1")).toEqual([["listItem", "t1"]])
+})
+
+test("an id alone under a block that has one already is the text it is", () => {
+  expect(named("a\n\n^one\n\n^two")).toEqual([["paragraph", "one"]])
+  expect(blocks("a\n\n^one\n\n^two")).toEqual([["paragraph", "a"], ["paragraph", "^two"]])
 })
 
 test("an id alone on a line names the block above it, and is not drawn", () => {

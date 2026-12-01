@@ -25,6 +25,7 @@ import { expect, test, spyOn } from "bun:test"
 import { installPipeline } from "./chunk.ts"
 import * as pipeline from "./pipeline.ts"
 import {
+  blockIdsIn,
   outlineOf,
   renderInlineMarkdown,
   renderMarkdown,
@@ -923,6 +924,11 @@ test("a link to a heading of the same document by its words lands on the heading
   const html = renderMarkdown(TEST_CLAIMS, "[far](#Far heading words) and [near](#far-heading-words)\n\n## Far heading words", "notes/beds.md")
   expect(html).toContain('href="/notes/beds.md#far-heading-words">far</a>')
   expect(html).toContain('href="/notes/beds.md#far-heading-words">near</a>')
+})
+
+test("a text's block ids are its reading's, asked through the renderer", () => {
+  expect(blockIdsIn("A fact. ^fact1\n\n- an item ^item-1\n\na\n\n^one\n\n^two")).toEqual(["fact1", "item-1", "one"])
+  expect(blockIdsIn("no ids here, x^2")).toEqual([])
 })
 
 test("a standard picture takes the size written after its words' bar", () => {

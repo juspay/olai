@@ -42,8 +42,9 @@ export const isPlain = (title: string): boolean => {
 
   // Obsidian's two marks of two characters: `==` highlights and `%%` hides
   // (./highlight.ts, ./comment.ts). Either pair refuses the line, whether or
-  // not it closes.
-  if (/==|%%/.test(title)) return false
+  // not it closes. So does a `^` where a block id can start (./block.ts): at
+  // the line's start or after a space, before a letter, digit or `-`.
+  if (/==|%%|(?:^|\s)\^[A-Za-z0-9-]/.test(title)) return false
 
   // An `&` is only markup as the head of a character reference — `&amp;`,
   // `&#39;` — so it is judged by what follows it. `Zoom & navigation` is a

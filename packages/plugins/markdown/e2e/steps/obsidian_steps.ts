@@ -84,6 +84,12 @@ Then("the document link {string} has the address {string}", async function (this
   await this.waitUntil(async () => (await link.getAttribute("href")) === address, `the link ${JSON.stringify(words)} to go to ${address}`);
 });
 
+Then("the task {string} is drawn after its box with one space", async function (this: OlaiWorld, words: string) {
+  const item = await drawn(surfaces.document(this).locator("li").filter({ hasText: words }).first());
+  await drawn(item.locator("input[type=checkbox]"));
+  assert.strictEqual(await item.evaluate((li) => li.textContent?.replace(/\s+$/, "")), ` ${words}`, `the task ${JSON.stringify(words)} as drawn`);
+});
+
 Then("the title of {string} highlights {string}", async function (this: OlaiWorld, id: string, words: string) {
   await highlights(this, surfaces.title(this, id), words, `the title of "${id}"`);
 });
