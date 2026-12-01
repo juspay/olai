@@ -105,5 +105,14 @@ Feature: Links to a block, links written in Obsidian's standard form, and sized 
   Scenario: The almanac lists the notes whose standard links find it by name
     Given I open the document "almanac.md"
     When I open what points at the document
-    Then what points at the document is "Edges, Ledger"
+    Then what points at the document is "Edges, a block link, Ledger"
+    And there should be no page errors
+
+  @corpus:wikilinks
+  Scenario: A link to a block from a row's note lands on the block
+    Given I open the outline "ledges.olai"
+    When I open the note of "blocky"
+    And I click the wikilink "the dinner fact"
+    Then the address is "/almanac.md#%5Efact1"
+    And the block "^fact1" is in view
     And there should be no page errors

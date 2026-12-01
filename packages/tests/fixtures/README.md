@@ -152,7 +152,7 @@ completion scenarios count the names that hold them.
 | links into those written the way Obsidian writes them: to a block, by name from another folder, with no suffix, to a heading by its words; and standard pictures with a size | `trips/ledger.md` |
 | tags in a document's text, in code and in a link, and `tags:` in its frontmatter | `tagged.md`; `matter.md` holds tags in its frontmatter alone |
 | an id with a space after it, a caret mid-line, words after a block comment's close, a block comment straight under a paragraph's line, and a `%%` that never closes above a list | `edges.md` |
-| a row's note with a `%%` in code before a comment, and one with a `%%` that never closes above a comment | `ledges.olai` |
+| a row's note with a `%%` in code before a comment, one with a `%%` that never closes above a comment, and one linking to a block | `ledges.olai` |
 
 ## `move-chats/` — a vault written by the phase before notes had chats
 
