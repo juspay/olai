@@ -190,8 +190,9 @@ export const contributionsOf = (
     for (const link of face.wikilinks ?? []) wikiInto(found, claims, link, undefined)
     return found
   }
-  // THE FACE SAYS whether any record of the file writes a wikilink, so a file
-  // that writes none pays no scan of its titles and notes for `[[`.
+  // THE FACE SAYS whether any record of the file writes a name — a wikilink,
+  // or a relative standard link, which is filed by the name its path spells
+  // too — so a file that writes neither pays no scan of its titles and notes.
   const linking = face.wikilinks !== undefined
   for (const located of records) {
     // THE FIELDS, under the ROWS they name — the mirror a placement points

@@ -20,13 +20,13 @@ olai draws the marks Obsidian adds to Markdown, so a directory written in Obsidi
 | `#meeting` or `@sam` in a document or a row's note | a tag you can click to search for it[^tag] |
 | `tags: [project, kitchen]` in a document's frontmatter | the document's tags[^tags] |
 
-Each mark works in a document, in a row's title and note, in a day note and in what an agent says.[^code]
+Comments, highlights, callouts and wikilinks work in a document, in a row's title and note, in a day note and in what an agent says. Tags, note embeds and block ids are drawn where their notes below say.[^code]
 
 ## The marks olai shows as written
 
-These are shown as the characters you typed: math (`$x^2$`), an inline footnote (`^[words]`), a Mermaid diagram, and raw HTML, which olai drops.[^html]
+These are shown as the characters you typed: math (`$x^2$`), an inline footnote (`^[words]`) and a Mermaid diagram. Raw HTML is dropped.[^html]
 
-[^comment]: A comment holds no words: search does not find a document or a row by a word in it, a link in it counts for nothing, and a heading in it is not in the contents. A comment that is never closed is shown as you typed it, so no text disappears because of a mistyped `%%`. A row whose title is only a comment draws an empty title.
+[^comment]: A comment holds no words: search does not find a document or a row by a word in it, a link in it counts for nothing, and a heading in it is not in the contents. A line that opens `%%` without closing it starts a block comment, even under a paragraph. A `%%` never closed is shown as typed, and the rest reads as it would without it. A row whose title is only a comment draws an empty title.
 
 [^highlight]: A highlight can hold bold, italics, code and links, and bold or italics can hold a highlight. A highlight cannot hold another highlight. `a == b` with spaces on both sides is not a highlight, and neither is `===`.
 
@@ -34,15 +34,15 @@ These are shown as the characters you typed: math (`$x^2$`), an inline footnote 
 
 [^fold]: `-` folds the callout and `+` shows it open. Click the title, or press `Enter` on it, to fold or unfold it. olai does not remember the fold when the page is drawn again.
 
-[^block]: An id is letters, digits and dashes after a `^`, at the end of a paragraph or a list item. On a line of its own after a blank line, it names the block above it: a list, a quote, a callout, a table or a code block. A link to a block the note does not have opens the note at its top. In a row's title, `^fact1` is text.
+[^block]: An id is letters, digits and dashes after a `^`, at the end of a paragraph or a list item. On a line of its own after a blank line, it names the block above it: a list, a quote, a callout, a table or a code block, unless that block has an id already. A link to a block the note does not have opens the note at its top. In a row's title, `^fact1` is text.
 
-[^standard]: olai first looks for the path as written, beside the file that wrote it. When nothing is there, it tries the path as a document, then looks the path up the way a wikilink's name is looked up. A typo that happens to match a document elsewhere therefore opens that document. A heading may be written by its words, `#Next steps` or `#Next%20steps`.
+[^standard]: olai first looks for the path as written, beside the file that wrote it. When nothing is there and the path has no suffix, it tries that path with `.md`, then looks the path up the way a wikilink's name is looked up. A typo that happens to match a document elsewhere therefore opens that document. A heading may be written by its words, `#Next steps` or `#Next%20steps`, in a document and in a link within the same document.
 
 [^size]: Write a width, or a width and a height such as `200x100`, after a bar in the picture's words. `![200](plan.png)` sets the width and leaves the picture with no words.
 
 [^tag]: In a document, clicking a tag opens the search with the tag in it. In a row's note, clicking one filters the outline, as a tag in a row's title does. A tag in a code span or in a link's words is not a tag. In what an agent says, a tag is drawn as plain words.
 
-[^tags]: Each value of `tags:` is a tag, written with or without its `#`, so search finds the document by `#project`, and by `#area` for `area/kitchen`. A line of words, `tags: project kitchen`, is one tag per word, and a list item that is not one tag, such as `two words`, is ignored. The **tags** chip draws each tag, and `prop:tags=project` still finds the document.
+[^tags]: Each value of `tags:` is a tag, with or without its `#`, so search finds the document by `#project`, and by `#area` for `area/kitchen`. Quote a value that starts with `#`, `"#home"`: YAML reads an unquoted `#` as a comment. A line of words, `tags: project kitchen`, is one tag per word. A list item that is not one tag, such as `two words`, is no tag, and the **tags** chip shows it as written.
 
 [^code]: A mark inside a code span, a code block, or after a backslash, such as `\==words==`, stays text.
 

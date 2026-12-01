@@ -11,7 +11,7 @@ Write `[[finishes]]` and olai links to the document named `finishes`, in whateve
 | `[[kitchen-sink#Tables]]` | the heading `Tables` in it[^heading] | kitchen-sink > Tables |
 | `[[house.olai#kitchen]]` | the row `kitchen` of the outline[^suffix] | house.olai > kitchen |
 | `![[handle.png\|200]]` | nothing: it draws the picture, 200 pixels wide[^picture] | the picture |
-| `![[finishes]]` alone on its line | nothing: it draws the note `finishes` in a box[^embed] | the note's words, under its name |
+| `![[finishes]]` alone on its line or in a list item | nothing: it draws the note `finishes` in a box[^embed] | the note's words, under its name |
 
 A wikilink works in a document, in a row's title and note, in a day note and in what an agent says.[^where] Typing `[[` in a row offers the files you can name ([editing.md](editing.md)).
 

@@ -147,11 +147,13 @@ export const Face = Schema.Struct({
    *  which are two namespaces over one alphabet (`./derive.ts`): its prose's,
    *  and for a Markdown document, those its `tags:` property names. */
   tags: Schema.Array(Tag),
-  /** The WIKILINKS its prose writes, each as the name it looks up — the
-   *  target and its `#` parts, kept apart — and never twice; absent when it
-   *  writes none. Names rather than addresses, because which file a name
-   *  finds moves with the directory (`./links/wikilink.ts`); the reading
-   *  resolves them when it reads. */
+  /** The NAMES its prose writes, each as the name it looks up — a wikilink's
+   *  target and its `#` parts, kept apart, and every relative standard link
+   *  as the name its path spells, carrying the address it was written with
+   *  (`./references/written.ts`'s `wikilinkNames`) — never twice; absent
+   *  when it writes none. Names rather than addresses, because which file a
+   *  name finds moves with the directory (`./links/wikilink.ts`,
+   *  `./links/standard.ts`); the reading resolves them when it reads. */
   wikilinks: Schema.optionalKey(Schema.Array(WikilinkName)),
   /**
    * The named facts the file writes ABOUT ITSELF — a `.md`'s YAML frontmatter,

@@ -74,7 +74,7 @@ of each thing the view has to draw:
 | an `after` edge that must NOT block | `hinges` after `handles`, a bullet nobody marked: not work, so nothing to wait for |
 | a note link | `install` links to `finishes.md` |
 | a document no node links | `notes/palette.md` — still a page, still in the sidebar |
-| a document with YAML frontmatter | `notes/palette.md` again — the `---` block is off the page, off the title, out of the tag index, and its keys answer `prop:`. It carries a `date:` and a `#`-looking value on purpose: a property named `date` is not a day, and `#swatches` in the block is not a tag somebody wrote |
+| a document with YAML frontmatter | `notes/palette.md` again — the `---` block is off the page and off the title, and its keys answer `prop:`. It carries a `date:` and a `tags:` on purpose: a property named `date` is not a day, and `tags: '#swatches'` is the document's tag `#swatches`, as Obsidian files a note's tags there |
 | a nested outline | `Daily/2026-08.olai` — the sidebar's Outlines tree, not a path string |
 | a fenced code block, a footnote | `finishes.md` |
 | every mark the markdown pipeline draws, once each | `kitchen-sink.md` |
