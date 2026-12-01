@@ -39,3 +39,26 @@ Feature: Obsidian's comments are hidden and its highlights are marked
     When I type "every morning" into the palette
     Then the palette lists the node "sow the basil"
     And there should be no page errors
+
+  @corpus:wikilinks
+  Scenario: A document with an id before a space, a stray caret and comments around paragraphs is formatted
+    # Shapes the client's build of the parser once refused whole, drawing the
+    # source with its comments showing.
+    Given I open the document "edges.md"
+    Then the document is formatted
+    And the document hides "hidden-one" and draws "words after the close"
+    And the document hides "hidden-two" and draws "A paragraph line"
+    And the document hides "hidden-three" and draws "A caret x ^not-at-end in the middle stays the words it is."
+    And the document highlights "marked here"
+    # A `%%` that never closes is its two characters, and the list under it
+    # is still a list.
+    And the document draws "unclosed list one" as an item of a list
+    And there should be no page errors
+
+  @corpus:wikilinks
+  Scenario: A row's note whose first line ends with an id and a space is formatted
+    Given I open the outline "house.olai"
+    When I open the note of "herbs"
+    Then the note of "herbs" is formatted
+    And the row "herbs" hides "zanzibar" and draws "Water every morning."
+    And there should be no page errors

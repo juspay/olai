@@ -123,7 +123,7 @@ typecheck: install
       exec {{ nix_shell }} bun run "${filters[@]}" typecheck
     fi
 
-# Unit tests. TWO commands, one leg — and the second is not a second suite.
+# Unit tests. THREE commands, one leg — and the second and third are not more suites.
 #
 # `bun test` resolves SolidJS's SERVER build, where a memo never re-runs,
 # `createResource` throws outright, an EFFECT never runs at all and `isServer`
@@ -174,6 +174,14 @@ typecheck: install
 # one commit having minted none — and it is gone with the loop: the quiet window
 # is the server's now (`@olai/ops`' `loop.ts`), so what used to need a browser
 # resolution is an ordinary unit test one package down.
+#
+# The THIRD runs the parser's and the page pipeline's own tests again
+# (`packages/prose`, `packages/markdown-ui`) under the `development`
+# condition. That is micromark's build the client ships: it checks that every
+# construct consumes only inside a token it opened, and throws where the
+# production build `bun test` loads goes quietly on — so a construct that
+# breaks the rule passes the first command and refuses ordinary texts on the
+# page. Under this condition it fails here.
 #
 # Odu may split this leaf across SIX Linux slots. Bun has no native shard flag,
 # so the script balances tracked files using estimates for the slowest files.

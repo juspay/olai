@@ -51,6 +51,7 @@ declare module "micromark-util-types" {
     blockId: "blockId"
     blockIdMarker: "blockIdMarker"
     blockIdName: "blockIdName"
+    blockIdSpace: "blockIdSpace"
   }
 }
 
@@ -78,11 +79,23 @@ const blockId: Construct = {
       effects.exit("blockIdName")
       return after(code)
     }
+    // The spaces after the name are a token of their own: a construct only
+    // ever consumes inside a token it has open, which micromark's
+    // development build — the client's — checks.
     const after: State = (code) => {
+      if (!markdownSpace(code)) return end(code)
+      effects.enter("blockIdSpace")
+      return space(code)
+    }
+    const space: State = (code) => {
       if (markdownSpace(code)) {
         effects.consume(code)
-        return after
+        return space
       }
+      effects.exit("blockIdSpace")
+      return end(code)
+    }
+    const end: State = (code) => {
       if (code !== null) return nok(code)
       effects.exit("blockId")
       return ok(code)

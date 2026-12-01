@@ -6,18 +6,27 @@
 import { expect, test } from "bun:test"
 
 import type { Nodes, Root } from "mdast"
+import { fromMarkdown } from "mdast-util-from-markdown"
 import remarkGfm from "remark-gfm"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 
 import { LIMITS } from "./bounded.ts"
+import { commentBlocks } from "./comment.ts"
 import { HOSTILE, realTexts } from "./corpus.testlib.ts"
 import { remarkObsidian } from "./obsidian.ts"
 import { guarded, parse } from "./parse.ts"
 import { read } from "./read.ts"
 
-/** The same dialect with no bounds — what the bounds are held equal to. */
-const unbounded = unified().use(remarkParse).use(remarkGfm).use(remarkObsidian).freeze()
+/** The same dialect with no bounds — what the bounds are held equal to —
+ *  read as `./parse.ts` reads, the text's block comments included. */
+const plain = unified().use(remarkParse).use(remarkGfm).use(remarkObsidian).freeze()
+const unbounded = {
+  parse: (text: string): Root => fromMarkdown(text, {
+    extensions: [...(plain.data().micromarkExtensions ?? []), commentBlocks(text)],
+    mdastExtensions: [...(plain.data().fromMarkdownExtensions ?? [])],
+  }),
+}
 
 const kinds = (tree: Root): ReadonlyArray<string> => tree.children.map((one) => one.type)
 

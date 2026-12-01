@@ -12,6 +12,7 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { attr, DESC, HYDRATION_TIMEOUT, oneLine, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
+import { TESTID as MARKDOWN_TESTID } from "@olai/markdown-ui/testids.ts";
 
 /** A highlight the author wrote — a `mark` that is not a search's hit. */
 const HIGHLIGHT = "mark:not(.olai-hit)";
@@ -58,6 +59,25 @@ Then(
     await hides(this, surfaces.document(this), words, shown, "the document");
   },
 );
+
+/** The text in `where` was formatted: drawn, and not refused. */
+const formatted = async (world: OlaiWorld, where: Locator, what: string): Promise<void> => {
+  const drawnHere = await drawn(where);
+  await world.waitUntil(async () => (await drawnHere.getAttribute("data-markdown")) !== "waiting", `${what} to be formatted`);
+  assert.strictEqual(await drawnHere.locator(attr("data-testid", MARKDOWN_TESTID.refusedText)).count(), 0, `${what} was not formatted`);
+};
+
+Then("the document is formatted", async function (this: OlaiWorld) {
+  await formatted(this, surfaces.document(this), "the document");
+});
+
+Then("the note of {string} is formatted", async function (this: OlaiWorld, id: string) {
+  await formatted(this, surfaces.note(this, id), "the note");
+});
+
+Then("the document draws {string} as an item of a list", async function (this: OlaiWorld, words: string) {
+  await drawn(surfaces.document(this).locator("li").filter({ hasText: words }).first());
+});
 
 Then("the title of {string} highlights {string}", async function (this: OlaiWorld, id: string, words: string) {
   await highlights(this, surfaces.title(this, id), words, `the title of "${id}"`);

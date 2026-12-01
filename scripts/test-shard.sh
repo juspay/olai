@@ -8,6 +8,9 @@ if [[ -z "${ODU_SHARD_INDEX+x}" && -z "${ODU_SHARD_TOTAL+x}" ]]; then
     mapfile -t browser_files <<< "$(printf '%s\n' "$browser_paths" | LC_ALL=C sort | sed 's|^|./|')"
     bun test --conditions browser "${browser_files[@]}"
   fi
+  # The parser and the page's pipeline again under micromark's development
+  # build, which is the one the client ships (see the justfile's `test`).
+  bun test --conditions development ./packages/prose ./packages/markdown-ui
   exit
 fi
 
@@ -69,10 +72,18 @@ function partition(files, total, cost) {
 }
 const shard = partition(files, total, file => seconds[file]?.seconds ?? 0.1)[index]
 console.log(`test shard ${index + 1}/${total}: ${shard.files.length} files, estimated ${shard.seconds.toFixed(1)}s`)
-for (const condition of [false, true]) {
-  const selected = shard.files.filter(file => browser(file) === condition).sort()
+// The third leg: the parser's and the page's pipeline's own tests again, under
+// the `development` condition the client is built with.
+const shipped = file => /^packages\/(prose|markdown-ui)\//.test(file) && !browser(file)
+const legs = [
+  { conditions: [], selected: shard.files.filter(file => !browser(file)) },
+  { conditions: ["--conditions", "browser"], selected: shard.files.filter(browser) },
+  { conditions: ["--conditions", "development"], selected: shard.files.filter(shipped) },
+]
+for (const leg of legs) {
+  const selected = [...leg.selected].sort()
   if (!selected.length) continue
-  const child = Bun.spawn([process.execPath, "test", ...(condition ? ["--conditions", "browser"] : []),
+  const child = Bun.spawn([process.execPath, "test", ...leg.conditions,
     ...selected.map(file => `./${file}`)], { stdout: "inherit", stderr: "inherit" })
   const status = await child.exited
   if (status) process.exit(status)

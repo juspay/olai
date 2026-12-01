@@ -15,12 +15,23 @@
  *     `%%`, whatever is between: blank lines, headings, lists, fences. Words
  *     after that closing `%%` are a paragraph of their own. A line that is
  *     only a comment is a block too, so it leaves no empty paragraph behind.
- *     A comment opening and closing on one line with words after it is a
- *     paragraph holding a comment, and so is one written straight under a
- *     paragraph's line: it does not cut that paragraph in two.
+ *     A block starts wherever such a line stands, straight under a
+ *     paragraph's line too, as a code fence does. A comment opening and
+ *     closing on one line, with words after it or under a paragraph's line,
+ *     is that line's: a paragraph holding a comment.
  *
- * NEVER CLOSED, it is the characters as written, so no text vanishes because
- * a `%%` was mistyped. Obsidian hides everything after it instead.
+ * NEVER CLOSED, only its two characters are text: everything after them
+ * reads as it would without them. Obsidian hides everything after it
+ * instead; here no text vanishes because a `%%` was mistyped.
+ *
+ * A BLOCK KNOWS AS IT OPENS THAT IT WILL CLOSE. It is concrete — what is
+ * inside it opens no list and no quote — and a construct that ran concrete
+ * and then gave way has kept the lines it crossed from every container, so
+ * the list under an unclosed `%%` would read as a paragraph. So the parse
+ * hands the block the text it is reading (`./parse.ts`, {@link commentBlocks})
+ * and the block opens only when a `%%` follows. A block in a quote or an item
+ * whose container ends before that `%%` still gives way at the container's
+ * end, the one shape where a `- ` line inside it is read as words.
  *
  * Each construct reads a character once: a comment ends at the first `%%`
  * after its own, so the next one starts past it, and one that finds no close
@@ -53,6 +64,7 @@ declare module "micromark-util-types" {
     comment: "comment"
     commentMarker: "commentMarker"
     commentValue: "commentValue"
+    commentSpace: "commentSpace"
     commentAfter: "commentAfter"
   }
 }
@@ -163,22 +175,59 @@ const commentText: Construct = {
   },
 }
 
-/** A block between a line that opens `%%` and the next `%%`. */
-const commentFlow: Construct = {
+/** Whether a `%%` starts at or after an offset of the text being read. */
+type ClosesAfter = (offset: number) => boolean
+
+/** A block between a line that opens `%%` and the next `%%`, in a text whose
+ *  closes `closesAfter` answers for. */
+const commentFlow = (closesAfter: ClosesAfter): Construct => ({
   name: "commentFlow",
   // What is inside is no container's business: a `- ` in a comment opens no
   // list.
   concrete: true,
   tokenize(this: TokenizeContext, effects: Effects, ok: State, nok: State): State {
     const self = this
-    // A comment under a paragraph's line is that paragraph's (see above).
-    if (self.interrupt === true) return nok
     let lines = 0
+    const opened: State = (code) => {
+      if (!closesAfter(self.now().offset)) return nok(code)
+      return self.interrupt === true ? interrupting(code) : body(effects, closed, nok, () => lines++)(code)
+    }
+    // ASKED WHETHER IT ENDS THE PARAGRAPH ABOVE: it does, unless it closes on
+    // the line it opened on, and that is all this line has to say.
+    let open = false
+    const interrupting: State = (code) => {
+      if (code === null || markdownLineEnding(code)) {
+        if (open) effects.exit("commentValue")
+        effects.exit("comment")
+        return ok(code)
+      }
+      if (code === PERCENT) {
+        if (open) effects.exit("commentValue")
+        open = false
+        return effects.attempt(closing, nok, interruptingValue)(code)
+      }
+      return interruptingValue(code)
+    }
+    const interruptingValue: State = (code) => {
+      if (!open) effects.enter("commentValue")
+      open = true
+      effects.consume(code)
+      return interrupting
+    }
     const closed: State = (code) => {
+      if (!markdownSpace(code)) return end(code)
+      effects.enter("commentSpace")
+      return spaces(code)
+    }
+    const spaces: State = (code) => {
       if (markdownSpace(code)) {
         effects.consume(code)
-        return closed
+        return spaces
       }
+      effects.exit("commentSpace")
+      return end(code)
+    }
+    const end: State = (code) => {
       if (code === null || markdownLineEnding(code)) {
         effects.exit("comment")
         return ok(code)
@@ -200,14 +249,20 @@ const commentFlow: Construct = {
       effects.consume(code)
       return rest
     }
-    return opening(effects, body(effects, closed, nok, () => lines++), nok)
+    return opening(effects, opened, nok)
   },
+})
+
+/** The micromark half every text shares: a comment in a line. */
+export const commentSyntax: Extension = {
+  text: { [PERCENT]: commentText },
 }
 
-/** The micromark half: both constructs, at the `%` that opens them. */
-export const commentSyntax: Extension = {
-  flow: { [PERCENT]: commentFlow },
-  text: { [PERCENT]: commentText },
+/** The micromark half for one text: its block comments, which know where
+ *  the text's last `%%` is. */
+export const commentBlocks = (text: string): Extension => {
+  const last = text.lastIndexOf("%%")
+  return { flow: { [PERCENT]: commentFlow((offset) => last >= offset) } }
 }
 
 /** The tree half: one empty `comment` node per comment, and the words after a

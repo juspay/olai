@@ -11,6 +11,7 @@ import type { Link, Nodes } from "mdast"
 
 import { calloutFamily, calloutShown } from "./callout.ts"
 import type { WikilinkNode } from "./obsidian.ts"
+import { generatedTexts } from "./generated.testlib.ts"
 import { parse } from "./parse.ts"
 
 /** A wikilink as a test says it: target, fragments, alias, embed. */
@@ -216,6 +217,30 @@ test("a comment in a heading leaves the heading's words", () => {
   expect(blocks("## Heading with %%hidden%% words")).toEqual([["heading", "Heading with ", "comment", " words"]])
 })
 
+test("a line opening `%%` that does not close on it starts a block comment wherever it stands", () => {
+  expect(blocks("A paragraph line\n%%\nprivate\n\nmore private\n%%")).toEqual([["paragraph", "A paragraph line"], "comment"])
+  expect(blocks("A paragraph line\n%%\nprivate\n%% words after the close")).toEqual([["paragraph", "A paragraph line"], "comment", ["paragraph", "words after the close"]])
+  expect(blocks("%%\nprivate\n%% words after the close")).toEqual(["comment", ["paragraph", "words after the close"]])
+})
+
+test("a never-closed `%%` is two characters: what follows reads as it would without them", () => {
+  expect(blocks("%%\n# H\n- one\n- two\n> a quote\n\n| a |\n| --- |\n| b |")).toEqual([
+    ["paragraph", "%%"],
+    ["heading", "H"],
+    ["list", ["listItem", ["paragraph", "one"]], ["listItem", ["paragraph", "two"]]],
+    ["blockquote", ["paragraph", "a quote"]],
+    ["table", ["tableRow", ["tableCell", "a"]], ["tableRow", ["tableCell", "b"]]],
+  ])
+  // Over generated texts with no other `%%`: the same blocks as a word in its
+  // place, the word aside.
+  const rests = generatedTexts(1500, 10, 11).filter((rest) => !rest.includes("%"))
+  for (const rest of rests) {
+    const unclosed = blocks(`%%\n${rest}`).slice(1)
+    const word = blocks(`ab\n${rest}`).slice(1)
+    expect([rest, unclosed]).toEqual([rest, word])
+  }
+})
+
 test("a comment that is never closed is the characters as written", () => {
   expect(blocks("%%\nnot closed")).toEqual([["paragraph", "%%\nnot closed"]])
   expect(blocks("a %%b")).toEqual([["paragraph", "a %%b"]])
@@ -347,6 +372,8 @@ test("an id alone on a line names the block above it, and is not drawn", () => {
 })
 
 test("an id with no block above it, and a caret that is not an id, are text", () => {
+  expect(named("A paragraph. ^fact1 ")).toEqual([["paragraph", "fact1"]])
+  expect(blocks("x ^b and more")).toEqual([["paragraph", "x ^b and more"]])
   expect(blocks("^alone")).toEqual([["paragraph", "^alone"]])
   expect(blocks("x^2 and a ^ b")).toEqual([["paragraph", "x^2 and a ^ b"]])
   expect(blocks("^word in the middle")).toEqual([["paragraph", "^word in the middle"]])

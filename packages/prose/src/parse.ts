@@ -24,19 +24,31 @@
  * `fence.test.ts` holds the client's first-load chunk to that.
  */
 import type { Root } from "mdast"
+import { fromMarkdown, type Extension as FromMarkdownExtension } from "mdast-util-from-markdown"
+import type { Extension } from "micromark-util-types"
 import remarkGfm from "remark-gfm"
 import remarkParse from "remark-parse"
 import { unified } from "unified"
 
 import { remarkBounded } from "./bounded.ts"
+import { commentBlocks } from "./comment.ts"
 import { remarkObsidian } from "./obsidian.ts"
 
 /** GitHub's dialect, then Obsidian's additions, then the bounds, which
  *  replace three of the constructs the two before them brought. */
 const dialect = unified().use(remarkParse).use(remarkGfm).use(remarkObsidian).use(remarkBounded).freeze()
+const extensions: ReadonlyArray<Extension> = dialect.data().micromarkExtensions ?? []
+const mdastExtensions: ReadonlyArray<FromMarkdownExtension> = dialect.data().fromMarkdownExtensions ?? []
 
-/** The Markdown tree of a text, in the dialect this app reads. */
-export const parse = (text: string): Root => dialect.parse(text)
+/**
+ * The Markdown tree of a text, in the dialect this app reads — what
+ * `remark-parse` does with the dialect's extensions, and one more that is the
+ * text's own: its block comments, which must know as they open whether a
+ * `%%` follows (`./comment.ts`). micromark combines the extensions afresh on
+ * every parse whichever way it is called, so this costs nothing over it.
+ */
+export const parse = (text: string): Root =>
+  fromMarkdown(text, { extensions: [...extensions, commentBlocks(text)], mdastExtensions: [...mdastExtensions] })
 
 /**
  * Why a text has no tree: the parser threw, which no text should make it do.
