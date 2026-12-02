@@ -119,6 +119,12 @@ describe("which permissions are answered without asking", () => {
     expect(allowedWithoutAsking("mcp_elsewhere_x", GIVEN, ALLOW_ALL)).toBeNull()
   })
 
+  test("every handed server is answered, not just olai", () => {
+    // The rule covers every server olai hands this conversation; `kolu` is one
+    // of them, and its tool half here holds no underscore.
+    expect(allowedWithoutAsking("mcp_kolu_open", GIVEN, ALLOW_ALL)).toBe("a1")
+  })
+
   test("every other spelling, a builtin, an unnamed call is the person's", () => {
     for (const other of ["call_mcp_tool", "run_command", "tools.olai.outlinesRead", "olai/outlinesRead", null]) {
       expect(allowedWithoutAsking(other, GIVEN, ALLOW_ALL)).toBeNull()
