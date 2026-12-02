@@ -146,7 +146,7 @@ export const topmostWhileOpen = (open: Accessor<boolean>): Accessor<boolean> => 
   // accessor the caller derived, so it may re-fire without the answer changing
   // (`chat/NodeSessions.tsx`'s does, when the agent's list arrives), and a panel
   // must not climb the stack because something inside it moved.
-  const ticket = createMemo<number>((held) => (open() ? held || ++opened : 0), 0)
+  const ticket = createMemo<number>((held = 0) => (open() ? held || ++opened : 0))
   layers.add(ticket)
   onCleanup(() => {
     layers.delete(ticket)

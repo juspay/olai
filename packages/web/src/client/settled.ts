@@ -266,7 +266,7 @@ export const createSettled = <Q, A>(
    *  this each of those restarts the settle, which under continuous unrelated
    *  typing defers the answer indefinitely. The signal below would absorb the
    *  duplicate; the timer would not. */
-  const wanted = createMemo<Q | null>(question, null, { equals: same })
+  const wanted = createMemo<Q | null>(question, { equals: same })
 
   /** Is this fetcher still answering the question that is being asked?
    *  `untrack`, because this is read inside an async continuation: as a
@@ -313,21 +313,23 @@ export const createSettled = <Q, A>(
    */
   const forget = () => mutate(() => undefined)
 
-  createEffect(() => {
-    const asking = wanted()
-    if (asking !== null) {
-      settle(asking)
-      return
-    }
-    // Clearing takes effect AT ONCE rather than after the settle — see the
-    // header's third bullet — and it clears ALL FOUR things a session leaves
-    // behind: the settle that has not fired, the question, the bad news, and
-    // the answer.
-    settle.clear()
-    put(null)
-    setFailure(null)
-    forget()
-  })
+  createEffect(
+    () => wanted(),
+    (asking) => {
+      if (asking !== null) {
+        settle(asking)
+        return
+      }
+      // Clearing takes effect AT ONCE rather than after the settle — see the
+      // header's third bullet — and it clears ALL FOUR things a session leaves
+      // behind: the settle that has not fired, the question, the bad news, and
+      // the answer.
+      settle.clear()
+      put(null)
+      setFailure(null)
+      forget()
+    },
+  )
 
   /** WHICH QUESTION the answer on screen is about — `null` while it is not the
    *  one being asked. Named rather than spelled into the returned object,

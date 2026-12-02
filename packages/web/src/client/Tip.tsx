@@ -30,7 +30,7 @@
  * is a fact about the text and the window rather than one we can be told.
  */
 import { TESTID } from "@olai/ui-primitives/testids.ts"
-import { createContext, useContext, createEffect, createSignal, onCleanup, onMount, Show } from "solid-js"
+import { createContext, useContext, createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
 import { Portal, type JSX } from "@solidjs/web"
 
 import { LAYER } from "./layer.ts"
@@ -147,31 +147,33 @@ export function Tip(props: {
     }
 
     /** The tip itself, in a portal at the end of the document. Its own component
-     *  so that `onMount` belongs to IT — the measurement has to happen once the
-     *  tip is in the page, and the row that owns the hover mounted long ago. */
+     *  so that the measurement belongs to IT — it has to happen once the tip is
+     *  in the page, and the row that owns the hover settled long ago. */
     const Drawn = (drawn: { readonly at: At }) => {
       let tip: HTMLDivElement | undefined
-      // `onMount`, not the `ref` callback: a ref fires while the element is still
-      // detached, where its rectangle is all zeros — which read as "this tip
-      // starts at the left edge of the window" and pinned every one to the
+      // `onSettled`, not the `ref` callback: a ref fires while the element is
+      // still detached, where its rectangle is all zeros — which read as "this
+      // tip starts at the left edge of the window" and pinned every one to the
       // margin.
-      onMount(() => {
+      onSettled(() => {
         if (tip !== undefined) place(tip)
         // A fixed tip does not scroll with what it is about, so the pane moving
         // under it is the same news as the pointer leaving. Captured, because it
         // is the pane that scrolls rather than the window.
         window.addEventListener("scroll", hide, { capture: true, passive: true })
-        onCleanup(() => window.removeEventListener("scroll", hide, true))
+        return () => window.removeEventListener("scroll", hide, true)
       })
       // The clamp was measured for the text AS DRAWN. A tip that MOVES — the
       // ⏱ chip's story ticks — can widen past the edge it was measured
       // against, so a change in the words asks the clamp again; the run's own
       // effect wrote the new text ahead of this one (creation order), so the
       // rectangle read here is already the widened one.
-      createEffect(() => {
-        props.text
-        if (tip !== undefined) place(tip)
-      })
+      createEffect(
+        () => props.text,
+        () => {
+          if (tip !== undefined) place(tip)
+        },
+      )
 
       return (
         <div
@@ -193,7 +195,7 @@ export function Tip(props: {
       )
     }
 
-    onMount(() => {
+    onSettled(() => {
       const element = anchor
       if (!element) return
       const keydown = (event: KeyboardEvent) => {
@@ -204,13 +206,13 @@ export function Tip(props: {
       element.addEventListener("focusin", show)
       element.addEventListener("focusout", hide)
       element.addEventListener("keydown", keydown)
-      onCleanup(() => {
+      return () => {
         element.removeEventListener("mouseenter", show)
         element.removeEventListener("mouseleave", hide)
         element.removeEventListener("focusin", show)
         element.removeEventListener("focusout", hide)
         element.removeEventListener("keydown", keydown)
-      })
+      }
     })
 
     /**

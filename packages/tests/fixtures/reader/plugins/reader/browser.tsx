@@ -1,6 +1,6 @@
 import { clientOf, definePlugin, Navigate, type OpFailure, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js"
 
 import { Columns } from "./columns.tsx"
 import { pairsIn, splitPair } from "./pairs.ts"
@@ -71,7 +71,7 @@ export default definePlugin({
       const [refused, setRefused] = createSignal<string | null>(null)
       const load = () => ask(client()?.words.next({}), setCard, setRefused)
       const grade = (node: string, value: Grade) => ask(client()?.words.grade({ node, grade: value }), load, setRefused)
-      onMount(load)
+      onSettled(() => { load() })
       return (
         <>
           <Show when={card()}>
@@ -111,23 +111,26 @@ export default definePlugin({
     const Transcribed = (props: { readonly file: string; readonly revision: number | undefined }) => {
       const [text, setText] = createSignal("")
       const [refused, setRefused] = createSignal<string | null>(null)
-      createEffect(on(() => [props.file, props.revision], () => {
-        const call = client()?.pages.read({ file: props.file })
-        if (call === undefined) return
-        const controller = new AbortController()
-        onCleanup(() => controller.abort())
-        void Effect.runPromise(Effect.match(call, {
-          onFailure: (failure) => ({ refused: failure.message }),
-          onSuccess: (read) => ({ text: read.text }),
-        }), { signal: controller.signal }).then(
-          (answer) => {
-            if (controller.signal.aborted) return
-            if ("text" in answer) { setRefused(null); setText(answer.text) } else setRefused(answer.refused)
-          },
-          // Called off: a newer revision is being read.
-          () => {},
-        )
-      }))
+      createEffect(
+        () => [props.file, props.revision] as const,
+        ([file]) => {
+          const call = client()?.pages.read({ file })
+          if (call === undefined) return
+          const controller = new AbortController()
+          void Effect.runPromise(Effect.match(call, {
+            onFailure: (failure) => ({ refused: failure.message }),
+            onSuccess: (read) => ({ text: read.text }),
+          }), { signal: controller.signal }).then(
+            (answer) => {
+              if (controller.signal.aborted) return
+              if ("text" in answer) { setRefused(null); setText(answer.text) } else setRefused(answer.refused)
+            },
+            // Called off: a newer revision is being read.
+            () => {},
+          )
+          return () => controller.abort()
+        },
+      )
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
       return (
         <section data-reader="file" data-file={props.file} class="flex flex-col p-4">

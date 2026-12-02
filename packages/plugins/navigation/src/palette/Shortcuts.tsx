@@ -68,6 +68,10 @@ export function Shortcuts(props: {
   }
   topmostWhileOpen(() => props.open)
   let sheet: HTMLDialogElement | undefined
+  // The listeners are made here, in the owner that drops them; the ref only
+  // binds the element (`@olai/web/client/dismiss.ts`).
+  const dismissOnBackdrop = lightDismiss()
+  const claim = claimCloseRequest()
   // Withdrawal puts the layer down: a modal removed from the document leaves
   // the top layer with no `close` behind it, so the element is closed while it
   // is still in the page (the palette's own note says why).
@@ -77,8 +81,8 @@ export function Shortcuts(props: {
   // (`web/src/client/connection/Offline.tsx`), for the same reason: the top
   // layer is only entered through `showModal`, and everything a sheet over the
   // whole app promises comes with it.
-  createEffect(() => {
-    if (props.open) {
+  createEffect(() => props.open, (open) => {
+    if (open) {
       if (sheet !== undefined) enterTopLayer(sheet)
       return
     }
@@ -93,7 +97,7 @@ export function Shortcuts(props: {
       // and the name is the label below.
       class="fixed inset-x-4 top-[min(14vh,6rem)] bottom-auto mx-auto my-0 h-auto max-h-[70vh] w-auto max-w-lg overflow-y-auto rounded-surface border border-rule/40 bg-panel p-4 text-ink shadow-overlay backdrop:bg-ink/40"
       aria-label="Keyboard shortcuts"
-      ref={(element) => { sheet = element; lightDismiss(element); claimCloseRequest(element) }}
+      ref={(element) => { sheet = element; dismissOnBackdrop(element); claim(element) }}
       // WHOEVER CLOSED IT says so once: Escape, a press outside, or the effect
       // above. The state is the palette's (`open` is a prop), so the sheet
       // tells it rather than keeping a second copy.

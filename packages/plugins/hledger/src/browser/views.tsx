@@ -970,8 +970,7 @@ export function SourcePanel(props: {
     return held
   })
   let scroller: HTMLDivElement | undefined
-  createEffect(() => {
-    const count = props.reveal
+  createEffect(() => props.reveal, (count) => {
     if (count === 0) return
     scroller?.querySelector<HTMLElement>('[data-entry="unknown"]')?.scrollIntoView({ block: "center", inline: "nearest" })
   })

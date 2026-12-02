@@ -6,7 +6,7 @@
  * and the palette's levels share with this box: a refusal means one thing
  * everywhere, and the levels load it without loading a renderer.
  */
-import { batch, createSignal, type Accessor } from "solid-js"
+import { createSignal, type Accessor } from "solid-js"
 import { type AgentItem, itemKey } from "@olai/format"
 import { TESTID } from "../../testids.ts"
 import { agentReadings } from "./reading.ts"
@@ -34,7 +34,8 @@ export function AboutBox(props: {
     const text = draft()
     const sentFrom = owner()
     if (starting() || text.trim() === "") return
-    batch(() => { setStarting(true); setFailure(null) })
+    setStarting(true)
+    setFailure(null)
     try {
       const sent = await sendAbout({ item: props.item(), engine, text })
       if (sent.started === null) { setFailure(sent.said); return }

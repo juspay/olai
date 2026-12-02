@@ -295,7 +295,7 @@ export const createNarrowing = (source: {
           ? 0
           : matchesIn(source.all(), found) - shown,
       }
-    }, NOTHING_COUNTED, {
+    }, {
       equals: (was, is) =>
         was.shown === is.shown && was.held === is.held &&
         was.hiddenAsDone === is.hiddenAsDone,

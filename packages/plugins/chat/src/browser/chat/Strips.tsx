@@ -99,8 +99,8 @@ export function StripChips(props: { readonly chat: Chat }) {
   // takes its chip with it, and an open panel over nothing is a box to close.
   createEffect(() => {
     const showing = picker.showing()
-    if (showing !== undefined && !present(showing)) picker.shut()
-  })
+    return showing !== undefined && !present(showing)
+  }, gone => { if (gone) picker.shut() })
   const panel = createUniqueId()
 
   const Chip = (chip: { readonly strip: Strip; readonly tone?: string; readonly children: JSX.Element }) => (

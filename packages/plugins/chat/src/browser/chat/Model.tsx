@@ -1,5 +1,5 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
-import { createEffect, createMemo, createSignal, createSelector, onCleanup, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, createSelector, For, Show } from "solid-js"
 import { agentIn } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -24,10 +24,8 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
   const disabled = () => pending() || props.chat.pendingSends() > 0 || state().status !== "idle" || state().session === null
   createEffect(() => {
     const at = picker.showing()
-    if (at !== undefined && (props.chat.pendingSends() > 0 || state().status !== "idle" || at.agent !== agentIn(state())?.id || at.session !== state().session?.id)) {
-      picker.shut()
-    }
-  })
+    return at !== undefined && (props.chat.pendingSends() > 0 || state().status !== "idle" || at.agent !== agentIn(state())?.id || at.session !== state().session?.id)
+  }, stale => { if (stale) picker.shut() })
 
   // THE FILTER IS THE OPENING'S OWN: created inside the `<Show>` that draws
   // the list, so shutting throws it away with the DOM and the next opening
@@ -131,7 +129,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
         }>
           {(model, index) => {
             let button: HTMLButtonElement | undefined
-            createEffect(() => { if (selected(index())) button?.scrollIntoView({ block: "nearest" }) })
+            createEffect(() => selected(index()), here => { if (here) button?.scrollIntoView({ block: "nearest" }) })
             return <li>
               <button type="button" ref={button}
                 class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", { "bg-rule": selected(index()) }]}

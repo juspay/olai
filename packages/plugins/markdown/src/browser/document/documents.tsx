@@ -45,7 +45,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  onCleanup,
   useContext,
 } from "solid-js"
 import type { JSX } from "@solidjs/web"
@@ -122,7 +121,7 @@ export const createDocuments = (): Documents => {
    * every open document for a reference that changed nothing
    * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §3.7).
    */
-  const wanted = createMemo(() => [...askers().keys()], [], { equals: sameList })
+  const wanted = createMemo(() => [...askers().keys()], { equals: sameList })
   const held = (file: string, by: number): void => {
     setAskers((before) => {
       const after = new Map(before)
@@ -148,11 +147,10 @@ export const createDocuments = (): Documents => {
       // component that wanted it goes away — the cleanup runs on both. A caller
       // that names no file wants no body, so nothing is held for it: that is
       // the whole of how a preview costs the wire nothing.
-      createEffect(() => {
-        const path = file()
+      createEffect(file, (path) => {
         if (path === undefined) return
         held(path, 1)
-        onCleanup(() => held(path, -1))
+        return () => held(path, -1)
       })
       return () => {
         const path = file()

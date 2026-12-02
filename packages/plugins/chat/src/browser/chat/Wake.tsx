@@ -19,7 +19,7 @@ import type { Chat } from "./state.ts"
 
 export function Wake(props: { readonly chat: Chat }) {
   const roster = olai.cells.plugins.use()
-  const to = createMemo(() => addressOf(props.chat.state()), undefined, { equals: sameAddress })
+  const to = createMemo(() => addressOf(props.chat.state()), { equals: sameAddress })
   const rows = () => faces().hung("conversation.wake")
   return <Show when={to()} keyed>{conversation =>
     <Show when={rows().length > 0}>

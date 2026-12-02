@@ -157,8 +157,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
   // drawn, so the pane's header, the phone's tab and the rail say the same
   // word this heading does instead of falling back to the id.
   const declared = createDeclared()
-  createEffect(() => {
-    const item = props.item
+  createEffect(() => props.item, item => {
     if (item.kind === "node") declared.want([item.id])
   })
   const node = () => props.item.kind === "node" ? props.item.id : null

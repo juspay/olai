@@ -36,7 +36,7 @@
  * A refusal keeps the words where they were typed, with the sentence under
  * them (`./send-about.ts`'s `sendAbout` is the one press every door shares).
  */
-import { batch, createMemo, createSignal, For, Show } from "solid-js"
+import { createMemo, createSignal, For, Show } from "solid-js"
 import { isNotePath, itemKey } from "@olai/format"
 import { composing } from "@olai/web/client/composition.ts"
 import { useHere, useRouter } from "olai-plugin-navigation/routing"
@@ -127,7 +127,8 @@ function Ask(props: { readonly path: string }) {
     const id = engine()
     const sentFrom = owner()
     if (starting() || id === undefined || text.trim() === "") return
-    batch(() => { setStarting(true); setFailure(null) })
+    setStarting(true)
+    setFailure(null)
     try {
       const sent = await sendAbout({ item: { kind: "note", path: props.path }, engine: id, text })
       if (sent.started === null) { setFailure(sent.said); return }

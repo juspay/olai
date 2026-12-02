@@ -16,7 +16,7 @@
  *
  * It draws the list and nothing else: every verb is `tabs.state`'s.
  */
-import { createEffect, createMemo, createSelector, createSignal, For, on, Show } from "solid-js"
+import { createEffect, createMemo, createSelector, createSignal, For, Show } from "solid-js"
 
 import { DOT } from "@olai/web/client/readout.ts"
 import { createDrags } from "@olai/web/client/pointer.ts"
@@ -86,14 +86,16 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
   const isFront = createSelector(tabs.front)
   const lifting = createSelector(lifted)
   const front = createMemo(() => tabs.front())
-  createEffect(on(front, (id) => queueMicrotask(() => {
-    if (row === undefined || !row.isConnected) return
-    const face = row.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)
-    if (face === null) return
-    const left = face.offsetLeft - row.offsetLeft
-    if (left < row.scrollLeft) row.scrollLeft = left
-    else if (left + face.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + face.offsetWidth - row.clientWidth
-  })))
+  createEffect(front, (id) => {
+    queueMicrotask(() => {
+      if (row === undefined || !row.isConnected) return
+      const face = row.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)
+      if (face === null) return
+      const left = face.offsetLeft - row.offsetLeft
+      if (left < row.scrollLeft) row.scrollLeft = left
+      else if (left + face.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + face.offsetWidth - row.clientWidth
+    })
+  })
 
   // A PRESS THAT DOES NOT TRAVEL brings the tab forward when it is let go, not
   // when it goes down: the page coming back asks for its old scroll position,
@@ -134,7 +136,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
           const front = () => isFront(tab().id)
           const href = createMemo(() => tab().href)
           const glyph = createMemo(() => glyphOf(props.router.routes, href()))
-          const face = createMemo(() => faces().get(tab().id), undefined, { equals: (a, b) => a?.title === b?.title && a?.tip === b?.tip })
+          const face = createMemo(() => faces().get(tab().id), { equals: (a, b) => a?.title === b?.title && a?.tip === b?.tip })
           const title = () => face()?.title ?? tab().title
           const dot = () => tabs.dotted().get(tab().id)
           const isLifted = () => lifting(tab().id)

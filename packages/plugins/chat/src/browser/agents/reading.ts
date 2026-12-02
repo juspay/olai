@@ -1,4 +1,4 @@
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, createStore, getOwner, on, onCleanup, produce, runWithOwner } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, produce, runWithOwner } from "solid-js"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
@@ -56,12 +56,12 @@ export const createAgentReadings = (agents: Roster) => {
   const joined = new Map<ReturnType<typeof createConversationUI>, number>()
   const [visits, setVisits] = createStore<Record<string, Conversing | undefined>>({})
   const [resumed, setResumed] = createStore<Record<string, Conversing | undefined>>({})
-  const needsSurfaces = new Set<{ element: HTMLElement; shown: () => boolean }>()
+  const needsSurfaces = new Set<{ element: () => HTMLElement | undefined; shown: () => boolean }>()
   /** The Chats list, drawn below the files: where the phone's Chats thumb
    *  lands when nothing needs anybody. */
-  const rosterSurfaces = new Set<{ element: HTMLElement; shown: () => boolean }>()
-  const drawnIn = (surfaces: ReadonlySet<{ element: HTMLElement; shown: () => boolean }>) =>
-    [...surfaces].find(row => row.shown() && row.element.isConnected)
+  const rosterSurfaces = new Set<{ element: () => HTMLElement | undefined; shown: () => boolean }>()
+  const drawnIn = (surfaces: ReadonlySet<{ element: () => HTMLElement | undefined; shown: () => boolean }>) =>
+    [...surfaces].find(row => row.shown() && row.element()?.isConnected === true)
   let alive = true
   onCleanup(() => { alive = false; for (const entry of conversations.values()) entry.dispose(); conversations.clear(); for (const stop of [...awaitingEmpty.values()]) stop(); for (const entry of cache.values()) entry.dispose(); cache.clear() })
   const ui = (to: PanelAddress) => {
@@ -112,9 +112,8 @@ export const createAgentReadings = (agents: Roster) => {
     runWithOwner(owner, () => createRoot(dispose => {
       awaitingEmpty.set(value, dispose)
       onCleanup(() => awaitingEmpty.delete(value))
-      createEffect(() => {
-        if (!emptyUI(value) && belongs(value)) return
-        if (joined.has(value)) return
+      createEffect(() => emptyUI(value) || !belongs(value), gone => {
+        if (!gone || joined.has(value)) return
         dispose()
         evictUI(value)
       })
@@ -172,21 +171,25 @@ export const createAgentReadings = (agents: Roster) => {
       if (text === "") delete all[key]
       else all[key] = text
     })),
-    needsSurface: (element: HTMLElement, shown: () => boolean) => {
+    // THE ELEMENT COMES AS AN ACCESSOR, not as the element: a `ref` callback
+    // runs with no owner in Solid 2, so the registration — which is cleaned up
+    // with the component that made it — is done in the body and the ref only
+    // keeps the element (`./Agents.tsx`).
+    needsSurface: (element: () => HTMLElement | undefined, shown: () => boolean) => {
       const row = { element, shown }
       needsSurfaces.add(row)
       onCleanup(() => needsSurfaces.delete(row))
     },
-    rosterSurface: (element: HTMLElement, shown: () => boolean) => {
+    rosterSurface: (element: () => HTMLElement | undefined, shown: () => boolean) => {
       const row = { element, shown }
       rosterSurfaces.add(row)
       onCleanup(() => rosterSurfaces.delete(row))
     },
-    focusNeeds: () => { drawnIn(needsSurfaces)?.element.focus() },
+    focusNeeds: () => { drawnIn(needsSurfaces)?.element()?.focus() },
     /** The conversations, as a door lands on them: Needs you when anything is
      *  waiting on a person, else the Chats list — focused, so the column
      *  scrolls it into view wherever it stands. */
-    focusConversations: () => { (drawnIn(needsSurfaces) ?? drawnIn(rosterSurfaces))?.element.focus() },
+    focusConversations: () => { (drawnIn(needsSurfaces) ?? drawnIn(rosterSurfaces))?.element()?.focus() },
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
       setVisits(produce((all) => { if (to === undefined) delete all[node]; else all[node] = to }))
@@ -211,12 +214,13 @@ export const createAgentReadings = (agents: Roster) => {
       const view = { node, chat, shown: visible }
       setViews(all => [...all, view])
       onCleanup(() => setViews(all => all.filter(one => one !== view)))
-      createEffect(on(chat, current => {
-        if (current) onCleanup(retainUI(current.ui))
-      }))
-      createEffect(() => {
-        const current = chat()
-        if (current && visible() && reveals.delete(node())) current.ui.reveal[1](true)
+      createEffect(() => chat(), current => {
+        if (current === null) return
+        const release = retainUI(current.ui)
+        return release
+      })
+      createEffect(() => ({ current: chat(), shown: visible(), id: node() }), seen => {
+        if (seen.current && seen.shown && reveals.delete(seen.id)) seen.current.ui.reveal[1](true)
       })
     },
   }

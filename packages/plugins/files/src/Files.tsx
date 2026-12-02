@@ -75,7 +75,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
   const openAncestry = createMemo(() => {
     const file = active()
     return file === undefined ? new Set<string>() : new Set(ancestorDirs(file))
-  }, undefined, { equals: (a, b) => a.size === b.size && [...a].every(key => b.has(key)) })
+  }, { equals: (a, b) => a.size === b.size && [...a].every(key => b.has(key)) })
 
   // `createSelector` rather than `props.active === file` in each row: that
   // form subscribes every entry to the open page. This notifies exactly the

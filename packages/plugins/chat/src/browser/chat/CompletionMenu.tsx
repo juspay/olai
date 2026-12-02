@@ -25,7 +25,7 @@ import { servedDirectory } from "../vault.ts"
 import type { Place } from "olai-plugin-search/ui/place.ts"
 import { PlaceLine } from "olai-plugin-search/ui/PlaceLine.tsx"
 import { crumbMarks } from "../faces.ts"
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js"
 
 import { listKey } from "@olai/web/client/keys.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
@@ -180,7 +180,7 @@ export function CompletionMenu(props: {
   // Several retained folds can offer completions at once. Only the menu
   // whose composer owns focus participates in keyboard priority.
   const [focused, setFocused] = createSignal(false)
-  onMount(() => {
+  onSettled(() => {
     const input = props.within()
     if (!input) return
     const focus = () => setFocused(true)
@@ -188,10 +188,10 @@ export function CompletionMenu(props: {
     setFocused(document.activeElement === input)
     input.addEventListener("focus", focus)
     input.addEventListener("blur", blur)
-    onCleanup(() => {
+    return () => {
       input.removeEventListener("focus", focus)
       input.removeEventListener("blur", blur)
-    })
+    }
   })
   const topmost = topmostWhileOpen(() => shown() && focused())
 
@@ -260,9 +260,9 @@ export function CompletionMenu(props: {
     }
   }
 
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener("keydown", onKey, true)
-    onCleanup(() => document.removeEventListener("keydown", onKey, true))
+    return () => { document.removeEventListener("keydown", onKey, true) }
   })
 
   return (

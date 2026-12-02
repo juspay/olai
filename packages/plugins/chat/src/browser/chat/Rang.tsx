@@ -234,8 +234,10 @@ export function Rang(props: {
    */
   createEffect(() => {
     said()
-    if (rang === undefined) return
-    declared.want(markNodeRefs(rang, declared.named, routes.href))
+    if (rang === undefined) return undefined
+    return markNodeRefs(rang, declared.named, routes.href)
+  }, asked => {
+    if (asked !== undefined) declared.want(asked)
   })
   return (
     <div

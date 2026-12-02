@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, Show } from "solid-js"
 import { ShownProvider, useShown } from "olai-plugin-navigation/routing"
 import { documentBox } from "@olai/web/client/carry.ts"
 import { carriedNodes } from "olai-plugin-outlines/carry"
@@ -84,10 +84,9 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
   let box: HTMLDivElement | undefined
   let insert: ((text: Insertion) => void) | undefined
   const [carrying, setCarrying] = createSignal<string | null>(null)
-  createEffect(() => {
-    const table = landings()
+  createEffect(() => landings(), table => {
     if (!table) return
-    onCleanup(table.register({
+    const forget = table.register({
       lift: value => props.chat.state().unopened || !(carriedNodes(value) || carriedText(value) || carriedPath(value)) ? null : documentBox(box),
       aim: value => setCarrying(carriedNodes(value) ? `Drop to ask about ${value.ids.length === 1 ? "it" : "them"}` : carriedText(value) ? "Drop to quote it" : "Drop to mention it"),
       leave: () => setCarrying(null),
@@ -98,7 +97,8 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
         else if (carriedPath(value)) insert?.(inserted(value.path))
         return null
       },
-    }))
+    })
+    return forget
   })
   const holding = createHolding(props.chat)
   const live = () => props.chat.state().status === "thinking" || props.chat.state().watching.length > 0

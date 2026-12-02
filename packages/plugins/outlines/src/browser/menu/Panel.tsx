@@ -24,7 +24,7 @@ import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { nestedMenus, type NestedMenus } from "./nested.ts"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
 import { LAYER } from "@olai/web/client/layer.ts"
 
 import { asks, isSub, type MenuAction, type MenuEntry, type MenuSub } from "./action.ts"
@@ -85,6 +85,18 @@ export function Panel(props: {
     let lastFocused: HTMLElement | undefined
     /** This submenu's own level: the panels opened from inside it. */
     const nested = nestedMenus(sub.nested)
+    /** The panel's own element, taken from its ref and recorded HERE: a ref
+     *  runs with no owner, and the record is held for exactly as long as this
+     *  submenu is mounted. */
+    const [panel, setPanel] = createSignal<HTMLElement>()
+    createEffect(
+      () => panel(),
+      (el) => {
+        if (el === undefined) return
+        const drop = sub.nested.record(el)
+        return () => { drop() }
+      },
+    )
     return (
     // `overlap`: on a phone there is no room beside the panel, so the submenu
     // may slide back over it rather than hang off the screen's edge.
@@ -110,8 +122,8 @@ export function Panel(props: {
           {...{ [PAGE_SUBJECT]: String(here()) }}
           ref={(el: HTMLElement) => {
             // On the record of the level that opened it, for as long as this
-            // panel is mounted.
-            onCleanup(sub.nested.record(el))
+            // panel is mounted (the effect above).
+            setPanel(el)
             // Kobalte preventDefault's its own focus of the first row, and the
             // list's deferred autofocus is a timer the next key can beat.
             // Focusing the row runs its own onFocus, which is what makes the

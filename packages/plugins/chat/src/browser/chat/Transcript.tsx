@@ -86,7 +86,7 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, For, on, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createMemo, For, onCleanup, onSettled, Show } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
@@ -217,13 +217,13 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     target.addEventListener("scroll", scrolled, { passive: true })
   }
   onCleanup(() => listening?.removeEventListener("scroll", scrolled))
-  createEffect(on([shown, () => router?.split()], ([visible]) => {
+  createEffect(() => [shown(), router?.split()] as const, ([visible]) => {
     restoringVisibility = true
     if (!visible) return
     const frame = requestAnimationFrame(() => { bindScroll(); if (following) jump(); restoringVisibility = false })
-    onCleanup(() => cancelAnimationFrame(frame))
-  }))
-  onMount(() => {
+    return () => { cancelAnimationFrame(frame) }
+  })
+  onSettled(() => {
     if (content === undefined || pane === undefined) return
     bindScroll()
     if (props.page) jump()
@@ -247,28 +247,27 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     // that is owed is honoured whenever the geometry moves — and it was only
     // ever watching half the geometry.
     grown.observe(pane)
+    let stopResizing: (() => void) | undefined
     if (props.page) {
       if (outer !== undefined) grown.observe(outer)
       const resized = () => { bindScroll(); if (following) jump() }
       window.addEventListener("resize", resized)
-      onCleanup(() => window.removeEventListener("resize", resized))
+      stopResizing = () => window.removeEventListener("resize", resized)
     }
-    onCleanup(() => grown?.disconnect())
+    return () => {
+      stopResizing?.()
+      grown?.disconnect()
+    }
   })
 
   // Opening a conversation is not "new text arrived while reading". The
   // session id is the conversation's identity; when it changes, the newest
   // line is where the reader starts — even if they had scrolled away in the
   // conversation they just left.
-  createEffect(
-    on(
-      () => props.chat.state().session?.id,
-      () => {
-        following = true
-        jump()
-      },
-    ),
-  )
+  createEffect(() => props.chat.state().session?.id, () => {
+    following = true
+    jump()
+  })
 
   /**
    * SOMEBODY PRESSED THE BANNER, and this is the half of that press the
@@ -302,17 +301,18 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    */
   const waitingForms = createWaitingForms()
   createEffect(() => {
-    if (!shown() || !revealing()) return
+    if (!shown() || !revealing()) return null
     const waiting = waitingForms.first() ?? null
     // Nothing to show and the conversation is still arriving: stay asked. The
     // `wholeYet` read subscribes this to the first row it is waiting on, so
     // that row landing is what brings it back.
-    if (waiting === null && !wholeYet(props.chat.rows(), (key) => props.chat.entry(key)())) {
-      return
-    }
+    if (waiting === null && !wholeYet(props.chat.rows(), (key) => props.chat.entry(key)())) return null
+    return { waiting }
+  }, found => {
+    if (found === null) return
     following = true
-    if (waiting === null) jump()
-    else waiting.scrollIntoView({ block: "center" })
+    if (found.waiting === null) jump()
+    else found.waiting.scrollIntoView({ block: "center" })
     revealed()
   })
 
@@ -465,7 +465,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
                 ? undefined
                 : props.chat.entry(previous)()
             })
-            const lane = createMemo(() => laneOf(entry(), above(), titleOf), undefined, { equals: (a, b) => a?.parent === b?.parent && a?.label === b?.label })
+            const lane = createMemo(() => laneOf(entry(), above(), titleOf), { equals: (a, b) => a?.parent === b?.parent && a?.label === b?.label })
             /** ... and the live RAIL under this row, whichever of the two it
              *  is: a spawned agent still out, or a background task still
              *  running ({@link ./rail.ts}, which owns the precedence and
@@ -475,7 +475,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
              *  memo over one stops nothing by default: a row that recomputes
              *  an identical rail would notify the attributes and the words
              *  under it on every frame of that row. */
-            const working = createMemo(() => railOf(entry()), null, { equals: sameRail })
+            const working = createMemo(() => railOf(entry()), { equals: sameRail })
             /** WHOSE FACE GOES OVER THIS ROW, or `null` for one inside a run
              *  ({@link ./speakers.ts}) — the same shape `lane` has, off the
              *  same two entries, and for the same reason: whether a row is the
@@ -492,7 +492,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             const speaker = createMemo((): Faced | null => {
               const party = facedAt(entry(), above())
               return party === null ? null : { party, agent: agent() }
-            }, null, { equals: (a, b) => a?.party.of === b?.party.of &&
+            }, { equals: (a, b) => a?.party.of === b?.party.of &&
               (a?.party.of !== "plugin" || b?.party.of === "plugin" && a.party.name === b.party.name) &&
               a?.agent?.id === b?.agent?.id && a?.agent?.name === b?.agent?.name })
             return (

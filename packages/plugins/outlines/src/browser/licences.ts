@@ -3,7 +3,7 @@
  * wire values also avoid invalidating unchanged keys after navigation. */
 
 import type { Licence, PageReading } from "@olai/format"
-import { type Accessor, createMemo, createRenderEffect, createStore, reconcile } from "solid-js"
+import { type Accessor, createMemo, createProjection } from "solid-js"
 
 /** What word claims a property value on this page — `undefined` for one nothing
  *  claims, which is nearly every value and is what makes a property draw as the
@@ -30,14 +30,15 @@ export const createLicences = (
         value: one.value,
         word: one.word,
       })),
-    undefined,
     { equals: sameLicences },
   )
-  const [table, setTable] = createStore<Record<string, string | undefined>>({})
-  createRenderEffect(() => {
-    const next = Object.fromEntries(held().map(one => [at(one.from, one.prop, one.value), one.word]))
-    setTable(reconcile(next))
-  })
+  // DERIVED, not kept: the table IS the licences this page draws, so it is a
+  // projection of them rather than a store an effect writes. The projection
+  // reconciles key by key, which is what keeps a reader of one claim asleep
+  // while another changes.
+  const table = createProjection<Record<string, string | undefined>>(() =>
+    Object.fromEntries(held().map(one => [at(one.from, one.prop, one.value), one.word])),
+  )
   const lookup: Licences = (from, key, value) => table[at(from, key, value)]
   return () => lookup
 }

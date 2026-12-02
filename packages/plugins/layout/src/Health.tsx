@@ -93,7 +93,7 @@ const CONNECTION = "connection"
 type Row = typeof CONNECTION | Hung<BarSeat>
 
 export function Health(props: { readonly slots: RendererSlots }) {
-  const seats = createMemo(() => hung("app.header").filter((one) => one.face.place === "cluster"), undefined, { equals: sameList })
+  const seats = createMemo(() => hung("app.header").filter((one) => one.face.place === "cluster"), { equals: sameList })
   /** Every status standing now: the connection first, then each cluster
    *  seat's in mount order. A seat with no `status` has no vote. */
   const statuses = createMemo((): ReadonlyArray<BarStatus> => [

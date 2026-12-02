@@ -17,7 +17,7 @@
  * (`../../server/new-chat.ts`), and a list that can see the roster has no
  * business walking a person into it.
  */
-import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { runAsync } from "@olai/web/client/run.ts"
 import { type AgentItem, itemKey, itemOf } from "@olai/format"
@@ -180,11 +180,10 @@ export const TYPING_PAUSE_MS = 120
  *  since nothing was going to type again. */
 export const settled = (typed: Accessor<string>): Accessor<string> => {
   const [value, setValue] = createSignal(untrack(typed))
-  createEffect(() => {
-    const now = typed()
-    if (now === untrack(value)) return
+  createEffect(() => typed(), now => {
+    if (now === value()) return
     const timer = setTimeout(() => setValue(now), TYPING_PAUSE_MS)
-    onCleanup(() => clearTimeout(timer))
+    return () => { clearTimeout(timer) }
   })
   return value
 }
@@ -237,8 +236,6 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     const keys = recent()
     const query = { filter: filter(), limit: ITEMS_LIMIT, keys: here === null ? keys : [here, ...keys] }
     pressed()
-    let current = true
-    onCleanup(() => { current = false })
     // NOTHING IS ASKED ACROSS A RECOMPOSE, and this is the whole of the fix
     // that used to be a timer. A plugin switched on or off makes the tab dial
     // a new wire, and every call in flight is interrupted at that moment
@@ -251,10 +248,7 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     // and asks the question again the moment the composition has settled.
     // That is the EVENT the refusal came from, rather than a guess at how
     // long it lasts.
-    if (pluginsChanging()) {
-      reconnected = true
-      return
-    }
+    const changing = pluginsChanging()
     // ...AND THE LIST FOLLOWS THE VAULT, which is the other half of asking at
     // the right moment. What `conversation.locations` answers is read off the
     // directory the serve holds, and that reading is remade — briefly empty —
@@ -263,7 +257,14 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     // refusal, nothing to press, and a level that sits there saying *there is
     // nothing here* about a vault full of rows. This read is TRACKED, so the
     // directory settling is itself the event that asks again.
-    servedDirectory()?.standing()
+    if (!changing) servedDirectory()?.standing()
+    return { query, changing }
+  }, ({ query, changing }) => {
+    if (changing) {
+      reconnected = true
+      return
+    }
+    let current = true
     // THE SETTLE AFTER A RECONNECT IS THE ONE EDGE WORTH A SECOND CHANCE: the
     // wire is new and the serve behind it may still be composing, which
     // refuses. That — and only that — arms the one re-ask below; the edge is
@@ -280,6 +281,7 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
       // sentence above it says why there is nothing newer.
       else setAnswer(before => ({ items: before.items, refusal: result.failure.message }))
     })
+    return () => { current = false }
   })
   // ...AND A QUESTION ASKED ON THAT EDGE, IF IT WAS REFUSED, GOES OUT ONCE
   // MORE — on the next frame of this plugin's own roster, and never again.
@@ -297,9 +299,8 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
   // which is a timer with another clock. So a frame is worth one question
   // only where a reconnect is what put the refusal there; everywhere else the
   // row says what the server said and *Ask again* is the whole of the retry.
-  createEffect(() => {
-    agents.rows()
-    if (spent || untrack(() => answer().refusal) === null) return
+  createEffect(() => agents.rows(), () => {
+    if (spent || answer().refusal === null) return
     spent = true
     retrying = true
     setPressed(count => count + 1)

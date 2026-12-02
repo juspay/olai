@@ -138,7 +138,7 @@ export const namesNode = (id: Accessor<string | null>, title: Accessor<string | 
   createEffect(() => {
     const node = id()
     const said = node === null ? null : title()
-    titles.read()?.says(token, node === null || said === null ? null : [node, said])
-  })
+    return node === null || said === null ? null : [node, said] as const
+  }, said => { titles.read()?.says(token, said) })
   onCleanup(() => titles.read()?.says(token, null))
 }

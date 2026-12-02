@@ -44,7 +44,7 @@ export const createChipTitles = (
   ids: Accessor<ReadonlyArray<string>>,
 ): Accessor<ReadonlyMap<string, string>> => {
   const references = createDeclared()
-  createEffect(() => references.want(ids()))
+  createEffect(() => ids(), list => { references.want(list) })
   return createMemo(() => new Map(ids().flatMap(id => {
     const title = references.title(id)
     return title === null ? [] : [[id, title] as const]

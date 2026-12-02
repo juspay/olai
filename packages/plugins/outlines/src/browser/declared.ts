@@ -326,51 +326,57 @@ const createDeclared = (
    *  cost a rule about the order `markNodeRefs` returns spans in. */
   const [wanted, setWanted] = createSignal<ReadonlyArray<string>>([])
 
-  createEffect(() => {
-    const ids = wanted()
-    // NOTHING IS ASKED INTO A DEAD SOCKET, and nothing is queued: the spans
-    // stay plain, which is what they are before any answer, and tracking the
-    // readout is what asks again when the wire comes back.
-    if (!reachable(connectionReadout())) return
-    // `untrack`: what is known is read to decide what to ask, and an answer
-    // landing is not a reason to ask again.
-    const told = untrack(known)
-    const fresh = ids.filter((id) => !told.has(id) && !asking.has(id))
-    if (fresh.length === 0) return
-    for (const id of fresh) asking.add(id)
-    // DESTRUCTURED, so what the continuation below holds for the length of a
-    // round trip is a number and a promise rather than the batch — whose `ids`
-    // is every backticked id on screen, retained once per message.
-    const { seq, answer } = askAll(fresh)
-    void answer
-      .then((outcome) => {
-        if (!alive || mine !== generation) return
-        if (Result.isFailure(outcome)) {
-          // NOT WRITTEN DOWN AS A NO — a call that did not arrive said nothing
-          // about these ids, so they are asked again by the next frame of a
-          // streaming answer or by the wire coming back.
-          said(seq, outcome.failure.message)
-          failure?.(outcome.failure.message, fresh)
-          return
-        }
-        said(seq, null)
-        // EVERY ID ASKED ABOUT IS WRITTEN DOWN, the ones the set does not
-        // declare included — which is most of the backticks in any paragraph,
-        // and the whole reason a settled message stops asking. The batch
-        // answered every message on screen; this one reads the ids it asked.
-        const next = new Map(untrack(known))
-        for (const id of fresh) next.set(id, outcome.success.get(id) ?? null)
-        setKnown(next)
-      })
-      // WHATEVER HAPPENED, THE QUESTION IS OVER. A `runAsync` rejects only on a
-      // DEFECT, which belongs in the console loudly (`../run.ts`) and is not
-      // caught here — but ids left in flight for a promise that will never
-      // settle are a message that stops asking and never marks again, silently,
-      // which is a bug hiding a bug.
-      .finally(() => {
-        for (const id of fresh) asking.delete(id)
-      })
-  })
+  createEffect(
+    () => {
+      const ids = wanted()
+      // NOTHING IS ASKED INTO A DEAD SOCKET, and nothing is queued: the spans
+      // stay plain, which is what they are before any answer, and tracking the
+      // readout is what asks again when the wire comes back.
+      return reachable(connectionReadout()) ? ids : undefined
+    },
+    (ids) => {
+      if (ids === undefined) return
+      // What is known is read to decide what to ask, and an answer landing is
+      // not a reason to ask again — which this phase gets for nothing: it does
+      // not track.
+      const told = known()
+      const fresh = ids.filter((id) => !told.has(id) && !asking.has(id))
+      if (fresh.length === 0) return
+      for (const id of fresh) asking.add(id)
+      // DESTRUCTURED, so what the continuation below holds for the length of a
+      // round trip is a number and a promise rather than the batch — whose `ids`
+      // is every backticked id on screen, retained once per message.
+      const { seq, answer } = askAll(fresh)
+      void answer
+        .then((outcome) => {
+          if (!alive || mine !== generation) return
+          if (Result.isFailure(outcome)) {
+            // NOT WRITTEN DOWN AS A NO — a call that did not arrive said nothing
+            // about these ids, so they are asked again by the next frame of a
+            // streaming answer or by the wire coming back.
+            said(seq, outcome.failure.message)
+            failure?.(outcome.failure.message, fresh)
+            return
+          }
+          said(seq, null)
+          // EVERY ID ASKED ABOUT IS WRITTEN DOWN, the ones the set does not
+          // declare included — which is most of the backticks in any paragraph,
+          // and the whole reason a settled message stops asking. The batch
+          // answered every message on screen; this one reads the ids it asked.
+          const next = new Map(untrack(known))
+          for (const id of fresh) next.set(id, outcome.success.get(id) ?? null)
+          setKnown(next)
+        })
+        // WHATEVER HAPPENED, THE QUESTION IS OVER. A `runAsync` rejects only on a
+        // DEFECT, which belongs in the console loudly (`../run.ts`) and is not
+        // caught here — but ids left in flight for a promise that will never
+        // settle are a message that stops asking and never marks again, silently,
+        // which is a bug hiding a bug.
+        .finally(() => {
+          for (const id of fresh) asking.delete(id)
+        })
+    },
+  )
 
   return {
     title: (id) => known().get(id)?.title ?? null,

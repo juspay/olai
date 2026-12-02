@@ -38,7 +38,7 @@
  */
 import { TESTID } from "olai-plugin-hledger/testids"
 import { readJournal } from "../journal/index.ts"
-import { createEffect, createSignal, onCleanup, createMemo, createUniqueId, Show } from "solid-js"
+import { createEffect, createSignal, createMemo, createUniqueId, Show } from "solid-js"
 
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
@@ -118,14 +118,15 @@ export function Hledger(props: { readonly file: string }) {
   createEffect(() => {
     const directory = servedDirectory()
     const file = props.file
-    const revision = directory?.head(() => file)()
+    return { directory, file, revision: directory?.head(() => file)() }
+  }, ({ directory, file, revision }) => {
     if (directory === undefined || revision === undefined) { setServed(undefined); return }
     const controller = new AbortController()
-    onCleanup(() => controller.abort())
     void Effect.runPromise(directory.body(file), { signal: controller.signal }).then(
       body => { if (!controller.signal.aborted) setServed(body) },
       () => { if (!controller.signal.aborted) setServed({ text: null, refused: true }) },
     )
+    return () => controller.abort()
   })
   // ONE PARSE per body, not one per view drawn. A memo rather than a call in
   // the markup: the header, the sentence and all three panels read the same

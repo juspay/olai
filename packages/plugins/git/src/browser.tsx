@@ -13,7 +13,7 @@ import { definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { desktop, holdShell } from "./browser/shell.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
 import { Effect } from "effect"
-import { createRoot, createSignal, createMemo, createComputed, on, onCleanup, Show } from "solid-js"
+import { createRoot, createSignal, createMemo, createEffect, Show } from "solid-js"
 
 import { Commit } from "./browser/commit/Commit.tsx"
 import { createGitStatus } from "./browser/commit/status.ts"
@@ -58,10 +58,13 @@ export default definePlugin({
       const identity = gitWire().cells.repository.use()
       // A reconnect temporarily withdraws the cell, not the repository owner.
       const repository = createMemo<string | undefined>(previous => identity.value() ?? previous)
-      // Acquire before faces can mount; release the old claim before replacing it.
-      createComputed(on(repository, current => {
-        if (current !== undefined) onCleanup(prepareForRepository(current))
-      }))
+      // The claim follows the repository: the old one is released before the
+      // new one is taken, and withdrawal releases it.
+      createEffect(() => repository(), (current) => {
+        if (current === undefined) return
+        const release = prepareForRepository(current)
+        return () => { release() }
+      })
       const ready = createMemo(() => repository() !== undefined)
       return { dispose, ready }
     })), owned => Effect.sync(owned.dispose))

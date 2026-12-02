@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 import { createWaitingForms } from "./waiting-forms.ts"
 
 test("question reveal follows document order after a move, and skips detached or answered forms", () => {
@@ -13,11 +13,12 @@ test("question reveal follows document order after a move, and skips detached or
   const owner = createRoot(dispose => {
     const forms = createWaitingForms()
     // Register in the opposite order: mounting order must not choose the form.
-    forms.register(second, () => true)
-    forms.register(first, () => waiting)
+    forms.register(() => second, () => true)
+    forms.register(() => first, () => waiting)
     return { forms, dispose }
   })
   try {
+    flush()
     expect(owner.forms.first()).toBe(first)
     order.reverse()
     expect(owner.forms.first()).toBe(second)
@@ -26,6 +27,7 @@ test("question reveal follows document order after a move, and skips detached or
     waiting = false
     expect(owner.forms.first()).toBeUndefined()
     owner.dispose()
+    flush()
     expect(owner.forms.first()).toBeUndefined()
   } finally {
     owner.dispose()

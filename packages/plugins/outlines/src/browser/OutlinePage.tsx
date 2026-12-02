@@ -197,101 +197,115 @@ export function OutlinePage(props: {
   // typed after the landing nor the reader's own flip of the pick may leave
   // the courtesy running against the reader's words — the answer is taken
   // down the moment the answer would have stopped existing.
-  createEffect(() => {
-    if (!(unfiltered(narrowed) && doneHiddenOn(props.file))) conceal()
-  })
-  createEffect(() => {
-    const at = landing.owed()
-    if (at !== owing.id || props.file !== owing.file) {
-      // The line belongs to the stretch that said it: the boundary takes
-      // it down, wherever that stretch's six seconds stand. The REVEAL goes
-      // with its page, or with the page being re-asked for a landing — and
-      // stays at a PAID landing's boundary (`at` then undefined the
-      // honourable way): the row somebody was brought to must not snap shut
-      // the moment they start reading it.
-      if (owing.said !== undefined) saying.say(null)
-      if (props.file !== owing.file || at !== undefined) conceal()
-      owing = { file: props.file, id: at, said: undefined }
-    }
-    if (at === undefined || !shown()) return
-    // WHERE THE REVEAL MAY BE ASKED: the pick prunes this page, and nothing
-    // typed does — a filter on the page is the reader's own question, and
-    // the act writes nothing over it (the fold half's own discipline,
-    // `./fold/reading.ts`).
-    const whole = unfiltered(narrowed) && doneHiddenOn(props.file) ? props.held : undefined
-    const aimAt = aim(props.rows, at, declared.told, whole)
-    if (aimAt.kind === "ask") {
+  createEffect(
+    () => unfiltered(narrowed) && doneHiddenOn(props.file),
+    (standing) => {
+      if (!standing) conceal()
+    },
+  )
+  createEffect(
+    () => {
+      const at = landing.owed()
+      const file = props.file
+      if (at === undefined || !shown()) return { kind: "idle" as const, at, file }
+      // WHERE THE REVEAL MAY BE ASKED: the pick prunes this page, and nothing
+      // typed does — a filter on the page is the reader's own question, and
+      // the act writes nothing over it (the fold half's own discipline,
+      // `./fold/reading.ts`).
+      const whole = unfiltered(narrowed) && doneHiddenOn(file) ? props.held : undefined
+      const aimAt = aim(props.rows, at, declared.told, whole)
       // ASK, and only then: a page that answers the id by itself never has
       // the `told` read — `aim` short-circuits on the chain before the set
-      // is spoken to at all.
-      declared.want([at])
-      // The ask may never arrive even on a live socket — and then the
-      // pre-landing silence comes back exactly where the sentence promises
-      // it cannot: the failure is said in the voice too, once per stretch.
-      // It is NOT the miss: nothing has ruled the id out.
-      //
-      // And the `want` above is NOT a retry of it: a want ridden on the
-      // very failure finds the id still inside the door's own `asking` —
-      // cleared only after the promise settles — so the re-ask that
-      // happens is the next revision's, incidental as the spans',
-      // (`./declared.ts` rules its own span re-asks no sooner). A
-      // REAL retry policy would be the door's to grow, for every scope at
-      // once — this page's contract is only that the ask's loss never goes
-      // untold, which the line above pays in full.
-      if (lost().has(at) && owing.said !== "failure") {
-        owing.said = "failure"
-        saying.say({ tone: "alarm", text: failedSays(at) })
+      // is spoken to at all. The same holds for every read below: each arm
+      // subscribes to what its own answer is made of and to nothing else.
+      if (aimAt.kind === "ask") return { kind: "ask" as const, at, file, lost: lost().has(at) }
+      if (aimAt.kind === "miss") return { kind: "miss" as const, at, file, target: aimAt.target }
+      if (aimAt.kind === "reveal") {
+        return { kind: "reveal" as const, at, file, chain: aimAt.chain, pane: paneId() }
       }
-      return
-    }
-    if (aimAt.kind === "miss") {
-      if (owing.said !== "miss") {
-        owing.said = "miss"
-        saying.say({ tone: "alarm", text: missedSays(at, aimAt.target) })
+      return { kind: "chain" as const, at, file, chain: aimAt.chain, shut: shutAlong(aimAt.chain, folds()) }
+    },
+    (now) => {
+      if (now.at !== owing.id || now.file !== owing.file) {
+        // The line belongs to the stretch that said it: the boundary takes
+        // it down, wherever that stretch's six seconds stand. The REVEAL goes
+        // with its page, or with the page being re-asked for a landing — and
+        // stays at a PAID landing's boundary (`at` then undefined the
+        // honourable way): the row somebody was brought to must not snap shut
+        // the moment they start reading it.
+        if (owing.said !== undefined) saying.say(null)
+        if (now.file !== owing.file || now.at !== undefined) conceal()
+        owing = { file: now.file, id: now.at, said: undefined }
       }
-      return
-    }
-    if (aimAt.kind === "reveal") {
-      // The courtesy, spent: the row EXISTS here and the pick is what hides
-      // it — so the places on the way to it are kept out of the sweep, and
-      // the pick's two standing answers never hear about it. Said NOTHING:
-      // the row coming back IS the sentence — and the next pass of this
-      // effect finds the chain the ordinary way and pays the landing. And
-      // the token the release asks for is THE SET THE TABLE NOW HOLDS, so it
-      // is the write's answer that `minted` remembers, never the local copy.
-      const keys = new Set(aimAt.chain.map((row) => row.key))
-      minted = {
-        file: props.file,
-        pane: paneId(),
-        keys: revealDone(props.file, paneId(), keys),
+      if (now.kind === "idle") return
+      if (now.kind === "ask") {
+        declared.want([now.at])
+        // The ask may never arrive even on a live socket — and then the
+        // pre-landing silence comes back exactly where the sentence promises
+        // it cannot: the failure is said in the voice too, once per stretch.
+        // It is NOT the miss: nothing has ruled the id out.
+        //
+        // And the `want` above is NOT a retry of it: a want ridden on the
+        // very failure finds the id still inside the door's own `asking` —
+        // cleared only after the promise settles — so the re-ask that
+        // happens is the next revision's, incidental as the spans',
+        // (`./declared.ts` rules its own span re-asks no sooner). A
+        // REAL retry policy would be the door's to grow, for every scope at
+        // once — this page's contract is only that the ask's loss never goes
+        // untold, which the line above pays in full.
+        if (now.lost && owing.said !== "failure") {
+          owing.said = "failure"
+          saying.say({ tone: "alarm", text: failedSays(now.at) })
+        }
+        return
       }
-      return
-    }
-    saying.say(null)
-    const chain = aimAt.chain
-    const shut = shutAlong(chain, folds())
-    if (shut.length > 0) setFolded(shut, false)
-    // The rows carry the same value twice over the frame — the chain's last
-    // placement is the row both the accent and the scroll answer for — so
-    // it is named ONCE: `last`, inside the frame too.
-    const last = chain.at(-1)
-    if (last === undefined) return
-    // The accent answers for the NODE the row landed on shows, not the id as
-    // spelled: the two differ only when the address named a placement, and
-    // the row that wears it (`./focus.ts`'s `data-focused` is matched on the
-    // shown id) is the mirror row then.
-    selectNode(shownRecord(last).node.id)
-    const frame = requestAnimationFrame(() => {
-      // The landing belongs to THIS pane: the SAME outline can sit in two
-      // columns, and the scroll is the pane whose address named the row.
-      if (!shown()) return
-      const row = rowElements.read()?.find(pane?.id, last.at.node.id, "record")
-      if (row === undefined) return
-      bringOntoScreen(row)
-      landing.landed(at)
-    })
-    onCleanup(() => cancelAnimationFrame(frame))
-  })
+      if (now.kind === "miss") {
+        if (owing.said !== "miss") {
+          owing.said = "miss"
+          saying.say({ tone: "alarm", text: missedSays(now.at, now.target) })
+        }
+        return
+      }
+      if (now.kind === "reveal") {
+        // The courtesy, spent: the row EXISTS here and the pick is what hides
+        // it — so the places on the way to it are kept out of the sweep, and
+        // the pick's two standing answers never hear about it. Said NOTHING:
+        // the row coming back IS the sentence — and the next pass of this
+        // effect finds the chain the ordinary way and pays the landing. And
+        // the token the release asks for is THE SET THE TABLE NOW HOLDS, so it
+        // is the write's answer that `minted` remembers, never the local copy.
+        const keys = new Set(now.chain.map((row) => row.key))
+        minted = {
+          file: now.file,
+          pane: now.pane,
+          keys: revealDone(now.file, now.pane, keys),
+        }
+        return
+      }
+      saying.say(null)
+      if (now.shut.length > 0) setFolded(now.shut, false)
+      // The rows carry the same value twice over the frame — the chain's last
+      // placement is the row both the accent and the scroll answer for — so
+      // it is named ONCE: `last`, inside the frame too.
+      const last = now.chain.at(-1)
+      if (last === undefined) return
+      // The accent answers for the NODE the row landed on shows, not the id as
+      // spelled: the two differ only when the address named a placement, and
+      // the row that wears it (`./focus.ts`'s `data-focused` is matched on the
+      // shown id) is the mirror row then.
+      selectNode(shownRecord(last).node.id)
+      const frame = requestAnimationFrame(() => {
+        // The landing belongs to THIS pane: the SAME outline can sit in two
+        // columns, and the scroll is the pane whose address named the row.
+        if (!shown()) return
+        const row = rowElements.read()?.find(pane?.id, last.at.node.id, "record")
+        if (row === undefined) return
+        bringOntoScreen(row)
+        landing.landed(now.at)
+      })
+      return () => cancelAnimationFrame(frame)
+    },
+  )
 
   return (
     <>

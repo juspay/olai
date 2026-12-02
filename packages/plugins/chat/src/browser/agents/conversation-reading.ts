@@ -25,7 +25,7 @@ export const createConversation = (
     if (agent?.session == null || (agent.unopened === true
       && (resumed?.agent !== agent.engine || resumed.session !== agent.session))) return null
     return { agent: agent.engine, session: agent.session }
-  }, null, { equals: (a, b) => a?.agent === b?.agent && a?.session === b?.session })
+  }, { equals: (a, b) => a?.agent === b?.agent && a?.session === b?.session })
   const hasPanel = createMemo(() => talking(reading?.agents.at(node())))
   /** Whether the pair in hand is the node's chat rather than an earlier one —
    *  the one question {@link isPast} answers, asked of the visit if there is
@@ -34,8 +34,7 @@ export const createConversation = (
   const address = createMemo<PanelAddress>(() => {
     const visited = reading?.visiting(node())
     return visited === undefined ? { node: node() } : { agent: visited.agent, session: visited.session }
-  }, { node: node() },
-    { equals: (a, b) => "node" in a ? "node" in b && a.node === b.node : "session" in b && a.agent === b.agent && a.session === b.session })
+  }, { equals: (a, b) => "node" in a ? "node" in b && a.node === b.node : "session" in b && a.agent === b.agent && a.session === b.session })
   /**
    * THE CONVERSATION A VIEW BELONGS TO, which is not the view's own value.
    *
@@ -58,7 +57,7 @@ export const createConversation = (
     // subscription.
     const at = to === null ? address() : following() ? { ...to, current: true as const } : to
     return untrack(() => ({ shared: reading.conversation(at, to), node: node() }))
-  }, null, {
+  }, {
     equals: (a, b) => a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node),
   })
   const chat = createMemo<Chat | null>(() => {

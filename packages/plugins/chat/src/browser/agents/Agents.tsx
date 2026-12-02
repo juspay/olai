@@ -44,8 +44,12 @@ export function NeedsYou() {
   const agents = useAgents()
   const focus = createFocus()
   const rows = () => needing(agents.rows())
+  // A `ref` callback has no owner in Solid 2: the surface registers itself
+  // here, where its cleanup belongs, and the ref only keeps the element.
+  let surface: HTMLElement | undefined
+  readings?.needsSurface(() => surface, shown)
   return <Show when={rows().length > 0}>
-    <section ref={element => readings?.needsSurface(element, shown)} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabindex={-1}>
+    <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabindex={-1}>
       <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
       <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li>
         <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left text-doing`} data-testid={TESTID.agentNeedRow}
@@ -80,11 +84,13 @@ export function Chats() {
   const currentIds = createMemo(() => {
     const route = router.route()
     return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
-  }, new Set<string>(), { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
+  }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
   const current = createSelector<ReadonlySet<string>, string>(currentIds, (id, ids) => ids.has(id))
   // `tabindex={-1}` so a door can put the caret here, which scrolls the list
   // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
-  return <section ref={element => readings?.rosterSurface(element, shown)} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
+  let surface: HTMLElement | undefined
+  readings?.rosterSurface(() => surface, shown)
+  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
       <NewChat />

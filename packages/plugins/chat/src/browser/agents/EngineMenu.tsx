@@ -37,7 +37,7 @@ export default function EngineMenu(props: {
   const layer = createMemo(() => props.layer ?? LAYER.row)
   const anchor = createMemo(() => props.anchor)
   const portal = document.createElement("div")
-  createEffect(() => { portal.className = `fixed left-0 top-0 ${layer()}` })
+  createEffect(() => layer(), value => { portal.className = `fixed left-0 top-0 ${value}` })
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)

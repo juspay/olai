@@ -20,7 +20,7 @@ import { TESTID as IDS_UI_PRIMITIVES } from "@olai/ui-primitives/testids.ts"
 import { shownIn } from "olai-plugin-navigation/address/address.ts"
 import { nameOf } from "./routing.ts"
 import { useUndo } from "./edit/undoing.ts"
-import { batch, createEffect, on, createMemo, Match, Show, Switch } from "solid-js"
+import { createEffect, createMemo, Match, Show, Switch } from "solid-js"
 
 import { parseFilter, samePageRequest } from "@olai/format"
 
@@ -64,7 +64,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
   const here = useHere()
   const today = useToday()
   const route = createMemo(() => router.panes()[here()]!.route())
-  const opened = createMemo(route, undefined, { equals: samePage })
+  const opened = createMemo(route, { equals: samePage })
   const memory = editorMemory()
   const missing = createMemo(() => props.source === null && opened().kind === "plugin")
 
@@ -94,7 +94,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
       return props.source.route.request(open.value, today())
     }
     return requestFor(open)
-  }, undefined, {
+  }, {
     equals: (before, after) =>
       before === null || after === null ? before === after : samePageRequest(before, after),
   })
@@ -171,8 +171,8 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
    */
   const reading = createReading(request, asked.awaiting, () => props.source?.route.stream)
   // The old page and its editor stand until the requested subject arrives.
-  const answered = createMemo(previous => reading.pending() ? previous : opened(), opened(), { equals: samePage })
-  createEffect(on(answered, () => batch(() => resetEditorMemory(memory)), { defer: true }))
+  const answered = createMemo((previous = opened()) => reading.pending() ? previous : opened(), { equals: samePage })
+  createEffect(() => answered(), () => { resetEditorMemory(memory) }, { defer: true })
   // …and the pane joins the workspace's register with it, so the chrome outside
   // the panes can read whichever one is focused — the page AND the names table
   // derived beside it (`../App.tsx`).

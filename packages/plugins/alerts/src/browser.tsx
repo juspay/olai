@@ -38,7 +38,7 @@ export const components = {
     const channel = yield* alertsChannel
     const view = yield* appearance
     yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-      createEffect(() => view.chrome.waiting(channel.tabWaiting()))
+      createEffect(() => channel.tabWaiting(), (waiting) => { view.chrome.waiting(waiting) })
       return dispose
     })), dispose => Effect.sync(() => { view.chrome.waiting(false); dispose() }))
   }) }),

@@ -49,14 +49,12 @@ import { debounce } from "@solid-primitives/scheduled"
 import {
   type Accessor,
   type Signal,
-  createComputed,
   createContext,
   createEffect,
   createMemo,
   createStore,
   produce,
   unwrap,
-  batch,
   untrack,
   useContext,
   createSelector,
@@ -329,7 +327,7 @@ export const createEditor = (
   const subject = createMemo(() => {
     const held = storedDraft()
     return held?.kind === "row" ? { row: held.row, place: held.place } : null
-  }, null, { equals: (a, b) => a?.row === b?.row && a?.place === b?.place })
+  }, { equals: (a, b) => a?.row === b?.row && a?.place === b?.place })
   const hasRowDraft = createMemo(() => storedDraft()?.kind === "row")
   const drawn = createMemo<ReadonlyArray<Row>>(() =>
     hasRowDraft() ? flatten(page.rows(), page.collapsed()) : NO_ROWS
@@ -345,10 +343,8 @@ export const createEditor = (
   })
   const setDraft = (next: Draft | null | ((before: Draft | null) => Draft | null)): Draft | null => {
     const value = typeof next === "function" ? next(untrack(draft)) : next
-    return batch(() => {
-      if (value === null) { memory.completion.slot = undefined; memory.completion.dismissed[1](null) }
-      return setStoredDraft(value)
-    })
+    if (value === null) { memory.completion.slot = undefined; memory.completion.dismissed[1](null) }
+    return setStoredDraft(value)
   }
   let retainedRange = memory.range
   memory.range = undefined
@@ -439,7 +435,7 @@ export const createEditor = (
     // This pending seat does not itself walk the tree. The shared `drawn`
     // memo is gated by a row draft; `follow` uses it once the new row arrives.
     return { place: null, pending: besideOf(at), field: held.field }
-  }, NOWHERE, {
+  }, {
     equals: (a, b) =>
       a.place === b.place && a.field === b.field &&
       a.pending?.kind === b.pending?.kind && a.pending?.id === b.pending?.id,
@@ -453,21 +449,26 @@ export const createEditor = (
   // Project derived seats into a keyed store rather than a memo: unchanged
   // keys stay silent. Compare draft identities; reconciliation mutates drafts
   // owned by the editor when a parked line moves to another array index.
-  createComputed(() => {
-    const next = new Map<string, { live: boolean; parked: Pending[] }>()
-    const seat = (at: Beside) => {
-      const key = locationKey(at.kind, at.id)
-      let value = next.get(key)
-      if (!value) next.set(key, value = { live: false, parked: [] })
-      return value
-    }
-    const pending = where().pending
-    if (pending) seat(pending).live = true
-    for (const ghost of ghosts()) {
-      const at = besideOf(displayAt(ghost.at))
-      if (at) seat(at).parked.push(ghost)
-    }
-    untrack(() => batch(() => {
+  createEffect(
+    () => {
+      const next = new Map<string, { live: boolean; parked: Pending[] }>()
+      const seat = (at: Beside) => {
+        const key = locationKey(at.kind, at.id)
+        let value = next.get(key)
+        if (!value) next.set(key, value = { live: false, parked: [] })
+        return value
+      }
+      const pending = where().pending
+      if (pending) seat(pending).live = true
+      for (const ghost of ghosts()) {
+        const at = besideOf(displayAt(ghost.at))
+        if (at) seat(at).parked.push(ghost)
+      }
+      return next
+    },
+    (next) => {
+      // Reading the store back here subscribes to nothing: an effect's second
+      // phase does not track, so the write below is not a reason to re-run.
       for (const key of Object.keys(locations)) if (!next.has(key)) setLocations(produce((all) => { delete all[key] }))
       for (const [key, value] of next) {
         const old = locations[key]
@@ -475,8 +476,8 @@ export const createEditor = (
           && unwrap(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
         setLocations(produce((all) => { all[key] = value }))
       }
-    }))
-  })
+    },
+  )
 
   /**
    * THE PAGE AS THE EYE RUNS DOWN IT, walked once per frame and only while a
@@ -533,34 +534,38 @@ export const createEditor = (
    *  the redraw may come before the procedure resolves or after it; taking the
    *  caret once on each is what covers both, and the second focus of an
    *  already-focused input costs nothing. */
-  const settle = () => {
-    // Tracked, and read first: the frame that redrew the row is what this is
-    // waiting for, and an effect runs after that row has been moved.
-    //
-    // THE FRAME COUNT and not the rows, which is a correction the page reading
-    // forced (`https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`'s PR 10). This used to
-    // read `page.rows()`, and it worked because the rows were a fresh array on
-    // every frame — the tab derived them from its own copy of the set. They
-    // arrive on a subscription now, whose value is a RECONCILED STORE: the
-    // array's identity survives every frame and its elements move underneath,
-    // so a shallow read of it notifies for nothing and a mark that did not move
-    // the row would leave this debt owing for ever — suppressing every later
-    // blur in the session. What this is waiting for is a FRAME, and that is
-    // what it now reads (`../reading.tsx`'s `Reading.at`).
-    page.frames()
-    // A save can publish its file frame before replying. Inserting that row
-    // moves an already-focused parked input without remounting it, so its
-    // mount effect cannot restore focus. The clicked slot owes the same
-    // frame-driven restoration until its queued activation has completed.
-    if (!settling && resuming() === null) return
-    settling = false
-    restoringCaret = true
-    requestCaret()
-    // A moved, still-connected input can report blur before the queued focus.
-    // Protect this update only, not a later reader gesture during a write.
-    queueMicrotask(() => { restoringCaret = false })
-  }
-  createEffect(settle)
+  createEffect(
+    () => {
+      // Tracked, and read first: the frame that redrew the row is what this is
+      // waiting for, and the second phase runs after that row has been moved.
+      //
+      // THE FRAME COUNT and not the rows, which is a correction the page reading
+      // forced (`https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`'s PR 10). This used to
+      // read `page.rows()`, and it worked because the rows were a fresh array on
+      // every frame — the tab derived them from its own copy of the set. They
+      // arrive on a subscription now, whose value is a RECONCILED STORE: the
+      // array's identity survives every frame and its elements move underneath,
+      // so a shallow read of it notifies for nothing and a mark that did not move
+      // the row would leave this debt owing for ever — suppressing every later
+      // blur in the session. What this is waiting for is a FRAME, and that is
+      // what it now reads (`../reading.tsx`'s `Reading.at`).
+      page.frames()
+      return resuming()
+    },
+    (pending) => {
+      // A save can publish its file frame before replying. Inserting that row
+      // moves an already-focused parked input without remounting it, so its
+      // mount effect cannot restore focus. The clicked slot owes the same
+      // frame-driven restoration until its queued activation has completed.
+      if (!settling && pending === null) return
+      settling = false
+      restoringCaret = true
+      requestCaret()
+      // A moved, still-connected input can report blur before the queued focus.
+      // Protect this update only, not a later reader gesture during a write.
+      queueMicrotask(() => { restoringCaret = false })
+    },
+  )
 
   /**
    * The write. Answers what the edit turned out to be about — the node, and
@@ -608,7 +613,6 @@ export const createEditor = (
     idle.clear()
     const done = await send(edit, slotOf(current))
     if (done === null) return false
-    batch(() => {
     if (current.kind === "new") {
       memory.setPlacements((held) => new Map(placements()).set(done.id, current.at))
     }
@@ -622,7 +626,6 @@ export const createEditor = (
     if (current.kind === "new") {
       setGhosts((list) => reaimed(list, current.at, done.id))
     }
-    })
     return true
   }
 
@@ -774,10 +777,8 @@ export const createEditor = (
     // The caret is taken again because a row that merely moved among its
     // siblings keeps its editor and loses the focus anyway — the document
     // moved the element.
-    batch(() => {
-      setDraft((current) => kept(current, held, moved?.nudge))
-      requestCaret()
-    })
+    setDraft((current) => kept(current, held, moved?.nudge))
+    requestCaret()
   }
 
   /** `Enter`: commit this row, and open an editor where the next one goes. The
@@ -1325,15 +1326,13 @@ export const createEditor = (
     // newly active draft (which would leave typed text parked and unsaved).
     takingDraft = true
     try {
-      batch(() => {
-        setGhosts((list) => list.filter((g) => g.slot !== slot))
-        setDraft(found)
-        setResuming(null)
-        requestCaret()
-      })
+      setGhosts((list) => list.filter((g) => g.slot !== slot))
+      setDraft(found)
+      setResuming(null)
+      requestCaret()
     } finally {
-      // A surrounding Solid update may flush the DOM after this nested batch
-      // returns. Release after that flush, before the next browser gesture.
+      // A surrounding Solid update may flush the DOM after these writes land.
+      // Release after that flush, before the next browser gesture.
       queueMicrotask(() => { takingDraft = false })
     }
     if (found.text.trim() !== "") idle()

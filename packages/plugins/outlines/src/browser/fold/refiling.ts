@@ -187,18 +187,23 @@ export const createRefiling = (wire: Asking): void => {
 
   const settle = debounce(put, SETTLE_MS)
 
-  createEffect(() => {
-    const memory = folded()
-    // NOTHING IS ASKED INTO A DEAD SOCKET and nothing is queued behind the
-    // reader — `../filter/asking.ts`'s rule, and this door's for a smaller
-    // reason: the memory is not wrong while the wire is down, only untidy. A
-    // browser holding no folds has nothing to ask about either. Tracking the
-    // readout is what asks again when the wire comes back, with the memory as
-    // it is at that moment.
-    if (memory.printed === null || !wire.reachable()) {
-      settle.clear()
-      return
-    }
-    settle(memory)
-  })
+  createEffect(
+    () => {
+      const memory = folded()
+      // NOTHING IS ASKED INTO A DEAD SOCKET and nothing is queued behind the
+      // reader — `../filter/asking.ts`'s rule, and this door's for a smaller
+      // reason: the memory is not wrong while the wire is down, only untidy. A
+      // browser holding no folds has nothing to ask about either. Tracking the
+      // readout is what asks again when the wire comes back, with the memory as
+      // it is at that moment.
+      return memory.printed === null || !wire.reachable() ? undefined : memory
+    },
+    (memory) => {
+      if (memory === undefined) {
+        settle.clear()
+        return
+      }
+      settle(memory)
+    },
+  )
 }

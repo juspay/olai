@@ -1,7 +1,7 @@
 /** Outline palette commands consume outline state; navigation only dispatches
  * their opaque requests. A missing outline retracts both commands and writes. */
 import type {} from "olai-plugin-layout/slots"
-import { createMemo, createRoot, createEffect, on } from "solid-js"
+import { createMemo, createRoot, createEffect } from "solid-js"
 import { Effect, Schema } from "effect"
 import { Edit } from "@olai/surface"
 import { definePlugin, Slots } from "@olai/plugin-api"
@@ -26,7 +26,7 @@ export const palette = definePlugin({ name: "palette", needs: [browserState, ren
   const slots = yield* rendererSlots
   yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
     const file = createMemo(() => { const named = fileNamed(nav.route()); if (named !== undefined) return named; const shows = focused(); return shows === undefined ? undefined : fileOf(shows) })
-    createEffect(on(file, () => undo.clear(), {defer:true}))
+    createEffect(() => file(), () => { undo.clear() }, { defer: true })
     return dispose
   })), dispose => Effect.sync(dispose))
   yield* slots.contribute(paletteAdapters, {

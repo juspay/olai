@@ -20,7 +20,7 @@
  * owner and released with it — and one component may register SEVERAL, which is
  * why a mark carries its own rank rather than the set remembering an order.
  */
-import { type Accessor, batch, createEffect, createMemo, createRoot, createSignal, mapArray, on, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapArray, untrack } from "solid-js"
 
 import { createPreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
@@ -106,7 +106,7 @@ export const createTabs = (router: Navigation): TabsStore => {
    * their lanes forgotten, and a new front tab has its lane switched in, after
    * the outgoing tab has recorded which entry it was left on.
    */
-  const commit = (next: TabList): void => batch(() => {
+  const commit = (next: TabList): void => {
     const before = untrack(list)
     if (next === before) return
     const gone = before.tabs.filter((tab) => !next.tabs.some((kept) => kept.id === tab.id))
@@ -115,18 +115,21 @@ export const createTabs = (router: Navigation): TabsStore => {
       setList(next)
       return
     }
-    setList(updateTab(next, before.front, { key: router.entryKey() }))
+    // The stamped list is carried into the second write rather than read back:
+    // a write does not land until the flush.
+    const stamped = updateTab(next, before.front, { key: router.entryKey() })
+    setList(stamped)
     const incoming = next.tabs.find((tab) => tab.id === next.front)!
     const workspace = workspaceOf(router.routes, incoming.href)
     if (laned) {
       const key = router.switchLane(incoming.id, { workspace, key: incoming.key })
-      setList((all) => updateTab(all, incoming.id, { key }))
+      setList(updateTab(stamped, incoming.id, { key }))
     } else {
       // NOT DRIVEN — a phone, or no strip: the page is simply gone to, in the
       // window's own history, so Back returns to the page it came from.
       router.open(workspace)
     }
-  })
+  }
 
   const home = (from: TabList) => (): Tab => tabFor(nextId(from), lone(HOME_ROUTE))
 
@@ -167,11 +170,11 @@ export const createTabs = (router: Navigation): TabsStore => {
       // THE LANE FOLLOWS THE STRIP. Below the breakpoint the tabs are kept but
       // not driven, so Back there is the window's — across a reload too — and
       // the first lane taken on a desk adopts whatever the window wrote meanwhile.
-      createEffect(on(drawn, (desk) => {
+      createEffect(drawn, (desk) => {
         if (desk === laned) return
         laned = desk
-        router.switchLane(desk ? untrack(list).front : null)
-      }))
+        router.switchLane(desk ? list().front : null)
+      })
       return () => {
         dispose()
         if (!laned) return
@@ -190,23 +193,25 @@ export const createTabs = (router: Navigation): TabsStore => {
           const title = lane.info(0)?.title?.trim()
           return title && title !== router.routes.href(lane.panes()[0]!.route()) ? title : undefined
         })
-        createEffect(() => {
-          const id = lane.lane(), address = href(), title = reported(), fallback = label()
-          setList(all => {
-            const key = id ?? all.front
-            const tab = all.tabs.find(tab => tab.id === key)
-            return tab ? updateTab(all, key, { href: address,
-              title: title ?? (tab.href === address ? tab.title : fallback) }) : all
-          })
-        })
+        createEffect(
+          () => ({ id: lane.lane(), address: href(), title: reported(), fallback: label() }),
+          ({ id, address, title, fallback }) => {
+            setList(all => {
+              const key = id ?? all.front
+              const tab = all.tabs.find(tab => tab.id === key)
+              return tab ? updateTab(all, key, { href: address,
+                title: title ?? (tab.href === address ? tab.title : fallback) }) : all
+            })
+          },
+        )
       })
-      createEffect(mirrors)
+      createEffect(mirrors, () => {})
       // A WRITE ONLY WHEN WHAT IS KEPT CHANGES. The front tab's address and
       // name are not kept — the address bar supplies both at activation — so a
       // filter keystroke in the tab in front prints the same string and writes
       // nothing. A tab leaving the front is written with its last address then.
       const printed = createMemo(() => printStored(list()))
-      createEffect(() => preference.set(printed()))
+      createEffect(printed, (value) => { preference.set(value) })
       return dispose
     }),
   }

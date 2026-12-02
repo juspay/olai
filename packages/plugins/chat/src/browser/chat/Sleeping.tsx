@@ -34,7 +34,7 @@ import { addressOf, sameAddress } from "./address.ts"
 import { nodeAgentOf, saidOf, sleepWords } from "./sleeping.ts"
 
 export function Sleeping(props: { readonly chat: Chat }) {
-  const to = createMemo(() => addressOf(props.chat.state()), undefined, { equals: sameAddress })
+  const to = createMemo(() => addressOf(props.chat.state()), { equals: sameAddress })
   const row = createMemo(() => nodeAgentOf(agentReadings()?.agents.rows() ?? [], to()))
   const [problem, setProblem] = createSignal<string>()
   return <Show when={row()}>{(held) => {

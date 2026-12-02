@@ -71,7 +71,6 @@ import {
   createMemo,
   createSignal,
   type Signal,
-  on,
 } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
@@ -216,7 +215,7 @@ export const createCompletion = (field: {
   const trigger = createMemo<Trigger | null>(() => {
     const found = triggerIn(field.text(), field.caret())
     return found === null || tokenOf(found) === dismissed() ? null : found
-  }, null, { equals: sameTrigger })
+  }, { equals: sameTrigger })
 
   /** WHICH token a dismissal is about: the widget and where it starts, so the
    *  same `#` keeps its dismissal while it is being typed and a second one
@@ -359,7 +358,7 @@ export const createCompletion = (field: {
   // the answer a person typing towards something wants. Keyed on the QUERY
   // rather than on the rows, so walking the list with the arrows does not reset
   // it and hits arriving from the server do not either.
-  createEffect(on(() => trigger()?.query ?? null, cursor.top))
+  createEffect(() => trigger()?.query ?? null, () => { cursor.top() })
 
   /**
    * A refused CALL, from whichever list is a question — one accessor, because

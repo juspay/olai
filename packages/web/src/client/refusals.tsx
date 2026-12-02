@@ -94,7 +94,7 @@ export function Refusals(props: {
   /** The whole list of them, and it HOLDS while the query goes on being
    *  refused the same way — see the header. `props.of` is a getter, so this
    *  tracks the door's own reading through it. */
-  const lines = createMemo(() => props.of.map(said), undefined, { equals: sameLines })
+  const lines = createMemo(() => props.of.map(said), { equals: sameLines })
   return (
     <For each={lines()} keyed={false}>
       {(line) => (

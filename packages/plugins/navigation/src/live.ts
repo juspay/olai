@@ -1,7 +1,6 @@
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import type { Lane, Router } from "./routing.tsx"
 import {
-batch,
 createEffect,
 createSignal,
 createMemo,
@@ -62,34 +61,35 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
   // example, Back into a disabled journal followed by enabling journal).
   // Reinterpret those routes when the claim table changes without navigating
   // or replacing the route objects that still mean the same thing.
-  createEffect(() => {
-    const parsed = workspaceOf(routing, address)
-    const current = untrack(workspace)
-    let next = current
-    let arrivals = untrack(landings)
-    const previous = panesOf(current)
-    for (const [index, pane] of panesOf(parsed).entries()) {
-      const before = previous[index]?.route
-      if (before === undefined) continue
-      if (before.kind === pane.route.kind && routing.href(before) === routing.href(pane.route)
-        && (before.kind !== "plugin" || pane.route.kind !== "plugin"
-          || before.source === pane.route.source)) continue
-      next = navigateIn(next, index, pane.route)
-      arrivals = marked(arrivals, index, landingOf(pane.route))
-    }
-    if (next !== current) batch(() => {
+  createEffect(
+    () => workspaceOf(routing, address),
+    (parsed) => {
+      const current = workspace()
+      let next = current
+      let arrivals = landings()
+      const previous = panesOf(current)
+      for (const [index, pane] of panesOf(parsed).entries()) {
+        const before = previous[index]?.route
+        if (before === undefined) continue
+        if (before.kind === pane.route.kind && routing.href(before) === routing.href(pane.route)
+          && (before.kind !== "plugin" || pane.route.kind !== "plugin"
+            || before.source === pane.route.source)) continue
+        next = navigateIn(next, index, pane.route)
+        arrivals = marked(arrivals, index, landingOf(pane.route))
+      }
+      if (next === current) return
       setLandings(arrivals)
       setWorkspace({ ...next, focus: current.focus })
-    })
-  })
+    },
+  )
 
 
   const commit = (next: Workspace, how: "push" | "replace", land: (all: Landings) => Landings, keys?: readonly string[]) => {
-    write(next, how, () => batch(() => { address = hrefOfWorkspace(routing, next); setLandings(land); setWorkspace(next, keys) }))
+    write(next, how, () => { address = hrefOfWorkspace(routing, next); setLandings(land); setWorkspace(next, keys) })
   }
   const [reports, setReports] = createStore<Record<string, (() => PageInfo) | undefined>>({})
   const info = (index: number) => reports[panes()[index]?.id ?? ""]?.()
-  const focused = createMemo(() => info(focusIndex()), undefined, { equals: samePageInfo })
+  const focused = createMemo(() => info(focusIndex()), { equals: samePageInfo })
   const resolving = createReveal(panes, (index, route, how) => route
     ? commit(navigateIn(workspace(), index, route), how, all => marked(all, index, landingOf(route)))
     : commit(focusAt(workspace(), index), "replace", asTheyWere))
@@ -117,7 +117,7 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
     ...shared, shown, panes, focusIndex, split, info, focused,
     report(index, reading) {
       const id = ids()[untrack(index)]!
-      const row = createMemo(reading, undefined, { equals: samePageInfo })
+      const row = createMemo(reading, { equals: samePageInfo })
       setReports(produce((all) => { all[id] = row }))
       onCleanup(() => { if (untrack(() => reports[id]) === row) setReports(produce((all) => { delete all[id] })) })
     },

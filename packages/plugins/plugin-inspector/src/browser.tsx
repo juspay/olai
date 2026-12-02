@@ -111,11 +111,12 @@ export const components = {
     yield* Effect.acquireRelease(
       Effect.sync(() => createRoot((dispose) => {
         const roster = management.roster()
-        createEffect(() => {
-          // Retry reconciliation when promotion inputs change. The wire
-          // reconciles identical frames, so an unchanged frame is not a retry.
-          Queue.offerUnsafe(found, promotingPlugins(roster() ?? NO_ROSTER))
-        })
+        // Retry reconciliation when promotion inputs change. The wire
+        // reconciles identical frames, so an unchanged frame is not a retry.
+        createEffect(
+          () => promotingPlugins(roster() ?? NO_ROSTER),
+          (names) => { Queue.offerUnsafe(found, names) },
+        )
         return dispose
       })),
       (dispose) => Effect.sync(dispose),

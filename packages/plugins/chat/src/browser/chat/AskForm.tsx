@@ -53,6 +53,10 @@ export function AskForm(props: {
   const forms = useWaitingForms()
   const ask = () => props.entry.ask
   const waiting = () => ask().outcome === null
+  // A `ref` callback has no owner in Solid 2, so the form registers itself
+  // here — where its cleanup belongs — and the ref only keeps the element.
+  let element: HTMLElement | undefined
+  forms?.register(() => element, waiting)
   /** WHERE THIS QUESTION SENDS THEM, for the one elicitation that asks for no
    *  fields at all (ACP's URL mode): the row draws a card instead of a form,
    *  and the only move a person has is to dismiss it. */
@@ -118,12 +122,12 @@ export function AskForm(props: {
    * Reading the row rather than the reply also covers the endings that are
    * nobody's click — the agent withdrawing it, another tab answering it.
    */
-  createEffect(() => {
-    if (ask().outcome != null) forgetDraft(props.entry.id)
+  createEffect(() => ask().outcome != null, over => {
+    if (over) forgetDraft(props.entry.id)
   })
 
   return (
-    <div ref={element => forms?.register(element, waiting)}
+    <div ref={el => { element = el }}
       class={["rounded-control border-l-[3px] py-1.5 pl-3 pr-2",
         { "border-doing bg-doing/10": waiting(), "border-rule": !waiting() }]}
       data-testid={TESTID.chatAsk}

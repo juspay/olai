@@ -11,16 +11,21 @@ import { client } from "../client.ts"
  *  when the next connection is established — the wire's clock, not a timer. */
 export const nodeHome = (id: string): Accessor<Home> => {
   const [home, setHome] = createSignal<Home>()
-  createEffect(() => {
-    connectionEpoch()
-    if (!reachable(connectionReadout())) return
-    let current = true
-    onCleanup(() => { current = false })
-    void runAsync(client().procedures.nodes.homes({ ids: [id], files: [] })).then(outcome => {
-      if (!current) return
-      if (Result.isSuccess(outcome)) setHome(outcome.success.homes.find(one => one.id === id)?.file ?? null)
-      else if (outcome.failure._tag !== "BusyFailure") setHome(new Error(outcome.failure.reason))
-    })
-  })
+  createEffect(
+    () => {
+      connectionEpoch()
+      return reachable(connectionReadout())
+    },
+    (up) => {
+      if (!up) return
+      let current = true
+      void runAsync(client().procedures.nodes.homes({ ids: [id], files: [] })).then(outcome => {
+        if (!current) return
+        if (Result.isSuccess(outcome)) setHome(outcome.success.homes.find(one => one.id === id)?.file ?? null)
+        else if (outcome.failure._tag !== "BusyFailure") setHome(new Error(outcome.failure.reason))
+      })
+      return () => { current = false }
+    },
+  )
   return home
 }

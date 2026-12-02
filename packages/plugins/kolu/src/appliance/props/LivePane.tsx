@@ -42,7 +42,7 @@ import { useShown } from "olai-plugin-navigation/routing"
  * knows how wide this box is.
  */
 
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, Show } from "solid-js"
 
 import type { FitAddon } from "@xterm/addon-fit"
 import type { Terminal } from "@xterm/xterm"
@@ -260,7 +260,7 @@ export function LivePane(props: {
   )
 
   // Retained hidden hosts can keep their size, so showing is also a fit edge.
-  createEffect(on(shown, visible => {
+  createEffect(() => shown(), (visible) => {
     if (!visible) return
     const frame = requestAnimationFrame(() => {
       if (!shown() || !term || !host || host.clientWidth === 0 || host.clientHeight === 0) return
@@ -268,25 +268,25 @@ export function LivePane(props: {
       fit?.fit()
       if (generation() === 0 || !gridsEqual(before, term)) setGeneration(g => g + 1)
     })
-    onCleanup(() => cancelAnimationFrame(frame))
-  }))
+    return () => { cancelAnimationFrame(frame) }
+  })
 
   // Initial mount applies the current theme; later theme changes repaint
   // without coupling palette work to connection retries.
-  createEffect(() => {
-    const palette = theme()
+  createEffect(() => theme(), (palette) => {
     if (term !== undefined) term.options.theme = palette
   })
 
   /**
    * ONE ATTACH PER GENERATION.
    *
-   * `on(generation, …)` rather than a tracked body: the effect must re-run when
-   * the generation moves and NOT when anything else it touches does, because
-   * re-running is what tears a subscription down and opens another one.
+   * The compute reads the generation and NOTHING else: the effect must re-run
+   * when the generation moves and not when anything else it touches does,
+   * because re-running is what tears a subscription down and opens another one.
    */
   createEffect(
-    on(generation, (g) => {
+    () => generation(),
+    (g) => {
       if (g === 0 || term === undefined) return
       const watch = fleet.watch
       if (watch === undefined) {
@@ -421,12 +421,12 @@ export function LivePane(props: {
         ),
       )
 
-      onCleanup(() => {
+      return () => {
         clearTimeout(deadline)
         clearTimeout(reattach)
         void Effect.runPromise(Fiber.interrupt(fiber))
-      })
-    }),
+      }
+    },
   )
 
   /** The attach state ACROSS generations, so the budget is a pane's and not one

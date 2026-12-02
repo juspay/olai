@@ -25,7 +25,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { createMemo, createRoot, createSignal } from "solid-js"
+import { createMemo, createRoot, createSignal, flush } from "solid-js"
 
 import type { Named, PageReading } from "@olai/format"
 import { surface } from "../surface.ts"
@@ -51,7 +51,9 @@ const driving = <A>(
 ): A => {
   const state = createRoot((dispose) => {
     const [reading, write] = createSignal<PageReading>(first)
-    return { dispose, write, table: createNames(reading) }
+    // A write is drained at the flush, so the cases below read what they wrote
+    // rather than the frame before it.
+    return { dispose, write: (next: PageReading) => { write(next); flush() }, table: createNames(reading) }
   })
   try { return body(state.write, state.table) } finally { state.dispose() }
 }
@@ -100,6 +102,7 @@ test("a reading that has not arrived is an empty table, and holds", () =>
     // Still nothing, said a second time: a pane waiting for its first answer
     // must not re-run every leaf of the page it is about to draw.
     setReading(undefined)
+    flush()
     expect(names()).toBe(held)
     dispose()
   }))
@@ -151,13 +154,21 @@ const merged = () =>
     // it the last answer kept standing across the next question. Without it the
     // blank between two pages would reach the table as an empty one and the
     // navigation case below would be measuring a beat the app does not have.
-    const held = createMemo<PageReading | undefined>((was) => store.reading() ?? was, undefined)
+    const held = createMemo<PageReading | undefined>((was) => store.reading() ?? was)
     let copies = 0
     const table = createNames(() => {
       copies += 1
       return held()
     })
-    return { ...store, table, copies: () => copies, stop: dispose }
+    return {
+      ...store,
+      // Drained at once, so a case reads the frame it just wrote.
+      write: (next: PageReading) => { store.write(next); flush() },
+      blank: () => { store.blank(); flush() },
+      table,
+      copies: () => copies,
+      stop: dispose,
+    }
   })
 
 test("a repeated frame does not reach the copy at all any more", () => {
@@ -249,7 +260,7 @@ test("renaming one reference leaves other titles' bindings alone", () => {
     let mint = 0
     const herbTitle = createMemo(() => { herbs++; return table()("herbs")?.title })
     const mintTitle = createMemo(() => { mint++; return table()("mint")?.title })
-    return { dispose, write, herbTitle, mintTitle, counts: () => [herbs, mint] }
+    return { dispose, write: (next: PageReading) => { write(next); flush() }, herbTitle, mintTitle, counts: () => [herbs, mint] }
   })
   try {
     expect(drive.counts()).toEqual([1, 1])

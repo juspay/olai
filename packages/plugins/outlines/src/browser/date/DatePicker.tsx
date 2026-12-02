@@ -118,10 +118,13 @@ export function DatePicker(props: {
   let dayBox: HTMLInputElement | undefined
   let lastFocused: HTMLElement | undefined
   const shown = useShown()
-  createEffect(() => {
-    if (!shown()) return
-    queueMicrotask(() => { if (shown()) (lastFocused ?? dayBox)?.focus({ preventScroll: true }) })
-  })
+  createEffect(
+    () => shown(),
+    (here) => {
+      if (!here) return
+      queueMicrotask(() => { if (shown()) (lastFocused ?? dayBox)?.focus({ preventScroll: true }) })
+    },
+  )
   let timeBox: HTMLInputElement | undefined
   /** A half-typed box leaves the DRAFT where it was. Its value reads as
    *  nothing, and a draft set to nothing is pushed back into the box by its

@@ -58,7 +58,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { $TRACK, createEffect, createMemo, createRoot, mapArray } from "solid-js"
+import { $TRACK, createEffect, createMemo, createRoot, flush, mapArray } from "solid-js"
 
 import type { PageReading, Row } from "@olai/format"
 import { surface } from "../surface.ts"
@@ -149,20 +149,26 @@ const driving = (arrayKey: string | undefined, prune = false): Drive =>
     // A SUBSCRIBER, because a memo nobody reads is one Solid is free to leave
     // cold — and every binding this stands for is drawn.
     const titles: Array<string> = []
-    createEffect(() => {
-      titles.length = 0
-      for (const one of mapped()) titles.push(one())
-    })
+    createEffect(
+      () => mapped().map((one) => one()),
+      (drawn) => {
+        titles.length = 0
+        for (const title of drawn) titles.push(title)
+      },
+    )
     // `[$TRACK]` on the array is what a keyed list's own diff wakes on: it fires
     // when an element was REPLACED, which under an undeclared merge is every
     // element on every frame.
-    createEffect(() => {
-      void (rows() as unknown as Record<symbol, unknown>)[$TRACK]
-      tracks += 1
-    })
+    createEffect(
+      () => (rows() as unknown as Record<symbol, unknown>)[$TRACK],
+      () => {
+        tracks += 1
+      },
+    )
 
     return {
-      write: store.write,
+      // Drained at once, so a case reads what the frame it wrote cost.
+      write: (next: PageReading) => { store.write(next); flush() },
       bindings: () => bindings,
       tracks: () => tracks,
       titles: () => [...titles],

@@ -6,7 +6,7 @@ import type { Appearance } from "./index.ts"
 
 export const followDeployment = (chrome: Appearance["chrome"], called: Accessor<string | undefined>) =>
   Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-    createEffect(() => chrome.name(called()))
+    createEffect(called, (name) => { chrome.name(name) })
     return dispose
   })), dispose => Effect.sync(() => {
     dispose()

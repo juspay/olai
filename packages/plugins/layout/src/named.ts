@@ -135,20 +135,23 @@ export const createName = (opts: FollowName): NameState => {
   let inFlight = false
   return createRoot((dispose) => {
     onCleanup(() => { active = false })
-    createEffect(() => {
-      tick() // and the readout below: an edge OR a fresh failure re-considers
-      if (!shouldAsk(opts.readout(), called(), inFlight)) return
-      inFlight = true
-      void opts.ask().then((outcome) => {
-        if (!active) return
-        inFlight = false
-        if (!Result.isSuccess(outcome)) return pulse((n) => n + 1)
-        const landed = landingOf(outcome.success)
-        setCalled(landed.called)
-        opts.named?.(landed.called)
-        setStarted(landed.startedAt)
-      })
-    })
+    createEffect(
+      // and the readout below: an edge OR a fresh failure re-considers
+      () => { tick(); return shouldAsk(opts.readout(), called(), inFlight) },
+      (ask) => {
+        if (!ask) return
+        inFlight = true
+        void opts.ask().then((outcome) => {
+          if (!active) return
+          inFlight = false
+          if (!Result.isSuccess(outcome)) return pulse((n) => n + 1)
+          const landed = landingOf(outcome.success)
+          setCalled(landed.called)
+          opts.named?.(landed.called)
+          setStarted(landed.startedAt)
+        })
+      },
+    )
     return { called, started, dispose }
   })
 }

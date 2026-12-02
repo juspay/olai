@@ -92,7 +92,7 @@
  */
 import { TESTID } from "@olai/web/client/testids.ts"
 import { reloadForUpdate } from "@kolu/surface-app/lifecycle"
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, onCleanup, Show, type Accessor } from "solid-js"
 import type { LinkEvent } from "@olai/log/link"
 
 import { handBackFocus, withOfflineFocus, type FocusMemory } from "./focus.ts"
@@ -165,12 +165,13 @@ export function Offline(props: {
    * says `live`; without the latch the overlay would close that moment and
    * reopen if the grace had not elapsed — a hand-back and a second takeover for
    * one redial. Cleared only when the wire is reachable again.
+   *
+   * DERIVED, latch and all: the answer is the redial's news over the one this
+   * memo last gave, which is what the carried `was` is. Nothing writes it.
    */
-  const [urged, setUrged] = createSignal(false)
-  createEffect(() => {
-    if (reachable(props.readout)) setUrged(false)
-    else if (props.rosterChanging()) setUrged(true)
-  })
+  const urged = createMemo((was = false) =>
+    reachable(props.readout) ? false : props.rosterChanging() || was
+  )
   const frozen = createMemo(() => isFrozen(props.readout, urged()))
   /** The hand-back in progress, if any. ONE at a time: it is cancelled before a
    *  new one starts, when the freeze goes back up, and when this component
@@ -181,14 +182,15 @@ export function Offline(props: {
   onCleanup(stopHanding)
   const look = () => frozenLookOf(props.readout)
 
-  // The card's edges, read untracked: the freeze alone decides when this runs.
-  // The card that went up is remembered, so the line for it coming down says
-  // which card it was and how long it stayed, not the readout it lifted into.
+  // The card's edges, read in the apply phase below — which is untracked, so
+  // the freeze alone decides when this runs. The card that went up is
+  // remembered, so the line for it coming down says which card it was and how
+  // long it stayed, not the readout it lifted into.
   let up: { readonly at: number; readonly status: string; readonly urged: boolean } | undefined
-  const cardUp = () => untrack(() => {
+  const cardUp = () => {
     up = { at: Date.now(), status: props.readout.status, urged: urged() }
     props.card({ _tag: "Card", shown: true, status: up.status, urged: up.urged })
-  })
+  }
   const cardDown = () => {
     if (up === undefined) return
     props.card({ _tag: "Card", shown: false, status: up.status, urged: up.urged, after: Date.now() - up.at })
@@ -198,44 +200,50 @@ export function Offline(props: {
   // OPENING IS A CALL, not a class: the top layer is only entered through
   // `showModal`, and the inertness of everything else comes with it. Guarded on
   // `open` because a second call on an open dialog throws.
-  createEffect(() => {
-    if (frozen()) {
-      // THE KEYBOARD IS TAKEN AGAIN: a hand-back still waiting on the last
-      // freeze is over — the dialog it was for is up again.
-      stopHanding()
-      if (!overlay.open) {
-        withOfflineFocus(() => overlay.showModal())
-        cardUp()
+  createEffect(
+    () => frozen(),
+    (freeze) => {
+      if (freeze) {
+        // THE KEYBOARD IS TAKEN AGAIN: a hand-back still waiting on the last
+        // freeze is over — the dialog it was for is up again.
+        stopHanding()
+        if (!overlay.open) {
+          withOfflineFocus(() => overlay.showModal())
+          cardUp()
+        }
+        return
       }
-      return
-    }
-    // The wire came back. Closing hands focus back to whatever had it when the
-    // freeze began: the browser restores it when nothing moved the caret
-    // first, and `./focus.ts` hands it back when something did — a control the
-    // roster froze goes `disabled` under the caret, which is a blur the browser
-    // makes, and the dialog that opens after it would otherwise record the
-    // <body> as the focus it took and restore the caret to the top of the
-    // document. "The page resumes" is then true for a reader who was mid-row,
-    // not only for the pixels.
-    if (overlay.open) {
-      overlay.close()
-      stopHanding()
-      handing = handBackFocus(props.memory)
-      cardDown()
-    }
-  })
+      // The wire came back. Closing hands focus back to whatever had it when
+      // the freeze began: the browser restores it when nothing moved the caret
+      // first, and `./focus.ts` hands it back when something did — a control
+      // the roster froze goes `disabled` under the caret, which is a blur the
+      // browser makes, and the dialog that opens after it would otherwise
+      // record the <body> as the focus it took and restore the caret to the
+      // top of the document. "The page resumes" is then true for a reader who
+      // was mid-row, not only for the pixels.
+      if (overlay.open) {
+        overlay.close()
+        stopHanding()
+        handing = handBackFocus(props.memory)
+        cardDown()
+      }
+    },
+  )
 
   // THE CHORDS, for as long as the freeze is up. Capture on the window, which
   // is ahead of every listener in this client (`../keys.ts`'s global layer, the
   // palette's, the outline's bulk keys, the completion menus): they are heard
   // on the window and on the document, and an inert page does not silence a
   // listener that was never on an element.
-  createEffect(() => {
-    if (!frozen()) return
-    const swallow = (event: KeyboardEvent) => event.stopPropagation()
-    window.addEventListener("keydown", swallow, true)
-    onCleanup(() => window.removeEventListener("keydown", swallow, true))
-  })
+  createEffect(
+    () => frozen(),
+    (freeze) => {
+      if (!freeze) return
+      const swallow = (event: KeyboardEvent) => event.stopPropagation()
+      window.addEventListener("keydown", swallow, true)
+      return () => window.removeEventListener("keydown", swallow, true)
+    },
+  )
 
   return (
     <dialog

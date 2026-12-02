@@ -563,16 +563,12 @@ export const createDirectory = (
     // the set, owned by nobody. The paths and the claims are this module's,
     // and so is the index of them now.
     names: createMemo(() => namesOf(claims(), heldPaths())),
-    // SEEDED with the empty map, which the `equals` requires: a comparator is
-    // asked about the FIRST value too, and `sameMap` reads a size off both
-    // sides. The ERRORS are compared as well as the keys, and by IDENTITY —
+    // The ERRORS are compared as well as the keys, and by IDENTITY —
     // `sameMap`'s default, and right here because a head's `broken` is replaced
     // exactly when the frame carrying it is. Comparing the key sets alone would
     // leave a pane showing the previous parse failure of a file that is still
     // broken for a new reason.
-    broken: createMemo(() => held()?.broken ?? NO_BROKEN, NO_BROKEN, {
-      equals: sameMap,
-    }),
+    broken: createMemo(() => held()?.broken ?? NO_BROKEN, { equals: sameMap }),
     // NOT IN THE FOLD, and that is the line: the fold accumulates the SET, and
     // this asks one key what revision it is at. A reader watching one file must
     // not be woken by a write three folders away, which is exactly what joining

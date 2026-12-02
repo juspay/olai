@@ -104,8 +104,7 @@ export const createPluginAlerts = (
   // nothing draws it, it is the effect's own memory of the frame before.
   const before = new Map<string, Stage>()
   let seeded = false
-  createEffect(() => {
-    const now = roster()
+  createEffect(() => roster(), (now) => {
     // A ROSTER THAT HAS NOT ARRIVED IS NOT AN EMPTY ONE. The wire's reading is
     // `undefined` until the first snapshot lands, and seeding off that marked
     // the memory as seeded over a table with nothing in it — so the FIRST real

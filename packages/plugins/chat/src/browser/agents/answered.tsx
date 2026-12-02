@@ -104,10 +104,10 @@ export function createAgents(): Roster {
   // this off the paint path of a directory whose agents are sitting still.
   const rows = createMemo(() => (cell.value() ?? NO_AGENT_ROSTER)
     .map(row => ({ ...row, unread: unreadOf(row) })))
-  // THE SAME ROWS BY KEY, as a keyed projection rather than a fresh `Map` per
-  // frame — `./table.ts` says why, and its browsertest holds the count. A
-  // node's key is its id and a note's is `/` and its path, so one table
-  // answers both.
+  // THE SAME ROWS BY KEY, as a keyed projection rather than one `Map` every
+  // reader shares — `./table.ts` says why, and its browsertest holds the
+  // count. A node's key is its id and a note's is `/` and its path, so one
+  // table answers both.
   const byKey = createRosterTable(rows)
   // A NOTE IS NAMED BY ITS FILE, and the server has already done the naming:
   // the row's title is the note's name (`plan` for `notes/plan.md`) and its
@@ -193,8 +193,7 @@ export function createAgents(): Roster {
   // for the server's completed history write, not the earlier roster update.
   const sessionsRevision = chatWire().cells.sessionsRevision.use()
   let lastSessionsRevision: number | undefined
-  createEffect(() => {
-    const revision = sessionsRevision.value()
+  createEffect(() => sessionsRevision.value(), revision => {
     if (revision === undefined) return
     const previous = lastSessionsRevision
     lastSessionsRevision = revision

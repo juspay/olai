@@ -58,7 +58,7 @@
  * is there.
  */
 
-import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createSignal } from "solid-js"
 
 import { type Anchor, anchoredTo } from "./anchor.ts"
 import { dismissOn } from "./dismiss.ts"
@@ -196,46 +196,49 @@ export const createPopover = (options: {
 
   // Scoped to the open state, so a shut panel is not three document listeners
   // for nothing; disposed with the effect when it closes or the owner unmounts.
-  createEffect(() => {
-    if (!open()) return
-    measure()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return
-      // The cycle, in tab order: the control that opened it, then what is
-      // inside it. Read fresh on every press, because a panel's controls come
-      // and go — the Commit panel grows a message box and a button the moment
-      // there is anything to record.
-      const cycle = ring()
-      if (cycle.length === 0) return
-      const active = document.activeElement
-      // The panel's own box is where opening leaves the caret, and it stands
-      // between the trigger and the first control: Tab goes on in, Shift+Tab
-      // goes back out to the control that opened it.
-      if (active === panel) {
+  createEffect(
+    () => open(),
+    (up) => {
+      if (!up) return
+      measure()
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key !== "Tab") return
+        // The cycle, in tab order: the control that opened it, then what is
+        // inside it. Read fresh on every press, because a panel's controls come
+        // and go — the Commit panel grows a message box and a button the moment
+        // there is anything to record.
+        const cycle = ring()
+        if (cycle.length === 0) return
+        const active = document.activeElement
+        // The panel's own box is where opening leaves the caret, and it stands
+        // between the trigger and the first control: Tab goes on in, Shift+Tab
+        // goes back out to the control that opened it.
+        if (active === panel) {
+          event.preventDefault()
+          ;(event.shiftKey ? cycle[0] : cycle[1] ?? cycle[0])?.focus()
+          return
+        }
+        const at = cycle.indexOf(active as HTMLElement)
+        // Focus somewhere else entirely is left alone: the pointer can put it
+        // there, and taking it back would be this panel deciding where somebody
+        // else's click landed.
+        if (at === -1) return
         event.preventDefault()
-        ;(event.shiftKey ? cycle[0] : cycle[1] ?? cycle[0])?.focus()
-        return
+        const step = event.shiftKey ? -1 : 1
+        cycle[(at + step + cycle.length) % cycle.length]?.focus()
       }
-      const at = cycle.indexOf(active as HTMLElement)
-      // Focus somewhere else entirely is left alone: the pointer can put it
-      // there, and taking it back would be this panel deciding where somebody
-      // else's click landed.
-      if (at === -1) return
-      event.preventDefault()
-      const step = event.shiftKey ? -1 : 1
-      cycle[(at + step + cycle.length) % cycle.length]?.focus()
-    }
-    document.addEventListener("keydown", onKey)
-    window.addEventListener("resize", measure)
-    // Capture for `scroll`: what moves under a panel may be a column rather
-    // than the document, and a scroll event does not bubble.
-    document.addEventListener("scroll", measure, true)
-    onCleanup(() => {
-      document.removeEventListener("keydown", onKey)
-      window.removeEventListener("resize", measure)
-      document.removeEventListener("scroll", measure, true)
-    })
-  })
+      document.addEventListener("keydown", onKey)
+      window.addEventListener("resize", measure)
+      // Capture for `scroll`: what moves under a panel may be a column rather
+      // than the document, and a scroll event does not bubble.
+      document.addEventListener("scroll", measure, true)
+      return () => {
+        document.removeEventListener("keydown", onKey)
+        window.removeEventListener("resize", measure)
+        document.removeEventListener("scroll", measure, true)
+      }
+    },
+  )
 
   return {
     open,

@@ -19,7 +19,7 @@ import { definePlugin, Faces, Offers, Slots } from "@olai/plugin-api"
 import { holdNoteFaces } from "./browser/faces.ts"
 import { slotContracts } from "./slots.ts"
 import { Effect } from "effect"
-import { createRoot, createMemo, createEffect, on, onCleanup } from "solid-js"
+import { createRoot, createMemo, createEffect, onCleanup } from "solid-js"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { navigation, content, paletteControl } from "olai-plugin-navigation/contract"
 import { holdPalette } from "./browser/tags.ts"
@@ -90,18 +90,23 @@ export const components = {
     const { documents } = yield* browserState
     const nav = yield* navigation
     yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-      createEffect(() => documents.retainEditors(new Map(nav.lanes().flatMap(lane => lane.panes().map(pane => {
-        const route = pane.route()
-        return [pane.id, route.kind === "at" && route.address !== null && route.address.kind !== "node" ? route.address.path : undefined] as const
-      })))))
-      createEffect(() => {
-        const panes = new Set(nav.lanes().flatMap(lane => lane.panes().map(pane => pane.id)))
-        const memory = referrersMemory.read()
-        for (const key of memory?.opened?.keys() ?? []) {
-          const [pane] = JSON.parse(key) as [string, string]
-          if (!panes.has(pane)) memory?.forget(key)
-        }
-      })
+      createEffect(
+        () => new Map(nav.lanes().flatMap(lane => lane.panes().map(pane => {
+          const route = pane.route()
+          return [pane.id, route.kind === "at" && route.address !== null && route.address.kind !== "node" ? route.address.path : undefined] as const
+        }))),
+        (retained) => { documents.retainEditors(retained) },
+      )
+      createEffect(
+        () => {
+          const panes = new Set(nav.lanes().flatMap(lane => lane.panes().map(pane => pane.id)))
+          const memory = referrersMemory.read()
+          const stale = [...(memory?.opened?.keys() ?? [])]
+            .filter((key) => !panes.has((JSON.parse(key) as [string, string])[0]))
+          return { memory, stale }
+        },
+        ({ memory, stale }) => { for (const key of stale) memory?.forget(key) },
+      )
       onCleanup(() => documents.retainEditors(new Map()))
       return dispose
     })), dispose => Effect.sync(dispose))
@@ -133,7 +138,7 @@ export const components = {
     const history = useHistory()
     yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
       const file = createMemo(() => nav.focused()?.file)
-      createEffect(on(file, () => history.clear(), {defer:true}))
+      createEffect(file, () => { history.clear() }, { defer: true })
       return dispose
     })), dispose => Effect.sync(dispose))
   })}),

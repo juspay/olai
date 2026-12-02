@@ -3,7 +3,7 @@
  * wire values also avoid invalidating unchanged keys after navigation. */
 
 import type { Named, PageReading } from "@olai/format"
-import { type Accessor, createMemo, createRenderEffect, createStore, reconcile } from "solid-js"
+import { type Accessor, createMemo, createProjection } from "solid-js"
 
 /** What the ids this page points at are called. */
 export type { Names } from "../contracts/names.ts"
@@ -21,14 +21,15 @@ export const createNames = (
         title: one.title,
         file: one.file,
       })),
-    undefined,
     { equals: sameNames },
   )
-  const [table, setTable] = createStore<Record<string, Named | undefined>>({})
-  createRenderEffect(() => {
-    const next = Object.fromEntries(held().map(one => [one.id, one]))
-    setTable(reconcile(next))
-  })
+  // DERIVED, not kept: the table IS the names this page points at, so it is a
+  // projection of them rather than a store an effect writes. The projection
+  // reconciles key by key, which is what keeps a reader of one name asleep
+  // while another changes.
+  const table = createProjection<Record<string, Named | undefined>>(() =>
+    Object.fromEntries(held().map(one => [one.id, one])),
+  )
   const lookup: Names = (id) => table[id]
   return () => lookup
 }

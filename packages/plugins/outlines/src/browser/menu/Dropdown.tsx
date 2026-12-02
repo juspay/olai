@@ -169,12 +169,15 @@ export function Dropdown(props: {
     // entry remembered across suspension.
     if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
   }
-  createEffect(() => {
-    if (!shown() || !props.door.open()) return
-    queueMicrotask(() => {
-      if (shown() && props.door.open() && lastFocused?.isConnected) lastFocused.focus({ preventScroll: true })
-    })
-  })
+  createEffect(
+    () => shown() && props.door.open(),
+    (up) => {
+      if (!up) return
+      queueMicrotask(() => {
+        if (shown() && props.door.open() && lastFocused?.isConnected) lastFocused.focus({ preventScroll: true })
+      })
+    },
+  )
   /** The `•••` once this row is armed — where the caret goes back to. */
   let trigger: HTMLElement | undefined
   /** What last touched this menu: the two gestures leave the caret in

@@ -24,7 +24,7 @@ const prune = (rows: Accessor<readonly Row[]>, visible: (row: Row) => boolean): 
     row: view(row, lazy(() => prune(() => row.children, visible))),
     shown: createMemo(() => visible(row)),
   }))
-  return createMemo(() => branches().filter(branch => branch.shown()).map(branch => branch.row), undefined, { equals: sameRows })
+  return createMemo(() => branches().filter(branch => branch.shown()).map(branch => branch.row), { equals: sameRows })
 }
 
 export function createDoneRows(rows: Accessor<readonly Row[]>, hidden: Accessor<boolean>, kept: Accessor<ReadonlySet<string> | undefined>): Accessor<readonly Row[]> {
@@ -40,7 +40,7 @@ export function createMatchedRows(rows: Accessor<readonly Row[]>, selected: Acce
       const children = lazy(() => walk(() => row.children, matches))
       return { row: view(row, children), shown: createMemo(() => matches() || children().length > 0) }
     })
-    return createMemo(() => branches().filter(branch => branch.shown()).map(branch => branch.row), undefined, { equals: sameRows })
+    return createMemo(() => branches().filter(branch => branch.shown()).map(branch => branch.row), { equals: sameRows })
   }
   return walk(rows, () => false)
 }

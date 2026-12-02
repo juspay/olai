@@ -155,26 +155,30 @@ export function Markdown(props: {
   // the tree, from the same answer it drew it from (./rewrite/links.ts,
   // ./wikilinks.ts) — the marks it left behind are what each link is found and
   // redrawn by.
-  createEffect(() => {
-    html()
-    const names = props.names
-    const claims = props.claims
-    const from = props.from
-    // A STANDARD LINK is a path, and a name only when that path names no
-    // file: the index decides its dead mark and, then, which file its name
-    // finds — asked of the href as written, which is the mark each link
-    // carries.
-    for (const link of own<HTMLAnchorElement>(container, "a[data-link-written]")) {
-      applyLink(link, claims, names, from)
-    }
-    // A WIKILINK FINDS ITS FILE BY NAME, so a file arriving or leaving can
-    // heal one, kill one or re-aim one at a nearer namesake. Each is brought
-    // in step here, in place — the prose is not rendered again, so a reader's
-    // selection and the folds around it stay where they were.
-    for (const link of own<HTMLElement>(container, "[data-wikilink]")) {
-      applyWikilink(link, claims, names, from)
-    }
-  })
+  createEffect(
+    () => {
+      // The rendering is read for the DEPENDENCY: new HTML is new elements to
+      // bring in step, and so is a move in the index they are decorated from.
+      html()
+      return { names: props.names, claims: props.claims, from: props.from }
+    },
+    ({ names, claims, from }) => {
+      // A STANDARD LINK is a path, and a name only when that path names no
+      // file: the index decides its dead mark and, then, which file its name
+      // finds — asked of the href as written, which is the mark each link
+      // carries.
+      for (const link of own<HTMLAnchorElement>(container, "a[data-link-written]")) {
+        applyLink(link, claims, names, from)
+      }
+      // A WIKILINK FINDS ITS FILE BY NAME, so a file arriving or leaving can
+      // heal one, kill one or re-aim one at a nearer namesake. Each is brought
+      // in step here, in place — the prose is not rendered again, so a reader's
+      // selection and the folds around it stay where they were.
+      for (const link of own<HTMLElement>(container, "[data-wikilink]")) {
+        applyWikilink(link, claims, names, from)
+      }
+    },
+  )
   // EACH CLAIMED FENCE'S DRAWING, mounted into its placeholder under this
   // component's owner, so it reads the page's context and goes with it. All
   // of them are disposed before the next set is mounted: a placeholder the new
@@ -186,33 +190,39 @@ export function Markdown(props: {
     for (const dispose of mounted) dispose()
     mounted = []
   }
-  onCleanup(unmount)
-  createEffect(() => {
-    html()
-    const faces = props.fences
-    const file = props.from
-    unmount()
-    if (faces === undefined) return
-    for (const placeholder of own<HTMLElement>(container, `[${BLOCK_ATTRIBUTE}]`)) {
-      const Face = faces.get(placeholder.getAttribute(BLOCK_ATTRIBUTE) ?? "")
-      if (Face === undefined) continue
-      const code = placeholder.firstElementChild
-      const text = code?.textContent ?? ""
-      mounted.push(createRoot((dispose) => {
-        // The face's own host, and the code block hidden under it, both put
-        // back by this root's disposal.
-        const host = document.createElement("div")
-        code?.setAttribute("hidden", "")
-        placeholder.append(host)
-        onCleanup(() => {
-          host.remove()
-          code?.removeAttribute("hidden")
-        })
-        insert(host, () => createComponent(Face, { text, file }))
-        return dispose
-      }, owner))
-    }
-  })
+  createEffect(
+    () => {
+      html()
+      return { faces: props.fences, file: props.from }
+    },
+    ({ faces, file }) => {
+      if (faces !== undefined) {
+        for (const placeholder of own<HTMLElement>(container, `[${BLOCK_ATTRIBUTE}]`)) {
+          const Face = faces.get(placeholder.getAttribute(BLOCK_ATTRIBUTE) ?? "")
+          if (Face === undefined) continue
+          const code = placeholder.firstElementChild
+          const text = code?.textContent ?? ""
+          mounted.push(createRoot((dispose) => {
+            // The face's own host, and the code block hidden under it, both put
+            // back by this root's disposal.
+            const host = document.createElement("div")
+            code?.setAttribute("hidden", "")
+            placeholder.append(host)
+            onCleanup(() => {
+              host.remove()
+              code?.removeAttribute("hidden")
+            })
+            insert(host, () => createComponent(Face, { text, file }))
+            return dispose
+          }, owner))
+        }
+      }
+      // The set standing now is torn down before the next one is mounted, and
+      // when this component goes — which is what "all of them are disposed
+      // before the next set is mounted" means.
+      return unmount
+    },
+  )
   // EACH NOTE EMBED'S DRAWING, mounted the same way, after the links above
   // are in step: the note is the one the embed's own link finds now, and one
   // the caller declines stays the link. The link is hidden under the
@@ -231,49 +241,50 @@ export function Markdown(props: {
   onCleanup(() => {
     for (const placeholder of [...embedded.keys()]) unembed(placeholder)
   })
-  createEffect(() => {
-    html()
-    const faceFor = props.embeds
-    const names = props.names
-    const claims = props.claims
-    const from = props.from
-    const placed = new Set<HTMLElement>()
-    const candidates = faceFor === undefined || names === undefined || claims === undefined
-      ? []
-      : own<HTMLElement>(container, `[${EMBED_ATTRIBUTE}]`).map((placeholder) => ({ placeholder, faceFor, names, claims }))
-    for (const { placeholder, faceFor, names, claims } of candidates) {
-      const link = placeholder.querySelector<HTMLElement>("[data-wikilink]")
-      const target = link?.dataset["wikilink"]
-      if (link === null || target === undefined) continue
-      const file = wikilinkPath(names, claims, from, target)
-      const Face = file === null ? undefined : faceFor(file)
-      if (file === null || Face === undefined) continue
-      placed.add(placeholder)
-      if (embedded.get(placeholder)?.file === file) continue
-      unembed(placeholder)
-      const parts = link.dataset["wikilinkFragments"]
-      const fragments = parts === undefined ? [] : JSON.parse(parts) as ReadonlyArray<string>
-      const href = link.getAttribute("href") ?? undefined
-      const words = (link.textContent ?? "").trim()
-      embedded.set(placeholder, {
-        file,
-        dispose: createRoot((dispose) => {
-          const host = document.createElement("div")
-          host.setAttribute(EMBEDDED, "")
-          link.setAttribute("hidden", "")
-          placeholder.append(host)
-          onCleanup(() => {
-            host.remove()
-            link.removeAttribute("hidden")
-          })
-          insert(host, () => createComponent(Face, { file, fragments, href, words }))
-          return dispose
-        }, owner),
-      })
-    }
-    // A place the new HTML replaced, or one whose name finds no note now.
-    for (const placeholder of [...embedded.keys()]) if (!placed.has(placeholder)) unembed(placeholder)
-  })
+  createEffect(
+    () => {
+      html()
+      return { faceFor: props.embeds, names: props.names, claims: props.claims, from: props.from }
+    },
+    ({ faceFor, names, claims, from }) => {
+      const placed = new Set<HTMLElement>()
+      const candidates = faceFor === undefined || names === undefined || claims === undefined
+        ? []
+        : own<HTMLElement>(container, `[${EMBED_ATTRIBUTE}]`).map((placeholder) => ({ placeholder, faceFor, names, claims }))
+      for (const { placeholder, faceFor, names, claims } of candidates) {
+        const link = placeholder.querySelector<HTMLElement>("[data-wikilink]")
+        const target = link?.dataset["wikilink"]
+        if (link === null || target === undefined) continue
+        const file = wikilinkPath(names, claims, from, target)
+        const Face = file === null ? undefined : faceFor(file)
+        if (file === null || Face === undefined) continue
+        placed.add(placeholder)
+        if (embedded.get(placeholder)?.file === file) continue
+        unembed(placeholder)
+        const parts = link.dataset["wikilinkFragments"]
+        const fragments = parts === undefined ? [] : JSON.parse(parts) as ReadonlyArray<string>
+        const href = link.getAttribute("href") ?? undefined
+        const words = (link.textContent ?? "").trim()
+        embedded.set(placeholder, {
+          file,
+          dispose: createRoot((dispose) => {
+            const host = document.createElement("div")
+            host.setAttribute(EMBEDDED, "")
+            link.setAttribute("hidden", "")
+            placeholder.append(host)
+            onCleanup(() => {
+              host.remove()
+              link.removeAttribute("hidden")
+            })
+            insert(host, () => createComponent(Face, { file, fragments, href, words }))
+            return dispose
+          }, owner),
+        })
+      }
+      // A place the new HTML replaced, or one whose name finds no note now.
+      for (const placeholder of [...embedded.keys()]) if (!placed.has(placeholder)) unembed(placeholder)
+    },
+  )
   /** Is this block still WAITING on the renderer — the arrival's own answer
    *  (./chunk.ts), not `html() === undefined`, which is "not rendered" and is
    *  true of a page whose renderer failed as well. The two agree inside this

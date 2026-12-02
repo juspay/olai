@@ -44,7 +44,7 @@
  * every tab that was not.
  */
 
-import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createSignal, onSettled } from "solid-js"
 
 import { isoDate } from "@olai/format"
 
@@ -78,21 +78,17 @@ export const createToday = (): Accessor<string> => {
     timer = setTimeout(reread, untilMidnight(now))
   }
 
+  // Aimed and listened for once the first settle is past — the read and the
+  // listener are this hook's setup, and the teardown rides back with them.
   // The first aim is the same call: there is no timer to clear yet, and
   // `clearTimeout(undefined)` is a no-op.
-  reread()
-
-  // Coming BACK to the page, which is the moment the answer is looked at. Only
-  // on the way in: a tab being hidden is nobody reading it, and a day changed
-  // for nobody can wait until there is somebody.
-  const woke = (): void => {
-    if (document.visibilityState === "visible") reread()
-  }
-  document.addEventListener("visibilitychange", woke)
-
-  onCleanup(() => {
-    clearTimeout(timer)
-    document.removeEventListener("visibilitychange", woke)
+  onSettled(() => {
+    reread()
+    document.addEventListener("visibilitychange", woke)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener("visibilitychange", woke)
+    }
   })
 
   return today
@@ -144,25 +140,28 @@ export const createTicking = (
   when: Accessor<boolean> = ALWAYS,
 ): Accessor<number> => {
   const [now, setNow] = createSignal(Date.now())
-  createEffect(() => {
-    if (!when()) return
-    const read = (): void => {
-      setNow(Date.now())
-    }
-    read()
-    const timer = setInterval(read, every)
-    // Only on the way IN, like the day's: a tab being hidden is nobody reading
-    // it, and a number that went stale for nobody can wait until there is
-    // somebody. Inside the gate, so a shut conversation listens for nothing.
-    const woke = (): void => {
-      if (document.visibilityState === "visible") read()
-    }
-    document.addEventListener("visibilitychange", woke)
-    onCleanup(() => {
-      clearInterval(timer)
-      document.removeEventListener("visibilitychange", woke)
-    })
-  })
+  createEffect(
+    () => when(),
+    (open) => {
+      if (!open) return
+      const read = (): void => {
+        setNow(Date.now())
+      }
+      read()
+      const timer = setInterval(read, every)
+      // Only on the way IN, like the day's: a tab being hidden is nobody reading
+      // it, and a number that went stale for nobody can wait until there is
+      // somebody. Inside the gate, so a shut conversation listens for nothing.
+      const woke = (): void => {
+        if (document.visibilityState === "visible") read()
+      }
+      document.addEventListener("visibilitychange", woke)
+      return () => {
+        clearInterval(timer)
+        document.removeEventListener("visibilitychange", woke)
+      }
+    },
+  )
   return now
 }
 
@@ -188,21 +187,23 @@ export const createTwoSpeed = (
 ): Accessor<number> => {
   const [coarse, setCoarse] = createSignal(false)
   const armed = (): boolean => instantOf(started()) !== null
-  createEffect(() => {
-    const then = instantOf(started())
-    if (then === null) {
+  createEffect(
+    () => instantOf(started()),
+    (then) => {
+      if (then === null) {
+        setCoarse(false)
+        return
+      }
+      const wait = coarsenAfter - Math.max(0, Date.now() - then)
+      if (wait <= 0) {
+        setCoarse(true)
+        return
+      }
       setCoarse(false)
-      return
-    }
-    const wait = coarsenAfter - Math.max(0, Date.now() - then)
-    if (wait <= 0) {
-      setCoarse(true)
-      return
-    }
-    setCoarse(false)
-    const handoff = setTimeout(() => setCoarse(true), wait)
-    onCleanup(() => clearTimeout(handoff))
-  })
+      const handoff = setTimeout(() => setCoarse(true), wait)
+      return () => clearTimeout(handoff)
+    },
+  )
   const fast = createTicking(SECOND, () => armed() && !coarse())
   const slow = createTicking(MINUTE, () => armed() && coarse())
   return () => (coarse() ? slow() : fast())

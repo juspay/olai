@@ -29,7 +29,7 @@
  * arrives.
  */
 
-import { type Accessor, createComputed, createSignal, mapArray, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, mapArray, onCleanup, untrack } from "solid-js"
 
 import { createRanking } from "./ranking.ts"
 import type { Chat } from "./state.ts"
@@ -57,17 +57,23 @@ export const createNewest = <T>(chat: Chat, pick: Pick<T>): Accessor<T | undefin
   const publish = () => setNewest(() => ranked.top())
   const rows = mapArray(chat.rows, (key, position) => {
     const at = chat.entry(key)
-    createComputed(() => {
+    createEffect(() => {
       const row = untrack(at)
       // Only a missing row or an explicitly tracked pick subscribes to values.
       if (row === undefined) at()
-      const value = row === undefined ? undefined : pick(row, at)
-      if (value === undefined || row === undefined) ranked.drop(key)
-      else ranked.put(key, row.seq, position(), value)
+      return { row, value: row === undefined ? undefined : pick(row, at), place: position() }
+    }, seen => {
+      if (seen.value === undefined || seen.row === undefined) ranked.drop(key)
+      else ranked.put(key, seen.row.seq, seen.place, seen.value)
       publish()
     })
     onCleanup(() => { ranked.drop(key); publish() })
   })
-  createComputed(rows)
-  return newest
+  // THE MAP IS READ HERE and nowhere else: reading it is what gives each row
+  // its scope, and the answer this hands back is the ranking's top over the
+  // rows that map is keeping.
+  return createMemo(() => {
+    rows()
+    return newest()
+  })
 }

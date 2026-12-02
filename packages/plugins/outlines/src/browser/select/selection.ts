@@ -40,7 +40,7 @@ import {
   createContext,
   createMemo,
   useContext,
-  createSelector, batch,
+  createSelector,
 } from "solid-js"
 
 import { flatten, neighbour } from "../edit/order.ts"
@@ -129,13 +129,13 @@ export const createSelection = (
 
   const drawn = (): ReadonlyArray<Row> => flatten(page.rows(), page.collapsed())
 
-  const pick = (chosen: Iterable<string>, at: string | null, end: string | null) => batch(() => {
+  const pick = (chosen: Iterable<string>, at: string | null, end: string | null) => {
     memory.widened = 0
     setKeys(new Set(chosen))
     setAnchor(at)
     setFocus(end)
     setSaid(null)
-  })
+  }
 
   /**
    * The picked places, found again wherever their records are drawn now.
@@ -165,7 +165,7 @@ export const createSelection = (
     return { pick, keys: new Set([...held].flatMap(key => { const found = find(key); return found === null ? [] : [found] })),
       anchor: find(at), focus: find(end), rows }
   })
-  const keys = createMemo(() => located().keys, new Set<string>(), {
+  const keys = createMemo(() => located().keys, {
     equals: (a, b) => a.size === b.size && [...a].every(key => b.has(key)),
   })
   const anchor = () => located().anchor

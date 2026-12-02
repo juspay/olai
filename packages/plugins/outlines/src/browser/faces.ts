@@ -18,11 +18,11 @@ import { type Faces, heldFaces } from "@olai/plugin-api"
 const faces = heldFaces()
 export const { hung, dressed } = faces
 const createLists = () => ({
-  asides: createMemo(() => hung("outline.row.aside"), undefined, { equals: sameList }),
-  crumbs: createMemo(() => hung("outline.crumb.aside"), undefined, { equals: sameList }),
-  folds: createMemo(() => hung("outline.row.fold"), undefined, { equals: sameList }),
-  heads: createMemo(() => hung("outline.page.head"), undefined, { equals: sameList }),
-  feet: createMemo(() => hung("outline.page.foot"), undefined, { equals: sameList }),
+  asides: createMemo(() => hung("outline.row.aside"), { equals: sameList }),
+  crumbs: createMemo(() => hung("outline.crumb.aside"), { equals: sameList }),
+  folds: createMemo(() => hung("outline.row.fold"), { equals: sameList }),
+  heads: createMemo(() => hung("outline.page.head"), { equals: sameList }),
+  feet: createMemo(() => hung("outline.page.foot"), { equals: sameList }),
 })
 const lists = heldService<ReturnType<typeof createLists>>()
 export const holdFaces = (value: Faces) => Effect.gen(function*() {

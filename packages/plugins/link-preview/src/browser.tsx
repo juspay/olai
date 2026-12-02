@@ -1,6 +1,6 @@
 import { definePlugin } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, Show } from "solid-js"
 import { Dynamic, Portal, type JSX } from "@solidjs/web"
 import { Popper } from "@kobalte/core/popper"
 import { navigation, linkPreviews, type Route, type LinkPreview } from "olai-plugin-navigation/contract"
@@ -145,15 +145,15 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
     const [content, setContent] = createSignal<HTMLElement>()
     setAnchor(at.element)
     onCleanup(() => setAnchor(undefined))
-    createEffect(() => {
-      const element = anchor()!
+    createEffect(() => anchor(), (element) => {
+      if (element === undefined) return
       const tokens = () => (element.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)
       element.setAttribute("aria-describedby", [...new Set([...tokens(), cardId])].join(" "))
-      onCleanup(() => {
+      return () => {
         const remaining = tokens().filter(token => token !== cardId)
         if (remaining.length) element.setAttribute("aria-describedby", remaining.join(" "))
         else element.removeAttribute("aria-describedby")
-      })
+      }
     })
     // Live edits can remove an anchor without a pointerout event. Its card
     // must release immediately, rather than reading at a detached element.
@@ -191,7 +191,7 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
   }
   function Preview() {
     onCleanup(close)
-    createEffect(on(() => nav.workspace(), close, { defer: true }))
+    createEffect(() => nav.workspace(), () => { close() }, { defer: true })
     const matched = createMemo(() => { const at = target(); return at && "route" in at ? matchPreview(slots.read(linkPreviews), at.route) : undefined })
     return <RouterProvider router={nav}><Show when={target()} keyed>{at =>
       "footnote" in at

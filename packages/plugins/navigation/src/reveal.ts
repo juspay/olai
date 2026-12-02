@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createStore, mapArray, on, onCleanup, produce, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createStore, mapArray, onCleanup, produce, type Accessor } from "solid-js"
 import type { LivePane } from "./routing.tsx"
 import { atElement, fileNamed, type Route } from "./routes.ts"
 import { nodeTargets } from "./nodes.ts"
@@ -18,36 +18,52 @@ const revealed = (route: Route): string | undefined =>
  *  of its own entry. Nothing is retried here; the provider re-asks on its wire. */
 export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (index: number, route: Route | undefined, how: How) => void) {
   const [status, setStatus] = createStore<Record<string, RevealState | undefined>>({})
-  const [asked, setAsked] = createStore<Record<string, string | undefined>>({})
+  const [asked, setAsked] = createStore<Record<string, { readonly id: string; readonly at: Route } | undefined>>({})
   const ready = createMemo(() => !!fileClaims() && directory()?.standing() !== "reading")
   const watch = mapArray(panes, pane => {
-    createEffect(on(pane.route, () => setAsked(produce((all) => { delete all[pane.id] })), { defer: true }))
+    /** WHAT THIS PANE IS LOOKING FOR, and how it will land. An ask carries the
+     *  route it was made against, so it is spent the moment the pane's page
+     *  moves on and the pane is back to resolving the reveal route it holds. */
     const want = createMemo(() => {
-      const id = asked[pane.id]
-      return id === undefined ? { id: revealed(pane.route()), how: "replace" as How } : { id, how: "push" as How }
-    }, undefined, { equals: (a, b) => a.id === b.id && a.how === b.how })
-    createEffect(() => {
-      const { id, how } = want(), provider = nodeTargets.read()
+      const route = pane.route(), ask = asked[pane.id]
+      return ask !== undefined && ask.at === route
+        ? { id: ask.id, how: "push" as How }
+        : { id: revealed(route), how: "replace" as How }
+    }, { equals: (a, b) => a.id === b.id && a.how === b.how })
+    createEffect(want, ({ id, how }) => {
       setStatus(produce((all) => { if (id === undefined || how === "push") delete all[pane.id]; else all[pane.id] = "finding" }))
-      if (id === undefined || !provider || !ready()) return
-      const home = provider.home(id)
-      createEffect(() => {
-        const file = home(), claims = fileClaims()
+    })
+    /** The node's home, read while there is a provider and a claim table to
+     *  read it against. The reading belongs to this memo's run, so a new ask
+     *  or a provider leaving drops the one before it. */
+    const sought = createMemo(() => {
+      const { id, how } = want(), provider = nodeTargets.read()
+      return id === undefined || !provider || !ready() ? undefined : { id, how, home: provider.home(id) }
+    })
+    createEffect(
+      () => {
+        const it = sought()
+        return it === undefined ? undefined : { id: it.id, how: it.how, file: it.home(), claims: fileClaims() }
+      },
+      (found) => {
+        if (found === undefined) return
+        const { id, how, file, claims } = found
         if (file === null || file instanceof Error) {
           // A followed link that cannot land leaves the page as it was.
-          if (how === "push") return setAsked(produce((all) => { delete all[pane.id] }))
-          return setStatus(produce((all) => { all[pane.id] = file === null ? "missing" : "unavailable" }))
+          if (how === "push") { setAsked(produce((all) => { delete all[pane.id] })); return }
+          setStatus(produce((all) => { all[pane.id] = file === null ? "missing" : "unavailable" }))
+          return
         }
         const route = file === undefined || !claims ? undefined : atElement(claims, file, id)
-        if (route && fileNamed(route) !== undefined) untrack(() => arrive(pane.index(), route, how))
-      })
-    })
+        if (route && fileNamed(route) !== undefined) arrive(pane.index(), route, how)
+      },
+    )
     onCleanup(() => {
       setStatus(produce((all) => { delete all[pane.id] }))
       setAsked(produce((all) => { delete all[pane.id] }))
     })
   })
-  createEffect(watch)
+  createEffect(watch, () => {})
   /** Select the row in place when this pane already draws it. */
   const visible = (index: number, route: Route): boolean => {
     const pane = panes()[index], id = revealed(route)
@@ -64,7 +80,7 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
       if (visible(index, route)) return true
       const pane = panes()[index], id = revealed(route)
       if (!pane || id === undefined || !nodeTargets.read() || !ready()) return false
-      setAsked(produce((all) => { all[pane.id] = id }))
+      setAsked(produce((all) => { all[pane.id] = { id, at: pane.route() } }))
       return true
     },
     status(index: number) { const id = panes()[index]?.id; return id ? status[id] : undefined },

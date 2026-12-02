@@ -119,7 +119,7 @@ import { insertAt, type Insertion } from "./insertion.ts"
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface"
 import { agentIn } from "olai-plugin-chat/wire"
-import { batch, createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
 
 import type { Written } from "@olai/markdown-ui/insert.ts"
 import { camera } from "./camera.ts"
@@ -245,14 +245,12 @@ export function Composer(props: {
    *  this one is created before the JSX that binds `value`, so measuring here
    *  would read the previous message on every keystroke. One turn later the
    *  binding has run and the field holds what the draft says. */
-  createEffect(
-    on(draft, () => {
-      queueMicrotask(() => {
-        const field = input
-        if (field !== undefined) fit(field)
-      })
-    }),
-  )
+  createEffect(() => draft(), () => {
+    queueMicrotask(() => {
+      const field = input
+      if (field !== undefined) fit(field)
+    })
+  })
 
   /**
    * What either file DOOR does with what it was handed.
@@ -311,9 +309,7 @@ export function Composer(props: {
    * all is what keeps somebody's own words from being stranded in a transcript
    * that is about to be replayed away.
    */
-  createEffect(() => {
-    if (draft() !== "") return
-    const words = props.chat.takeBack()
+  createEffect(() => draft() === "" ? props.chat.takeBack() : null, words => {
     if (words !== null) setDraft(words)
   })
 
@@ -390,8 +386,8 @@ export function Composer(props: {
   // typed where the first one was would come up already dismissed — a list
   // that never returns for the rest of the message, for a key pressed about
   // one word.
-  createEffect(() => {
-    if (trigger() === null) setDismissed(null)
+  createEffect(() => trigger() === null, armed => {
+    if (armed) setDismissed(null)
   })
 
   /** The served directory's paths — the two key sets this tab already holds
@@ -522,14 +518,9 @@ export function Composer(props: {
   // thing to do with either is ask about it. One effect over the whole strip,
   // because "the caret goes to the box" is one rule and two of them would be
   // two chances to focus twice on a drop that also armed something.
-  createEffect(
-    on(
-      () => props.holding.pending().length + armedNodes().length,
-      (now, before) => {
-        if (before !== undefined && now > before) input?.focus()
-      },
-    ),
-  )
+  createEffect(() => props.holding.pending().length + armedNodes().length, (now, before) => {
+    if (before !== undefined && now > before) input?.focus()
+  })
 
   /**
    * THE BOX IS SPENT — one gesture has consumed the line, so the words go, the
@@ -670,18 +661,16 @@ export function Composer(props: {
    * what the chip is read from anyway.
    */
   const rewrite = (next: Written) => {
-    // Focus reads the caret into the shared draft too. Keep it in this batch:
-    // otherwise that notification can reapply the OLD text between the DOM
-    // rewrite and setDraft, moving a mid-sentence caret to the end.
-    batch(() => {
-      if (input !== undefined) {
-        input.value = next.text
-        input.setSelectionRange(next.caret, next.caret)
-        input.focus()
-      }
-      setDraft(next.text)
-      setCaret(next.caret)
-    })
+    // Focus reads the caret into the shared draft too, and what it reads is the
+    // OLD text — so the draft is written AFTER the focus and never before it.
+    // Solid applies both writes at the flush, in the order they were made.
+    if (input !== undefined) {
+      input.value = next.text
+      input.setSelectionRange(next.caret, next.caret)
+      input.focus()
+    }
+    setDraft(next.text)
+    setCaret(next.caret)
   }
 
   const insertCarried = (text: Insertion) => rewrite(insertAt(draft(), caret(), text))
@@ -897,28 +886,21 @@ export function Composer(props: {
         rows={2}
         placeholder={working() ? "…or say the next thing" : "Ask the agent…"}
         value={draft()}
-        // ONE KEYSTROKE IS ONE QUESTION, which is what `batch` buys and it is
-        // not a micro-optimisation: the list is a memo of the draft AND the
-        // caret, both of which every character moves, and Solid does not batch
-        // an event handler — so two writes ran the whole of `offers()` twice
-        // for one key, the second time to the same answer.
+        // ONE KEYSTROKE IS ONE QUESTION, and the writes below are what it costs:
+        // the list is a memo of the draft AND the caret, both of which every
+        // character moves, and Solid lands the writes of one handler together —
+        // so `offers()` is recomputed once per key rather than once per write.
         //
-        // What is claimed here is the COUNT — one recompute where there were
-        // two — because that is what this can be held to; what a recompute
-        // costs is the matcher's, and `@olai/format`'s `filter.bench.ts` is
-        // where that number lives (about 10ms per keystroke over 20k nodes, so
-        // the pair was around a 16ms frame). An earlier version of this comment
-        // quoted a before-and-after in milliseconds for the `batch` itself,
-        // which no bench in this repo measured: that bench runs the matcher and
-        // never Solid, so the two figures were two runs of the same arm.
+        // What is claimed here is the COUNT — one recompute per keystroke —
+        // because that is what this can be held to; what a recompute costs is
+        // the matcher's, and `@olai/format`'s `filter.bench.ts` is where that
+        // number lives (about 10ms per keystroke over 20k nodes).
         onInput={(event) => {
-          batch(() => {
-            setDraft(event.currentTarget.value)
-            readCaret()
-            // Typing takes the popover back off the button: what is on screen
-            // should be what the line says, not what a click said a moment ago.
-            setAsked(false)
-          })
+          setDraft(event.currentTarget.value)
+          readCaret()
+          // Typing takes the popover back off the button: what is on screen
+          // should be what the line says, not what a click said a moment ago.
+          setAsked(false)
         }}
         // The caret is the element's own answer, so everything that could have
         // moved it re-reads it — a click into the middle of a sentence arms the

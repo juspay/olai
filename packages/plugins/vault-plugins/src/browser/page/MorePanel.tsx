@@ -16,7 +16,7 @@
  */
 
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { createEffect, createMemo, For, onCleanup } from "solid-js"
+import { createMemo, For, onCleanup } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
@@ -41,7 +41,7 @@ export default function MorePanel(props: {
   // Kobalte restores focus after the enclosing Show has withdrawn the menu.
   const anchor = createMemo(() => props.anchor)
   const portal = document.createElement("div")
-  createEffect(() => { portal.className = `fixed left-0 top-0 ${LAYER.over}` })
+  portal.className = `fixed left-0 top-0 ${LAYER.over}`
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)

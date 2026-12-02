@@ -162,41 +162,47 @@ const listenForPressOutside = (on: {
   readonly exclude: (element: Element) => boolean
   readonly pressed: () => void
 }): void => {
-  createEffect(() => {
-    if (on.shut()) return
-    /** The answer a touch is waiting on, for the `click` that follows it. */
-    let touched = (): void => {}
-    const down = (event: PointerEvent): void => {
-      const answer = (): void => {
-        const root = on.root()
-        const target = event.target
-        if (root !== undefined && target instanceof Element && document.contains(target)
-          && !root.contains(target) && !on.exclude(target)) on.pressed()
+  createEffect(
+    () => on.shut(),
+    (shut) => {
+      if (shut) return
+      /** The answer a touch is waiting on, for the `click` that follows it. */
+      let touched = (): void => {}
+      const down = (event: PointerEvent): void => {
+        const answer = (): void => {
+          const root = on.root()
+          const target = event.target
+          if (root !== undefined && target instanceof Element && document.contains(target)
+            && !root.contains(target) && !on.exclude(target)) on.pressed()
+        }
+        if (event.pointerType !== "touch") return answer()
+        document.removeEventListener("click", touched)
+        touched = answer
+        document.addEventListener("click", touched, { once: true })
       }
-      if (event.pointerType !== "touch") return answer()
-      document.removeEventListener("click", touched)
-      touched = answer
-      document.addEventListener("click", touched, { once: true })
-    }
-    const armed = setTimeout(() => document.addEventListener("pointerdown", down, true), 0)
-    onCleanup(() => {
-      clearTimeout(armed)
-      document.removeEventListener("click", touched)
-      document.removeEventListener("pointerdown", down, true)
-    })
-  })
+      const armed = setTimeout(() => document.addEventListener("pointerdown", down, true), 0)
+      return () => {
+        clearTimeout(armed)
+        document.removeEventListener("click", touched)
+        document.removeEventListener("pointerdown", down, true)
+      }
+    },
+  )
 }
 
 /** Escape, anywhere on the document, while `shut()` is false. */
 const listenForEscape = (shut: () => boolean, pressed: (event: KeyboardEvent) => void): void => {
-  createEffect(() => {
-    if (shut()) return
-    const key = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") pressed(event)
-    }
-    document.addEventListener("keydown", key)
-    onCleanup(() => document.removeEventListener("keydown", key))
-  })
+  createEffect(
+    () => shut(),
+    (closed) => {
+      if (closed) return
+      const key = (event: KeyboardEvent): void => {
+        if (event.key === "Escape") pressed(event)
+      }
+      document.addEventListener("keydown", key)
+      return () => document.removeEventListener("keydown", key)
+    },
+  )
 }
 
 /**
@@ -230,17 +236,24 @@ const listenForEscape = (shut: () => boolean, pressed: (event: KeyboardEvent) =>
  *     take the whole panel away with the question still in it — the same
  *     gesture, two different answers, depending on the engine.
  *
- * It is a Solid primitive like the rest of this file: call it where the
- * element is, and the listeners go with that owner.
+ * A REF DIRECTIVE IN TWO PHASES, which is what a ref may carry: the call makes
+ * the listeners and registers their disposal in the owner that is calling —
+ * `ref={lightDismiss()}` — and the function it hands back is given the element
+ * and does nothing but bind. A ref callback runs with no owner, so the
+ * disposal cannot be registered inside it.
  */
-export const lightDismiss = (dialog: HTMLDialogElement): void => {
+export const lightDismiss = (): ((dialog: HTMLDialogElement) => void) => {
   // The declarative half, for the browsers that have it. Written as an
   // attribute rather than the `closedBy` property on purpose: a property on an
-  // engine that does not implement it is a value nothing reads.
-  dialog.setAttribute("closedby", "any")
-  if ("closedBy" in HTMLDialogElement.prototype) return
+  // engine that does not implement it is a value nothing reads. Where the
+  // engine has it there is nothing else to bind and nothing to dispose.
+  if ("closedBy" in HTMLDialogElement.prototype) {
+    return (element) => element.setAttribute("closedby", "any")
+  }
 
+  let dialog: HTMLDialogElement | undefined
   const outside = (event: PointerEvent): boolean => {
+    if (dialog === undefined) return false
     const box = dialog.getBoundingClientRect()
     return event.clientX < box.left || event.clientX > box.right
       || event.clientY < box.top || event.clientY > box.bottom
@@ -248,17 +261,22 @@ export const lightDismiss = (dialog: HTMLDialogElement): void => {
   let pressedOutside = false
   const down = (event: PointerEvent) => { pressedOutside = outside(event) }
   const up = (event: PointerEvent) => {
-    if (!pressedOutside || !outside(event)) return
+    if (dialog === undefined || !pressedOutside || !outside(event)) return
     pressedOutside = false
     const request = new Event("cancel", { cancelable: true })
     if (dialog.dispatchEvent(request)) dialog.close()
   }
-  dialog.addEventListener("pointerdown", down)
-  dialog.addEventListener("pointerup", up)
   onCleanup(() => {
-    dialog.removeEventListener("pointerdown", down)
-    dialog.removeEventListener("pointerup", up)
+    dialog?.removeEventListener("pointerdown", down)
+    dialog?.removeEventListener("pointerup", up)
   })
+
+  return (element) => {
+    dialog = element
+    element.setAttribute("closedby", "any")
+    element.addEventListener("pointerdown", down)
+    element.addEventListener("pointerup", up)
+  }
 }
 
 /**
@@ -285,14 +303,23 @@ export const lightDismiss = (dialog: HTMLDialogElement): void => {
  * claim. The default action is never touched here: the browser still routes
  * the close request to the topmost modal, which is the rule this is
  * protecting rather than replacing.
+ *
+ * Two phases like `lightDismiss` above, and for the same reason: the listener
+ * is made and its disposal registered where the call is, and the ref is handed
+ * only the element — `ref={claimCloseRequest()}`.
  */
-export const claimCloseRequest = (dialog: HTMLDialogElement): void => {
+export const claimCloseRequest = (): ((dialog: HTMLDialogElement) => void) => {
+  let dialog: HTMLDialogElement | undefined
   const claim = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return
     // Stop it here so no panel UNDER the modal spends it, and leave the
     // default alone so the browser closes the topmost dialog.
     event.stopPropagation()
   }
-  dialog.addEventListener("keydown", claim)
-  onCleanup(() => dialog.removeEventListener("keydown", claim))
+  onCleanup(() => dialog?.removeEventListener("keydown", claim))
+
+  return (element) => {
+    dialog = element
+    element.addEventListener("keydown", claim)
+  }
 }

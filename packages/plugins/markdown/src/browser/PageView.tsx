@@ -26,7 +26,7 @@ export function MarkdownPageView() {
   const here = useHere()
   const route = () => router.panes()[here()]!.route()
   const file = () => (() => { const claims = servedDirectory()?.claims(); return claims === undefined ? undefined : documentFile(claims, route()) })()
-  const request = createMemo<DocumentPageRequest | null>(() => (() => { const claims = servedDirectory()?.claims(); return claims === undefined ? null : documentRequest(claims, route()) })(), null, {
+  const request = createMemo<DocumentPageRequest | null>(() => (() => { const claims = servedDirectory()?.claims(); return claims === undefined ? null : documentRequest(claims, route()) })(), {
     equals: (a,b) => a === null || b === null ? a === b : samePageRequest(a,b),
   })
   const reading = client().streams.documentPage.use(request)

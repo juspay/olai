@@ -69,7 +69,7 @@ import { useUndo } from "./undoing.ts"
  */
 
 import { printAddress, type Row } from "@olai/format"
-import { type Accessor, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
 import { createFoldReading } from "../fold/reading.ts"
@@ -194,31 +194,34 @@ function EditablePage(props: EditableProps) {
   useFields().join(field)
   const undo = useUndo()
   const [foreign, setForeign] = createSignal<{ readonly kind: "drop"; readonly landing: Landing } | null>(null)
-  createEffect(() => {
-    const table = landings()
-    if (!table) return
-    // Row geometry belongs to this visit; scrolling preserves document coordinates.
-    // The registry still checks the live page box and membership on every move.
-    let placed: ReturnType<typeof placeable> | undefined
-    const aim = (x: number, y: number) => surface === undefined ? null : planDrop(placed ??= placeable(field, surface, props.file, new Set()), x, y)
-    onCleanup(table.register({
-      lift: value => carriedText(value) ? documentBox(surface) : null,
-      aim: (_, x, y) => { const landing = aim(x, y); setForeign(landing && { kind: "drop", landing }) },
-      leave: () => { placed = undefined; setForeign(null) },
-      drop: async value => {
-        if (!carriedText(value)) return null
-        // Capture the indicated anchor before leave clears the visit. The write
-        // resolves it against current data and names a concurrent deletion.
-        const landing = foreign()?.landing
-        if (!landing) return null
-        const said = await applying({ verb: "add", at: anchorFor(landing, props.file), ...nodeText(value.text) }, undo.record)
-        selection.say(said ?? null)
-        return null
-      },
-    }))
-  })
+  createEffect(
+    () => landings(),
+    (table) => {
+      if (!table) return
+      // Row geometry belongs to this visit; scrolling preserves document coordinates.
+      // The registry still checks the live page box and membership on every move.
+      let placed: ReturnType<typeof placeable> | undefined
+      const aim = (x: number, y: number) => surface === undefined ? null : planDrop(placed ??= placeable(field, surface, props.file, new Set()), x, y)
+      const drop = table.register({
+        lift: value => carriedText(value) ? documentBox(surface) : null,
+        aim: (_, x, y) => { const landing = aim(x, y); setForeign(landing && { kind: "drop", landing }) },
+        leave: () => { placed = undefined; setForeign(null) },
+        drop: async value => {
+          if (!carriedText(value)) return null
+          // Capture the indicated anchor before leave clears the visit. The write
+          // resolves it against current data and names a concurrent deletion.
+          const landing = foreign()?.landing
+          if (!landing) return null
+          const said = await applying({ verb: "add", at: anchorFor(landing, props.file), ...nodeText(value.text) }, undo.record)
+          selection.say(said ?? null)
+          return null
+        },
+      })
+      return () => { drop() }
+    },
+  )
 
-  onMount(() => {
+  onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!shown()) return
       // A STRUCTURAL REPLY CAN LEAVE THE CARET IN A ROW WITH NO BOX AT ALL.
@@ -257,7 +260,7 @@ function EditablePage(props: EditableProps) {
       BULK[action](selection)
     }
     window.addEventListener("keydown", onKey)
-    onCleanup(() => window.removeEventListener("keydown", onKey))
+    return () => window.removeEventListener("keydown", onKey)
   })
 
   return (

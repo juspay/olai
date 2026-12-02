@@ -106,9 +106,8 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
 } from "solid-js"
 
@@ -608,8 +607,8 @@ export function Hypertext(props: { readonly file: string }) {
     })
   }
 
-  createEffect(() => {
-    if (shown() && latest !== undefined) reported(latest)
+  createEffect(() => shown(), (seen) => {
+    if (seen && latest !== undefined) reported(latest)
   })
 
   /** The file itself, at its own address on the media route — a fresh URL every
@@ -688,7 +687,7 @@ export function Hypertext(props: { readonly file: string }) {
     frameLink = undefined
   }
   onCleanup(clearLink)
-  createEffect(on(() => [shown(), rev(), landing.at()], clearLink, { defer: true }))
+  createEffect(() => [shown(), rev(), landing.at()] as const, () => { clearLink() }, { defer: true })
   const link = (said: Extract<ReturnType<typeof heard>, { kind: "link" }>) => {
     if (!shown() || !frame) return
     if (!frameLink || frameLink.getAttribute("href") !== said.href) {
@@ -730,10 +729,10 @@ export function Hypertext(props: { readonly file: string }) {
   // or it is somebody else's message, and somebody else's message is dropped
   // before its shape is even looked at (`seal.ts` owns the shape).
   //
-  // In `onMount`, which is the shape every window listener in this client has
+  // In `onSettled`, which is the shape every window listener in this client has
   // (`../palette/Shortcuts.tsx`, `../edit/Editable.tsx`) and the one that makes
   // the ref below a fact rather than a hope: the element exists by then.
-  onMount(() => {
+  onSettled(() => {
     const listen = (event: MessageEvent) => {
       if (event.source !== frame?.contentWindow) return
       // WHAT WAS SAID, decided once and carried as a name (`seal.ts`'s `Said`).
@@ -788,7 +787,7 @@ export function Hypertext(props: { readonly file: string }) {
       reported(said.height)
     }
     window.addEventListener("message", listen)
-    onCleanup(() => window.removeEventListener("message", listen))
+    return () => window.removeEventListener("message", listen)
   })
 
   /**
@@ -879,17 +878,16 @@ export function Hypertext(props: { readonly file: string }) {
    * up, and that is what this reads. {@link UNMOVED} is how much of it is noise.
    */
   createEffect(() => {
+    // The frame's height is TRACKED and not merely read: it is what makes the
+    // arithmetic below land where the reader will be looking — and whether the
+    // hang detector may start, because a correction against the guess is not an
+    // act the two seconds should count from.
+    return [shown(), landedAt(), measured(), landing.at()] as const
+  }, ([seen, top, height, owed]) => {
     clearTimeout(correcting)
-    if (!shown()) return
-    onCleanup(() => clearTimeout(correcting))
-    const top = landedAt()
-    // Tracked, not read: the frame's height is what makes the arithmetic below
-    // land where the reader will be looking — and whether the hang detector
-    // may start, because a correction against the guess is not an act the
-    // two seconds should count from.
-    const height = measured()
+    if (!seen) return
     if (top === undefined || frame === undefined || over) return
-    if (pointed?.at === undefined || landing.at() === undefined) return
+    if (pointed?.at === undefined || owed === undefined) return
     const box = frame
     const at = pointed.at
     const painted = requestAnimationFrame(() => {
@@ -935,7 +933,7 @@ export function Hypertext(props: { readonly file: string }) {
       // actually sees.
       landing.landed(at)
     })
-    onCleanup(() => cancelAnimationFrame(painted))
+    return () => { clearTimeout(correcting); cancelAnimationFrame(painted) }
   })
 
   // A pending question outlives nothing: an unmounted component must not leave
@@ -1004,7 +1002,8 @@ export function Hypertext(props: { readonly file: string }) {
   // stopped being true the cost is one re-pointing at the file already shown,
   // which is what a walk-off already does and what the budget above bounds.
   createEffect(
-    on(() => [rev(), landing.at()] as const, ([now, at]) => {
+    () => [rev(), landing.at()] as const,
+    ([now, at]) => {
       // The head can withdraw before the page reading replaces this frame.
       // Absence is not a new revision to fetch: keep the last loaded document
       // for that gap, as the image/PDF pointing helper does.
@@ -1019,12 +1018,14 @@ export function Hypertext(props: { readonly file: string }) {
       // The REVISION is the other half of the condition and not an oversight:
       // a file that moved on disk has to be fetched whatever the address says.
       // Compared against the document in the frame ({@link pointed}) rather
-      // than against `on`'s own previous input, which is not there to compare
-      // with — a deferred `on` skips its first run without recording it.
+      // than against this effect's own previous value, which is not there to
+      // compare with — a deferred effect skips its first run without recording
+      // it.
       if (at === undefined && pointed !== undefined && pointed.rev === now) return
       walkOffs = 0
       show()
-    }, { defer: true }),
+    },
+    { defer: true },
   )
 
   return (

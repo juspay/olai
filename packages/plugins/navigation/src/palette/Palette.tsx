@@ -64,9 +64,8 @@ createSelector,
 createSignal,
 For,
 Match,
-on,
 onCleanup,
-onMount,
+onSettled,
 Show,
 Switch,
 untrack,
@@ -261,6 +260,11 @@ export function Palette(props: {
    *  covers the page, what the caret may reach, where it goes back to — is
    *  this element's, because it is opened with `showModal` (see the markup). */
   let modal: HTMLDialogElement | undefined
+  // The listeners behind the two directives are made here, in the owner that
+  // drops them; the refs below only bind the element
+  // (`../../../../web/src/client/dismiss.ts`).
+  const dismissOnBackdrop = lightDismiss()
+  const claim = claimCloseRequest()
   // ...AND WITHDRAWAL PUTS IT DOWN. A modal removed from the document leaves
   // the top layer with no `close` event behind it: nothing tells the app the
   // palette is gone and nobody is handed the keyboard back. Navigation going
@@ -522,11 +526,10 @@ export function Palette(props: {
   const navigated = () => { moved = true; close() }
   // Navigation can close the palette through its activation-owned shortcut.
   // Every closing door releases this renderer's query identically.
-  createEffect(on(paletteOpen, (opened) => {
+  createEffect(paletteOpen, (opened) => {
     if (opened) return
     blank()
-  }, {defer:true}))
-
+  }, { defer: true })
   /** The box, primed with a prefix and the caret after it — what the capture
    *  row does, and what a capture that landed leaves behind for the next line.
    *  Whatever was said stays: a prime is not an answer to it. */
@@ -554,8 +557,8 @@ export function Palette(props: {
    * caret is in it.
    */
   let firstOpening = true
-  createEffect(() => {
-    if (!paletteOpen()) {
+  createEffect(paletteOpen, (open) => {
+    if (!open) {
       // CLOSED IS A CALL TOO, and it is the only one: `close()` is what takes
       // the element out of the top layer, lifts the inertness off the page,
       // gives the keyboard back and fires the `close` the markup listens to.
@@ -566,12 +569,12 @@ export function Palette(props: {
     // opening that came with a path (`showAt`) goes there; any other opening
     // is a blank box at the root. Whichever of this and the request effect
     // below runs first acts on a request, and the other leaves it alone.
-    const at = untrack(paletteAt)
-    if (firstOpening && resuming) untrack(levels.restore)
+    const at = paletteAt()
+    if (firstOpening && resuming) levels.restore()
     else if (at === null) blank()
     else if (at !== handledAt) {
       handledAt = at
-      untrack(() => openAt(at))
+      openAt(at)
     }
     firstOpening = false
     // The element is not attached at the instant the signal flips — and the
@@ -618,21 +621,19 @@ export function Palette(props: {
    */
   /** …and a request to open AT a path (`PaletteControl.showAt`), acted on
    *  once — after the opening above, which is what blanks the box first. */
-  createEffect(on(paletteAt, (at) => {
-    if (at === null || at === handledAt || !untrack(paletteOpen)) return
+  createEffect(paletteAt, (at) => {
+    if (at === null || at === handledAt || !paletteOpen()) return
     handledAt = at
-    untrack(() => openAt(at))
-  }))
+    openAt(at)
+  })
 
   let firstQuestion = true
-  createEffect(
-    on(paletteAsking, (question) => {
-      const retained = firstQuestion && resuming
-      firstQuestion = false
-      if (retained || question?.kind !== "line") return
-      blank(question.initial)
-    }),
-  )
+  createEffect(paletteAsking, (question) => {
+    const retained = firstQuestion && resuming
+    firstQuestion = false
+    if (retained || question?.kind !== "line") return
+    blank(question.initial)
+  })
 
   const runItem = (item: PaletteItem) => {
     const action = item.action
@@ -892,7 +893,7 @@ export function Palette(props: {
     input?.focus()
   }
 
-  onMount(() => {
+  onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       const pane = paneKey(event, isEditingTarget(event.target))
       if (pane !== null && !isLone(router.workspace())) {
@@ -922,7 +923,7 @@ export function Palette(props: {
       if (match.action === "done") flipDone()
     }
     window.addEventListener("keydown", onKey)
-    onCleanup(() => window.removeEventListener("keydown", onKey))
+    return () => window.removeEventListener("keydown", onKey)
   })
 
   return (
@@ -961,8 +962,8 @@ export function Palette(props: {
       // pointer's own position (`../../../../web/src/client/dismiss.ts`).
       ref={(element) => {
         modal = element
-        lightDismiss(element)
-        claimCloseRequest(element)
+        dismissOnBackdrop(element)
+        claim(element)
         // AND OPENED FROM HERE TOO, for the one case the effect below cannot
         // see: a REDRAW. A plugin arriving or leaving rebuilds this component
         // with the open signal already true, so the effect — which tracks that
@@ -1088,7 +1089,7 @@ export function Palette(props: {
             // to topmost inside the same keystroke, which is how one Escape
             // took the palette AND the popover it was opened over. Escape is
             // answered once, on the window, where every layer has already been
-            // asked (`onMount` above, and `../topmost.ts`).
+            // asked (`onSettled` above, and `../topmost.ts`).
             onKeyDown={(e) => {
               // BACKSPACE ON AN EMPTY BOX GOES BACK one level. Never mid-IME:
               // a composition's own Backspace is not ours.

@@ -19,7 +19,7 @@ import { agenda, agendaRoute, day, dayRoute, todayRoute } from "./routes.ts"
 
 const createAgendaMark = (today: () => string) => {
   const owed = owedToday
-  return createMemo(() => markOf(owed()), undefined, { equals: unchanged })
+  return createMemo(() => markOf(owed()), { equals: unchanged })
 }
 
 /**

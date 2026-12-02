@@ -2,7 +2,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { CLEARANCE } from "olai-plugin-layout/clearance"
 import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
 import { Result } from "effect"
-import { type Accessor, batch, createEffect, createMemo, createRoot, createSignal, onCleanup, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, Show } from "solid-js"
 import { usePane } from "olai-plugin-navigation/pane"
 import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
@@ -67,8 +67,11 @@ function createPageSession(node: string): PageSession {
     const text = draft()
     const to = pair()
     if (value === null || to === null || state?.talking?.kind !== "agent" || state.unopened != null
-      || state.session?.id !== to.session || state.talking.id !== to.agent || text === "") return
-    keepMessage(value.ui.messages, JSON.stringify([to.agent, to.session]), text, true)
+      || state.session?.id !== to.session || state.talking.id !== to.agent || text === "") return null
+    return { ui: value.ui, key: JSON.stringify([to.agent, to.session]), text }
+  }, handover => {
+    if (handover === null) return
+    keepMessage(handover.ui.messages, handover.key, handover.text, true)
     setDraft("")
   })
   const ready = (to: Conversing): Promise<Chat | null> => new Promise(resolve => {
@@ -76,10 +79,8 @@ function createPageSession(node: string): PageSession {
     createRoot(dispose => {
       const stop = () => { waits.delete(stop); dispose(); resolve(null) }
       waits.add(stop)
-      createEffect(() => {
-        const value = chat()
+      createEffect(() => ({ value: chat(), now: pair() }), ({ value, now }) => {
         if (value === null) return
-        const now = pair()
         waits.delete(stop)
         dispose()
         resolve(same(now, to) ? value : null)
@@ -103,16 +104,16 @@ function createPageSession(node: string): PageSession {
   const start = async (engine: string) => {
     const text = draft()
     if (starting() || text.trim() === "") return
-    batch(() => { setStarting(true); setFailure(null); setDraft("") })
+    setStarting(true)
+    setFailure(null)
+    setDraft("")
     try {
       const result = await runAsync(chatWire().procedures.conversation.startAgentSession({ node, agent: engine }))
       if (agentReadings() !== reading) return
       if (Result.isFailure(result)) {
         // After the await: the words and the refusal appear together.
-        batch(() => {
-          before(text)
-          setFailure(result.failure.message)
-        })
+        before(text)
+        setFailure(result.failure.message)
         return
       }
       const to = result.success

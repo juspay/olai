@@ -16,7 +16,7 @@ import { Effect, Fiber, Stream } from "effect"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { useGo, useShown } from "olai-plugin-navigation/routing"
 import type { Route } from "olai-plugin-navigation/routes"
-import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { TESTID } from "../testids.ts"
 import { clampViewport, type FrameMeta, type InputEvent, type Standing } from "../wire.ts"
 import type { Browsing } from "./client.ts"
@@ -87,7 +87,7 @@ export function BrowserPage(props: {
     if (before !== null) URL.revokeObjectURL(before.src)
   }
   onCleanup(() => show(null))
-  createEffect(on([shown, up, present, visible] as const, ([targetId, pid, open, seen], before) => {
+  createEffect(() => [shown(), up(), present(), visible()] as const, ([targetId, pid, open, seen], before) => {
     if (before === undefined || before[0] !== targetId || before[1] !== pid || before[2] !== open) show(null)
     if (!seen || targetId === null || pid === null || !open) return
     const fiber = Effect.runFork(Stream.runForEach(props.browsing.watch({ targetId, ...ASK }), (got) => Effect.sync(() => {
@@ -100,8 +100,8 @@ export function BrowserPage(props: {
       }
       else say(got.says)
     })).pipe(Effect.catchCause(() => Effect.void)))
-    onCleanup(() => { void Effect.runPromise(Fiber.interrupt(fiber)) })
-  }))
+    return () => { void Effect.runPromise(Fiber.interrupt(fiber)) }
+  })
 
   // THE INPUT QUEUE: one chain per pane, in the order the gestures happened.
   let chain: Promise<unknown> = Promise.resolve()
@@ -159,18 +159,18 @@ export function BrowserPage(props: {
     return want !== null && meta.deviceWidth === want.width && meta.deviceHeight === want.height
   }
   let answered = false
-  createEffect(on([shown, up, box] as const, ([targetId, pid, size]) => {
+  createEffect(() => [shown(), up(), box()] as const, ([targetId, pid, size]) => {
     if (targetId === null || pid === null || size === null) return
     settle(true)
     answered = false
     setAsked(size)
     const done = window.setTimeout(() => settle(false), 2_000)
-    onCleanup(() => clearTimeout(done))
     void Effect.runPromise(calls.tab.resize({ targetId, ...size })).then(
       () => { answered = true },
       (failure) => { settle(false); say(sayOf(failure)) },
     )
-  }))
+    return () => clearTimeout(done)
+  })
   const sized = () => {
     const want = asked()
     const now = box()
@@ -180,7 +180,12 @@ export function BrowserPage(props: {
   // 0×0, which would clamp to the smallest viewport and, asked last, win the
   // tab from a pane on screen), so only a shown pane's box counts, and it is
   // read again as the pane comes back.
-  const measure = (element: HTMLElement) => {
+  //
+  // A ref hands over an element and nothing else: it runs with no owner, so
+  // the observer, the effect and the wheel listener are set up HERE, in the
+  // owner that draws the viewer, and go when that branch does.
+  const watchViewer = () => {
+    let element: HTMLDivElement | undefined
     let quiet = 0
     let latest: { readonly width: number; readonly height: number } | undefined
     const consider = () => {
@@ -191,21 +196,31 @@ export function BrowserPage(props: {
       const changed = held === null || held.width !== next.width || held.height !== next.height
       reshape(changed)
       if (!changed) return
-      // One batch, so the resize's own settling begins as the move ends.
-      quiet = window.setTimeout(() => batch(() => { reshape(false); setBox(next) }), SETTLE_MS)
+      // One frame's worth of writes, so the resize's own settling begins as
+      // the move ends.
+      quiet = window.setTimeout(() => { reshape(false); setBox(next) }, SETTLE_MS)
     }
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       latest = entry.contentRect
       consider()
     })
-    observer.observe(element)
-    createEffect(on(visible, (seen) => {
+    createEffect(() => visible(), (seen) => {
       // The content box, as the observer reports it: inside the border.
-      if (seen) latest = { width: element.clientWidth, height: element.clientHeight }
+      if (seen && element !== undefined) latest = { width: element.clientWidth, height: element.clientHeight }
       consider()
-    }, { defer: true }))
-    onCleanup(() => { clearTimeout(quiet); observer.disconnect() })
+    }, { defer: true })
+    onCleanup(() => {
+      clearTimeout(quiet)
+      observer.disconnect()
+      element?.removeEventListener("wheel", onWheel)
+    })
+    return (next: HTMLDivElement) => {
+      element = next
+      viewer = next
+      observer.observe(next)
+      next.addEventListener("wheel", onWheel, { passive: false })
+    }
   }
 
   const [holding, hold] = createSignal(false)
@@ -226,9 +241,13 @@ export function BrowserPage(props: {
     if (text !== "") send({ kind: "text", text })
   }
 
-  // THE ADDRESS BAR shows the live URL until somebody types in it.
-  const [typing, type] = createSignal<string | null>(null)
-  createEffect(on(shown, () => type(null)))
+  // THE ADDRESS BAR shows the live URL until somebody types in it — and a new
+  // tab is a new box, so what was typed is derived from which tab is shown:
+  // moving to another one puts the live URL back.
+  const [typing, type] = createSignal<string | null>(() => {
+    shown()
+    return null
+  })
   const navigate = () => {
     const targetId = shown()
     const url = typing()
@@ -322,12 +341,7 @@ export function BrowserPage(props: {
                   if (event.key === "Enter") { event.preventDefault(); navigate(); event.currentTarget.blur() }
                   if (event.key === "Escape") { type(null); event.currentTarget.blur() }
                 }} />
-              <div ref={(element) => {
-                viewer = element
-                measure(element)
-                element.addEventListener("wheel", onWheel, { passive: false })
-                onCleanup(() => element.removeEventListener("wheel", onWheel))
-              }}
+              <div ref={watchViewer()}
                 class="relative min-h-0 flex-1 overflow-hidden rounded border border-rule outline-none focus:border-ink"
                 tabindex={0} aria-label="Page" data-testid={TESTID.browserViewer} data-keys={holding() ? "page" : "app"} data-sized={sized() ? "true" : "false"}
                 onFocus={() => hold(true)} onBlur={() => hold(false)}

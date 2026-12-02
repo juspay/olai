@@ -50,7 +50,7 @@
  */
 import type { Claims } from "@olai/format"
 import type { NodeHit } from "@olai/format"
-import { type Accessor, createMemo, createSelector, createSignal, For, onMount, Show, type Signal } from "solid-js"
+import { type Accessor, createMemo, createSelector, createSignal, For, onSettled, Show, type Signal } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { listKey } from "@olai/web/client/keys.ts"
@@ -190,9 +190,9 @@ export function Shortlist(props: {
   const row = (index: number): HitRow => rows()[index]!
 
   // WHAT IS BEING JUDGED, handed to the door once — the accessor, not the
-  // answer. `onMount` rather than the component body so the hand-off is outside
-  // the render pass, and once rather than per answer because what the door
-  // needs is the list itself: it derives its question from this, and the
+  // answer. `onSettled` rather than the component body so the hand-off is
+  // outside the render pass, and once rather than per answer because what the
+  // door needs is the list itself: it derives its question from this, and the
   // verdicts it sends back arrive as `refusing.why`.
   //
   // NOT HANDED BACK when this list goes, which was tried and is worse: the
@@ -201,7 +201,7 @@ export function Shortlist(props: {
   // all — a round trip spent saying the gesture is over. A door reads this only
   // while it has something to ask about (`../move/moving.tsx` asks nothing with
   // no row standing), so a spent accessor is simply never read.
-  onMount(() => {
+  onSettled(() => {
     props.refusing?.asked?.(hits)
   })
 

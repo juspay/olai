@@ -293,7 +293,7 @@ export const createReading = (
   const held = createMemo<Answered | undefined>((was) => {
     if (holding?.() === true) return was
     return answered() ?? was
-  }, undefined)
+  })
   const page = createMemo(() => held()?.page)
   const pending = createMemo(() => {
     const wanted = request()

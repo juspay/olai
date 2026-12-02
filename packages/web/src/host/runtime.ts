@@ -275,10 +275,10 @@ export const composeTo = async (
   // the page was rebuilt from a table where its consumers still stood. See
   // {@link composing}, which carries the whole argument and the defect.
   //
-  // NOT `batch()`, and it could not be: the disposes and mounts below are
-  // awaited, and Solid's batch spans a synchronous call. What this suppresses
-  // is the notification rather than the write, which is the same guarantee held
-  // across an `await`.
+  // NOT A BATCH, and it could not be: the disposes and mounts below are
+  // awaited, and Solid batches the writes of one microtask. What this
+  // suppresses is the notification rather than the write, which is the same
+  // guarantee held across an `await`.
   composing += 1
   try {
     await recompose(halves, restart)

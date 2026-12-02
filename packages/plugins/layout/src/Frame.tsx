@@ -62,9 +62,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
   setMenuOpen(false)
   onCleanup(() => setMenuOpen(false))
 
-  createEffect(() => {
-    if (desktop()) setMenuOpen(false)
-  })
+  createEffect(desktop, (wide) => { if (wide) setMenuOpen(false) })
 
   const split = router.split
   /** WHEN A SPLIT IS COLUMNS: on a desktop. The same list below `md` is one
@@ -73,7 +71,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
   const columns = createMemo(() => split() && desktop())
   const ready = createMemo(() => props.slots.read(contentStatus).every(({ value }) => value.ready()))
   onCleanup(router.drawContent(ready))
-  const started = createMemo((was: boolean) => was || ready(), false)
+  const started = createMemo((was = false) => was || ready())
 
   return (
       <RouterProvider router={router}>

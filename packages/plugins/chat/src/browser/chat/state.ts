@@ -52,7 +52,7 @@ import { Effect } from "effect"
 import { type Attached, CHAT_OFF, type ChatEntry, type ChatState, type Conversing, type PanelAddress, agentIn, transcriptRows, sayingRows, TRANSCRIPT_PAGE } from "olai-plugin-chat/wire"
 import { type OpFailure, UsageFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
-import { type Accessor, createEffect, createMemo, createSelector, createSignal, on, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSelector, createSignal, onCleanup } from "solid-js"
 import { chatWire } from "../wire.ts"
 
 import { type Call, run, runAsync } from "@olai/web/client/run.ts"
@@ -597,10 +597,12 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   })
   createEffect(() => {
     const current = served()
-    if (current.unopened === null && (("session" in conv ? current.session?.id !== conv.session : current.session === null) || current.uploadScope === null)) return
-    const scope = current.unopened === null ? current.uploadScope : null
-    for (const settle of awaiting()) settle(scope)
-    if (awaiting().size > 0) setAwaiting(new Set<(scope: string | null) => void>())
+    if (current.unopened === null && (("session" in conv ? current.session?.id !== conv.session : current.session === null) || current.uploadScope === null)) return null
+    return { scope: current.unopened === null ? current.uploadScope : null, waiting: awaiting() }
+  }, ready => {
+    if (ready === null) return
+    for (const settle of ready.waiting) settle(ready.scope)
+    if (ready.waiting.size > 0) setAwaiting(new Set<(scope: string | null) => void>())
   })
   const sendingScope = (): Promise<string | null> => {
     const current = served()
@@ -632,11 +634,9 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   // and a press still counted here would be a fiction outliving its cause. It
   // is also the bound on the one way the count could stick: a call that never
   // settles never runs its `done`.
-  createEffect(
-    on(() => served().status, (status) => {
-      if (status !== "idle") setStarting(0)
-    }, { defer: true }),
-  )
+  createEffect(() => served().status, (status) => {
+    if (status !== "idle") setStarting(0)
+  }, { defer: true })
 
   /** A verb that opens a conversation: the panel says so from the click, and
    *  stops saying it when the call comes back — however it went. `max(0, …)`
@@ -678,11 +678,9 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   //
   // The transcript preview closes on a session change. Attachment thumbnails
   // instead follow the live upload scope, so remounting does not discard them.
-  createEffect(
-    on(() => state().session?.id, () => {
-      closePreview()
-    }, { defer: true }),
-  )
+  createEffect(() => state().session?.id, () => {
+    closePreview()
+  }, { defer: true })
 
   ui.uploadScope.bind(() => state().uploadScope)
 

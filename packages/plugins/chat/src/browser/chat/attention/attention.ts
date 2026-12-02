@@ -33,19 +33,20 @@ export const createAttention = (router: Router): void => {
         /** SOMEBODY is looking (the alerts' question) and THIS document is (the
          *  acknowledgement's) — `watching.ts` argues why those are two. */
         const watching = createWatching(() => currentChat() !== undefined, id)
-        createEffect<Awaiting | undefined>(before => {
+        createEffect(() => {
           const now: Row | undefined = reading()
-          const next = { count: now?.waiting ?? 0, watched: watching.watched() }
+          return { row: now, count: now?.waiting ?? 0, watched: watching.watched() }
+        }, (next, before) => {
           const alarm = alarmFor(before, next)
           badges.set(id, alarm.badge)
           wear()
+          const now = next.row
           if (alarm.alert && now !== undefined) {
             alerts.chime()
             const chat = currentChat()
             void alerts.notify({ ...noticeOf({ session: null, asking: now.waiting }, chat?.ui.question.value(), now.title),
               tag: `olai:awaiting:${now.id}`, title: now.title })
           }
-          return next
         })
         /**
          * ONE LINE TO ACKNOWLEDGE, AND NOTHING ELSE: which conversation, and the
@@ -67,7 +68,7 @@ export const createAttention = (router: Router): void => {
           return now === undefined || said === null || now.session === null || !now.unread
             ? null
             : { agent: now.engine, session: now.session, at: said.at }
-        }, null, {
+        }, {
           equals: (was, now) => was?.agent === now?.agent && was?.session === now?.session && was?.at === now?.at,
         })
         /**
@@ -96,14 +97,14 @@ export const createAttention = (router: Router): void => {
          * would not do something — an app that silently failed to remember what
          * you read would go on doing it with nothing anywhere saying why.
          */
-        createEffect(() => {
-          const line = unreadLine()
-          if (line === null || !watching.here()) return
+        createEffect(() => watching.here() ? unreadLine() : null, line => {
+          if (line === null) return
           run(
             chatWire().procedures.conversation.seen(line),
             failure => grumble(`chat.seen:${id}`, "olai: this conversation could not be marked as read", failure),
           )
         })
   })
-  createEffect(() => { circuits() })
+  // Reading the map is what gives each agent its circuit; nothing else reads it.
+  createEffect(circuits, () => {})
 }

@@ -37,7 +37,7 @@ export function SelfDrawnPage() {
   const route = createMemo(() => router.panes()[here()]!.route())
   // The same PAGE across a `?q=` keystroke, so the face is not handed a fresh
   // value for a change that was only the filter.
-  const opened = createMemo(route, undefined, { equals: router.routes.samePage })
+  const opened = createMemo(route, { equals: router.routes.samePage })
   const face = createMemo(() => {
     const mounted = router.routes.face(opened())
     return mounted?.kind === "self-drawn" ? mounted : null

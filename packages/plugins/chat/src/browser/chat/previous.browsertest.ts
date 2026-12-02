@@ -12,7 +12,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { type Accessor, createMemo, createRoot, createSignal, type Owner, getOwner, runWithOwner } from "solid-js"
+import { type Accessor, createMemo, createRoot, createSignal, flush, type Owner, getOwner, runWithOwner } from "solid-js"
 
 import { createPrevious } from "./previous.ts"
 
@@ -49,6 +49,7 @@ const rows = (initial: ReadonlyArray<string>) => {
   const set = (next: ReadonlyArray<string>) => {
     for (const key of next) if (!scopes.has(key)) draw(key)
     setOrder(next)
+    flush()
     for (const [key, release] of scopes) {
       if (next.includes(key)) continue
       release()

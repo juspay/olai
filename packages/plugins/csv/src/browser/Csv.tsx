@@ -81,7 +81,7 @@
  */
 import { TESTID } from "olai-plugin-csv/testids"
 import { csvTable } from "@olai/format"
-import { createEffect, createSignal, onCleanup, createMemo, createUniqueId, For, Show } from "solid-js"
+import { createEffect, createSignal, createMemo, createUniqueId, For, Show } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { WITHIN } from "@olai/web/client/layer.ts"
@@ -102,14 +102,15 @@ export function Csv(props: { readonly file: string }) {
   createEffect(() => {
     const directory = servedDirectory()
     const file = props.file
-    const revision = directory?.head(() => file)()
+    return { directory, file, revision: directory?.head(() => file)() }
+  }, ({ directory, file, revision }) => {
     if (directory === undefined || revision === undefined) { setServed(undefined); return }
     const controller = new AbortController()
-    onCleanup(() => controller.abort())
     void Effect.runPromise(directory.body(file), { signal: controller.signal }).then(
       body => { if (!controller.signal.aborted) setServed(body) },
       () => { if (!controller.signal.aborted) setServed({ text: null, refused: true }) },
     )
+    return () => controller.abort()
   })
   // ONE PARSE per body, not one per row drawn. A memo rather than a call in the
   // markup: `<For>` reads its source once per change, but the clamp line below

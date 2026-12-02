@@ -101,10 +101,15 @@ export const createConfirming = (
    * a question anybody is being asked, and the frame that lands one is usually
    * the very frame that changes the subject.
    */
-  createEffect(() => {
-    subject()
-    setWhere((was) => (was === "asking" ? "offered" : was))
-  })
+  createEffect(
+    () => subject(),
+    () => {
+      setWhere((was) => (was === "asking" ? "offered" : was))
+    },
+    // Deferred: the run at creation could only ever find `offered` and write
+    // it back, and what disarms is the subject MOVING.
+    { defer: true },
+  )
 
   return {
     where,

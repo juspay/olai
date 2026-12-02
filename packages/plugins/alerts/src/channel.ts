@@ -10,7 +10,7 @@ type Devices = Pick<Channel, "notify" | "chime" | "wear">
  * without a desktop. Nothing is queued for a later gesture or preference. */
 export const gateDevices = (choices: Choices, devices: Devices): Devices => {
   let active = true
-  createEffect(() => { if (!choices.alertsOn()) devices.wear(0) })
+  createEffect(() => choices.alertsOn(), (on) => { if (!on) devices.wear(0) })
   onCleanup(() => { active = false; devices.wear(0) })
   return {
     notify: async (notice: Notice) => { if (active && choices.alertsOn()) await devices.notify(notice) },

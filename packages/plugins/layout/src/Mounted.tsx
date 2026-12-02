@@ -96,7 +96,7 @@ export function PluginsMounted(props: { readonly children: JSX.Element }): JSX.E
   // `props.children` is read through the props each time rather than captured,
   // so Solid's own laziness over the tree is untouched — a mount that never
   // draws its children costs nothing below it.
-  const mounts = createMemo(() => hung("app.mount"), undefined, {
+  const mounts = createMemo(() => hung("app.mount"), {
     // Other slots can change without changing the contexts around this page.
     equals: (before, after) => before.length === after.length
       && before.every((one, index) => one.plugin === after[index]?.plugin

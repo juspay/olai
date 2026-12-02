@@ -74,17 +74,19 @@ const same = (was: Asking | null, is: Asking | null): boolean =>
  * the list from before.
  */
 export const createTags = (asking: Accessor<Asking | null>): Tags => {
-  const wanted = createMemo(asking, null, { equals: same })
+  const wanted = createMemo(asking, { equals: same })
   const [asked, setAsked] = createSignal<Asking | null>(null, { equals: same })
   const settle = debounce(setAsked, SETTLE_MS)
-  createEffect(() => {
-    const query = wanted()
-    if (query !== null) settle(query)
-    else {
-      settle.clear()
-      setAsked(null)
-    }
-  })
+  createEffect(
+    () => wanted(),
+    (query) => {
+      if (query !== null) settle(query)
+      else {
+        settle.clear()
+        setAsked(null)
+      }
+    },
+  )
   const input = createMemo(() => {
     const query = asked()
     return query === null ? null : { ...query, limit: LIMIT }
@@ -99,7 +101,7 @@ export const createTags = (asking: Accessor<Asking | null>): Tags => {
     const value = answer()
     if (value !== undefined) return { query, value }
     return previous?.query.sigil === query.sigil ? previous : undefined
-  }, undefined)
+  })
   return {
     rows: () => held()?.value.tags ?? [],
     failure: () => answer.error()?.message ?? null,

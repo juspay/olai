@@ -166,7 +166,6 @@ export function Result(props: {
         links: false,
       })
     },
-    undefined,
     {
       equals: (was, now) =>
         was === undefined || now === undefined

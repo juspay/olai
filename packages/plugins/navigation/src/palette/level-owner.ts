@@ -18,7 +18,7 @@
  *   drawing is, disposed when the step goes or the drawing does — one
  *   `onCleanup`, here.
  */
-import { batch, createEffect, createMemo, createRoot, createSignal, mapArray, onCleanup, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, mapArray, onCleanup, untrack, type Accessor } from "solid-js"
 import type { Said } from "@olai/web/client/saying.ts"
 import type { PaletteAdapter } from "../index.ts"
 import { filterItems, type PaletteItem } from "./items.ts"
@@ -190,7 +190,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * whether the root still stands: it is read here and nowhere else, so the
    * standing check runs again exactly when the flag moves.
    */
-  const shape = createMemo(() => path(), [], {
+  const shape = createMemo(() => path(), {
     equals: (was, now) =>
       was.length === now.length
       && was.every((step, at) => step.serial === now[at]!.serial && step.busy === now[at]!.busy),
@@ -212,7 +212,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * OBJECT for as long as its level stands, so a `<For>` over these keeps the
    * crumbs it already drew when a level is added or popped.
    */
-  const serials = createMemo(() => standingLives().map((live) => live.serial), [], {
+  const serials = createMemo(() => standingLives().map((live) => live.serial), {
     equals: (was, now) => was.length === now.length && was.every((serial, at) => serial === now[at]),
   })
   const crumbs = createMemo(mapArray(serials, (serial): Crumb => {
@@ -262,14 +262,12 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     if (dropped.length === 0) return
     abortSteps(dropped)
     const gone = untrack(lives).slice(kept.length)
-    batch(() => {
-      host.touched()
-      setPath(kept)
-      setLives((all) => all.slice(0, kept.length))
-      host.relist(kept.length > 0)
-      host.hush()
-      announce(kept)
-    })
+    host.touched()
+    setPath(kept)
+    setLives((all) => all.slice(0, kept.length))
+    host.relist(kept.length > 0)
+    host.hush()
+    announce(kept)
     for (const live of gone) live.dispose()
     if (focus) host.focus()
   }
@@ -282,15 +280,16 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     if (adapter === undefined) return
     const step = openStep(item.id, item.label, level, adapter)
     const live = openLive(step)
-    batch(() => {
-      host.touched()
-      if (below === undefined) host.leaveRoot()
-      setPath((steps) => drill(steps, step))
-      setLives((all) => [...all, live])
-      host.relist(true)
-      host.hush()
-      announce(untrack(path))
-    })
+    // The path these levels make is carried rather than read back: a write
+    // does not land until the flush.
+    const steps = drill(untrack(path), step)
+    host.touched()
+    if (below === undefined) host.leaveRoot()
+    setPath(steps)
+    setLives((all) => [...all, live])
+    host.relist(true)
+    host.hush()
+    announce(steps)
     host.focus()
   }
 
@@ -323,13 +322,11 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   /** Put a resolved path in place of whatever was open. */
   const install = (opened: ReadonlyArray<TopLevel>) => {
     const gone = untrack(lives)
-    batch(() => {
-      host.touched()
-      setPath(opened.map((one) => one.step))
-      setLives(opened.map((one) => one.live))
-      host.relist(opened.length > 0)
-      announce(opened.map((one) => one.step))
-    })
+    host.touched()
+    setPath(opened.map((one) => one.step))
+    setLives(opened.map((one) => one.live))
+    host.relist(opened.length > 0)
+    announce(opened.map((one) => one.step))
     for (const live of gone) live.dispose()
   }
 
@@ -367,11 +364,10 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   /** THE CONTRIBUTION BEHIND AN OPEN LEVEL STOPPED STANDING: take down what
    *  it opened (its scopes, its submits) and stand at the deepest level that
    *  is still there. `standingLives` already stopped drawing it. */
-  createEffect(() => {
-    const standingNow = standingLives()
-    if (standingNow.length === untrack(lives).length) return
-    const lost = untrack(path)[standingNow.length]
-    untrack(() => pop(standingNow.length, false))
+  createEffect(standingLives, (standingNow) => {
+    if (standingNow.length === lives().length) return
+    const lost = path()[standingNow.length]
+    pop(standingNow.length, false)
     if (lost !== undefined) fellBack(lost)
   })
 

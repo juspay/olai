@@ -45,7 +45,7 @@ export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*
   yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
     const root = document.documentElement
     const previous = root.getAttribute(KEYS_SETTLING)
-    createRenderEffect(() => root.setAttribute(KEYS_SETTLING, String(quiescence.count())))
+    createRenderEffect(() => quiescence.count(), (count) => { root.setAttribute(KEYS_SETTLING, String(count)) })
     return () => {
       dispose()
       if (previous === null) root.removeAttribute(KEYS_SETTLING)

@@ -1,4 +1,4 @@
-import { batch, createMemo, createSignal, untrack } from "solid-js"
+import { createMemo, createSignal, untrack } from "solid-js"
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import type { LivePane } from "../routing.tsx"
 import type { Route } from "../routes.ts"
@@ -24,7 +24,7 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting) {
   const ids = () => untrack(panes).map(one => one.id)
   const sameRoute = (a: Route, b: Route) => a.kind === b.kind && routes.href(a) === routes.href(b)
     && (a.kind !== "plugin" || b.kind !== "plugin" || a.source === b.source)
-  const setWorkspace = (next: Workspace, keys?: readonly string[]) => batch(() => {
+  const setWorkspace = (next: Workspace, keys?: readonly string[]) => {
     const incoming = panesOf(next)
     const previous = held
     const unused = new Set(previous)
@@ -52,7 +52,7 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting) {
       : { ...layout, children: layout.children.map(child => ({ ...child, layout: reuse(child.layout) })) }
     publish({ ...next, layout: reuse(next.layout) })
     if (held.length !== previous.length || held.some((one, i) => one !== previous[i])) setPanes(held.map(one => one.value))
-  })
+  }
   return { workspace, setWorkspace, panes, ids,
     focusIndex: createMemo(() => workspace().focus), split: createMemo(() => !isLone(workspace())) }
 }

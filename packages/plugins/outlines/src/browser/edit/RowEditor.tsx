@@ -37,7 +37,7 @@ import { useShown } from "olai-plugin-navigation/routing"
  * parent is folded — are places the tree draws no body under.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { createMemo, createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
 
 import { takingOfflineFocus } from "@olai/web/client/connection/focus.ts"
 import { createCompletion } from "../complete/completing.tsx"
@@ -528,7 +528,7 @@ const takeCaret = (
     editor.rememberRange({ slot, start: field.selectionStart ?? 0,
       end: field.selectionEnd ?? 0, direction: field.selectionDirection ?? "none" })
   }
-  onMount(() => {
+  onSettled(() => {
     const field = element()
     // `select` covers explicit ranges, but typing and ordinary arrow movement
     // also change the caret that a rebuilt field must restore.
@@ -538,11 +538,11 @@ const takeCaret = (
       if (document.activeElement === field) remember()
     }
     document.addEventListener("selectionchange", selectionChanged)
-    onCleanup(() => {
+    return () => {
       field.removeEventListener("select", remember)
       field.removeEventListener("input", remember)
       document.removeEventListener("selectionchange", selectionChanged)
-    })
+    }
   })
   const takeCaret = () => {
     if (!shown()) return
@@ -562,12 +562,15 @@ const takeCaret = (
     said.then?.()
   }
   onCleanup(editor.onCaret(takeCaret))
-  createEffect(on(() => [editor.resuming(), armed(), shown()], () => {
-    // Keyed rows may move after effects in this update. Focus the final DOM.
-    let current = true
-    queueMicrotask(() => { if (current) takeCaret() })
-    onCleanup(() => { current = false })
-  }))
+  createEffect(
+    () => [editor.resuming(), armed(), shown()] as const,
+    () => {
+      // Keyed rows may move after effects in this update. Focus the final DOM.
+      let current = true
+      queueMicrotask(() => { if (current) takeCaret() })
+      return () => { current = false }
+    },
+  )
 }
 
 /**

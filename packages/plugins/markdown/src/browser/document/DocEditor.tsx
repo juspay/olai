@@ -32,7 +32,7 @@
  * so save-time is never the first anyone hears of a conflict.
  */
 import { TESTID } from "olai-plugin-markdown/testids"
-import { createMemo, onMount, Show } from "solid-js"
+import { createMemo, onSettled, Show } from "solid-js"
 
 import { useHistory } from "../history.ts"
 import { Refused } from "@olai/web/client/Refused.tsx"
@@ -92,7 +92,7 @@ export function DocEditor(props: {
   }
 
   let editor: HTMLTextAreaElement | undefined
-  onMount(() => {
+  onSettled(() => {
     // The body arrives independently of navigation. By then the user may
     // already be typing the next filename (or another field); mounting this
     // editor must not redirect their next key into the document instead.

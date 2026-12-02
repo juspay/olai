@@ -60,20 +60,23 @@ export function MenuSaid(props: { readonly said: Said | null }) {
     setAt({ left: box.left, top: box.bottom + 2 })
   }
 
-  createEffect(() => {
-    if (props.said === null) {
-      setAt(null)
-      return
-    }
-    measure()
-    window.addEventListener("resize", measure)
-    // Capture: the pane that moves under a line is not the window.
-    document.addEventListener("scroll", measure, true)
-    onCleanup(() => {
-      window.removeEventListener("resize", measure)
-      document.removeEventListener("scroll", measure, true)
-    })
-  })
+  createEffect(
+    () => props.said,
+    (said) => {
+      if (said === null) {
+        setAt(null)
+        return
+      }
+      measure()
+      window.addEventListener("resize", measure)
+      // Capture: the pane that moves under a line is not the window.
+      document.addEventListener("scroll", measure, true)
+      return () => {
+        window.removeEventListener("resize", measure)
+        document.removeEventListener("scroll", measure, true)
+      }
+    },
+  )
 
   return (
     <span ref={host} class="contents">

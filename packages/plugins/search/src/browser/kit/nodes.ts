@@ -53,12 +53,11 @@ export function createSearch(
   const wanted = createMemo<Question | null>(() => {
     const query = text()?.trim() ?? ""
     return query.length >= MIN_LENGTH ? { query, kind: kind?.() } : null
-  }, null, { equals: (a, b) => a?.query === b?.query && a?.kind === b?.kind })
+  }, { equals: (a, b) => a?.query === b?.query && a?.kind === b?.kind })
   const [asked, setAsked] = createSignal<Question | null>(null)
   const settle = debounce(setAsked, SETTLE_MS)
   onCleanup(() => settle.clear())
-  createEffect(() => {
-    const query = wanted()
+  createEffect(wanted, (query) => {
     if (query !== null) settle(query)
     else {
       settle.clear()
@@ -82,7 +81,7 @@ export function createSearch(
     if (wanted() === null || question === null || answer.error() !== undefined) return undefined
     const value = answer()
     return value === undefined ? previous : { question, value }
-  }, undefined, { equals: (a, b) => a?.question === b?.question && a?.value === b?.value })
+  }, { equals: (a, b) => a?.question === b?.question && a?.value === b?.value })
   const answering = () => {
     const got = held()
     return got !== undefined && got.question.query === wanted()?.query && got.question.kind === wanted()?.kind ? got.question.query : null

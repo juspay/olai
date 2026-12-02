@@ -20,7 +20,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import { mountLater } from "./mounting.ts"
 
@@ -39,6 +39,8 @@ test("what the mount made is released when its owner goes", async () => {
     mountLater(chunk.load, () => { made += 1; return () => { released += 1 } }, () => { failed += 1 })
     return dispose
   })
+  // The mount is the settle's, so the chunk is not asked for until one runs.
+  flush()
   await chunk.arrive("the emulator")
   expect([made, released, failed]).toEqual([1, 0, 0])
   dispose()
@@ -54,6 +56,7 @@ test("a mount whose owner goes while the chunk is in flight never makes anything
     mountLater(chunk.load, () => { made += 1; return () => { released += 1 } }, () => { failed += 1 })
     return dispose
   })
+  flush()
   dispose()
   await chunk.arrive("the emulator")
   expect([made, released, failed]).toEqual([0, 0, 0])
@@ -67,6 +70,7 @@ test("a chunk that will not fetch is said, and not said to an owner that has gon
       mountLater(() => promise, () => () => {}, () => { failed += 1 })
       return dispose
     })
+    flush()
     if (closed) dispose()
     reject(new Error("no network"))
     await promise.catch(() => undefined)

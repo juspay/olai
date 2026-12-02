@@ -78,7 +78,7 @@ export const overlayRoot = (parent?: HTMLElement): HTMLDivElement => {
   const shown = useShown()
   const page = document.createElement("div")
   ;(parent ?? root).append(page)
-  createRenderEffect(() => { page.style.display = shown() ? "contents" : "none" })
+  createRenderEffect(() => shown(), (here) => { page.style.display = here ? "contents" : "none" })
   onCleanup(() => page.remove())
   return page
 }

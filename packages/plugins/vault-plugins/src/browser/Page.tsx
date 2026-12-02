@@ -385,20 +385,21 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
  * instead of the page.
  */
 function Beside(props: { readonly door: BesideDoor; readonly item: AgentItem; readonly from: () => number }) {
-  // AN EFFECT AND NOT A COMPUTED: opening a pane WRITES the router's own
-  // state, and a computed runs inside the render pass that is reading it. A
+  // AN EFFECT AND NOT A DERIVATION: opening a pane WRITES the router's own
+  // state, and a derivation runs inside the render pass that is reading it. A
   // write into another row's signals while this page is being built is the
   // shape Solid warns about and this tree keeps out of its faces; what this
   // wants is "after the page exists, put the conversation beside it", which is
   // an effect.
-  createEffect<string | undefined>((before) => {
-    const key = itemKey(props.item)
-    if (before === key) return before
-    const here = props.from()
-    props.door.open({ item: props.item, from: here })
-    router()?.focus(here)
-    return key
-  })
+  createEffect(
+    () => itemKey(props.item),
+    (key, before) => {
+      if (before === key) return
+      const here = props.from()
+      props.door.open({ item: props.item, from: here })
+      router()?.focus(here)
+    },
+  )
   return null
 }
 

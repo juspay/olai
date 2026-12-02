@@ -56,7 +56,7 @@ export function DocumentPage(props: {
   readonly custom: Custom
 }) {
   const here = usePaneId()
-  const identity = createMemo(() => ({ file: props.file, pane: here() }), undefined, {
+  const identity = createMemo(() => ({ file: props.file, pane: here() }), {
     equals: (a, b) => a.file === b.file && a.pane === b.pane,
   })
   return (

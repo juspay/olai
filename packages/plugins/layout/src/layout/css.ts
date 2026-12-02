@@ -25,21 +25,26 @@ export const publishLayoutCss = (thumbed: () => boolean = () => false): void => 
       else style.removeProperty(name)
     }
   })
-  createEffect(() => {
-    const root = document.documentElement
-    root.style.setProperty("--width-sidebar", sidebarOpen() ? `${sidebarWidth()}px` : "var(--width-rail)")
-    // The thumb bar is the phone's: a desktop reserves nothing at its foot.
-    root.style.setProperty("--height-bottom-chrome", thumbed() && !desktop() ? "var(--height-thumbs)" : "0px")
-    // WHAT AN IN-PAGE JUMP KEEPS CLEAR. On a phone the DOCUMENT is the
-    // scrollport and the bar — with the strip of tabs under it while a lane
-    // has one — is pinned over its top, so a `#heading` followed there landed
-    // under that chrome, with the line somebody asked for behind it. A
-    // desktop's columns are their own scrollports and clear their own chrome,
-    // so nothing is written there at all.
-    if (desktop()) root.style.removeProperty("scroll-padding-top")
-    else {
-      root.style.setProperty("scroll-padding-top",
-        phoneTabs() ? "calc(var(--height-header) + var(--height-tabs))" : "var(--height-header)")
-    }
-  })
+  createEffect(
+    () => ({
+      sidebar: sidebarOpen() ? `${sidebarWidth()}px` : "var(--width-rail)",
+      // The thumb bar is the phone's: a desktop reserves nothing at its foot.
+      bottom: thumbed() && !desktop() ? "var(--height-thumbs)" : "0px",
+      // WHAT AN IN-PAGE JUMP KEEPS CLEAR. On a phone the DOCUMENT is the
+      // scrollport and the bar — with the strip of tabs under it while a lane
+      // has one — is pinned over its top, so a `#heading` followed there landed
+      // under that chrome, with the line somebody asked for behind it. A
+      // desktop's columns are their own scrollports and clear their own chrome,
+      // so nothing is written there at all.
+      scrollPadding: desktop() ? undefined
+        : phoneTabs() ? "calc(var(--height-header) + var(--height-tabs))" : "var(--height-header)",
+    }),
+    (next) => {
+      const root = document.documentElement
+      root.style.setProperty("--width-sidebar", next.sidebar)
+      root.style.setProperty("--height-bottom-chrome", next.bottom)
+      if (next.scrollPadding === undefined) root.style.removeProperty("scroll-padding-top")
+      else root.style.setProperty("scroll-padding-top", next.scrollPadding)
+    },
+  )
 }

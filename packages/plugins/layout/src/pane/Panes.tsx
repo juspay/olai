@@ -17,7 +17,7 @@
  */
 import { TESTID } from "olai-plugin-layout/testids"
 import type {Navigation} from "olai-plugin-navigation/contract"
-import { createSignal,createMemo,createSelector,createComputed,createEffect,on,For,onCleanup,Show } from "solid-js"
+import { createSignal,createMemo,createSelector,createEffect,createRenderEffect,For,onCleanup,Show } from "solid-js"
 
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { LAYER, WITHIN } from "@olai/web/client/layer.ts"
@@ -68,19 +68,19 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   // Read positions and the lane box before hiding its contents. Restore after
   // it has geometry, before transcript followers perform their next-frame jump.
   const visible = router.shown
-  createComputed(on(visible, shown => {
+  createRenderEffect(visible, shown => {
     if (!shown) {
       const box = host?.getBoundingClientRect()
       if (box && box.width > 0 && box.height > 0) setLaneBox(box)
       for (const host of scrolls.keys()) scrolls.set(host, readScroll(host))
     }
-  }))
-  createEffect(on(visible, shown => {
+  })
+  createEffect(visible, shown => {
     if (shown) queueMicrotask(() => {
       if (!alive || !router.shown()) return
       for (const [host, at] of scrolls) restoreScroll(host, at)
     })
-  }))
+  })
   let row: HTMLDivElement | undefined
   const [live, setLive] = createSignal<ReadonlyArray<number> | undefined>()
   const grow = createMemo(() => live() ?? flexOf(router.panes().map(pane => ({ route: pane.route(), width: pane.width() }))))
@@ -97,7 +97,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
    * before it had left the window.
    *
    * So the place is remembered per PANE, and the two halves are two phases of
-   * one update: the leaving tab's position is read in a `createComputed`,
+   * one update: the leaving tab's position is read in a `createRenderEffect`,
    * which runs before the DOM is touched and therefore still measures the
    * page that is on screen, and the arriving tab's is put back in a
    * `createEffect`, after the swap. A tab nobody has read yet starts at the
@@ -132,17 +132,17 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   const tabbed = createMemo(() => router.split() && !desktop())
   const places = new Map<string, number>()
   /** The tab in front and the page it is showing — the pair a place belongs
-   *  to. A memo of both, so what `on` hands back as `before` is the pane AND
-   *  the page it was showing while it was on screen. */
+   *  to. A memo of both, so what an effect is handed as `before` is the pane
+   *  AND the page it was showing while it was on screen. */
   const front = createMemo(() => {
     const pane = router.panes()[router.focusIndex()]
     return pane === undefined ? undefined : { id: pane.id, page: router.routes.href(pane.route()) }
   })
   const placeOf = (at: { readonly id: string; readonly page: string }): string => `${at.id}\n${at.page}`
-  createComputed(on(front, (now, before) => {
+  createRenderEffect(front, (now, before) => {
     if (!tabbed() || before === undefined || before.id === now?.id && before.page === now.page) return
     places.set(placeOf(before), window.scrollY)
-  }))
+  })
   /** The restore still being asked for, while the arriving tab is short of
    *  the place it was left. */
   let asking: (() => void) | undefined
@@ -172,7 +172,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     for (const gesture of TAKEOVER) addEventListener(gesture, stop, { passive: true })
     growing.observe(document.documentElement)
   }
-  createEffect(on(front, (now, before) => {
+  createEffect(front, (now, before) => {
     if (!tabbed() || now === undefined || before === undefined || before.id === now.id) return
     // Reading the height first is what makes the restore land at all: the
     // arriving tab was `display: none`, and a window asked to scroll before
@@ -180,15 +180,20 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     // page it replaced.
     void document.documentElement.scrollHeight
     stand(places.get(placeOf(now)) ?? 0)
-  }))
+  })
   // THE STRIP, SAID OUT LOUD while this lane draws one: what the document
   // reserves at its top for an in-page jump is the bar plus this strip, and
   // that is written on `:root` from outside every lane (`../layout/css.ts`).
   // The lane in front is the one that counts — a hidden lane's strip is not
   // over anybody's page.
-  createEffect(() => {
-    if (visible() && tabbed()) onCleanup(holdPhoneTabs())
-  })
+  createEffect(
+    () => visible() && tabbed(),
+    (holding) => {
+      if (!holding) return
+      const release = holdPhoneTabs()
+      return release
+    },
+  )
   return <div ref={host} data-testid={TESTID.lane} data-lane-front={String(visible())}
     style={{
       "content-visibility": visible() ? undefined : "hidden",

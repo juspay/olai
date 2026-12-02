@@ -173,7 +173,8 @@ const closeWithTheRow = (
   run: () => CiRun | undefined,
   context: ChipContext,
 ): void => {
-  createEffect(() => {
-    if (run() === undefined && context.opened) context.onToggle?.()
-  })
+  createEffect(
+    () => run() === undefined && context.opened,
+    (gone) => { if (gone) context.onToggle?.() },
+  )
 }

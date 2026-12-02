@@ -20,7 +20,6 @@ import { createLane } from "./live.ts"
  */
 import type { Lane, NavigationRouter } from "./routing.tsx"
 import {
-batch,
 createEffect,
 createSignal,
 createMemo,
@@ -174,9 +173,10 @@ export const createRouter = (): NavigationRouter => {
     } else {
       history.replaceState(stamp(keyIn(history.state) ?? mintKey()), "", href)
     }
-    // ONE PROPAGATION, not two: without this every pane's landing memo re-runs
-    // on the first write and everything drawn from the workspace on the second,
-    // for one navigation.
+    // ONE PROPAGATION, not two: the address, the landings and the workspace are
+    // written together and land in the same flush, rather than waking every
+    // pane's landing memo on the first write and everything drawn from the
+    // workspace on the second.
     apply()
     if (how === "push") {
       // A page you asked for, so: the top. Always, even when the address
@@ -199,10 +199,8 @@ export const createRouter = (): NavigationRouter => {
     // to that entry — what it owes you then is the position you left, which is
     // the scroll memory's. One statement about the whole address, because a
     // `popstate` IS one: every pane on it is the pane the reader left.
-    batch(() => {
-      setLandings(NOWHERE)
-      setWorkspace(workspaceOf(routing, here()))
-    })
+    setLandings(NOWHERE)
+    setWorkspace(workspaceOf(routing, here()))
     scroll.restore(nameHere())
   }
 
@@ -272,10 +270,8 @@ export const createRouter = (): NavigationRouter => {
       const next = workspaceOf(routing, here())
       currentKey = nameHere()
       if (isLone(next) && front().revealVisible(focusedRoute(next))) return
-      batch(() => {
-        setLandings(landingsOf(next))
-        setWorkspace(next)
-      })
+      setLandings(landingsOf(next))
+      setWorkspace(next)
       return
     }
     const inForce = untrack(lane)
@@ -323,37 +319,43 @@ export const createRouter = (): NavigationRouter => {
    */
   const switchLane = (next: string | null, to?: { readonly workspace: Workspace; readonly key?: string }): string => {
     scroll.leave()
-    return batch(() => {
-      const previous = untrack(front)
-      const adopting = untrack(lane) === null && next !== null
-      let target = next === null || adopting ? previous : untrack(live).find(one => one.name[0]() === next)
-      if (!target) target = makeLane(next, to?.workspace ?? previous.value.workspace())
-      target.name[1](next)
-      const name = to === undefined ? currentKey : (to.key ?? mintKey())
-      const owned = adopting ? adopted(rows, next!) : rows
-      setLane(next)
-      currentKey = name
-      rows = new Map(owned).set(currentAt, next)
-      const href = to === undefined ? undefined : hrefOfWorkspace(routing, target.value.workspace())
-      const write = () => history.replaceState(stamp(name), "", href)
-      if (seeking !== undefined) seeking.pending = write
-      else write()
-      setFront(target)
-      retiring.delete(target)
-      const retired = [...retiring]
-      retiring.clear()
-      if (retired.length) {
-        setLive(all => all.filter(one => !retired.includes(one)))
-        for (const one of retired) one.dispose()
-      }
-      if (next === null) {
-        const gone = untrack(live).filter(one => one !== target)
-        setLive([target])
-        for (const one of gone) one.dispose()
-      }
-      if (to !== undefined) queueMicrotask(() => { if (alive && currentKey === name) scroll.restore(name) })
-      return name
-    })
+    const previous = untrack(front)
+    const adopting = untrack(lane) === null && next !== null
+    let target = next === null || adopting ? previous : untrack(live).find(one => one.name[0]() === next)
+    // THE LIST AS IT WILL BE. A write does not land until the flush, so a lane
+    // minted here is carried rather than read back, and each pass below filters
+    // what the one before it left.
+    let standing = untrack(live)
+    if (!target) {
+      target = makeLane(next, to?.workspace ?? previous.value.workspace())
+      standing = [...standing, target]
+    }
+    target.name[1](next)
+    const name = to === undefined ? currentKey : (to.key ?? mintKey())
+    const owned = adopting ? adopted(rows, next!) : rows
+    setLane(next)
+    currentKey = name
+    rows = new Map(owned).set(currentAt, next)
+    const href = to === undefined ? undefined : hrefOfWorkspace(routing, target.value.workspace())
+    const write = () => history.replaceState(stamp(name), "", href)
+    if (seeking !== undefined) seeking.pending = write
+    else write()
+    setFront(target)
+    retiring.delete(target)
+    const retired = [...retiring]
+    retiring.clear()
+    if (retired.length) {
+      standing = standing.filter(one => !retired.includes(one))
+      setLive(standing)
+      for (const one of retired) one.dispose()
+    }
+    if (next === null) {
+      const gone = standing.filter(one => one !== target)
+      setLive([target])
+      for (const one of gone) one.dispose()
+    }
+    if (to !== undefined) queueMicrotask(() => { if (alive && currentKey === name) scroll.restore(name) })
+    return name
   }
 
   const forgetLane = (gone: string) => {

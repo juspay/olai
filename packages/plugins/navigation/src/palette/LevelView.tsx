@@ -5,7 +5,7 @@ import { useRouter } from "../routing.tsx"
  * level owns the box. It holds no state of its own: the level, its step and
  * its rows are `./level-owner.ts`'s, and every press is handed back.
  */
-import { type Accessor, createComputed, createStore, For, produce, Show } from "solid-js"
+import { type Accessor, createProjection, For, Show } from "solid-js"
 import type { needlesFrom } from "@olai/format"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { Result } from "olai-plugin-search/ui/Result.tsx"
@@ -20,25 +20,25 @@ import { PALETTE_ROW } from "./row-testids.ts"
  * WHICH ROWS START A SECTION — a heading per row id, kept per key.
  *
  * A row's heading depends on the row before it, so asking it of the whole
- * list from inside every row woke every row whenever the list moved. One
- * `createComputed` builds the next table instead and writes only the ids whose
- * heading changed, so a filter that leaves a row's heading alone leaves that
- * row asleep.
+ * list from inside every row woke every row whenever the list moved. A
+ * projection builds the next table instead and leaves alone every id whose
+ * heading has not changed, so a filter that leaves a row's heading alone
+ * leaves that row asleep.
  */
 const createHeadings = (rows: Accessor<ReadonlyArray<{ readonly id: string; readonly section?: string }>>) => {
-  const [headings, setHeadings] = createStore<Record<string, string | undefined>>({})
-  createComputed(() => {
+  const headings = createProjection<Record<string, string | undefined>>((all) => {
     const next = new Map<string, string | undefined>()
     let before: string | undefined
     for (const row of rows()) {
       next.set(row.id, row.section !== undefined && row.section !== before ? row.section : undefined)
       before = row.section
     }
-    for (const id of Object.keys(headings)) if (!next.has(id) && headings[id] !== undefined) setHeadings(produce((all) => { delete all[id] }))
-    for (const [id, heading] of next) if (headings[id] !== heading) {
-      setHeadings(produce((all) => { if (heading === undefined) delete all[id]; else all[id] = heading }))
+    for (const id of Object.keys(all)) if (!next.has(id)) delete all[id]
+    for (const [id, heading] of next) {
+      if (heading === undefined) { if (all[id] !== undefined) delete all[id] }
+      else if (all[id] !== heading) all[id] = heading
     }
-  })
+  }, {})
   return (id: string) => headings[id]
 }
 

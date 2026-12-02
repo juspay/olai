@@ -76,7 +76,7 @@ function Zoom(props: {
    *  to know, because "nothing under this node" and "nothing here matches" are
    *  two different pieces of news (./filter/narrowed.tsx). */
   const narrowed = useNarrowed()
-  const within = createMemo(() => [...props.zoomed.trail.map(crumb => crumb.node.id), props.zoomed.shows.node.id], [], { equals: sameList })
+  const within = createMemo(() => [...props.zoomed.trail.map(crumb => crumb.node.id), props.zoomed.shows.node.id], { equals: sameList })
   /** This page's edge editing — the panel, both doors' writes, and the line
    *  that says what came of them (./edges/editing.tsx). A zoom always lands on
    *  a regular node however it was addressed, so the node is never absent

@@ -108,7 +108,7 @@ import { approveDefinition } from "./approval.ts"
 import { asking } from "./asking.ts"
 import { TESTID } from "olai-plugin-plugin-inspector/testids"
 import { pluginPref } from "olai-plugin-plugin-inspector/testids"
-import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSelector, createSignal, For, Show } from "solid-js"
 
 import {
   type BuiltPlugin,
@@ -193,7 +193,7 @@ export function Panel(props: {
   /** WHAT EVERY ROW'S OWN PLUGIN HUNG — one map per publication of the table,
    *  so the grouping below, the row lookups and the drawings all read the same
    *  answer rather than rebuilding it per field getter. */
-  const rowFaces = createMemo(() => props.rows(), undefined, { equals: (a, b) => a.size === b.size && [...a].every(([key, value]) => b.get(key) === value) })
+  const rowFaces = createMemo(() => props.rows(), { equals: (a, b) => a.size === b.size && [...a].every(([key, value]) => b.get(key) === value) })
   // Many controls read the same roster. Derive its groups once per publication,
   // not once per field getter while the browser is trying to settle a press.
   // The fourth argument is the one reading of a FACE the walk makes, asked
@@ -477,25 +477,26 @@ function PluginRow(props: {
     (plugin().configurationNode !== undefined && Boolean(props.panel.state.file())))
   const open = () => reveals() && (props.panel.state.expanded()[plugin().name] ?? props.needs)
   let row: HTMLDivElement | undefined
-  createEffect(() => {
-    if (!props.requested) return
-    const name = plugin().name
-    let active = true
-    onCleanup(() => { active = false })
-    const away = drawn().allAway
-    if (!away) {
-      props.panel.state.setGroupOpen(props.group, true)
-      props.panel.state.setExpanded(name, true)
-    }
-    queueMicrotask(() => {
-      if (!active || props.panel.state.requested() !== name) return
-      props.panel.state.revealed(name)
-      if (away) { intoPreferences(props.panel.state); return }
-      row?.scrollIntoView({ block: "nearest" })
-      // Native controls define focus order inside this row's owned element.
-      ;(row?.querySelector<HTMLElement>(".plugins-detail :is(input, select, button)") ?? row?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true })
-    })
-  })
+  createEffect(
+    () => (props.requested ? { name: plugin().name, group: props.group, away: drawn().allAway } : undefined),
+    (asked) => {
+      if (asked === undefined) return
+      let active = true
+      if (!asked.away) {
+        props.panel.state.setGroupOpen(asked.group, true)
+        props.panel.state.setExpanded(asked.name, true)
+      }
+      queueMicrotask(() => {
+        if (!active || props.panel.state.requested() !== asked.name) return
+        props.panel.state.revealed(asked.name)
+        if (asked.away) { intoPreferences(props.panel.state); return }
+        row?.scrollIntoView({ block: "nearest" })
+        // Native controls define focus order inside this row's owned element.
+        ;(row?.querySelector<HTMLElement>(".plugins-detail :is(input, select, button)") ?? row?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true })
+      })
+      return () => { active = false }
+    },
+  )
   const detailId = `plugins-detail-${plugin().name}`
   return (
     <div ref={row} data-testid={PRIMITIVE.prefsRow} data-pref={pluginPref(plugin().name)} class="plugins-row" data-off={!plugin().running ? "true" : undefined}

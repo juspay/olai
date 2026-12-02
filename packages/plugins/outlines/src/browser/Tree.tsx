@@ -329,13 +329,15 @@ function Branch(props: {
    * being one or is disposed.
    */
   const [band, setBand] = createSignal<number>()
-  createEffect(() => {
-    const line = menu.at()
-    if (!section() || line === undefined) return
-    const seen = new ResizeObserver(() => setBand(line.getBoundingClientRect().height))
-    seen.observe(line)
-    onCleanup(() => seen.disconnect())
-  })
+  createEffect(
+    () => (section() ? menu.at() : undefined),
+    (line) => {
+      if (line === undefined) return
+      const seen = new ResizeObserver(() => setBand(line.getBoundingClientRect().height))
+      seen.observe(line)
+      return () => seen.disconnect()
+    },
+  )
 
   /** Is this row's date picker open, or its REPEAT picker? Local to the ROW
    *  rather than to either of the two things that open each — the pill on the

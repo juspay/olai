@@ -298,23 +298,23 @@ export const createAsked = (source: {
    * who asked for it narrowed. A keystroke changes the words and leaves the page
    * where it was, which is the one case the settle exists for.
    */
-  createEffect<unknown>((was) => {
-    const wanted = question()
-    const here = source.opened()
-    if (wanted === null) {
-      // Clearing takes effect AT ONCE rather than after the settle: a page
-      // narrowed by a query the reader has already backspaced away from is a
-      // page that is lying for as long as it stands.
-      settle.clear()
-      setAsked(null)
-    } else if (here !== was) {
-      settle.clear()
-      setAsked(wanted)
-    } else {
-      settle(wanted)
-    }
-    return here
-  }, undefined)
+  createEffect(
+    () => ({ wanted: question(), here: source.opened() }),
+    (now, before) => {
+      if (now.wanted === null) {
+        // Clearing takes effect AT ONCE rather than after the settle: a page
+        // narrowed by a query the reader has already backspaced away from is a
+        // page that is lying for as long as it stands.
+        settle.clear()
+        setAsked(null)
+      } else if (now.here !== before?.here) {
+        settle.clear()
+        setAsked(now.wanted)
+      } else {
+        settle(now.wanted)
+      }
+    },
+  )
 
   /**
    * THE SUBSCRIPTION'S INPUT — the page and the settled words, as one value.
@@ -331,7 +331,6 @@ export const createAsked = (source: {
       const page = source.page()
       return text === null || page === null ? null : { page, text }
     },
-    null,
     {
       equals: (was, is) =>
         was === is ||
@@ -372,7 +371,7 @@ export const createAsked = (source: {
     // open on, so it is the one this frame answers; taken from it rather than
     // asserted off `asked()`, which would be the same fact spelled twice.
     return arrived === undefined ? was : { about: question.page, answer: arrived }
-  }, undefined)
+  })
 
   /**
    * WHAT THIS DOOR IS DOING, as ONE value — the four states a filtered pane can

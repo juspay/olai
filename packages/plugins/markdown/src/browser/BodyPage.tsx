@@ -29,7 +29,7 @@ export function BodyPage(props: {
 }) {
   const here = useHere(), navigation = useRouter()
   const route = createMemo(() => navigation.panes()[here()]!.route())
-  const request = createMemo<DocumentPageRequest | null>(() => documentRequest(props.directory.claims(), route()), null, {
+  const request = createMemo<DocumentPageRequest | null>(() => documentRequest(props.directory.claims(), route()), {
     equals: (a, b) => a === null || b === null ? a === b : samePageRequest(a, b),
   })
   const reading = props.directory.bodyPage(request)

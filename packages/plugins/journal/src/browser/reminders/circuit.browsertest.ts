@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 import type { Owed } from "@olai/format"
 import type { Channel } from "olai-plugin-alerts/contract"
 import { createReminders } from "./circuit.ts"
 import { agendaRoute } from "../routes.ts"
 
-const stage = (boot?: Owed) => createRoot(dispose => {
+/** EVERY WRITE IS ITS OWN FRAME. What these claims are about is what ONE
+ *  change wakes, so each write is applied before the next is made. */
+const settle = <A>(made: A): A => { flush(); return made }
+const wrote = <A>(write: (value: A) => void) => (value: A): void => { write(value); flush() }
+
+const stage = (boot?: Owed) => settle(createRoot(dispose => {
   const [day, setDay] = createSignal("2026-09-11")
   const [owed, setOwed] = createSignal<Owed | undefined>(boot)
   const [said, setSaid] = createSignal<string | null>(null)
@@ -17,7 +22,7 @@ const stage = (boot?: Owed) => createRoot(dispose => {
   let released = 0
   const channel: Pick<Channel, "alertsOn" | "notify" | "chime" | "onPress"> = {
     alertsOn,
-    notify: async notice => { expect(said()).toBe(day()); calls.push(`notify:${notice.body}`) },
+    notify: async notice => { expect(calls.at(-1)).toBe(`said:${day()}`); calls.push(`notify:${notice.body}`) },
     chime: () => { calls.push("chime") }, // No oscillator: skipped sounds still spend the day.
     onPress: (kind, action) => {
       expect(String(kind)).toBe("due")
@@ -25,12 +30,12 @@ const stage = (boot?: Owed) => createRoot(dispose => {
       return () => { released++; press = undefined }
     },
   }
-  createReminders({ today: day, owed, channel, called,
+  createReminders({ today: day, owed, channel, called, ready: () => true,
     state: { on, setOn, said, say: day => { calls.push(`said:${day}`); setSaid(day) } },
     go: route => { expect(route).toBe(agendaRoute); calls.push("agenda") },
   })
-  return { dispose, calls, day: setDay, owed: setOwed, said, on: setOn, alerts: setAlerts, called: setCalled, press: () => press?.(), released: () => released }
-})
+  return { dispose, calls, day: wrote(setDay), owed: wrote(setOwed), said, on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released }
+}))
 
 test("the claim precedes notification and chime; frames, reconnects and naming never replay a skipped chime", () => {
   const s = stage({ overdue: 2, today: 3 })
@@ -82,7 +87,7 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     const [day, setDay] = createSignal("")
     const [said, say] = createSignal<string | null>(null)
     const calls: string[] = []
-    createReminders({ today: day, owed: createOwed(() => day() || undefined),
+    createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
       state: { on: () => true, setOn: () => {}, said, say }, called: () => undefined, go: () => {},
       channel: { alertsOn: () => true, notify: async () => { calls.push(day()) }, chime: () => {}, onPress: () => () => {} },
     })
