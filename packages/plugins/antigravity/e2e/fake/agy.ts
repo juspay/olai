@@ -211,8 +211,12 @@ const toolCall = async (
   // ANOTHER SERVER'S TOOL IS NOBODY'S HERE. The real `agy` would send it
   // elsewhere, and olai's own server is the only one this stand-in has: calling
   // it with the other server's tool name would be a shape the real agent never
-  // produces and a call the scenario is not about.
-  if (!ours) return null;
+  // produces and a call the scenario is not about. It still COMPLETES, because
+  // a person allowed it; what it does not do is reach olai.
+  if (!ours) {
+    notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "completed" } });
+    return {};
+  }
   const result = await callMcp("tools/call", { name: tool, arguments: toolArgs });
   notify("session/update", {
     sessionId,

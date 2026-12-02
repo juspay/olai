@@ -38,7 +38,8 @@ Feature: Antigravity CLI as a chat agent
     # handed, so `mcp_olai_outlinesDone` has one reading — olai's own — and the
     # card never appears.
     And I ask the agent "done order"
-    Then the chat shows no question
+    Then the chat eventually shows "marked order done"
+    And the chat shows no question
     And node "order" is done
     And the chat shows a tool call named "Mark done"
     And the page has not reloaded
