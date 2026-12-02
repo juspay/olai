@@ -1,6 +1,6 @@
 /**
  * The door's answer as the chip reads it: a person, nobody, or a throw
- * that the resource treats as a failed door. Its own file so a failed ask
+ * that the asker (`./asking.ts`) treats as a failed door. Its own file so a failed ask
  * is a test that does not dial the wire.
  */
 

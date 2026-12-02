@@ -275,8 +275,8 @@ export const readingScreen = <E,>(
 ): ReadScreen =>
 (terminal) =>
   // THIS PROMISE NEVER REJECTS, and that is the whole contract rather than a
-  // nicety. Its caller is a `createResource` read during RENDER, and a
-  // resource whose fetcher rejected THROWS when it is read — which took the
+  // nicety. Its answer is read during RENDER, and an async read whose
+  // promise rejected THROWS when it is read — which took the
   // whole page down ("This page broke", nothing updates again) the first time
   // a chip sent a value the wire would not encode. A click may not break a
   // page, so every outcome below is a value.

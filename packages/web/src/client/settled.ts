@@ -30,20 +30,18 @@
  *
  *   - **A keystroke may not be a request.** {@link SETTLE_MS} collapses a word
  *     into one question instead of six.
- *   - **An old answer may not land on a new question.** `createResource` drops
- *     the return value of a fetcher whose source has since moved — which is why
- *     there is no sequence counter here and never was. It cannot un-run the
- *     fetcher, so everything that is NOT the return value needs the guard the
- *     framework only gives to the answer: the failure slot is a signal every
- *     question shares, and a slow refusal of question A landing after B
- *     succeeded would paint B's rows with A's error.
+ *   - **An old answer may not land on a new question.** Each call belongs to
+ *     the question it was made for, and moving the question ends that claim:
+ *     the call is not un-run, but nothing it brings back — answer or refusal
+ *     — is written once the question it answers is no longer the one asked.
+ *     The failure slot is a signal every question shares, so a slow refusal
+ *     of question A landing after B succeeded would otherwise paint B's rows
+ *     with A's error.
  *   - **A question that goes away takes its answer with it, AT ONCE.** A list
  *     left standing behind a query the reader has already backspaced away from
  *     is a list that is lying for as long as it stands, and the settle would
- *     make it lie for 200ms longer. The framework does NOT do this half — a
- *     resource keeps what it last resolved through a falsy source and through
- *     the refetch after it — so the clear is four statements rather than three
- *     (`forget`, below).
+ *     make it lie for 200ms longer. So the clear is four statements: the
+ *     settle, the question, the failure and the answer (`forget`, below).
  *   - **While the next answer is in flight, what is drawn is the LAST one's.**
  *     That is the right thing to draw and the wrong thing to leave unlabelled,
  *     so the answer CARRIES the question it answers ({@link Settled.answering})
@@ -85,9 +83,7 @@ import {
   type Accessor,
   createEffect,
   createMemo,
-  createResource,
   createSignal,
-  untrack,
 } from "solid-js"
 
 import { type Call, runAsync } from "@olai/web/client/run.ts"
@@ -268,50 +264,59 @@ export const createSettled = <Q, A>(
    *  duplicate; the timer would not. */
   const wanted = createMemo<Q | null>(question, { equals: same })
 
-  /** Is this fetcher still answering the question that is being asked?
-   *  `untrack`, because this is read inside an async continuation: as a
-   *  dependency it would make a fetcher's own resolution a reason to re-run
-   *  it. */
-  const current = (one: Q) => same(untrack(asked), one)
-
   // THE ANSWER CARRIES ITS QUESTION, which is what makes {@link answering} a
-  // fact of one value rather than an inference over three signals.
-  const [answer, { mutate }] = createResource(asked, async (one: Q) => {
-    const outcome = await runAsync(ask(one))
-    if (Result.isFailure(outcome)) {
-      if (current(one)) setFailure(outcome.failure.message)
-      return undefined
-    }
-    if (current(one)) setFailure(null)
-    return { question: one, answer: outcome.success }
-  })
+  // fact of one value rather than an inference over three signals. It holds
+  // still while the next call is out: the rows a reader is looking at stay
+  // until the next ones arrive.
+  const [answer, setAnswer] = createSignal<{ readonly question: Q; readonly answer: A } | undefined>(undefined)
+
+  // THE CALL, made when the asked question moves and written where it lands.
+  // The cleanup is what keeps an old answer off a new question: it runs when
+  // `asked` moves on (to another question or to none) and when this asker's
+  // owner goes, and after it the call's outcome is dropped, whatever it says.
+  createEffect(
+    () => asked(),
+    (one) => {
+      if (one === null) return
+      let live = true
+      void runAsync(ask(one)).then((outcome) => {
+        if (!live) return
+        if (Result.isFailure(outcome)) {
+          setFailure(outcome.failure.message)
+          setAnswer(undefined)
+          return
+        }
+        setFailure(null)
+        setAnswer({ question: one, answer: outcome.success })
+      })
+      return () => { live = false }
+    },
+  )
 
   /**
-   * THROW THE ANSWER AWAY — the one thing a resource will not do for itself,
-   * and the reason this file touches `mutate` at all.
+   * THROW THE ANSWER AWAY, at the end of a session.
    *
-   * Solid keeps the last resolved value when its source goes falsy (`load()`
-   * resolves with the value it already had rather than clearing it), and keeps
-   * it again through the refetch that follows. So a door reading the resource
-   * straight through re-opens on the PREVIOUS session's answer and goes on
-   * drawing it for a whole settle plus a flight — which for the tag completion
-   * is not merely stale but WRONG: `complete/completing.tsx` re-spells every
-   * row with the trigger armed NOW, so a `#` session's names would be offered,
-   * and written, under a later `@` (`@olai/format`'s `vocabulary.ts`: the two
-   * sigils are two lists, and offering one namespace's names under the other's
-   * is a widget inventing tags the set does not hold).
+   * Holding the last answer is right between two questions of ONE session and
+   * wrong across a clear: a door re-opening on the PREVIOUS session's answer
+   * would go on drawing it for a whole settle plus a flight — which for the
+   * tag completion is not merely stale but WRONG: `complete/completing.tsx`
+   * re-spells every row with the trigger armed NOW, so a `#` session's names
+   * would be offered, and written, under a later `@` (`@olai/format`'s
+   * `vocabulary.ts`: the two sigils are two lists, and offering one
+   * namespace's names under the other's is a widget inventing tags the set
+   * does not hold).
    *
    * Masking the read while `asked` is null is NOT the fix and was the first one
    * tried: it covers the settle and not the flight after it, because by then a
-   * new question is outstanding and the old answer is still what the resource
-   * holds. The value has to actually go.
+   * new question is outstanding and the old answer is still what is held. The
+   * value has to actually go.
    *
-   * `filter/asking.ts` reaches the same rule from the other side, under the
-   * words "the guard the resource does not give" — holding still is honest
-   * between two questions of ONE session, and across a clear there is nothing
-   * to hold. Found by opencode's review of PR #272, with a probe.
+   * `filter/asking.ts` reaches the same rule from the other side — holding
+   * still is honest between two questions of ONE session, and across a clear
+   * there is nothing to hold. Found by opencode's review of PR #272, with a
+   * probe.
    */
-  const forget = () => mutate(() => undefined)
+  const forget = () => setAnswer(undefined)
 
   createEffect(
     () => wanted(),
