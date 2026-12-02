@@ -8,7 +8,7 @@ olai starts `agy acp --process-per-session` in the directory it serves.[^floor] 
 
 ## What it asks you about
 
-olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] Whether `agy` still asks before olai's own tools in that mode is not tried yet.[^asks] olai puts every question `agy` asks to you, and answers none of them itself.[^rule] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
+olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] In that mode, `agy` 1.5.19 still asks before every MCP tool call, offering **Allow** and **Deny**.[^asks] olai answers for its own tools, and puts every other question to you.[^rule] `agy` sees olai's tools under names with no underscore, `markdownRead` for `markdown_read`.[^names] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
 
 ## What olai reads, and what it does not
 
@@ -30,11 +30,13 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^auto]: Google's [permissions page](https://antigravity.google/docs/permissions): in `auto`, `agy` edits files in your project and runs commands inside its terminal sandbox without asking. A command that must run outside the sandbox is judged automatically: safe, reversible ones run, risky or irreversible ones still ask. Files outside the project still ask. If `agy` refuses the mode, the conversation says so and carries on in `agy`'s default mode, which asks about more. The mode is one of the settings you can change.
 
-[^asks]: Google's [permissions page](https://antigravity.google/docs/permissions) says unconfigured MCP tools default to Ask, "subject to your active execution mode". Read against `agy` 1.5.19, a question names the tool as `mcp_<server>_<tool>` in a `name` field, and offers an allow option and a reject option.
+[^asks]: Read against `agy` 1.5.19: in `auto`, a question comes before every MCP tool call, with an **Allow** option and a **Deny** option. Google's [permissions page](https://antigravity.google/docs/permissions) says unconfigured MCP tools default to Ask, "subject to your active execution mode".
 
-[^rule]: The question names a tool only as `mcp_<server>_<tool>`, with one underscore between server and tool. Tool names hold underscores too, so the name cannot say where the server's name ends: `mcp_olai_extra_x` could be olai's `extra_x` or a tool of a server called `olai_extra`. olai therefore approves nothing on its own, olai's own tools included.
+[^rule]: olai answers only a name with one underscore after `mcp_`, whose server olai handed the conversation. A name with more underscores has more than one reading and is put to you: `mcp_olai_extra_x` could be olai's `extra_x` or a tool of a server called `olai_extra`.
 
-[^allow]: Google spells an allow rule `mcp(server/tool)` for one tool, or `mcp(server/*)` for every tool of one server, in `agy`'s own permissions ([permissions](https://antigravity.google/docs/permissions)). olai hands its own tools as the server `olai`, so the rule for them is `mcp(olai/*)`. Another server a conversation is handed, such as `browser` from the browsing plugin, goes by its own name. Whether such a rule stops the question in an olai chat is not tried. olai never changes those settings.
+[^names]: A tool name is written with an underscore between words. In `agy`'s `mcp_<server>_<tool>`, that means the name cannot say where the server's name ends. olai lists its own tools at a second address where each `_x` is written `X`, and `agy` calls them by that name. The name is only what `agy` sees; every tool keeps its ordinary name everywhere else.
+
+[^allow]: Google spells an allow rule `mcp(server/tool)` for one tool, or `mcp(server/*)` for every tool of one server, in `agy`'s own permissions ([permissions](https://antigravity.google/docs/permissions)). olai hands its own tools as the server `olai`, so the rule for them is `mcp(olai/*)`. A rule for one tool uses the name `agy` sees, such as `markdownRead`. Whether such a rule stops the question in an olai chat is not tried. olai never changes those settings.
 
 [^read]: Read against `agy` 1.5.19: the tool name is the `name` field on the call, never its title. The model is the one session option of category `model`, shown under `agy`'s own label. Every option `agy` offers, such as the model, the thinking level and the mode, is drawn as a setting you can change.
 

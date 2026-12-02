@@ -973,6 +973,29 @@ const openingOf = (
   }
 }
 
+/**
+ * THE ONE ENTRY FOR OLAI'S OWN SERVER — an `HttpServer` for the row's spelling.
+ *
+ * ONE COMPOSITION FOR BOTH ENDS. A conversation is handed this entry and so is
+ * the probe that lists what an agent has stored, and the two differ in nothing:
+ * a second spelling of the same entry is a second place for the header, the
+ * name or the scheme to be wrong, in a value that decides whether an agent can
+ * reach olai's own tools at all.
+ *
+ * THE ADDRESS IS THE ROW'S. An engine that says `toolNames: "jointless"` is
+ * handed the jointless address, where every tool is named without an underscore
+ * in the tool half; every other engine is handed the ordinary one. The bearer
+ * is composed here because it is olai's: the thing at the other end carries the
+ * headers it was given rather than deciding how somebody else's route lets a
+ * caller in.
+ */
+export const ownServerFor = (row: Installed, own: ToolServer): HttpServer => ({
+  kind: "http",
+  name: own.name,
+  url: row.toolNames === "jointless" ? own.jointless : own.url,
+  headers: { Authorization: `Bearer ${own.token}` },
+})
+
 export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, never> =>
   Effect.gen(function*() {
     /**
@@ -999,26 +1022,13 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const memory = options.memory
     const tell = yield* Effect.annotateLogs(emitter, { surface: "chat" })
 
-    /** THE ONE MCP SERVER OLAI HANDS WHATEVER IT STARTS — its own tool face,
-     *  with the bearer line composed here because it is olai's: the thing at
-     *  the other end carries the headers it was given rather than deciding how
-     *  somebody else's route lets a caller in. Whatever else this host turns
-     *  out to be running arrives through the probes beside it.
-     *
-     *  ONE COMPOSITION FOR BOTH ENDS. A conversation is handed this list and
-     *  so is the probe below, and the two differ in nothing — a second
-     *  spelling of the same entry is a second place for the header, the name
-     *  or the scheme to be wrong, in a value that decides whether an agent can
-     *  reach olai's own tools at all.
-     */
-    const ownServers = (): ReadonlyArray<HttpServer> => {
+    /** THE ONE MCP SERVER OLAI HANDS WHATEVER IT STARTS, read for one row:
+     *  the entry is {@link ownServerFor}'s, and the address in it is the row's
+     *  spelling. Whatever else this host turns out to be running arrives
+     *  through the probes beside it. */
+    const ownServers = (row: Installed): ReadonlyArray<HttpServer> => {
       const own = options.tools()
-      return own === null ? [] : [{
-        kind: "http" as const,
-        name: own.name,
-        url: own.url,
-        headers: { Authorization: `Bearer ${own.token}` },
-      }]
+      return own === null ? [] : [ownServerFor(row, own)]
     }
 
     /**
@@ -1050,7 +1060,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // OLAI'S OWN SERVER FIRST, as the one entry the client is handed, and
         // the probed ones after it (`@kolu/acp-client`'s `mcpServersOf`) —
         // which is the order a person reads the roster in ({@link ownServers}).
-        tools: ownServers,
+        tools: () => ownServers(row),
         probes: options.probes,
         advertised: options.advertised,
         memory,
@@ -2520,10 +2530,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               configDir: SIGNED_IN_FROM,
               // OLAI'S OWN SERVER, as the one entry handed over, and whatever
               // else this host turns out to be running after it (`probes`).
-              // The bearer line is composed HERE because it is olai's: the
-              // conversation carries the headers it was given rather than
-              // deciding how somebody else's route lets a caller in.
-              mcpServers: ownServers(),
+              // The entry, its bearer line and its address are
+              // {@link ownServerFor}'s, so a conversation and a listing are
+              // handed the same one.
+              mcpServers: ownServers(row),
               probes: options.probes,
               // NOTHING FOR THE CONVERSATION TO TEACH. Olai's standing words
               // are a node agent's contract, decided per message against a

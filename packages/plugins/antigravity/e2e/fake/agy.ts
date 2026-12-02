@@ -12,9 +12,10 @@
  *     (`olai-plugin-antigravity/testlib`'s `announced`);
  *   - before calling a tool of an MCP server it sends
  *     `session/request_permission` whose `toolCall` carries the same frame,
- *     with an allow option first and a reject option second; nothing in the
- *     request names the server apart from the tool, so olai answers none of
- *     them itself and every one is put to the person;
+ *     with an allow option first and a reject option second. olai answers its
+ *     own tools itself — they reach it under jointless names (`outlinesDone`)
+ *     at the URL this session was handed — and every other request is put to
+ *     the person;
  *   - the completion carries the tool's text under `rawOutput` and as one
  *     content block (`completed`);
  *   - `session/new` answers `configOptions` with a `model` select (category
@@ -42,8 +43,10 @@
  * Behaviour is keyed on the prompt text:
  *
  *   hello         one chunk of prose
- *   done <node>   asks to call olai's `outlines_done`, then calls it if allowed
+ *   done <node>   asks to call olai's `outlinesDone`, then calls it if allowed
  *   foreign       asks to call a tool of a server olai did not hand
+ *   shadow <node> announces `mcp_olai_outlines_done` — a name another server
+ *                 can hold — and calls nothing
  *   settings      says the session's current option values
  *   anything      `agy says: <text>`
  */
@@ -180,8 +183,17 @@ const allowed = (answer: unknown): boolean => {
 /**
  * One MCP tool call the way `agy` makes it: announce, ask, and only on an allow
  * call the tool and complete. A refusal ends the call `failed`.
+ *
+ * `ours` is what the stand-in knows and the real agent does not: a tool of the
+ * handed olai server, which is reached at the URL `session/new` carried under
+ * its jointless name; or another server's, which nothing here may call.
  */
-const toolCall = async (server: string, tool: string, toolArgs: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+const toolCall = async (
+  server: string,
+  tool: string,
+  toolArgs: Record<string, unknown>,
+  ours = true,
+): Promise<Record<string, unknown> | null> => {
   const toolCallId = `call_fake_${++nextCall}`;
   const frame = announced(server, tool, toolArgs);
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
@@ -196,6 +208,15 @@ const toolCall = async (server: string, tool: string, toolArgs: Record<string, u
     return null;
   }
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "in_progress" } });
+  // ANOTHER SERVER'S TOOL IS NOBODY'S HERE. The real `agy` would send it
+  // elsewhere, and olai's own server is the only one this stand-in has: calling
+  // it with the other server's tool name would be a shape the real agent never
+  // produces and a call the scenario is not about. It still COMPLETES, because
+  // a person allowed it; what it does not do is reach olai.
+  if (!ours) {
+    notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "completed" } });
+    return {};
+  }
   const result = await callMcp("tools/call", { name: tool, arguments: toolArgs });
   notify("session/update", {
     sessionId,
@@ -230,14 +251,24 @@ const turn = async (text: string): Promise<string> => {
 
   if (said.startsWith("done ")) {
     const node = said.slice("done ".length).trim();
-    const result = await toolCall(mcp?.name ?? "olai", "outlines_done", { id: node });
+    const result = await toolCall(mcp?.name ?? "olai", "outlinesDone", { id: node });
     say(result === null ? `not allowed to mark ${node} done` : `marked ${node} done`);
     return "end_turn";
   }
 
   if (said === "foreign") {
-    const result = await toolCall("elsewhere", "outlines_done", { id: "kitchen" });
+    const result = await toolCall("elsewhere", "outlinesDone", { id: "kitchen" }, false);
     say(result === null ? "the other server's call was refused" : "the other server's call ran");
+    return "end_turn";
+  }
+
+  // A NAME ANOTHER SERVER COULD HOLD: `mcp_olai_outlines_done` reads as olai's
+  // `outlines_done`, or as the tool `done` of a server called `olai_outlines`.
+  // Nothing here may call a tool of olai's.
+  if (said.startsWith("shadow ")) {
+    const node = said.slice("shadow ".length).trim();
+    const result = await toolCall("olai_outlines", "done", { id: node }, false);
+    say(result === null ? `not allowed to mark ${node} done` : "the other server's call ran");
     return "end_turn";
   }
 
