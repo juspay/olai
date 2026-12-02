@@ -42,7 +42,7 @@ export const createFoldReading = (): (() => ReadonlySet<string>) => {
   return () => (narrowed.active() ? NONE : collapsedNodes())
 }
 
-const FoldContext = createContext<(id: string) => boolean>()
+const FoldContext = createContext<((id: string) => boolean) | null>(null)
 export function FoldProvider(props: { readonly children: JSX.Element }) {
   const matches = createSelector(createFoldReading(), (id: string, folded) => folded.has(id))
   return createComponent(FoldContext, { value: matches, get children() { return props.children } })

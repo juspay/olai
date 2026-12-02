@@ -31,7 +31,7 @@ import { createContext, useContext } from "solid-js"
 
 import type { OduClocks } from "./app.ts"
 
-const ClocksContext = createContext<OduClocks>()
+const ClocksContext = createContext<OduClocks | null>(null)
 
 /** A second, in the units the ladders below are written in — declared here so
  *  the still clock's own arithmetic and the app's constant cannot be two

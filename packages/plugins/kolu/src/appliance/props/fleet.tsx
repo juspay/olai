@@ -149,7 +149,7 @@ export interface Fleet {
   readonly now: Accessor<number>
 }
 
-const FleetContext = createContext<Fleet>()
+const FleetContext = createContext<Fleet | null>(null)
 
 /**
  * The things this provider is handed — narrowed at the parameter for the

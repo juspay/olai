@@ -91,9 +91,7 @@ export function Tip(props: {
    */
   readonly layer?: typeof LAYER.page | typeof LAYER.over
 }) {
-  const tips = useContext(Tips)
-  if (tips === undefined) throw new Error("a tooltip outside <TipScope>")
-  const { takeTip, showTip, hideTip, tipShowing } = tips
+  const { takeTip, showTip, hideTip, tipShowing } = useContext(Tips)
   const tipFloor = useContext(TipFloor)
   let anchor: HTMLSpanElement | undefined
 

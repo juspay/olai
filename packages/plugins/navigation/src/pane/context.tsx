@@ -17,7 +17,7 @@ export interface PaneHere {
   readonly index: number
 }
 
-const PaneContext = createContext<PaneHere>()
+const PaneContext = createContext<PaneHere | null>(null)
 
 export function PaneProvider(props: {
   readonly id?: string
@@ -48,4 +48,4 @@ export function PaneProvider(props: {
 
 /** The pane this component is drawn in, or `undefined` for chrome that
  *  sits outside every pane (the sidebar, the palette, the header). */
-export const usePane = (): PaneHere | undefined => useContext(PaneContext)
+export const usePane = (): PaneHere | undefined => useContext(PaneContext) ?? undefined

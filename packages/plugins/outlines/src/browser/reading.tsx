@@ -339,11 +339,7 @@ export function ReadingProvider(props: {
 
 /** This pane's reading, or a throw when a consumer is drawn outside the
  *  provider — which is a bug in this app, not a state a reader can reach. */
-export const useReading = (): Accessor<PageReading | undefined> => {
-  const reading = useContext(ReadingContext)
-  if (reading === undefined) throw new Error("a page reading outside <ReadingProvider>")
-  return reading
-}
+export const useReading = (): Accessor<PageReading | undefined> => useContext(ReadingContext)
 
 /**
  * HOW MANY FRAMES this pane's reading has moved on — see {@link Reading.at}.
@@ -359,39 +355,23 @@ export const useReading = (): Accessor<PageReading | undefined> => {
  * identities survive one too, so there is nothing left down there for a reader
  * to mistake for news.
  */
-export const useFrames = (): Accessor<number> => {
-  const frames = useContext(FramesContext)
-  if (frames === undefined) throw new Error("a frame count outside <ReadingProvider>")
-  return frames
-}
+export const useFrames = (): Accessor<number> => useContext(FramesContext)
 
 /** What this page's ids name, for a leaf drawn inside a pane. A throw outside
  *  the provider, for {@link useReading}'s reason. The table itself is derived
  *  beside the reading ({@link Reading.names}); this hands that one lookup to
  *  the leaves. The rule about when it may move is `./names.ts`'s. */
-export const useNames = (): Accessor<Names> => {
-  const names = useContext(NamesContext)
-  if (names === undefined) throw new Error("a name lookup outside <ReadingProvider>")
-  return names
-}
+export const useNames = (): Accessor<Names> => useContext(NamesContext)
 
 /** ...and what this page's property values name, for the chips that draw them.
  *  Its sibling above's shape, its sibling above's throw, and the rule about
  *  when the table may move is `./doors.ts`'s. */
-export const useDoors = (): Accessor<Doors> => {
-  const doors = useContext(DoorsContext)
-  if (doors === undefined) throw new Error("a door lookup outside <ReadingProvider>")
-  return doors
-}
+export const useDoors = (): Accessor<Doors> => useContext(DoorsContext)
 
 /** ...and which of this page's property values a contributed kind claims, for
  *  the drawer that dresses them. Its two siblings' shape, its two siblings'
  *  throw, and the rule about when the table may move is `./licences.ts`'s. */
-export const useLicences = (): Accessor<Licences> => {
-  const licences = useContext(LicencesContext)
-  if (licences === undefined) throw new Error("a licence lookup outside <ReadingProvider>")
-  return licences
-}
+export const useLicences = (): Accessor<Licences> => useContext(LicencesContext)
 
 /** Every open pane's reading, for the chrome that has to agree with the focused
  *  one — see the header. */
@@ -407,7 +387,7 @@ export interface Readings {
   readonly names: (index: string) => Names
 }
 
-const ReadingsContext = createContext<Readings>()
+const ReadingsContext = createContext<Readings | null>(null)
 
 export const ReadingsProvider = ReadingsContext
 

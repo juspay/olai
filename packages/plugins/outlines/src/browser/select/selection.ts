@@ -97,11 +97,7 @@ const SelectionContext = createContext<Selection>()
 /** The page's selection. A throw outside the provider, for the reason
  *  `useEditor` throws: a row drawn outside an editable page has no selection to
  *  join, rather than an empty one. */
-export const useSelection = (): Selection => {
-  const selection = useContext(SelectionContext)
-  if (selection === undefined) throw new Error("a selection consumer outside <Editable>")
-  return selection
-}
+export const useSelection = (): Selection => useContext(SelectionContext)
 
 export const SelectionProvider = SelectionContext
 

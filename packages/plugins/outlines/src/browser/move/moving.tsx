@@ -77,11 +77,7 @@ const MovingContext = createContext<Moving>()
 /** The page's move picker. A throw outside the provider, for the reason
  *  `useSelection` throws: a row drawn outside an editable page has no picker to
  *  open, rather than one that does nothing. */
-export const useMoving = (): Moving => {
-  const moving = useContext(MovingContext)
-  if (moving === undefined) throw new Error("a move picker outside <Editable>")
-  return moving
-}
+export const useMoving = (): Moving => useContext(MovingContext)
 
 export const MovingProvider = MovingContext
 

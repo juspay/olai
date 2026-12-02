@@ -38,7 +38,7 @@ export interface Air {
   readonly lift: (ids: ReadonlySet<string>) => void
 }
 
-const AirContext = createContext<Air>()
+const AirContext = createContext<Air | null>(null)
 
 /** What is in the air. A throw outside the provider, for the reason
  *  `useDragging` throws: a row drawn outside the app is not one anybody can

@@ -30,8 +30,4 @@ export const createConversationUI = (previews = createPreviews()) => ({
 export type ConversationUI = ReturnType<typeof createConversationUI>
 const Context = createContext<ConversationUI>()
 export const ConversationUIProvider = Context
-export const useConversationUI = () => {
-  const ui = useContext(Context)
-  if (ui === undefined) throw new Error("conversation UI outside its owner")
-  return ui
-}
+export const useConversationUI = (): ConversationUI => useContext(Context)

@@ -21,7 +21,7 @@ const setFocused = (id: string | null) => focusState.read()?.setFocused(id)
 /** The node being pointed at, or `null`. Each page shares one selector over
  * this reading, so changing focus notifies only the old and new rows. */
 export const focusedNode: Accessor<string | null> = focused
-const FocusContext = createContext<(id: string) => boolean>()
+const FocusContext = createContext<((id: string) => boolean) | null>(null)
 export function FocusProvider(props: { readonly children: JSX.Element }) {
   const shown = useShown()
   const matches = createSelector(() => shown() ? focused() : null)

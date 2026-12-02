@@ -165,7 +165,7 @@ export const createDocuments = (): Documents => {
 /** THE READER ITSELF. One context for one question, and the module next door
  *  answers the other one (`../directory.ts`: which files there are, and which
  *  revision each is at). */
-const DocumentsContext = createContext<Documents>()
+const DocumentsContext = createContext<Documents | null>(null)
 
 export function DocumentsProvider(props: {
   /** The app's one reader of the documents collection. Handed in rather than

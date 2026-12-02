@@ -162,11 +162,7 @@ const DraggingContext = createContext<Dragging>()
 /** The page's drag. A throw outside the provider, for the reason `useEditor`
  *  throws: a row drawn outside an editable page is not one anybody can pick up.
  */
-export const useDragging = (): Dragging => {
-  const dragging = useContext(DraggingContext)
-  if (dragging === undefined) throw new Error("a drag consumer outside <Editable>")
-  return dragging
-}
+export const useDragging = (): Dragging => useContext(DraggingContext)
 
 export const DraggingProvider = DraggingContext
 

@@ -86,12 +86,13 @@ import { ICON_BUTTON, STATUS_ROW } from "@olai/web/client/readout.ts"
  *  start in, not the one `headerOrder` names. Each row's box is put before the
  *  first row with a higher `order` ({@link placeInFoot}), in the DOM and not
  *  only on screen, so the keyboard walks the rows in the order they are drawn. */
+// OPTIONAL: a door drawn in the bar itself has no seat in the health popover.
 export const HealthSeat = createContext<{
   readonly dot: () => HTMLElement | undefined
   readonly foot: () => HTMLElement | undefined
   readonly shut: () => void
   readonly order?: number
-}>()
+} | null>(null)
 
 /** Move a row's portal box to its place among the foot's rows, by `order`. */
 const placeInFoot = (foot: HTMLElement, box: HTMLElement, order: number): void => {
@@ -144,7 +145,7 @@ export function BarDoor(props: {
   const health = () => props.where === "health"
   // In the health seat the panel hangs off the DOT, which is always standing,
   // rather than off a row that is only drawn while the popover is.
-  const seat = health() ? useContext(HealthSeat) : undefined
+  const seat = health() ? useContext(HealthSeat) ?? undefined : undefined
   if (seat !== undefined) popover.setTrigger(seat.dot())
 
   const trigger = (

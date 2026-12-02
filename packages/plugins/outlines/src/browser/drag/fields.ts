@@ -78,7 +78,7 @@ export interface Fields {
   readonly all: () => ReadonlyArray<Field>
 }
 
-const FieldsContext = createContext<Fields>()
+const FieldsContext = createContext<Fields | null>(null)
 
 /**
  * The workspace's fields. A throw outside the provider for the reason

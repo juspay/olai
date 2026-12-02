@@ -41,7 +41,7 @@ export interface Runs {
   readonly runOf: (runId: string) => CiRun | undefined
 }
 
-const RunsContext = createContext<Runs>()
+const RunsContext = createContext<Runs | null>(null)
 
 /** The context's answer where nothing mounted one — a page with no CI half at
  *  all, which is every unit test and every face that is not the app. Minted

@@ -217,8 +217,4 @@ export function AgentsProvider(props: { readonly value: Roster; readonly childre
 
 /** The roster as the server last answered it — or a throw when a consumer is
  * drawn outside the provider, which is a bug rather than a reachable state. */
-export const useAgents = (): Roster => {
-  const roster = useContext(AgentsContext)
-  if (roster === undefined) throw new Error("an agents lookup outside <AgentsProvider>")
-  return roster
-}
+export const useAgents = (): Roster => useContext(AgentsContext)

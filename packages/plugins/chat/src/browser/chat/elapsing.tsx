@@ -62,8 +62,4 @@ export function ElapsedProvider(props: {
 
 /** How long a row has been running, for a component under the provider — or a
  *  throw, which is a bug in this app rather than a state a reader can reach. */
-export const useElapsed = (): Elapsed => {
-  const elapsed = useContext(ElapsedContext)
-  if (elapsed === undefined) throw new Error("an elapsed lookup outside <ElapsedProvider>")
-  return elapsed
-}
+export const useElapsed = (): Elapsed => useContext(ElapsedContext)

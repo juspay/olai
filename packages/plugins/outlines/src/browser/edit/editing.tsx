@@ -274,11 +274,7 @@ export function EditorProvider(props: {
 
 /** The editor, or a throw when a row is drawn outside the provider — which is
  *  a bug in this app rather than a state a reader can reach. */
-export const useEditor = (): Editor => {
-  const editor = useContext(EditorContext)
-  if (editor === undefined) throw new Error("a row editor outside <EditorProvider>")
-  return editor
-}
+export const useEditor = (): Editor => useContext(EditorContext)
 
 export const createEditor = (
   /** The rows on screen, what is folded — the two halves of "what is drawn",

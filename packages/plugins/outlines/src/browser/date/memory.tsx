@@ -27,8 +27,8 @@ export function RowForms(props: { readonly children: JSX.Element; readonly names
 }
 
 export const useRowForms = (key: string): RowForm => {
+  // No tree pane above is a throw of Solid's own: the context has no default.
   const scope = useContext(Context)
-  if (scope === undefined) throw new Error("row forms need their tree pane")
   let held = scope.rows.get(key)
   if (held === undefined) {
     held = { value: createRowForm(), readers: 0 }
