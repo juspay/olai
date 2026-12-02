@@ -27,7 +27,7 @@
 
 import { collector } from "@olai/log/testlib"
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { Deferred, Effect, References } from "effect"
+import { Deferred, Effect, Fiber, References } from "effect"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -231,6 +231,33 @@ test("a bring-up that fails leaves no lease behind", async () => {
   try {
     const refused = await run(Effect.result(panel.newSession("opencode")))
     expect(refused._tag).toBe("Failure")
+    expect(fetcher.leased.size).toBe(0)
+  } finally {
+    await run(panel.stop)
+  }
+})
+
+/**
+ * ...and an open INTERRUPTED WHILE IT QUEUES keeps none either. Its copy is
+ * made sure of and leased before any permit is taken, then waits behind the
+ * bring-up already in flight; interrupted there, it never reached the step
+ * that owns a lease, and the lease used to stay held for the life of the
+ * process (review round 2, item 6).
+ */
+test("an open interrupted while it queues behind another gives its copy back", async () => {
+  const fetcher = door((id) => Effect.succeed({ row: answering(id), version: "1.0" }))
+  const { panel } = await panelOn([held("codex"), held("opencode")], fetcher.prepare)
+  try {
+    const first = run(panel.newSession("codex"))
+    await until("codex's door to have answered", () => fetcher.asked.includes("codex"))
+    const second = Effect.runFork(panel.newSession("opencode").pipe(Effect.provide(collector().layer)))
+    await until("opencode's door to have answered", () => fetcher.asked.includes("opencode"))
+    expect(fetcher.leased.has(2)).toBe(true)
+    await run(Fiber.interrupt(second))
+    await first
+    expect([...fetcher.leased]).toEqual([1])
+
+    await run(panel.stop)
     expect(fetcher.leased.size).toBe(0)
   } finally {
     await run(panel.stop)

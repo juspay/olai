@@ -454,7 +454,7 @@ export default definePlugin({
             publishEngines()
             progress(step)
           },
-          answers: (program) => answersOn(engine, program),
+          answers: (program, where) => answersOn(engine, program, where),
         }).pipe(
           Effect.ensuring(Effect.sync(() => {
             if (waitingOn.done(waiter)) publishEngines()
@@ -478,17 +478,18 @@ export default definePlugin({
       })
 
     /** The last check a fetched copy passes: the engine's own probe, pointed at
-     *  `program`, started through olai's own client and asked for what it has
-     *  stored ({@link answersHandshake}). */
-    const answersOn = (engine: Engine, program: string): Effect.Effect<void, string> =>
+     *  `program`, started through olai's own client in `where` and held to its
+     *  handshake ({@link answersHandshake}). `where` is the fetcher's: a
+     *  directory of olai's own with no profile, never the served one. */
+    const answersOn = (engine: Engine, program: string, where: string): Effect.Effect<void, string> =>
       Effect.gen(function*() {
         const adapter = engine.at({
           env: env.vars,
-          cwd: vault.served,
+          cwd: where,
           found: (name) => name === engine.harness?.name ? program : null,
         })
         if ("why" in adapter) return yield* Effect.fail(adapter.why)
-        yield* answersHandshake({ id: engine.id, leg: engine.leg, adapter, cwd: vault.served })
+        yield* answersHandshake({ id: engine.id, leg: engine.leg, adapter, cwd: where })
       })
 
     /**

@@ -38,7 +38,7 @@ A packaged olai sets each of these from agent-distro's own settings. Set one you
 
 </details>
 
-[^check]: The check has three parts. Nix verifies the copy against the cache's signature, or against its own hash for a content-addressed copy. The agent's program must run and answer `--version`, and that answer is the version olai shows. The agent must then answer olai when it is started. A copy that fails any part is never used.
+[^check]: The check has three parts. Nix verifies the copy against the cache's signature, or against its own hash for a content-addressed copy. The program must answer `--version`, which is the version olai shows. The agent must then complete olai's handshake; signing in comes later, in the conversation. Both run in a directory of olai's own, never the one you serve, so a project's settings cannot fail a good copy. A copy that fails is never used.
 
 [^owner]: The download belongs to this plugin, not to the conversation that started it. Closing that conversation does not stop it; switching this plugin off or stopping olai does. A conversation still waiting then reads that agent downloads was switched off.
 

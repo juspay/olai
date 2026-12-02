@@ -125,6 +125,30 @@ Then("the agent downloads row says {string} is up to date", async function(this:
 })
 
 /**
+ * ...AND A LINE WITH NOTHING TO SAY, which is a claim and not an absence of
+ * one: a copy that passed every check olai makes of a copy has nothing filed
+ * against it, however badly the DIRECTORY somebody's conversation is in treats
+ * it. Read as the two halves a person would read — no refused/failed/broken
+ * outcome on the agent's own line, and the row filed with the ordinary ones
+ * rather than under **Needs attention** — because either alone passes on a row
+ * that is wrong in the other way.
+ */
+Then("the agent downloads row asks for nothing about {string}", async function(this: OlaiWorld, harness: string) {
+  const line = await harnessLine(this, harness)
+  for (const kind of ["failed", "refused", "broken"]) {
+    const outcome = line.locator(`${selector(TESTID.distroLookOutcome)}${attr("data-outcome", kind)}`)
+    assert.equal(
+      await outcome.count(),
+      0,
+      `the ${harness} line to carry no ${kind} outcome, and it reads ${JSON.stringify(await line.innerText())}`,
+    )
+  }
+  const row = await this.showPluginRow(name, { detail: false })
+  const section = await row.evaluate((element) => element.closest("[data-section]")?.getAttribute("data-section"))
+  assert.notEqual(section, "Needs attention", "the agent downloads row to ask for nothing")
+})
+
+/**
  * WHERE THE ROW IS FILED — the group a person finds it in, which is the whole
  * of what "the panel tells somebody" means for a look nobody was watching: a
  * refusal drawn on a row shut inside **Agents** is a sentence nobody reads.

@@ -114,6 +114,7 @@ const machine = (start: { readonly records?: ReadonlyArray<HarnessRecord>; reado
       lease: (path) => `lease/${pid}/${path}/${++leases}`,
     },
     now: () => world.now,
+    checkIn: "/state/check",
   })
   /** The roots keeping `path`, of every kind. */
   const keeping = (path: string): ReadonlyArray<string> =>
@@ -128,21 +129,24 @@ const OFFSET = 7_200
 // of 21_600): a look stamped before it is due, one stamped after is not.
 const DUE_FROM = 979_200
 
-/** An ask whose engine answers (or not), recording what it was told. */
+/** An ask whose engine answers (or not), recording what it was told and the
+ *  directory each check was started in. */
 const asking = (name: string, answers: (program: string) => Answer<void> = () => ok(undefined)) => {
   const steps: HarnessStep[] = []
   const asked: string[] = []
+  const where: string[] = []
   const ask: HarnessAsk = {
     name,
     variable: `OLAI_${name.toUpperCase()}`,
-    answers: (program) => {
+    answers: (program, directory) => {
       asked.push(program)
+      where.push(directory)
       const answer = answers(program)
       return answer.ok ? Effect.void : Effect.fail(answer.why)
     },
     progress: (step) => steps.push(step),
   }
-  return { ask, steps, asked }
+  return { ask, steps, asked, where }
 }
 
 const config = (build = "build-1") => ({ schedule: { period: PERIOD, offset: OFFSET }, build })
@@ -217,7 +221,7 @@ describe("first use", () => {
     const { world, steps, read } = machine()
     world.index.set("opencode", ok({ storePath: "/nix/store/a-opencode" }))
     world.versions.set("/nix/store/a-opencode/bin/opencode", ok("opencode 2.4.2"))
-    const { ask, steps: said, asked } = asking("opencode")
+    const { ask, steps: said, asked, where } = asking("opencode")
     const held = await withPolicy(steps, (policy) =>
       Effect.gen(function*() {
         expect(policy.held("opencode")).toBeNull()
@@ -230,6 +234,9 @@ describe("first use", () => {
       version: "opencode 2.4.2",
     })
     expect(asked).toEqual(["/nix/store/a-opencode/bin/opencode"])
+    // ...STARTED IN THE DIRECTORY OF OLAI'S OWN both checks run in, which the
+    // fetcher names, never wherever the asker serves.
+    expect(where).toEqual(["/state/check"])
     expect(said.map((one) => one.kind)).toContain("downloading")
     expect(said.at(-1)).toEqual({ kind: "checking" })
     expect(world.roots.get("held/opencode")).toBe("/nix/store/a-opencode")
@@ -436,9 +443,10 @@ describe("a new olai", () => {
   test("a copy another build checked is checked again before it serves, with no download", async () => {
     const { world, steps, read } = machine({ records: [record("opencode", "/nix/store/a-opencode", { checkedBy: "build-0" })] })
     world.versions.set("/nix/store/a-opencode/bin/opencode", ok("opencode 2.4.2"))
-    const { ask, asked, steps: said } = asking("opencode")
+    const { ask, asked, steps: said, where } = asking("opencode")
     await withPolicy(steps, (policy) => once(policy, ask))
     expect(asked).toEqual(["/nix/store/a-opencode/bin/opencode"])
+    expect(where).toEqual(["/state/check"])
     expect(said).toEqual([{ kind: "checking" }])
     expect(world.pulls).toEqual([])
     expect(read("opencode")?.checkedBy).toBe("build-1")

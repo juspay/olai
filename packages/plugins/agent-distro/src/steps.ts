@@ -132,6 +132,8 @@ let leases = 0
  * still running, which outlive the activation that took them.
  */
 export const sweep = async (state: string): Promise<void> => {
+  // THE DIRECTORY BOTH CHECKS RUN IN, made before anything is checked.
+  await mkdir(checkDirectory(state), { recursive: true })
   const first = !swept
   swept = true
   for (const kind of ["candidates", "leases"]) {
@@ -262,7 +264,12 @@ export const latestOf = (baked: Baked, probes: Probes) => async (name: string, s
   }
 }
 
+/** The directory both checks of a copy run in ({@link Steps.checkIn}): under
+ *  this plugin's state, where no profile is, and never the served directory. */
+export const checkDirectory = (state: string): string => join(state, "check")
+
 export const realSteps = (state: string, baked: Baked): Steps => {
+  const checkIn = checkDirectory(state)
   const notes = join(state, "notes")
   const roots = join(state, "roots")
   const heldRoot = (name: string) => join(roots, "held", name)
@@ -341,12 +348,13 @@ export const realSteps = (state: string, baked: Baked): Steps => {
         return failed(`${program} is not there, or cannot be run`)
       }
       try {
-        // IN THIS PLUGIN'S OWN DIRECTORY, not wherever olai was started: a
-        // launcher reads the profile of the directory it runs in, and one
-        // that asks for a secret refuses with no terminal. That would be a
-        // fact about the directory, never about the copy this step checks.
-        await mkdir(state, { recursive: true })
-        const { code, stdout, stderr } = await run(program, ["--version"], signal, VERSION_TIMEOUT_MS, state)
+        // IN THE DIRECTORY BOTH CHECKS RUN IN ({@link checkDirectory}), not
+        // wherever olai was started: a launcher reads the profile of the
+        // directory it runs in, and one that asks for a secret refuses with no
+        // terminal. That would be a fact about the directory, never about the
+        // copy this step checks.
+        await mkdir(checkIn, { recursive: true })
+        const { code, stdout, stderr } = await run(program, ["--version"], signal, VERSION_TIMEOUT_MS, checkIn)
         const line = stdout.split("\n").map((one) => one.trim()).find((one) => one !== "")
         if (code !== 0) {
           return failed(`\`${program} --version\` exited ${code ?? "without starting"}: ${stderr.trim().split("\n").at(-1) ?? ""}`)
@@ -392,5 +400,6 @@ export const realSteps = (state: string, baked: Baked): Steps => {
       lease: (path) => join(roots, "leases", String(process.pid), `${basename(path)}-${++leases}`),
     },
     now: () => Math.floor(Date.now() / 1000),
+    checkIn,
   }
 }

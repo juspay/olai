@@ -71,11 +71,29 @@ interface Entry {
 
 /**
  * HOW A PUBLISHED COPY BEHAVES WHEN IT IS CHECKED — `answers` is every real
- * one, and the other two are the two ways a copy that downloaded can still
- * fail a person (`refused`: it will not answer `initialize`; `slow`: it takes
- * long enough that the wait is on screen).
+ * one, and the rest are the ways a copy that downloaded can still fail a
+ * person (`refused`: it will not answer `initialize`; `slow`: it takes long
+ * enough that the wait is on screen).
+ *
+ * The last two are not failures of the copy at all, and that is why they are
+ * here rather than in a scenario's directory: both are properties of the
+ * MACHINE or of the DIRECTORY a copy is started in, and a fake has no other
+ * way to carry one into the two directories olai starts a copy in (its own,
+ * for `--version` and the answer check; the served one, for the conversation).
+ *
+ *   `signed-out`     nobody has signed in to this agent on this machine. The
+ *                    copy says so when it is asked (codex's `login status`),
+ *                    which is where a real CLI keeps it — so it shakes hands
+ *                    everywhere and refuses what needs an account, as the real
+ *                    Codex and Antigravity CLI do.
+ *   `needs-profile`  the copy reads the profile of the directory it is started
+ *                    in, as agent-distro's real launchers do, and refuses —
+ *                    exit 1 before the harness is started — in one that asks
+ *                    for a secret nothing has exported. EVERY invocation,
+ *                    `--version` included, which is the whole of what makes
+ *                    this a reading of the directory.
  */
-export type Manners = "answers" | "refuses" | "slow"
+export type Manners = "answers" | "refuses" | "slow" | "signed-out" | "needs-profile"
 
 /** What a scenario may do to the index its server reads. */
 export interface StandInIndex {
@@ -107,6 +125,44 @@ export interface StandInIndex {
   readonly stop: () => Promise<void>
 }
 
+/**
+ * WHAT A COPY OF `harness` IS, as a short `sh` script: the copy number every
+ * fake answers `which copy` with, whatever its {@link Manners} adds, and then
+ * the engine's own scripted fake.
+ *
+ * THE PROFILE GUARD IS FIRST and it `exec`s nothing, which is the whole of
+ * `needs-profile`: a real agent-distro launcher resolves the profile of the
+ * directory it was started in BEFORE it starts the harness, so a directory
+ * that asks for a secret nothing exported refuses every invocation —
+ * `--version` included — rather than producing an agent that then fails. The
+ * walk stops at the git root, which is where the real launcher's does.
+ */
+const script = (exe: string, copy: number, manners: Manners): string =>
+  `#!/bin/sh\n`
+  + (manners !== "needs-profile" ? "" : `dir=$PWD
+while :; do
+  if [ -f "$dir/plugin.json" ]; then
+    want=$(sed -n 's/^ *"\\([A-Z][A-Z0-9_]*\\)" *: *{.*/\\1/p' "$dir/plugin.json" | head -n 1)
+    if [ -n "$want" ]; then
+      eval "given=\\\${$want:-}"
+      if [ -z "$given" ]; then
+        echo "agent-distro: error: cannot prompt for $want (stdin is not a terminal)." >&2
+        exit 1
+      fi
+    fi
+  fi
+  [ -d "$dir/.git" ] && break
+  [ "$dir" = "/" ] && break
+  dir=$(dirname "$dir")
+done
+`)
+  + `export OLAI_FAKE_COPY=${copy}\n`
+  + (manners === "refuses" || manners === "slow"
+    ? `export OLAI_FAKE_ANSWERS=${manners === "refuses" ? "refused" : "slow"}\n`
+    : "")
+  + (manners === "signed-out" ? `export OLAI_FAKE_SIGNED_OUT=yes\n` : "")
+  + `exec ${JSON.stringify(exe)} "$@"\n`
+
 const standIn = async (exeOf: (harness: string) => string): Promise<StandInIndex> => {
   // One per PROCESS, which is one per test worker: the singleton below is the
   // worker's, and a directory minted here cannot collide with another's.
@@ -128,12 +184,7 @@ const standIn = async (exeOf: (harness: string) => string): Promise<StandInIndex
     const dir = path.join(root, manners === "answers" ? `${harness}-${copy}` : `${harness}-${copy}-${manners}`)
     fs.mkdirSync(path.join(dir, "bin"), { recursive: true })
     const program = path.join(dir, "bin", harness)
-    fs.writeFileSync(
-      program,
-      `#!/bin/sh\nexport OLAI_FAKE_COPY=${copy}\n`
-        + (manners === "answers" ? "" : `export OLAI_FAKE_ANSWERS=${manners === "refuses" ? "refused" : "slow"}\n`)
-        + `exec ${JSON.stringify(exeOf(harness))} "$@"\n`,
-    )
+    fs.writeFileSync(program, script(exeOf(harness), copy, manners))
     fs.chmodSync(program, 0o755)
     // INTO THIS MACHINE'S STORE, which is what makes the download need no
     // cache: `pullClosure` checks validity before it copies anything.

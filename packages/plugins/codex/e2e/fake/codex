@@ -3,12 +3,27 @@
 # fetches from agent-distro, or names with `OLAI_CODEX`. olai itself asks it
 # one thing, `--version`; the scripted adapter beside it asks the same, to say
 # which stand-in copy it was handed (`OLAI_FAKE_COPY`, set by the harness's
-# stand-in launcher).
+# stand-in launcher), and `login status`, which is where a real Codex keeps the
+# only thing that can say whether this MACHINE has an account at all.
 case "$1" in
   --version)
     echo "codex-cli 0.0.0-fake copy ${OLAI_FAKE_COPY:-none}"
     exit 0
     ;;
+  login)
+    # `codex login status` exits non-zero with nothing signed in, which is the
+    # one state a directory cannot hold and the copy can: the stand-in
+    # launcher publishes a copy of a machine nobody has signed in on
+    # (`OLAI_FAKE_SIGNED_OUT`, exported beside `OLAI_FAKE_COPY`), and every
+    # start of it — the answer check in olai's own directory and the
+    # conversation in the served one — reads the same answer.
+    if [ "${OLAI_FAKE_SIGNED_OUT:-}" = "yes" ]; then
+      echo "Not logged in" >&2
+      exit 1
+    fi
+    echo "Logged in"
+    exit 0
+    ;;
 esac
-echo "this stand-in codex answers --version and nothing else" >&2
+echo "this stand-in codex answers --version and login status, and nothing else" >&2
 exit 1

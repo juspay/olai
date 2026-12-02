@@ -23,20 +23,32 @@
  * a new conversation — which on a signed-in machine would be a real one nobody
  * asked for. `boot` opens one (`@kolu/acp-client`'s `bringUp`: the process,
  * then `openSession`), so the door here is the other one the client has:
- * `sessions` brings the process up, hands shakes, and opens nothing
- * (`@kolu/acp-client`'s `listing`) — the same verb the one-off listing of
- * stored conversations is the whole of, asked of a copy nobody is talking to.
+ * `sessions` brings the process up, shakes hands, and opens nothing
+ * (`@kolu/acp-client`'s `listing`).
  *
- * What a copy is therefore held to is the handshake every one of these agents
- * answers, plus — where the agent ADVERTISED that it keeps conversations — the
- * one request a listing would make of it, which every one of them answers out
- * of its own directory with no account anywhere. An agent that advertises no
- * session list is asked nothing more than the handshake.
+ * ## WHAT A COPY IS HELD TO: THE HANDSHAKE, AND NOTHING AFTER IT
+ *
+ * `sessions` asks `session/list` once the handshake is over, where the agent
+ * advertised a list. That answer decides nothing here: Codex and Antigravity
+ * CLI refuse it with `Authentication required` on a machine that is not
+ * signed in to them, and signing in happens in a conversation — a copy held
+ * to that answer could never be started to sign in with. So the verdict is
+ * read where the client reports the handshake itself, its `advertised`
+ * event, and a failure counts only when it comes before that: then the copy
+ * did not answer, and the sentence names the request that failed, in the
+ * client's own words.
+ *
+ * ## WHERE IT RUNS
+ *
+ * In the directory the fetcher names (`@olai/plugin-api`'s
+ * `HarnessAsk.answers`): one of olai's own that carries no profile, never the
+ * served directory. What this decides is whether the copy answers, and a
+ * launcher reads the profile of the directory it starts in.
  */
 
 import * as AcpAgent from "@kolu/acp-client"
 import type { Adapter, Leg } from "@kolu/acp/engine"
-import { Effect } from "effect"
+import { Deferred, Effect, Exit } from "effect"
 
 import { volatile } from "../memory.ts"
 
@@ -46,28 +58,30 @@ import { volatile } from "../memory.ts"
 const ANSWER_TIMEOUT = "60 seconds"
 
 /** ...as the sentence a person reads when it runs out. */
-const TOO_SLOW = "it did not answer `initialize` within 60 seconds"
+const TOO_SLOW = "it did not finish its handshake within 60 seconds"
 
 /** WHAT TO START, as the engine's own probe answered for this copy: the row a
  *  conversation would spawn, the leg that reads what comes back, and the
- *  directory it is asked about. */
+ *  directory to start it in. */
 export interface Checked {
   /** The engine plugin's own word, which is what the client annotates its log
    *  lines with — the same id a conversation runs under. */
   readonly id: string
   readonly leg: Leg
   readonly adapter: Adapter
-  /** The served directory, exactly as a conversation is started in it: a
-   *  launcher that reads a profile reads this directory's. */
+  /** The directory the fetcher names for its checks: olai's own, with no
+   *  profile in it. Never the served directory. */
   readonly cwd: string
 }
 
 /**
- * Start `one`'s copy the way a conversation would, wait for it to answer, and
- * stop it. Succeeds when it answered; fails with a sentence a person reads.
+ * Start `one`'s copy the way a conversation would, wait for its handshake, and
+ * stop it. Succeeds when it shook hands; fails with a sentence a person reads,
+ * naming the request that failed.
  */
 export const answersHandshake = (one: Checked): Effect.Effect<void, string> =>
   Effect.gen(function*() {
+    const shook = yield* Deferred.make<void>()
     const agent = yield* AcpAgent.make({
       id: one.id,
       leg: one.leg,
@@ -88,18 +102,28 @@ export const answersHandshake = (one: Checked): Effect.Effect<void, string> =>
       // which conversation this directory was last in belongs to the panel
       // that was in one.
       memory: volatile(),
-      onEvent: () => {},
+      // THE VERDICT: the client's own report that the handshake answered.
+      onEvent: (event) => {
+        if (event._tag === "advertised") Deferred.doneUnsafe(shook, Exit.void)
+      },
     })
+    const bringUp = agent.sessions.pipe(
+      Effect.asVoid,
+      // A FAILURE AFTER THE HANDSHAKE decides nothing (see the header); one
+      // before it is the copy not answering, said in the client's words, which
+      // name the request (`` `initialize` failed: … ``).
+      Effect.catch((gone) =>
+        Deferred.isDone(shook).pipe(
+          Effect.flatMap((answered) =>
+            answered
+              ? Effect.void
+              : Effect.fail(gone.gone === "refused" ? `it refused: ${gone.why}` : `it did not answer: ${gone.why}`)
+          ),
+        )
+      ),
+    )
     return yield* Effect.ensuring(
-      agent.sessions.pipe(
-        Effect.asVoid,
-        // WHAT THE CLIENT SAID, as the half-sentence the fetcher reads out
-        // after "`<name> <version>` did not answer:".
-        Effect.mapError((gone) =>
-          gone.gone === "refused"
-            ? `it refused \`initialize\`: ${gone.why}`
-            : `it did not answer \`initialize\`: ${gone.why}`
-        ),
+      Effect.raceFirst(Deferred.await(shook), bringUp).pipe(
         Effect.timeoutOrElse({ duration: ANSWER_TIMEOUT, orElse: () => Effect.fail(TOO_SLOW) }),
       ),
       // STOPPED WHICHEVER WAY IT WENT, interruption included — by the client,

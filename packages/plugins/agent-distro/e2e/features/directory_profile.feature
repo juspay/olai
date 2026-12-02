@@ -1,59 +1,81 @@
 Feature: The directory a downloaded copy is started in
-  A downloaded agent is never started nowhere. The copy's `--version` runs in
-  the directory olai itself was started in, and the engine's own check — the
-  last thing a copy passes before a conversation opens — runs in the SERVED
-  directory, so whatever that directory tells a launcher is told at the moment
-  olai is deciding whether the copy works.
+  A downloaded agent is never started nowhere, and olai starts one in TWO
+  directories: both of its checks — the copy's `--version` and the engine's own
+  `initialize` check — run in a directory of olai's OWN, which carries no
+  profile, and only the conversation runs in the SERVED one. So what a copy is
+  held to is whether it answers THIS olai, and what a served directory does to
+  an agent is that conversation's own business.
 
-  agent-distro's real launchers read it: a `plugin.json` up to the git root is
-  the profile in effect, and a `secret` variable of its `env` that nothing has
-  exported is prompted for. olai spawns over pipes, so there is no terminal to
-  prompt on and the launcher stops before the harness starts. Measured against
-  the real published launchers, that refusal is the DIRECTORY's and olai files
-  it as the COPY's:
+  agent-distro's real launchers read the directory they are started in: a
+  `plugin.json` up to the git root is the profile in effect, and a `secret`
+  variable of its `env` that nothing has exported is prompted for. olai spawns
+  over pipes, so there is no terminal to prompt on and the launcher stops
+  before the harness is started at all — every invocation, `--version`
+  included:
 
-    `/nix/store/…-opencode/bin/opencode --version` exited 1: agent-distro: error:
-    cannot prompt for OLAI_MEASURE_KEY (stdin is not a terminal).
-
-    opencode 2.4.2 did not answer: it exited (1) before answering `initialize`:
     agent-distro: error: cannot prompt for OLAI_MEASURE_KEY (stdin is not a terminal).
 
-  A stand-in copy can be told to refuse the check (`…that does not answer`,
-  which `a_copy_that_does_not_answer.feature` is about), but that refusal
-  rides on the COPY: the stand-ins are scripted fakes with no launcher and no
-  profile, and none of them reads a `plugin.json`, so a refusal that is the
-  DIRECTORY's cannot be produced here at all. The file the first step writes
-  changes nothing for them — which this scenario asserts rather than assumes.
-  What it does assert about the product is the half the fakes reach, and the
-  half that decides which of the two sentences above a person ever reads: the
-  check asks `initialize` and nothing else, so what the served directory does
-  to a conversation is met only after the copy has been checked and held, with
-  nothing filed against the copy. Measured on the real launchers, that is
-  exactly how Pi and Codex behave in such a directory — their adapters answer
-  `initialize` themselves, the copy is held, and the directory's refusal
-  surfaces later, as the agent's own.
+  Measured against the real published launchers, that refusal is the
+  DIRECTORY's: the same copy, started in a directory with no such profile,
+  answers everything. Which is why nothing is filed against the copy — it is
+  held, with the version it answered — and why the person who pressed is told
+  by the conversation they pressed for, in the client's own words about a
+  program that exited before it spoke ACP.
+
+  A stand-in copy carries both halves of that: the copy the stand-in index
+  publishes is a short launcher of its own, and one published as a copy that
+  reads the directory's profile does what the real one does — refuses in a
+  directory carrying such a `plugin.json`, answers normally anywhere else.
 
   Background:
     Given I open the outline "house.olai"
     And I mark the page
 
+  # THE DIRECTORY'S OWN REFUSAL, on the copy that behaves as the real launcher
+  # behaves. Everything olai checks happens in olai's own directory, so the
+  # copy passes both checks and is held; the conversation is where the served
+  # directory is met, and where it is reported.
+  @fetch:opencode @scratch:chat
+  Scenario: A served directory whose profile cannot be satisfied fails the conversation, not the copy
+    Given the served directory carries a profile that asks for a secret
+    And agent-distro publishes copy 1 of "opencode" that reads the directory's profile
+    When I press the agent start pill on "kitchen"
+    And I pick "opencode" in the agent menu
+    # THE PERSON WHO PRESSED IS TOLD, and goes on being told: the words are the
+    # client's (a program that exited before it spoke ACP), which is why this
+    # asserts the LINE rather than its sentence.
+    Then the start on node "kitchen" fails and keeps saying so
+    # ...AND THE COPY IS THIS MACHINE'S, with the version it answered in olai's
+    # own directory: `--version` and the check both ran where no profile is in
+    # effect, so neither of them met this directory at all.
+    When I open the plugins panel
+    Then the agent downloads row lists "opencode" holding "opencode 0.0.0-fake copy 1"
+    # ...AND THE ROW ASKS FOR NOTHING. A copy that answers olai is not a copy
+    # with a problem, and a row filed under **Needs attention** over a
+    # directory one conversation was opened in would send a person to fix the
+    # wrong thing.
+    And the agent downloads row asks for nothing about "opencode"
+    And the page has not reloaded
+    And there should be no page errors
+
+  # THE OTHER HALF, on an ordinary copy: a served directory reaches a START and
+  # nothing before it. The fold is pressed rather than waited for, because a
+  # held boot draws no fold at all.
   @fetch:opencode @scratch:chat
   Scenario: A profile in the served directory is met after the copy has been checked and held
     Given the served directory carries a profile that asks for a secret
     # THE DIRECTORY'S OWN ANSWER, armed before anything is downloaded: the
     # copy's first conversation sits on the wire until this scenario says
     # when. It stands in for the one thing a real launcher does from this
-    # directory and a fake cannot — refuse — with the one thing both can do
-    # from it: make the start wait.
+    # directory that an ordinary copy does not — refuse — with the one thing
+    # both can do from it: make the start wait.
     And the next agent boot will hang
     When I press the agent start pill on "kitchen"
     And I pick "opencode" in the agent menu
     # ...AND THE COPY IS ALREADY THIS MACHINE'S. It was downloaded, asked
-    # `--version` and asked `initialize`, and it is held with the version it
-    # answered — while the conversation it is being opened for has not
-    # started. Nothing about the directory reached the check. The pick is
-    # pressed rather than the fold opened, because a fold a held boot never
-    # draws is not something to wait for here.
+    # `--version` and asked `initialize` — both in olai's own directory — and
+    # it is held with the version it answered, while the conversation it is
+    # being opened for has not started.
     When I open the plugins panel
     Then the agent downloads row lists "opencode" holding "opencode 0.0.0-fake"
     When I close the plugins panel

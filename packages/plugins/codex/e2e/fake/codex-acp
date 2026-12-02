@@ -24,5 +24,15 @@ if (program === undefined || program === "") {
 const version = Bun.spawnSync([program, "--version"]).stdout.toString()
 const copy = /copy (\S+)/.exec(version)?.[1]
 if (copy !== undefined && copy !== "none") process.env["OLAI_FAKE_COPY"] = copy
+// ...AND WHETHER THIS MACHINE HAS AN ACCOUNT, which the real adapter also asks
+// the CLI rather than the client: `codex login status` fails with nobody
+// signed in. The scripted agent reads that answer as the MACHINE's
+// (`OLAI_FAKE_SIGNED_OUT`), so a downloaded copy of a signed-out machine
+// refuses `session/list` and `session/new` in every directory it is started
+// in, as the real Codex does — the answer no fetched copy may be held to, and
+// the one a conversation offers the sign-in for.
+if (Bun.spawnSync([program, "login", "status"]).exitCode !== 0) {
+  process.env["OLAI_FAKE_SIGNED_OUT"] = "yes"
+}
 
 scripted({ tool, flavour: "codex" })

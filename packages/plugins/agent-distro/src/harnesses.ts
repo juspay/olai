@@ -139,6 +139,11 @@ export interface Steps {
   }
   /** Epoch seconds. */
   readonly now: () => number
+  /** The directory BOTH checks of a copy run in — its `--version` and the
+   *  asker's answer check: one of olai's own that carries no profile, never
+   *  the served directory. A launcher reads the profile of the directory it
+   *  starts in, and what a check decides is whether the copy answers. */
+  readonly checkIn: string
 }
 
 /** What this activation was configured with. */
@@ -290,7 +295,7 @@ export const makePolicy = (
 
     /** Step 4, the asker's: does the engine answer on this program. */
     const answers = (ask: HarnessAsk, path: string): Effect.Effect<Answer<void>> =>
-      ask.answers(programOf(ask.name, path)).pipe(
+      ask.answers(programOf(ask.name, path), steps.checkIn).pipe(
         Effect.match({
           onSuccess: () => ({ ok: true as const, value: undefined }),
           onFailure: (why) => ({ ok: false as const, why }),

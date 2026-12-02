@@ -2326,14 +2326,18 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * subprocess ({@link unbind}); until it does, a failure here closes it.
      */
     const leasing = (picked: Pickable): Effect.Effect<Leased, HarnessUnavailable> =>
-      Effect.gen(function*() {
-        const lease = yield* Scope.make()
-        return yield* readied(picked).pipe(
-          Scope.provide(lease),
-          Effect.map((ready) => ({ ...ready, lease })),
-          Effect.onError(() => Scope.close(lease, Exit.void)),
-        )
-      })
+      // MASKED BUT FOR THE WAIT: the scope is made and its close arranged with
+      // no interruptible step between, so an interrupt cannot land after the
+      // scope exists and before anything would close it.
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function*() {
+          const lease = yield* Scope.make()
+          return yield* restore(readied(picked).pipe(Scope.provide(lease))).pipe(
+            Effect.map((ready) => ({ ...ready, lease })),
+            Effect.onError(() => Scope.close(lease, Exit.void)),
+          )
+        })
+      )
 
     /**
      * ...AND WHAT MAKING SURE MEANS, which is the server's to answer
@@ -2641,14 +2645,29 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       opens: Opening,
       ready: Effect.Effect<Ready>,
     ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> =>
-      Effect.gen(function*() {
-        const at = yield* ready
-        // RAISED HERE rather than where it was found: a start that could not
-        // be made sure of is a start that failed, and what a person reads
-        // about one is written by the verb around this ({@link changeSession}).
-        if (at.kind === "no") return yield* Effect.fail(at.why)
-        return yield* binding.withPermit(bindTo(picked, opens, at.leased))
-      })
+      // WHO OWNS THE COPY WHILE THIS QUEUES: the wait for {@link binding} can
+      // be long (another bring-up is in flight) and can be interrupted, and a
+      // copy taken from `ready` and not yet handed to {@link bindTo} is in
+      // nobody's hands there. So it is taken with interruption masked, and
+      // given back on any exit that did not reach `bindTo`, which owns it from
+      // its first step ({@link bindTo}'s `holding`).
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function*() {
+          const at = yield* restore(ready)
+          // RAISED HERE rather than where it was found: a start that could not
+          // be made sure of is a start that failed, and what a person reads
+          // about one is written by the verb around this ({@link changeSession}).
+          if (at.kind === "no") return yield* Effect.fail(at.why)
+          const leased = at.leased
+          let handed = false
+          return yield* restore(binding.withPermit(Effect.suspend(() => {
+            handed = true
+            return bindTo(picked, opens, leased)
+          }))).pipe(
+            Effect.onExit(() => handed || leased === null ? Effect.void : Scope.close(leased.lease, Exit.void)),
+          )
+        })
+      )
 
     /** ...and the open that makes sure of its own program, which is every one
      *  that is not a person pressing a row: a boot, and a refused open tried
@@ -2750,20 +2769,32 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       })
 
     /**
-     * ...TAKEN ONCE, which is what makes it safe to hand a readied program to
-     * an effect this panel KEEPS. A refused open is held for a retry
+     * ...CLAIMED ONCE, which is what makes it safe to hand a readied program
+     * to an effect this panel KEEPS. A refused open is held for a retry
      * ({@link changeSession}'s `unopened`) and tried again whenever somebody
      * presses — minutes later, with the copy it was readied on superseded and
      * the lease it carried owned by the conversation that is running. So the
-     * first run takes what was readied and every later one makes sure afresh.
+     * first `take` gets what was readied and every later one makes sure afresh.
+     *
+     * ...AND GIVEN BACK if nobody took it: `release` closes the lease of a
+     * readied copy that was never taken, which the open that readied it runs
+     * on every exit. An open interrupted or overtaken before its bring-up began
+     * therefore keeps nothing, and neither does a panel that stops.
      */
-    const takenOnce = (picked: Pickable, first: Ready): Effect.Effect<Ready> => {
+    const claimed = (picked: Pickable, first: Ready) => {
       let left: Ready | null = first
-      return Effect.suspend(() => {
-        const take = left
-        left = null
-        return take === null ? readyFor(picked) : Effect.succeed(take)
-      })
+      return {
+        take: Effect.suspend(() => {
+          const take = left
+          left = null
+          return take === null ? readyFor(picked) : Effect.succeed(take)
+        }),
+        release: Effect.suspend(() => {
+          const take = left
+          left = null
+          return take === null ? Effect.void : giveBack(take)
+        }),
+      }
     }
 
     /**
@@ -2959,22 +2990,23 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       completed?: Effect.Effect<void, OpFailure>,
     ): Effect.Effect<void, OpFailure> =>
       withRow(id, (row) =>
-        Effect.suspend(() => {
-          const mine = ++gesture
-          // THE PROGRAM FIRST, AND OUTSIDE EVERY PERMIT — a download is
-          // minutes, and {@link switching} is what the next press queues on.
-          // Taken once, so that the retry this open may be kept for makes
-          // sure afresh ({@link takenOnce}). Overtaken by a later gesture
-          // while it waited, it gives its copy back and opens nothing
-          // ({@link gesture}).
-          return Effect.flatMap(
-            readiedOr(row),
-            (ready) =>
-              gesture !== mine
-                ? giveBack(ready)
-                : changeSession(usingReady(row, opens, takenOnce(row, ready)), completed),
-          )
-        }))
+        // MASKED BUT FOR THE WAITS, so the copy readied for this open is
+        // claimed the moment it is in hand and given back on every exit that
+        // did not hand it to a bring-up ({@link claimed}).
+        Effect.uninterruptibleMask((restore) =>
+          Effect.gen(function*() {
+            const mine = ++gesture
+            // THE PROGRAM FIRST, AND OUTSIDE EVERY PERMIT — a download is
+            // minutes, and {@link switching} is what the next press queues
+            // on. Overtaken by a later gesture while it waited, it gives its
+            // copy back and opens nothing ({@link gesture}).
+            const claim = claimed(row, yield* restore(readiedOr(row)))
+            if (gesture !== mine) return yield* claim.release
+            return yield* restore(changeSession(usingReady(row, opens, claim.take), completed)).pipe(
+              Effect.ensuring(claim.release),
+            )
+          })
+        ))
 
     /** WHAT THE AGENT THIS PANEL IS TALKING TO HAS STORED HERE, asked of the
      *  conversation rather than of a second process: the one it is already

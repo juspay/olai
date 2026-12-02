@@ -672,9 +672,29 @@ const identityOnly = (): boolean => existsSync(`${cwd}/${MARKER.identityOnly}`)
  * A FILE AND NOT A FLAG, so that both ends see it: the login runs in a process
  * of its own, and "I have signed in" is exactly the kind of news a filesystem
  * carries between two processes that never meet.
+ *
+ * ...AND ONE STATE THAT IS NO DIRECTORY'S. A dot-file says "no credential in
+ * the directory this agent was started in", which is the whole of what a
+ * scenario that only ever starts an agent in the served directory needs. A
+ * DOWNLOADED copy is started in two — olai's own, for `--version` and the
+ * answer check, and the served one, for the conversation — and having no
+ * account is a property of the MACHINE in both. {@link signedOutMachine} is
+ * that state: the copy itself reported it before any request arrived, and
+ * {@link MARKER.signedIn} still releases it, so a sign-in made inside a
+ * conversation ends it here too.
  */
 const needsSignature = (): boolean =>
-  existsSync(`${cwd}/${MARKER.needsAuth}`) && !existsSync(`${cwd}/${MARKER.signedIn}`)
+  (existsSync(`${cwd}/${MARKER.needsAuth}`) || signedOutMachine())
+  && !existsSync(`${cwd}/${MARKER.signedIn}`)
+
+/** WHETHER THE COPY ITSELF SAID NOBODY IS SIGNED IN — codex's `codex-acp` asks
+ *  its `codex` `login status` and sets this when that fails, the way the real
+ *  adapter reads the CLI's own credential.
+ *
+ *  READ AT THE REQUEST rather than at import, like every other state here: the
+ *  executable that asks the program sets the variable AFTER importing this
+ *  module, which a module-level constant would have read one step too early. */
+const signedOutMachine = (): boolean => process.env["OLAI_FAKE_SIGNED_OUT"] === "yes"
 
 /**
  * Whether the person has finished at a vendor's page — a marker a scenario
@@ -3939,6 +3959,18 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // to reach the picker as the same thing.
       if (listRefused) {
         refuse(id, -32000, "the conversation store is unreadable")
+        return
+      }
+      // ...AND ONE THAT CANNOT SAY IT WITHOUT AN ACCOUNT, which is what the
+      // Codex CLI and Antigravity CLI do signed out: they shake hands, they
+      // advertise a session list, and they refuse to read it for want of a
+      // signature. The codex flavour only, because only the engines whose
+      // stored conversations live behind the account behave so — and it is the
+      // whole reason a fetched copy may not be held to this answer
+      // (`olai-plugin-chat`'s `agents/answers.ts`: the verdict is the
+      // handshake's, and signing in happens in a conversation).
+      if (isCodex && needsSignature()) {
+        refuse(id, -32000, "Authentication required")
         return
       }
       reply(id, { sessions: listedSessions() })

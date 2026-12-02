@@ -984,8 +984,15 @@ export interface HarnessAsk {
    * Whether the engine answers when it is started on `program`: the last step
    * of the check a copy passes before it serves. Fails with a sentence a person
    * reads.
+   *
+   * `where` is the directory to start it in, and it is the fetcher's to say:
+   * one of olai's own that carries no profile, the same one the copy's
+   * `--version` runs in, and never the served directory. What a check decides
+   * is whether THIS COPY answers, and a launcher reads the profile of the
+   * directory it starts in; a directory whose profile cannot be satisfied is
+   * met when a conversation starts there, as that conversation's own failure.
    */
-  readonly answers: (program: string) => Effect.Effect<void, string>
+  readonly answers: (program: string, where: string) => Effect.Effect<void, string>
   /** What is happening, as it happens, for whoever is waiting. */
   readonly progress: (step: HarnessStep) => void
 }

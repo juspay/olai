@@ -91,6 +91,6 @@
   },
   "vault": {
     "src/browser/chat/outline.ts": 4,
-    "src/server.ts": 12
+    "src/server.ts": 10
   }
 }

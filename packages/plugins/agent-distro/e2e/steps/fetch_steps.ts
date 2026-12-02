@@ -239,6 +239,28 @@ Then("the start on node {string} fails, saying {string}", async function(this: O
   assert.ok(said.includes(words), `the start's failure to mention ${JSON.stringify(words)}, and it says ${JSON.stringify(said)}`)
 })
 
+/**
+ * ...AND THE SAME LINE WITHOUT QUOTING ANYBODY — a start that failed over
+ * something only the CLIENT can describe (a program that exited before it
+ * spoke ACP). What olai owes a person there is that the line is DRAWN, says
+ * something, and STAYS: the sentence inside it is `@kolu/acp-client`'s, in
+ * another repository, and a scenario that pinned its words would be asserting
+ * about a pin rather than about this panel.
+ *
+ * The durability is the second reading, a second apart: a `SaidLine` would
+ * have cleared itself by then, and "the person who pressed is told why" is
+ * exactly the claim a line that vanishes breaks.
+ */
+Then("the start on node {string} fails and keeps saying so", async function(this: OlaiWorld, node: string) {
+  const line = this.page.locator(`${selector(TESTID.chatStartTrouble)}${attr("data-agent", this.nodeId(node))}`)
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  const first = (await line.innerText()).trim()
+  assert.ok(first.length > 0, "the start's failure to say something")
+  await this.page.waitForTimeout(1_000)
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  assert.equal((await line.innerText()).trim(), first, "the start's failure to still say the same thing")
+})
+
 Then("the conversation's latest answer is {string}", async function(this: OlaiWorld, text: string) {
   const answers = this.chat(said)
   await this.waitUntil(async () => {
@@ -285,6 +307,26 @@ When("agent-distro publishes copy {int} of {string} that does not answer", async
 /** ...and one that answers, slowly: the check a person has time to read. */
 When("agent-distro publishes copy {int} of {string} that is slow to answer", async function(this: OlaiWorld, copy: number, harness: string) {
   await this.publishAgentCopy(harness, copy, "slow")
+})
+
+/** A COPY OF A MACHINE NOBODY HAS SIGNED IN ON — the state the real Codex and
+ *  Antigravity CLI are in with no account: the copy downloads, answers
+ *  `--version`, SHAKES HANDS, and refuses what needs an account
+ *  (`session/list`, `session/new`) in every directory it is started in. What
+ *  olai must do with it is hold it, because signing in happens in a
+ *  conversation and a copy nothing holds opens none. */
+When("agent-distro publishes copy {int} of {string} that nobody is signed in to", async function(this: OlaiWorld, copy: number, harness: string) {
+  await this.publishAgentCopy(harness, copy, "signed-out")
+})
+
+/** ...AND ONE THAT READS THE DIRECTORY IT IS STARTED IN, as agent-distro's
+ *  real launchers do: a `plugin.json` up to the git root is the profile in
+ *  effect, and a `secret` variable of its `env` that nothing exported is
+ *  prompted for — which over pipes is a refusal before the harness is started,
+ *  on EVERY invocation, `--version` included. Elsewhere it answers normally,
+ *  which is what makes that refusal the DIRECTORY's and not the copy's. */
+When("agent-distro publishes copy {int} of {string} that reads the directory's profile", async function(this: OlaiWorld, copy: number, harness: string) {
+  await this.publishAgentCopy(harness, copy, "needs-profile")
 })
 
 /**
