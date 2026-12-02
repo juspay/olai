@@ -111,6 +111,14 @@
 #     `olai-plugin-antigravity` the name, the mark and the binary's name its
 #     chat engine shows and looks for. https://github.com/juspay/kolu/pull/2443
 #
+#   * PR #2438 — the kolu libraries move to Solid 2. olai compiles their
+#     sources with its own `tsc` and runs them on its own Solid, so the pin and
+#     olai's Solid move together: the pin is exactly the merge commit, before
+#     anything after it. The root manifest carries the Solid ranges this
+#     closure declares (`solid-js` and `@solidjs/web` ^2.0.4, `rootless` and
+#     `scheduled` ^2.0.0), which `just kolu-deps` checks.
+#     https://github.com/juspay/kolu/pull/2438
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

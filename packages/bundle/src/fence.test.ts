@@ -287,7 +287,7 @@ const SERVER_DOOR = ((): Door => {
  * The door's `door-graphs` refuses a builtin on a browser root's walk and
  * nothing else, because those are the words every build shares. What THIS build
  * may not put behind its chunk table is its own judgement, and it is recorded
- * here rather than dropped: `solid-js` because a tab's chunk that pulls the
+ * here rather than dropped: `solid-js` and Solid 2's `@solidjs/*` because a tab's chunk that pulls the
  * runtime has stopped being a chunk of its own, `@olai/format` because a floor
  * package that a browser already spends is not a registry's business, an
  * appliance's client because the tab must reach one through that appliance's
@@ -296,6 +296,7 @@ const SERVER_DOOR = ((): Door => {
  */
 const FORBIDDEN = [
   /^solid-js(\/|$)/,
+  /^@solidjs\//,
   /^@olai\/format(\/|$)/,
   /^node:/,
   /^@kolu\/(padi-client|terminal-vocab|solid-dockrow|solid-statepip|detect)(\/|$)/,
@@ -1201,7 +1202,7 @@ test("bundle static asset and policy catalogs match declared row exports", () =>
     expect(graph.unresolved, file).toEqual([])
     expect(graph.files.filter((name) => /\.(tsx|jsx)$/.test(name) || /\/(browser|server)\.[cm]?[jt]s$/.test(name)), file).toEqual([])
     if (door === "./policy") {
-      expect(graph.reached.filter((edge) => /^node:|^solid-js(?:\/|$)/.test(edge.spec))).toEqual([])
+      expect(graph.reached.filter((edge) => /^node:|^solid-js(?:\/|$)|^@solidjs\//.test(edge.spec))).toEqual([])
     }
   }
 })

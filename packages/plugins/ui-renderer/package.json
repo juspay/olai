@@ -14,7 +14,8 @@
   "dependencies": {
     "@olai/plugin-api": "workspace:*",
     "effect": "4.1.5",
-    "solid-js": "^1.9.0",
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4",
     "@olai/web": "workspace:*"
   }
 }

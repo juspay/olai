@@ -29,7 +29,7 @@
  *
  * Type-only imports are gone by then (`import type { Accessor } from "solid-js"`
  * would otherwise become a destructure of a name that does not exist at
- * runtime), and the transform's own imports are present (`solid-js/web`, which
+ * runtime), and the compiler's own imports are present (`@solidjs/web`, which
  * the author never wrote and must still be bound). Both facts are only true
  * after the compiler has run.
  *

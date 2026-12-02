@@ -46,7 +46,7 @@ import { REGISTRY } from "@olai/plugin-build/shared"
 import * as api from "@olai/plugin-api"
 import * as effect from "effect"
 import * as solid from "solid-js"
-import * as solidWeb from "solid-js/web"
+import * as solidWeb from "@solidjs/web"
 
 ;(globalThis as Record<string, unknown>)[REGISTRY] = {
   // The BROWSER door of the plugin interface — the slots, the app's furniture
@@ -57,5 +57,5 @@ import * as solidWeb from "solid-js/web"
   "@olai/plugin-api": api,
   effect,
   "solid-js": solid,
-  "solid-js/web": solidWeb,
+  "@solidjs/web": solidWeb,
 }

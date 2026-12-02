@@ -19,9 +19,10 @@
     "@olai/format": "workspace:*",
     "@olai/log": "workspace:*",
     "@olai/surface": "workspace:*",
-    "@solid-primitives/scheduled": "^1.5.3",
+    "@solid-primitives/scheduled": "^2.0.0",
     "effect": "4.1.5",
-    "solid-js": "^1.9.0",
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4",
     "@olai/bundle": "workspace:*",
     "@olai/plugin-api": "workspace:*",
     "@olai/plugin-build": "workspace:*",
@@ -36,7 +37,7 @@
     "@tailwindcss/cli": "^4.3.3",
     "@types/babel__core": "^7.20.5",
     "@types/hast": "^3.0.5",
-    "babel-preset-solid": "^1.9.0",
+    "@solidjs/babel-plugin": "^2.0.3",
     "tailwindcss": "^4.3.3"
   },
   "//boundary": "Browser boot and reusable rendering utilities. Feature implementations, contracts and test IDs live with their owners. THIS GENERAL PACKAGE IMPORTS NO PLUGIN, and that sentence stood here while seven of them were declared below it — which is the shape a boundary claim fails in: nothing in `src/` reached for a row any more, but the tests over rows' code had stayed behind (a `pins/` directory of benches with no pins in it, the same for `palette/`, `pane/` and `trash/`), `src/suite.testlib.ts` was passing five plugin constants through to the cucumber suite, and `client/plugins/runtime.test.ts` was borrowing two slot NAMES off olai-plugin-layout for a claim about fibers. Each moved to the row whose concept it carries, or became a local fake. The claim is held rather than asserted: `@olai/bundle`'s `fence.test.ts` reads every source in this package and every line of this manifest, and `web` is an equality against an EMPTY list in both of its tables — so the day one plugin name comes back, in an implementation or in a bench, it is red. The bundle supplies selected rows and assets. See README.md and the bundle boundary tests."

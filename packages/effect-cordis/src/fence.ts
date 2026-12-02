@@ -179,6 +179,8 @@ export interface Declaration {
  */
 export const DEFAULT_RUNTIMES: ReadonlyArray<RegExp> = [
   /^solid-js(\/|$)/,
+  // Solid 2's renderer (`@solidjs/web`) and its reactive core (`@solidjs/signals`).
+  /^@solidjs\//,
   /^@solid-primitives\//,
   /^react(\/|$)/,
   /^react-dom(\/|$)/,
@@ -925,12 +927,15 @@ export const cssImportsOf = (text: string): ReadonlyArray<string> =>
 
 // ── live state, by a real parser ───────────────────────────────────────
 
-/** Solid's cells, by the names that mint one. */
+/** Solid's cells, by the names that mint one: a signal, a store, and the three
+ *  Solid 2 adds — a projection (a store derived from a function) and the two
+ *  optimistic forms. */
 const REACTIVE: Record<string, true> = {
   createSignal: true,
   createStore: true,
-  createMutable: true,
-  createResource: true,
+  createProjection: true,
+  createOptimistic: true,
+  createOptimisticStore: true,
 }
 
 /** The methods that write to a collection. Reading one is what an inert lookup

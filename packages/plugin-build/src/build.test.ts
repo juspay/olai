@@ -43,8 +43,8 @@ describe("what a plugin's source may name", () => {
     expect(unresolvable(`import pad from "left-pad"`)).toContain("node_modules")
   })
 
-  test("a subpath is not one of the three, including the one the transform emits", () => {
-    expect(unresolvable(`import { template } from "solid-js/web"`)).toContain(`"solid-js/web"`)
+  test("a subpath is not one of the three, and neither is the module the compiler emits", () => {
+    expect(unresolvable(`import { template } from "@solidjs/web"`)).toContain(`"@solidjs/web"`)
     expect(unresolvable(`import { Schema } from "effect/Schema"`)).toContain(`"effect/Schema"`)
   })
 
@@ -161,12 +161,12 @@ describe("a built half is a module that runs", () => {
     )
     expect(built.ok).toBe(true)
     if (!built.ok) return
-    // The transform reached for `solid-js/web`, which the author never wrote —
+    // The compiler reached for `@solidjs/web`, which the author never wrote —
     // and it is bound, which is the whole reason the two lists in `./shared.ts`
     // differ from the one an author may write.
-    expect(built.text).toContain(`["solid-js/web"]`)
+    expect(built.text).toContain(`["@solidjs/web"]`)
     expect(built.text).not.toMatch(/^\s*import\s/m)
-    expect(BROWSER_MODULES).toContain("solid-js/web")
+    expect(BROWSER_MODULES).toContain("@solidjs/web")
   })
 
   /**
@@ -340,6 +340,6 @@ describe("a plugin of several files", () => {
     if (!built.ok) throw new Error(built.why)
     expect(built.text).toContain(`"/_olai/plugins/reader-v1/columns.tsx.js"`)
     expect(built.modules.map((one) => one.path)).toEqual(["columns.tsx"])
-    expect(built.modules[0]?.text).toContain(`["solid-js/web"]`)
+    expect(built.modules[0]?.text).toContain(`["@solidjs/web"]`)
   })
 })

@@ -606,6 +606,12 @@ run 5 "a plugin's WIRE pulls a UI runtime, and its SERVER re-exports it" \
   'UI runtime or a component library' \
   append "$tenant_a/src/wire.ts" 'import "solid-js"'
 
+# The same defect spelled the way Solid 2 spells its renderer, which the
+# runtime list matches by its own `@solidjs/` pattern rather than `solid-js`'s.
+run 27 "a plugin's WIRE pulls Solid 2's renderer, and its SERVER re-exports it" \
+  'UI runtime or a component library' \
+  append "$tenant_a/src/wire.ts" 'import "@solidjs/web"'
+
 run 6 "a plugin's BROWSER CHUNK pulls a node: builtin" \
   'builtin or an appliance' \
   append "$plugin_b/src/browser.tsx" 'import "node:fs"'
@@ -741,6 +747,10 @@ run 17 "a general package SPELLS AN ENGINE'S name in code" \
 run 26 "the BROWSER REGISTRY's own door pulls the UI runtime" \
   "nothing on it is a UI runtime, an appliance's client, or the format" \
   append "$registry/src/rows.ts" 'import "solid-js"'
+
+run 28 "the BROWSER REGISTRY's own door pulls Solid 2's renderer" \
+  "nothing on it is a UI runtime, an appliance's client, or the format" \
+  append "$registry/src/rows.ts" 'import "@solidjs/web"'
 
 echo
 echo "$passed of $((passed + failed + unnamed)) mutations were caught."

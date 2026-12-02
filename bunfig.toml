@@ -2,7 +2,7 @@
 # store (kolu's own hydrate script, off the pin — `nix/kolu.nix`'s
 # `hydrateScript`) rather than installed from
 # bun.lock, so their own imports (effect, @effect/platform-node, solid-js,
-# @solid-primitives/*, …) resolve by walking up out of
+# @solidjs/web, @solid-primitives/*, …) resolve by walking up out of
 # node_modules/@kolu/<name> to the ROOT node_modules.
 #
 # The isolated linker satisfies every one of them because each is a direct

@@ -67,14 +67,14 @@ export const REGISTRY = "__olai_plugin_modules"
  *  namespace and there is nothing to narrow. */
 export const SERVER_MODULES: ReadonlyArray<string> = ["@olai/plugin-api", "effect"]
 
-/** ...and a BROWSER half's. `solid-js/web` is the transform's, never the
+/** ...and a BROWSER half's. `@solidjs/web` is the compiler's, never the
  *  author's ({@link ./imports.ts} refuses it as an import while binding it
  *  here). */
 export const BROWSER_MODULES: ReadonlyArray<string> = [
   "@olai/plugin-api",
   "effect",
   "solid-js",
-  "solid-js/web",
+  "@solidjs/web",
 ]
 
 /** THE THREE AN AUTHOR MAY WRITE, in both halves — the vocabulary the ruling

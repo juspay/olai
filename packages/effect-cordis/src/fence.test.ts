@@ -803,6 +803,13 @@ describe("door-graphs", () => {
     ])
   })
 
+  test("a node root's walk reaching Solid 2's renderer is red", () => {
+    const report = broken(plus("packages/host/src/server-root.ts", 'import "@solidjs/web"'))
+    expect(report.red("door-graphs")).toEqual([
+      "packages/host/src/server-root.ts: @solidjs/web — a node root's walk reaches a UI runtime",
+    ])
+  })
+
   test("an edge the walk could not follow is red rather than a shorter graph", () => {
     const report = broken(plus("packages/host/src/root.ts", 'import "toy-row-alpha/nope"'))
     expect(report.red("door-graphs")).toEqual([
@@ -1180,6 +1187,9 @@ describe("liveStateIn", () => {
       "fixture.ts: `[a, setA]` is a module-scope createSignal()",
     ])
     expect(said("const s = createStore({})").length).toBe(1)
+    expect(said("const [s, set] = createProjection((draft) => {}, {})").length).toBe(1)
+    expect(said("const [v, set] = createOptimistic(0)").length).toBe(1)
+    expect(said("const [s, set] = createOptimisticStore({})").length).toBe(1)
     expect(said("const seats = new Map()\nexport const take = (k, v) => seats.set(k, v)")).toEqual([
       "fixture.ts: `seats` is a const this module writes to",
     ])

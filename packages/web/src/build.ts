@@ -10,10 +10,10 @@ import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { transformAsync } from "@babel/core"
-// @ts-expect-error — the babel presets ship loose types
+// @ts-expect-error — the babel preset ships loose types
 import babelTypeScript from "@babel/preset-typescript"
-// @ts-expect-error — the babel presets ship loose types
-import babelSolid from "babel-preset-solid"
+// @ts-expect-error — the Solid Babel plugin ships no types
+import solidBabel from "@solidjs/babel-plugin"
 import { buildSurfaceClient } from "@kolu/surface-app/bun"
 import { ASSET_PREFIX, chunkFile } from "@olai/surface"
 import type { BunPlugin } from "bun"
@@ -31,7 +31,8 @@ const solidJsx: BunPlugin = {
       const source = await Bun.file(args.path).text()
       const result = await transformAsync(source, {
         filename: args.path,
-        presets: [[babelSolid, {}], [babelTypeScript, {}]],
+        plugins: [[solidBabel, {}]],
+        presets: [[babelTypeScript, {}]],
       })
       if (result?.code == null) {
         throw new Error(`the Solid transform produced no output for ${args.path}`)

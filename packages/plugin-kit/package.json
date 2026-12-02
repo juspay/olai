@@ -17,7 +17,8 @@
   "//": "WHAT A PLUGIN'S FACE IN A CONVERSATION IS MADE OF, without knowing which plugin. A tenant declares the pin path of its logo and the node id it is ringing about; this package is the mechanism, said once. It is a SIBLING of `@olai/plugin-api` rather than a door of it: that package imports every plugin, so a plugin importing it is a cycle the manifests cannot express. A third plugin imports this and is not browbeaten to copy a first tenant's internals.",
   "//dependencies": "SolidJS belongs to the rendering root. Effect belongs to the scoped stdio transport. Neither server door imports a UI runtime.",
   "dependencies": {
-    "solid-js": "^1.9.0",
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4",
     "effect": "4.1.5"
   }
 }
