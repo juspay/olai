@@ -56,10 +56,18 @@ import { HttpRouter, type HttpServerRequest, HttpServerResponse } from "effect/h
 import { AsyncLocalStorage } from "node:async_hooks"
 
 import type { TransportSurface } from "@olai/plugin-api/transport"
+import { jointlessInbound, jointlessOutbound, type Inbound } from "./names.ts"
 type Reading = TransportSurface["who"]
 
 /** Where the route lives. Named once: `session/new` is told the same URL. */
 export const MCP_PATH = "/mcp"
+
+/** THE SAME SERVER, under tool names with no `_` in the tool half. An engine
+ *  that cannot tell where a server's name ends in `mcp_<server>_<tool>` is
+ *  handed this address instead (`@olai/plugin-api/services`'s
+ *  `Registering.toolNames`). Registered by the same call as {@link MCP_PATH},
+ *  so one owner withdraws both. */
+export const MCP_JOINTLESS_PATH = "/mcp/jointless"
 
 /** A JSON-RPC message, as far as this transport needs to care: an `id` makes it
  *  something owed an answer, and its absence makes it a notification. */
@@ -260,12 +268,17 @@ export const mcpTransport = (): RouteTransport => new RouteTransport()
  * The route, as an `HttpRouter` layer to merge beside the static one.
  * `HttpRouter` ranks by specificity, so this beats the SPA catch-all whatever
  * order the layers are merged in.
+ *
+ * TWO ADDRESSES, ONE SERVER. {@link MCP_PATH} and {@link MCP_JOINTLESS_PATH}
+ * answer with the same transport and the same face; the jointless one differs
+ * only in the two pure functions `./names.ts` owns, and both are registered in
+ * this one layer so the plugin that owns them withdraws them together.
  */
-export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
-  Layer.merge(
+export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.Layer<never, never, HttpRouter.HttpRouter> => {
+  const post = (path: `/${string}`, jointless: boolean): Layer.Layer<never, never, HttpRouter.HttpRouter> =>
     HttpRouter.add(
       "POST",
-      MCP_PATH,
+      path,
       (request: HttpServerRequest.HttpServerRequest) =>
         Effect.gen(function*() {
           const options = typeof source === "function" ? source() : source
@@ -296,6 +309,18 @@ export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.L
             }, { status: 400 }))
           }
 
+          const inbound: Inbound = jointless ? jointlessInbound(body.success) : { forward: body.success }
+          if ("refused" in inbound) {
+            // A name this address cannot read never reaches the server: the
+            // call names no tool it serves, and `-32602` is what the protocol
+            // says an unknown tool is.
+            return yield* Effect.orDie(HttpServerResponse.json({
+              jsonrpc: "2.0",
+              id: inbound.refused.id,
+              error: { code: -32602, message: `Tool ${inbound.refused.name} not found` },
+            }))
+          }
+
           // The person on THIS request, for the length of THIS dispatch. Read
           // off the same headers the page reads, by the same function, so a
           // capture from a terminal and a chip in a browser cannot disagree
@@ -305,21 +330,27 @@ export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.L
           const reply = yield* Effect.promise(() =>
             WHOSE.run(
               who === null ? null : who.login,
-              () => HANDED.run(held, () => options.transport.ask(body.success)),
+              () => HANDED.run(held, () => options.transport.ask(inbound.forward)),
             )
           )
+          // The answer's tool names, when this address spells them another
+          // way. A notification's `null` crosses untouched.
+          const answered = jointless ? jointlessOutbound(reply) : reply
           // A notification has no reply, and the transport says so with a 202
           // and an empty body rather than with a null JSON-RPC frame.
-          return reply === null
+          return answered === null
             ? HttpServerResponse.empty({ status: 202 })
-            : yield* Effect.orDie(HttpServerResponse.json(reply))
+            : yield* Effect.orDie(HttpServerResponse.json(answered))
         }),
-    ),
-    HttpRouter.add(
-      "GET",
-      MCP_PATH,
-      Effect.sync(() => typeof source === "function" && !source()
-        ? HttpServerResponse.empty({ status: 404 })
-        : HttpServerResponse.text("this MCP server pushes nothing", { status: 405 })),
-    ),
+    )
+  // The SSE half is refused on both addresses, with the one sentence.
+  const noPush = Effect.sync(() => typeof source === "function" && !source()
+    ? HttpServerResponse.empty({ status: 404 })
+    : HttpServerResponse.text("this MCP server pushes nothing", { status: 405 }))
+  return Layer.mergeAll(
+    post(MCP_PATH, false),
+    post(MCP_JOINTLESS_PATH, true),
+    HttpRouter.add("GET", MCP_PATH, noPush),
+    HttpRouter.add("GET", MCP_JOINTLESS_PATH, noPush),
   )
+}

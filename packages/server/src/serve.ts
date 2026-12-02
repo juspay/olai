@@ -387,7 +387,7 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
         yield* Effect.annotateLogs(Effect.logWarning("bound off loopback — the surface is unauthenticated, so anyone who can reach this port can read every outline here, and edit them"), { host: options.host });
     }
     if (url)
-        yield* Deferred.succeed(toolsReady, { name: "olai", url: `${url}/mcp`, token });
+        yield* Deferred.succeed(toolsReady, { name: "olai", url: `${url}/mcp`, jointless: `${url}/mcp/jointless`, token });
     return runtime.faulted;
 });
 const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "::1"]);

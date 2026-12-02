@@ -53,6 +53,7 @@ import {
   currentLogin,
   currentTicket,
   fromLoopback,
+  MCP_JOINTLESS_PATH,
   MCP_PATH,
   mcpAllowed,
   mcpRoute,
@@ -106,11 +107,19 @@ interface Served {
     message: unknown,
     headers?: Record<string, string>,
   ) => Promise<Response>
+  /** POST one JSON-RPC message at the jointless address, with the token
+   *  unless told otherwise. */
+  readonly postJointless: (
+    message: unknown,
+    headers?: Record<string, string>,
+  ) => Promise<Response>
   /** A ticket and the BUNDLE it was minted for — one client per standing
    *  row, where it was one flat client until juspay/kolu#2234. */
   readonly retainedTicket: () => { ticket: Ticket; client: RootedSurfaceClients }
   readonly mintTicket: () => Ticket
   readonly url: string
+  /** The same server under tool names with no `_` in the tool half. */
+  readonly jointlessUrl: string
 }
 
 const withRoute = <A>(
@@ -190,10 +199,23 @@ const withRoute = <A>(
     })
 
     const url = `${base}${MCP_PATH}`
+    const jointlessUrl = `${base}${MCP_JOINTLESS_PATH}`
+    const postTo = (where: string) => (message: unknown, headers?: Record<string, string>) =>
+      fetch(where, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${TOKEN}`,
+          ...headers,
+        },
+        body: JSON.stringify(message),
+      })
     return yield* Effect.promise(() =>
       use({
         root,
         url,
+        jointlessUrl,
         retainedTicket: () => {
           const ticket = tickets.mint(() => [], "chat-agent")
           selectingTicket = ticket.bearer
@@ -204,17 +226,8 @@ const withRoute = <A>(
           () => [],
           "chat-agent",
         ),
-        post: (message, headers) =>
-          fetch(url, {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              accept: "application/json, text/event-stream",
-              authorization: `Bearer ${TOKEN}`,
-              ...headers,
-            },
-            body: JSON.stringify(message),
-          }),
+        post: postTo(url),
+        postJointless: postTo(jointlessUrl),
       })
     )
   }).pipe(Effect.scoped, Effect.provide(SERVER_LAYERS), Effect.runPromise).finally(() => {
@@ -303,6 +316,63 @@ test("tools/list and a resource read answer over the same POST", async () => {
     })
     expect(read.status).toBe(200)
     expect(JSON.stringify(await read.json())).toContain("house.olai")
+  })
+})
+
+/** THE SECOND ADDRESS'S THREE CLAIMS: the names it lists, the names it takes,
+ *  and the name it refuses. The stand-in that drives a real `agy` reaches olai's
+ *  own tools through this path, so a list that leaked an underscore or a call
+ *  that took one would break the one path a person is never asked about. */
+test("the jointless address lists olai's tools under names with no underscore", async () => {
+  await withRoute(async ({ post, postJointless }) => {
+    await post(initialize)
+    await post({ jsonrpc: "2.0", method: "notifications/initialized" })
+
+    const listed = await postJointless({ jsonrpc: "2.0", id: 2, method: "tools/list" })
+    expect(listed.status).toBe(200)
+    const tools = (await listed.json() as {
+      result?: { tools?: ReadonlyArray<{ name: string }> }
+    }).result?.tools ?? []
+    expect(tools.length).toBeGreaterThan(0)
+    for (const tool of tools) expect(tool.name).not.toContain("_")
+    expect(tools.map((tool) => tool.name)).toContain("outlinesDone")
+    expect(tools.map((tool) => tool.name)).toContain("markdownRead")
+  })
+})
+
+test("a jointless call runs the tool, and a name holding an underscore runs nothing", async () => {
+  await withRoute(async ({ post, postJointless, root }) => {
+    await post(initialize)
+    await post({ jsonrpc: "2.0", method: "notifications/initialized" })
+
+    // This bench serves one node, so that is the one the two calls name.
+    const done = () => fs.readFileSync(path.join(root, "house.olai"), "utf8").includes(`"done"`)
+
+    // THE OLD SPELLING IS NOBODY'S HERE: it is the name another server can hold,
+    // and a call of it must not reach a tool of ours.
+    const refused = await postJointless({
+      jsonrpc: "2.0", id: 2, method: "tools/call",
+      params: { name: "outlines_done", arguments: { id: "kitchen" } },
+    })
+    expect((await refused.json() as { error?: { code?: number } }).error?.code).toBe(-32602)
+    expect(done()).toBe(false)
+
+    const ran = await postJointless({
+      jsonrpc: "2.0", id: 3, method: "tools/call",
+      params: { name: "outlinesDone", arguments: { id: "kitchen" } },
+    })
+    expect((await ran.json() as { result?: { isError?: boolean } }).result?.isError).not.toBe(true)
+    expect(done()).toBe(true)
+  })
+})
+
+test("the jointless address refuses the SSE half too", async () => {
+  await withRoute(async ({ jointlessUrl }) => {
+    const response = await fetch(jointlessUrl, {
+      method: "GET",
+      headers: { authorization: `Bearer ${TOKEN}` },
+    })
+    expect(response.status).toBe(405)
   })
 })
 
@@ -565,9 +635,11 @@ test("off loopback the bearer is still required", async () => {
     // Bind the CLIENT to the non-loopback address. Fetching the LAN IP
     // from the same host often hairpins via 127.0.0.1, which would
     // silently test the wrong thing.
-    const response = await postFrom(peer, port, initialize)
-    expect(response.status).toBe(401)
-    expect(response.body).toBe("unauthorized")
+    for (const where of [MCP_PATH, MCP_JOINTLESS_PATH]) {
+      const response = await postFrom(peer, port, initialize, where)
+      expect(response.status).toBe(401)
+      expect(response.body).toBe("unauthorized")
+    }
   }, { host: "0.0.0.0" })
 })
 
@@ -601,17 +673,19 @@ const nonLoopbackIPv4 = (): string | undefined => {
   return undefined
 }
 
-/** POST /mcp from a specific local address, so the kernel reports that peer. */
+/** POST one of this server's two paths from a specific local address, so the
+ *  kernel reports that peer. */
 const postFrom = (
   localAddress: string,
   port: number,
   message: unknown,
+  where: string = MCP_PATH,
 ): Promise<{ readonly status: number; readonly body: string }> =>
   new Promise((resolve, reject) => {
     const req = http.request({
       host: localAddress,
       port,
-      path: MCP_PATH,
+      path: where,
       method: "POST",
       localAddress,
       headers: { "content-type": "application/json", accept: "application/json" },
