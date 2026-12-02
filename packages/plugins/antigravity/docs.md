@@ -34,7 +34,7 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^rule]: olai answers only a name with one underscore after `mcp_`, whose server olai handed the conversation. A name with more underscores has more than one reading and is put to you: `mcp_olai_extra_x` could be olai's `extra_x` or a tool of a server called `olai_extra`.
 
-[^names]: A tool name is written with an underscore between words. In `agy`'s `mcp_<server>_<tool>`, that means the name cannot say where the server's name ends. olai lists its own tools at a second address where each `_x` is written `X`, and calls them by that name. The name is only what `agy` sees; every tool keeps its ordinary name everywhere else.
+[^names]: A tool name is written with an underscore between words. In `agy`'s `mcp_<server>_<tool>`, that means the name cannot say where the server's name ends. olai lists its own tools at a second address where each `_x` is written `X`, and `agy` calls them by that name. The name is only what `agy` sees; every tool keeps its ordinary name everywhere else.
 
 [^allow]: Google spells an allow rule `mcp(server/tool)` for one tool, or `mcp(server/*)` for every tool of one server, in `agy`'s own permissions ([permissions](https://antigravity.google/docs/permissions)). olai hands its own tools as the server `olai`, so the rule for them is `mcp(olai/*)`. A rule for one tool uses the name `agy` sees, such as `markdownRead`. Whether such a rule stops the question in an olai chat is not tried. olai never changes those settings.
 
