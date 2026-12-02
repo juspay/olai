@@ -327,6 +327,19 @@ Then(
   },
 );
 
+/** A press on the submenu's own box, in its padding, which chooses nothing:
+ *  by the DOM it is a press OUTSIDE the panel the submenu hangs off, because
+ *  the submenu is portalled beside it. */
+When(
+  "I press inside the node menu's {string}",
+  async function (this: OlaiWorld, label: string) {
+    const sub = subOf(this, label);
+    await sub.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await sub.click({ position: { x: 2, y: 2 } });
+    await this.waitForFrame();
+  },
+);
+
 /** The top level of the panel, in order, a rule as `—` and a submenu's entry
  *  as `Mark ›` — the menu as a person reads it down the screen. */
 Then("the node menu reads, in order:", async function (this: OlaiWorld, table: { raw(): string[][] }) {

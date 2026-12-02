@@ -23,7 +23,7 @@ import { useHere } from "olai-plugin-navigation/routing"
 import { Key } from "@solid-primitives/keyed"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
-import { useMenuContext } from "@kobalte/core/menu"
+import { nestedMenus, type NestedMenus } from "./nested.ts"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import { createSignal, For, onCleanup, Show } from "solid-js"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -46,6 +46,8 @@ export function Panel(props: {
   readonly onPick: (action: MenuAction) => void | Promise<void>
   readonly onGone: () => void
   readonly gestures: Gestures
+  /** The root panel's record of the submenus open under it (`./nested.ts`). */
+  readonly nested: NestedMenus
 }) {
   const shown = useShown()
   const here = useHere()
@@ -77,20 +79,40 @@ export function Panel(props: {
    * asks first swaps the ROOT panel for the question, which takes the submenu
    * down with the list it hung off.
    */
-  const Sub = (sub: { readonly entry: MenuSub }) => {
+  const Sub = (sub: { readonly entry: MenuSub; readonly nested: NestedMenus }) => {
     const [open, setOpen] = createSignal(false)
     const afterGesture = createAfterGesture()
     let focusOutside = false
     let lastFocused: HTMLElement | undefined
-    const [nestedMenus, setNestedMenus] = createSignal<(() => Element[])>()
-    const insideChild = (target: EventTarget | null) => target instanceof Node && nestedMenus()?.().some(element => element.contains(target))
-    const Surface = (surface: { readonly register: (read: () => Element[]) => () => void }) => {
-      const menu = useMenuContext()
-      onCleanup(surface.register(menu.nestedMenus))
-      return (
+    /** This submenu's own level: the panels opened from inside it. */
+    const nested = nestedMenus(sub.nested)
+    return (
+    // `overlap`: on a phone there is no room beside the panel, so the submenu
+    // may slide back over it rather than hang off the screen's edge.
+    <DropdownMenu.Sub gutter={2} shift={-5} overlap open={open()} onOpenChange={next => {
+      if (!shown() || (!next && focusOutside)) return
+      if (next) setOpen(true)
+      else afterGesture(() => { if (shown() && !nested.holds(document.activeElement)) setOpen(false) })
+    }}>
+      <DropdownMenu.SubTrigger
+        ref={(el: HTMLElement) => entries.set(sub.entry.id, el)}
+        class={`${MENU_ITEM} flex items-center justify-between gap-6 data-[expanded]:bg-rule`}
+        data-testid={TESTID.nodeMenuItem}
+        data-action={sub.entry.id}
+        // Opens on its click, which a tap's ghost-eater must leave alone
+        // (`./Dropdown.tsx`'s `tappedInPanel`).
+        data-opens=""
+      >
+        <span>{sub.entry.label}</span>
+        <span class="text-muted" aria-hidden="true">›</span>
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal mount={overlayRoot()}>
         <RetainedContent draw={content => <DropdownMenu.SubContent
           {...{ [PAGE_SUBJECT]: String(here()) }}
           ref={(el: HTMLElement) => {
+            // On the record of the level that opened it, for as long as this
+            // panel is mounted.
+            onCleanup(sub.nested.record(el))
             // Kobalte preventDefault's its own focus of the first row, and the
             // list's deferred autofocus is a timer the next key can beat.
             // Focusing the row runs its own onFocus, which is what makes the
@@ -122,47 +144,20 @@ export function Panel(props: {
             queueMicrotask(() => { focusOutside = false })
           }}
           onPointerDownOutside={event => {
-            if (insideChild(event.detail.originalEvent.target)) event.preventDefault()
+            if (nested.holds(event.detail.originalEvent.target)) event.preventDefault()
           }}
           onKeyDown={props.gestures.onKeyDown}
           onPointerDown={props.gestures.onPointerDown}
           onPointerUp={props.gestures.onPointerUp}
         >{content()}</DropdownMenu.SubContent>}>
-          <Entries entries={sub.entry.entries} />
+          <Entries entries={sub.entry.entries} nested={nested} />
         </RetainedContent>
-      )
-    }
-    return (
-    // `overlap`: on a phone there is no room beside the panel, so the submenu
-    // may slide back over it rather than hang off the screen's edge.
-    <DropdownMenu.Sub gutter={2} shift={-5} overlap open={open()} onOpenChange={next => {
-      if (!shown() || (!next && focusOutside)) return
-      if (next) setOpen(true)
-      else afterGesture(() => { if (shown() && !insideChild(document.activeElement)) setOpen(false) })
-    }}>
-      <DropdownMenu.SubTrigger
-        ref={(el: HTMLElement) => entries.set(sub.entry.id, el)}
-        class={`${MENU_ITEM} flex items-center justify-between gap-6 data-[expanded]:bg-rule`}
-        data-testid={TESTID.nodeMenuItem}
-        data-action={sub.entry.id}
-        // Opens on its click, which a tap's ghost-eater must leave alone
-        // (`./Dropdown.tsx`'s `tappedInPanel`).
-        data-opens=""
-      >
-        <span>{sub.entry.label}</span>
-        <span class="text-muted" aria-hidden="true">›</span>
-      </DropdownMenu.SubTrigger>
-      <DropdownMenu.Portal mount={overlayRoot()}>
-        <Surface register={read => {
-          setNestedMenus(() => read)
-          return () => setNestedMenus(current => current === read ? undefined : current)
-        }} />
       </DropdownMenu.Portal>
     </DropdownMenu.Sub>
     )
   }
 
-  const Entries = (list: { readonly entries: ReadonlyArray<MenuEntry> }) => (
+  const Entries = (list: { readonly entries: ReadonlyArray<MenuEntry>; readonly nested: NestedMenus }) => (
     <Key each={list.entries} by="id">
       {(entry) => (
         <>
@@ -173,7 +168,7 @@ export function Panel(props: {
           <Show when={entry().divider}>
             <DropdownMenu.Separator class="my-1 border-t border-rule" />
           </Show>
-          <Show when={isSub(entry())} fallback={<Verb action={entry() as MenuAction} />}><Sub entry={entry() as MenuSub} /></Show>
+          <Show when={isSub(entry())} fallback={<Verb action={entry() as MenuAction} />}><Sub entry={entry() as MenuSub} nested={list.nested} /></Show>
         </>
       )}
     </Key>
@@ -211,7 +206,7 @@ export function Panel(props: {
   }
 
   return (
-    <Show when={asking()} fallback={<Entries entries={props.actions} />}>
+    <Show when={asking()} fallback={<Entries entries={props.actions} nested={props.nested} />}>
       {(action) => (
         <Confirm action={action()} onGo={props.onPick} onCancel={cancel} />
       )}

@@ -600,8 +600,16 @@ test("every dynamic import() the client spells takes a literal the bundler can r
 // stack cannot see — one that shuts when something over it is dismissed, which
 // is the exact bug `features/dismiss_stack.feature` exists about and the one
 // thing a scenario about the OTHER panels would never catch.
-test("only dismiss.ts reaches for Kobalte's dismissal primitives", () => {
-  expect(filesSpelling(/create(?:EscapeKeyDown|InteractOutside)\s*\(/)).toEqual([
+//
+// THE SPELLING MOVED and the claim did not. This hunted Kobalte's two gesture
+// primitives (`createInteractOutside`, `createEscapeKeyDown`) while dismiss.ts
+// reached for them; `@kobalte/core` 2 offers neither, so dismiss.ts spells the
+// press outside itself, as a capture-phase `pointerdown` on the document, and
+// that is what is hunted now. The one other file listening there is
+// `./after-gesture.ts`, which marks a gesture as under way and shuts nothing.
+test("only dismiss.ts listens for a press outside a panel", () => {
+  expect(filesSpelling(/document\.addEventListener\(\s*"pointerdown"/)).toEqual([
+    "web/src/client/after-gesture.ts",
     "web/src/client/dismiss.ts"
   ])
 })

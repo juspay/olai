@@ -103,10 +103,11 @@ import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { DropdownMenu, type DropdownMenuContentProps } from "@kobalte/core/dropdown-menu"
-import { useMenuContext } from "@kobalte/core/menu"
+import { usePopperContext } from "@kobalte/core/popper"
 import type { PolymorphicProps } from "@kobalte/core/polymorphic"
 
 import type { MenuAction, MenuEntry } from "./action.ts"
+import { nestedMenus, type NestedMenus } from "./nested.ts"
 import type { MenuDoor } from "./door.ts"
 import { DOTS } from "./Dots.tsx"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
@@ -184,6 +185,8 @@ export function Dropdown(props: {
    *  still up, across everything this client can put on screen
    *  (`../topmost.ts`)? Kobalte's own stack does not include every kind of panel. */
   const topmost = topmostWhileOpen(() => shown() && props.door.open())
+  /** The submenus open under this panel, at any depth (`./nested.ts`). */
+  const nested = nestedMenus()
 
   /**
    * THE CARET COMES BACK when the panel that had it goes.
@@ -281,6 +284,7 @@ export function Dropdown(props: {
       </Tip>
       <DropdownMenu.Portal mount={overlayRoot()}>
       <ViewportContent
+        nested={nested}
         {...{ [PAGE_SUBJECT]: String(here()) }}
         ref={(el: HTMLElement) => {
           // AND THE CARET GOES IN. Kobalte's own mount focus
@@ -373,7 +377,7 @@ export function Dropdown(props: {
         {/* A SUBMENU is portalled beside this panel rather than inside it, so
             the gestures above are handed to it too: a key there is the
             keyboard driving this menu, and a tap there leaves the same ghost. */}
-        <Panel actions={props.actions} onPick={props.onPick} onGone={handBack} gestures={{
+        <Panel actions={props.actions} onPick={props.onPick} onGone={handBack} nested={nested} gestures={{
           onFocusIn: rememberFocus,
           onKeyDown: () => { lastGesture = "key" },
           onPointerDown: () => { lastGesture = "pointer" },
@@ -385,25 +389,24 @@ export function Dropdown(props: {
   )
 }
 
-/** The placement belongs to the menu context inside the dropdown provider. */
-function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps<"div">>) {
-  const menu = useMenuContext()
-  const [local, rest] = splitProps(props, ["children"])
+/** The placement belongs to the popper context inside the dropdown provider. */
+function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps<"div">> & { readonly nested: NestedMenus }) {
+  const popper = usePopperContext()
+  const [local, rest] = splitProps(props, ["children", "nested"])
   return <RetainedContent draw={content => <DropdownMenu.Content
     {...rest}
-    // Retained item owners sit outside this replaceable layer. Kobalte's menu
-    // context still owns the nested menu registry across every suspension.
+    // Retained item owners sit outside this replaceable layer. The menu's own
+    // record of its submenus (`./nested.ts`) outlives every suspension.
     onPointerDownOutside={event => {
       rest.onPointerDownOutside?.(event)
-      const target = event.detail.originalEvent.target
-      if (target instanceof Node && menu.nestedMenus().some(element => element.contains(target))) event.preventDefault()
+      if (local.nested.holds(event.detail.originalEvent.target)) event.preventDefault()
     }}
     // The primitive measures from the viewport edge. An upward menu must
     // reserve the header and strip as well, or its first entries sit behind it.
     // Portal mount={overlayRoot()} is on document.body, so this inherits the
     // root reserve even when the trigger lives in a pane with a zero offset.
     // Downward menus reserve any bottom chrome reported by the phone strip.
-    style={{ "max-height": menu.currentPlacement().startsWith("top")
+    style={{ "max-height": popper.currentPlacement().startsWith("top")
       ? "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-chrome)))"
       : "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-bottom-chrome, 0px)))" }}
   >{content()}</DropdownMenu.Content>}>{local.children}</RetainedContent>

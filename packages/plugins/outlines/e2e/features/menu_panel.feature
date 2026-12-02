@@ -105,6 +105,17 @@ Feature: The ••• menu opens and shuts
     And the node menu is open
     And there should be no page errors
 
+  Scenario: A press inside a submenu leaves the panel it hangs off standing
+    # By the DOM a press in the submenu is a press OUTSIDE the panel, because
+    # the submenu is portalled beside it. The menu keeps its own record of the
+    # submenus open under it (`menu/nested.ts`), and this is what holds it.
+    When I open the node menu of "kitchen"
+    And I open "Mark" in the node menu
+    And I press inside the node menu's "Mark"
+    Then the node menu is open
+    And the node menu's "Mark" is open
+    And there should be no page errors
+
   Scenario: More holds the rarely reached, in its own order
     When I open the node menu of "install"
     And I open "More" in the node menu

@@ -2,16 +2,11 @@
  * The open/shut machine both chat pickers run on (`./inlinePicker.ts`), as its
  * transitions and as what it hands the dismissal.
  *
- * ## WHY THE DISMISSAL IS STUBBED, which is not a preference
+ * ## WHY THE DISMISSAL IS STUBBED
  *
- * `./dismiss.ts` reaches Kobalte's two gesture primitives, and importing
- * `@kobalte/core` under the resolution `bun test` gives it — SolidJS's SERVER
- * build — throws where the library evaluates a client-only `template()` at
- * module scope. Nothing else in this client has a unit test that imports it, so
- * this is the first file to meet that wall. So the module is replaced before the
- * subject is loaded, and the test is BETTER for it rather than merely possible:
- * what the picker hands over is exactly the wiring the two call sites used to
- * spell twice, and a stub is the only way to read it back.
+ * What the picker hands over is exactly the wiring the two call sites used to
+ * spell twice, and a stub is the only way to read it back. So the module is
+ * replaced before the subject is loaded.
  *
  * The stub is safe because nothing else in this package imports `./dismiss.ts`
  * from a test — the day something does, it would get this one, and this comment
@@ -20,7 +15,7 @@
  * ## AND WHAT IS STILL NOT HERE
  *
  * The GESTURES themselves. `bun test`'s resolution runs no effects, and both of
- * Kobalte's primitives are effects, so a case that pressed a pointer outside
+ * `./dismiss.ts`'s listeners are effects, so a case that pressed a pointer outside
  * would pass having listened to nothing. Those are pinned where they can happen,
  * in a browser: `packages/plugins/chat/e2e/features/the_agent.feature` holds the three ways out of the
  * conversations list, and `features/dismiss_stack.feature` holds which panel a
@@ -48,7 +43,7 @@ mock.module("./dismiss.ts", () => ({
 
 // AFTER the stub, and that is the whole reason this import is dynamic: a static
 // one is evaluated before anything in this file runs, and would load the real
-// module — and its `@kobalte/core` — first.
+// module first.
 const { createInlinePicker } = await import("./inlinePicker.ts")
 
 /** An owner, because the state behind the list is a signal and Solid wants one.
