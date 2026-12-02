@@ -22,7 +22,7 @@
  * by.
  */
 
-import { createRoot, type Accessor } from "solid-js"
+import { createRoot, runWithOwner, type Accessor } from "solid-js"
 import { definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
 
@@ -63,10 +63,12 @@ export default definePlugin({
      *  must answer off the same value. */
     const owned = yield* Effect.acquireRelease(
       Effect.sync(() =>
-        createRoot((dispose) => {
-          const value = client.cells.harnesses.use().value
-          return { dispose, harnesses: (): Harnesses => value() ?? NOTHING_HELD }
-        })
+        runWithOwner(null, () =>
+          createRoot((dispose) => {
+            const value = client.cells.harnesses.use().value
+            return { dispose, harnesses: (): Harnesses => value() ?? NOTHING_HELD }
+          })
+        )
       ),
       (held) => Effect.sync(held.dispose),
     )

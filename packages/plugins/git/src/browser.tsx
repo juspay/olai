@@ -13,7 +13,7 @@ import { definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { desktop, holdShell } from "./browser/shell.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
 import { Effect } from "effect"
-import { createRoot, createSignal, createMemo, createEffect, Show } from "solid-js"
+import { createRoot, createSignal, createMemo, createEffect, runWithOwner, Show } from "solid-js"
 
 import { Commit } from "./browser/commit/Commit.tsx"
 import { createGitStatus } from "./browser/commit/status.ts"
@@ -54,7 +54,7 @@ export default definePlugin({
      * unmounts rather than re-rendering into a half-torn-down row.
      */
     const [live, setLive] = createSignal(true)
-    const preparation = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const preparation = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const identity = gitWire().cells.repository.use()
       // A reconnect temporarily withdraws the cell, not the repository owner.
       const repository = createMemo<string | undefined>(previous => identity.value() ?? previous)
@@ -67,7 +67,7 @@ export default definePlugin({
       })
       const ready = createMemo(() => repository() !== undefined)
       return { dispose, ready }
-    })), owned => Effect.sync(owned.dispose))
+    }))), owned => Effect.sync(owned.dispose))
 
     // THE READOUT'S STATUS for the bar's health dot, read while the popover
     // that draws the row is shut (`./browser/commit/status.ts`). Its own root,
@@ -75,7 +75,7 @@ export default definePlugin({
     // registration is withdrawn first and the root is disposed after — the
     // bar never reads a status whose owner has gone.
     const status = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot(dispose => ({ dispose, read: createGitStatus() }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot(dispose => ({ dispose, read: createGitStatus() })))),
       owned => Effect.sync(owned.dispose),
     )
 

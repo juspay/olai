@@ -1,4 +1,4 @@
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { OFFER_REVEAL } from "@olai/ui-primitives/touch.ts"
 import { QUIET_PILL } from "@olai/web/client/pill.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -69,8 +69,8 @@ export function Standing(props: { readonly node: string; readonly record?: strin
           }}><AgentMark id={roster.engines()[0]?.id ?? ""} />Start an agent</button>
       </Show>
     }>{agent => <AgentStanding row={agent()} fold={props.record ?? props.node} />}</Show>
-    <Show when={menu()}>{anchor => <EngineMenu anchor={anchor()} engines={roster.standings()}
-      close={() => setMenu(null)} pick={agent => void start(agent)} />}</Show>
+    <Show when={menu()}>{anchor => <Loading><EngineMenu anchor={anchor()} engines={roster.standings()}
+      close={() => setMenu(null)} pick={agent => void start(agent)} /></Loading>}</Show>
     <Show when={waiting()}>{wait =>
       <FetchingLine name={wait().name} fetching={wait().fetching} agent={props.node} />}</Show>
     {/* WHY NOTHING STARTED, and it STAYS. Not `SaidLine`: that line clears

@@ -69,7 +69,7 @@ export const createAgentReadings = (agents: Roster) => {
     let entry = cache.get(key)
     if (entry === undefined) {
       const address: PanelAddress = "session" in to ? { agent: to.agent, session: to.session } : { node: to.node }
-      entry = runWithOwner(owner, () => createRoot(dispose => ({ to: address, value: createConversationUI(previews), dispose })))!
+      entry = runWithOwner(owner, () => createRoot(dispose => ({ to: address, value: createConversationUI(previews), dispose })))
       cache.set(key, entry)
     }
     return entry.value
@@ -152,7 +152,7 @@ export const createAgentReadings = (agents: Roster) => {
           const value = createChat(to, { expected, ui: ui(to) })
           value.ui.question.bind(createAsked(value))
           return { value, dispose, leases: 0 }
-        }))!
+        }))
         conversations.set(key, entry)
       }
       const held = entry

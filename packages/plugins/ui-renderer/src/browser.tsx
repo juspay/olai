@@ -13,7 +13,7 @@ import { TipScope } from "@olai/web/client/Tip.tsx"
 import { definePlugin, locations, Offers, slotFacade } from "@olai/plugin-api"
 import { BrowserMount } from "@olai/plugin-api/mount"
 import { Effect } from "effect"
-import { createRoot, createSignal, ErrorBoundary, For, untrack } from "solid-js"
+import { createRoot, createSignal, Errored, For, runWithOwner, untrack } from "solid-js"
 import { render } from "@solidjs/web"
 import { name, root } from "./index.ts"
 
@@ -40,9 +40,9 @@ export default definePlugin({
     }))
     yield* Effect.acquireRelease(
       Effect.sync(() => render(() => <TipScope><For each={slots.read(root)}>{(entry) =>
-        <ErrorBoundary fallback={(error) => <pre role="alert">{String(error)}</pre>}>
+        <Errored fallback={(error) => <pre role="alert">{String(error())}</pre>}>
           {entry.value()}
-        </ErrorBoundary>
+        </Errored>
       }</For></TipScope>, element)),
       (dispose) => Effect.sync(dispose),
     )
@@ -59,8 +59,8 @@ export const components = {
     // component disposes — and WHAT DAY IT IS rides out on the same service
     // rather than in a module variable five rows read across the wall
     // (`@olai/plugin-api`'s `AppClocks.today`).
-    const state = yield* Effect.acquireRelease(Effect.sync(()=>createRoot(dispose=>
-      ({ today: createToday(), dispose }))), state=>Effect.sync(state.dispose))
+    const state = yield* Effect.acquireRelease(Effect.sync(()=>runWithOwner(null,()=>createRoot(dispose=>
+      ({ today: createToday(), dispose })))), state=>Effect.sync(state.dispose))
     yield* (yield* Offers).own("clocks", () => clocksOver(state.today))
   }) }),
 }

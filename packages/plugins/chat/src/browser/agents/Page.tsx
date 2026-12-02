@@ -2,8 +2,9 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { CLEARANCE } from "olai-plugin-layout/clearance"
 import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
 import { Result } from "effect"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, runWithOwner, Show } from "solid-js"
 import { usePane } from "olai-plugin-navigation/pane"
+import { useShown } from "olai-plugin-navigation/routing"
 import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
@@ -14,7 +15,7 @@ import { pageReadings } from "../pages.ts"
 import { chatWire } from "../wire.ts"
 import { useAgents } from "./answered.tsx"
 import { agentReadings } from "./reading.ts"
-import { createNodeConversation } from "./conversation.ts"
+import { createConversation } from "./conversation-reading.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
 import { Strips } from "../chat/Strips.tsx"
@@ -34,13 +35,17 @@ const same = (a: Conversing | null | undefined, b: Conversing | null | undefined
   a?.agent === b?.agent && a?.session === b?.session
 
 /** The opening gesture belongs to the page, so replacing its plain composer
- * with the conversation cannot dispose the message waiting for that open. */
-function createPageSession(node: string): PageSession {
+ * with the conversation cannot dispose the message waiting for that open.
+ *
+ * `shown` is handed in rather than read here: the session is held by a lease
+ * (`./page-owners.ts`), so it is made outside every drawing's owner and reads
+ * no drawing's context. */
+function createPageSession(node: string, shown: Accessor<boolean>): PageSession {
   const reading = agentReadings()!
   let alive = true
   const waits = new Set<() => void>()
   onCleanup(() => { alive = false; for (const stop of [...waits]) stop() })
-  const { pair, chat } = createNodeConversation(() => node)
+  const { pair, chat } = createConversation(reading, () => node, shown)
   // THE CHAT'S UNSENT WORDS are the activation's, not this session's
   // (`./reading.ts`'s `unsent`): a seat is taken down and put back whenever one
   // roster frame cannot read the chat on its note, and a start waiting at a
@@ -76,7 +81,7 @@ function createPageSession(node: string): PageSession {
   })
   const ready = (to: Conversing): Promise<Chat | null> => new Promise(resolve => {
     if (!alive) { resolve(null); return }
-    createRoot(dispose => {
+    runWithOwner(null, () => createRoot(dispose => {
       const stop = () => { waits.delete(stop); dispose(); resolve(null) }
       waits.add(stop)
       createEffect(() => ({ value: chat(), now: pair() }), ({ value, now }) => {
@@ -85,7 +90,7 @@ function createPageSession(node: string): PageSession {
         dispose()
         resolve(same(now, to) ? value : null)
       })
-    })
+    }))
   })
   const deliver = async (to: Conversing, text: string, later: string) => {
     const ui = reading.ui(to)
@@ -131,7 +136,9 @@ function createPageSession(node: string): PageSession {
  *  (`./ChatPage.tsx`). */
 export function usePage(node: Accessor<string>) {
   const pane = usePane()
-  return createMemo(() => pane === undefined ? undefined : agentReadings()?.page(pane, node(), () => createPageSession(node())))
+  // Read in this drawing, handed to a session that outlives it.
+  const shown = useShown()
+  return createMemo(() => pane === undefined ? undefined : agentReadings()?.page(pane, node(), () => createPageSession(node(), shown)))
 }
 
 /** The agent line and, under it, what the conversation has standing. The

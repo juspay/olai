@@ -109,7 +109,7 @@ export default definePlugin({
     // ...AND WHAT OTHER PLUGINS HUNG, for the two slots this panel is the
     // reader of — for THIS activation, cleared by identity when it stops.
     yield* holdFaces(faces)
-    const state = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const agents = createAgents()
       const folding = createFolding()
       return {
@@ -125,7 +125,7 @@ export default definePlugin({
         // which item a page is (`./browser/agents/here.ts`).
         isCurrent: (route: Route, row: AttentionRow) => isCurrent(servedDirectory()?.claims(), route, row, folding.unfolded(row.id)),
       }
-    })), state => Effect.sync(state.dispose))
+    }))), state => Effect.sync(state.dispose))
     yield* Effect.acquireRelease(Effect.sync(() => holdAgentReadings(state.readings)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdFolding(state.folding)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdCloses(state.closes)), stop => Effect.sync(stop))
@@ -159,14 +159,14 @@ export default definePlugin({
     // The chats are a list a reader goes to on purpose, so they stand after
     // the files; *Needs you* above stays the column's one alarm.
     yield* slots.register("sidebar.section", { said: SECTION, place: "bottom", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
-    const palette = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const palette = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       let value!: ReturnType<typeof createAgentPalette>
       createComponent(AgentsProvider, { value: state.agents, get children() {
         value = createAgentPalette(useAgents())
         return null
       } })
       return { value, dispose }
-    })), owner => Effect.sync(owner.dispose))
+    }))), owner => Effect.sync(owner.dispose))
     yield* (yield* rendererSlots).contribute(linkPreviews, {
       priority: 100,
       matches: route => {
@@ -228,7 +228,7 @@ import { holdChannel } from "./browser/channel.ts"
 import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { holdPluginsDoor } from "./browser/plugins-door.ts"
 import { createAttention } from "./browser/chat/attention/attention.ts"
-import { createComponent, createRoot, Show } from "solid-js"
+import { createComponent, createRoot, runWithOwner, Show } from "solid-js"
 import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
 import { isCurrent } from "./browser/agents/here.ts"
@@ -312,10 +312,10 @@ export const components = {
     const router = yield* navigationService
     const channel = yield* alertsChannel
     yield* Effect.acquireRelease(Effect.sync(() => holdChannel(channel)), stop => Effect.sync(stop))
-    yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       createAttention(router)
       return dispose
-    })), dispose => Effect.sync(dispose))
+    }))), dispose => Effect.sync(dispose))
   }) }),
   /** The plugins panel's opener, DECLARED — a component of its own so the
    *  engine pickers keep working with no inspector mounted; they then offer no

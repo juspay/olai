@@ -1,4 +1,4 @@
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { memoryOf } from "@olai/format"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
 import { LINE_VERB } from "./verb.ts"
@@ -156,8 +156,8 @@ export function FreshStart(props: {
     </Show>
     <Show when={saying.said()}>{said => <SaidLine said={said()} testid={TESTID.chatFreshSaid} class="mt-1 text-label" />}</Show>
     <Show when={menu()}>
-      {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
-        engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} />}
+      {(anchor) => <Loading><EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
+        engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} /></Loading>}
     </Show>
   </span>
 }

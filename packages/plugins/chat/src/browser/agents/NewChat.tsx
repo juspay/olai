@@ -7,7 +7,7 @@
  *  on Escape. */
 import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "../../testids.ts"
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { HEAD_ACTION } from "olai-plugin-layout/entry"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -47,8 +47,8 @@ export function NewChat() {
       </svg>
     </button>
     </Tip>
-    <Show when={menu()}>{anchor => <EngineMenu layer={LAYER.over} anchor={anchor()} engines={agents.standings()}
-      close={() => setMenu(null)} pick={() => setMenu(null)} />}</Show>
+    <Show when={menu()}>{anchor => <Loading><EngineMenu layer={LAYER.over} anchor={anchor()} engines={agents.standings()}
+      close={() => setMenu(null)} pick={() => setMenu(null)} /></Loading>}</Show>
   </>
 }
 

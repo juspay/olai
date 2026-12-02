@@ -24,7 +24,7 @@
  * eye cannot find.
  */
 
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
@@ -78,9 +78,11 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         setAnchor(before => before === null ? button : null)
       }}>•••</button>
     </Tip>
+    {/* `<Loading>`: the panel's chunk arrives on its own, and nothing else in
+        the press waits for it. */}
     <Show when={anchor()}>{at =>
-      <ChatRowPanel anchor={at()} node={props.row.id} verbs={verbs()}
-        pick={verb => void run(verb)} close={() => setAnchor(null)} />
+      <Loading><ChatRowPanel anchor={at()} node={props.row.id} verbs={verbs()}
+        pick={verb => void run(verb)} close={() => setAnchor(null)} /></Loading>
     }</Show>
     <Show when={saying.said()}>{said =>
       <SaidLine said={said()} testid={TESTID.chatRowMenuSaid}

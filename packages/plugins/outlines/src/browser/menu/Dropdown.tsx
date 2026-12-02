@@ -1,6 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
 import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
-import { createEffect, splitProps } from "solid-js"
+import { createEffect, omit } from "solid-js"
 import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
 import { useShown, useHere } from "olai-plugin-navigation/routing"
 import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
@@ -395,14 +395,14 @@ export function Dropdown(props: {
 /** The placement belongs to the popper context inside the dropdown provider. */
 function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps<"div">> & { readonly nested: NestedMenus }) {
   const popper = usePopperContext()
-  const [local, rest] = splitProps(props, ["children", "nested"])
+  const rest = omit(props, "children", "nested")
   return <RetainedContent draw={content => <DropdownMenu.Content
     {...rest}
     // Retained item owners sit outside this replaceable layer. The menu's own
     // record of its submenus (`./nested.ts`) outlives every suspension.
     onPointerDownOutside={event => {
       rest.onPointerDownOutside?.(event)
-      if (local.nested.holds(event.detail.originalEvent.target)) event.preventDefault()
+      if (props.nested.holds(event.detail.originalEvent.target)) event.preventDefault()
     }}
     // The primitive measures from the viewport edge. An upward menu must
     // reserve the header and strip as well, or its first entries sit behind it.
@@ -412,5 +412,5 @@ function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps
     style={{ "max-height": popper.currentPlacement().startsWith("top")
       ? "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-chrome)))"
       : "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-bottom-chrome, 0px)))" }}
-  >{content()}</DropdownMenu.Content>}>{local.children}</RetainedContent>
+  >{content()}</DropdownMenu.Content>}>{props.children}</RetainedContent>
 }

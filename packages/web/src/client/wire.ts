@@ -21,7 +21,7 @@ import { connectSurfaces } from "@kolu/surface-app/solid"
 import type { Surface, SurfaceSpec } from "@kolu/surface/define"
 import type { BrowserHalf, BrowserRow } from "@olai/bundle"
 import { surface } from "@olai/surface"
-import { createEffect, createRoot, createSignal, onCleanup } from "solid-js"
+import { createEffect, createRoot, createSignal, onCleanup, runWithOwner } from "solid-js"
 
 import { browserReports, browserRequiresReload, composeTo } from "../host/runtime.ts"
 
@@ -48,7 +48,9 @@ const CORE = "olai"
  * this tab. The diary says entries into an outbox (`./connection/outbox.ts`)
  * and the relay (`./connection/relay.ts`) posts them to the server's log; this
  * root owns all three, and the `pagehide` listener that says every standing
- * socket and sends what is left before the page goes.
+ * socket and sends what is left before the page goes. It is the module's and
+ * nobody else's — detached, so importing this file under a drawing's owner
+ * does not hand that drawing the connection's life.
  */
 const timers: Timers = {
   set: (run, ms) => {
@@ -68,7 +70,7 @@ const diary = createDiary({
   outbox,
   print: printToConsole,
 })
-createRoot(() => {
+runWithOwner(null, () => createRoot(() => {
   const relay = relayDiary({
     outbox,
     tab,
@@ -99,7 +101,7 @@ createRoot(() => {
   })
   onCleanup(relay.dispose)
   onCleanup(diary.dispose)
-})
+}))
 
 /**
  * THE FIRST DIAL — the root, and no siblings.
@@ -413,7 +415,9 @@ export const firstRoster: Promise<void> = new Promise<void>((resolve) => {
   setTimeout(resolve, FIRST_ROSTER_MS)
 })
 
-createRoot(() => {
+// The roster this page draws from, for the life of the page: the module's
+// root, detached like the diary's above.
+runWithOwner(null, () => createRoot(() => {
   const roster = live.core.cells.plugins.use()
   createEffect(
     () => roster.value(),
@@ -474,7 +478,7 @@ createRoot(() => {
       was = status
     },
   )
-})
+}))
 
 /** Core and its standing subscriptions retain their identity across rosters. */
 export const olai = live.core

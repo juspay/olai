@@ -13,7 +13,7 @@ import { content,navigation } from "olai-plugin-navigation/contract"
 import { browserState } from "olai-plugin-outlines/contract"
 import type {} from "olai-plugin-sidebar/slots"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner } from "solid-js"
 import { holdTrashUndo } from "./browser/history.ts"
 import { TrashPageView } from "./browser/PageView.tsx"
 import { trashState } from "./contract.ts"
@@ -29,10 +29,10 @@ export default definePlugin({name:"trash", needs:[Wired, Offers, Edits], apply:E
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
   yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
 
- yield* Effect.acquireRelease(Effect.sync(()=>createRoot(dispose=>{
+ yield* Effect.acquireRelease(Effect.sync(()=>runWithOwner(null,()=>createRoot(dispose=>{
   const stop=holdTrashUndo(createUndo(edit=>runAsync(writeEdit(edit))))
   return ()=>{dispose();stop()}
- })),stop=>Effect.sync(stop))
+ }))),stop=>Effect.sync(stop))
  yield* (yield* Offers).own("state",()=>({}))
 })})
 export const components={content:definePlugin({name:"content",needs:[navigation,rendererSlots,browserState,trashState,fileAccess],apply:Effect.gen(function*(){

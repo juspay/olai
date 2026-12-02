@@ -15,6 +15,7 @@ createMemo,
 createSignal,
 For,
 lazy,
+Loading,
 Match,
 Show,
 Switch,
@@ -231,8 +232,8 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
         <PlusGlyph />
       </button>
     </Tip>
-    <Show when={menu()}>{anchor => <NewMenu anchor={anchor()} items={props.items}
-      close={() => setMenu(null)} pick={(making) => { setMenu(null); openNewFile(making.of) }} />}</Show>
+    <Show when={menu()}>{anchor => <Loading><NewMenu anchor={anchor()} items={props.items}
+      close={() => setMenu(null)} pick={(making) => { setMenu(null); openNewFile(making.of) }} /></Loading>}</Show>
   </>
 }
 

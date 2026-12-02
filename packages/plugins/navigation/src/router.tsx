@@ -385,7 +385,7 @@ export const createRouter = (): NavigationRouter => {
         }, name === null ? here() : undefined)
       const result: Live = { ...state, dispose, name: nameSignal }
       return result
-    }))!
+    }))
     setLive(all => [...all, one])
     return one
   }

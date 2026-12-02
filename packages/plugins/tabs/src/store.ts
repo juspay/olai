@@ -20,7 +20,7 @@
  * owner and released with it — and one component may register SEVERAL, which is
  * why a mark carries its own rank rather than the set remembering an order.
  */
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapArray, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapArray, runWithOwner, untrack } from "solid-js"
 
 import { createPreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
@@ -166,7 +166,7 @@ export const createTabs = (router: Navigation): TabsStore => {
       setDots((all) => [...all, row])
       return () => setDots((all) => all.filter((one) => one !== row))
     },
-    takeLane: () => createRoot((dispose) => {
+    takeLane: () => runWithOwner(null, () => createRoot((dispose) => {
       // THE LANE FOLLOWS THE STRIP. Below the breakpoint the tabs are kept but
       // not driven, so Back there is the window's — across a reload too — and
       // the first lane taken on a desk adopts whatever the window wrote meanwhile.
@@ -181,8 +181,8 @@ export const createTabs = (router: Navigation): TabsStore => {
         laned = false
         router.switchLane(null)
       }
-    }),
-    follow: () => createRoot((dispose) => {
+    })),
+    follow: () => runWithOwner(null, () => createRoot((dispose) => {
       // Each retained lane owns its mirror. Unrelated lane changes never
       // re-read this one's routes or page reports.
       const mirrors = mapArray(router.lanes, lane => {
@@ -213,6 +213,6 @@ export const createTabs = (router: Navigation): TabsStore => {
       const printed = createMemo(() => printStored(list()))
       createEffect(printed, (value) => { preference.set(value) })
       return dispose
-    }),
+    })),
   }
 }

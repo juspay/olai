@@ -34,7 +34,7 @@
  * the gesture now lives on.)
  */
 
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { TESTID } from "../../testids.ts"
@@ -251,12 +251,12 @@ function More(props: { readonly plugin: Defined; readonly stage: Stage; readonly
       >•••</button>
       <Show when={anchor()}>
         {(at) => (
-          <MorePanel
+          <Loading><MorePanel
             anchor={at()}
             plugin={props.plugin.name}
             verbs={verbs().map((verb) => ({ ...verb, run: () => { setAnchor(null); verb.run() } }))}
             close={() => setAnchor(null)}
-          />
+          /></Loading>
         )}
       </Show>
     </Show>

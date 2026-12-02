@@ -15,7 +15,7 @@ import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { tools } from "olai-plugin-layout/contract"
 import { sections, preferencesPanel } from "olai-plugin-preferences/contract"
 import { NO_ROSTER } from "@olai/surface"
-import { createEffect, createRoot } from "solid-js"
+import { createEffect, createRoot, runWithOwner } from "solid-js"
 import { Cause, Effect, Queue, Stream } from "effect"
 import { name, type ConfigurationPanel } from "./index.ts"
 import { createInspectorState, type InspectorState } from "./state.ts"
@@ -109,7 +109,7 @@ export const components = {
     yield* Effect.addFinalizer(() => headings.close)
     const found = yield* Queue.unbounded<ReadonlyArray<string>>()
     yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => {
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         const roster = management.roster()
         // Retry reconciliation when promotion inputs change. The wire
         // reconciles identical frames, so an unchanged frame is not a retry.
@@ -118,7 +118,7 @@ export const components = {
           (names) => { Queue.offerUnsafe(found, names) },
         )
         return dispose
-      })),
+      }))),
       (dispose) => Effect.sync(dispose),
     )
     // THE LABEL IS A READER, not a snapshot: the words are the build's

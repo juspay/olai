@@ -15,7 +15,7 @@ const lazy = <T>(make: () => Accessor<T>): Accessor<T> => {
   const owner = getOwner()
   let read: Accessor<T> | undefined
   return () => {
-    read ??= untrack(() => runWithOwner(owner, make))!
+    read ??= untrack(() => runWithOwner(owner, make))
     return read()
   }
 }

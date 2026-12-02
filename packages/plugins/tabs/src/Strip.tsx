@@ -16,7 +16,7 @@
  *
  * It draws the list and nothing else: every verb is `tabs.state`'s.
  */
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { DOT } from "@olai/web/client/readout.ts"
@@ -244,13 +244,13 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
         >+</button>
       </Tip>
       <Show when={menu()} keyed>{(open) =>
-        <PointMenu x={open.x} y={open.y} label="Tab menu" close={() => setMenu(null)} entries={[
+        <Loading><PointMenu x={open.x} y={open.y} label="Tab menu" close={() => setMenu(null)} entries={[
           { label: "Duplicate tab", run: () => tabs.duplicate(open.id) },
           { label: "Close other tabs", run: () => tabs.closeOthers(open.id) },
           { label: "Copy address", run: () => copyAddress(open.id) },
           { rule: true },
           { label: "Close", run: () => tabs.close(open.id) },
-        ]} />
+        ]} /></Loading>
       }</Show>
     </div>
   )

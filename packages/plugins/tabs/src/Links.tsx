@@ -1,7 +1,7 @@
 /** Link menus read the same anchor href as navigation and hover preview.
  * The overlay owns this document listener. Row menus yield only their links;
  * Shift-right-click and the tab strip retain their own handling. */
-import { createSignal, onCleanup, Show } from "solid-js"
+import { createSignal, Loading, onCleanup, Show } from "solid-js"
 
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { targetOf } from "olai-plugin-navigation/routing"
@@ -36,10 +36,10 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
 
   return (
     <Show when={open()} keyed>{(at) =>
-      <PointMenu x={at.x} y={at.y} label="Link menu" close={() => setOpen(null)} entries={[
+      <Loading><PointMenu x={at.x} y={at.y} label="Link menu" close={() => setOpen(null)} entries={[
         { label: "Open", run: () => at.anchor.isConnected ? at.anchor.click() : props.router.open(at.workspace) },
         { label: "Open in new tab", run: () => props.tabs.open(at.workspace, { behind: true }) },
-      ]} />
+      ]} /></Loading>
     }</Show>
   )
 }

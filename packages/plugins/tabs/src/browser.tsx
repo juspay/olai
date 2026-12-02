@@ -15,7 +15,7 @@
  * back, and only then is the service withdrawn and the root disposed.
  */
 import { Effect } from "effect"
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner } from "solid-js"
 
 import { chatState } from "olai-plugin-chat/attention"
 
@@ -39,7 +39,7 @@ export default definePlugin({
   apply: Effect.gen(function* () {
     const router = yield* navigation
     const state = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => ({ value: createTabs(router), dispose }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => ({ value: createTabs(router), dispose })))),
       ({ dispose }) => Effect.sync(dispose),
     )
     yield* (yield* Offers).own("state", (): TabsState => state.value)
@@ -81,7 +81,7 @@ export const components = {
       const chat = yield* chatState
       const router = yield* navigation
       yield* Effect.acquireRelease(
-        Effect.sync(() => createRoot((dispose) => {
+        Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
           const releases = marksOver(chat, router.routes, tabs.tabs).map((reading) => tabs.dot(reading))
           return () => {
             // Released in reverse, like every other list of acquisitions here:
@@ -89,7 +89,7 @@ export const components = {
             for (const release of releases.reverse()) release()
             dispose()
           }
-        })),
+        }))),
         (stop) => Effect.sync(stop),
       )
     }),

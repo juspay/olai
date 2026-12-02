@@ -37,7 +37,7 @@ import { holdPins } from "./browser/pins.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
 import { holdShell } from "./browser/shell.ts"
 import { Effect } from "effect"
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner } from "solid-js"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { navigation, content, gestures } from "olai-plugin-navigation/contract"
 import {fileAccess} from "olai-plugin-vault/contract"
@@ -116,7 +116,7 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
   for (const start of [followDensity, followDonePrefs, followFolds]) {
     yield* Effect.acquireRelease(Effect.sync(start), stop => Effect.sync(stop))
   }
-  const state = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+  const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
     const references: References = { reveal: revealNode, home: nodeHome, focused: focusedNode, declare: createDeclared, failure: declaringFailure }
     const undo = createUndo(edit => runAsync(writeEdit(edit)))
     const readings = createReadings()
@@ -129,7 +129,7 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
       value: { client, undo, readings, fields, air, references, overlay: overlayRoot } satisfies OutlinesBrowser,
       dispose: () => { dispose(); for (const stop of stops) stop(); clearEditorMemory(); clearNode() },
     }
-  })), state => Effect.sync(state.dispose))
+  }))), state => Effect.sync(state.dispose))
   const offers = yield* Offers
   yield* offers.own("browser-state", () => state.value)
   yield* offers.own("references", () => state.value.references)

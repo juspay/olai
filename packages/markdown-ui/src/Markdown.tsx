@@ -41,7 +41,7 @@ import { intentOf } from "@olai/surface"
  * no explanation.
  */
 import { type Claims, type Names, wikilinkPath } from "@olai/format"
-import { createComponent, createEffect, createMemo, createRoot, getOwner, onCleanup, Show } from "solid-js"
+import { createComponent, createEffect, createMemo, createRoot, getOwner, onCleanup, runWithOwner, Show } from "solid-js"
 import { insert, type JSX } from "@solidjs/web"
 
 import { markdownFailure, markdownReady, markdownWaiting } from "./chunk.ts"
@@ -202,7 +202,7 @@ export function Markdown(props: {
           if (Face === undefined) continue
           const code = placeholder.firstElementChild
           const text = code?.textContent ?? ""
-          mounted.push(createRoot((dispose) => {
+          mounted.push(runWithOwner(owner, () => createRoot((dispose) => {
             // The face's own host, and the code block hidden under it, both put
             // back by this root's disposal.
             const host = document.createElement("div")
@@ -214,7 +214,7 @@ export function Markdown(props: {
             })
             insert(host, () => createComponent(Face, { text, file }))
             return dispose
-          }, owner))
+          })))
         }
       }
       // The set standing now is torn down before the next one is mounted, and
@@ -267,7 +267,7 @@ export function Markdown(props: {
         const words = (link.textContent ?? "").trim()
         embedded.set(placeholder, {
           file,
-          dispose: createRoot((dispose) => {
+          dispose: runWithOwner(owner, () => createRoot((dispose) => {
             const host = document.createElement("div")
             host.setAttribute(EMBEDDED, "")
             link.setAttribute("hidden", "")
@@ -278,7 +278,7 @@ export function Markdown(props: {
             })
             insert(host, () => createComponent(Face, { file, fragments, href, words }))
             return dispose
-          }, owner),
+          })),
         })
       }
       // A place the new HTML replaced, or one whose name finds no note now.

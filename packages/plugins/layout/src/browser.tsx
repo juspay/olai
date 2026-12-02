@@ -18,7 +18,7 @@ import { trackVisibleViewport } from "olai-plugin-layout/viewport.ts"
 import { Effect } from "effect"
 import { content,navigation,paletteAdapters } from "olai-plugin-navigation/contract"
 import { rendererSlots,root } from "olai-plugin-ui-renderer/contract"
-import { createRoot,ErrorBoundary } from "solid-js"
+import { createRoot,Errored,runWithOwner } from "solid-js"
 import Frame from "./Frame.tsx"
 import { contentStatus,name,overlays,type Shell,sidebar,strip,thumbs,tools } from "./index.ts"
 import { trackDesktop } from "./layout/media-owner.ts"
@@ -53,19 +53,19 @@ export default definePlugin({
       desktop, sidebarOpen, setSidebarOpen, toggleSidebar, revealSidebar, sidebarWidth, setSidebarWidth,
       resetSidebarWidth,
     }))
-    yield* slots.contribute(root, () => <ErrorBoundary fallback={(error) => {
-      console.error(error)
-      return <Fault text={String(error)} />
-    }}><Frame slots={slots} router={router} /></ErrorBoundary>, {
+    yield* slots.contribute(root, () => <Errored fallback={(error) => {
+      console.error(error())
+      return <Fault text={String(error())} />
+    }}><Frame slots={slots} router={router} /></Errored>, {
       children: [sidebar, tools, contentStatus, overlays, strip, thumbs, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
       activate: Effect.gen(function*() {
         for (const start of [trackVisibleViewport, trackDesktop, followLayout]) {
           yield* Effect.acquireRelease(Effect.sync(start), (stop) => Effect.sync(stop))
         }
-        yield* Effect.acquireRelease(Effect.sync(() => createRoot((dispose) => {
+        yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
           publishLayoutCss(() => slots.read(thumbs).length > 0)
           return dispose
-        })), (dispose) => Effect.sync(dispose))
+        }))), (dispose) => Effect.sync(dispose))
       }),
     })
   }),

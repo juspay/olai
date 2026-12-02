@@ -7,7 +7,7 @@
  * activation holds (`./control.ts`). Everything it draws from arrives as a
  * prop; everything it keeps is one draft, which dies with the mount. */
 import type { JSX } from "@solidjs/web"
-import { createSignal, For, onCleanup, Show, splitProps, Switch, Match } from "solid-js"
+import { createSignal, For, omit, onCleanup, Show, Switch, Match } from "solid-js"
 import type { BrowserManagement } from "@olai/surface/management"
 import { run } from "@olai/web/client/run.ts"
 import { takingOfflineFocus } from "@olai/web/client/connection/focus.ts"
@@ -131,15 +131,15 @@ export function Control(props: {
    * `text`. The compiled non-spread input put `value` last by itself.
    */
   const DraftInput = (input: JSX.InputHTMLAttributes<HTMLInputElement>) => {
-    const [own, rest] = splitProps(input, ["class", "value", "ref"])
+    const rest = omit(input, "class", "value", "ref")
     return <Tip text={frozen() ?? ""} disabled={frozen() === undefined}>
-      <input {...rest} class={["plugins-knob-input", own.class]} disabled={disabled()}
+      <input {...rest} class={["plugins-knob-input", input.class]} disabled={disabled()}
         enterkeyhint="done" autocorrect="off" autocapitalize="none" spellcheck={false}
         onInput={event => { setDraft(event.currentTarget.value); setRefused(undefined) }}
-        onBlur={event => { if (leaving(event)) saveDraft() }} value={own.value}
+        onBlur={event => { if (leaving(event)) saveDraft() }} value={input.value}
         ref={element => {
           listen("keydown", keyboard)(element)
-          if (typeof own.ref === "function") own.ref(element)
+          if (typeof input.ref === "function") input.ref(element)
         }} />
     </Tip>
   }

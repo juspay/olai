@@ -12,7 +12,7 @@ import { Effect } from "effect"
 import { regions } from "olai-plugin-sidebar/contract"
 import { navigation } from "olai-plugin-navigation/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
-import { createRoot, Show } from "solid-js"
+import { createRoot, runWithOwner, Show } from "solid-js"
 import { fileAccess } from "olai-plugin-vault/contract"
 import { holdPins, usePins } from "./browser/answered.tsx"
 import { holdPinUndo, usePinUndo } from "./browser/history.ts"
@@ -31,11 +31,11 @@ export default definePlugin({name:"pins", needs:[Wired, Offers, Edits], apply:Ef
   yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
 
  yield* Effect.acquireRelease(Effect.sync(scopePinSaid),stop=>Effect.sync(stop))
- yield* Effect.acquireRelease(Effect.sync(()=>createRoot(dispose=>{
+ yield* Effect.acquireRelease(Effect.sync(()=>runWithOwner(null,()=>createRoot(dispose=>{
   const cell=client().cells.pins.use(); const stop=holdPins(()=>cell.value()??NO_PINS)
   const stopHistory=holdPinUndo(createUndo(edit=>runAsync(writeEdit(edit))))
   return ()=>{dispose();stop();stopHistory()}
- })),stop=>Effect.sync(stop))
+ }))),stop=>Effect.sync(stop))
  // THE SHELF, on the service that names it — rather than a signal in a
  // declared door the outline read across the wall (`./contract.ts`).
  yield* (yield* Offers).own("state",()=>({ shelf: usePins() }))

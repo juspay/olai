@@ -18,7 +18,7 @@
  *   drawing is, disposed when the step goes or the drawing does — one
  *   `onCleanup`, here.
  */
-import { createEffect, createMemo, createRoot, createSignal, mapArray, onCleanup, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, getOwner, mapArray, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js"
 import type { Said } from "@olai/web/client/saying.ts"
 import type { PaletteAdapter } from "../index.ts"
 import { filterItems, type PaletteItem } from "./items.ts"
@@ -132,10 +132,16 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   const [path, setPath] = memory
   const [lives, setLives] = createSignal<ReadonlyArray<Live>>([])
   onCleanup(() => { for (const live of untrack(lives)) live.dispose() })
+  // A LEVEL OPENS FROM A KEYSTROKE, A CHORD OR AN EFFECT — none of which is
+  // this drawing's owner at the moment it runs. Its rows' scope is parented
+  // here by hand, so the level reads the palette's context and dies with the
+  // drawing whichever of them opened it; `pop` and `install` take it down
+  // first, as they always did.
+  const owner = getOwner()
 
   const NONE: Accessor<ReadonlyArray<never>> = () => []
   const openLive = (step: Step): Live =>
-    createRoot((dispose) => {
+    runWithOwner(owner, () => createRoot((dispose) => {
       const { level, source: adapter } = step
       const typed = createMemo(() => path().find((one) => one.serial === step.serial)?.text ?? "")
       const scope: LevelScope = { typed, signal: step.controller.signal }
@@ -156,7 +162,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
         options: level.kind === "value" ? computed(level.options, (_text, rows) => rows) : NONE,
         dispose,
       }
-    })
+    }))
 
   /**
    * DOES THIS STEP STILL STAND? The root of the path stands while its adapter

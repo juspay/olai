@@ -19,7 +19,7 @@ import { definePlugin, Faces, Offers, Slots } from "@olai/plugin-api"
 import { holdNoteFaces } from "./browser/faces.ts"
 import { slotContracts } from "./slots.ts"
 import { Effect } from "effect"
-import { createRoot, createMemo, createEffect, onCleanup } from "solid-js"
+import { createRoot, createMemo, createEffect, onCleanup, runWithOwner } from "solid-js"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { navigation, content, paletteControl } from "olai-plugin-navigation/contract"
 import { holdPalette } from "./browser/tags.ts"
@@ -59,7 +59,7 @@ export default definePlugin({ name, needs: [Wired, Offers, Edits], apply: Effect
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
   yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
 
-  const state = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+  const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
     const documents = createDocuments()
     const history = createUndo(edit => runAsync(writeEdit(edit)))
     const release = [holdDocuments(documents), holdHistory(history)]
@@ -67,7 +67,7 @@ export default definePlugin({ name, needs: [Wired, Offers, Edits], apply: Effect
       value: { client, documents, history, editing: { openCreated } } satisfies MarkdownBrowser,
       dispose: () => { dispose(); for (const stop of release) stop(); clearMinted() },
     }
-  })), state => Effect.sync(state.dispose))
+  }))), state => Effect.sync(state.dispose))
   // THE SECTION'S OPEN-STATE MEMORY, minted on THIS activation's scope and
   // withdrawn with it — held here (the activation that owns it) and offered
   // behind `markdown.referrer-memory` below, so a flip that removes this row
@@ -89,7 +89,7 @@ export const components = {
   drafts: definePlugin({ name: "drafts", needs: [browserState, navigation], apply: Effect.gen(function*() {
     const { documents } = yield* browserState
     const nav = yield* navigation
-    yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       createEffect(
         () => new Map(nav.lanes().flatMap(lane => lane.panes().map(pane => {
           const route = pane.route()
@@ -109,7 +109,7 @@ export const components = {
       )
       onCleanup(() => documents.retainEditors(new Map()))
       return dispose
-    })), dispose => Effect.sync(dispose))
+    }))), dispose => Effect.sync(dispose))
   }) }),
   glyph: definePlugin({ name: "glyph", needs: [rendererSlots], apply: Effect.gen(function*() {
     const by = { kind: "markdown" } as const
@@ -136,11 +136,11 @@ export const components = {
   history: definePlugin({name:"history", needs:[browserState,navigation], apply: Effect.gen(function*() {
     const nav = yield* navigation
     const history = useHistory()
-    yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const file = createMemo(() => nav.focused()?.file)
       createEffect(file, () => { history.clear() }, { defer: true })
       return dispose
-    })), dispose => Effect.sync(dispose))
+    }))), dispose => Effect.sync(dispose))
   })}),
   references: definePlugin({ name: "references", needs: [browserState, rendererSlots, fileAccess], apply: Effect.gen(function*() {
     const slots = yield* rendererSlots

@@ -47,7 +47,7 @@
 import type { App } from "@olai/surface"
 import { appName } from "@olai/surface"
 import { Result } from "effect"
-import { type Accessor, createEffect, createRoot, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createRoot, createSignal, onCleanup, runWithOwner } from "solid-js"
 
 import { reachable } from "@olai/web/client/connection/reaching.ts"
 import type { SurfaceReadout } from "@olai/web/client/connection/status.ts"
@@ -133,7 +133,7 @@ export const createName = (opts: FollowName): NameState => {
   // would spin `nameChrome` and the failure pulse for the life of the tab.
   const [tick, pulse] = createSignal(0)
   let inFlight = false
-  return createRoot((dispose) => {
+  return runWithOwner(null, () => createRoot((dispose) => {
     onCleanup(() => { active = false })
     createEffect(
       // and the readout below: an edge OR a fresh failure re-considers
@@ -153,7 +153,7 @@ export const createName = (opts: FollowName): NameState => {
       },
     )
     return { called, started, dispose }
-  })
+  }))
 }
 
 /** Install only the scoped handle; retained state belongs to the activation. */

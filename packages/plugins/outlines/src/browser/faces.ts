@@ -10,7 +10,7 @@
  */
 import type {} from "../slots.ts"
 import { Effect } from "effect"
-import { createMemo, createRoot } from "solid-js"
+import { createMemo, createRoot, runWithOwner } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import { type Faces, heldFaces } from "@olai/plugin-api"
@@ -27,10 +27,10 @@ const createLists = () => ({
 const lists = heldService<ReturnType<typeof createLists>>()
 export const holdFaces = (value: Faces) => Effect.gen(function*() {
   yield* faces.hold(value)
-  yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+  yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
     const release = lists.hold(createLists())
     return () => { release(); dispose() }
-  })), stop => Effect.sync(stop))
+  }))), stop => Effect.sync(stop))
 })
 export const rowAsides = () => lists.read()?.asides() ?? []
 export const crumbAsides = () => lists.read()?.crumbs() ?? []
