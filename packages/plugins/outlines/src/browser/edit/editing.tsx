@@ -53,12 +53,11 @@ import {
   createEffect,
   createMemo,
   createStore,
-  produce,
-  unwrap,
+  snapshot,
   untrack,
   useContext,
-  createSelector,
 } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import type { JSX } from "@solidjs/web"
 import { Result } from "effect"
 
@@ -465,12 +464,12 @@ export const createEditor = (
     (next) => {
       // Reading the store back here subscribes to nothing: an effect's second
       // phase does not track, so the write below is not a reason to re-run.
-      for (const key of Object.keys(locations)) if (!next.has(key)) setLocations(produce((all) => { delete all[key] }))
+      for (const key of Object.keys(locations)) if (!next.has(key)) setLocations((all) => { delete all[key] })
       for (const [key, value] of next) {
         const old = locations[key]
         if (old?.live === value.live && old.parked.length === value.parked.length
-          && unwrap(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
-        setLocations(produce((all) => { all[key] = value }))
+          && snapshot(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
+        setLocations((all) => { all[key] = value })
       }
     },
   )
@@ -1409,7 +1408,7 @@ export const createEditor = (
     resume,
     resuming,
     displayAt,
-    isEditing: createSelector(() => where().place),
+    isEditing: createMembership(() => [where().place]),
     where,
     onCaret,
     open: (at, field, here) => {

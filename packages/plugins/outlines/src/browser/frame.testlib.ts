@@ -18,7 +18,7 @@
  */
 
 import { writeWrappedValue } from "@kolu/surface/solid"
-import { createStore, produce } from "solid-js"
+import { createStore } from "solid-js"
 
 import type { Door, Licence, Named, PageReading, Row } from "@olai/format"
 
@@ -95,6 +95,6 @@ export const wired = (arrayKey?: string): {
   return {
     reading: () => store.v,
     write: (next) => writeWrappedValue(setStore, next, arrayKey),
-    blank: () => setStore(produce((held) => { held.v = undefined })),
+    blank: () => setStore((held) => { held.v = undefined }),
   }
 }

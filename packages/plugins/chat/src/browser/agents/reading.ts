@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, produce, runWithOwner } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, runWithOwner } from "solid-js"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
@@ -166,11 +166,11 @@ export const createAgentReadings = (agents: Roster) => {
     },
     /** The unsent words for `owner`, and the setter that replaces them. */
     unsent: (owner: Unsent) => unsent[unsentKey(owner)] ?? "",
-    setUnsent: (owner: Unsent, text: string) => setUnsent(produce((all) => {
+    setUnsent: (owner: Unsent, text: string) => setUnsent((all) => {
       const key = unsentKey(owner)
       if (text === "") delete all[key]
       else all[key] = text
-    })),
+    }),
     // THE ELEMENT COMES AS AN ACCESSOR, not as the element: a `ref` callback
     // runs with no owner in Solid 2, so the registration — which is cleaned up
     // with the component that made it — is done in the body and the ref only
@@ -192,12 +192,12 @@ export const createAgentReadings = (agents: Roster) => {
     focusConversations: () => { (drawnIn(needsSurfaces) ?? drawnIn(rosterSurfaces))?.element()?.focus() },
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
-      setVisits(produce((all) => { if (to === undefined) delete all[node]; else all[node] = to }))
-      setResumed(produce((all) => { delete all[node] }))
+      setVisits((all) => { if (to === undefined) delete all[node]; else all[node] = to })
+      setResumed((all) => { delete all[node] })
     },
     resume: (node: string, to: Conversing) => {
-      setVisits(produce((all) => { delete all[node] }))
-      setResumed(produce((all) => { all[node] = to }))
+      setVisits((all) => { delete all[node] })
+      setResumed((all) => { all[node] = to })
     },
     resuming: (node: string) => resumed[node],
     reveal: (node: string) => {

@@ -17,7 +17,8 @@
  */
 import { TESTID } from "olai-plugin-layout/testids"
 import type {Navigation} from "olai-plugin-navigation/contract"
-import { createSignal,createMemo,createSelector,createEffect,createRenderEffect,For,onCleanup,Show } from "solid-js"
+import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { LAYER, WITHIN } from "@olai/web/client/layer.ts"
@@ -59,7 +60,7 @@ const TAKEOVER = ["wheel", "touchstart", "keydown", "pointerdown"] as const
 function LanePanes(props: { readonly page: Navigation["page"] }) {
   const router = useRouter()
   const columns = createMemo(() => router.split() && desktop())
-  const focused = createSelector(router.focusIndex)
+  const focused = createMembership(() => [router.focusIndex()])
   let host: HTMLDivElement | undefined
   const [laneBox, setLaneBox] = createSignal<DOMRect>()
   const scrolls = new Map<HTMLElement, Scroll>()
@@ -463,7 +464,7 @@ function Divider(props: {
  */
 function TabStrip() {
   const router = useRouter()
-  const isFocused = createSelector(router.focusIndex)
+  const isFocused = createMembership(() => [router.focusIndex()])
   return (
     <div
       class={`sticky top-[var(--height-header)] ${LAYER.strip} flex h-[var(--height-tabs)] shrink-0 items-end gap-0.5 overflow-x-auto bg-desk px-2 shadow-[inset_0_-1px_0_var(--color-rule)]`}

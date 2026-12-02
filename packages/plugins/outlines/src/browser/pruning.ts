@@ -1,6 +1,7 @@
 /** Reactive views of store rows. mapArray gives each source row one owner;
  * pruning changes membership and children, never copies its other fields. */
-import { createMemo, createSelector, getOwner, runWithOwner, untrack, mapArray, type Accessor } from "solid-js"
+import { createMemo, getOwner, runWithOwner, untrack, mapArray, type Accessor } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { shownRecord, type Row, type Selected } from "@olai/format"
 
 const sameRows = (a: readonly Row[], b: readonly Row[]) => a.length === b.length && a.every((row, i) => row === b[i])
@@ -28,12 +29,18 @@ const prune = (rows: Accessor<readonly Row[]>, visible: (row: Row) => boolean): 
 }
 
 export function createDoneRows(rows: Accessor<readonly Row[]>, hidden: Accessor<boolean>, kept: Accessor<ReadonlySet<string> | undefined>): Accessor<readonly Row[]> {
-  const revealed = createSelector(kept, (key: string, keys) => keys?.has(key) === true)
+  const revealed = createMembership(() => kept() ?? [])
   return prune(rows, row => !hidden() || row.status !== "done" || revealed(row.key))
 }
 
 export function createMatchedRows(rows: Accessor<readonly Row[]>, selected: Accessor<Selected | null>): Accessor<readonly Row[]> {
-  const selectedNode = createSelector(selected, (id: string, found) => found === null || found.has(id))
+  // Asked inside each row's own memo below, so a new answer re-runs one cheap
+  // test per row and wakes only the rows whose answer changed. `Selected` can
+  // only be asked, not walked, so there is no set of keys to project.
+  const selectedNode = (id: string): boolean => {
+    const found = selected()
+    return found === null || found.has(id)
+  }
   const walk = (rows: Accessor<readonly Row[]>, ancestor: Accessor<boolean>): Accessor<readonly Row[]> => {
     const branches = mapArray(rows, row => {
       const matches = createMemo(() => ancestor() || selectedNode(shownRecord(row).node.id))

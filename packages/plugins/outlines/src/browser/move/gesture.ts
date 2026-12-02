@@ -1,5 +1,6 @@
 /** The page-owned move gesture. Its state and write lifetime outlive the picker view. */
-import { type Accessor, createMemo, createSelector, createSignal } from "solid-js"
+import { type Accessor, createMemo, createSignal } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { type Moved, type MovingRequest, type Row, sameMovingRequest } from "@olai/format"
 import type { Edit } from "@olai/surface"
 import { moveMemory } from "./memory.ts"
@@ -132,7 +133,7 @@ export const createMoving = (
     return { source, value: resolve() }
   })
   const standing = () => located().value
-  const showing = createSelector(() => standing()?.place)
+  const showing = createMembership(() => [standing()?.place])
 
   /**
    * WHAT THE SET SAYS ABOUT THIS MOVE — the row as it stands, and a verdict per

@@ -40,8 +40,8 @@ import {
   createContext,
   createMemo,
   useContext,
-  createSelector,
 } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { flatten, neighbour } from "../edit/order.ts"
 import { selectionMemory } from "./memory.ts"
@@ -191,7 +191,7 @@ export const createSelection = (
   }
 
   return {
-    has: createSelector(keys, (key: string, set) => set.has(key)),
+    has: createMembership(keys),
     keys,
     rows,
     start: (key) => pick([key], key, key),

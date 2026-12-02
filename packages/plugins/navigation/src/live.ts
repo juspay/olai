@@ -6,7 +6,6 @@ createSignal,
 createMemo,
 createStore,
 onCleanup,
-produce,
 untrack
 } from "solid-js"
 
@@ -118,8 +117,8 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
     report(index, reading) {
       const id = ids()[untrack(index)]!
       const row = createMemo(reading, { equals: samePageInfo })
-      setReports(produce((all) => { all[id] = row }))
-      onCleanup(() => { if (untrack(() => reports[id]) === row) setReports(produce((all) => { delete all[id] })) })
+      setReports((all) => { all[id] = row })
+      onCleanup(() => { if (untrack(() => reports[id]) === row) setReports((all) => { delete all[id] }) })
     },
     // THE ROSTER-DEPENDENT HALF OF THE GRAMMAR, on the router that holds the
     // routes — one binding over this row's own claim table (`./pages.ts`), so

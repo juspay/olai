@@ -50,7 +50,8 @@
  */
 import type { Claims } from "@olai/format"
 import type { NodeHit } from "@olai/format"
-import { type Accessor, createMemo, createSelector, createSignal, For, onSettled, Show, type Signal } from "solid-js"
+import { type Accessor, createMemo, createSignal, For, onSettled, Show, type Signal } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { listKey } from "@olai/web/client/keys.ts"
@@ -163,7 +164,7 @@ export function Shortlist(props: {
   const found = props.nodes(() => query(), "node")
   const hits = found.hits
   const cursor = createCursor(() => hits().length)
-  const isCurrent = createSelector(cursor.at)
+  const isCurrent = createMembership(() => [cursor.at()])
 
   /**
    * The verdict on every hit, in the order they are drawn — all `null` where

@@ -108,7 +108,8 @@ import { approveDefinition } from "./approval.ts"
 import { asking } from "./asking.ts"
 import { TESTID } from "olai-plugin-plugin-inspector/testids"
 import { pluginPref } from "olai-plugin-plugin-inspector/testids"
-import { createEffect, createMemo, createSelector, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import {
   type BuiltPlugin,
@@ -207,7 +208,7 @@ export function Panel(props: {
     (name) => rowFaces().get(name)?.needs() === true,
   ))
   let element: HTMLElement | undefined
-  const requested = createSelector(() => props.state.requested())
+  const requested = createMembership(() => [props.state.requested()])
 
   /** WHICH GROUPS THIS READER HAS OPENED OR SHUT — on inspector state, not
    *  this component: a switch rebuilds the shell, and a walk that lived here

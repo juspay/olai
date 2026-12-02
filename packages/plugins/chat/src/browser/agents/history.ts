@@ -17,7 +17,7 @@
  * is what the reader pressed; and the union travels whole, so what the list is
  * up over is the one this frame asked for and not the departed one's.
  */
-import { createStore, produce } from "solid-js"
+import { createStore } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import type { PickerSeat, PickerState } from "@olai/web/client/inlinePicker.ts"
 
@@ -40,7 +40,7 @@ export const createHistory = (): History => {
       // merging its keys, and the two arms of the union share none — writing
       // `shut` over `open` that way leaves the old `over` behind, which is
       // exactly the stale payload the union exists against.
-      write: (up) => setState(produce((state) => { state[node] = up })),
+      write: (up) => setState((state) => { state[node] = up }),
     }),
   }
 }

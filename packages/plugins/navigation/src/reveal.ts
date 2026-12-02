@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createStore, mapArray, onCleanup, produce, type Accessor } from "solid-js"
+import { createEffect, createMemo, createStore, mapArray, onCleanup, type Accessor } from "solid-js"
 import type { LivePane } from "./routing.tsx"
 import { atElement, fileNamed, type Route } from "./routes.ts"
 import { nodeTargets } from "./nodes.ts"
@@ -31,7 +31,7 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
         : { id: revealed(route), how: "replace" as How }
     }, { equals: (a, b) => a.id === b.id && a.how === b.how })
     createEffect(want, ({ id, how }) => {
-      setStatus(produce((all) => { if (id === undefined || how === "push") delete all[pane.id]; else all[pane.id] = "finding" }))
+      setStatus((all) => { if (id === undefined || how === "push") delete all[pane.id]; else all[pane.id] = "finding" })
     })
     /** The node's home, read while there is a provider and a claim table to
      *  read it against. The reading belongs to this memo's run, so a new ask
@@ -50,8 +50,8 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
         const { id, how, file, claims } = found
         if (file === null || file instanceof Error) {
           // A followed link that cannot land leaves the page as it was.
-          if (how === "push") { setAsked(produce((all) => { delete all[pane.id] })); return }
-          setStatus(produce((all) => { all[pane.id] = file === null ? "missing" : "unavailable" }))
+          if (how === "push") { setAsked((all) => { delete all[pane.id] }); return }
+          setStatus((all) => { all[pane.id] = file === null ? "missing" : "unavailable" })
           return
         }
         const route = file === undefined || !claims ? undefined : atElement(claims, file, id)
@@ -59,8 +59,8 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
       },
     )
     onCleanup(() => {
-      setStatus(produce((all) => { delete all[pane.id] }))
-      setAsked(produce((all) => { delete all[pane.id] }))
+      setStatus((all) => { delete all[pane.id] })
+      setAsked((all) => { delete all[pane.id] })
     })
   })
   createEffect(watch, () => {})
@@ -80,7 +80,7 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
       if (visible(index, route)) return true
       const pane = panes()[index], id = revealed(route)
       if (!pane || id === undefined || !nodeTargets.read() || !ready()) return false
-      setAsked(produce((all) => { all[pane.id] = { id, at: pane.route() } }))
+      setAsked((all) => { all[pane.id] = { id, at: pane.route() } })
       return true
     },
     status(index: number) { const id = panes()[index]?.id; return id ? status[id] : undefined },

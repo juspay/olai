@@ -30,7 +30,7 @@
  * Activation-owned, like everything else on the roster ({@link
  * ./answered.tsx}): a tab that recomposed is not a tab mid-press.
  */
-import { createStore, produce } from "solid-js"
+import { createStore } from "solid-js"
 
 /** A start this tab has made and not yet seen the end of, or the reason the
  *  last one on this node did not happen. */
@@ -54,11 +54,11 @@ export interface Starts {
 
 export const createStarts = (): Starts => {
   const [attempts, setAttempts] = createStore<Record<string, StartAttempt | undefined>>({})
-  // `produce` RATHER THAN A PATH SET, because a store MERGES an object into
-  // the one already at a key: a `failed` written over a `starting` would keep
-  // the engine beside the reason, and the arms would stop being arms.
+  // THE VALUE AT A KEY IS REPLACED WHOLE through the draft, never merged into
+  // the one already there: a `failed` written over a `starting` must not keep
+  // the engine beside the reason, or the arms would stop being arms.
   const put = (node: string, attempt: StartAttempt | undefined) =>
-    setAttempts(produce(held => { held[node] = attempt }))
+    setAttempts(held => { held[node] = attempt })
   return {
     at: (node) => attempts[node] ?? null,
     began: (node, engine) => put(node, { kind: "starting", engine }),

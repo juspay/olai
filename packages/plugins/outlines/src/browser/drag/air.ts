@@ -24,7 +24,8 @@
  * readers below are shaped for.
  */
 
-import { type Accessor, createContext, createSelector, createSignal, useContext } from "solid-js"
+import { type Accessor, createContext, createSignal, useContext } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { chainOf } from "../select/range.ts"
 
@@ -53,7 +54,7 @@ export const AirProvider = AirContext
 
 export const createAir = (): Air => {
   const [held, setHeld] = createSignal<ReadonlySet<string>>(new Set())
-  return { held, has: createSelector(held, (record: string, records) => records.has(record)), lift: setHeld }
+  return { held, has: createMembership(held), lift: setHeld }
 }
 
 /**

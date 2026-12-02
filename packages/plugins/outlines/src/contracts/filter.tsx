@@ -27,7 +27,8 @@
  * throw because "no filter" is a real thing to be, unlike a missing router.
  */
 
-import { type Accessor, createContext, createMemo, createSelector, useContext } from "solid-js"
+import { type Accessor, createContext, createMemo, useContext } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import type { JSX } from "@solidjs/web"
 import type { MatchedNode } from "@olai/format"
 
@@ -62,8 +63,8 @@ export function NarrowedProvider(props: {
 }) {
   const selected = () => props.narrowed.selected()
   const answered = createMemo(() => selected() !== null)
-  const matches = createSelector(selected, (id: string, found) => found?.has(id) === true)
-  const behind = createSelector(selected, (id: string, found) => found?.get(id)?.matched === "desc")
+  const matches = createMembership(() => selected()?.keys() ?? [])
+  const behind = createMembership(() => [...(selected() ?? [])].flatMap(([id, found]) => found.matched === "desc" ? [id] : []))
   const narrowed: Narrowed = {
     active: () => props.narrowed.active(), selected,
     needles: () => props.narrowed.needles(),

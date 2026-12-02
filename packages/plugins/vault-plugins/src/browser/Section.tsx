@@ -50,7 +50,8 @@ import { CHIP_ALARM, CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, HEAD_ACTION, REGION, REGION_HEAD, REGION_LABEL, ROW_GAP } from "olai-plugin-layout/entry"
 import { WORD } from "@olai/surface"
 import type { BrowserManagement } from "@olai/surface/management"
-import { createMemo, createSelector, For, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { TESTID } from "../testids.ts"
 import { palette, router } from "./doors.ts"
@@ -90,10 +91,10 @@ export function Section(props: { readonly management: BrowserManagement }) {
    * read inside every row puts every row on the router's clock and re-runs all
    * of them to move one wash.
    */
-  const current = createSelector(createMemo(() => {
+  const current = createMembership(() => {
     const lane = router()
-    return lane === undefined ? null : pluginPage.value(lane.route())?.word ?? null
-  }))
+    return [lane === undefined ? null : pluginPage.value(lane.route())?.word ?? null]
+  })
   return (
     <section class={REGION} data-testid={TESTID.section}>
       <div class={REGION_HEAD}>

@@ -23,7 +23,6 @@ import {
 createEffect,
 createSignal,
 createMemo,
-createSelector,
 createRoot,
 getOwner,
 runWithOwner,
@@ -79,7 +78,6 @@ export const createRouter = (): NavigationRouter => {
   const [contentVisibility, setContentVisibility] = createSignal<readonly { shown: () => boolean }[]>([])
   const drawn = createMemo(() => contentVisibility().length === 0 || contentVisibility().some(row => row.shown()))
   const retiring = new Set<Live>()
-  const inFront = createSelector(front)
   const lanes = createMemo(() => live().map(one => one.value))
   const workspace = () => front().value.workspace()
   const setWorkspace = (next: Workspace) => front().setWorkspace(next, here())
@@ -376,8 +374,12 @@ export const createRouter = (): NavigationRouter => {
   const makeLane = (name: string | null, seed: Workspace): Live => {
     const one = runWithOwner(owner, () => createRoot(dispose => {
       const nameSignal = createSignal(name)
+      // WHETHER THIS LANE IS THE FRONT, one memo per lane: moving the front
+      // wakes the two lanes whose answer changed and no other. Lazy, because
+      // the lane it asks about is the one this call is still building.
+      const inFront = createMemo(() => front() === result, { lazy: true })
       const state = createLane(seed, { lane: nameSignal[0] },
-        () => inFront(result) && drawn(), (next, how, apply) => {
+        () => inFront() && drawn(), (next, how, apply) => {
           if (untrack(front) === result) commit(next, how, apply)
           else apply()
         }, name === null ? here() : undefined)

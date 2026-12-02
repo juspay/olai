@@ -31,7 +31,8 @@
  * any of that: this file only draws.
  */
 import { TESTID } from "olai-plugin-theme/testids"
-import { createSelector, For } from "solid-js"
+import { For } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { lightSiblings } from "@olai/appearance/families.ts"
 import { defaultPaletteFor, type Palette, PALETTES } from "@olai/appearance/palettes.ts"
@@ -89,9 +90,9 @@ const DISC =
   "motion-safe:transition-transform md:size-6"
 
 export function ThemeChips(props: { readonly state: Appearance }) {
-  // `createSelector`: a pick notifies exactly the swatch that lit and the one
-  // that went out, rather than every swatch.
-  const isInForce = createSelector(() => props.state.theme.current().name)
+  // A membership projection: a pick notifies exactly the swatch that lit and
+  // the one that went out, rather than every swatch.
+  const isInForce = createMembership(() => [props.state.theme.current().name])
 
   /** One swatch. Its line in the wider screen's grid is its scheme's; its
    *  column is handed over as `--swatch-column`, because the sheet cannot

@@ -1,7 +1,7 @@
 /** Per-conversation folds state, created by the conversation UI owner.
  * It survives folding within this tab activation and leaves with that owner. */
 
-import { createStore, produce } from "solid-js"
+import { createStore } from "solid-js"
 
 export const diffKey = (call: string, at: number, path: string): string =>
   `${call}\u0000${at}\u0000${path}`
@@ -44,7 +44,7 @@ const isUnfolded = (id: string): boolean => unfolded[id] === true
  * file nothing can diff or blame line by line is a worse price than any key.
  */
 const toggleFold = (id: string): void => {
-  setUnfolded(produce((all) => { all[id] = !all[id] }))
+  setUnfolded((all) => { all[id] = !all[id] })
 }
 
 return { empty: () => !Object.values(unfolded).some(Boolean), isUnfolded, toggleFold }

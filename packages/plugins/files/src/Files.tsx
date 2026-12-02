@@ -12,7 +12,6 @@ import { type BrokenFile, inOlaiDir, isTrashed, nameOf } from "@olai/format"
 import type { JSX } from "@solidjs/web"
 import {
 createMemo,
-createSelector,
 createSignal,
 For,
 lazy,
@@ -20,6 +19,7 @@ Match,
 Show,
 Switch,
 } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { servedDirectory } from "./vault.ts"
 
 
@@ -77,10 +77,10 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
     return file === undefined ? new Set<string>() : new Set(ancestorDirs(file))
   }, { equals: (a, b) => a.size === b.size && [...a].every(key => b.has(key)) })
 
-  // `createSelector` rather than `props.active === file` in each row: that
-  // form subscribes every entry to the open page. This notifies exactly the
-  // entry that lit and the one that went out.
-  const isActive = createSelector(() => props.active)
+  // A membership projection rather than `props.active === file` in each row:
+  // that form subscribes every entry to the open page. This notifies exactly
+  // the entry that lit and the one that went out.
+  const isActive = createMembership(() => [props.active])
   // THE PATHS, out of the context that holds them under a MEMBERSHIP equality
   // (`./served.tsx`) — not off the faces, and that is the difference between a
   // tree rebuilt when a file arrives and one rebuilt on every keystroke

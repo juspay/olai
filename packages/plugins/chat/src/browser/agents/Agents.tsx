@@ -1,7 +1,8 @@
 import { ChatName } from "./ChatName.tsx"
 import { agentReadings } from "./reading.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
-import { createMemo, createSelector, For, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
@@ -85,7 +86,7 @@ export function Chats() {
     const route = router.route()
     return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
   }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
-  const current = createSelector<ReadonlySet<string>, string>(currentIds, (id, ids) => ids.has(id))
+  const current = createMembership(currentIds)
   // `tabindex={-1}` so a door can put the caret here, which scrolls the list
   // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
   let surface: HTMLElement | undefined

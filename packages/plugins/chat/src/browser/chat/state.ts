@@ -52,7 +52,8 @@ import { Effect } from "effect"
 import { type Attached, CHAT_OFF, type ChatEntry, type ChatState, type Conversing, type PanelAddress, agentIn, transcriptRows, sayingRows, TRANSCRIPT_PAGE } from "olai-plugin-chat/wire"
 import { type OpFailure, UsageFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
-import { type Accessor, createEffect, createMemo, createSelector, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { chatWire } from "../wire.ts"
 
 import { type Call, run, runAsync } from "@olai/web/client/run.ts"
@@ -363,7 +364,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * itself put every row on it, so every message that opened a paragraph in a
    * long conversation woke its whole transcript: quadratic over a turn.
    */
-  const growing = createSelector(said.of)
+  const growing = createMembership(() => [said.of()])
 
   // THE ORDER, FOLDED — the wire's own frames accumulated into a key list
   // instead of the whole transcript being re-read and re-sorted per frame.

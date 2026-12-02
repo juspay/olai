@@ -1,5 +1,6 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
-import { createEffect, createMemo, createSignal, createSelector, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { agentIn } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -43,7 +44,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
     const visible = createMemo(() => visibleModels(state().models, query()))
     const cursor = createCursor(() => visible().length)
 
-    const selected = createSelector(cursor.at)
+    const selected = createMembership(() => [cursor.at()])
 
     const key = (event: KeyboardEvent): void => {
       switch (listKey(event)) {

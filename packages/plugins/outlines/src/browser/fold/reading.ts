@@ -1,4 +1,5 @@
-import { createContext, createSelector, useContext } from "solid-js"
+import { createContext, useContext } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { createComponent, type JSX } from "@solidjs/web"
 /**
  * What is folded FOR THIS READING — which is not the same question as what
@@ -44,7 +45,7 @@ export const createFoldReading = (): (() => ReadonlySet<string>) => {
 
 const FoldContext = createContext<((id: string) => boolean) | null>(null)
 export function FoldProvider(props: { readonly children: JSX.Element }) {
-  const matches = createSelector(createFoldReading(), (id: string, folded) => folded.has(id))
+  const matches = createMembership(createFoldReading())
   return createComponent(FoldContext, { value: matches, get children() { return props.children } })
 }
-export const useFolded = () => useContext(FoldContext) ?? createSelector(createFoldReading(), (id: string, folded) => folded.has(id))
+export const useFolded = () => useContext(FoldContext) ?? createMembership(createFoldReading())

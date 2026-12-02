@@ -1,7 +1,7 @@
 /** Per-conversation drafts state, created by the conversation UI owner.
  * It survives folding within this tab activation and leaves with that owner. */
 
-import { createStore, produce } from "solid-js"
+import { createStore } from "solid-js"
 
 /** `\u0000` is not in a JSON Schema property name or a transcript key, so one
  *  map does the work of a map of maps. */
@@ -22,7 +22,7 @@ const setDraft = (
   field: string,
   values: ReadonlyArray<string>,
 ): void => {
-  setDrafts(produce((all) => { all[slot(ask, field)] = values }))
+  setDrafts((all) => { all[slot(ask, field)] = values })
 }
 
 /** Everything filled into one question, as the answers a verb takes. Fields
@@ -39,11 +39,11 @@ const draftAnswers = (
  *  correctness — a settled row reads its answers off the entry — but a draft
  *  nobody can reach again is memory the tab keeps for its own sake. */
 const forgetDraft = (ask: string): void => {
-  setDrafts(produce((all) => {
+  setDrafts((all) => {
     for (const key of Object.keys(all)) {
       if (key.startsWith(`${ask}${SEPARATOR}`)) delete all[key]
     }
-  }))
+  })
 }
 
 return { empty: () => Object.values(drafts).every(values => !values?.length), draftOf, setDraft, draftAnswers, forgetDraft }

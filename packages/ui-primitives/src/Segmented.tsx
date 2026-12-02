@@ -71,10 +71,10 @@ export function Segmented<T extends string>(props: {
   readonly frozen?: boolean
 }) {
   const frozen = (): boolean => props.frozen === true
-  // A plain comparison, and deliberately not the `createSelector` the theme
-  // chips use: a selector earns its keep by notifying only the entries that
-  // changed, and in a strip of two or three EVERY entry changes when the pick
-  // does. The theme chips are the case it was written for.
+  // A plain comparison, and deliberately not the membership projection the
+  // theme chips use (`./membership.ts`): it earns its keep by notifying only
+  // the entries that changed, and in a strip of two or three EVERY entry
+  // changes when the pick does. The theme chips are the case it was written for.
   const isInForce = (value: T): boolean => props.value === value
 
   return (

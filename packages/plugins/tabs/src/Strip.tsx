@@ -16,7 +16,8 @@
  *
  * It draws the list and nothing else: every verb is `tabs.state`'s.
  */
-import { createEffect, createMemo, createSelector, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { DOT } from "@olai/web/client/readout.ts"
 import { createDrags } from "@olai/web/client/pointer.ts"
@@ -83,8 +84,8 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
   // row scrolls, sideways: `scrollIntoView` could also move ancestor scroll
   // containers despite the strip being pinned, and the front id is compared so a
   // navigation inside the tab (which rewrites its record) moves nothing.
-  const isFront = createSelector(tabs.front)
-  const lifting = createSelector(lifted)
+  const isFront = createMembership(() => [tabs.front()])
+  const lifting = createMembership(() => [lifted()])
   const front = createMemo(() => tabs.front())
   createEffect(front, (id) => {
     queueMicrotask(() => {

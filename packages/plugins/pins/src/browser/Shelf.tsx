@@ -39,7 +39,8 @@
  */
 import { TESTID } from "olai-plugin-pins/testids"
 import type { Undo } from "@olai/edit-history/undoing.ts"
-import { createEffect,createMemo,createSelector,createSignal,For,Show } from "solid-js"
+import { createEffect,createMemo,createSignal,For,Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { createDrags,TRAVEL_PX } from "@olai/web/client/pointer.ts"
 import { selector } from "@olai/ui-primitives/testids.ts"
@@ -105,7 +106,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
 
   const [gesture, setCarrying] = createSignal<Carrying | undefined>(undefined)
   const carrying = createMemo(() => { const held = gesture(); return held?.order === order() ? held : undefined })
-  const isLifted = createSelector(() => carrying()?.from)
+  const isLifted = createMembership(() => [carrying()?.from])
   /**
    * Has the press that is still down TRAVELLED far enough to be a drag?
    *
@@ -207,13 +208,13 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
     void applying({ verb: "trash", id: pin.id }, props.record).then(sayPin)
   }
 
-  // `createSelector` rather than comparing in each row, which is the sidebar's
+  // A membership projection rather than comparing in each row, which is the sidebar's
   // own reason one line down (`../Sidebar.tsx`): that form subscribes every
   // pin to the open page, and this notifies exactly the row that lit and the
   // one that went out. Through the BIJECTION rather than `samePage`, because a
   // pinned filtered page and the same page unfiltered are two different doors.
   const currentLayout = createMemo(() => routes.layoutHref(router.workspace()))
-  const isHere = createSelector(() => routes.href(router.route()))
+  const isHere = createMembership(() => [routes.href(router.route())])
   const isCurrent = (pin: Pinned): boolean => pin.target.kind === "page"
     ? isHere(routes.href(pin.target.route))
     : routes.layoutHref(pin.target.workspace) === currentLayout()

@@ -60,7 +60,6 @@ import { readLocation } from "../locations.ts"
 import {
 createEffect,
 createMemo,
-createSelector,
 createSignal,
 For,
 Match,
@@ -70,6 +69,7 @@ Show,
 Switch,
 untrack,
 } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { needlesFrom } from "@olai/format"
 
@@ -207,16 +207,16 @@ export function Palette(props: {
    * change: `cursor.at()` reads `items().length`, so every row of the list
    * re-evaluated its `active` binding whenever the list moved OR the cursor
    * did, where at most two rows can have changed
-   * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.6). `createSelector`
-   * keeps one signal per subscribed key and wakes only the row that was lit
-   * and the row that now is.
+   * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.6). A membership
+   * projection keeps one entry per lit key and wakes only the row that was
+   * lit and the row that now is.
    *
-   * The UNCHOSEN state is folded in as `-1` rather than left as a second
-   * condition per row, because it is the same question: an untouched palette
-   * has no row lit ({@link chosen}), and a row asking twice is a row that can
-   * be woken twice.
+   * The UNCHOSEN state is folded in as no key at all rather than left as a
+   * second condition per row, because it is the same question: an untouched
+   * palette has no row lit ({@link chosen}), and a row asking twice is a row
+   * that can be woken twice.
    */
-  const lit = createSelector(() => (chosen() ? cursor.at() : -1))
+  const lit = createMembership(() => [chosen() ? cursor.at() : null])
   /**
    * WHAT A LEVEL'S OWN VERB HAD TO SAY WHEN IT WOULD NOT GO — the refusal a
    * level's submit answers with, in its adapter's words, drawn in a row that
@@ -320,7 +320,7 @@ export function Palette(props: {
   /** WHICH OPTION OF A VALUE LEVEL IS CHOSEN, asked per option — the lit row's
    *  rule for the radio: moving the choice wakes the two options it moves
    *  between, and typing wakes none. */
-  const chosenOption = createSelector(() => levels.chosenId())
+  const chosenOption = createMembership(() => [levels.chosenId()])
   const depth = levels.depth
 
   const box = createMemo(() => boxOf(query(), paletteAsking(), prefixes(), depth() > 0))
