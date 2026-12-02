@@ -1,6 +1,6 @@
 Feature: Antigravity CLI as a chat agent
-  olai finds `agy` on its agent search path and starts it as
-  `agy acp --process-per-session`. The stand-in on the path here
+  olai runs the `agy` that `OLAI_AGY` names — the agent-distro copy otherwise —
+  and starts it as `agy acp --process-per-session`. The stand-in here
   (`e2e/fake/agy.ts`) speaks the frame shapes read against `agy` 1.5.19 with
   invented values, and refuses to start under any other command line, so every
   scenario that reaches a turn is also the proof that both arguments arrive.
@@ -63,7 +63,7 @@ Feature: Antigravity CLI as a chat agent
     Then the panel offers a sign-in
     # Google documents `agy acp --login` for signing in from a terminal; whether
     # it reads a pasted code from a pipe is not tried, so the card shows the
-    # command with the file the probe found in front of it, and has no button.
+    # command with the file olai runs in front of it, and has no button.
     And the sign-in shows "terminal-login" as a command to run by hand
     And the command to run by hand includes "e2e/fake/agy acp --login"
     And no Antigravity CLI sign-in was started
@@ -118,7 +118,7 @@ Feature: Antigravity CLI as a chat agent
     Then session setting "Mode" is "auto"
 
   @opencode @scratch:chat
-  Scenario: Without agy on the agent path, it is not offered and the plugins panel says how to get it
+  Scenario: With `OLAI_AGY` empty, agy is not offered and the plugins panel says so
     When I open the node menu of "kitchen"
     Then chat's "Start an agent" in the node menu opens a submenu
     When I open the node menu's "Start an agent" agents

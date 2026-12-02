@@ -1017,6 +1017,19 @@ export type Listed = typeof Listed.Type
  */
 
 /**
+ * A DOWNLOAD OR CHECK IN PROGRESS for one agent: `downloading`, with Nix's own
+ * latest line about it as `detail`, then `checking` while the copy answers
+ * its checks. On the engine's {@link AgentChoice} while any conversation is
+ * waiting for it, so a person who started one sees it wherever they started
+ * it from; and on {@link ChatState.fetching} for the conversation waiting.
+ */
+export const FetchStep = Schema.Struct({
+  step: Schema.Literals(["downloading", "checking"]),
+  detail: Schema.NullOr(Schema.String),
+})
+export type FetchStep = typeof FetchStep.Type
+
+/**
  * ONE AGENT a conversation can be with — a row of the picker, greyed or not,
  * and, once one is chosen, who the header names beside the model.
  *
@@ -1054,6 +1067,8 @@ export const AgentChoice = Schema.Union([
     /** What a person reads. */
     name: Schema.String,
     standing: Schema.Literal("here"),
+    /** A held copy being checked again before a conversation opens on it. */
+    fetching: Schema.optionalKey(FetchStep),
   }),
   /** An engine this serve mounted that this machine has not got. Sent back
    *  NOTHING: a greyed row cannot be picked, and an id nothing resolves is a
@@ -1067,6 +1082,16 @@ export const AgentChoice = Schema.Union([
       where: Schema.NullOr(Schema.String),
       why: Schema.String,
     }),
+  }),
+  /** An engine whose program this machine has not got yet and can download:
+   *  pickable, and the first conversation with it downloads it
+   *  (`olai-plugin-agent-distro`). What a person is owed is that it will. */
+  Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    standing: Schema.Literal("to-fetch"),
+    /** The download a starting conversation is waiting on, while it runs. */
+    fetching: Schema.optionalKey(FetchStep),
   }),
 ])
 export type AgentChoice = typeof AgentChoice.Type
@@ -1562,6 +1587,19 @@ export const ChatState = Schema.Struct({
    *  failed, an agent that died mid-turn. `null` once a turn succeeds. */
   trouble: Schema.NullOr(Schema.String),
   /**
+   * THE AGENT BEING DOWNLOADED OR CHECKED before a conversation opens on it,
+   * or `null`. Set while the panel waits on `Harnesses.ensure`: `downloading`
+   * with Nix's own latest line about it as `detail`, then `checking` while
+   * the copy answers its checks. A failure clears it and lands on
+   * {@link ChatState.trouble}, in the store's own words.
+   */
+  fetching: Schema.NullOr(Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    step: Schema.Literals(["downloading", "checking"]),
+    detail: Schema.NullOr(Schema.String),
+  })),
+  /**
    * THE TURN IN FLIGHT IS OLAI'S OWN, and not anybody's question to answer.
    *
    * `true` for exactly the span of a machine turn olai took on a node agent's
@@ -1684,6 +1722,7 @@ export const CHAT_OFF: ChatState = {
   asking: 0,
   watching: [],
   trouble: null,
+  fetching: null,
   // NO PASS IS RUNNING: a page that has not been told anything is not watching
   // a machine turn, and the panel that would start one is on the server.
   sleep: false,

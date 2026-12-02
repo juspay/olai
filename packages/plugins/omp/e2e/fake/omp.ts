@@ -114,8 +114,9 @@
  * stored conversation: the window a person meets between picking an agent and
  * its first conversation being open is one a fast machine never reaches.
  *
- * It lives in a directory of its own because that directory is what goes on a
- * spawned server's `OLAI_AGENT_PATH`: whether this machine "has omp" is a
+ * It lives in a directory of its own because that directory is what a
+ * scenario's `OLAI_OMP` points at, and what a `@fetch:omp` scenario wraps
+ * into agent-distro's stand-in copy: whether this machine "has omp" is a
  * property of the scenario rather than of the laptop the run is on — the same
  * argument the fake `kolu` next door makes.
  */
@@ -126,6 +127,16 @@ import { existsSync, rmSync } from "node:fs";
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
 import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripted.ts";
+
+/** THE FIRST THING A FETCHED COPY IS ASKED, and so the first thing this file
+ *  answers: agent-distro runs `<program> --version` on a copy it has just put
+ *  in the store and takes a line on stdout and exit 0 as the copy working
+ *  (`olai-plugin-agent-distro`'s `steps.ts`). Before the wire below, because
+ *  a version ask is not a conversation. */
+if (process.argv.includes("--version")) {
+  process.stdout.write("omp 0.0.0-fake\n");
+  process.exit(0);
+}
 
 /** The wire, and what an agent puts on it — the transport this file shares with
  *  the other scripted agents ({@link ../../support/scripted.ts}). What is NOT
@@ -430,6 +441,15 @@ interface Turn {
 const turn = async (text: string, mine: Turn): Promise<string> => {
   const said = commandLine(text);
 
+  // WHICH FETCHED COPY THIS CONVERSATION IS RUNNING. agent-distro's copy is
+  // reached through a wrapper that exports `OLAI_FAKE_COPY`, so a scenario
+  // that publishes a newer copy can see which one answered it; `none` is this
+  // file run directly, as an engine's own variable names it.
+  if (said.includes("which copy")) {
+    say(`copy: ${process.env.OLAI_FAKE_COPY ?? "none"}`);
+    return "end_turn";
+  }
+
   /** The tick a held turn runs before it looks for its release. THIS is where
    *  the cancellation claims are cashed: a turn that has been cancelled gives
    *  up here, which is why the check is inside the hold's own loop rather than
@@ -731,7 +751,9 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
     case "session/new": {
       if (holdingOpen()) await released(cwd);
-      openSession(`ses_new_${++openedSessions}`, params);
+      // Unique across processes, as a real agent's ids are (chat keys a
+      // conversation by agent and session).
+      openSession(`ses_new_${process.pid}_${++openedSessions}`, params);
       respond(id, { sessionId, configOptions: configOptions(), modes: modes() });
       // Behind the answer, and on the next tick, the way the real one's
       // race-guard delivers them: what an open sends is a list of slash

@@ -773,6 +773,20 @@ export const TESTID = {
   chatSessionsRefused: "chat-sessions-refused",
   /** What went wrong where nobody was waiting: a boot, a dead agent. */
   chatTrouble: "chat-trouble",
+  /** The one quiet line a conversation waits on while the agent downloads
+   *  plugin fetches the agent it is about to open on — *Downloading <name>…*
+   *  with Nix's own latest line after it, then *Checking that <name>
+   *  answers…*. `data-step` is `downloading` or `checking`
+   *  (`olai-plugin-chat/wire`'s `ChatState.fetching`). Absent at every other
+   *  moment; a failure clears it and lands on {@link chatTrouble}. */
+  chatFetching: "chat-fetching",
+  /** WHY A START PRESS ON AN OUTLINE ROW CAME TO NOTHING, drawn beside that
+   *  row's *Start an agent* pill and left there until the next press — the
+   *  server's own sentence, which for a refused download carries the index's
+   *  or Nix's words (`./browser/agents/Standing.tsx`). `data-agent` is the
+   *  node. Its own line rather than {@link agentRefused}, which clears itself
+   *  after six seconds. */
+  chatStartTrouble: "chat-start-trouble",
   /** The message box. On a name `@`, `data-asked` is WHICH query the NODE
    *  half has answered — the list itself is not drawn when that answer is
    *  empty (`./browser/chat/Composer.tsx`'s `open` is `rows().length > 0`), so the wait

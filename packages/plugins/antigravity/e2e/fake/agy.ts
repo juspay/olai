@@ -59,6 +59,16 @@ import { emitter, speaking } from "@olai/tests/harness/scripted.ts";
 
 const args = process.argv.slice(2);
 
+/** THE FIRST THING A FETCHED COPY IS ASKED, and so the first thing this file
+ *  answers — before the command-line refusal below, which is about how olai
+ *  starts a CONVERSATION. agent-distro runs `<program> --version` on a copy it
+ *  has just put in the store and takes a line on stdout and exit 0 as the copy
+ *  working (`olai-plugin-agent-distro`'s `steps.ts`). */
+if (args.includes("--version")) {
+  process.stdout.write("agy 0.0.0-fake\n");
+  process.exit(0);
+}
+
 if (args[0] === "acp" && args.includes("--login")) {
   writeFileSync(join(process.cwd(), LOGIN_MARKER), args.join(" "));
   process.stderr.write("the fake agy does not sign anybody in\n");
@@ -197,6 +207,14 @@ const toolCall = async (server: string, tool: string, toolArgs: Record<string, u
 
 const turn = async (text: string): Promise<string> => {
   const said = commandLine(text);
+
+  // WHICH FETCHED COPY THIS CONVERSATION IS RUNNING. agent-distro's copy is
+  // reached through a wrapper that exports `OLAI_FAKE_COPY`; `none` is this
+  // file run directly, as `OLAI_AGY` names it.
+  if (said.includes("which copy")) {
+    say(`copy: ${process.env.OLAI_FAKE_COPY ?? "none"}`);
+    return "end_turn";
+  }
 
   if (said === "hello") {
     say("agy says: hello");

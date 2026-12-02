@@ -16,25 +16,39 @@
  * row, the row says which arm it is in, and the absence carries the engine's
  * own sentence for a person to read.
  *
- * {@link onPath} gets its own tests against a real directory, because what it
- * is about is the disk: a file that is not executable, a directory with the
- * right name, an empty PATH entry. This bench does not assert that Bun works;
- * it pins the answers olai depends on when deciding what a person can start.
+ * An engine whose program is FETCHED is a third arm: `to-fetch` while the
+ * `agent-distro` plugin can fetch it and holds nothing yet, `here` once it holds
+ * a copy, and `not-here` with chat's own sentence while that plugin is off. An
+ * engine pointed at a copy of the person's own never asks for its harness, so
+ * none of that applies to it.
  */
 
 import type { Adapter, Leg, NotHere, Where } from "@kolu/acp/engine"
 import { describe, expect, test } from "bun:test"
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { delimiter, join } from "node:path"
 
-import { AGENT_ENV, AGENT_PATH_ENV } from "../adapter.ts"
-import { choiceOf, detecting, type Engine, here, offBecause, onPath, type Standing, rosterOf } from "./roster.ts"
+import { AGENT_ENV } from "../adapter.ts"
+import {
+  FETCHER_OFF,
+  choiceOf,
+  detecting,
+  type Engine,
+  type Fetching,
+  here,
+  offBecause,
+  pickable,
+  rosterOf,
+  type Standing,
+} from "./roster.ts"
 
 const CWD = "/vault"
 
-/** Nothing on the machine's PATH. */
-const nowhere = () => null
+/** A fetcher that holds nothing yet. */
+const holdsNothing: Fetching = { held: () => null }
+
+/** The engines' environment, the served directory and a fetcher, as the
+ *  detector hands them to each probe. */
+const table = (engines: ReadonlyArray<Engine>, fetching: Fetching | null = holdsNothing, env: Where["env"] = {}) =>
+  rosterOf(env, CWD, fetching, engines)
 
 /** A leg is DATA about how to read a wire, and nothing here reads one — so the
  *  cases below need a value rather than a behaviour, and the value travels
@@ -70,9 +84,8 @@ const idsIn = (found: ReadonlyArray<Standing>): ReadonlyArray<string> =>
 
 describe("who is offered", () => {
   test("a here row carries the engine's name, prompt and serve-resolved adapter", () => {
-    // Only the serve's lookup knows this path; the host must not decide it.
-    const found = rosterOf({ env: {}, cwd: CWD, found: word => `/serve/bin/${word}` }, [
-      engine("one", (where) => ({ command: where.found("one")!, args: ["--cwd", where.cwd] })),
+        const found = table([
+      engine("one", (where) => ({ command: "/serve/bin/one", args: ["--cwd", where.cwd] })),
     ])
     expect(idsIn(found)).toEqual(["one"])
     const row = found[0]
@@ -88,7 +101,7 @@ describe("who is offered", () => {
     // THE ABSENCE IS A ROW, not a dropped entry: the person's panel greys it,
     // the plugins panel files it under Needs you, and the log names it. What
     // travels is the engine's own whole sentence, untouched.
-    const found = rosterOf({ env: {}, cwd: CWD, found: nowhere }, [absent("one")])
+    const found = table([absent("one")])
     expect(found).toHaveLength(1)
     const row = found[0]
     expect(row?.standing).toBe("not-here")
@@ -102,7 +115,7 @@ describe("who is offered", () => {
   test("no engines at all is an empty table, and the fold says which reason", () => {
     // A file policy or a build can leave every engine row disabled. Nothing
     // was probed, so no engine-owned install advice can be invented.
-    const found = rosterOf({ env: {}, cwd: CWD, found: () => "/bin/anything" }, [])
+    const found = table([])
     expect(found).toEqual([])
     expect(offBecause(found)).toEqual({ kind: "no-engine" })
   })
@@ -111,12 +124,13 @@ describe("who is offered", () => {
     // An empty path belongs to one engine. Another enabled engine still probes
     // and remains available when its own executable is present.
     let probed = false
-    const found = rosterOf(
-      { env: { [AGENT_ENV]: "" }, cwd: CWD, found: nowhere },
+    const found = table(
       [engine("one", () => {
         probed = true
         return { command: "/bin/one", args: [] }
       })],
+      holdsNothing,
+      { [AGENT_ENV]: "" },
     )
     expect(idsIn(found)).toEqual(["one"])
     expect(probed).toBe(true)
@@ -127,7 +141,7 @@ describe("who is offered", () => {
     // a fact about the filesystem on the day; the composition root sorts against
     // the bundle's own rows before handing the list over, and this function
     // preserves whatever it was given (`@olai/server`'s `probes.ts` argues it).
-    const found = rosterOf({ env: {}, cwd: CWD, found: nowhere }, [
+    const found = table([
       present("first"),
       absent("skipped"),
       present("second"),
@@ -139,7 +153,7 @@ describe("who is offered", () => {
   })
 
   test("`here` is the fold a startable-reader wants, over a mixed table", () => {
-    const found = rosterOf({ env: {}, cwd: CWD, found: nowhere }, [
+    const found = table([
       present("first"),
       absent("skipped"),
       present("second"),
@@ -151,74 +165,85 @@ describe("who is offered", () => {
 
 describe("why there is nothing to talk to", () => {
   test("a table with at least one `here` row folds to null", () => {
-    const found = rosterOf({ env: {}, cwd: CWD, found: nowhere }, [present("one"), absent("two")])
+    const found = table([present("one"), absent("two")])
     expect(offBecause(found)).toBeNull()
   })
 
   test("every engine absent is `none-installed`, the arm where the sentences are drawn", () => {
-    const found = rosterOf({ env: {}, cwd: CWD, found: nowhere }, [absent("one"), absent("two")])
+    const found = table([absent("one"), absent("two")])
     expect(offBecause(found)).toEqual({ kind: "none-installed" })
   })
 })
 
-describe("finding an executable on a search path", () => {
-  test("the public override keeps its documented spelling", () => {
-    expect(AGENT_PATH_ENV).toBe("OLAI_AGENT_PATH")
+/** An engine whose program is fetched, written the way the four engine
+ *  plugins write theirs: its own variable decides first (empty is off, a path is
+ *  that copy), and unset asks for the harness. */
+const OWN = "OLAI_FAKE_AGENT"
+const fetchedEngine = (id: string): Engine => ({
+  ...engine(id, (where) => {
+    const own = where.env[OWN]
+    if (own === "") return missing(id)
+    const program = own ?? where.found(id)
+    return program === null ? missing(id) : { command: program, args: ["acp"] }
+  }),
+  harness: id,
+})
+
+describe("a program fetched on first use", () => {
+  test("nothing held, and a fetcher there: `to-fetch`, which a person may pick", () => {
+    const found = table([fetchedEngine("opencode")])
+    expect(found).toEqual([{ id: "opencode", name: "opencode (a name)", standing: "to-fetch", harness: "opencode" }])
+    expect(choiceOf(found[0]!)).toEqual({ id: "opencode", name: "opencode (a name)", standing: "to-fetch" })
+    expect(pickable(found)).toEqual([{ id: "opencode", name: "opencode (a name)" }])
+    expect(here(found)).toEqual([])
+    // A table of rows to fetch is a panel with an agent to pick, not the off face.
+    expect(offBecause(found)).toBeNull()
   })
 
-  const at = mkdtempSync(join(tmpdir(), "olai-roster-"))
-  const first = join(at, "first")
-  const second = join(at, "second")
-  mkdirSync(first)
-  mkdirSync(second)
-
-  const runnable = (dir: string, name: string): string => {
-    const file = join(dir, name)
-    writeFileSync(file, "#!/bin/sh\n")
-    chmodSync(file, 0o755)
-    return file
-  }
-
-  test("the first hit wins, the way a shell resolves one", () => {
-    runnable(first, "opencode")
-    runnable(second, "opencode")
-    expect(onPath("opencode", [first, second].join(delimiter))).toBe(join(first, "opencode"))
-  })
-
-  test("a second engine's probe asks the same question of the same path", () => {
-    expect(onPath("pi", [first, second].join(delimiter))).toBeNull()
-    runnable(first, "pi")
-    expect(onPath("pi", [first, second].join(delimiter))).toBe(join(first, "pi"))
-  })
-
-  test("a file that cannot be executed is not an installed agent", () => {
-    const file = join(second, "notrunnable")
-    writeFileSync(file, "")
-    chmodSync(file, 0o644)
-    expect(onPath("notrunnable", second)).toBeNull()
-  })
-
-  test("a DIRECTORY of the right name is not one either", () => {
-    mkdirSync(join(second, "adirectory"))
-    expect(onPath("adirectory", second)).toBeNull()
-  })
-
-  test("an empty entry finds nothing rather than the served directory", () => {
-    // POSIX would read `""` as the current directory, which here is somebody's
-    // vault: a file dropped beside their outlines must not decide which agent
-    // olai starts. Asserted from the process's OWN cwd — an entry that was
-    // honoured would find what is sitting in it.
-    const probe = runnable(process.cwd(), "olai-roster-probe")
-    try {
-      expect(onPath("olai-roster-probe", "")).toBeNull()
-      expect(onPath("olai-roster-probe", `${delimiter}${delimiter}${first}`)).toBeNull()
-    } finally {
-      rmSync(probe)
+  test("a copy held: `here`, spawning that copy, and marked as fetched", () => {
+    const found = table([fetchedEngine("opencode")], { held: (name) => `/nix/store/abc-${name}/bin/${name}` })
+    const row = found[0]
+    expect(row?.standing).toBe("here")
+    if (row?.standing === "here") {
+      expect(row.installed.adapter).toEqual({ command: "/nix/store/abc-opencode/bin/opencode", args: ["acp"] })
+      expect(row.installed.fetched).toBe("opencode")
     }
   })
 
-  test("nothing of that name anywhere is nothing", () => {
-    expect(onPath("nosuchagent", [first, second].join(delimiter))).toBeNull()
+  test("the fetcher off: `not-here`, with chat's sentence rather than the engine's", () => {
+    const found = table([fetchedEngine("opencode")], null)
+    const row = found[0]
+    expect(row?.standing).toBe("not-here")
+    if (row?.standing === "not-here") expect(row.missing.why).toBe(FETCHER_OFF)
+    expect(offBecause(found)).toEqual({ kind: "none-installed" })
+  })
+
+  test("the engine's own variable set to a path: that copy, never fetched", () => {
+    const found = table([fetchedEngine("opencode")], holdsNothing, { [OWN]: "/home/alice/bin/opencode" })
+    const row = found[0]
+    expect(row?.standing).toBe("here")
+    if (row?.standing === "here") {
+      expect(row.installed.adapter.command).toBe("/home/alice/bin/opencode")
+      expect(row.installed.fetched).toBeUndefined()
+    }
+  })
+
+  test("the engine's own variable set empty: off, with the engine's own sentence, even with the fetcher off", () => {
+    for (const fetching of [holdsNothing, null]) {
+      const found = table([fetchedEngine("opencode")], fetching, { [OWN]: "" })
+      expect(found).toEqual([{ id: "opencode", name: "opencode (a name)", standing: "not-here", missing: missing("opencode") }])
+    }
+  })
+
+  test("a copy arriving is offered when the engine is read again, and not before", () => {
+    let held: string | null = null
+    const detect = detecting({}, CWD, () => ({ held: () => held }))
+    const one = fetchedEngine("pi")
+    expect(detect.read([one])[0]?.standing).toBe("to-fetch")
+    held = "/nix/store/abc-pi/bin/pi"
+    expect(detect.read([one])[0]?.standing).toBe("to-fetch")
+    detect.forget("pi")
+    expect(detect.read([one])[0]?.standing).toBe("here")
   })
 })
 
@@ -227,14 +252,14 @@ describe("finding an executable on a search path", () => {
  * engine plugin being switched on or off at the plugins panel makes of it.
  *
  * These are about {@link detecting}, and what makes it worth being its own door
- * rather than calling {@link roster} again is the two halves it keeps apart: the
+ * rather than calling {@link rosterOf} again is the two halves it keeps apart: the
  * BUILD's half follows the fibers, and the MACHINE's half deliberately does not
  * — until the person toggles a row, which is the one "look again" this door
  * answers.
  */
 describe("a table that moves", () => {
   test("an engine that leaves the list leaves the table, and one that arrives enters it", () => {
-    const detect = detecting({}, CWD)
+    const detect = detecting({}, CWD, () => holdsNothing)
     expect(idsIn(detect.read([present("one"), present("two")]))).toEqual(["one", "two"])
     expect(idsIn(detect.read([present("two")]))).toEqual(["two"])
     // BOTH DIRECTIONS: a reading that only ever shrank would pass the first two
@@ -246,7 +271,7 @@ describe("a table that moves", () => {
     // The invariant the loader surface rests on, at this end: a row somebody
     // switched off and a row with `on: no` in `_olai/Settings.olai` are ONE state, so they are one
     // word — and the panel draws one face for both.
-    const detect = detecting({}, CWD)
+    const detect = detecting({}, CWD, () => holdsNothing)
     expect(offBecause(detect.read([present("one")]))).toBeNull()
     expect(offBecause(detect.read([]))).toEqual({ kind: "no-engine" })
   })
@@ -265,7 +290,7 @@ describe("a table that moves", () => {
       })
     const one = counting("one")
     const two = counting("two")
-    const detect = detecting({}, CWD)
+    const detect = detecting({}, CWD, () => holdsNothing)
     detect.read([one, two])
     detect.read([two])
     detect.read([one, two])
@@ -283,7 +308,7 @@ describe("a table that moves", () => {
       asked += 1
       return { name: "gone", where: null, why: "no" }
     })
-    const detect = detecting({}, CWD)
+    const detect = detecting({}, CWD, () => holdsNothing)
     detect.read([missing])
     detect.read([missing])
     detect.read([missing])
@@ -291,7 +316,7 @@ describe("a table that moves", () => {
   })
 
   test("an empty adapter path still allows independently offered engines", () => {
-    const detect = detecting({ [AGENT_ENV]: "" }, CWD)
+    const detect = detecting({ [AGENT_ENV]: "" }, CWD, () => holdsNothing)
     expect(idsIn(detect.read([present("one")]))).toEqual(["one"])
     expect(idsIn(detect.read([present("one"), present("two")]))).toEqual(["one", "two"])
   })
@@ -311,7 +336,7 @@ describe("a table that moves", () => {
     let ompPresent = false
     const omp = counting("omp", () => ompPresent)
     const claude = counting("claude", () => true)
-    const detect = detecting({}, CWD)
+    const detect = detecting({}, CWD, () => holdsNothing)
 
     expect(detect.read([omp, claude]).map((row) => row.standing)).toEqual(["not-here", "here"])
     // ...and moving the table alone changes nothing: the cache holds.
@@ -338,7 +363,7 @@ describe("a table that moves", () => {
       asked += 1
       return { command: "/bin/late", args: [] }
     })
-    const detect = detecting({}, CWD)
+    const detect = detecting({}, CWD, () => holdsNothing)
     detect.forget("late")
     detect.read([])
     expect(asked).toBe(0)

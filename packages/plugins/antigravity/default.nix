@@ -7,8 +7,8 @@
 # through the kolu plugin's Dock row; naming it here keeps this import from
 # resting on another package's closure.
 #
-# Nothing is shipped: `agy` is found on the agent search path, like opencode
-# and omp.
+# Nothing is shipped: `agy` is agent-distro's copy, which the agent-distro
+# plugin fetches the first time it is used, like opencode and omp.
 { pkgs, pins, kit, ... }:
 {
   koluSeeds = [ "kolu-antigravity" ];

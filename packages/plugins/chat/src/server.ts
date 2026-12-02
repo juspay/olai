@@ -101,6 +101,7 @@ import {
   Wakes,
 } from "@olai/plugin-api/services"
 import {
+  AgentFetching,
   Agents as AgentsDoor,
   Conversations,
   Deliveries,
@@ -108,7 +109,7 @@ import {
   SessionStart,
   Watching,
 } from "@olai/plugin-api/services"
-import type { ConversationSeen, Probed, Registering, Wake } from "@olai/plugin-api/services"
+import type { ConversationSeen, Harnesses, HarnessStep, Probed, Registering, Wake } from "@olai/plugin-api/services"
 import { Deferred, Duration, Effect, Scope, Semaphore, Stream } from "effect"
 
 import type { PanelAddress } from "./wire/session.ts"
@@ -120,7 +121,8 @@ import { readings } from "./server/readings.ts"
 import type { Change } from "@kolu/acp-harness"
 import * as Chat from "./scoped.ts"
 import { whyNoAgent } from "./adapter.ts"
-import { choiceOf, detecting, type Engine, here, offBecause } from "./agents/roster.ts"
+import { answersInitialize } from "./agents/answers.ts"
+import { choiceOf, detecting, type Engine, FETCHER_OFF, here, offBecause, pickable, type Roster } from "./agents/roster.ts"
 import { openLocalState } from "./local.ts"
 import { forLocalState as liveIn } from "./live.ts"
 import { forLocalState as scopesIn } from "./scopes.ts"
@@ -139,7 +141,7 @@ import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setOpens, setSleep
 import { scopeThrough } from "./server/doorbell.ts"
 import { inBundleOrder } from "./server/order.ts"
 import { contextFor } from "./server/context.ts"
-import type { ChatEntry, ChatState } from "./wire/members.ts"
+import type { ChatEntry, ChatState, FetchStep } from "./wire/members.ts"
 import { type Agents, NO_AGENT_ROSTER } from "./wire/agents.ts"
 import { faces, name, surface } from "./wire.ts"
 import { CHARTER } from "./charter.ts"
@@ -206,9 +208,6 @@ const SLEEPING_MARK =
   "it is whether olai may tidy this chat on its own, which is a person's choice at the chat's own controls"
 
 export default definePlugin({
-  environment: [
-    {"key": "OLAI_AGENT_PATH", "secret": false, "says": "the directories containing agent executables"},
-  ],
   name,
   needs: [Bundle, Env, FileKinds, Kinds, LocalState, Offers, Ops, Surfaces, Tools, Vault, Wakes],
   config: Config,
@@ -239,7 +238,7 @@ export default definePlugin({
 
     for (const kind of kinds) yield* kindsDoor.register(kind)
 
-    // ── the four doors this row stands behind ────────────────────────────
+    // ── the five doors this row stands behind ────────────────────────────
 
     /**
      * THE ENGINE TABLE, keyed by the offering plugin's own word.
@@ -254,6 +253,14 @@ export default definePlugin({
     const engines = new Map<string, Engine>()
     let engineChange: Deferred.Deferred<void> | null = null
     /**
+     * THE AGENTS THIS MACHINE FETCHES, while the `agent-distro` plugin supplies
+     * them through {@link AgentFetching} — `null` while it does not, which is a
+     * serve where no engine's program can be fetched. Held with the supplying
+     * activation's token, so a supply that ended cannot clear the one that
+     * replaced it.
+     */
+    let fetching: { readonly harnesses: Harnesses; readonly token: object } | null = null
+    /**
      * THE MACHINE'S ANSWERS, one detector for the life of the row — built here
      * rather than inside the build fiber below, because the unregister
      * finalizer needs it: forgetting a toggled id's cached answer is what makes
@@ -261,7 +268,10 @@ export default definePlugin({
      * unwinds, not wherever the chat happened to be built
      * (`./agents/roster.ts`'s `detecting` argues the halves and `forget`).
      */
-    const detect = detecting(env.vars, vault.served)
+    const detect = detecting(env.vars, vault.served, () => {
+      const at = fetching
+      return at === null ? null : { held: (harness) => at.harnesses.held(harness)?.program ?? null }
+    })
     const mounted = () => inBundleOrder(engines.values(), (one) => one.id, bundle.rank)
     /**
      * ...AND WHO IS TOLD WHEN IT MOVES, which is the half that was missing.
@@ -293,9 +303,26 @@ export default definePlugin({
      * and an engine that registered before then is simply in the table the build
      * reads. There is no lost signal to catch up on.
      */
+    /**
+     * THE DOWNLOADS AND CHECKS CONVERSATIONS ARE WAITING ON, by engine id —
+     * written by {@link prepare} while it waits and published on the engines
+     * cell beside each row ({@link choices}), because a conversation being
+     * started on a node has no panel a person can see yet: the place they
+     * started it from is where the wait is drawn.
+     */
+    const waitingOn = new Map<string, FetchStep>()
+    const choices = (table: Roster): ChatState["roster"] =>
+      table.map((row) => {
+        const choice = choiceOf(row)
+        const step = waitingOn.get(choice.id)
+        return step === undefined || choice.standing === "not-here" ? choice : { ...choice, fetching: step }
+      })
+    const publishEngines = (): void => {
+      mine?.cells.engines.set(choices(detect.read(mounted())))
+    }
     const enginesMoved = (): void => {
       if (chat !== null) ring(
-        Effect.sync(() => mine?.cells.engines.set(detect.read(mounted()).map(choiceOf)))
+        Effect.sync(publishEngines)
           .pipe(Effect.andThen(chat.enginesMoved)),
       )
       else if (engineChange !== null) ring(Deferred.succeed(engineChange, undefined))
@@ -327,6 +354,125 @@ export default definePlugin({
             }),
         ).pipe(Effect.asVoid),
     }))
+
+    /**
+     * WHERE THE AGENT FETCHER HANDS OVER WHAT IT FETCHES — the fifth door, and
+     * the one a provider adds itself to rather than one this row waits on
+     * (`@olai/plugin-api`'s `AgentFetching` argues the arrow).
+     *
+     * Its arriving and its leaving are both a "look again" for every engine
+     * whose program is fetched: arriving, a `not-here` row that said the
+     * fetcher was off becomes `to-fetch` or `here`; leaving, the reverse.
+     */
+    const refetched = (): void => {
+      for (const engine of engines.values()) if (engine.harness !== undefined) detect.forget(engine.id)
+      enginesMoved()
+    }
+    yield* offers.offer(AgentFetching, (who) => ({
+      supply: (harnesses) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            if (fetching !== null) {
+              throw new Error(
+                `plugins: "${who}" offered the agents it fetches while another plugin already does — `
+                  + "one fetcher at a time, and the second would silently replace the first.",
+              )
+            }
+            const token = {}
+            fetching = { harnesses, token }
+            refetched()
+            return token
+          }),
+          (token) =>
+            Effect.sync(() => {
+              if (fetching?.token !== token) return
+              fetching = null
+              refetched()
+            }),
+        ).pipe(Effect.asVoid),
+    }))
+
+    /**
+     * BEFORE A CONVERSATION OPENS ON AN ENGINE — make sure the program it runs
+     * is here and answers, and hand back the row to spawn and a lease on it.
+     *
+     * An engine that runs a FETCHED copy ({@link Installed.fetched}, or a
+     * `to-fetch` row) waits on `Harnesses.ensure`: the download when nothing is
+     * held, then the check, of which the last step is this row's own
+     * ({@link answersInitialize} over the engine's own probe). The engine is then
+     * re-read, so its row spawns exactly the copy that was checked — the first
+     * copy, or a newer one that has just replaced the old — and a person who
+     * picked a `to-fetch` row sees it become `here`. Every other engine opens
+     * on its row as it stands.
+     *
+     * THE LEASE IS THE CALLER'S, taken on the session's own scope: a newer copy
+     * landing while the conversation runs cannot let Nix collect the one it
+     * started on.
+     */
+    const prepare = (
+      id: string,
+      progress: (step: HarnessStep) => void,
+    ): Effect.Effect<Chat.Prepared, string> =>
+      Effect.gen(function*() {
+        const engine = engines.get(id)
+        if (engine === undefined) return yield* Effect.fail(`there is no agent called \`${id}\` on this machine`)
+        const standing = detect.read([engine])[0]
+        if (standing === undefined) return yield* Effect.fail(`there is no agent called \`${id}\` on this machine`)
+        const harness = standing.standing === "to-fetch"
+          ? standing.harness
+          : standing.standing === "here"
+          ? standing.installed.fetched
+          : undefined
+        const at = fetching
+        if (harness === undefined || at === null) {
+          if (standing.standing === "here") return { row: standing.installed, lease: null, version: null }
+          return yield* Effect.fail(standing.standing === "not-here" ? standing.missing.why : `${engine.name}: ${FETCHER_OFF}`)
+        }
+        const held = yield* at.harnesses.ensure({
+          name: harness,
+          progress: (step) => {
+            waitingOn.set(id, { step: step.kind, detail: step.kind === "downloading" ? step.detail : null })
+            publishEngines()
+            progress(step)
+          },
+          answers: (program) => answersOn(engine, program),
+        }).pipe(
+          Effect.ensuring(Effect.sync(() => {
+            if (waitingOn.delete(id)) publishEngines()
+          })),
+          Effect.mapError((missing) => missing.why),
+        )
+        detect.forget(id)
+        const fresh = detect.read([engine])[0]
+        if (fresh?.standing !== "here") {
+          return yield* Effect.fail(`${engine.name} was fetched, and then did not start from ${held.program}`)
+        }
+        if (standing.standing !== "here" || standing.installed.adapter.command !== fresh.installed.adapter.command) {
+          enginesMoved()
+        }
+        yield* Effect.annotateLogs(Effect.logInfo("chat agent prepared"), {
+          agent: id,
+          program: held.program,
+          version: held.version,
+        })
+        return { row: fresh.installed, lease: at.harnesses.lease(held), version: held.version }
+      })
+
+    /** The last check a fetched copy passes: the engine's own probe, pointed at
+     *  `program`, started and asked `initialize` ({@link answersInitialize}). */
+    const answersOn = (engine: Engine, program: string): Effect.Effect<void, string> =>
+      Effect.gen(function*() {
+        const adapter = engine.at({
+          env: env.vars,
+          cwd: vault.served,
+          found: (name) => name === engine.harness ? program : null,
+        })
+        if ("why" in adapter) return yield* Effect.fail(adapter.why)
+        yield* Effect.tryPromise({
+          try: (signal) => answersInitialize(adapter, env.vars, vault.served, signal),
+          catch: (cause) => cause instanceof Error ? cause.message : String(cause),
+        })
+      })
 
     /**
      * WHERE A DOORBELL MAY DELIVER — the chat's own door, per calling plugin.
@@ -963,11 +1109,12 @@ export default definePlugin({
           // than said in its name (`./server/deliveries.ts` keeps the same
           // gate for the same reason).
           : Effect.as(chat.doorFor(who).deliver({ ...to, current }, () => text), true),
-      // THE MACHINE'S HALF OF THE ROSTER, folded to what is startable and read
-      // when asked — an engine row switched off at the panel leaves this list
-      // between two calls, which is exactly what a caller about to open a
-      // conversation needs to know (`./agents/roster.ts`'s `here`).
-      engines: () => here(detect.read(mounted())).map(row => ({ id: row.id, name: row.name })),
+      // THE MACHINE'S HALF OF THE ROSTER, folded to what a person may pick and
+      // read when asked — an engine row switched off at the panel leaves this
+      // list between two calls, which is exactly what a caller about to open a
+      // conversation needs to know (`./agents/roster.ts`'s `pickable`: one
+      // that starts now, or one that downloads first).
+      engines: () => pickable(detect.read(mounted())),
     }))
 
     // ── the sibling ──────────────────────────────────────────────────────
@@ -1158,7 +1305,7 @@ export default definePlugin({
         // lost between the empty reading and the wait. This fiber is scoped:
         // turning chat off also cancels a build waiting for its first engine.
         engineChange = yield* Deferred.make<void>()
-        mine?.cells.engines.set(table.map(choiceOf))
+        mine?.cells.engines.set(choices(table))
         yield* Effect.annotateLogs(Effect.logInfo(whyNoAgent(because)), {
           duration: Math.round(Duration.toMillis(discoveryDuration)) + "ms",
         })
@@ -1213,6 +1360,9 @@ export default definePlugin({
         // What is new is that a panel which had one can watch its last engine
         // leave, and the state machine has the face for it.
         roster: () => detect.read(mounted()),
+        // ...AND WHAT A ROW NEEDS BEFORE IT OPENS: a fetched program held and
+        // checked, and a lease on it ({@link prepare}).
+        prepare,
         cwd: vault.served,
         tools: () => address,
         // WHATEVER ELSE THIS HOST IS RUNNING, asked once per conversation — the
@@ -1308,7 +1458,7 @@ export default definePlugin({
         // second.
         fork: ring.held,
       })
-      mine?.cells.engines.set(detect.read(mounted()).map(choiceOf))
+      publishEngines()
       yield* Deferred.succeed(ready, chat)
       yield* Effect.addFinalizer(() => chat === null ? Effect.void : chat.stop)
       yield* chat.start

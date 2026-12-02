@@ -30,11 +30,16 @@ import * as path from "node:path"
 
 import { serve } from "./serve.ts"
 // These in-process boots do not exercise external chat engines. Clear explicit
-// executable paths and the discovery search path to keep each serve isolated.
+// executable paths, and every fetched engine switched off with no index to
+// fetch from, to keep each serve isolated.
 process.env.KOLU_ACP_AGENT = ""
 process.env.OLAI_ACP_CODEX = ""
 process.env.OLAI_ACP_PI = ""
-process.env.OLAI_AGENT_PATH = ""
+process.env.OLAI_OPENCODE = ""
+process.env.OLAI_OMP = ""
+process.env.OLAI_AGY = ""
+process.env.OLAI_PI = ""
+process.env.OLAI_AGENT_DISTRO_INDEX = ""
 // Same isolation as PADI_SOCKET, one appliance over: odu's client defaults
 // to `127.0.0.1:18440`, which is this machine's real per-user service on
 // CI. An in-process serve that inherited that would open a websocket to

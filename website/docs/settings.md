@@ -265,7 +265,7 @@ as `Set` or `Not set` and never shows the value.
 
 | Name | What it supplies |
 | --- | --- |
-| `OLAI_AGENT_PATH` | where olai looks for agent programs; empty means it looks nowhere |
+| `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI` | the agent programs olai runs; unset, olai downloads each one when you first use it; empty switches that agent off |
 | `KOLU_ACP_AGENT`, `OLAI_ACP_CODEX`, `OLAI_ACP_PI` | the adapter programs olai runs, normally supplied by the packaging |
 | `CODEX_CONFIG` | JSON merged into the Codex session configuration each time olai starts Codex |
 | `OLAI_BROWSER_MCP` | the full path of the Playwright MCP program; empty leaves out the browser tools |

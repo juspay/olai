@@ -132,11 +132,13 @@
  * `initialize`, because that is where the boot's own permit is held and where a
  * prompt typed into the gap has to be refused.
  *
- * It lives in a directory of its own because that directory is what goes on a
- * spawned server's `OLAI_AGENT_PATH`: whether this machine "has opencode" is a
- * property of the scenario rather than of the laptop the run is on — the same
- * argument the fake `kolu` next door makes, and the reason a developer with the
- * real opencode installed still gets the same suite CI does.
+ * It lives in a directory of its own because that directory is what a
+ * scenario's `OLAI_OPENCODE` points at, and what a `@fetch:opencode` scenario
+ * wraps into agent-distro's stand-in copy: whether this machine "has
+ * opencode" is a property of the scenario rather than of the laptop the run
+ * is on — the same argument the fake `kolu` next door makes, and the reason a
+ * developer with the real opencode installed still gets the same suite CI
+ * does.
  */
 
 import { ran, script } from "olai-plugin-opencode/testlib";
@@ -146,6 +148,17 @@ import { join } from "node:path";
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
 import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripted.ts";
+
+/** THE FIRST THING A FETCHED COPY IS ASKED, and so the first thing this file
+ *  answers: agent-distro runs `<program> --version` on a copy it has just put
+ *  in the store and takes a line on stdout and exit 0 as the copy working
+ *  (`olai-plugin-agent-distro`'s `steps.ts`). Before the wire below, because
+ *  a version ask is not a conversation and nothing else here should run for
+ *  one. */
+if (process.argv.includes("--version")) {
+  process.stdout.write("opencode 0.0.0-fake\n");
+  process.exit(0);
+}
 
 /** The wire, and what an agent puts on it — the transport this file shares with
  *  the other scripted agent. What is NOT shared is anything either of them
@@ -523,6 +536,15 @@ const turn = async (text: string): Promise<string> => {
   const [verb, ...rest] = said.split(/\s+/);
   const argument = rest.join(" ");
   const server = ours();
+
+  // WHICH FETCHED COPY THIS CONVERSATION IS RUNNING. agent-distro's copy is
+  // reached through a wrapper that exports `OLAI_FAKE_COPY`, so a scenario
+  // that publishes a newer copy can see which one answered it; `none` is this
+  // file run directly, as an engine's own variable names it.
+  if (said.includes("which copy")) {
+    say(`copy: ${process.env.OLAI_FAKE_COPY ?? "none"}`);
+    return "end_turn";
+  }
 
   if (verb === "context" && argument !== "") {
     const result = await codeMode("outlines_read", { id: argument });
@@ -945,7 +967,10 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
     case "session/new": {
       if (holdingOpen()) await released(cwd);
-      openSession(`ses_new_${++openedSessions}`, params);
+      // UNIQUE ACROSS PROCESSES, as a real agent's ids are: two conversations
+      // on two processes of this fake must never share one (chat keys a
+      // conversation by agent and session).
+      openSession(`ses_new_${process.pid}_${++openedSessions}`, params);
       respond(id, { sessionId, configOptions: configOptions() });
       return;
     }

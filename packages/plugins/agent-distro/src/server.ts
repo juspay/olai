@@ -1,20 +1,30 @@
 /**
- * THE AGENT-DISTRO PLUGIN'S SERVER HALF — it stands behind `Harnesses`, the
- * service chat asks for an agent that has to be fetched.
+ * THE AGENT-DISTRO PLUGIN'S SERVER HALF — it builds the `Harnesses` chat asks
+ * for an agent that has to be fetched, and hands it over through chat's
+ * `AgentFetching` door.
  *
- * What it owns, for as long as it is switched on: every download and every
- * background look it starts (forked into this activation's scope, so switching
- * the plugin off or stopping olai interrupts them, and `pullClosure`'s abort
- * kills the `nix` child), and the GC roots of the copies it holds, which stay
- * on disk across restarts. What it does not own: the check that a copy answers,
- * which is the asker's and runs inside the asker's call (`./harnesses.ts`).
+ * TWO COMPONENTS, with two lifetimes:
+ *
+ *   - **main** owns the policy: every download and every background look it
+ *     starts (forked into this activation's scope, so switching the plugin off
+ *     or stopping olai interrupts them, and `pullClosure`'s abort kills the
+ *     `nix` child), and the GC roots of the copies it holds, which stay on
+ *     disk across restarts. It needs nothing of chat, so chat restarting (a
+ *     setting changed) does not stop a download in flight.
+ *   - **supply** hands that policy to chat, for as long as both are on. It
+ *     needs chat's door, because fetching is optional to chat and an optional
+ *     provider adds itself to its consumer (`@olai/plugin-api`'s
+ *     `AgentFetching` says it at length). With chat off, only it waits.
+ *
+ * What neither owns: the check that a copy answers, which is the asker's and
+ * runs inside the asker's call (`./harnesses.ts`).
  *
  * The policy is `./harnesses.ts`; the network, Nix and the disk are
  * `./steps.ts`. Where to look is what the wrapper baked from agent-distro's own
  * `lib` (`../default.nix`).
  */
 
-import { definePlugin, Env, Harnesses, Offers } from "@olai/plugin-api/services"
+import { AgentFetching, definePlugin, Env, type Harnesses, Offers, serviceTag } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
 import { makePolicy } from "./harnesses.ts"
@@ -22,6 +32,9 @@ import { name } from "./index.ts"
 import { realSteps, stateDirectory, sweep } from "./steps.ts"
 
 export { name } from "./index.ts"
+
+/** The policy main holds, as this plugin's own word: what `supply` hands on. */
+const Policy = serviceTag<Harnesses>("agent-distro.policy")
 
 /** A variable's value, with an unset or empty one read as none. */
 const valueOf = (vars: Record<string, string | undefined>, key: string): string | null => {
@@ -64,10 +77,20 @@ export default definePlugin({
       // is a store path in a packaged olai and changes with every build.
       build: import.meta.dirname,
     }, yield* Effect.scope)
-    yield* (yield* Offers).offer(Harnesses, () => ({
+    yield* (yield* Offers).own("policy", () => ({
       held: policy.held,
       ensure: policy.ensure,
       lease: policy.lease,
     }))
   }),
 })
+
+export const components = {
+  supply: definePlugin({
+    name: "supply",
+    needs: [AgentFetching, Policy],
+    apply: Effect.gen(function*() {
+      yield* (yield* AgentFetching).supply(yield* Policy)
+    }),
+  }),
+}

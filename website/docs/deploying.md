@@ -26,17 +26,12 @@ inputs.olai.url = "github:juspay/olai";
 }
 ```
 
-## Tell the service where your agents are
+## What downloading an agent needs
 
-A user service does not get your login shell's `PATH`, where some agents are
-installed, so olai may not find them.[^agents] Name them as packages and the
-module puts them on olai's search path:
-
-```nix
-  services.olai.agents = [ pkgs.opencode ];
-```
-
-`OLAI_AGENT_PATH` replaces olai's search path rather than adding to it.[^pathvar]
+olai downloads a coding agent the first time you talk to it, rather than
+looking for one you installed ([agent downloads](plugins/agent-distro.md)).
+The machine needs a network connection then, and a Nix that will take the
+signed copy.[^agents]
 
 ## Give it the keys an agent needs
 
@@ -80,18 +75,12 @@ the header bar, beside the health dot.[^trust]
     browser files, a fixed version of `odu` and a fixed version of `himalaya`
     inside it, so the service needs nothing else installed on the machine.
 
-[^agents]: At startup olai looks for the fixed Claude Code, Codex and pi
-    adapters it ships with, and for an `opencode`, a `pi`, an `omp` or an
-    `agy` on its own search path. So an `opencode` that you can run in a
-    terminal is not necessarily one the service can find.
-
-[^pathvar]: When you list packages in `services.olai.agents`, the module
-    starts olai with `OLAI_AGENT_PATH` set to those packages' `bin`
-    directories, on systemd and on launchd alike. When you list none, which is
-    the default, it does not set the variable and olai searches the service's
-    own `PATH`. However it is set, the variable replaces the search path, so
-    setting it to nothing means olai looks nowhere. To add a plain directory,
-    see the closed block at the foot of this page.
+[^agents]: Your Nix takes the signed copy only if it trusts it: add the user
+    olai runs as to `nix.settings.trusted-users`, or agent-distro's cache key
+    to `nix.settings.trusted-public-keys`. olai's own failure message names
+    both. To run a copy you installed yourself instead, set that engine's
+    variable, such as `OLAI_OPENCODE`, to its path
+    ([settings.md](settings.md)).
 
 [^keys]: Some agents read a provider's API key from an environment variable.
     Such an agent finds nothing unless olai itself was started with that key.
@@ -138,16 +127,7 @@ after a failure or a crash.
 </details>
 
 <details>
-<summary>Setting the agent path by hand, and starting olai without home-manager</summary>
-
-To put a plain directory on olai's search path, rather than a package, set the
-variable yourself:
-
-```nix
-  systemd.user.services.olai.Environment = [
-    "OLAI_AGENT_PATH=${config.home.homeDirectory}/.nix-profile/bin"
-  ];
-```
+<summary>Starting olai without home-manager</summary>
 
 To start olai from your own deployment, use `olai.lib.webArgs`, which builds
 the same command the service runs:

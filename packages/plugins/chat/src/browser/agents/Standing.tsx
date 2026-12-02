@@ -5,8 +5,7 @@ import { DOT } from "@olai/web/client/readout.ts"
 import { agoOf } from "@olai/web/client/ago.ts"
 import { createTicking, MINUTE } from "@olai/web/client/clock.ts"
 import { runAsync } from "@olai/web/client/run.ts"
-import { createSaying } from "@olai/web/client/saying.ts"
-import { SaidLine } from "@olai/web/client/SaidLine.tsx"
+import { FetchingLine } from "../chat/Fetching.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { createNow, outFor } from "../chat/elapsed.ts"
@@ -19,19 +18,36 @@ const EngineMenu = lazy(() => import("./EngineMenu.tsx"))
 
 export function Standing(props: { readonly node: string; readonly record?: string }) {
   const roster = useAgents()
-  const saying = createSaying()
   const [starting, setStarting] = createSignal(false)
   const [menu, setMenu] = createSignal<HTMLElement | null>(null)
   const start = async (agent: string) => {
     if (starting()) return
     setMenu(null)
     setStarting(true)
-    saying.say(undefined)
+    // THE PRESS IS A FACT THE ROSTER KEEPS from here until it is answered
+    // ({@link ./starts.ts}), which is what puts the wait and the reason on
+    // screen: this row draws nothing of a conversation until one exists, and
+    // an agent that has to be downloaded first takes minutes.
+    roster.starts.began(props.node, agent)
     try {
       const result = await runAsync(chatWire().procedures.conversation.startAgentSession({ node: props.node, agent }))
-      if (result._tag === "Success") unfold(props.record ?? props.node)
-      else saying.say({ tone: "alarm", text: result.failure.message, kind: result.failure._tag })
+      if (result._tag === "Success") { roster.starts.ended(props.node, null); unfold(props.record ?? props.node) }
+      else roster.starts.ended(props.node, result.failure.message)
     } finally { setStarting(false) }
+  }
+  /** The download this press is waiting on, as the server last reported it on
+   *  the engine's own row — `null` while nothing is being fetched, which is
+   *  every ordinary start. */
+  const waiting = () => {
+    const attempt = roster.starts.at(props.node)
+    if (attempt === null || attempt.kind !== "starting") return null
+    const engine = roster.standings().find(one => one.id === attempt.engine)
+    if (engine === undefined || engine.standing === "not-here" || engine.fetching === undefined) return null
+    return { name: engine.name, fetching: engine.fetching }
+  }
+  const refused = () => {
+    const attempt = roster.starts.at(props.node)
+    return attempt !== null && attempt.kind === "failed" ? attempt.why : null
   }
   // A STANDING IS INFORMATION and is drawn on every device, whatever the
   // engines: a row whose agent is working, or waiting on you, says so. The
@@ -55,7 +71,17 @@ export function Standing(props: { readonly node: string; readonly record?: strin
     }>{agent => <AgentStanding row={agent()} fold={props.record ?? props.node} />}</Show>
     <Show when={menu()}>{anchor => <EngineMenu anchor={anchor()} engines={roster.standings()}
       close={() => setMenu(null)} pick={agent => void start(agent)} />}</Show>
-    <Show when={saying.said()}>{said => <SaidLine said={said()} testid={TESTID.agentRefused} class="text-label" />}</Show>
+    <Show when={waiting()}>{wait =>
+      <FetchingLine name={wait().name} fetching={wait().fetching} agent={props.node} />}</Show>
+    {/* WHY NOTHING STARTED, and it STAYS. Not `SaidLine`: that line clears
+        itself after six seconds (`@olai/web/client/saying.ts`), and the words
+        a refused download comes back with — the index's own HTTP answer, Nix's
+        own sentence — are the whole of what the person who pressed is owed.
+        It carries the node as well, because two rows can be waiting. The next
+        press takes it away ({@link ./starts.ts}). */}
+    <Show when={refused()}>{why =>
+      <p class="m-0 text-label text-alarm" data-testid={TESTID.chatStartTrouble} data-agent={props.node}
+        data-tone="alarm" role="alert" aria-live="assertive">{why()}</p>}</Show>
   </>
 }
 

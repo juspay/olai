@@ -47,12 +47,13 @@ olai_port_free() {
 # IS about the conversation names one in `AGENT` — the scripted agent, whose
 # whole point is that a turn is deterministic — and gets it verbatim.
 #
-# `OLAI_AGENT_PATH=` empty: WHICH agents a driver's server finds is a property
-# of the driver and never of the laptop it runs on. The empty string is "look on
-# no path at all", so the roster is exactly what `AGENT` names — one — and a
-# developer with Claude Code installed does not get a panel that opens on a
-# picker while a lane gets one that does not. It is the same switch the suite's
-# own harness spawns every server with (`support/hooks.ts`).
+# Each engine's own override empty: WHICH agents a driver's server finds is a
+# property of the driver and never of the laptop it runs on. An empty override
+# switches that engine off, so the roster is exactly what `AGENT` names — one —
+# and a developer does not get a panel that opens on a picker while a lane gets
+# one that does not. `OLAI_AGENT_DISTRO_INDEX=` empty keeps the server from
+# downloading an agent. It is the same set of switches the suite's own harness
+# spawns every server with (`support/hooks.ts`).
 # `OLAI_DIST_DIR` is the client that `just build-client` wrote into that same
 # worktree — the one thing a driver has to be pointed at, and the one thing that
 # makes `root` a knob rather than a constant.
@@ -80,7 +81,8 @@ olai_serve() {
   # miss if we return without setting.
   unset OLAI_URL
   OLAI_DIST_DIR="$root/packages/web/dist" KOLU_ACP_AGENT="${AGENT:-}" \
-    OLAI_AGENT_PATH= \
+    OLAI_OPENCODE= OLAI_OMP= OLAI_AGY= OLAI_PI= OLAI_CODEX= \
+    OLAI_AGENT_DISTRO_INDEX= \
     OLAI_DIE_WITH_PARENT=$$ \
     bun "$root/packages/server/src/main.ts" web "$vault" --port "$port" \
     > "$log" 2>&1 &

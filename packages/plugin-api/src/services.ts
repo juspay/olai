@@ -888,9 +888,10 @@ export const Agents = serviceTag<Agents>("agents")
  * `opencode`, `omp`, `agy`), from agent-distro's published index and binary
  * cache.
  *
- * The `agent-distro` plugin stands behind it. With that plugin off the
- * service is absent, and a consumer answers for that itself: chat offers no
- * engine that would have had to be fetched, and says why.
+ * The `agent-distro` plugin builds it and hands it to chat through
+ * {@link AgentFetching}. With that plugin off, chat holds none and answers for
+ * that itself: it offers no engine that would have had to be fetched, and says
+ * why.
  *
  * ## Who owns what
  *
@@ -931,7 +932,29 @@ export interface Harnesses {
    */
   readonly lease: (held: HeldHarness) => Effect.Effect<void, never, Scope.Scope>
 }
-export const Harnesses = serviceTag<Harnesses>("harnesses")
+
+/**
+ * WHERE THE AGENT FETCHER HANDS CHAT ITS {@link Harnesses} — the chat row's
+ * door, and the `agent-distro` plugin's one need besides the environment.
+ *
+ * ## Why the arrow points this way
+ *
+ * Fetching is OPTIONAL to chat: every engine that ships its adapter, and every
+ * engine pointed at a copy of the person's own, works without it. A chat that
+ * NAMED a `Harnesses` service would wait for it, and a chat component that
+ * named it would wait forever while the fetcher is off, which the plugin's
+ * report would carry. So the consumer owns a registration door and the
+ * optional provider adds itself to it, as {@link VaultViews} is for the
+ * vault's optional views.
+ *
+ * One supply at a time: a second refuses, naming both, as {@link Agents} does
+ * for a second engine under one id. Releasing the supply's scope takes it
+ * back, and chat re-reads every engine whose program was to be fetched.
+ */
+export interface AgentFetching {
+  readonly supply: (harnesses: Harnesses) => Effect.Effect<void, never, Scope.Scope>
+}
+export const AgentFetching = serviceTag<AgentFetching>("agent-fetching")
 
 /** One copy of one harness, as {@link Harnesses} holds it. */
 export interface HeldHarness {
@@ -1428,12 +1451,12 @@ export const Identity = serviceTag<Identity>("identity")
  * THE DOORS A ROW MAY STAND BEHIND — a CLOSED table, and the closedness is
  * most of the safety.
  *
- * Four of them are the chat row's: what engines this build seats, where a
- * doorbell may deliver, what a plugin may be told a conversation did, and what
- * to ask this host when one opens. The fifth is the git row's ledger, the sixth
- * is the search row's matcher, the seventh is the identity row's reading of
- * who is looking, and the eighth is the agent-distro row's fetched agents. The
- * set of core keys is closed; their providers are replaceable.
+ * Five of them are the chat row's: what engines this build seats, where a
+ * doorbell may deliver, what a plugin may be told a conversation did, what to
+ * ask this host when one opens, and where the agent fetcher hands over what it
+ * fetches. Then there are the git row's ledger, the search row's matcher and
+ * the identity row's reading of who is looking. The set of core keys is
+ * closed; their providers are replaceable.
  * Plugins contribute new keys through Offers.own, under their own namespace.
  */
 
@@ -1483,7 +1506,7 @@ export interface Offers extends OwnServices {
     (key: typeof Vault, door: Provision<Vault>): Effect.Effect<void, never, Scope.Scope>
     (key: typeof Directory, door: Provision<Directory>): Effect.Effect<void, never, Scope.Scope>
     (key: typeof Agents, door: Provision<Agents>): Effect.Effect<void, never, Scope.Scope>
-    (key: typeof Harnesses, door: Provision<Harnesses>): Effect.Effect<void, never, Scope.Scope>
+    (key: typeof AgentFetching, door: Provision<AgentFetching>): Effect.Effect<void, never, Scope.Scope>
     (
       key: typeof Deliveries,
       door: Provision<DeliveryDoor>,
@@ -1669,7 +1692,7 @@ export const OFFERABLE = [
   Vault,
   Directory,
   Agents,
-  Harnesses,
+  AgentFetching,
   Deliveries,
   SessionStart,
   Watching,
@@ -2153,6 +2176,23 @@ export interface Registering extends ProtocolRegistering {
    * engine says only how to say it.
    */
   readonly compacting?: Compacting
+  /**
+   * WHICH AGENT-DISTRO HARNESS THIS ENGINE RUNS, by agent-distro's own name
+   * for it (`opencode`, `omp`, `pi`, `agy`, `codex`), when the engine's
+   * program is fetched rather than shipped. Absent for an engine that ships
+   * everything it starts.
+   *
+   * What it means for the probe: the {@link ProtocolRegistering.at} this
+   * engine registers asks `where.found(harness)` for its program, which
+   * answers the copy {@link Harnesses} holds. A chat that sees the engine ask
+   * and get nothing knows the program can be fetched, and offers the engine
+   * as one that downloads on first use. An engine pointed at a copy of the
+   * person's own (its own override variable) never asks.
+   *
+   * A STATIC VALUE, like {@link compacting}: a name, and no live value of the
+   * engine's.
+   */
+  readonly harness?: string
 }
 
 /** {@link Registering.compacting}: how one engine is told where to compact. */
@@ -2214,7 +2254,7 @@ export const SERVICES = [
   Surfaces,
   Wakes,
   Agents,
-  Harnesses,
+  AgentFetching,
   Watching,
   Identity,
   LocalState,

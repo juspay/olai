@@ -1,10 +1,10 @@
 # pi, as a chat agent
 
-pi needs two parts: the `pi` program you install, and a helper program called an adapter, which comes with olai. Put `pi` on the server's search path.[^pinned]
+pi needs two parts: the `pi` program, which olai downloads the first time you talk to it, and a helper program called an adapter, which comes with olai.[^pinned]
 
 ## What olai runs
 
-olai offers pi as **Pi**. It starts pi through the adapter, and tells the adapter which `pi` to run.[^handed] Its switch is on the **Plugins** panel.[^off] For what a conversation is, read [talking to an agent](../chat.md).
+olai offers pi as **Pi**. It starts pi through the adapter, and tells the adapter which `pi` to run.[^handed] Set `OLAI_PI` to run a copy of your own.[^path] Its switch is on the **Plugins** panel.[^off] For what a conversation is, read [talking to an agent](../chat.md).
 
 ## How olai's tools reach pi
 
@@ -22,14 +22,16 @@ Opening a conversation shows pi's own startup banner, once.[^banner] Shell outpu
 
 You sign in and configure pi in a terminal; olai draws no sign-in.[^login] If either part is missing, the **Plugins** panel says which, and what to do about it.[^missing]
 
-[^pinned]: The adapter and the extension that gives pi olai's tools both come with olai, at fixed versions. The `pi` program is yours to install, from <https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent>.
+[^pinned]: The adapter and the extension that gives pi olai's tools both come with olai, at fixed versions. The `pi` program comes from the [agent downloads](agent-distro.md) plugin, which fetches it the first time a conversation needs it, checks it, and shows the version that copy reports.
 
     | What | Version |
     | --- | --- |
     | `pi-acp` | 0.0.33 |
     | the `pi` these readings were taken against | 0.84.2 |
 
-[^handed]: olai sets `PI_ACP_PI_COMMAND` when it starts the adapter, to the `pi` olai itself found. Left alone, the adapter would look the word `pi` up on its own parent's search path, which is olai's rather than your shell's. If you point `OLAI_ACP_PI` at an adapter of your own, that adapter decides how pi is wired up, and it need not include the extension olai ships.
+[^handed]: olai sets `PI_ACP_PI_COMMAND` when it starts the adapter, to the `pi` copy olai runs, so the adapter looks nothing up for itself. If you point `OLAI_ACP_PI` at an adapter of your own, that adapter decides how pi is wired up, and it need not include the extension olai ships.
+
+[^path]: `OLAI_PI` names the `pi` program olai runs. Unset, olai downloads agent-distro's copy the first time it is used. Set to a path, olai runs that copy and downloads nothing. Set to the empty string, pi is switched off. A `pi` on this server's `PATH` is never run.
 
 [^off]: A plugin switched off stops looking for pi and takes away everything it draws. Switch it off either by putting `on: no` on the `pi` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
@@ -51,12 +53,12 @@ You sign in and configure pi in a terminal; olai draws no sign-in.[^login] If ei
 
 [^login]: The one sign-in method the adapter offers is its own `pi-acp --terminal-login`, which you run in a terminal. A `pi` that is not signed in refuses to open a conversation, with `-32000 "Authentication required"`, which the panel shows as a refused conversation you can open again.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, with the reason. Install `pi` where the server can see it, then switch the plugin off and on to look again; an environment change needs a restart.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, with the reason. Switch the plugin off and on to look again; an environment change needs a restart.
 
     | What is missing | What the panel says |
     | --- | --- |
     | `OLAI_ACP_PI` is unset or empty | *OLAI_ACP_PI is unset or empty — start olai with the wrapper that carries the pinned pi adapter* |
-    | no `pi` on the search path that will run | *put `pi` on this server's `PATH` — the adapter for it comes with olai*, with a link to pi |
+    | no `pi` olai can run | why that copy is missing: `OLAI_PI` empty or naming a program that will not run, the download's own failure, or the [agent downloads](agent-distro.md) plugin being off |
 
 <details>
 <summary>Every variable olai reads or sets</summary>
@@ -64,8 +66,8 @@ You sign in and configure pi in a terminal; olai draws no sign-in.[^login] If ei
 | Variable | What it does |
 | --- | --- |
 | `OLAI_ACP_PI` | the command line olai runs as the adapter. The wrapper sets it to the build olai ships unless you set it first |
-| `OLAI_AGENT_PATH` | the directories olai looks in for `pi`. If you set it, it replaces the search path rather than adding to it |
-| `PI_ACP_PI_COMMAND` | olai sets it when it starts the adapter, to the `pi` olai itself found |
+| `OLAI_PI` | the `pi` program olai runs: a path to use that copy, empty to switch pi off |
+| `PI_ACP_PI_COMMAND` | olai sets it when it starts the adapter, to the `pi` copy olai runs |
 | `PI_ACP_MCP_EXTENSION` | the wrapper sets it to the extension that gives pi olai's tools |
 
 </details>

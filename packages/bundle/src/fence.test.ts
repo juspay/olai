@@ -581,6 +581,7 @@ describe("only the registry knows a plugin's name", () => {
    */
   const TESTLIB_IMPORTS: Readonly<Record<string, ReadonlyArray<string>>> = {
     tests: [
+      "tests/support/engine_sentences.ts: olai-plugin-chat/testlib",
       "tests/support/hooks.ts: olai-plugin-kolu/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-mail/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-odu/appliance/testlib",
@@ -1336,8 +1337,8 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "scripts/test-shard.sh": ["git", "odu", "files", "markdown"],
     "// shell.nix": "the dev shell carries OLAI_KOLU_HYDRATE / OLAI_KOLU_EXTERNALS — harness constants outside any plugin's `olai.knobs`; the vault's OSS_OLAI_VAULT workspace import does not match `OLAI_VAULT` and is not a knob spelling",
     "shell.nix": ["kolu", "pins"],
-    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`), the tool suites it exercises (git, files, search, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts",
-    "packages/tests/support/hooks.ts": ["alerts", "git", "search", "kolu", "odu", "mail", "mail#knob", "files", "capture", "markdown"],
+    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts, and it points a `@fetch:` scenario's server at its stand-in index through the agent-distro row's own knobs",
+    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro#knob", "kolu", "odu", "mail", "mail#knob", "files", "capture", "markdown"],
     "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the mail row's door names travel beside it",
     "packages/tests/support/workers.ts": ["git", "odu", "mail", "mail#knob"],
   }

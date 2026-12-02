@@ -10,14 +10,15 @@
 import { describe, expect, test } from "bun:test"
 import { antigravityVocab } from "kolu-antigravity/schemas"
 
-import { ENGINE } from "./server.ts"
-import { INSTALL } from "./install.ts"
+import { AGY_ENV, ENGINE } from "./server.ts"
+import { INSTALL, OFF } from "./install.ts"
 
 const CWD = "/srv/vault"
-const FOUND = "/opt/tools/bin/agy"
+const FOUND = "/nix/store/abc-agy/bin/agy"
 
-describe("finding Antigravity CLI on a host", () => {
-  test("an agy on the search path is a row, started as an ACP server with one worker per session", () => {
+describe("which Antigravity CLI this engine starts", () => {
+  test("unset: agent-distro's copy, held for its harness, started as an ACP server with one worker per session", () => {
+    expect(ENGINE.harness).toBe(antigravityVocab.cli.basename)
     expect(
       ENGINE.at({
         env: {},
@@ -32,24 +33,18 @@ describe("finding Antigravity CLI on a host", () => {
     expect(at).toMatchObject({ args: expect.not.arrayContaining([CWD]) })
   })
 
-  test("the ABSOLUTE file the probe found, never the bare word", () => {
-    const at = ENGINE.at({ env: {}, cwd: CWD, found: () => FOUND })
-    expect(at).toMatchObject({ command: FOUND })
-    expect(at).not.toMatchObject({ command: antigravityVocab.cli.basename })
-  })
-
-  test("nothing of that name on the search path is this engine's own sentence", () => {
+  test("unset and nothing held is this engine's own sentence, which chat makes a row to fetch", () => {
     expect(ENGINE.at({ env: {}, cwd: CWD, found: () => null })).toBe(INSTALL)
   })
 
-  test("no variable is read: this engine is FOUND rather than shipped", () => {
-    expect(
-      ENGINE.at({
-        env: { KOLU_ACP_AGENT: "/opt/adapter", OLAI_AGENT_PATH: "/opt/tools/bin" },
-        cwd: CWD,
-        found: () => null,
-      }),
-    ).toBe(INSTALL)
+  test("a path: that copy; empty: switched off", () => {
+    expect(ENGINE.at({ env: { [AGY_ENV]: "/opt/tools/bin/agy" }, cwd: CWD, found: () => FOUND }))
+      .toEqual({ command: "/opt/tools/bin/agy", args: ["acp", "--process-per-session"] })
+    expect(ENGINE.at({ env: { [AGY_ENV]: "" }, cwd: CWD, found: () => FOUND })).toBe(OFF)
+  })
+
+  test("another engine's variable is not this one's", () => {
+    expect(ENGINE.at({ env: { KOLU_ACP_AGENT: "/opt/adapter" }, cwd: CWD, found: () => null })).toBe(INSTALL)
   })
 
   test("no permission bypass flag is passed; the session asks for agy's auto mode instead", () => {

@@ -14,6 +14,8 @@ import {
   onCleanup,
 } from "solid-js"
 import { createRosterTable } from "./table.ts"
+import { pickable } from "./choices.ts"
+import { createStarts, type Starts } from "./starts.ts"
 
 
 import {
@@ -64,15 +66,17 @@ export interface Roster {
   readonly chatOf: (item: AgentItem) => Row | undefined
   /** What a chat is called, and the mark it wears ({@link Named}). */
   readonly named: (row: Row) => Named
-  /** The engines this serve mounted that this machine can start — the fold
-   *  every "startable" consumer keeps: the verbs, the palette, the composer's
-   *  select. A `not-here` row is NOT in it, on purpose ({@link standings}). */
+  /** The engines this serve mounted that a conversation can start on — the
+   *  fold every "startable" consumer keeps: the verbs, the palette, the
+   *  composer's select. A `to-fetch` row IS in it (the first conversation
+   *  with it downloads the agent); a `not-here` row is not, on purpose
+   *  ({@link standings}). */
   readonly engines: Accessor<ReadonlyArray<AgentChoice>>
   /** The WHOLE standing table, one row per mounted engine in bundle order —
-   *  `here` rows pickable, `not-here` rows greyed with the engine's own
-   *  sentence. The picker menu and the no-agent face read this rather than
-   *  {@link engines}, because an engine a person enabled and cannot start is a
-   *  row they are owed, not one that vanishes. */
+   *  `here` and `to-fetch` rows pickable, `not-here` rows greyed with the
+   *  engine's own sentence. The picker menu and the no-agent face read this
+   *  rather than {@link engines}, because an engine a person enabled and
+   *  cannot start is a row they are owed, not one that vanishes. */
   readonly standings: Accessor<ReadonlyArray<AgentChoice>>
   /** The sole startable engine, or null when starting needs a choice (or is
    * impossible). Missing siblings never turn a one-engine gesture into a menu. */
@@ -83,6 +87,11 @@ export interface Roster {
   readonly chats: Accessor<Listed | null>
   /** Refresh on an explicit history opening or a completed session revision. */
   readonly askChats: () => void
+  /** WHAT A START PRESS ON A NODE IS DOING — which engine it is waiting on,
+   *  or why the last one did not happen ({@link ./starts.ts}). Written by
+   *  the two gestures that start a conversation on a bare row (the pill and
+   *  the outline row's menu) and drawn beside the pill. */
+  readonly starts: Starts
 }
 
 export function createAgents(): Roster {
@@ -114,10 +123,10 @@ export function createAgents(): Roster {
   onCleanup(() => { active = false })
   // THE WHOLE TABLE FIRST ({@link Roster.standings}), then the fold: a reader
   // that greys an absence needs every row, and a reader that starts something
-  // needs only the ones this machine can start. One memo over the cell for
-  // each, so both answer from the same frame.
+  // needs only the ones a conversation can start on. One memo over the cell
+  // for each, so both answer from the same frame.
   const standings = createMemo(() => engineCell.value() ?? [])
-  const engines = createMemo(() => standings().filter((engine) => engine.standing === "here"))
+  const engines = createMemo(() => standings().filter(pickable))
   const missing = createMemo(() => new Map(standings().map(row =>
     [row.id, row.standing === "not-here" ? row.missing : null],
   )))
@@ -192,7 +201,8 @@ export function createAgents(): Roster {
     if (previous !== undefined && previous !== revision) askChats()
   })
 
-  return { rows, at: byKey.at, engines, standings, only,
+  const starts = createStarts()
+  return { rows, at: byKey.at, engines, standings, only, starts,
     chatOf: item => byKey.at(itemKey(item)),
     named,
     missing: engine => engine === undefined ? null : missing().get(engine) ?? null,

@@ -108,7 +108,13 @@ export const startWeb = (options: {
     KOLU_ACP_AGENT: "",
     OLAI_ACP_CODEX: "",
     OLAI_ACP_PI: "",
-    OLAI_AGENT_PATH: "",
+    // ...and no agent fetched: every fetched engine switched off, and no index
+    // to fetch from.
+    OLAI_OPENCODE: "",
+    OLAI_OMP: "",
+    OLAI_AGY: "",
+    OLAI_PI: "",
+    OLAI_AGENT_DISTRO_INDEX: "",
     // Same isolation as the in-process helper: omitting this env is not
     // "derived and absent". odu defaults to `127.0.0.1:18440`.
     ODU_WEB_ORIGIN: "http://127.0.0.1:1",

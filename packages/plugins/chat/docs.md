@@ -6,7 +6,7 @@ Chat is on by default.[^workflow]
 
 ## What chat needs to work
 
-One engine plugin, the plugin that runs one agent program: [claude](claude.md), [codex](codex.md), [opencode](opencode.md), [pi](pi.md), [omp](omp.md) or [antigravity](antigravity.md).[^none][^engine]
+One engine plugin, the plugin that runs one agent program: [claude](claude.md), [codex](codex.md), [opencode](opencode.md), [pi](pi.md), [omp](omp.md) or [antigravity](antigravity.md).[^none][^engine] An agent not downloaded yet still appears, reading `downloads on first use`.[^fetch]
 
 ## Where a conversation is drawn
 
@@ -37,7 +37,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 
-[^engine]: `OLAI_AGENT_PATH` lists the directories that hold those programs; unset, olai searches `PATH`. Switching one engine plugin off, or emptying the path to its own program, makes only that engine unavailable. The other engines that are switched on are still found, and conversations carry on.
+[^engine]: Each engine plugin names the program it runs in a variable of its own, such as `OLAI_OPENCODE`. Set it to a path to run that copy, or to the empty string to switch that engine off; unset, olai downloads the agent itself ([agent downloads](agent-distro.md)). Switching one engine plugin off makes only that engine unavailable, and conversations with the others carry on.
+
+[^fetch]: The first conversation with such an agent waits while olai downloads it and then checks it. The conversation says which of the two is happening, with Nix's own latest line, such as `/nix/store/…-opencode: 12.0 MiB of 129.0 MiB`, and opens once the check passes. Your message is sent then. A download that fails says why, and the conversation does not open.
 
 [^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and **Open <name> beside ›**, with the path on a desktop. There are no breadcrumbs. With no chat yet, a box reading **Ask about <name>…** stands in its place.
 

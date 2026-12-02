@@ -34,3 +34,13 @@ export { NEAR } from "./browser/chat/near.ts"
 /** WHICH TRIGGER THE COMPOSER HAS ARMED for this draft — the client's own
  *  question, asked rather than re-decided, because no attribute carries it. */
 export { completingIn } from "./browser/chat/completion.ts"
+
+/** WHY A FETCHED ENGINE CANNOT BE OFFERED while the agent downloads plugin is
+ *  off — CHAT's sentence rather than the engine's, because which plugin
+ *  fetches is chat's fact, and the one a scenario about that plugin being
+ *  switched off reads off the engine's row. */
+export { FETCHER_OFF } from "./agents/roster.ts"
+
+/** ...AND WHAT A ROW THAT WOULD BE DOWNLOADED SAYS BESIDE ITS NAME in the
+ *  picker — chat's words for the same reason: the picker is chat's. */
+export { FETCH_NOTE } from "./browser/agents/choices.ts"

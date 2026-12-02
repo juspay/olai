@@ -36,9 +36,9 @@ serve:
     # The one law for every knob that reaches the served server: THE CALL
     # ANSWERS, the recipe passes through, EMPTY IS OFF — the recipe itself
     # decides nothing. A pi row needs both halves handed in: OLAI_ACP_PI for
-    # the adapter, the `pi` on OLAI_AGENT_PATH for the probe.
+    # the adapter, OLAI_PI for the `pi` program itself.
     # THE CALL ANSWERS: AGENT/PI_AGENT from the environment, else a seed file
-    # in HOME. Empty leaves executable discovery to the supplied search path.
+    # in HOME. Empty switches that engine off.
     if [[ -z "${AGENT:-}" && -f "$HOME/olai-acp-agent" ]]; then
         AGENT="$(cat "$HOME/olai-acp-agent")"
     fi
@@ -49,7 +49,7 @@ serve:
         export ODU_WEB_ORIGIN="$(cat "$HOME/odu-web-origin")"
     fi
     export OLAI_ACP_PI="${PI_AGENT:-}"
-    export OLAI_AGENT_PATH="${OLAI_AGENT_PATH:-}"
+    export OLAI_PI="${PI_AGENT:-}"
     # The pinned Himalaya the mail row spawns, the same value default.nix bakes
     # on the packaged wrapper — the row runs the pin, never one off PATH.
     export OLAI_HIMALAYA="$(sh scripts/nix-out.sh .#himalaya-bin)/bin/himalaya"

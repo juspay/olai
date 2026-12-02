@@ -12,21 +12,25 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { INSTALL } from "./install.ts"
-import { ENGINE } from "./server.ts"
+import { INSTALL, OFF } from "./install.ts"
+import { ENGINE, OMP_ENV } from "./server.ts"
 
 const CWD = "/vault"
 
-describe("finding omp on a host", () => {
-  test("an omp on the search path is a row, started autonomously", () => {
+/** The copy the `agent-distro` plugin holds, as chat's lookup answers it. */
+const HELD = "/nix/store/abc-omp/bin/omp"
+
+describe("which omp this engine starts", () => {
+  test("unset: agent-distro's copy, held for its harness, started autonomously", () => {
+    expect(ENGINE.harness).toBe("omp")
     expect(
       ENGINE.at({
         env: {},
         cwd: CWD,
-        found: (word) => word === "omp" ? "/usr/bin/omp" : null,
+        found: (word) => word === "omp" ? HELD : null,
       }),
     ).toEqual({
-      command: "/usr/bin/omp",
+      command: HELD,
       // `--approval-mode yolo` BEFORE the subcommand: it is a launch-global
       // flag omp forwards to `acp`. What it buys is the autonomy the Claude and
       // Codex rows get from a bypass mode — and it is the only way to get it
@@ -42,33 +46,33 @@ describe("finding omp on a host", () => {
     // nothing here may grow a `--cwd`, and the cwd handed to the probe is
     // deliberately not read — which is what makes this assertion the one that
     // would catch it.
-    expect(ENGINE.at({ env: {}, cwd: "/elsewhere", found: () => "/bin/omp" }))
-      .toEqual({ command: "/bin/omp", args: ["--approval-mode", "yolo", "acp"] })
+    expect(ENGINE.at({ env: {}, cwd: "/elsewhere", found: () => HELD }))
+      .toEqual({ command: HELD, args: ["--approval-mode", "yolo", "acp"] })
   })
 
-  test("the ABSOLUTE file the probe found, never the bare word", () => {
-    // Handing over `omp` would leave the spawn to resolve it again, against
-    // whatever path the child ends up with — which is a different build than
-    // the one that answered.
-    const at = ENGINE.at({ env: {}, cwd: CWD, found: () => "/home/u/.local/bin/omp" })
-    expect(at).toMatchObject({ command: "/home/u/.local/bin/omp" })
-  })
-
-  test("nothing of that name on the search path is this engine's own sentence", () => {
-    // The ordinary state of most machines, and the answer names what to do
-    // rather than dropping the row: the roster publishes it, the picker draws
-    // it greyed.
+  test("unset and nothing held is this engine's own sentence, which chat makes a row to fetch", () => {
     expect(ENGINE.at({ env: {}, cwd: CWD, found: () => null })).toBe(INSTALL)
   })
 
-  test("no variable is read: this engine is FOUND rather than shipped", () => {
-    // Olai ships no pin for omp and has no override of its own for it. The way
-    // to point olai at a different build is to put that build on the agent
-    // search path, which is the same gesture as installing it. `OLAI_AGENT_PATH`
-    // is where the SERVE says where that path is — one decision, made once, for
-    // every row.
-    expect(ENGINE.at({ env: { KOLU_ACP_AGENT: "/adapter" }, cwd: CWD, found: () => null })).toBe(INSTALL)
-    expect(ENGINE.at({ env: { OLAI_AGENT_PATH: "/somewhere" }, cwd: CWD, found: () => null })).toBe(INSTALL)
+  test("a path: that copy, and nothing is asked of the fetcher", () => {
+    let asked = false
+    const at = ENGINE.at({
+      env: { [OMP_ENV]: "/home/alice/bin/omp" },
+      cwd: CWD,
+      found: () => {
+        asked = true
+        return HELD
+      },
+    })
+    expect(at).toEqual({ command: "/home/alice/bin/omp", args: ["--approval-mode", "yolo", "acp"] })
+    expect(asked).toBe(false)
   })
 
+  test("empty: switched off, with its own sentence", () => {
+    expect(ENGINE.at({ env: { [OMP_ENV]: "" }, cwd: CWD, found: () => HELD })).toBe(OFF)
+  })
+
+  test("another engine's variable is not this one's", () => {
+    expect(ENGINE.at({ env: { KOLU_ACP_AGENT: "/adapter" }, cwd: CWD, found: () => null })).toBe(INSTALL)
+  })
 })

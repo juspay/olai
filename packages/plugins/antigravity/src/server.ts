@@ -2,14 +2,14 @@
  * THE ANTIGRAVITY CLI ENGINE'S SERVER HALF — one registration, and everything
  * olai knows about this agent behind it.
  *
- * ## FOUND, NOT SHIPPED
+ * ## FETCHED, OR THE PERSON'S OWN
  *
- * `agy` installs itself onto a PATH, so this engine is a PROBE rather than a
- * variable: a runnable `agy` on the agent search path is the machine saying it
- * has one. Olai ships no pin for it and has no override variable of its own —
- * point olai at a different build by putting that build on the search path,
- * which is what `OLAI_AGENT_PATH` is for. The word looked for is kolu's
- * (`antigravityVocab.cli.basename`), the same one kolu's terminal rows detect.
+ * olai runs agent-distro's `agy`, which the `agent-distro` plugin downloads
+ * the first time a conversation with it starts ({@link Registering.harness},
+ * and `where.found` answering the copy held). {@link AGY_ENV} points olai at a
+ * copy of the person's own instead, and set empty switches this engine off.
+ * Nothing on any `PATH` is looked at. The harness's name is kolu's word for
+ * the program (`antigravityVocab.cli.basename`), which agent-distro uses too.
  *
  * ## WHAT IS STARTED: `agy acp --process-per-session`
  *
@@ -33,22 +33,32 @@ import { Effect } from "effect"
 import { antigravityVocab } from "kolu-antigravity/schemas"
 
 import { name } from "./index.ts"
-import { INSTALL, NAME } from "./install.ts"
+import { INSTALL, NAME, OFF } from "./install.ts"
 import { ANTIGRAVITY } from "./leg.ts"
 
 /** The plugin's word, re-exported so `@olai/bundle` can read it off the module
  *  its ROW names. */
 export { name } from "./index.ts"
 
+/** WHICH `agy` TO RUN: unset is agent-distro's, fetched on first use; a path
+ *  is that copy; empty is this engine switched off (issue #748's rule). */
+export const AGY_ENV = "OLAI_AGY"
+
+/** agent-distro's name for this harness. */
+const HARNESS = antigravityVocab.cli.basename
+
 /** THIS ENGINE, as a VALUE: what a plugin registers is data, and data is a
  *  thing a unit test can hold. */
 export const ENGINE: Registering = {
   name: NAME,
   leg: ANTIGRAVITY,
+  harness: HARNESS,
   at: (where): Adapter | NotHere => {
-    const bin = where.found(antigravityVocab.cli.basename)
-    // Nothing on the search path is the ORDINARY state of most machines, and
-    // the answer is this engine's own sentence rather than a dropped row.
+    const own = where.env[AGY_ENV]
+    if (own === "") return OFF
+    const bin = own ?? where.found(HARNESS)
+    // Nothing held and no copy of the person's own: this engine's own
+    // sentence, and chat makes it a row to fetch when it can.
     if (bin === null) return INSTALL
     // The absolute file found, never the bare word: the spawn must start the
     // build that answered the probe. No directory argument: the spawn already
@@ -61,6 +71,9 @@ export const ENGINE: Registering = {
 }
 
 export default definePlugin({
+  environment: [
+    {"key": "OLAI_AGY", "secret": false, "says": "a copy of Antigravity CLI to run in place of the downloaded one; empty switches Antigravity CLI off"},
+  ],
   name,
   needs: [Agents],
   apply: Effect.gen(function*() {

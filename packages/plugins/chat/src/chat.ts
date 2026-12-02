@@ -92,7 +92,7 @@
  *     landed — so the whole path from browser to agent stays a string, and the
  *     one place that knows otherwise is the module that owns that directory.
  */
-import type { Advertised, ToolServer } from "@olai/plugin-api/services"
+import type { Advertised, HarnessStep, ToolServer } from "@olai/plugin-api/services"
 
 import { type Attached, type AttachChunk, CHAT_OFF, type ChatEntry, type ChatState, type Wake, type NodeContext, type Listed, type Talking } from "olai-plugin-chat/wire"
 import type { PlanStep } from "@kolu/acp/wire"
@@ -101,7 +101,7 @@ import { type OpFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
 import { BusyFailure, type NodeAgent, UsageFailure } from "@olai/format"
 import { emitter } from "@olai/log"
-import { Effect, Fiber, References, Semaphore } from "effect"
+import { Effect, Exit, Fiber, References, Scope, Semaphore } from "effect"
 
 import * as AcpAgent from "@kolu/acp-client"
 import {
@@ -122,7 +122,7 @@ import {
   type TurnEnded,
 } from "@kolu/acp-harness"
 import type { Conversing, Overheard, Sessions } from "./sessions.ts"
-import { choiceOf, here, offBecause, type Installed, type Roster } from "./agents/roster.ts"
+import { choiceOf, here, offBecause, type Installed, type Pickable, pickable, type Roster } from "./agents/roster.ts"
 import * as Attachments from "./attachments.ts"
 import * as Context from "./context.ts"
 import type { Stored } from "@kolu/acp-client"
@@ -253,6 +253,14 @@ export interface PanelOptions {
    * and leaves it again when a row comes back.
    */
   readonly roster: () => Roster
+  /**
+   * WHAT A ROW NEEDS BEFORE A CONVERSATION OPENS ON IT, and the row to spawn —
+   * the server's `prepare`: a fetched program downloaded when it is not held
+   * yet, checked, and leased for the session ({@link Prepared}). `progress` is
+   * told each step while this waits. Fails with the sentence a person reads.
+   * Absent: every row opens as the roster has it, with no lease.
+   */
+  readonly prepare?: (id: string, progress: (step: HarnessStep) => void) => Effect.Effect<Prepared, string>
   /** Where to start it: the served directory, exactly. An agent keys its
    *  stored sessions by the directory it was started in, which is what makes
    *  them findable at all — and it is what olai's own note of WHICH of them
@@ -761,6 +769,18 @@ const CANCEL_GRACE = "5 seconds"
 interface Bound {
   readonly row: Installed
   readonly harness: Harness<ChatEntry>
+  /** The lease on the copy this agent runs ({@link Prepared.lease}), closed
+   *  with the subprocess: a newer copy held meanwhile cannot let Nix collect
+   *  this one while it runs. */
+  readonly lease: Scope.Closeable
+}
+
+/** {@link PanelOptions.prepare}'s answer: the row to spawn, a lease on the
+ *  copy it runs when that copy was fetched, and that copy's version. */
+export interface Prepared {
+  readonly row: Installed
+  readonly lease: Effect.Effect<void, never, Scope.Scope> | null
+  readonly version: string | null
 }
 
 /**
@@ -1032,7 +1052,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  a stored conversation opened is how the control comes back. A panel
      *  deriving that bit from two fields would be a second copy of a rule the
      *  conversation already keeps. */
-    const bound = (row: Installed): Talking => ({
+    const bound = (row: Pickable): Talking => ({
       kind: "agent",
       id: row.id,
       name: row.name,
@@ -1941,13 +1961,13 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       watched()
     }
     /** The roster row with that id, or `null` — the one place a name off the
-     *  wire is turned into something startable. A browser that asks for an
-     *  agent this machine does not have is a STALE TAB rather than a fault, so
-     *  it is refused in words rather than crashed on. Only the `here` rows
-     *  resolve: a `not-here` row's id is one this machine cannot start, and
-     *  the greyed picker never sends it. */
-    const rowFor = (id: string): Installed | null =>
-      here(options.roster()).find((row) => row.id === id) ?? null
+     *  wire is turned into something a person may start. A browser that asks
+     *  for an agent this machine does not have is a STALE TAB rather than a
+     *  fault, so it is refused in words rather than crashed on. `here` and
+     *  `to-fetch` rows resolve ({@link pickable}): a `not-here` row's id is one
+     *  this machine cannot start, and the picker never sends it. */
+    const rowFor = (id: string): Pickable | null =>
+      pickable(options.roster()).find((row) => row.id === id) ?? null
 
     /** ONE LINE FROM THE CONVERSATION, with what it was said ABOUT as its
      *  annotations.
@@ -2217,6 +2237,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         conversation = null
         left()
         yield* Effect.promise(() => at.harness.stop(why))
+        yield* Scope.close(at.lease, Exit.void)
       })
 
     /**
@@ -2260,7 +2281,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * worse, would spawn two children with only one of them ever stopped.
      */
     const using = (
-      row: Installed,
+      picked: Pickable,
       opens: Opening,
     ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> =>
       binding.withPermit(Effect.gen(function*() {
@@ -2282,7 +2303,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // language-model session — for a thing the one it has already does. The
         // rows, the model, the usage and the servers go with the session the
         // conversation leaves, because the conversation says so.
-        if (already !== null && already.row.id === row.id && already.harness.alive()) {
+        if (already !== null && already.row.id === picked.id && already.harness.alive()) {
           listings.forget(already.row.id)
           opened()
           switch (opens.kind) {
@@ -2329,7 +2350,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         move({
           // WHO, and — because it is one member — no longer a question that
           // could still be being asked while it names somebody.
-          talking: bound(row),
+          talking: bound(picked),
           model: null,
           trouble: null,
           // ... AND A SIGN-IN ROW ABOUT SOMEBODY ELSE GOES WITH IT. The attempt
@@ -2339,6 +2360,38 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // from another one.
           signIn: null,
         })
+        /**
+         * THE PROGRAM BEFORE THE SUBPROCESS: a fetched agent downloaded when
+         * it is not here yet and checked when it has not been, with each step
+         * on the panel while this waits ({@link PanelOptions.prepare}). What
+         * comes back is the row to spawn — the copy that was just checked —
+         * and a lease on that copy, taken on a scope of this agent's own and
+         * closed with its subprocess ({@link unbind}).
+         */
+        const unprepared = here(options.roster()).find((row) => row.id === picked.id)
+        const prepared: Prepared | null = options.prepare !== undefined
+          ? yield* options.prepare(picked.id, (step) =>
+            move({
+              fetching: {
+                id: picked.id,
+                name: picked.name,
+                step: step.kind,
+                detail: step.kind === "downloading" ? step.detail : null,
+              },
+            })
+          ).pipe(
+            Effect.ensuring(Effect.sync(() => move({ fetching: null }))),
+            Effect.mapError((why) => new HarnessUnavailable(why)),
+          )
+          : unprepared === undefined
+          ? null
+          : { row: unprepared, lease: null, version: null }
+        if (prepared === null) {
+          return yield* Effect.fail(new HarnessUnavailable(`${picked.name} cannot start on this machine`))
+        }
+        const row = prepared.row
+        const lease = yield* Scope.make()
+        if (prepared.lease !== null) yield* Scope.provide(lease)(prepared.lease)
         /**
          * THE BRING-UP CAN BE GIVEN UP ON, which is a thing only the
          * conversation can do and so a thing it is told
@@ -2420,8 +2473,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               onChange,
             }),
           catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
-        })
-        talking = { row, harness: made }
+        }).pipe(Effect.onError(() => Scope.close(lease, Exit.void)))
+        talking = { row, harness: made, lease }
         conversation = made.state()
         projecting()
         // THE AGENT SAID NO, AND IS STILL RUNNING — the one refusal a bring-up
@@ -2530,7 +2583,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  open across a restart — so it is refused in words rather than started. */
     const withRow = <A>(
       id: string,
-      use: (row: Installed) => Effect.Effect<A, OpFailure>,
+      use: (row: Pickable) => Effect.Effect<A, OpFailure>,
     ): Effect.Effect<A, OpFailure> =>
       Effect.suspend(() => {
         const row = rowFor(id)
@@ -2563,18 +2616,20 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * A memory that cannot be READ is a notice and a question, never a failure:
      * the panel works without one, exactly as it did before there was one.
      */
-    const startsWith: Effect.Effect<Installed | null> = Effect.gen(function*() {
+    const startsWith: Effect.Effect<Pickable | null> = Effect.gen(function*() {
       // ONE READ, held: the table is live now, so asking it twice in one
       // decision is two answers to one question — and this one branches on the
       // length and then takes the element, which is exactly the shape that goes
       // wrong when a row leaves between the two.
       //
-      // THE FOLD IS `here`, because "one installed agent is not a choice" is a
-      // question about what can be STARTED: a lone `not-here` row beside it is
-      // a picker that greys an option rather than a second choice, and a table
-      // of nothing but `not-here` rows is the `off` face, not a shortcut.
-      const rows = here(options.roster())
-      const only = rows.length === 1 ? rows[0] ?? null : null
+      // ONE AGENT A PERSON COULD PICK, AND IT STARTS NOW, is not a choice. A
+      // lone `not-here` row beside it is a picker that greys an option rather
+      // than a second choice. A `to-fetch` row IS a choice, and never one made
+      // for a person: picking it downloads an agent, so a lone `to-fetch` row
+      // is asked about rather than started.
+      const roster = options.roster()
+      const startable = here(roster)
+      const only = pickable(roster).length === 1 && startable.length === 1 ? startable[0] ?? null : null
       if (only !== null) return only
       const held = yield* Effect.catchTag(
         memory.recall,
@@ -3691,7 +3746,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       const at = talking
       talking = null
       conversation = null
-      if (at !== null) yield* Effect.promise(() => at.harness.stop(reason))
+      if (at !== null) {
+        yield* Effect.promise(() => at.harness.stop(reason))
+        yield* Scope.close(at.lease, Exit.void)
+      }
       // ...AND EVERY OTHER FIBER THIS PANEL STARTED, which is what
       // {@link aside} exists to make possible. They used to be
       // `Effect.forkDetach` — the GLOBAL scope, so a stopped panel's

@@ -52,12 +52,12 @@
  * nothing is stored; set means `session/list` answers (scoped EXACTLY to the
  * request's `cwd`, as the real one filters) and `session/load` replays.
  *
- * It lives beside a stub `pi` in a directory of its own because that directory
- * is what a `@pi` scenario puts on a spawned server's `OLAI_AGENT_PATH`: the
- * roster's row is the PAIR — adapter from `OLAI_ACP_PI`, agent from the probe
- * — and whether this machine "has pi" is a property of the scenario, not of
- * the laptop the run is on. The stub is never run: the adapter is handed its
- * path as `PI_ACP_PI_COMMAND` and a scripted adapter spawns nothing.
+ * It lives beside a stub `pi` in a directory of its own because the row is a
+ * PAIR — the adapter from `OLAI_ACP_PI`, the agent from `OLAI_PI` (or from
+ * the copy agent-distro downloads under the name `pi`) — and whether this
+ * machine "has pi" is a property of the scenario, not of the laptop the run
+ * is on. The stub answers `--version` and nothing else: the adapter is handed
+ * its path as `PI_ACP_PI_COMMAND` and a scripted adapter spawns nothing.
  *
  * Behaviour is keyed on the prompt text:
  *
@@ -161,6 +161,14 @@ const info = (running: boolean, queueDepth: number): void => {
 
 const turn = async (text: string): Promise<string> => {
   const said = commandLine(text);
+
+  // WHICH FETCHED COPY THIS CONVERSATION IS RUNNING. agent-distro's copy is
+  // reached through a wrapper that exports `OLAI_FAKE_COPY`; `none` is the
+  // adapter run directly, as `OLAI_ACP_PI` names it.
+  if (said.includes("which copy")) {
+    say(`copy: ${process.env.OLAI_FAKE_COPY ?? "none"}`);
+    return "end_turn";
+  }
 
   if (said === "slow") {
     // The bash call as the real one announces it: `pending`, a terminal

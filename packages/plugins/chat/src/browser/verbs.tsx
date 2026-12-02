@@ -57,6 +57,18 @@ export const rowVerbs = (
     agentReadings()?.visit(node)
     unfold(drawn)
   }
+  /** ...AND THE BARE ROW'S HALF RECORDS IT, because that is the half with
+   *  nothing on screen to show for the press: the row has no fold until the
+   *  conversation exists, and an agent that has to be downloaded first keeps
+   *  it that way for minutes ({@link ./agents/starts.ts}, drawn beside the
+   *  pill by `./agents/Standing.tsx`). A fresh start has the panel it is
+   *  drawn in and says its own refusals there. */
+  const startRecorded = (engine: { readonly id: string }) => async (drawn: string) => {
+    roster.starts.began(node, engine.id)
+    const said = await startOn(engine)(drawn)
+    roster.starts.ended(node, said ?? null)
+    return said
+  }
   if (bound?.session == null) {
     // A bare row, or one naming only an engine: `Start an agent` — a choice of
     // every engine that can start on a bare row, the named engine alone on a
@@ -65,7 +77,7 @@ export const rowVerbs = (
       ? roster.engines().filter(engine => engine.id === bound.engine) : roster.engines()
     return [{
       id: "start-agent", label: "Start an agent", writes: true,
-      choices: engines.map(engine => ({ id: `start-agent-${engine.id}`, label: engine.name, writes: true, run: startOn(engine) })),
+      choices: engines.map(engine => ({ id: `start-agent-${engine.id}`, label: engine.name, writes: true, run: startRecorded(engine) })),
     }, ...(openAbove === undefined ? [] : [openAbove])]
   }
   // A node already talking through a conversation: `Fresh start` — the node's

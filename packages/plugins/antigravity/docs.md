@@ -1,10 +1,10 @@
 # Antigravity CLI, as a chat agent
 
-olai runs the `agy` it finds on this server's search path, and offers it as **Antigravity CLI**.[^runs] For what a conversation is, read [talking to an agent](../chat.md).
+olai runs `agy` and offers it as **Antigravity CLI**. It downloads `agy` the first time you talk to it.[^runs] For what a conversation is, read [talking to an agent](../chat.md).
 
 ## What olai runs
 
-olai starts `agy acp --process-per-session` in the directory it serves.[^floor] It looks for `agy` in the directories `OLAI_AGENT_PATH` lists, which are not the ones your shell searches.[^path] The flag is there because olai hands `agy` its tools as an MCP server over HTTP.[^flag] Its switch is on the **Plugins** panel.[^off]
+olai starts `agy acp --process-per-session` in the directory it serves.[^floor] The copy it runs is the one [agent downloads](agent-distro.md) fetched, unless `OLAI_AGY` names one of your own.[^path] The flag is there because olai hands `agy` its tools as an MCP server over HTTP.[^flag] Its switch is on the **Plugins** panel.[^off]
 
 ## What it asks you about
 
@@ -18,11 +18,11 @@ olai reads a call's tool name and the current model, and names the model in the 
 
 Signing in needs a terminal on the server. The card names the command, and starts nothing.[^login] A missing `agy` is listed but cannot start.[^missing] A kolu terminal running `agy` shows Antigravity CLI's mark and state on its row ([kolu terminals](kolu.md)).
 
-[^runs]: olai ships no copy of `agy` and no adapter for it, and there is no variable for naming a different one, so the `agy` on the search path is the one that runs. The name olai shows, **Antigravity CLI**, and the "A" mark beside it are the ones kolu shows for the same agent.
+[^runs]: olai ships no copy of `agy` and no adapter for it. The program comes from the [agent downloads](agent-distro.md) plugin, which fetches it the first time a conversation needs it, checks it, and shows the version that copy reports. The name olai shows, **Antigravity CLI**, and the "A" mark beside it are the ones kolu shows for the same agent.
 
 [^floor]: `agy acp` is an Agent Client Protocol server over standard input and output, added in `agy` 1.5.0 according to Google's release notes. What this page says `agy` sends was read against `agy` 1.5.19.
 
-[^path]: `OLAI_AGENT_PATH` is the list of directories olai looks in for `agy`. If you set it, it replaces the search path rather than adding to it. Run as a user service, olai inherits neither your profile nor your login shell ([keeping it running](../deploying.md)), so an `agy` you can run in a terminal is not necessarily one this process can find.
+[^path]: `OLAI_AGY` names the `agy` program olai runs. Unset, olai downloads agent-distro's copy the first time it is used. Set to a path, olai runs that copy and downloads nothing. Set to the empty string, Antigravity CLI is switched off. An `agy` on this server's `PATH` is never run.
 
 [^flag]: Google's [ACP page](https://antigravity.google/docs/ide/extensions/acp) says of `--process-per-session`: "Required for HTTP MCP servers that your editor configures." olai does not pass `--dangerously-skip-permissions`, which the same page says to use only "in a sandboxed or disposable environment".
 
@@ -42,6 +42,6 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^steer]: Google's [ACP page](https://antigravity.google/docs/ide/extensions/acp): "Sending a prompt while a turn runs steers that turn instead of starting a new one." olai offers no **Interrupt** control for `agy` and promises no queue. What `agy` does with a message sent while a reply runs is not tried here.
 
-[^login]: Google documents `agy acp --login` to "Sign in with Google interactively in the terminal by pasting a code, then exit." Whether it reads that code from olai's card is not tried, so the card has no button. It shows the full path olai found, followed by `acp --login`, to run in a terminal on the server. Whether a running conversation sees the new sign-in is not tried.
+[^login]: Google documents `agy acp --login` to "Sign in with Google interactively in the terminal by pasting a code, then exit." Whether it reads that code from olai's card is not tried, so the card has no button. It shows the full path of the copy olai runs, followed by `acp --login`, to run in a terminal on the server. Whether a running conversation sees the new sign-in is not tried.
 
-[^missing]: Antigravity CLI is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, saying *put `agy` on this server's `PATH`*, with a link to <https://antigravity.google/docs/install>. Install it where the olai server can see it, then switch the plugin off and on to look again without restarting olai.
+[^missing]: Antigravity CLI is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. It reads that way when `OLAI_AGY` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off and no copy is named. Switch the plugin off and on to look again without restarting olai.

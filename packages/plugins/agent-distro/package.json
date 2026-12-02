@@ -19,6 +19,12 @@
     "@olai/plugin-api": "workspace:*",
     "effect": "4.1.5"
   },
+  "//devDependencies": "This row's e2e steps and nothing else. `@olai/tests` is the harness door every row that owns steps declares; `@olai/ui-primitives` spells a testid as a selector; `olai-plugin-chat` is reached only through its `./testids` static contract, because what a download looks like is drawn by the conversation panel.",
+  "devDependencies": {
+    "@olai/tests": "workspace:*",
+    "@olai/ui-primitives": "workspace:*",
+    "olai-plugin-chat": "workspace:*"
+  },
   "olai": {
     "knobs": {
       "OLAI_AGENT_DISTRO_INDEX": {

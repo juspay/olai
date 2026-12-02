@@ -61,7 +61,11 @@ const MANIFEST = manifestOf(PIN)
 process.env.KOLU_ACP_AGENT = ""
 process.env.OLAI_ACP_CODEX = ""
 process.env.OLAI_ACP_PI = ""
-process.env.OLAI_AGENT_PATH = ""
+process.env.OLAI_OPENCODE = ""
+process.env.OLAI_OMP = ""
+process.env.OLAI_AGY = ""
+process.env.OLAI_PI = ""
+process.env.OLAI_AGENT_DISTRO_INDEX = ""
 
 /** Hang detector around a real listen. Longer than {@link BOOT_TIMEOUT} so a
  *  slow boot fails on the serving line (or bun would steal it at 5s and say

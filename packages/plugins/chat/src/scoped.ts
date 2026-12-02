@@ -9,6 +9,7 @@ import { Deferred, Duration, Effect, Exit, Fiber, Scope, Semaphore } from "effec
 
 import { AgentGone, type StopReason } from "@kolu/acp-client"
 import type { Panel, PanelOptions, WakeScope } from "./chat.ts"
+export type { Prepared } from "./chat.ts"
 import { makePanel } from "./chat.ts"
 import { here } from "./agents/roster.ts"
 import * as Memory from "./memory.ts"
@@ -242,6 +243,12 @@ interface NodeSlot {
    * failed one. This is not routing history: superseded records only successful
    * replacements and remains meaningful after notification delivery resumes. */
   mutingReaders: boolean
+  /** The state this slot's readers were last sent from `onState`. While an
+   *  open is muted they keep it, and only its `fetching` moves: the download
+   *  and check of the agent being started are what a person waiting on that
+   *  open is owed, and nothing else about the conversation-to-be is theirs
+   *  yet. */
+  shown: ReturnType<Panel["state"]>
   /** Replacements this slot made, keyed by engine and session; owned by it.
    *  Kept for the slot's whole life, because a VISIT to one of these pairs is
    *  a history visit for as long as the slot exists. Withdrawn only when the
@@ -764,7 +771,13 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                   slot.generation++
                 }
                 if (active.kind === "node" && active.slot === slot) panelOptions.onState(state)
-                if (!slot.mutingReaders) for (const reader of readingListeners(slot) ?? []) reader.state(state)
+                if (!slot.mutingReaders) {
+                  slot.shown = state
+                  for (const reader of readingListeners(slot) ?? []) reader.state(state)
+                } else if (state.fetching !== slot.shown.fetching) {
+                  slot.shown = { ...slot.shown, fetching: state.fetching }
+                  for (const reader of readingListeners(slot) ?? []) reader.state(slot.shown)
+                }
                 liveMoved()
               },
               onTranscript: (change) => {
@@ -778,6 +791,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           slot = {
             uses: 1,
             mutingReaders: false,
+            shown: panel.state(),
             superseded: new Set(),
             lagging: new Set(),
             openingFor: null,

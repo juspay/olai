@@ -7,9 +7,9 @@ Feature: Signing in to opencode from inside olai
   `--answer` flag fills a provider's form and never the key (2.2.7, captured).
   Olai's sign-in card is a pipe and a paste box, so there is no shape of it
   that could finish this one. What it draws instead is the command, with the
-  binary the probe found in front of it, because an engine olai reached
-  through its own agent search path is not on that person's shell `PATH`
-  either.
+  path of the copy olai runs in front of it, because an engine olai downloaded
+  — or was pointed at with `OLAI_OPENCODE` — is not on that person's shell
+  `PATH` at all.
 
   Background:
     Given I open the app
@@ -24,7 +24,7 @@ Feature: Signing in to opencode from inside olai
     And I send the chat message
     Then the panel offers a sign-in
     # THE WHOLE CLAIM, in three parts: the method is drawn and it has no
-    # button; the command names the FILE the probe found rather than the bare
+    # button; the command names the FILE olai runs rather than the bare
     # word opencode writes into its own `_meta` corner; and nothing was run.
     # The third is the one the previous round got wrong — the fake writes a
     # marker the instant anybody starts it with `--login`, so its absence is

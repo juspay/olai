@@ -1,6 +1,5 @@
 /**
- * WHERE THIS PACKAGE MAY LOOK FOR AN AGENT, and what it says when it found
- * none.
+ * WHAT THIS PACKAGE SAYS WHEN IT FOUND NO AGENT.
  *
  * ## What used to be here, and where it went
  *
@@ -11,15 +10,12 @@
  * was one engine's own door onto one pin, and it is in that engine's directory
  * with that engine's patches (`olai-plugin-pi`'s `server.ts`).
  *
- * ## What is left, and why both halves are core's
+ * ## What is left, and why it is core's
  *
- * WHERE THE PROBES LOOK, and WHAT A PERSON IS TOLD when nothing answered.
- * Neither is one engine's: the search path is a fact about this SERVE (a systemd
- * unit inherits neither your profile nor your login shell), and the log line is
- * about the roster as a whole rather than about any row of it. What the line may
- * NOT do is name an engine — core displays a sentence and never composes one —
- * so it says how olai looked and points at the panel, which draws each enabled
- * engine's own words.
+ * WHAT A PERSON IS TOLD when nothing answered: the log line is about the roster
+ * as a whole rather than about any row of it. What the line may NOT do is name
+ * an engine — core displays a sentence and never composes one — so it points at
+ * the panel, which draws each enabled engine's own words.
  *
  * With no agent, olai serves the outlines exactly as it does with one: reading a
  * directory does not depend on an agent being installed. What it does NOT do is
@@ -35,12 +31,6 @@ import type { OffBecause } from "olai-plugin-chat/wire"
  *  vocabulary. It names an executable resource. */
 export { AGENT_ENV }
 
-/** ... and the one saying where the OTHER agents are looked for. Its rules are
- *  {@link ./agents/roster.ts}'s; spelled here because a module that imported the
- *  roster for one string would be the roster importing itself (the roster reads
- *  this file). */
-export const AGENT_PATH_ENV = "OLAI_AGENT_PATH"
-
 /**
  * Why the roster is EMPTY, as a line for the log.
  *
@@ -52,9 +42,8 @@ export const AGENT_PATH_ENV = "OLAI_AGENT_PATH"
  * wire. One reading, two readers.
  *
  * The two reasons need different remedies. With no engine rows enabled, change
- * file enablement. With engines enabled but no executable found, check their
- * resource paths. The latter log line names the search path so a person can
- * diagnose an installed executable that this process cannot find.
+ * file enablement. With engines enabled and none of them startable or
+ * downloadable, each row's own sentence says what it is missing.
  *
  * NO ENGINE IS NAMED IN ANY OF THEM, and that is not a loss of detail — it is
  * the fence. Which engines this build has is a list of ROWS, each with its own
@@ -71,9 +60,9 @@ export const whyNoAgent = (because: OffBecause): string => {
         `is a selection that enables none of them (or an engine fiber that failed — the ` +
         `plugins readout says which). The outlines are served as usual.`
     case "none-installed":
-      return `no agent: every engine this serve has was asked and this machine has none of ` +
-        `them — nothing was found on ${AGENT_PATH_ENV} (or PATH, where that is unset), and no ` +
-        `adapter was baked in. The outlines are served as usual, and every chat says the ` +
-        `same thing with each engine's own words on how to get it.`
+      return `no agent: every engine this serve has was asked and none of them can start ` +
+        `here — no adapter was baked in, no copy of the agent's own was named, and none can be ` +
+        `downloaded. The outlines are served as usual, and every chat says the same thing ` +
+        `with each engine's own words on what it is missing.`
   }
 }

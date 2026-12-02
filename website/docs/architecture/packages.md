@@ -60,7 +60,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | Plugin | What it is |
 | --- | --- |
 | `alerts` | Permission to notify you, the sound, and the badge on the icon, owned by a channel that belongs to one browser tab. |
-| `antigravity` | Running Antigravity CLI, found as `agy` on the search path agents are looked for on. |
+| `antigravity` | Running Antigravity CLI, the `agy` olai downloads or `OLAI_AGY` names. |
 | `browsing` | The web browser olai runs for your agents: the pane it draws, shared sign-ins and per-conversation overrides. |
 | `capture` | Capturing a row into the inbox, and the command palette prefix that does it. |
 | `chat` | Conversations with coding agents: the chat pages, the scheduler for agents bound to a row, and the slots it reserves. |
@@ -82,12 +82,12 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `mcp` | The `/mcp` address: the protocol server, the tools it offers and the tickets a session needs. |
 | `navigation` | Addresses, history, which pane has focus, and the command palette. |
 | `odu` | Working with odu: the chip for a run, the matrix of runs, and sending run events into a conversation. |
-| `omp` | Running Oh My Pi, found on the search path agents are looked for on. |
-| `opencode` | Running opencode, found on the same search path. |
+| `omp` | Running Oh My Pi, the `omp` olai downloads or `OLAI_OMP` names. |
+| `opencode` | Running opencode, the copy olai downloads or `OLAI_OPENCODE` names. |
 | `outline-olai` | Outline files: claiming that file kind, the parser, and the writer that puts a file back in canonical form. |
 | `outlines` | Outline pages: the rows, the editor, folds, the filter and the menu on a row. |
 | `pdf` | PDF files: claiming that file kind, the viewer, and serving them under `/media/`. |
-| `pi` | Running pi, which comes in two parts: an adapter olai pins, and the agent itself, which the machine supplies. |
+| `pi` | Running pi, which comes in two parts: an adapter olai pins, and the agent itself, which olai downloads. |
 | `pins` | The shelf of pinned files in the sidebar, and the palette commands that pin and unpin. |
 | `plugin-inspector` | The plugins panel: the switches, the reports of what happened at start-up, and retrying a plugin that failed. |
 | `preferences` | The preferences panel, and the section other plugins add their own controls to. |

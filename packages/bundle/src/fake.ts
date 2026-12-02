@@ -30,9 +30,19 @@ export interface Fake {
    *  at when a scenario asks. `""` is that row's off switch, exactly the way
    *  the wrapper's own empty default is. */
   readonly adapter?: { readonly knob: string; readonly exe: string };
-  /** A directory for `OLAI_AGENT_PATH` when a scenario asks for this engine
-   *  (`@<word>`): what a probe on the host would find this engine at. */
-  readonly searchPath?: string;
+  /** The engine half of an agent olai RUNS: the engine's own override
+   *  variable (`OLAI_OPENCODE`, `OLAI_OMP`, …), the scripted executable to
+   *  point it at when a scenario asks, and the name agent-distro downloads
+   *  that program under. Unset, olai fetches the harness; a path is that
+   *  copy; `""` is the engine switched off — exactly {@link adapter}'s three
+   *  states, which is why the two are shaped alike. A scenario that asks for
+   *  the DOWNLOAD leaves the variable unset and the harness name is what its
+   *  stand-in index publishes under. */
+  readonly program?: {
+    readonly knob: string
+    readonly exe: string
+    readonly harness: string
+  };
   /** A directory put FIRST on every spawned server's PATH, whatever the
    *  scenario asked — the machine this engine is on is on the box. */
   readonly path?: string;
