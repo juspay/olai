@@ -1,5 +1,5 @@
 import { createEffect, createMemo, mapArray, on, onCleanup, untrack, type Accessor } from "solid-js"
-import { createStore } from "solid-js/store"
+import { createStore, produce } from "solid-js/store"
 import type { LivePane } from "./routing.tsx"
 import { atElement, fileNamed, type Route } from "./routes.ts"
 import { nodeTargets } from "./nodes.ts"
@@ -22,28 +22,31 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
   const [asked, setAsked] = createStore<Record<string, string | undefined>>({})
   const ready = createMemo(() => !!fileClaims() && directory()?.standing() !== "reading")
   const watch = mapArray(panes, pane => {
-    createEffect(on(pane.route, () => setAsked(pane.id, undefined), { defer: true }))
+    createEffect(on(pane.route, () => setAsked(produce((all) => { delete all[pane.id] })), { defer: true }))
     const want = createMemo(() => {
       const id = asked[pane.id]
       return id === undefined ? { id: revealed(pane.route()), how: "replace" as How } : { id, how: "push" as How }
     }, undefined, { equals: (a, b) => a.id === b.id && a.how === b.how })
     createEffect(() => {
       const { id, how } = want(), provider = nodeTargets.read()
-      setStatus(pane.id, id === undefined || how === "push" ? undefined : "finding")
+      setStatus(produce((all) => { if (id === undefined || how === "push") delete all[pane.id]; else all[pane.id] = "finding" }))
       if (id === undefined || !provider || !ready()) return
       const home = provider.home(id)
       createEffect(() => {
         const file = home(), claims = fileClaims()
         if (file === null || file instanceof Error) {
           // A followed link that cannot land leaves the page as it was.
-          if (how === "push") return setAsked(pane.id, undefined)
-          return setStatus(pane.id, file === null ? "missing" : "unavailable")
+          if (how === "push") return setAsked(produce((all) => { delete all[pane.id] }))
+          return setStatus(produce((all) => { all[pane.id] = file === null ? "missing" : "unavailable" }))
         }
         const route = file === undefined || !claims ? undefined : atElement(claims, file, id)
         if (route && fileNamed(route) !== undefined) untrack(() => arrive(pane.index(), route, how))
       })
     })
-    onCleanup(() => { setStatus(pane.id, undefined); setAsked(pane.id, undefined) })
+    onCleanup(() => {
+      setStatus(produce((all) => { delete all[pane.id] }))
+      setAsked(produce((all) => { delete all[pane.id] }))
+    })
   })
   createEffect(watch)
   /** Select the row in place when this pane already draws it. */
@@ -62,7 +65,7 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
       if (visible(index, route)) return true
       const pane = panes()[index], id = revealed(route)
       if (!pane || id === undefined || !nodeTargets.read() || !ready()) return false
-      setAsked(pane.id, id)
+      setAsked(produce((all) => { all[pane.id] = id }))
       return true
     },
     status(index: number) { const id = panes()[index]?.id; return id ? status[id] : undefined },

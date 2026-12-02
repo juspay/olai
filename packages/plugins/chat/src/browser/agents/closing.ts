@@ -27,7 +27,7 @@
  * warning. Should the other doors learn to ask, this is the copy the question
  * would be built from.
  */
-import { createStore } from "solid-js/store"
+import { createStore, produce } from "solid-js/store"
 import { itemOf } from "@olai/format"
 import { heldService } from "@olai/ui-primitives/held.ts"
 
@@ -71,7 +71,7 @@ export const createCloses = () => {
   const [closes, setCloses] = createStore<Record<string, number | undefined>>({})
   return {
     at: (key: string): number => closes[key] ?? 0,
-    closed: (key: string) => setCloses(key, (count) => (count ?? 0) + 1),
+    closed: (key: string) => setCloses(produce((all) => { all[key] = (all[key] ?? 0) + 1 })),
   }
 }
 const held = heldService<ReturnType<typeof createCloses>>()

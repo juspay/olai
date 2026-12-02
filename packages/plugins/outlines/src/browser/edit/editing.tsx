@@ -59,7 +59,7 @@ import {
   useContext,
   createSelector,
 } from "solid-js"
-import { createStore, unwrap } from "solid-js/store"
+import { createStore, produce, unwrap } from "solid-js/store"
 import { Result } from "effect"
 
 import { datePick } from "../date/pick.ts"
@@ -466,12 +466,12 @@ export const createEditor = (
       if (at) seat(at).parked.push(ghost)
     }
     untrack(() => batch(() => {
-      for (const key of Object.keys(locations)) if (!next.has(key)) setLocations(key, undefined)
+      for (const key of Object.keys(locations)) if (!next.has(key)) setLocations(produce((all) => { delete all[key] }))
       for (const [key, value] of next) {
         const old = locations[key]
         if (old?.live === value.live && old.parked.length === value.parked.length
           && unwrap(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
-        setLocations(key, value)
+        setLocations(produce((all) => { all[key] = value }))
       }
     }))
   })

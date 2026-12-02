@@ -1,4 +1,4 @@
-import { createStore } from "solid-js/store"
+import { createStore, produce } from "solid-js/store"
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import type { Lane, Router } from "./routing.tsx"
 import {
@@ -117,8 +117,8 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
     report(index, reading) {
       const id = ids()[untrack(index)]!
       const row = createMemo(reading, undefined, { equals: samePageInfo })
-      setReports(id, () => row)
-      onCleanup(() => { if (untrack(() => reports[id]) === row) setReports(id, undefined) })
+      setReports(produce((all) => { all[id] = row }))
+      onCleanup(() => { if (untrack(() => reports[id]) === row) setReports(produce((all) => { delete all[id] })) })
     },
     // THE ROSTER-DEPENDENT HALF OF THE GRAMMAR, on the router that holds the
     // routes — one binding over this row's own claim table (`./pages.ts`), so

@@ -1,4 +1,4 @@
-import { createStore } from "solid-js/store"
+import { createStore, produce } from "solid-js/store"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
 import { type Accessor, createEffect, createMemo, createSignal, on, createRoot, getOwner, runWithOwner, onCleanup } from "solid-js"
@@ -168,7 +168,11 @@ export const createAgentReadings = (agents: Roster) => {
     },
     /** The unsent words for `owner`, and the setter that replaces them. */
     unsent: (owner: Unsent) => unsent[unsentKey(owner)] ?? "",
-    setUnsent: (owner: Unsent, text: string) => setUnsent(unsentKey(owner), text === "" ? undefined : text),
+    setUnsent: (owner: Unsent, text: string) => setUnsent(produce((all) => {
+      const key = unsentKey(owner)
+      if (text === "") delete all[key]
+      else all[key] = text
+    })),
     needsSurface: (element: HTMLElement, shown: () => boolean) => {
       const row = { element, shown }
       needsSurfaces.add(row)
@@ -185,8 +189,14 @@ export const createAgentReadings = (agents: Roster) => {
      *  scrolls it into view wherever it stands. */
     focusConversations: () => { (drawnIn(needsSurfaces) ?? drawnIn(rosterSurfaces))?.element.focus() },
     visiting: (node: string) => visits[node],
-    visit: (node: string, to?: Conversing) => { setVisits(node, to); setResumed(node, undefined) },
-    resume: (node: string, to: Conversing) => { setVisits(node, undefined); setResumed(node, to) },
+    visit: (node: string, to?: Conversing) => {
+      setVisits(produce((all) => { if (to === undefined) delete all[node]; else all[node] = to }))
+      setResumed(produce((all) => { delete all[node] }))
+    },
+    resume: (node: string, to: Conversing) => {
+      setVisits(produce((all) => { delete all[node] }))
+      setResumed(produce((all) => { all[node] = to }))
+    },
     resuming: (node: string) => resumed[node],
     reveal: (node: string) => {
       const live = [...(readings().get(node) ?? [])].filter(chat => isShown(chat))

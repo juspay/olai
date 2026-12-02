@@ -7,7 +7,7 @@ import { useRouter } from "../routing.tsx"
  */
 import { Key } from "@solid-primitives/keyed"
 import { type Accessor, createComputed, For, Show } from "solid-js"
-import { createStore } from "solid-js/store"
+import { createStore, produce } from "solid-js/store"
 import type { needlesFrom } from "@olai/format"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { Result } from "olai-plugin-search/ui/Result.tsx"
@@ -36,8 +36,10 @@ const createHeadings = (rows: Accessor<ReadonlyArray<{ readonly id: string; read
       next.set(row.id, row.section !== undefined && row.section !== before ? row.section : undefined)
       before = row.section
     }
-    for (const id of Object.keys(headings)) if (!next.has(id) && headings[id] !== undefined) setHeadings(id, undefined)
-    for (const [id, heading] of next) if (headings[id] !== heading) setHeadings(id, heading)
+    for (const id of Object.keys(headings)) if (!next.has(id) && headings[id] !== undefined) setHeadings(produce((all) => { delete all[id] }))
+    for (const [id, heading] of next) if (headings[id] !== heading) {
+      setHeadings(produce((all) => { if (heading === undefined) delete all[id]; else all[id] = heading }))
+    }
   })
   return (id: string) => headings[id]
 }
