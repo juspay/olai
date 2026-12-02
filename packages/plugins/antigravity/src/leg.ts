@@ -42,6 +42,9 @@ import { jointed } from "@olai/plugin-api/tool-names"
 
 // ── which tool a call is ───────────────────────────────────────────────
 
+/** What `agy` puts in front of an MCP tool's name: `mcp_<server>_<tool>`. */
+const PREFIX = "mcp_"
+
 /**
  * THE ONE READING `mcp_<server>_<tool>` HAS, or `null` when it has another.
  *
@@ -52,8 +55,8 @@ import { jointed } from "@olai/plugin-api/tool-names"
  * be trusted.
  */
 export const reading = (name: string): { readonly server: string; readonly tool: string } | null => {
-  if (!name.startsWith("mcp_")) return null
-  const rest = name.slice("mcp_".length)
+  if (!name.startsWith(PREFIX)) return null
+  const rest = name.slice(PREFIX.length)
   const at = rest.indexOf("_")
   if (at <= 0 || at === rest.length - 1 || rest.includes("_", at + 1)) return null
   return { server: rest.slice(0, at), tool: rest.slice(at + 1) }
@@ -68,7 +71,7 @@ export const reading = (name: string): { readonly server: string; readonly tool:
  * inside a handed server's prefix: the name cannot say where the server ends.
  * A row may be drawn under the wrong server for that; nothing is approved by it.
  */
-export const spelling = (server: string): string => `mcp_${server}_`
+export const spelling = (server: string): string => `${PREFIX}${server}_`
 
 /**
  * The programmatic name of a tool, out of the FIELD the frame carries it in —
