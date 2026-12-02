@@ -326,12 +326,11 @@ export function Composer(props: {
    * Deduped with the armed door winning its place: a node armed from a row and
    * then also named in the sentence is one node, and one chip.
    */
-  const subjects = createMemo<ReadonlyArray<string>, undefined>(
+  const subjects = createMemo<ReadonlyArray<string>>(
     // A `Set` keeps insertion order and the FIRST occurrence wins, which is the
     // dedupe rule stated above without a filter to spell it (`../edges/named.ts`
     // leans on the same guarantee).
     () => [...new Set([...armedNodes(), ...namedIn(draft(), taken())])],
-    undefined,
     // BY VALUE, because this list is a QUESTION and not a rendering: what reads
     // it asks the server what these ids are called ({@link ./chips.ts}), and
     // what feeds it is the DRAFT — so every keystroke of a sentence with one

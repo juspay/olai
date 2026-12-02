@@ -87,7 +87,7 @@ export function Pin(props: {
       // `../drag/Handle.tsx` turns it off on the bullet: this app measures its
       // own boxes, so the platform's drag has nothing to offer it and
       // everything to take.
-      draggable={false}
+      draggable="false"
       onDragStart={(event) => event.preventDefault()}
       // CAPTURE, so the link inside never sees the click at all: by the time
       // one bubbled the browser would already be navigating to the page whose

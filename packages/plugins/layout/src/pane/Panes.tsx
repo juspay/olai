@@ -17,7 +17,7 @@
  */
 import { TESTID } from "olai-plugin-layout/testids"
 import type {Navigation} from "olai-plugin-navigation/contract"
-import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,Show } from "solid-js"
+import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,onSettled,Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
@@ -220,6 +220,12 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     <div ref={row} class="flex min-h-0 min-w-0 flex-1">
       <For each={router.panes()}>{pane => {
         let element: HTMLDivElement | undefined
+        let scrollHost: HTMLDivElement | undefined
+        // The pane's element is lent to the pane for as long as this drawing
+        // stands, and its scroll host is remembered for as long: both are
+        // released by this owner, since a ref has none to register them with.
+        onSettled(() => pane.mount(element!))
+        onCleanup(() => { if (scrollHost !== undefined) scrolls.delete(scrollHost) })
         const share = createMemo(() => grow()[pane.index()] ?? 0)
         const drawn = createMemo(() => !router.split() || (columns() ? share() > 0 : focused(pane.index())))
         const shown = createMemo(() => router.shown() && drawn())
@@ -229,7 +235,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
             <Divider left={pane.index() - 1} right={pane.index()} row={() => row} onLive={setLive} />
           </Show>
           <Show when={columns() && share() === 0}><Rail index={pane.index()} pane={reading()} focused={() => focused(pane.index())} /></Show>
-          <div ref={root => { element = root; onCleanup(pane.mount(root)) }}
+          <div ref={root => { element = root }}
             data-pane-id={pane.id}
             style={{ display: drawn() ? undefined : "none", "flex-grow": columns() ? String(share()) : "1", "flex-basis": "0" }}
             // WHICH PANE HAS THE CARET: a 2px accent edge along its TOP, and
@@ -243,7 +249,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
               "pt-[2px]": columns() && !focused(pane.index()),
             }]}>
             <Show when={columns()}><Header index={pane.index()} pane={reading()} row={() => row} focused={() => focused(pane.index())} /></Show>
-            <div ref={host => { scrolls.set(host, { top: 0, left: 0, anchor: undefined }); onCleanup(() => scrolls.delete(host)) }} class={["flex min-h-0 flex-1 flex-col", { "overflow-y-auto": columns() }]}
+            <div ref={host => { scrollHost = host; scrolls.set(host, { top: 0, left: 0, anchor: undefined }) }} class={["flex min-h-0 flex-1 flex-col", { "overflow-y-auto": columns() }]}
               // WHAT A STICKY ROW INSIDE THIS PAGE CLEARS. A column is its own
               // scrollport and its top already clears the app's chrome, so it
               // reserves nothing; a phone reserves the bar, and the tab strip

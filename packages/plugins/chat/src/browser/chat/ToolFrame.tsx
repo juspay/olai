@@ -210,7 +210,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
       data-testid={TESTID.chatTool}
       data-tool-status={status()}
       data-tool-id={props.entry.id}
-      data-unfolded={open()}
+      data-unfolded={String(open())}
     >
       {/* The fold, named — because it is no longer the only control in this
           frame: what the call CHANGED is drawn under it, and the node an olai

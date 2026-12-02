@@ -59,7 +59,7 @@ export function LevelView(props: {
   readonly options: ReadonlyArray<PaletteOption> | undefined
   /** Whether this option is the chosen one — a selector, so moving the
    *  choice wakes the two options it moves between. */
-  readonly chosen: (id: string | undefined) => boolean
+  readonly chosen: (id: string) => boolean
   readonly needles: ReturnType<typeof needlesFrom>
   readonly onHover: (index: number) => void
   readonly onSelect: (item: PaletteItem) => void

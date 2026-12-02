@@ -242,7 +242,7 @@ export function Entry(props: {
       data-testid={TESTID.chatEntry}
       data-kind={props.entry.kind}
       data-entry-id={props.entry.id}
-      data-streaming={props.entry.kind === "agent" && props.entry.streaming === true}
+      data-streaming={String(props.entry.kind === "agent" && props.entry.streaming === true)}
     >
       <Switch>
         <Match when={ofKind("user")}>

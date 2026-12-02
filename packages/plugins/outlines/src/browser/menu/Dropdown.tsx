@@ -163,6 +163,7 @@ export function Dropdown(props: {
   const here = useHere()
   const afterGesture = createAfterGesture()
   let lastFocused: HTMLElement | undefined
+  const focusAfterMount = focusMenuAfterMount(shown)
   const rememberFocus = (event: FocusEvent) => {
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the
@@ -306,7 +307,7 @@ export function Dropdown(props: {
           // has placed it, and a focus that scrolled to that first box
           // jumped the page out from under the row the menu belongs to.
           const remembered = lastFocused
-          focusMenuAfterMount(el, shown, () => {
+          focusAfterMount(el, () => {
             if (remembered?.isConnected) return remembered
             // Reopening with the keyboard lets Kobalte focus its first item.
             // Moving back to the panel would leave that item selected in its

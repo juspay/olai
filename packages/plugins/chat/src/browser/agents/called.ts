@@ -138,7 +138,9 @@ export const namesNode = (id: Accessor<string | null>, title: Accessor<string | 
   createEffect(() => {
     const node = id()
     const said = node === null ? null : title()
-    return node === null || said === null ? null : [node, said] as const
-  }, said => { titles.read()?.says(token, said) })
+    // The registry is read here, tracked, so one held after this page drew
+    // still hears what the node is called.
+    return { registry: titles.read(), said: node === null || said === null ? null : [node, said] as const }
+  }, ({ registry, said }) => { registry?.says(token, said) })
   onCleanup(() => titles.read()?.says(token, null))
 }

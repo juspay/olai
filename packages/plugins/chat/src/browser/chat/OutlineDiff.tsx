@@ -78,7 +78,7 @@ export function OutlineDiff(props: {
       class="mt-1 overflow-hidden rounded-control border border-rule"
       data-testid={TESTID.chatOutlineDiff}
       data-path={props.diff.path}
-      data-expanded={open()}
+      data-expanded={String(open())}
     >
       <p class="group/row relative flex items-baseline gap-2 border-b border-rule px-2 py-1 font-mono text-caption">
         <Grip has={changes().length > 0} carry={carry} />

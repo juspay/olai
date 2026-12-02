@@ -78,6 +78,13 @@ export const createToday = (): Accessor<string> => {
     timer = setTimeout(reread, untilMidnight(now))
   }
 
+  // Coming BACK to the page, which is the moment the answer is looked at. Only
+  // on the way in: a tab being hidden is nobody reading it, and a day changed
+  // for nobody can wait until there is somebody.
+  const woke = (): void => {
+    if (document.visibilityState === "visible") reread()
+  }
+
   // Aimed and listened for once the first settle is past — the read and the
   // listener are this hook's setup, and the teardown rides back with them.
   // The first aim is the same call: there is no timer to clear yet, and

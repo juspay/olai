@@ -60,7 +60,7 @@ export function Handle(props: {
       // never appeared. `draggable` says no on the way in; the handler is what
       // catches the inner anchor, whose own draggability is not this span's to
       // set.
-      draggable={false}
+      draggable="false"
       onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => dragging.grab(event, props.row)}
       // The platform's own long press, for the one that raises it as an event:

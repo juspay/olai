@@ -27,7 +27,7 @@ export const publishLayoutCss = (thumbed: () => boolean = () => false): void => 
   })
   createEffect(
     () => ({
-      sidebar: sidebarOpen() ? `${sidebarWidth()}px` : "var(--width-rail)",
+      column: sidebarOpen() ? `${sidebarWidth()}px` : "var(--width-rail)",
       // The thumb bar is the phone's: a desktop reserves nothing at its foot.
       bottom: thumbed() && !desktop() ? "var(--height-thumbs)" : "0px",
       // WHAT AN IN-PAGE JUMP KEEPS CLEAR. On a phone the DOCUMENT is the
@@ -41,7 +41,7 @@ export const publishLayoutCss = (thumbed: () => boolean = () => false): void => 
     }),
     (next) => {
       const root = document.documentElement
-      root.style.setProperty("--width-sidebar", next.sidebar)
+      root.style.setProperty("--width-sidebar", next.column)
       root.style.setProperty("--height-bottom-chrome", next.bottom)
       if (next.scrollPadding === undefined) root.style.removeProperty("scroll-padding-top")
       else root.style.setProperty("scroll-padding-top", next.scrollPadding)

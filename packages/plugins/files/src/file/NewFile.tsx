@@ -153,7 +153,7 @@ export function NewFile(props: {
           enterkeyhint="done"
           autocorrect="off"
           autocapitalize="none"
-          spellcheck={false}
+          spellcheck="false"
           value={path()}
           // The caret in the box the moment it is drawn, on the microtask the
           // date picker's own field uses — a timer here would be a third

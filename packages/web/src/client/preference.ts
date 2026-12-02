@@ -224,9 +224,11 @@ export const createPreference = <T>(
   key: string,
   codec: PreferenceCodec<T>,
 ): Preference<T> => {
-  const [value, setValue] = createSignal(codec.parse(readPreference(key)))
-  // Wrapped so a T that is itself a function could never be taken for Solid's
-  // updater form.
+  // Read through a compute rather than passed as a value, so a T that is
+  // itself a function is held as the value and never taken for a compute;
+  // the compute reads nothing reactive, so nothing re-runs it. Writes are
+  // wrapped for the same reason, against Solid's updater form.
+  const [value, setValue] = createSignal<T>(() => codec.parse(readPreference(key)))
   const hold = (next: T): void => void setValue(() => next)
   return {
     value,

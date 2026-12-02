@@ -167,7 +167,7 @@ export function Header(props: {
               type="button"
               class={`${TARGET_BOX} -ml-1 inline-flex items-center justify-center rounded-control text-muted hover:text-ink md:hidden`}
               data-testid={TESTID.sidebarToggle}
-              data-open={menu().open}
+              data-open={String(menu().open)}
               aria-expanded={menu().open ? "true" : "false"}
               aria-label={menu().open ? "Hide sidebar" : "Show sidebar"}
               onClick={() => menu().onToggle()}

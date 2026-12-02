@@ -30,7 +30,9 @@ const choice = <T extends { readonly name: string }>(config: {
     if (previous === null) root.removeAttribute(config.attribute)
     else root.setAttribute(config.attribute, previous)
   }))
-  const [current, setCurrent] = createSignal(config.fallback())
+  // T is a record with a name, never a function, so the fallback is a plain
+  // value and not a compute; the type cannot say so of a generic T.
+  const [current, setCurrent] = createSignal<T>(config.fallback() as Exclude<T, Function>)
   const [picked, setPicked] = createSignal<T | undefined>(undefined)
   const show = (selected: T | undefined) => {
     if (selected === undefined) root.removeAttribute(config.attribute)

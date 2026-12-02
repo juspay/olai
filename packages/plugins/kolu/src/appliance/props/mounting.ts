@@ -50,7 +50,7 @@ import { onSettled } from "solid-js"
  * drift apart, which is the same pairing `Effect.acquireRelease` is on the
  * other side of this tree.
  *
- * `failed` is the arm a bare `await` in an `onMount` does not have at all: a
+ * `failed` is the arm a bare `await` in an `onSettled` does not have at all: a
  * chunk that will not fetch is an ordinary thing on a flaky connection, and
  * without this the rejection lands on the console as an unhandled promise and
  * the reader is left looking at an empty box that never says why.

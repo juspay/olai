@@ -107,7 +107,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
             enterkeyhint="done"
             autocorrect="off"
             autocapitalize="none"
-            spellcheck={false}
+            spellcheck="false"
             // The caret goes here as the list attaches — it was opened to be
             // typed in. `queueMicrotask` for the reason every panel in this
             // client uses one: the element is not in the document when the

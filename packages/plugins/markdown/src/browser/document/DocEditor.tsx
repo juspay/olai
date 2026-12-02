@@ -118,7 +118,7 @@ export function DocEditor(props: {
         class="min-h-[60vh] w-full resize-y rounded-control border border-rule bg-panel p-3 font-mono text-body leading-relaxed text-ink outline-none focus:border-accent"
         data-testid={TESTID.documentEditor}
         aria-label={`Edit ${props.file}`}
-        spellcheck={false}
+        spellcheck="false"
         value={text()}
         onInput={(event) => {
           setText(event.currentTarget.value)

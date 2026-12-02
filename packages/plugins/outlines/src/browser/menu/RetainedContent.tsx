@@ -1,4 +1,4 @@
-import { children, Show } from "solid-js"
+import { children, onCleanup, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { useShown } from "olai-plugin-navigation/routing"
 
@@ -19,12 +19,17 @@ export function RetainedContent(props: {
 }
 
 /** Kobalte defers list autofocus. Restore afterwards, while each menu decides
- * which of its own entries should receive focus. Called from a ref, which runs
- * with no owner, so the timer guards itself rather than being cleaned up: an
- * element that has left the document by the next tick, or a pane that has
- * stopped being the shown one, is not focused. */
-export function focusMenuAfterMount(element: HTMLElement, shown: () => boolean, target: () => HTMLElement | undefined) {
-  setTimeout(() => {
-    if (shown() && element.isConnected) target()?.focus({ preventScroll: true })
-  }, 0)
+ * which of its own entries should receive focus. Made in the menu's body, so a
+ * pending focus is cancelled when the menu goes; handed each mounted panel from
+ * its ref. A panel that has left the document by the next tick, or a pane that
+ * has stopped being the shown one, is not focused. */
+export function focusMenuAfterMount(shown: () => boolean) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => clearTimeout(timer))
+  return (element: HTMLElement, target: () => HTMLElement | undefined): void => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (shown() && element.isConnected) target()?.focus({ preventScroll: true })
+    }, 0)
+  }
 }

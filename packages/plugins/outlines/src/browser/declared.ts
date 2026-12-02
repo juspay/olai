@@ -68,13 +68,13 @@ import { heldService } from "@olai/ui-primitives/held.ts"
  * the wire returns, and without it those spans would stay plain for as long as
  * the message is on screen.
  *
- * ## Why this is not a `createResource`
+ * ## Why this is not a `createSettled`
  *
  * The doors beside it are (`../search/nodes.ts` and `../complete/asking.ts`
  * through `../settled.ts`, and `../filter/asking.ts` with its own), and they
  * ask a different KIND of question: one query, one answer, and an
  * answer to a query the reader has moved on from is worthless — which is
- * exactly what that primitive is for, since it drops the answer to a source
+ * exactly what that asker is for, since it drops the answer to a source
  * that has since moved. Nothing here is ever stale. Answers ACCUMULATE, in any
  * order, into one map of what this message has been told; an id answered a
  * second later is as true as one answered at once, and the last answer must
@@ -274,7 +274,7 @@ let reported = 0
  * answer's QUESTION against what is wanted now, and `../filter/asking.ts` does
  * the same by identity. Neither fits here — there is no question the reader is
  * typing and no settle to sit behind (the header says why this is not a
- * `createResource` at all) — so what is left is the order the calls LEFT in,
+ * `createSettled` at all) — so what is left is the order the calls LEFT in,
  * which is a counter.
  */
 const said = (seq: number, message: string | null): void => {

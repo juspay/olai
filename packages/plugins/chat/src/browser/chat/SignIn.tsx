@@ -147,7 +147,7 @@ export function SignIn(props: { readonly chat: Chat }) {
           enterkeyhint="send"
           autocorrect="off"
           autocapitalize="none"
-          spellcheck={false}
+          spellcheck="false"
           value={line()}
           onInput={(event) => setLine(event.currentTarget.value)}
           onKeyDown={(event) => {

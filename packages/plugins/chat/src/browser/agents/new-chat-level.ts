@@ -66,7 +66,7 @@ export const hereItem = (): string | null => {
 /** The items of the chats heard from most recently; activity ticking without
  *  reordering asks nothing new. */
 const recentItems = (agents: Roster) => createMemo(
-  () => byActivity(agents.rows()).slice(0, 32).map(row => row.id), undefined,
+  () => byActivity(agents.rows()).slice(0, 32).map(row => row.id),
   { equals: (before, after) => before.length === after.length && before.every((id, index) => id === after[index]) },
 )
 
@@ -97,8 +97,8 @@ export const messageLevel = (
   submitLabel: "Start chat",
   // One memo per opening, in the level's scope: the radio group is drawn by
   // object, so an option keeps its object while its engine keeps its name.
-  options: () => createMemo<ReadonlyArray<PaletteOption>>(previous => agents.engines().map(engine =>
-    previous.find(option => option.id === engine.id && option.label === engine.name) ?? { id: engine.id, label: engine.name }), []),
+  options: () => createMemo<ReadonlyArray<PaletteOption>>((previous = []) => agents.engines().map(engine =>
+    previous.find(option => option.id === engine.id && option.label === engine.name) ?? { id: engine.id, label: engine.name })),
   validate: text => text.trim() === "" ? "Type a message first." : null,
   submit: async (text, engine, signal) => {
     if (engine === undefined) return { keepOpen: true, said: { tone: "alarm", text: "No agent is set up" } }
@@ -311,12 +311,12 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
   // typing filters the list and answers arrive. Whether the item already has a
   // chat is part of that drawing: it decides the hint AND what the press does.
   const toItem = rowOf(owner, agents)
-  const entries = createMemo<ReadonlyArray<{ readonly key: string; readonly item: PaletteItem }>>(previous => itemRows({
+  const entries = createMemo<ReadonlyArray<{ readonly key: string; readonly item: PaletteItem }>>((previous = []) => itemRows({
     here, recent: recent(), items: answer().items, typed: scope.typed(),
   }).map(row => {
     const key = drawn(row, talking(agents.at(row.item.key)))
     return previous.find(entry => entry.key === key) ?? { key, item: toItem(row) }
-  }), [])
+  }))
   const refused = createMemo((): ReadonlyArray<PaletteItem> => {
     const said = answer().refusal
     return said === null ? [] : [{

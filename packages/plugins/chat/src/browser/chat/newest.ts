@@ -29,7 +29,7 @@
  * arrives.
  */
 
-import { type Accessor, createEffect, createMemo, createSignal, mapArray, onCleanup, untrack } from "solid-js"
+import { type Accessor, createMemo, createRenderEffect, createSignal, mapArray, onCleanup, untrack } from "solid-js"
 
 import { createRanking } from "./ranking.ts"
 import type { Chat } from "./state.ts"
@@ -57,7 +57,7 @@ export const createNewest = <T>(chat: Chat, pick: Pick<T>): Accessor<T | undefin
   const publish = () => setNewest(() => ranked.top())
   const rows = mapArray(chat.rows, (key, position) => {
     const at = chat.entry(key)
-    createEffect(() => {
+    createRenderEffect(() => {
       const row = untrack(at)
       // Only a missing row or an explicitly tracked pick subscribes to values.
       if (row === undefined) at()

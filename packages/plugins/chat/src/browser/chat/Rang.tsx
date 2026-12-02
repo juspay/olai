@@ -246,7 +246,7 @@ export function Rang(props: {
       }`}
       data-testid={TESTID.chatRang}
       data-rang-by={props.by}
-      data-unfolded={said().open}
+      data-unfolded={String(said().open)}
       ref={rang}
     >
       {/* WHO SPOKE AND WHAT MOVED, in one line, and it is the only line until

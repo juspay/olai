@@ -42,7 +42,7 @@ export function Fold(props: { readonly node: string; readonly record?: string })
   const agents = useAgents()
   const parentShown = useShown()
   const open = createMemo(() => unfolded(props.record ?? props.node))
-  const started = createMemo((was: boolean) => was || open(), false)
+  const started = createMemo<boolean>((was = false) => was || open())
   /** THE CHAT AT THIS ROW — a node's chat is its own row's. */
   const chatRow = createMemo(() => agents.at(props.node)?.id)
   /** ...and the pane that is already drawing it, which is where this fold's

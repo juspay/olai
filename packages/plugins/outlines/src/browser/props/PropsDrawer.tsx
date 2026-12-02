@@ -1064,7 +1064,7 @@ function Box(props: {
       autocomplete="off"
       autocorrect="off"
       autocapitalize="none"
-      spellcheck={false}
+      spellcheck="false"
       value={props.value}
       ref={(element) => {
         props.ref?.(element)

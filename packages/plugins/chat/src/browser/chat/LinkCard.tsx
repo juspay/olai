@@ -43,7 +43,7 @@ export function LinkCard(props: {
   readonly done: boolean
 }) {
   return (
-    <div data-testid={TESTID.chatLink} data-host={props.host} data-done={props.done}>
+    <div data-testid={TESTID.chatLink} data-host={props.host} data-done={String(props.done)}>
       {/* Q. Quoted rather than rendered, like every other word an agent sends
           that a person has to read exactly: a code with an underscore in it is
           a code. */}

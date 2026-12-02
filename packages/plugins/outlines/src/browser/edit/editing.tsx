@@ -51,6 +51,7 @@ import {
   type Signal,
   createContext,
   createEffect,
+  createRenderEffect,
   createMemo,
   createStore,
   snapshot,
@@ -444,7 +445,7 @@ export const createEditor = (
   // Project derived seats into a keyed store rather than a memo: unchanged
   // keys stay silent. Compare draft identities; reconciliation mutates drafts
   // owned by the editor when a parked line moves to another array index.
-  createEffect(
+  createRenderEffect(
     () => {
       const next = new Map<string, { live: boolean; parked: Pending[] }>()
       const seat = (at: Beside) => {

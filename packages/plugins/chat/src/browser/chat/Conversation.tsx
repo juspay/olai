@@ -42,7 +42,7 @@ export function Conversation(props: {
       data-testid={props.testid ?? TESTID.chatSession}
       data-session-id={props.session.id}
       data-agent={props.session.agent}
-      data-current={props.current}
+      data-current={String(props.current)}
       // Loading the conversation you are already in would throw away a
       // transcript to replace it with the same one.
       disabled={props.current}

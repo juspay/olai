@@ -267,7 +267,7 @@ export function Shortlist(props: {
         // somebody's query between the key and the match.
         autocorrect="off"
         autocapitalize="none"
-        spellcheck={false}
+        spellcheck="false"
         value={query()}
         // The caret goes here as the panel attaches — it was opened to be typed
         // in. `queueMicrotask` for the reason every other panel in this client

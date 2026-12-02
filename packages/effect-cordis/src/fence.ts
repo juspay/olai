@@ -180,7 +180,9 @@ export interface Declaration {
 export const DEFAULT_RUNTIMES: ReadonlyArray<RegExp> = [
   /^solid-js(\/|$)/,
   // Solid 2's renderer (`@solidjs/web`) and its reactive core (`@solidjs/signals`).
-  /^@solidjs\//,
+  // Not its compiler: `@solidjs/babel-plugin` is build tooling, and the server
+  // is where a plugin's browser half is compiled (`@olai/plugin-build`).
+  /^@solidjs\/(?!babel-plugin$)/,
   /^@solid-primitives\//,
   /^react(\/|$)/,
   /^react-dom(\/|$)/,

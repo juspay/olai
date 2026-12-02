@@ -39,20 +39,19 @@
  * ## Why not Solid's `lazy`
  *
  * It is the same idea and it would be the ecosystem's spelling of it (`lazy` is
- * a resource, read where it is rendered), but it comes with two things this
- * surface cannot take, and this client has neither a `Suspense` nor an
- * `ErrorBoundary` anywhere:
+ * an async read, made where it is rendered), but it comes with two things this
+ * surface cannot take, and this client keeps no boundary per row:
  *
- *   - a `lazy` component with no `Suspense` above it renders NOTHING while it
- *     is in flight, so the `•••` a person just pressed would vanish from under
- *     the pointer and the gutter would twitch. The boundary would have to be
- *     PER ROW to have the `•••` as its fallback — one higher up would blank the
- *     outline it wraps — and a per-row cost is the exact thing `./Dots.tsx`
- *     exists to refuse. Here the `<Show>`'s fallback is already the `•••`, so
- *     the button simply stays put until the panel can replace it.
- *   - a fetch that fails THROWS, out of a render, into an `ErrorBoundary` that
- *     does not exist — which takes down the row, or worse, rather than the
- *     menu. A signal read is an answer a component can draw a sentence from.
+ *   - a `lazy` component either holds the frame that drew it until its chunk
+ *     lands, so the press would show nothing for as long as the fetch takes,
+ *     or sits under a `<Loading>` whose fallback stands in. To have the `•••`
+ *     as that fallback the boundary would have to be PER ROW — one higher up
+ *     would blank the outline it wraps — and a per-row cost is the exact thing
+ *     `./Dots.tsx` exists to refuse. Here the `<Show>`'s fallback is already
+ *     the `•••`, so the button simply stays put until the panel can replace it.
+ *   - a fetch that fails THROWS, out of a render, into the nearest `Errored`,
+ *     which is the whole page's — far more than the menu. A signal read is an
+ *     answer a component can draw a sentence from.
  *
  * ## When it does not arrive
  *

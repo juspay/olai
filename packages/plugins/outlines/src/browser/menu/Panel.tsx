@@ -85,6 +85,7 @@ export function Panel(props: {
     let lastFocused: HTMLElement | undefined
     /** This submenu's own level: the panels opened from inside it. */
     const nested = nestedMenus(sub.nested)
+    const focusAfterMount = focusMenuAfterMount(shown)
     /** The panel's own element, taken from its ref and recorded HERE: a ref
      *  runs with no owner, and the record is held for exactly as long as this
      *  submenu is mounted. */
@@ -106,7 +107,7 @@ export function Panel(props: {
       else afterGesture(() => { if (shown() && !nested.holds(document.activeElement)) setOpen(false) })
     }}>
       <DropdownMenu.SubTrigger
-        ref={(el: HTMLElement) => entries.set(sub.entry.id, el)}
+        ref={el => entries.set(sub.entry.id, el)}
         class={`${MENU_ITEM} flex items-center justify-between gap-6 data-[expanded]:bg-rule`}
         data-testid={TESTID.nodeMenuItem}
         data-action={sub.entry.id}
@@ -130,7 +131,7 @@ export function Panel(props: {
             // following arrow move off it. A caret already inside the submenu
             // is left where the arrows put it.
             const remembered = lastFocused
-            focusMenuAfterMount(el, shown, () => {
+            focusAfterMount(el, () => {
               if (remembered?.isConnected) return remembered
               const active = document.activeElement
               if (active !== el && el.contains(active)) return undefined
@@ -189,7 +190,7 @@ export function Panel(props: {
     const action = () => one.action
     return (
               <DropdownMenu.Item
-                ref={(el: HTMLElement) => entries.set(action().id, el)}
+                ref={el => entries.set(action().id, el)}
                 // The classes are this app's own — Kobalte ships no styles —
                 // so this is the same box the hand-rolled `<button>` was, in a
                 // `role="menuitem"` this time. `data-[highlighted]` is where

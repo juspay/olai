@@ -103,7 +103,9 @@ export const createMoving = (
    * — and `open` puts it down before the next row stands, so the panel that
    * follows starts from nothing rather than from the last list's rows.
    */
-  const [hitIds, setHitIds] = createSignal<Accessor<ReadonlyArray<string>>>(NONE)
+  // An accessor held as a value: the initial one comes back from a compute
+  // that reads nothing, since a function passed bare would BE the compute.
+  const [hitIds, setHitIds] = createSignal<Accessor<ReadonlyArray<string>>>(() => NONE)
   const aimed = createMemo<ReadonlyArray<string>>(() => hitIds()(), {
     // BY VALUE, because the shortlist's hits are a fresh array on every answer
     // and BOTH readers of this want the destinations rather than the array: the

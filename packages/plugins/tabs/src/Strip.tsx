@@ -178,7 +178,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                   [`${TAB_BEHIND} hover:bg-ink/5`]: !front(),
                   "opacity-40": isLifted(),
                 }]}
-                draggable={false}
+                draggable="false"
                 onPointerDown={(event) => press(event, tab())}
                 onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
                 onAuxClick={(event) => {

@@ -169,7 +169,7 @@ export function Offline(props: {
    * DERIVED, latch and all: the answer is the redial's news over the one this
    * memo last gave, which is what the carried `was` is. Nothing writes it.
    */
-  const urged = createMemo((was = false) =>
+  const urged = createMemo<boolean>((was = false) =>
     reachable(props.readout) ? false : props.rosterChanging() || was
   )
   const frozen = createMemo(() => isFrozen(props.readout, urged()))

@@ -316,7 +316,7 @@ export function BrowserPage(props: {
                   were missing, which on a phone is the one that bites —
                   iOS capitalises the first letter of an empty box. */}
               <input class="w-full rounded border border-rule bg-paper px-2 py-1 font-mono text-caption" aria-label="Address"
-                data-testid={TESTID.browserAddress} spellcheck={false} autocorrect="off" autocapitalize="none"
+                data-testid={TESTID.browserAddress} spellcheck="false" autocorrect="off" autocapitalize="none"
                 inputmode="url" enterkeyhint="go"
                 value={typing() ?? open().url}
                 onFocus={(event) => { type(open().url); event.currentTarget.select() }}
@@ -349,7 +349,7 @@ export function BrowserPage(props: {
                 onContextMenu={(event) => event.preventDefault()}>
                 <Show when={frame()} fallback={<p class="p-3 text-caption text-muted">Waiting for the page…</p>}>
                   {(held) => (
-                    <img ref={picture} src={held().src} alt={open().title || "The page"} draggable={false}
+                    <img ref={picture} src={held().src} alt={open().title || "The page"} draggable="false"
                       class="mx-auto block h-auto max-h-full max-w-full select-none"
                       /* The frame IS the page, and it is a NEW one several
                          times a second: an object URL over the JPEG the

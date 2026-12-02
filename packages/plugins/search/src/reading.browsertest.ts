@@ -14,7 +14,7 @@ test("withdrawn search releases its query and disables takes; return opens a fre
         taking: act => act(),
       }
     }
-    const [active, setActive] = createSignal<SearchProvider | undefined>(provider)
+    const [active, setActive] = createSignal<SearchProvider | undefined>(() => provider)
     const found = followReading(active, () => "cabinet")
     expect(found.total()).toBe(1)
     found.taking(() => { takes++ })

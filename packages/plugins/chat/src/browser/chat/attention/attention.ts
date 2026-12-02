@@ -97,10 +97,15 @@ export const createAttention = (router: Router): void => {
          * would not do something — an app that silently failed to remember what
          * you read would go on doing it with nothing anywhere saying why.
          */
-        createEffect(() => watching.here() ? unreadLine() : null, line => {
-          if (line === null) return
+        // The wire is read in the compute so a redial that mints a new client
+        // sends the mark again.
+        createEffect(() => {
+          const line = watching.here() ? unreadLine() : null
+          return line === null ? null : { line, wire: chatWire() }
+        }, seen => {
+          if (seen === null) return
           run(
-            chatWire().procedures.conversation.seen(line),
+            seen.wire.procedures.conversation.seen(seen.line),
             failure => grumble(`chat.seen:${id}`, "olai: this conversation could not be marked as read", failure),
           )
         })

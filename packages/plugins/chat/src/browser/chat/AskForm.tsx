@@ -131,7 +131,7 @@ export function AskForm(props: {
       class={["rounded-control border-l-[3px] py-1.5 pl-3 pr-2",
         { "border-doing bg-doing/10": waiting(), "border-rule": !waiting() }]}
       data-testid={TESTID.chatAsk}
-      data-asking={waiting()}
+      data-asking={String(waiting())}
       data-how={ask().outcome?.how ?? ""}
     >
       <Show

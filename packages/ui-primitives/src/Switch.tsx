@@ -22,7 +22,7 @@
  * control in `<Tip>` and says the same words in {@link label}, which is the
  * copy a screen reader gets (`plugin-inspector/src/Switch.tsx`).
  */
-import { splitProps } from "solid-js"
+import { omit } from "solid-js"
 import type { AnyTestId } from "@olai/ui-primitives/testids.ts"
 
 export function Switch(props: {
@@ -36,7 +36,7 @@ export function Switch(props: {
   /** The caller's own markings, passed through for its own styling. */
   readonly [data: `data-${string}`]: string | undefined
 }) {
-  const [, data] = splitProps(props, ["label", "on", "frozen", "onPick", "testid"])
+  const data = omit(props, "label", "on", "frozen", "onPick", "testid")
   const frozen = (): boolean => props.frozen === true
   return (
     <button

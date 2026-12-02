@@ -69,7 +69,7 @@ export function EventRow(props: {
     <li
       data-testid={TESTID.eventsRow}
       data-kind={props.event.kind}
-      data-asking={line().asking}
+      data-asking={String(line().asking)}
     >
       {/* WHAT THE EVENT WAS ABOUT, for a pointer — and, because a tip exposes
           nothing to a screen reader, in the hidden line that closes the row.

@@ -134,7 +134,7 @@ export function Control(props: {
     const rest = omit(input, "class", "value", "ref")
     return <Tip text={frozen() ?? ""} disabled={frozen() === undefined}>
       <input {...rest} class={["plugins-knob-input", input.class]} disabled={disabled()}
-        enterkeyhint="done" autocorrect="off" autocapitalize="none" spellcheck={false}
+        enterkeyhint="done" autocorrect="off" autocapitalize="none" spellcheck="false"
         onInput={event => { setDraft(event.currentTarget.value); setRefused(undefined) }}
         onBlur={event => { if (leaving(event)) saveDraft() }} value={input.value}
         ref={element => {

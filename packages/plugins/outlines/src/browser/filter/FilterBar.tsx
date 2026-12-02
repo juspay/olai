@@ -180,7 +180,7 @@ export function FilterBar(props: {
             enterkeyhint="search"
             autocorrect="off"
             autocapitalize="none"
-            spellcheck={false}
+            spellcheck="false"
             aria-autocomplete="list"
             aria-expanded={focused() && !shut() && props.narrowing.text() === "" ? "true" : "false"}
             value={props.narrowing.text()}

@@ -117,9 +117,9 @@ test("a question that goes away answers with nothing, not with the last list", a
     expect(asker.answering()).toBe("ho")
 
     // The caret moves off the tag, Escape shuts the popup, the row is taken —
-    // every one of those is the question going away, and `createResource` keeps
-    // its value through all of them. This is the guard the framework does not
-    // give (`./settled.ts`).
+    // every one of those is the question going away, and an answer once held
+    // would stay held through all of them. This is the guard `./settled.ts`
+    // adds.
     ask(null)
     expect(asker.answer()).toBeUndefined()
     expect(asker.answering()).toBeNull()

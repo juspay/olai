@@ -59,13 +59,17 @@ export default definePlugin({
       // A reconnect temporarily withdraws the cell, not the repository owner.
       const repository = createMemo<string | undefined>(previous => identity.value() ?? previous)
       // The claim follows the repository: the old one is released before the
-      // new one is taken, and withdrawal releases it.
+      // new one is taken, and withdrawal releases it. The faces wait for the
+      // first claim, so none draws before the previous repository's draft
+      // has been cleared.
+      const [claimed, setClaimed] = createSignal(false)
       createEffect(() => repository(), (current) => {
         if (current === undefined) return
         const release = prepareForRepository(current)
+        setClaimed(true)
         return () => { release() }
       })
-      const ready = createMemo(() => repository() !== undefined)
+      const ready = createMemo(() => repository() !== undefined && claimed())
       return { dispose, ready }
     }))), owned => Effect.sync(owned.dispose))
 

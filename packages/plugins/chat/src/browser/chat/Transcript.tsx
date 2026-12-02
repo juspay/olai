@@ -390,7 +390,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    */
   const agent = createMemo(
     () => agentIn(props.chat.state()) ?? undefined,
-    undefined,
     { equals: (one, other) => one?.id === other?.id && one?.name === other?.name },
   )
 

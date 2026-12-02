@@ -237,7 +237,7 @@ export function TitleEditor(props: {
         // the completion widget already underlines what it cares about.
         enterkeyhint="next"
         autocomplete="off"
-        spellcheck={false}
+        spellcheck="false"
         onInput={(event) => {
           readCaret()
           // Activation can wait on the previous row's write. Keep these

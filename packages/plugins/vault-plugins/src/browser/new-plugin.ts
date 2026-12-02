@@ -149,10 +149,10 @@ const nameLevel = (minting: Minting, sentence: string, engine: string): PaletteV
   // ONE OPTION, ALWAYS CHOSEN: the folder line, which has to follow the box.
   // See the header — this is the only surface at a value level that does.
   options: (scope: LevelScope): Accessor<ReadonlyArray<PaletteOption>> =>
-    createMemo<ReadonlyArray<PaletteOption>>((previous) => {
+    createMemo<ReadonlyArray<PaletteOption>>((previous = []) => {
       const label = saidOf(folderOf(scope.typed(), minting.taken()))
       return previous.length === 1 && previous[0]!.label === label ? previous : [{ id: "folder", label }]
-    }, []),
+    }),
   submitLabel: "Start building",
   validate: (text) => folderOf(text, minting.taken()).refusal,
   submit: async (text, _option, signal) => {
@@ -201,7 +201,7 @@ const whoLevel = (minting: Minting) => (scope: LevelScope): Accessor<ReadonlyArr
       taking: atOnce,
       action: { kind: "level", level: nameLevel(minting, sentence, engine.id) },
     }))
-  }, [])
+  })
 
 /** The level with an empty box: a row that refuses in place, so Enter says
  *  what is missing instead of doing nothing. */

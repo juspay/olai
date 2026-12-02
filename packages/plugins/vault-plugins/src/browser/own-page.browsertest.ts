@@ -23,7 +23,7 @@ const saying = (who: string): PluginPageFace => (props) => `${who}:${props.rest}
 
 test("a face replaced by another is the new one drawn, with no empty reading between", () => {
   createRoot((dispose) => {
-    const [face, setFace] = createSignal<PluginPageFace | undefined>(saying("first"))
+    const [face, setFace] = createSignal<PluginPageFace | undefined>(() => saying("first"))
     const drawn = drawOwnPage(face, () => "review", () => "absent" as unknown as JSX.Element) as unknown as () => unknown
     expect(drawn()).toBe("first:review")
     setFace(() => saying("second"))

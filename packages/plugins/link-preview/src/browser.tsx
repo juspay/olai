@@ -35,7 +35,9 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
   let opening: ReturnType<typeof setTimeout> | undefined
   let closing: ReturnType<typeof setTimeout> | undefined
   let pending: HTMLElement | undefined
-  const [anchor, setAnchor] = createSignal<HTMLElement>()
+  // The open card's link: the target's own element, until a live edit
+  // replaces that element and the card follows the replacement (below).
+  const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(() => target()?.element)
   let insideCard = false
   const clearOpening = () => { clearTimeout(opening); opening = undefined; pending = undefined }
   const hold = () => { clearTimeout(closing); closing = undefined }
@@ -143,8 +145,6 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
     const at = props.at
     const cardId = `link-preview-${createUniqueId()}`
     const [content, setContent] = createSignal<HTMLElement>()
-    setAnchor(at.element)
-    onCleanup(() => setAnchor(undefined))
     createEffect(() => anchor(), (element) => {
       if (element === undefined) return
       const tokens = () => (element.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)

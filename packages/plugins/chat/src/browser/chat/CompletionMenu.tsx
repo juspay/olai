@@ -109,7 +109,6 @@ function RowLabel(props: { readonly row: MenuRow }) {
           // markdown link in a title is unwrapped the way a search row's is.
           links: false,
         }),
-    undefined,
     {
       equals: (was, now) =>
         was === undefined || now === undefined
@@ -312,7 +311,7 @@ export function CompletionMenu(props: {
                   { "bg-rule": index === selection.selected() }]}
                 data-testid={TESTID.chatCompletionRow}
                 data-value={row().value}
-                data-active={index === selection.selected()}
+                data-active={String(index === selection.selected())}
                 // THE ROW, not its position: see {@link MenuRow.take}.
                 onClick={() => row().take()}
               >
