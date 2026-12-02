@@ -174,7 +174,14 @@ export interface Policy extends Harnesses {
   readonly lookNow: (name: string) => Effect.Effect<void>
 }
 
-export const makePolicy = (steps: Steps, config: Config, scope: Scope.Scope): Effect.Effect<Policy> =>
+/** `changed` is told after anything {@link Policy.status} reads has moved: a
+ *  record saved, a look started or ended, a download started or ended. */
+export const makePolicy = (
+  steps: Steps,
+  config: Config,
+  scope: Scope.Scope,
+  changed: () => void = () => {},
+): Effect.Effect<Policy> =>
   Effect.gen(function*() {
     const records = new Map<string, HarnessRecord>()
     for (const record of yield* step(() => steps.records.load())) records.set(record.name, record)
@@ -223,6 +230,7 @@ export const makePolicy = (steps: Steps, config: Config, scope: Scope.Scope): Ef
       Effect.gen(function*() {
         yield* step(() => steps.records.save(record))
         records.set(record.name, record)
+        changed()
       })
 
     /** Hold `candidate` for `name`: its root, then its record, then the
@@ -259,11 +267,15 @@ export const makePolicy = (steps: Steps, config: Config, scope: Scope.Scope): Ef
       Effect.gen(function*() {
         if (looking.has(name)) return
         looking.add(name)
+        changed()
         yield* Effect.forkIn(
           Effect.gen(function*() {
             const outcome = yield* lookFor(name)
             looks.set(name, { at: steps.now(), outcome })
-          }).pipe(Effect.ensuring(Effect.sync(() => looking.delete(name)))),
+          }).pipe(Effect.ensuring(Effect.sync(() => {
+            looking.delete(name)
+            changed()
+          }))),
           scope,
         )
       })
@@ -313,6 +325,7 @@ export const makePolicy = (steps: Steps, config: Config, scope: Scope.Scope): Ef
           )
           running = { fiber, listeners }
           downloads.set(name, running)
+          changed()
         }
         const mine = running
         mine.listeners.add(progress)
@@ -321,7 +334,10 @@ export const makePolicy = (steps: Steps, config: Config, scope: Scope.Scope): Ef
           Effect.ensuring(Effect.sync(() => {
             mine.listeners.delete(progress)
             // A caller that left early leaves a running download to the rest.
-            if (downloads.get(name) === mine && mine.fiber.pollUnsafe() !== undefined) downloads.delete(name)
+            if (downloads.get(name) === mine && mine.fiber.pollUnsafe() !== undefined) {
+              downloads.delete(name)
+              changed()
+            }
           })),
         )
         if (Exit.isSuccess(exit) || Exit.hasFails(exit)) return yield* exit
@@ -347,6 +363,7 @@ export const makePolicy = (steps: Steps, config: Config, scope: Scope.Scope): Ef
           yield* step(() => steps.unroot(steps.roots.candidate(name)))
           const why = `${name} ${candidate.version} did not answer: ${answered.why}`
           looks.set(name, { at: steps.now(), outcome: { kind: "refused", why } })
+          changed()
           if (!records.has(name)) return yield* Effect.fail(missing(why))
         }
         const record = records.get(name)

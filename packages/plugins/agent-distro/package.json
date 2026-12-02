@@ -6,26 +6,37 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
+  "//exports": "The doors this plugin opens: `./wire` is the list cell and the one procedure, the declaration everything that composes this surface pulls in statically; `./server` is the Cordis plugin (the policy, the downloads, the GC roots); `./browser` is the Plugins panel row's own face, a CHUNK fetched only when the roster names this row; `./testids` is names only, so `packages/tests` can assert on this plugin's DOM without SolidJS on its graph; `./all.css` is the Tailwind source for that face.",
   "exports": {
     ".": "./src/index.ts",
-    "./server": "./src/server.ts"
+    "./wire": "./src/wire.ts",
+    "./server": "./src/server.ts",
+    "./browser": "./src/browser.tsx",
+    "./testids": "./src/testids.ts",
+    "./all.css": "./src/browser/all.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "//": "THE CODING AGENTS, FETCHED ON DEMAND \u2014 the `Harnesses` service: which agents agent-distro's cache has given this machine, one download shared by every conversation that asks, the background look for a newer copy on upstream's schedule, the check a copy passes before it answers, and the GC roots that keep a copy while it is held or a conversation still runs it.",
-  "//dependencies": "`@kolu/surface-remote` (the index reader, the route and the pull) is hydrated from the kolu pin, as every `@kolu/*` source is, and seeded by this plugin's `default.nix`. `@olai/plugin-api` supplies the service it offers; `effect` owns apply and every lifetime here.",
+  "//dependencies": "`@kolu/surface-remote` (the index reader, the route and the pull) is hydrated from the kolu pin, as every `@kolu/*` source is, and seeded by this plugin's `default.nix`. `@olai/plugin-api` supplies the service it offers and the browser half's own door; `effect` owns apply and every lifetime here. `solid-js` and `@olai/ui-primitives` are the panel row's face and the testid table it merges into; `@olai/web` is the relative-time phrase every other row dates a stamp with.",
   "dependencies": {
     "@olai/plugin-api": "workspace:*",
-    "effect": "4.1.5"
+    "@olai/ui-primitives": "workspace:*",
+    "@olai/web": "workspace:*",
+    "effect": "4.1.5",
+    "solid-js": "^1.9.0"
   },
-  "//devDependencies": "This row's e2e steps and nothing else. `@olai/tests` is the harness door every row that owns steps declares; `@olai/ui-primitives` spells a testid as a selector; `olai-plugin-chat` is reached only through its `./testids` static contract, because what a download looks like is drawn by the conversation panel.",
+  "//devDependencies": "This row's e2e steps, and the one slot contract its browser half hangs a face in. `@olai/tests` is the harness door every row that owns steps declares; `olai-plugin-plugin-inspector` is reached only through its `./slots` static contract, which is what makes `plugins.row` a name the compiler knows; `olai-plugin-chat` is reached only through its `./testids`, because what a DOWNLOAD looks like while it runs is drawn by the conversation panel.",
   "devDependencies": {
     "@olai/tests": "workspace:*",
-    "@olai/ui-primitives": "workspace:*",
-    "olai-plugin-chat": "workspace:*"
+    "olai-plugin-chat": "workspace:*",
+    "olai-plugin-plugin-inspector": "workspace:*"
   },
   "olai": {
+    "contracts": [
+      "./testids"
+    ],
     "knobs": {
       "OLAI_AGENT_DISTRO_INDEX": {
         "kind": "value"

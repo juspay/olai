@@ -45,6 +45,14 @@ export function AgentLine(props: { readonly chat: Chat; readonly node: string; r
   >
     <Show when={agentIn(state())}>{agent => <span class="inline-flex items-center gap-1" data-testid={TESTID.chatAgent} data-agent={agent().id}>
       <AgentMark id={agent().id} />{agent().name}
+      {/* WHICH COPY IS RUNNING, for a person who downloaded it: the version is
+          a fact about the program rather than about the conversation, so it
+          rides the name quietly and says nothing at all for an agent olai did
+          not download (`../../wire/members.ts` says when it is there). */}
+      <Show when={agent().version}>{version => <>
+        <span aria-hidden="true">·</span>
+        <span class="text-muted/80" data-testid={TESTID.agentVersion}>{version()}</span>
+      </>}</Show>
     </span>}</Show>
     {/* WHO, after the agent's name — and only for an agent that says
         (`../chat/identityChip.ts` has both rules). Pressable exactly where the

@@ -258,6 +258,12 @@ export const TESTID = {
    *  name. `data-mark` says which one was drawn — the agent's own, or the
    *  generic one an agent olai has no mark for gets. */
   chatAgentMark: "chat-agent-mark",
+  /** THE VERSION OF THE PROGRAM this conversation is running, after the
+   *  agent's name (`OpenCode · opencode 0.0.0-fake`) — the `--version` line of
+   *  the copy olai downloaded. Absent for a program olai ships or one the
+   *  engine's own variable names, and that absence is what a scenario asserts
+   *  of those: a version nobody downloaded is not a fact chat has. */
+  agentVersion: "agent-version",
   /** WHO the agent is signed in as, after its name (`Claude Max ·
    *  you@example.com`, or `Not signed in`). Absent for an agent that does not
    *  report its identity at all, which is a different state from a known

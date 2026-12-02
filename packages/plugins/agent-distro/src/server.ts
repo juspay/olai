@@ -19,18 +19,31 @@
  * What neither owns: the check that a copy answers, which is the asker's and
  * runs inside the asker's call (`./harnesses.ts`).
  *
+ * MAIN ALSO OWNS THE ROW'S OWN FACE — the cell listing what this machine
+ * holds and the **Look now** procedure beside it (`./wire.ts`), registered on
+ * `Surfaces` in the same activation. It belongs to main rather than to a third
+ * component because what it publishes IS main's policy: the cell is
+ * `status()`, read through `./lines.ts` and republished whenever the policy
+ * says something it reads has moved, so the two cannot be switched on
+ * separately and cannot disagree.
+ *
  * The policy is `./harnesses.ts`; the network, Nix and the disk are
  * `./steps.ts`. Where to look is what the wrapper baked from agent-distro's own
  * `lib` (`../default.nix`).
  */
 
-import { AgentFetching, definePlugin, Env, type Harnesses, Offers, serviceTag } from "@olai/plugin-api/services"
+import type { ImplementSurfaceDeps } from "@kolu/surface/server"
+import { inMemoryStore } from "@kolu/surface/server"
+import { AgentFetching, definePlugin, Env, type Harnesses, Offers, serviceTag, Surfaces } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
-import { makePolicy } from "./harnesses.ts"
+import { makePolicy, type Policy as HarnessPolicy } from "./harnesses.ts"
 import { name } from "./index.ts"
+import { linesOf } from "./lines.ts"
 import { realSteps, stateDirectory, sweep } from "./steps.ts"
+import { faces, type Harnesses as HarnessLines, NOTHING_HELD, surface } from "./wire.ts"
 
+export { faces, surface } from "./wire.ts"
 export { name } from "./index.ts"
 
 /** The policy main holds, as this plugin's own word: what `supply` hands on. */
@@ -58,7 +71,7 @@ export default definePlugin({
     {"key": "OLAI_AGENT_DISTRO_NIX", "secret": false, "says": "a directory holding a nix to fetch with when the machine has none"},
   ],
   name,
-  needs: [Env, Offers],
+  needs: [Env, Offers, Surfaces],
   apply: Effect.gen(function*() {
     const { vars } = yield* Env
     const state = stateDirectory(vars)
@@ -71,12 +84,63 @@ export default definePlugin({
       cache: valueOf(vars, "OLAI_AGENT_DISTRO_CACHE"),
       key: valueOf(vars, "OLAI_AGENT_DISTRO_KEY"),
     })
+
+    /** THE CELL'S TWO WRITERS, one at a time. The `store` is what the
+     *  framework serves a reader's first frame from, and it is what a publish
+     *  lands on while no client has implemented this sibling; once one has,
+     *  its `ctx` is the only writer, because that is the framework's own write
+     *  path — the equals gate, the store write and the publish every open
+     *  subscription is relayed by. Writing the store behind a live ctx would
+     *  make the ctx's next write a no-op against a value it never saw. */
+    const cell = inMemoryStore(NOTHING_HELD)
+    let ctx: { readonly cells: { readonly harnesses: { readonly set: (value: HarnessLines) => void } } } | undefined
+    const paint = (next: HarnessLines): void => {
+      if (ctx === undefined) cell.set(next)
+      else ctx.cells.harnesses.set(next)
+    }
+
+    /** THE POLICY'S OWN `changed`, closed over a binding it fills itself.
+     *  `makePolicy` calls it after every move of anything `status()` reads,
+     *  so the guard is for the construction window alone — and the first paint
+     *  below is what publishes the records it loaded off disk. */
+    let made: HarnessPolicy | undefined
+    const changed = (): void => {
+      if (made !== undefined) paint(linesOf(made.status()))
+    }
     const policy = yield* makePolicy(steps, {
       schedule: scheduleOf(valueOf(vars, "OLAI_AGENT_DISTRO_SCHEDULE")),
       // WHICH BUILD THIS IS: the directory this module was loaded from, which
       // is a store path in a packaged olai and changes with every build.
       build: import.meta.dirname,
-    }, yield* Effect.scope)
+    }, yield* Effect.scope, changed)
+    made = policy
+    changed()
+
+    yield* (yield* Surfaces).register({
+      surface,
+      faces,
+      deps: {
+        cells: { harnesses: { store: cell } },
+        procedures: {
+          // A LOOK IS NEVER WAITED ON: `lookNow` forks it into this
+          // activation's scope and answers at once, so the press comes back
+          // while the index is still being read and what it finds arrives on
+          // the cell. A procedure that awaited the look would be a button
+          // holding a call open for as long as a download takes.
+          look: { now: ({ input }) => policy.lookNow(input.name).pipe(Effect.as({})) },
+        },
+      } satisfies ImplementSurfaceDeps<typeof surface.spec>,
+      // THE FIRST FRAME A CLIENT GETS is the one the store already holds, and
+      // the framework takes the store's value when it implements the sibling.
+      // Painting again here is for the window between: a look that ended while
+      // the client was dialling wrote the store, and the ctx is now the only
+      // writer a reader hears.
+      published: (value) => {
+        ctx = value as typeof ctx
+        paint(linesOf(policy.status()))
+      },
+    })
+
     yield* (yield* Offers).own("policy", () => ({
       held: policy.held,
       ensure: policy.ensure,

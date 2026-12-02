@@ -154,9 +154,17 @@ import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripte
  *  in the store and takes a line on stdout and exit 0 as the copy working
  *  (`olai-plugin-agent-distro`'s `steps.ts`). Before the wire below, because
  *  a version ask is not a conversation and nothing else here should run for
- *  one. */
+ *  one.
+ *
+ *  EACH DOWNLOADED COPY SAYS WHICH ONE IT IS, because olai draws this line on
+ *  the agent line: two copies with one version make "the newer copy's version
+ *  is on screen" unassertable. `OLAI_FAKE_COPY` is exported by the wrapper the
+ *  stand-in index publishes (`@olai/tests/harness/agent_distro.ts`), so the
+ *  program olai ships or a variable names — which has no wrapper — prints the
+ *  plain line it always did. */
+const copy = process.env["OLAI_FAKE_COPY"];
 if (process.argv.includes("--version")) {
-  process.stdout.write("opencode 0.0.0-fake\n");
+  process.stdout.write(`opencode 0.0.0-fake${copy === undefined ? "" : ` copy ${copy}`}\n`);
   process.exit(0);
 }
 

@@ -1121,6 +1121,12 @@ export const Talking = Schema.Union([
      *  would be a box around one fact. */
     id: Schema.String,
     name: Schema.String,
+    /** The version of the agent's program this conversation started on, as
+     *  its `--version` printed it, when olai downloaded that program
+     *  (`olai-plugin-agent-distro`). Absent for a program olai ships or one
+     *  named by the agent's own variable. A newer copy downloaded later does
+     *  not change it: the conversation keeps the copy it began with. */
+    version: Schema.optionalKey(Schema.String),
     /**
      * Whether an INTERRUPTION is on offer — a message put into the turn the
      * agent is already running, rather than behind it.

@@ -773,6 +773,8 @@ interface Bound {
    *  with the subprocess: a newer copy held meanwhile cannot let Nix collect
    *  this one while it runs. */
   readonly lease: Scope.Closeable
+  /** The version of the fetched copy it started on ({@link Prepared.version}). */
+  readonly version: string | null
 }
 
 /** {@link PanelOptions.prepare}'s answer: the row to spawn, a lease on the
@@ -1052,10 +1054,11 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  a stored conversation opened is how the control comes back. A panel
      *  deriving that bit from two fields would be a second copy of a rule the
      *  conversation already keeps. */
-    const bound = (row: Pickable): Talking => ({
+    const bound = (row: Pickable, version: string | null = null): Talking => ({
       kind: "agent",
       id: row.id,
       name: row.name,
+      ...(version === null ? {} : { version }),
       queues: conversation?.queues ?? false,
       steers: conversation?.steers ?? false,
       // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
@@ -1871,7 +1874,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // was switched off has no conversation to report, and the sentence it
         // is showing is about the roster rather than about an agent.
         ...(state.status === "off" ? {} : { status: facing(now) }),
-        talking: bound(at.row),
+        talking: bound(at.row, at.version),
         session: to === null ? null : { id: to.session, title: now.title, updatedAt: null },
         // ... AND WHICH NODE AGENT THIS CONVERSATION BELONGS TO, in the same
         // breath, for the doorbells' reason below: the binding is per
@@ -2474,7 +2477,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             }),
           catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
         }).pipe(Effect.onError(() => Scope.close(lease, Exit.void)))
-        talking = { row, harness: made, lease }
+        talking = { row, harness: made, lease, version: prepared.version }
         conversation = made.state()
         projecting()
         // THE AGENT SAID NO, AND IS STILL RUNNING — the one refusal a bring-up
