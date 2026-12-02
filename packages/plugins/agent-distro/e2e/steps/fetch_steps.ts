@@ -126,6 +126,21 @@ Then("the {string} row says nothing on this machine can fetch it", async functio
   assert.ok(words.includes(FETCHER_OFF), `the ${engine} row to say ${JSON.stringify(FETCHER_OFF)}, and it reads ${JSON.stringify(words)}`)
 })
 
+/**
+ * ...AND THE SAME ROW BACK UNDER **Agents**, with nothing missing on it: what
+ * a person must see before an engine the fetcher gave back can be picked. A
+ * start pressed before it lands finds the engine not offered — the pill of a
+ * machine with one other engine then starts that one, with no menu at all.
+ */
+Then("the {string} row is back under Agents", async function(this: OlaiWorld, engine: string) {
+  const row = await this.showPluginRow(engine)
+  await row.locator(selector(TESTID.engineMissing)).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT })
+  await this.waitUntil(
+    async () => await row.evaluate((element) => element.closest("[data-section]")?.getAttribute("data-section")) === "Agents",
+    `the ${engine} row to be back under Agents`,
+  )
+})
+
 // ── the wait a person sees ─────────────────────────────────────────────
 
 /**

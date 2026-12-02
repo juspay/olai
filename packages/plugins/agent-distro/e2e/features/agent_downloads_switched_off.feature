@@ -51,6 +51,9 @@ Feature: Agent downloads switched off, in the middle of things
     # the row is pickable again and a conversation opens on the same copy,
     # which is what the held root was for.
     When I switch the plugin "agent-distro" on
+    # ...WAITED FOR, because a start pressed before the row is back finds
+    # OpenCode not offered, and the pill starts the one engine left.
+    Then the "opencode" row is back under Agents
     And I close the plugins panel
     And I open the "opencode" agent on node "order"
     And the node agent's fold is ready
