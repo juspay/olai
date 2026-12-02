@@ -60,7 +60,7 @@ function Pill(props: { readonly row: Row; readonly engine: string }) {
         data-testid={TESTID.agentAbove}
         data-agent={props.row.id}
         data-engine={props.row.engine}
-        on:olai-navigated={() => visitAgent(props.row)}
+        ref={element => element.addEventListener("olai-navigated", () => visitAgent(props.row))}
       >
         <span aria-hidden="true">↑</span>
         <AgentMark id={props.row.engine} />

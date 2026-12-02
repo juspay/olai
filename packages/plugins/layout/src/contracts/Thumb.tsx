@@ -35,7 +35,7 @@ export function Thumb(props: {
       aria-label={props.label}
       aria-current={props.current === true ? "page" : undefined}
       onClick={() => props.onClick?.()}
-      on:olai-navigated={() => props.onNavigate?.()}
+      ref={(element: HTMLElement) => element.addEventListener("olai-navigated", () => props.onNavigate?.())}
     >
       <span class="relative inline-flex size-6 items-center justify-center" aria-hidden="true">
         {props.children}

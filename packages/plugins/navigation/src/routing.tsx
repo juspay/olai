@@ -370,8 +370,6 @@ export const targetOf = (here: Router, anchor: HTMLAnchorElement, tabs?: Navigat
   const index = id ? router.panes().findIndex(pane => pane.id === id) : router.focusIndex()
   return index < 0 ? undefined : { destination, router, index, anchor, tabs }
 }
-/** What `follow` tells the anchor it followed, for the anchor's own after-step. */
-declare module "solid-js" { namespace JSX { interface CustomEvents { "olai-navigated": Event } } }
 export const follow = (target: LinkTarget, intent: Intent): void => {
   const { destination, router, index, anchor, tabs } = target
   const workspace = workspaceFor(destination)
@@ -396,5 +394,7 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
     else router.openRight(elsewhere.from, destination.route)
   }
   else router.openRight(index, destination.route, intent === "new-pane")
+  // What the anchor is told it followed, for its own after-step: the doors
+  // that have one listen for it from their `ref`.
   anchor.dispatchEvent(new CustomEvent("olai-navigated"))
 }

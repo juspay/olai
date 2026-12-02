@@ -70,17 +70,13 @@ export function Handle(props: {
       // CAPTURE, so the link under it never sees the click at all: by the time
       // one bubbled, the browser would already be navigating to the node whose
       // bullet the reader used as a handle. Solid has no `onClickCapture`
-      // prop — the capture phase is `on:click` with the option, which is its
-      // own escape hatch to `addEventListener` and the only spelling that gets
-      // a listener on the way DOWN.
-      on:click={{
-        capture: true,
-        handleEvent: (event: MouseEvent) => {
-          if (!dragging.dragged()) return
-          event.preventDefault()
-          event.stopPropagation()
-        },
-      }}
+      // prop, so the listener is attached from the `ref` with the option: the
+      // only spelling that gets a listener on the way DOWN.
+      ref={element => element.addEventListener("click", (event) => {
+        if (!dragging.dragged()) return
+        event.preventDefault()
+        event.stopPropagation()
+      }, { capture: true })}
     >
       {props.children}
     </span>

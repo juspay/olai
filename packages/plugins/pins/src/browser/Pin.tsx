@@ -91,16 +91,13 @@ export function Pin(props: {
       onDragStart={(event) => event.preventDefault()}
       // CAPTURE, so the link inside never sees the click at all: by the time
       // one bubbled the browser would already be navigating to the page whose
-      // row the reader used as a handle. The same escape hatch, for the same
-      // reason, as `../drag/Handle.tsx`'s.
-      on:click={{
-        capture: true,
-        handleEvent: (event: MouseEvent) => {
-          if (!props.dragged()) return
-          event.preventDefault()
-          event.stopPropagation()
-        },
-      }}
+      // row the reader used as a handle. Attached from the `ref` for the same
+      // reason as `../drag/Handle.tsx`'s.
+      ref={element => element.addEventListener("click", (event) => {
+        if (!props.dragged()) return
+        event.preventDefault()
+        event.stopPropagation()
+      }, { capture: true })}
     >
       <Show when={page()} fallback={
         // THE ADDRESS THE PIN KEEPS, which the name a reader gave it does not

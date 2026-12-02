@@ -49,7 +49,7 @@ export function NeedsYou() {
       <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
       <ul class="m-0 list-none p-0"><Key each={rows()} by="id">{row => <li>
         <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left text-doing`} data-testid={TESTID.agentNeedRow}
-          data-agent={row().id} data-standing={row().standing} on:olai-navigated={() => focus.visit(row())}>
+          data-agent={row().id} data-standing={row().standing} ref={element => element.addEventListener("olai-navigated", () => focus.visit(row()))}>
           <span class={`${DOT} ${LOOK[row().standing].dot}`} aria-hidden="true" />
           <ChatName row={row()} />
           <Show when={row().standing === "gone"} fallback={<span class={CHIP_QUIET} data-testid={TESTID.agentWaiting}>{row().waiting}</span>}>
@@ -98,7 +98,7 @@ export function Chats() {
       <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left`} data-testid={TESTID.agentRow}
         data-agent={row().id} data-engine={row().engine} data-standing={row().standing} aria-current={current(row().id) ? "page" : undefined}
         data-unread={row().unread ? "true" : undefined}
-        on:olai-navigated={() => focus.visit(row())}>
+        ref={element => element.addEventListener("olai-navigated", () => focus.visit(row()))}>
         <AgentMark id={row().engine} /><span class="sr-only">{row().engine}</span>
         {/* THE DOT SAYS WHETHER THIS CHAT IS AWAKE, and nothing finer: the
             four awake standings wear their own colour from the one table

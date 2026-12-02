@@ -287,7 +287,7 @@ export function Markdown(props: {
     <Show
       when={markdownFailure()}
       fallback={
-        <div ref={container}
+        <div ref={element => { container = element; blockRoot(element) }}
           // The SAME element either way — nothing remounts when the rendering
           // replaces the source, so nothing on the page moves but the words
           // themselves. What it LOOKS like while it waits, down to its
@@ -299,7 +299,6 @@ export function Markdown(props: {
           // wrapper, because what the rule blurs is what is inside it.
           data-markdown={waitingMark(waiting())}
           aria-busy={busyMark(waiting())}
-          {...blockRoot}
           // Safe because the pipeline sanitises (see ./render.ts), and because
           // the text of the file it came from is escaped when there is no
           // pipeline yet.

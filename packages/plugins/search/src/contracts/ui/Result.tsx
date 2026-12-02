@@ -190,7 +190,7 @@ export function Result(props: {
       // list and land the click on nothing. Preventing the default on
       // mousedown keeps focus where it is and still lets `click` fire.
       onMouseDown={(event: MouseEvent) => event.preventDefault()}
-      on:olai-navigated={() => props.onNavigate?.()}
+      ref={(element: HTMLElement) => element.addEventListener("olai-navigated", () => props.onNavigate?.())}
       onClick={() => { if (props.href === undefined) props.onSelect() }}
     >
       <span class="flex w-full min-w-0 items-center gap-3">

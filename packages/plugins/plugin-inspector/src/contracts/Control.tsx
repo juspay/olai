@@ -129,12 +129,16 @@ export function Control(props: {
    * `text`. The compiled non-spread input put `value` last by itself.
    */
   const DraftInput = (input: JSX.InputHTMLAttributes<HTMLInputElement>) => {
-    const [own, rest] = splitProps(input, ["class", "value"])
+    const [own, rest] = splitProps(input, ["class", "value", "ref"])
     return <Tip text={frozen() ?? ""} disabled={frozen() === undefined}>
       <input {...rest} class={own.class === undefined ? "plugins-knob-input" : `plugins-knob-input ${own.class}`} disabled={disabled()}
         enterkeyhint="done" autocorrect="off" autocapitalize="none" spellcheck={false}
         onInput={event => { setDraft(event.currentTarget.value); setRefused(undefined) }}
-        onBlur={event => { if (leaving(event)) saveDraft() }} on:keydown={keyboard} value={own.value} />
+        onBlur={event => { if (leaving(event)) saveDraft() }} value={own.value}
+        ref={element => {
+          element.addEventListener("keydown", keyboard)
+          if (typeof own.ref === "function") own.ref(element)
+        }} />
     </Tip>
   }
   return <Tip text={props.value.says} disabled={props.value.says === ""}>

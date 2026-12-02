@@ -134,7 +134,7 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
       const copy = footnoteNote(marker)
       return copy === undefined ? [] : [...copy.childNodes]
     })
-    return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><div class="olai-md olai-md-compact" {...blockRoot}>{note()}</div></div>
+    return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><div class="olai-md olai-md-compact" ref={blockRoot}>{note()}</div></div>
   }
   /** One open card, whatever it shows: its place beside the link, its name in
    *  the link's `aria-describedby`, and the watch that follows the link into a

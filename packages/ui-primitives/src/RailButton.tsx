@@ -43,7 +43,7 @@ export function RailButton(props: {
       data-testid={props.testid}
       aria-label={props.label}
       onClick={() => props.onClick?.()}
-      on:olai-navigated={() => props.onNavigate?.()}
+      ref={(element: HTMLElement) => element.addEventListener("olai-navigated", () => props.onNavigate?.())}
     >
       {props.children}
     </Dynamic>

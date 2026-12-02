@@ -461,7 +461,7 @@ function File(props: {
   const outline = () => servedDirectory()?.claims().byKind.get(props.row.of)?.holds === "nodes"
 
   return (
-    <li class="mb-0.5" onPointerDown={carry.grab} onContextMenu={carry.heldMenu} draggable={false} onDragStart={event => event.preventDefault()} on:click={{ capture: true, handleEvent: carry.click }}>
+    <li class="mb-0.5" onPointerDown={carry.grab} onContextMenu={carry.heldMenu} draggable={false} onDragStart={event => event.preventDefault()} ref={element => element.addEventListener("click", carry.click, { capture: true })}>
       <Link
         route={atFile(props.row.file)}
         class={ENTRY}
