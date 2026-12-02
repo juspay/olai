@@ -40,6 +40,7 @@ import { watchFault } from "../fault.ts"
 import type { Reading } from "../who.ts"
 import { listen } from "../listener.ts"
 import { SERVER_LAYERS } from "../serve.testlib.ts"
+import { toolServerAt } from "../serve.ts"
 import { hostname } from "../hostname.ts"
 import { bind } from "../runtime.ts"
 import type { RootedSurfaceClients } from "@kolu/surface/client"
@@ -373,6 +374,17 @@ test("the jointless address refuses the SSE half too", async () => {
       headers: { authorization: `Bearer ${TOKEN}` },
     })
     expect(response.status).toBe(405)
+  })
+})
+
+test("the address a chat is handed names the route's own two paths", () => {
+  // The composition root spells both literals once; this holds them to the
+  // route's constants, the way `dial.test.ts` holds its own `/mcp`.
+  expect(toolServerAt("http://127.0.0.1:7714", "a-token")).toEqual({
+    name: "olai",
+    url: `http://127.0.0.1:7714${MCP_PATH}`,
+    jointless: `http://127.0.0.1:7714${MCP_JOINTLESS_PATH}`,
+    token: "a-token",
   })
 })
 

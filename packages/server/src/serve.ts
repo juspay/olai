@@ -387,7 +387,18 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
         yield* Effect.annotateLogs(Effect.logWarning("bound off loopback — the surface is unauthenticated, so anyone who can reach this port can read every outline here, and edit them"), { host: options.host });
     }
     if (url)
-        yield* Deferred.succeed(toolsReady, { name: "olai", url: `${url}/mcp`, jointless: `${url}/mcp/jointless`, token });
+        yield* Deferred.succeed(toolsReady, toolServerAt(url, token));
     return runtime.faulted;
 });
 const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "::1"]);
+
+/** THE TWO ADDRESSES A CHAT IS HANDED, in one place. Both literals are held
+ *  against the route's own constants by `./mcp/route.test.ts`; `/mcp` is the
+ *  ordinary door and `/mcp/jointless` the spelling an engine asking for it is
+ *  handed (`@olai/plugin-api/services`'s `Registering.toolNames`). */
+export const toolServerAt = (url: string, token: string): ToolServer => ({
+    name: "olai",
+    url: `${url}/mcp`,
+    jointless: `${url}/mcp/jointless`,
+    token,
+});
