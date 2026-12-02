@@ -915,6 +915,12 @@ When(
   },
 );
 
+/** The phone's press on somewhere-else (`world.tapAway`). It waits for
+ *  nothing: whether the row folds is what the scenario asks next. */
+When("I tap away from the open row", async function (this: OlaiWorld) {
+  await this.tapAway();
+});
+
 Then(
   "the title of {string} styles the tag {string}",
   async function (this: OlaiWorld, id: string, tag: string) {
