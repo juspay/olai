@@ -1,0 +1,14 @@
+#!/bin/sh
+# THE CODEX THE FAKE ADAPTER IS HANDED as `CODEX_PATH` — the program olai
+# fetches from agent-distro, or names with `OLAI_CODEX`. olai itself asks it
+# one thing, `--version`; the scripted adapter beside it asks the same, to say
+# which stand-in copy it was handed (`OLAI_FAKE_COPY`, set by the harness's
+# stand-in launcher).
+case "$1" in
+  --version)
+    echo "codex-cli 0.0.0-fake copy ${OLAI_FAKE_COPY:-none}"
+    exit 0
+    ;;
+esac
+echo "this stand-in codex answers --version and nothing else" >&2
+exit 1

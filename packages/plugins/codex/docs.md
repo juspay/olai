@@ -1,10 +1,10 @@
 # Codex, as a chat agent
 
-Codex comes with olai: both the Codex program and the adapter that connects it, so you install nothing.[^pinned] For what a conversation is, read [talking to an agent](../chat.md).
+Codex comes with olai: olai carries its adapter, and downloads Codex the first time you talk to it.[^pinned] For what a conversation is, read [talking to an agent](../chat.md).
 
 ## What olai runs
 
-olai starts Codex through a helper program called an adapter, named in the `OLAI_ACP_CODEX` variable.[^swap] To stop offering Codex, switch its plugin off on the **Plugins** panel.[^off]
+olai starts Codex through a helper program, an adapter, that drives the Codex program olai hands it.[^swap] To stop offering Codex, switch its plugin off on the **Plugins** panel.[^off]
 
 ## Full access, on every conversation
 
@@ -22,16 +22,15 @@ A subagent Codex starts gets a panel of its own.[^children] A command left runni
 
 ## When Codex does not appear
 
-If `OLAI_ACP_CODEX` is empty, Codex is listed but cannot start.[^missing] Switching the plugin off and on makes olai look again; an environment change needs a restart. A model this build of Codex does not know fails on your first message.[^newer]
+If its adapter or its program is missing, Codex is listed but cannot start.[^missing] Switching the plugin off and on makes olai look again. A model this build of Codex does not know fails on your first message.[^newer]
 
-[^pinned]: Both halves come with olai, at fixed versions. Every documented way of starting olai carries the `codex-acp` adapter and the Codex program it drives, so neither has to be on the server's `PATH`.
+[^pinned]: The adapter comes with olai at a fixed version, so it does not have to be on the server's `PATH`. The Codex program is agent-distro's, downloaded by the [agent downloads](agent-distro.md) plugin the first time a conversation with Codex starts, and kept up to date afterwards.
 
     | Shipped with olai | Version |
     | --- | --- |
     | `codex-acp` | 1.13.1 |
-    | Codex CLI | 0.156.1 |
 
-[^swap]: `OLAI_ACP_CODEX` holds the command line olai runs as the adapter, and the wrapper sets it to the build olai ships unless you set it yourself first. Set it to a command line of your own to run a different adapter. Signing in to Codex and configuring it happen through Codex's own files and environment variables, not through olai.
+[^swap]: `OLAI_ACP_CODEX` holds the command line olai runs as the adapter; the wrapper sets it to the build olai ships unless you set it first. `OLAI_CODEX` chooses the Codex program. Unset, olai downloads agent-distro's. A path runs that copy instead, and empty switches Codex off. A `codex` on any `PATH` is never used. Signing in to Codex and configuring it happen through Codex's own files and environment variables.
 
 [^off]: A plugin switched off stops looking for Codex and takes away everything it draws. Switch it off either by putting `on: no` on the `codex` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
@@ -63,11 +62,11 @@ If `OLAI_ACP_CODEX` is empty, Codex is listed but cannot start.[^missing] Switch
 
     The overlay is merged, not substituted: every other key you set in `CODEX_CONFIG` is kept, and only `features.memories` is overridden. A `CODEX_CONFIG` that is not a JSON object is treated as if it were absent.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, saying *not found — olai was started without the wrapper that carries the pinned adapter*.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins. The **Plugins** panel files it under **Needs you**, saying *not found — olai was started without the wrapper that carries the pinned adapter*, or that `OLAI_CODEX` is set empty. A Codex olai has not downloaded yet is offered, marked *downloads on first use*. A changed environment variable takes a restart.
 
-[^newer]: A model this build of Codex does not know can still appear in the picker, and then fail on your first message, with a warning about missing model metadata and the words *requires a newer version of Codex*. Update olai and restart the server to get a newer pair of programs.
+[^newer]: A model this build of Codex does not know can still appear in the picker. It then fails on your first message, with a warning about missing model metadata and the words *requires a newer version of Codex*. olai looks for a newer Codex as conversations start, at most once per agent-distro publishing run.
 
-    A `codex` on your own `PATH` is not the one olai runs, so upgrading that changes nothing. If you set `OLAI_ACP_CODEX` or `CODEX_PATH` yourself, upgrade the installation they point at.
+    A `codex` on your own `PATH` is not the one olai runs, so upgrading that changes nothing. If you set `OLAI_CODEX` or `OLAI_ACP_CODEX` yourself, upgrade the installation they point at.
 
 <details>
 <summary>Every variable olai reads or sets</summary>
@@ -75,7 +74,8 @@ If `OLAI_ACP_CODEX` is empty, Codex is listed but cannot start.[^missing] Switch
 | Variable | What it does |
 | --- | --- |
 | `OLAI_ACP_CODEX` | the command line olai runs as the adapter. The wrapper sets it to the build olai ships unless you set it first |
-| `CODEX_PATH` | the Codex program that adapter drives. The wrapper sets it to the one olai ships |
+| `OLAI_CODEX` | the Codex program the adapter drives: unset downloads agent-distro's, a path runs that copy, empty switches Codex off |
+| `CODEX_PATH` | set by olai on the adapter it starts, to the Codex program chosen above |
 | `OPENAI_API_KEY` | the credential Codex reads to reach the model provider |
 | `CODEX_CONFIG` | a JSON object olai merges into Codex's settings every time it starts Codex |
 

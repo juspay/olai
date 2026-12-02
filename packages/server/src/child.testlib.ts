@@ -114,6 +114,7 @@ export const startWeb = (options: {
     OLAI_OMP: "",
     OLAI_AGY: "",
     OLAI_PI: "",
+    OLAI_CODEX: "",
     OLAI_AGENT_DISTRO_INDEX: "",
     // Same isolation as the in-process helper: omitting this env is not
     // "derived and absent". odu defaults to `127.0.0.1:18440`.

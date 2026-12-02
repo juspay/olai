@@ -1,30 +1,33 @@
 import { describe, expect, test } from "bun:test"
 
-import { INSTALL } from "./install.ts"
-import { CODEX_AGENT_ENV, CODEX_CONFIG_ENV, ENGINE, memoryOff } from "./server.ts"
+import { ADAPTER_GONE, INSTALL, OFF } from "./install.ts"
+import { CODEX_AGENT_ENV, CODEX_CONFIG_ENV, CODEX_ENV, CODEX_PATH_ENV, ENGINE, memoryOff } from "./server.ts"
 
 const CWD = "/vault"
-const nowhere = () => null
+/** The copy the `agent-distro` plugin holds, as chat's lookup answers it. */
+const HELD = "/nix/store/abc-codex/bin/codex"
+const held = (word: string) => word === "codex" ? HELD : null
 
-describe("finding the Codex adapter on a host", () => {
-  test("the configured adapter is this row, including a command-line override", () => {
+describe("which Codex this engine starts", () => {
+  test("the adapter named and agent-distro's `codex` held: the adapter, driving that `codex`", () => {
+    expect(ENGINE.harness).toBe("codex")
     expect(ENGINE.at({
       env: { [CODEX_AGENT_ENV]: "/nix/store/x/bin/codex-acp" },
       cwd: CWD,
-      found: nowhere,
+      found: held,
     })).toEqual({
       command: "/nix/store/x/bin/codex-acp",
       args: [],
-      env: { [CODEX_CONFIG_ENV]: memoryOff() },
+      env: { [CODEX_CONFIG_ENV]: memoryOff(), [CODEX_PATH_ENV]: HELD },
     })
     expect(ENGINE.at({
       env: { [CODEX_AGENT_ENV]: "node /a/index.js" },
       cwd: CWD,
-      found: nowhere,
+      found: held,
     })).toEqual({
       command: "node",
       args: ["/a/index.js"],
-      env: { [CODEX_CONFIG_ENV]: memoryOff() },
+      env: { [CODEX_CONFIG_ENV]: memoryOff(), [CODEX_PATH_ENV]: HELD },
     })
   })
 
@@ -46,24 +49,36 @@ describe("finding the Codex adapter on a host", () => {
     expect(ENGINE.at({
       env: { [CODEX_AGENT_ENV]: "/nix/store/x/bin/codex-acp", [CODEX_CONFIG_ENV]: '{"model":"gpt-6","features":{"memories":true}}' },
       cwd: CWD,
-      found: nowhere,
+      found: held,
     })).toEqual({
       command: "/nix/store/x/bin/codex-acp",
       args: [],
-      env: { [CODEX_CONFIG_ENV]: '{"model":"gpt-6","features":{"memories":false}}' },
+      env: { [CODEX_CONFIG_ENV]: '{"model":"gpt-6","features":{"memories":false}}', [CODEX_PATH_ENV]: HELD },
     })
   })
 
-
-  test("an absent or empty pin is this engine's own sentence, and never falls through to PATH", () => {
+  test("an absent or empty adapter pin is the adapter's sentence, asked before the program", () => {
     let probed = false
     const found = () => {
       probed = true
-      return "/usr/bin/codex"
+      return HELD
     }
-    expect(ENGINE.at({ env: {}, cwd: CWD, found })).toBe(INSTALL)
-    expect(ENGINE.at({ env: { [CODEX_AGENT_ENV]: "" }, cwd: CWD, found })).toBe(INSTALL)
+    expect(ENGINE.at({ env: {}, cwd: CWD, found })).toBe(ADAPTER_GONE)
+    expect(ENGINE.at({ env: { [CODEX_AGENT_ENV]: "" }, cwd: CWD, found })).toBe(ADAPTER_GONE)
     expect(probed).toBe(false)
   })
-})
 
+  test("no `codex` held is this engine's own sentence, which chat makes a row to fetch", () => {
+    expect(ENGINE.at({ env: { [CODEX_AGENT_ENV]: "/x/codex-acp" }, cwd: CWD, found: () => null })).toBe(INSTALL)
+  })
+
+  test("`OLAI_CODEX` set to a path drives that copy; set empty switches Codex off", () => {
+    expect(ENGINE.at({
+      env: { [CODEX_AGENT_ENV]: "/x/codex-acp", [CODEX_ENV]: "/home/alice/bin/codex" },
+      cwd: CWD,
+      found: held,
+    })).toMatchObject({ env: { [CODEX_PATH_ENV]: "/home/alice/bin/codex" } })
+    expect(ENGINE.at({ env: { [CODEX_AGENT_ENV]: "/x/codex-acp", [CODEX_ENV]: "" }, cwd: CWD, found: held }))
+      .toBe(OFF)
+  })
+})

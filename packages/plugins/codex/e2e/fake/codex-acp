@@ -5,10 +5,24 @@
  * (`@olai/tests/agent/scripted-acp.ts`); this executable names the engine it
  * speaks for by passing the codex vocabulary (this package's `./testlib`) and
  * the codex flavour. The harness reaches THIS as `OLAI_ACP_CODEX` because the
- * descriptor next door says so — the old `OLAI_FAKE_CODEX` switch is gone, and
- * the executable is the arm.
+ * descriptor next door says so.
+ *
+ * LIKE THE REAL ADAPTER, IT NEEDS A CODEX: the engine hands it one as
+ * `CODEX_PATH`, and without one it fails before it answers anything, as
+ * codex-acp does once olai's build no longer carries a Codex of its own. It
+ * asks that program `--version`, and the answer says which stand-in copy it
+ * is, so a conversation can say which copy it runs.
  */
 import { scripted } from "@olai/tests/agent/scripted-acp.ts"
 import * as tool from "../../src/testlib.ts"
+
+const program = process.env["CODEX_PATH"]
+if (program === undefined || program === "") {
+  console.error("codex-acp (stand-in): no CODEX_PATH — the engine must hand the adapter a codex")
+  process.exit(1)
+}
+const version = Bun.spawnSync([program, "--version"]).stdout.toString()
+const copy = /copy (\S+)/.exec(version)?.[1]
+if (copy !== undefined && copy !== "none") process.env["OLAI_FAKE_COPY"] = copy
 
 scripted({ tool, flavour: "codex" })

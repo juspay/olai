@@ -1777,6 +1777,15 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     reply(id, { stopReason: "end_turn" })
     return
   }
+  // WHICH COPY OF ITS PROGRAM THIS ADAPTER DRIVES — what a fetched-agent
+  // scenario asks to tell one stand-in copy from the next. The engine's own fake
+  // sets `OLAI_FAKE_COPY` from the program it was handed (codex's reads it off
+  // `$CODEX_PATH --version`); with none, the answer says so.
+  if (text.includes("which copy")) {
+    say(`copy: ${process.env["OLAI_FAKE_COPY"] ?? "none"}`)
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
   // ONE PASSAGE, through the session's door: the read the note chat's contract
   // teaches (the version alone), then the edit conditional on it — the two
   // calls an agent changing a document makes, in that order.

@@ -1,22 +1,37 @@
 /**
  * THE CODEX ENGINE'S SERVER HALF.
  *
- * Codex is SHIPPED rather than found on PATH: every documented launch path
- * sets OLAI_ACP_CODEX to the Nix-built codex-acp wrapper. Keeping its variable
- * separate from KOLU_ACP_AGENT gives each engine its own executable resource.
- * Enablement belongs to the engine’s node in the vault configuration file.
+ * TWO HALVES, like pi's row. The ADAPTER (codex-acp) is shipped: every
+ * documented launch path sets `OLAI_ACP_CODEX` to the Nix-built wrapper, which
+ * carries no Codex of its own. The CODEX it drives is agent-distro's, which the
+ * `agent-distro` plugin downloads the first time a conversation with it starts
+ * ({@link Registering.harness}), or the one {@link CODEX_ENV} names; set empty,
+ * it switches this engine off. Nothing on any `PATH` is looked at. That
+ * program reaches the adapter as `CODEX_PATH`, the adapter's own variable for
+ * it. Enablement belongs to the engine's node in the vault configuration file.
  */
 import { type Adapter, adapterFrom, type NotHere } from "@kolu/acp/engine"
 import { Agents, definePlugin, type Registering } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
 import { name } from "./index.ts"
-import { INSTALL, NAME } from "./install.ts"
+import { ADAPTER_GONE, INSTALL, NAME, OFF } from "./install.ts"
 import { CODEX } from "./leg.ts"
 
 export { name } from "./index.ts"
 
 export const CODEX_AGENT_ENV = "OLAI_ACP_CODEX"
+
+/** WHICH `codex` THE ADAPTER DRIVES: unset is agent-distro's, fetched on
+ *  first use; a path is that copy; empty is this engine switched off (issue
+ *  #748's rule). */
+export const CODEX_ENV = "OLAI_CODEX"
+
+/** ...and the adapter's own variable for it. */
+export const CODEX_PATH_ENV = "CODEX_PATH"
+
+/** agent-distro's name for this harness. */
+const HARNESS = "codex"
 
 /** THE CODEX CONFIG OVERLAY, as a value — `features.memories` forced OFF. */
 const MEMORIES_OFF = { features: { memories: false } }
@@ -57,18 +72,25 @@ const objectOf = (value: unknown): Record<string, unknown> =>
 export const ENGINE: Registering = {
   name: NAME,
   leg: CODEX,
-  // SHIPPED, NOT FOUND: the variable is the whole of this row's door, and an
-  // absent or empty pin is an absence rather than a fault — answered with this
-  // engine's own sentence ({@link ./install.ts}'s `INSTALL`) so the roster
-  // publishes the row rather than dropping it. Never falls through to PATH.
+  harness: HARNESS,
+  // The ADAPTER first: an absent or empty pin is an absence rather than a
+  // fault, answered with its own sentence so the roster publishes the row.
   at: (where): Adapter | NotHere => {
     const adapter = adapterFrom(where.env[CODEX_AGENT_ENV])
-    if (adapter === null) return INSTALL
+    if (adapter === null) return ADAPTER_GONE
+    // ...and then the CODEX it drives — see the header.
+    const own = where.env[CODEX_ENV]
+    if (own === "") return OFF
+    const program = own ?? where.found(HARNESS)
+    if (program === null) return INSTALL
     return {
       ...adapter,
-      // THE ADAPTER'S OWN MEMORY IS OFF — the merge {@link memoryOff} does,
-      // over every key the operator set.
-      env: { [CODEX_CONFIG_ENV]: memoryOff(where.env[CODEX_CONFIG_ENV]) },
+      env: {
+        // THE ADAPTER'S OWN MEMORY IS OFF — the merge {@link memoryOff} does,
+        // over every key the operator set.
+        [CODEX_CONFIG_ENV]: memoryOff(where.env[CODEX_CONFIG_ENV]),
+        [CODEX_PATH_ENV]: program,
+      },
     }
   },
   // ACP has no system-prompt field. The shared standing instruction therefore
@@ -79,6 +101,7 @@ export const ENGINE: Registering = {
 export default definePlugin({
   environment: [
     {"key": "OLAI_ACP_CODEX", "secret": false, "says": "the Codex ACP adapter"},
+    {"key": "OLAI_CODEX", "secret": false, "says": "a copy of Codex to run in place of the downloaded one; empty switches Codex off"},
     {"key": "OPENAI_API_KEY", "secret": true, "says": "the provider credential read by Codex"},
     {"key": "CODEX_CONFIG", "secret": false, "says": "a JSON overlay olai merges into the Codex session config on every spawn — an operator's `features.memories` is switched OFF, every other key survives"},
   ],

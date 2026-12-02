@@ -1,10 +1,11 @@
-# The Codex executable pin
+# The Codex adapter pin
 
 This directory is the executable half of `olai-plugin-codex`: one Nix
 derivation producing `bin/codex-acp`. It fetches a fixed upstream release and
-uses that release's own manifest and lockfile, which pins both
-`@agentclientprotocol/codex-acp` and the `@openai/codex` CLI it resolves. The
-wrapper points the adapter at that exact native CLI through `CODEX_PATH`.
+uses that release's own manifest and lockfile. That lockfile also pulls in a
+native `@openai/codex` CLI, which the build deletes: the adapter drives the
+Codex the engine hands it as `CODEX_PATH`, which is agent-distro's copy,
+downloaded on first use, or the one `OLAI_CODEX` names.
 
 It is deliberately not built from the npm-shim builder pi's adapter comes
 through (`kit.npmAdapter`, kolu's `nix/npm-adapter.nix`, read out of the kolu
