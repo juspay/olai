@@ -6,6 +6,7 @@ import type { Roster } from "./answered.tsx"
 import type { Row } from "./roster.ts"
 import { agentAbove } from "./above.ts"
 import type { AgentChoice } from "../../wire.ts"
+import { createStarts } from "./starts.ts"
 
 const row = (id: string): Row => ({
   id, title: id, kind: "node", beside: false, file: "house.olai", engine: "claude", session: "session", memory: 0,
@@ -23,7 +24,7 @@ const roster = (known: ReadonlyArray<string>): Roster => {
     standings: () => engines,
     only: () => engines[0]!,
     missing: () => null,
-    chats: () => null, askChats: () => {},
+    chats: () => null, askChats: () => {}, starts: createStarts(),
   }
 }
 

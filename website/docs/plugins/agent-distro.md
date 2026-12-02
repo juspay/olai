@@ -1,0 +1,1 @@
+../../../packages/plugins/agent-distro/docs.md

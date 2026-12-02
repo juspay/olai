@@ -4,7 +4,12 @@ import { useShown } from "olai-plugin-navigation/routing"
  * ONLY WHAT WORKS: an engine this machine cannot start is not a row here. Its
  * sentence (what to install, where) lives on the plugins panel under **Needs
  * you**, which is where a person goes to fix it. With nothing to start, the
- * menu is one quiet line and — while the inspector is up — its door. */
+ * menu is one quiet line and — while the inspector is up — its door.
+ *
+ * AN ENGINE THIS MACHINE CAN DOWNLOAD IS A ROW, because picking it works: the
+ * first conversation with it waits while the agent downloads plugin fetches a
+ * copy. It says so beside its name ({@link ../agents/choices.ts}'s
+ * `FETCH_NOTE`) rather than being drawn as an absence. */
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import { createEffect, createMemo, For, onCleanup, Show } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
@@ -13,14 +18,16 @@ import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import type { AgentChoice } from "../../wire.ts"
 import { TESTID } from "../../testids.ts"
 import { pluginsDoor } from "../plugins-door.ts"
+import { noteOf, pickable } from "./choices.ts"
 
 export default function EngineMenu(props: {
   /** A sidebar menu must clear its chrome; row menus keep their row layer. */
   readonly layer?: typeof LAYER.row | typeof LAYER.over
   readonly anchor: HTMLElement
-  /** The standing table, in the caller's order. Only `here` rows are drawn;
-   *  the first `not-here` one is the row the plugins door opens on. Fresh start
-   *  puts the node's current engine first; other callers keep bundle order. */
+  /** The standing table, in the caller's order. `here` and `to-fetch` rows
+   *  are drawn; the first `not-here` one is the row the plugins door opens
+   *  on. Fresh start puts the node's current engine first; other callers keep
+   *  bundle order. */
   readonly engines: ReadonlyArray<AgentChoice>
   readonly pick: (engine: string) => void
   readonly close: () => void
@@ -34,7 +41,8 @@ export default function EngineMenu(props: {
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)
-  const here = () => props.engines.filter(engine => engine.standing === "here")
+  /** What can be picked: here now, or downloaded on first use. */
+  const choices = () => props.engines.filter(pickable)
   /** Which row of the plugins panel explains the absence: the first engine
    *  this serve mounted and cannot start, or chat's own row when none is. */
   const explains = () => props.engines.find(engine => engine.standing === "not-here")?.id ?? "chat"
@@ -46,16 +54,20 @@ export default function EngineMenu(props: {
         data-testid={TESTID.agentEngineMenu}
         ref={element => queueMicrotask(() => { if (shown() && element.isConnected) element.focus({ preventScroll: true }) })}
         onCloseAutoFocus={event => { event.preventDefault(); shown() && anchor().isConnected && anchor().focus({ preventScroll: true }) }}>
-        <Show when={here().length > 0} fallback={<>
+        <Show when={choices().length > 0} fallback={<>
           <p class="m-0 px-3 py-1.5 text-muted" data-testid={TESTID.agentEngineNone}>No agent is set up</p>
           <Show when={pluginsDoor()}>{door =>
             <DropdownMenu.Item class={MENU_ITEM} data-action="open-plugins"
               onSelect={() => { const open = door().open; const id = explains(); props.close(); open(id) }}>Open plugins</DropdownMenu.Item>
           }</Show>
         </>}>
-          <For each={here()}>{engine =>
-            <DropdownMenu.Item class={MENU_ITEM} data-engine={engine.id}
-              onSelect={() => props.pick(engine.id)}>{engine.name}</DropdownMenu.Item>
+          <For each={choices()}>{engine =>
+            <DropdownMenu.Item class={MENU_ITEM} data-engine={engine.id} data-standing={engine.standing}
+              onSelect={() => props.pick(engine.id)}>{engine.name}
+              <Show when={noteOf(engine)}>{note =>
+                <span class="ml-2 text-label text-muted">{note()}</span>
+              }</Show>
+            </DropdownMenu.Item>
           }</For>
         </Show>
       </DropdownMenu.Content>

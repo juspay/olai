@@ -51,9 +51,9 @@
  * EVERY ONE OF THESE TAGS SHAPES A RESOURCE THIS MODULE CREATES, and it has to
  * be read before the creation. `@git:…` and `@rows:…` decide how the server is
  * SPAWNED — the repository it is pointed at, the plugins it composes — and
- * `@agent-path:empty` decides WHERE IT LOOKS for the agents it will report on,
- * which is a directory this module makes and hands over as a variable; all of
- * it is decided once, in `serverFor`/`ownCopy`, before any step runs. `@phone`,
+ * `@fetch:<engine>` decides WHERE IT DOWNLOADS an agent from, which is an
+ * index this module serves and hands over as a variable; all of it is decided
+ * once, in `serverFor`/`ownCopy`, before any step runs. `@phone`,
  * `@zone:`, `@alerts` and `@paints` decide how the browser CONTEXT is made and
  * what init script is in place before the app's first paint; `@wire` arms a
  * listener on the page before the first socket opens. A cucumber `Before` hook
@@ -93,6 +93,7 @@ import { findLogfmt } from "@olai/log/testlib";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 
+import { downloadsEnv, standInIndex, stopStandInIndex } from "olai-plugin-agent-distro/testlib";
 import { ALERTS, recordAlerts } from "./alerts.ts";
 import { BROWSER_ARGS } from "./browser.ts";
 import { LAN_RESOLVER_ARG } from "./lan.ts";
@@ -130,6 +131,7 @@ import {
   isolateEnv,
   releasePort,
   spawnFingerprint,
+  stateHomeIn,
   workerId,
 } from "./workers.ts";
 
@@ -325,6 +327,50 @@ const fakesOf = (
   return FAKES.flatMap((fake) => [fake.word, ...(fake.variants ?? [])].filter((word) => on.has(`@${word}`)));
 };
 
+/** The engine words a repeatable `@<tag>:<word>[,<word>]` list named, in the
+ *  roster's own order.
+ *
+ *  A word no roster row answers to THROWS, unlike {@link fakesOf}'s silent
+ *  fold: `@opencode` on a serve with no opencode is a scenario about an
+ *  engine that is not there, and `@fetch:opencodr` is a typo that would
+ *  otherwise make a fetching scenario quietly not fetch and pass. */
+const votedWords = (
+  tags: ReadonlyArray<{ readonly name: string }>,
+  tag: RegExp,
+  said: string,
+): ReadonlyArray<string> => {
+  const named = new Set(
+    tags.flatMap((one) => tag.exec(one.name)?.[1]?.split(",") ?? []),
+  );
+  for (const word of named) {
+    if (FAKES.every((fake) => fake.word !== word)) {
+      throw new Error(`${said}:${word} names no engine this suite ships a fake for`);
+    }
+  }
+  return FAKES.filter((fake) => named.has(fake.word)).map((fake) => fake.word);
+};
+
+/** agent-distro's name for an engine word's program — the roster's answer, so
+ *  this module still names no engine. */
+const harnessOf = (word: string): string => {
+  const harness = FAKE_OF(word)?.program?.harness;
+  if (harness === undefined) {
+    throw new Error(`@fetch:${word} names an engine with no program to download`);
+  }
+  return harness;
+};
+
+/** ...and the other direction, for the stand-in index, which deals in
+ *  agent-distro's names rather than in the suite's tag words: the executable
+ *  a copy of that harness wraps. */
+const exeForHarness = (harness: string): string => {
+  const fake = FAKES.find((one) => one.program?.harness === harness);
+  if (fake?.program === undefined) {
+    throw new Error(`no engine's fake declares the harness "${harness}"`);
+  }
+  return fake.program.exe;
+};
+
 /**
  * The machine NAME every spawned server believes its own (the server's
  * `OLAI_HOSTNAME` pin, `@olai/server`'s `hostname.ts`): the deployment
@@ -455,9 +501,10 @@ const STORED_TAG = "@agent-stored";
 
 /** `@no-agent`: this scenario's server is started with NO agent, which is the
  *  one state a person should never reach by following a documented launch path
- *  — every one of them defaults to the pinned adapter. It is reached here the
- *  without an executable resource: empty command inputs and an empty
- *  agent search path. This is availability, not an enablement policy. */
+ *  — every one of them defaults to the pinned adapter. It is reached here
+ *  without an executable resource: every engine's own variable is set EMPTY,
+ *  which is each of them switched off, and no index to download one from. This
+ *  is availability, not an enablement policy. */
 const NO_AGENT_TAG = "@no-agent";
 
 /** `@remind-every:<n>`: every how many messages a node agent is reminded of
@@ -481,30 +528,63 @@ const ROWS_ON_TAG = /^@rows-on:([a-z0-9,-]+)$/;
 const ROWS_OFF_TAG = /^@rows-off:([a-z0-9,-]+)$/;
 
 /**
- * `@agent-path:empty`: this scenario owns the directory olai looks for agents
- * in, and it starts out EMPTY — so an engine whose executable is found rather
- * than shipped is `not-here` on the first paint, and the scenario can INSTALL
- * it (a symlink into that directory) under the server that is already running.
+ * `@fetch:<engine>` (repeatable, or a comma list): this scenario's server
+ * DOWNLOADS that engine's program instead of being handed one.
  *
- * A TAG rather than a step, for `@git:`'s reason: what the first paint says is
- * the whole subject, so the directory has to exist and be on the child's
- * `OLAI_AGENT_PATH` before the server boots. A step could only create it after
- * the child was spawned, so it would have to kill and respawn — a restart in
- * the middle of the one scenario whose claim is that the tab, the page and the
- * process all survive the installation.
+ * The engine's own variable is DELETED from the child rather than set, which
+ * is the whole of what "unset" means in issue #748's rule: unset is
+ * agent-distro's copy, a path is the person's own, empty is the engine
+ * switched off. Every other engine keeps the ordinary treatment, so
+ * `@opencode @fetch:omp` is a machine with one engine here and one to fetch.
  *
- * The directory is PREPENDED to the path the roster composes rather than
- * replacing it (see {@link startServerChild}): the fakes a scenario's engine
- * tags voted for are still found, so `@omp @agent-path:empty` is a scenario
- * with omp installed AND somewhere to install another engine.
+ * What it is pointed at is the stand-in the row itself keeps
+ * (`olai-plugin-agent-distro/testlib`):
+ * an index serving one entry per harness it was asked for, over store paths it
+ * added to this machine's store, with an UN-ROUTABLE cache beside it — a
+ * download that reached for a cache at all would fail loudly rather than
+ * quietly talk to the real one. The schedule is a second, so a look for a
+ * newer copy is due at every conversation start a second apart, which is what
+ * makes "a newer copy landed while I was talking" a scenario rather than a
+ * wait.
  *
- * It needs a PRIVATE server (`@scratch:`, not `@share-scratch`): what this
- * machine has got is decided at spawn and changed mid-scenario, so a sibling
- * scenario sharing the process would inherit an installation no feature of its
- * own mentions. The directory dies with the scenario.
+ * A TAG rather than a step, for `@git:`'s reason: all four variables are read
+ * when the plugin activates, which is before any step could speak.
+ *
+ * It needs a PRIVATE server (`@scratch:`, not `@share-scratch`): a download
+ * changes what this MACHINE holds — a record and a GC root under the spawn's
+ * own state directory — and a sibling scenario sharing the process would
+ * inherit an agent no feature of its own mentions.
  */
-const AGENT_PATH_TAG = /^@agent-path:(empty)$/;
+const FETCH_TAG = /^@fetch:([\w,-]+)$/;
 
+/**
+ * `@no-background-looks`: this scenario's server is given NO publishing
+ * schedule at all, so nothing ever looks for a newer copy on its own.
+ *
+ * A REAL CONFIGURATION rather than a convenience: a build with no schedule
+ * baked is a serve where a look only happens when somebody presses for one,
+ * and the agent downloads row says as much. A `@fetch:` scenario is otherwise
+ * given a schedule of one SECOND, which is what makes "a newer copy landed
+ * while I was talking" a scenario — and which also means nearly every
+ * conversation start is due a look. This tag is for the scenarios that count
+ * what went to the index, or read the outcome of ONE look: a background look
+ * landing in the middle of those is the suite's clock talking, not the
+ * product.
+ */
+const NO_LOOKS_TAG = "@no-background-looks";
+
+/**
+ * `@on-path:<engine>`: that engine's scripted executable is FIRST on the
+ * child's `PATH`, under its own name.
+ *
+ * One scenario's tag, and the claim is a negative one: olai looks for an agent
+ * on no `PATH` at all, so a machine with `opencode` sitting in front of
+ * everything else is still a machine that downloads opencode. Without the tag
+ * there would be nothing to see — the row would be `to-fetch` because nothing
+ * put a program anywhere — and the scenario would be green against a build
+ * that had started probing again.
+ */
+const ON_PATH_TAG = /^@on-path:([\w,-]+)$/;
 
 /**
  * `@avatar-template`: this scenario's server was started with an avatar URL
@@ -773,15 +853,25 @@ interface Spawn {
 
   /** The fakes this server is configured to see — the tag words a roster row
    *  answers to. Each descriptor with an `adapter` contributes a knob, each
-   *  `searchPath` joins the agent path, each `path` joins `PATH`, and each
-   *  `env` merges its own variables — nothing here spells one engine's
-   *  switch, which is the whole of section 13.3. */
+   *  `program` contributes the engine's own knob, each `path` joins `PATH`,
+   *  and each `env` merges its own variables — nothing here spells one
+   *  engine's switch, which is the whole of section 13.3. */
   readonly fakes: ReadonlyArray<string>;
-  /** A directory of the SCENARIO's own to look for agents in, ahead of the
-   *  roster's — `@agent-path:empty`'s, created before this spawn and written
-   *  into while the child runs. Prepended rather than substituted: see
-   *  {@link AGENT_PATH_TAG} for why both halves have to be reachable. */
-  readonly agentSearchPath?: string;
+  /** The fakes this server DOWNLOADS rather than is handed ({@link
+   *  FETCH_TAG}): their program knob is deleted from the child, and the
+   *  stand-in index below is what answers for them. */
+  readonly fetching: ReadonlyArray<string>;
+  /** ...and the fakes whose executable sits FIRST on the child's `PATH`
+   *  ({@link ON_PATH_TAG}) — a machine olai must go on ignoring. */
+  readonly onPath: ReadonlyArray<string>;
+  /** Where agent-distro publishes, for a scenario that fetches: this worker's
+   *  stand-in index, the row's own (`olai-plugin-agent-distro/testlib`).
+   *  Absent is every other scenario, whose server is pointed at no index at
+   *  all — the row's own "it can fetch nothing", and never a developer's. */
+  readonly distroIndex?: string;
+  /** `false` gives that server no publishing schedule, so it never looks for
+   *  a newer copy on its own ({@link NO_LOOKS_TAG}). */
+  readonly distroLooks?: boolean;
   /** `false` starts the server with no agent at all. */
   readonly agent?: boolean;
   /** `true` makes the scratch copy a repository — see {@link GIT_TAG}. */
@@ -834,11 +924,31 @@ interface Spawn {
 
 /** Whether a roster row is ON for this spawn: asked for by its tag, or — for
  *  the default agent alone — on every server unless `@no-agent`. One reading,
- *  used for the adapter knob, the search path and the descriptor's env, so the
- *  three never disagree about whether a fake is in play. */
+ *  used for the adapter knob, the engine's own knob and the descriptor's env,
+ *  so the three never disagree about whether a fake is in play. */
 const agentOn = (fake: Fake, spawnOptions: Spawn): boolean =>
   spawnOptions.fakes.includes(fake.word) ||
   (fake === DEFAULT_AGENT && spawnOptions.agent !== false);
+
+/**
+ * The same environment with the engines this scenario DOWNLOADS taken out of
+ * it ({@link FETCH_TAG}).
+ *
+ * A deletion rather than a value, because the rule being exercised is about
+ * the variable not being there: unset is agent-distro's copy, and `""` is the
+ * engine switched off. `isolateEnv` cannot strip these the way it strips the
+ * wrapper's own knobs — an engine's variable is not one the wrapper bakes —
+ * so a developer who exports `OLAI_OPENCODE` in their shell would otherwise
+ * hand every fetching scenario a copy of their own.
+ */
+const withoutFetched = (env: NodeJS.ProcessEnv, spawnOptions: Spawn): NodeJS.ProcessEnv => {
+  for (const fake of FAKES) {
+    if (fake.program !== undefined && spawnOptions.fetching.includes(fake.word)) {
+      delete env[fake.program.knob];
+    }
+  }
+  return env;
+};
 
 const startServerChild = async (
   bin: string,
@@ -867,7 +977,7 @@ const startServerChild = async (
       // agent it spawned. Same group as the worker would take cucumber down
       // with the servers.
       detached: true,
-      env: isolateEnv(spawnOptions.stateRoot, {
+      env: withoutFetched(isolateEnv(spawnOptions.stateRoot, {
         // TIED TO THIS WORKER. A server arms the kernel's parent-death signal
         // only for a spawner that tied it (`@olai/server`'s `dieWithParent.ts`
         // owns the variable; this suite may not import that package, so the
@@ -893,27 +1003,37 @@ const startServerChild = async (
             agentOn(fake, spawnOptions) ? fake.adapter!.exe : "",
           ]),
         ),
-        // WHERE OLAI LOOKS FOR AGENTS, and by default nowhere: the empty
-        // string is "look on no path at all", so a developer's own agent
-        // cannot decide a scenario. A fake with a searchPath joins it only
-        // when its tag is on.
-        //
-        // A scenario's OWN directory (`@agent-path:empty`) goes FIRST and
-        // JOINS rather than replaces, which is the whole of what the fakes'
-        // join above means: a scenario that installs an engine into a
-        // directory of its own is not a scenario that has taken every other
-        // engine's fake off this machine, and a path that substituted would
-        // have said so — silently, on a serve whose tags asked for them.
-        OLAI_AGENT_PATH: [
-          ...(spawnOptions.agentSearchPath === undefined ? [] : [spawnOptions.agentSearchPath]),
-          ...FAKES.filter(
-            (fake) => fake.searchPath !== undefined && agentOn(fake, spawnOptions),
-          ).map((fake) => fake.searchPath!),
-        ].join(path.delimiter),
+        // THE ENGINES THEMSELVES, one knob per roster row that HAS a program
+        // of its own. The same three states the product rules on (issue #748):
+        // the fake's executable when the row is on, the EMPTY string when it
+        // is not — the engine switched off, which is what keeps a developer's
+        // own copy from deciding a scenario — and, for a row this scenario
+        // downloads, no variable at all ({@link withoutFetched}, which runs
+        // over what this composes). No engine is named here: the roster is,
+        // once (`FAKES`), and each descriptor names its own knob.
+        ...Object.fromEntries(
+          FAKES.filter((fake) =>
+            fake.program !== undefined && !spawnOptions.fetching.includes(fake.word)
+          ).map((fake) => [
+            fake.program!.knob,
+            agentOn(fake, spawnOptions) ? fake.program!.exe : "",
+          ]),
+        ),
+        // WHERE AN AGENT IS DOWNLOADED FROM, and by default nowhere: what a
+        // serve is told about downloads is the row's own composition
+        // (`olai-plugin-agent-distro/testlib`'s `downloadsEnv`, which argues
+        // the empty index, the un-routable cache and the one-second
+        // schedule), so this module spells no variable of that row's.
+        ...downloadsEnv(spawnOptions.distroIndex, { schedule: spawnOptions.distroLooks ?? true }),
         // FIRST, so a real fake on the developer's PATH does not decide a
         // scenario: every `path` the roster ships is ahead of the host's, and
-        // the broken git goes ahead of even that, for exactly the same reason.
+        // the broken git goes ahead of even that, for exactly the same
+        // reason. An `@on-path:` engine goes ahead of all of it, which is a
+        // claim rather than a convenience: olai must go on ignoring it.
         PATH: [
+          ...FAKES.filter(
+            (fake) => fake.program !== undefined && spawnOptions.onPath.includes(fake.word),
+          ).map((fake) => path.dirname(fake.program!.exe)),
           ...(spawnOptions.git === "broken" ? [BROKEN_GIT_DIR] : []),
           ...FAKES.filter((fake) => fake.path !== undefined).map(
             (fake) => fake.path!,
@@ -981,7 +1101,7 @@ const startServerChild = async (
         // app names itself with is assertable against a constant (`BOX_NAME`)
         // rather than against `os.hostname()` of wherever the run landed.
         OLAI_HOSTNAME: BOX_NAME,
-      }),
+      }), spawnOptions),
     });
     live.add(child);
     events(child).once("exit", () => live.delete(child));
@@ -1145,7 +1265,14 @@ export const startOwnServer = async (world: OlaiWorld): Promise<void> => {
       remindEvery: world.remindEvery,
       agent: world.hasAgent,
       fakes: world.fakes,
-      agentSearchPath: world.agentSearchPath,
+      fetching: world.fetching,
+      onPath: world.onPath,
+      // ...and the same index on the same sentence, and the same schedule: a
+      // restart that came back unable to download — or looking on its own when
+      // this scenario's first boot did not — would be a different machine,
+      // not the same one.
+      ...(world.distroIndex === undefined ? {} : { distroIndex: world.distroIndex.origin }),
+      distroLooks: world.distroLooks,
       stateRoot: scratchState(world.scratch()),
       ...(world.gitMode === undefined ? {} : { git: world.gitMode }),
       // ... and the same git POLICY, for the same reason: a restart that came
@@ -1243,7 +1370,7 @@ const serverFor = (corpus: string): Promise<RunningServer> => {
           active.bin,
           root,
           `corpus "${corpus}"`,
-          { fakes: [], stateRoot: corpusHome(corpus) },
+          { fakes: [], fetching: [], onPath: [], stateRoot: corpusHome(corpus) },
         );
 
   // A FAILED start is not kept: the next scenario asking for this corpus
@@ -1456,6 +1583,10 @@ AfterAll(async () => {
   // `browser.close()` that never returns, and that is the same hang as a
   // grandchild holding stdio — cucumber never reaches the summary.
   await killAll();
+  // ...and the stand-in agent-distro index this worker may have started, now
+  // that nothing is left to ask it anything. Its temp tree goes with it; the
+  // store paths it added stay, as every store path does, behind no root.
+  await stopStandInIndex();
   if (browser) await browser.close();
   if (workerState !== undefined) {
     fs.rmSync(workerState, { recursive: true, force: true });
@@ -1623,9 +1754,17 @@ Before(
       const asked = ROWS_OFF_TAG.exec(tag.name);
       return asked === null ? [] : [asked[1]!];
     })[0];
-    const ownsAgentPath = scenario.pickle.tags.some((tag) =>
-      AGENT_PATH_TAG.test(tag.name),
-    );
+    // THE ENGINES THIS SCENARIO DOWNLOADS, and the one it leaves lying on
+    // `PATH` for olai to ignore. Both are word lists off repeatable tags,
+    // folded against the roster — so this file still names no engine — and
+    // both are carried on the world, because a restart has to reproduce this
+    // boot.
+    this.fetching = votedWords(scenario.pickle.tags, FETCH_TAG, "@fetch");
+    this.onPath = votedWords(scenario.pickle.tags, ON_PATH_TAG, "@on-path");
+    // ...and whether anything on that server ever looks for a newer copy on
+    // its own, which is a property of the SCHEDULE it was started with and so
+    // one more thing a restart has to reproduce.
+    this.distroLooks = !scenario.pickle.tags.some((tag) => tag.name === NO_LOOKS_TAG);
     const pinned = Object.keys(this.gitPolicy).length > 0;
     // Policy scenarios name their repository condition so a refusal has an explicit cause.
     if (pinned && this.gitMode === undefined) {
@@ -1667,15 +1806,16 @@ Before(
       );
     }
     // A shared corpus server is running for every other scenario too, so what
-    // it finds — an agent on the roster, a tenant on PATH — is not this one's
-    // to choose. Every engine tag is one vote of that kind now (the roster
-    // fold, section 13.3), so one check covers them all: any word the scenario
-    // named, it must own the server that answers with it. Said here rather
-    // than left to an assertion that would fail thirty seconds later about the
-    // transcript instead of about the tag.
-    if (this.fakes.length > 0 && !writes) {
+    // it finds — an agent on the roster, a tenant on PATH, an agent it would
+    // download — is not this one's to choose. Every engine tag is one vote of
+    // that kind now (the roster fold, section 13.3), so one check covers them
+    // all: any word the scenario named, it must own the server that answers
+    // with it. Said here rather than left to an assertion that would fail
+    // thirty seconds later about the transcript instead of about the tag.
+    const named = [...this.fakes, ...this.fetching, ...this.onPath];
+    if (named.length > 0 && !writes) {
       throw new Error(
-        `an engine tag (${this.fakes.map((word) => `@${word}`).join(", ")}) decides ` +
+        `an engine tag (${named.map((word) => `@${word}`).join(", ")}) decides ` +
           `what its server finds, so the scenario must own that server: tag it ` +
           `@scratch:${asked.corpus} rather than @corpus:${asked.corpus}.`,
       );
@@ -1689,28 +1829,28 @@ Before(
           `rather than @corpus:${asked.corpus}.`,
       );
     }
-    // ...and the same rule ONE STEP STRICTER for the agent search directory,
-    // which is the only one of these a scenario CHANGES while its server runs:
-    // a feature-shared scratch would hand the installation to every sibling
-    // scenario on this worker, so this one wants a private copy rather than
-    // merely a written one (`@node-idle-fast`'s rule, for the same reason —
-    // what the process finds is this scenario's alone).
-    if (ownsAgentPath) {
+    // ...and the same rule ONE STEP STRICTER for an engine this scenario
+    // DOWNLOADS, which is the only one of these that changes what the machine
+    // holds while its server runs: a feature-shared scratch would hand the
+    // downloaded agent, its record and its GC root to every sibling scenario
+    // on this worker, so this one wants a private copy rather than merely a
+    // written one (`@node-idle-fast`'s rule, for the same reason).
+    if (this.fetching.length > 0) {
       if (asked.mode !== "own") {
         throw new Error(
-          "@agent-path:empty gives a scenario the directory its server looks " +
-            `for agents in, and it installs into it mid-scenario, so the copy ` +
-            `must be private: tag it @scratch:${asked.corpus} (and @own-scratch ` +
-            "when the feature shares its scratch).",
+          `@fetch: makes a scenario's server download an agent, which changes ` +
+            `what this machine holds, so the copy must be private: tag it ` +
+            `@scratch:${asked.corpus} (and @own-scratch when the feature shares ` +
+            "its scratch).",
         );
       }
-      // Beside the scratch copy rather than inside it, the rule `scratchState`
-      // keeps and for its reason: the served tree is an outline corpus a
-      // `@git:repo` scenario surveys, and an engine's executable is not one of
-      // its files. Removed in `After` with the copy and the server.
-      this.agentSearchPath = fs.mkdtempSync(
-        path.join(os.tmpdir(), `olai-agent-path-w${workerId()}-`),
-      );
+      // ONE INDEX PER WORKER, started on the first scenario that fetches and
+      // kept for the run, but RESET here: what it publishes is this
+      // scenario's, so a sibling that made it unreachable or published a
+      // newer copy cannot be inherited.
+      const index = await standInIndex(exeForHarness);
+      await index.reset(this.fetching.map(harnessOf));
+      this.distroIndex = index;
     }
 
     // THE PADI FIRST, and before the server that will dial it. A server
@@ -1774,11 +1914,14 @@ Before(
         remindEvery: this.remindEvery,
         agent: this.hasAgent,
         fakes: this.fakes,
+        fetching: this.fetching,
+        onPath: this.onPath,
         // THE FIRST BOOT gets it, not just the restart: what this scenario is
-        // about is the first paint of an engine this machine has not got.
-        ...(this.agentSearchPath === undefined
+        // about is the first paint of an engine this machine downloads.
+        ...(this.distroIndex === undefined
           ? {}
-          : { agentSearchPath: this.agentSearchPath }),
+          : { distroIndex: this.distroIndex.origin }),
+        distroLooks: this.distroLooks,
         ...(this.padi === undefined ? {} : { padiSocket: this.padi.socket }),
         ...(this.odu === undefined ? {} : { oduOrigin: this.odu.origin }),
         // THE MAIL ROW'S THREE, and here the difference between them matters:
@@ -1810,6 +1953,7 @@ Before(
         const own = await scratchServerFor(asked.corpus, spawnOptions);
         this.baseUrl = own.baseUrl;
         this.served = own.root;
+        this.serverState = stateHomeIn(scratchState(own.root));
         this.ownServer = own.child;
         this.serverLog = own.said;
       };
@@ -1826,6 +1970,7 @@ Before(
           slot.seenPickles.add(scenario.pickle.id);
           this.baseUrl = slot.server.baseUrl;
           this.served = slot.server.root;
+          this.serverState = stateHomeIn(scratchState(slot.server.root));
           this.ownServer = slot.server.child;
           this.serverLog = slot.server.said;
           this.scratchShare = { key: featureKey };
@@ -2033,13 +2178,11 @@ After({ timeout: AFTER_SHARE_TIMEOUT }, async function (this: OlaiWorld, scenari
     killChild(this.ownServer);
     live.delete(this.ownServer);
   }
-  // The scenario's search directory outlives the server that probes it,
-  // just like the served tree. The private-scratch guard above rules out
-  // returning through the shared-scratch branch with an owned directory.
-  if (this.agentSearchPath !== undefined) {
-    fs.rmSync(this.agentSearchPath, { recursive: true, force: true });
-    this.agentSearchPath = undefined;
-  }
+  // The stand-in index is this WORKER's and outlives the scenario (it is the
+  // same published entries every fetching scenario starts from, and
+  // `Before` resets it), so nothing of it is torn down here — only the
+  // scenario's hold on it goes.
+  this.distroIndex = undefined;
   if (this.served) {
     fs.rmSync(this.served, { recursive: true, force: true });
     fs.rmSync(scratchState(this.served), { recursive: true, force: true });

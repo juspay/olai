@@ -569,9 +569,11 @@ describe("only the registry knows a plugin's name", () => {
    * harness, and a row keeps the features it promises under its own `e2e/` — so
    * what is left here is what the HARNESS itself stands on: kolu's and odu's
    * appliance doors (the fake padi and the fake run service the spawn stands
-   * on), mail's pair of fakes, chat's panel constant, the six `/testids` doors
-   * (which row draws one KIND of file is a question about six rows at once), and
-   * `storage_keys.ts`.
+   * on), mail's pair of fakes, the agent downloads row's stand-in index (what
+   * that row publishes, and the variables a serve reads it through, are that
+   * row's own statements), chat's panel constant, the six `/testids` doors
+   * (which row draws one KIND of file is a question about six rows at once),
+   * and `storage_keys.ts`.
    *
    * MULTIPLICITY IS PER IMPORT STATEMENT, not per unique specifier: the reader
    * hands back one entry every time a file spells a name, so five
@@ -581,12 +583,15 @@ describe("only the registry knows a plugin's name", () => {
    */
   const TESTLIB_IMPORTS: Readonly<Record<string, ReadonlyArray<string>>> = {
     tests: [
+      "tests/support/engine_sentences.ts: olai-plugin-chat/testlib",
+      "tests/support/hooks.ts: olai-plugin-agent-distro/testlib",
       "tests/support/hooks.ts: olai-plugin-kolu/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-mail/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-odu/appliance/testlib",
       "tests/support/storage_keys.ts: olai-plugin-alerts/keys",
       "tests/support/storage_keys.ts: olai-plugin-outlines/testlib",
       "tests/support/workers.ts: olai-plugin-mail/appliance/testlib",
+      "tests/support/world.ts: olai-plugin-agent-distro/testlib",
       "tests/support/world.ts: olai-plugin-csv/testids",
       "tests/support/world.ts: olai-plugin-hypertext/testids",
       "tests/support/world.ts: olai-plugin-image/testids",
@@ -624,7 +629,7 @@ describe("only the registry knows a plugin's name", () => {
    *  tables and declares no plugin, which is the boundary claim stated where a
    *  MANIFEST can fail it. */
   const TESTLIB_DECLARED: Readonly<Record<string, ReadonlyArray<string>>> = {
-    tests: ["olai-plugin-chat", "olai-plugin-kolu", "olai-plugin-mail", "olai-plugin-odu", "olai-plugin-outlines"],
+    tests: ["olai-plugin-agent-distro", "olai-plugin-chat", "olai-plugin-kolu", "olai-plugin-mail", "olai-plugin-odu", "olai-plugin-outlines"],
     server: ["olai-plugin-git", "olai-plugin-identity", "olai-plugin-mcp", "olai-plugin-vault", "olai-plugin-web-app"],
   }
 
@@ -997,10 +1002,12 @@ describe("an appliance's product tier stays inside its tenant", () => {
       Object.fromEntries(TENANTS_OF.map(({ name, dir }) => [name, [dir]])),
     )
     // ...and each APPLIANCE tenant has a TIER, which is the other way this
-    // derivation comes back empty.
+    // derivation comes back empty. `agent-distro`'s tier is upstream's own
+    // `@juspay/agent-distro` (the `updateDue` rule its schedule is read with),
+    // which no other package of olai's names.
     expect(
       Object.fromEntries([...TENANTS_OF].map(({ name }) => [name, (TIERS.get(name) ?? new Set()).size > 0])),
-    ).toEqual(Object.fromEntries(TENANTS_OF.map(({ name }) => [name, ["kolu", "odu"].includes(name)])))
+    ).toEqual(Object.fromEntries(TENANTS_OF.map(({ name }) => [name, ["agent-distro", "kolu", "odu"].includes(name)])))
   })
 
   /**
@@ -1323,9 +1330,9 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "packages/bundle/default.nix": ["kolu", "pins"],
     "// packages/bundle/nix/fold-check.nix": "asserts fixture containers named after bundle vocabulary",
     "packages/bundle/nix/fold-check.nix": ["pins"],
-    "// nix/home/*.nix": "home-manager module's option names (a user's outlines directory) and one mention of a plugin by word (opencode's env key in an error string)",
-    "nix/home/check.nix": ["settings", "outlines"],
-    "nix/home/module.nix": ["opencode", "outlines"],
+    "// nix/home/*.nix": "home-manager module's option names (a user's outlines directory, the vault's own words, the settings page it points at) and the engines' own variables: `services.olai.agents` is how a machine names a copy of an agent — the only way to on macOS, where `environmentFile` is refused — so the module's description and the check that asserts both supervisors get it spell those agents by word",
+    "nix/home/check.nix": ["settings", "opencode", "outlines"],
+    "nix/home/module.nix": ["vault", "settings", "agent-distro", "opencode", "outlines"],
     "// scripts/check-hydrated-deps.sh": "names the pins directory the framework hydrate writes into",
     "scripts/check-hydrated-deps.sh": ["pins"],
     "// scripts/cordis-graph.ts": "walks plugin words to draw the cordis graph",
@@ -1334,8 +1341,8 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "scripts/test-shard.sh": ["git", "odu", "files", "markdown"],
     "// shell.nix": "the dev shell carries OLAI_KOLU_HYDRATE / OLAI_KOLU_EXTERNALS — harness constants outside any plugin's `olai.knobs`; the vault's OSS_OLAI_VAULT workspace import does not match `OLAI_VAULT` and is not a knob spelling",
     "shell.nix": ["kolu", "pins"],
-    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`), the tool suites it exercises (git, files, search, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts",
-    "packages/tests/support/hooks.ts": ["alerts", "git", "search", "kolu", "odu", "mail", "mail#knob", "files", "capture", "markdown"],
+    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts, and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of its",
+    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro", "kolu", "odu", "mail", "mail#knob", "files", "capture", "markdown"],
     "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the mail row's door names travel beside it",
     "packages/tests/support/workers.ts": ["git", "odu", "mail", "mail#knob"],
   }

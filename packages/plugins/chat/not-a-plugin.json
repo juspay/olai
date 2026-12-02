@@ -65,7 +65,6 @@
     "src/browser/pages.ts": 2
   },
   "search": {
-    "src/agents/roster.ts": 5,
     "src/browser/agents/AgentPalette.ts": 5,
     "src/browser/agents/new-chat-level.ts": 3,
     "src/browser/chat/Composer.tsx": 1,

@@ -19,11 +19,19 @@ import { antigravityVocab } from "kolu-antigravity/schemas"
 /** WHAT A PERSON READS: kolu's display name for this agent. */
 export const NAME = antigravityVocab.displayName
 
-/** ...AND WHAT A MACHINE THAT HAS NONE IS TOLD. "On this server's PATH" rather
- *  than "on your PATH" because olai's PATH is not your shell's when it runs as a
- *  service. Google's install page is where `agy` comes from. */
+/** ...AND WHAT A MACHINE WITHOUT ONE IS TOLD, when nothing held a copy and
+ *  this engine's own variable named none. Chat says something more exact in
+ *  both cases it can tell apart (a row to fetch, or the fetcher switched off).
+ *  Google's install page is where `agy` comes from. */
 export const INSTALL: NotHere = {
   name: NAME,
   where: "https://antigravity.google/docs/install",
-  why: `put \`${antigravityVocab.cli.basename}\` on this server's PATH`,
+  why: `olai downloads \`${antigravityVocab.cli.basename}\` the first time it is used, or runs the one \`OLAI_AGY\` names`,
+}
+
+/** ...AND WHAT AN EMPTY `OLAI_AGY` SAYS: the person switched it off. */
+export const OFF: NotHere = {
+  name: NAME,
+  where: null,
+  why: `\`OLAI_AGY\` is set empty, which switches ${NAME} off`,
 }

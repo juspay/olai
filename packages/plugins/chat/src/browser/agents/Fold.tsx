@@ -31,6 +31,7 @@ import { createHolding } from "../chat/holding.ts"
 import { ElapsedProvider } from "../chat/elapsing.tsx"
 import { Unopened } from "../chat/Unopened.tsx"
 import { SignIn } from "../chat/SignIn.tsx"
+import { Fetching } from "../chat/Fetching.tsx"
 
 /** THE FOLD DOES NOT CLIP. A card wants its corners, and `overflow-hidden`
  *  is the cheap way to get them — but an overflow-hidden box is a scroll
@@ -119,6 +120,11 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
           scroll rather than under it, because a control a person has to press
           may not be something they have to find (`../chat/SignIn.tsx`). */}
       <SignIn chat={props.chat} />
+      {/* ...AND THE WAIT BEFORE THERE IS A CONVERSATION AT ALL, drawn beside
+          the sign-in and for its reason: the agent is still being downloaded
+          and checked, so neither face below is the one that could carry it
+          (`../chat/Fetching.tsx`). */}
+      <Fetching chat={props.chat} />
       <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
         <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} />
         <div class={props.page ? FOOT : "contents"}>

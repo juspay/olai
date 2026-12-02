@@ -112,6 +112,14 @@
   name: olai-plugin-journal/server
   section: Notes
   label: Journal
+# WHERE THE ENGINES' AGENTS COME FROM — agent-distro's binary cache, one
+# agent at a time, the first time a conversation with it starts. Not an
+# engine, so it draws no picker row; it is in the Agents group because a
+# person looking for why an agent will not download looks there.
+- id: agent-distro
+  name: olai-plugin-agent-distro/server
+  section: Agents
+  label: Agent downloads
 # THE ENGINES, FIRST AND IN THE ORDER THE PICKER DRAWS THEM.
 #
 # One row per ACP agent olai can seat, and ORDER IS LOAD-BEARING HERE in a way

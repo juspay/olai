@@ -12,49 +12,84 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { ENGINE } from "./server.ts"
-import { INSTALL } from "./install.ts"
+import { ENGINE, OPENCODE_ENV } from "./server.ts"
+import { INSTALL, OFF } from "./install.ts"
 
 const CWD = "/vault"
 
-describe("finding opencode on a host", () => {
-  test("an opencode on the search path is a row, started for THIS directory", () => {
+/** The copy the `agent-distro` plugin holds, as chat's lookup answers it. */
+const HELD = "/nix/store/abc-opencode/bin/opencode"
+
+describe("which opencode this engine starts", () => {
+  test("unset: agent-distro's copy, held for its harness, started for THIS directory", () => {
+    expect(ENGINE.harness).toEqual({ name: "opencode", variable: OPENCODE_ENV })
     expect(
       ENGINE.at({
         env: {},
         cwd: CWD,
-        found: (word) => word === "opencode" ? "/usr/bin/opencode" : null,
+        found: (word) => word === "opencode" ? HELD : null,
       }),
     ).toEqual({
-      command: "/usr/bin/opencode",
+      command: HELD,
       // No `--cwd`: opencode 2 answers it with usage text, not ACP. The
       // spawn runs the child in this directory instead — see the probe.
       args: ["acp"],
     })
   })
 
-  test("the ABSOLUTE file the probe found, never the bare word", () => {
-    // Handing over `opencode` would leave the spawn to resolve it again, against
-    // whatever path the child ends up with — which is a different build than the
-    // one that answered.
-    const at = ENGINE.at({ env: {}, cwd: CWD, found: () => "/home/u/.local/bin/opencode" })
-    expect(at).toMatchObject({ command: "/home/u/.local/bin/opencode" })
-  })
-
-  test("nothing of that name on the search path is this engine's own sentence", () => {
-    // The ordinary state of most machines, and the answer names what to do
-    // rather than dropping the row: the roster publishes it, the picker draws
-    // it greyed.
+  test("unset and nothing held is this engine's own sentence, which chat makes a row to fetch", () => {
     expect(ENGINE.at({ env: {}, cwd: CWD, found: () => null })).toBe(INSTALL)
   })
 
-  test("no variable is read: this engine is FOUND rather than shipped", () => {
-    // Olai ships no pin for opencode and has no override of its own for it. The
-    // way to point olai at a different build is to put that build on the agent
-    // search path, which is the same gesture as installing it.
-    expect(
-      ENGINE.at({ env: { KOLU_ACP_AGENT: "/adapter" }, cwd: CWD, found: () => null }),
-    ).toBe(INSTALL)
+  test("a path: that copy, and nothing is asked of the fetcher", () => {
+    let asked = false
+    const at = ENGINE.at({
+      env: { [OPENCODE_ENV]: "/home/alice/bin/opencode" },
+      cwd: CWD,
+      found: () => {
+        asked = true
+        return HELD
+      },
+    })
+    expect(at).toEqual({ command: "/home/alice/bin/opencode", args: ["acp"] })
+    expect(asked).toBe(false)
   })
 
+  test("empty: switched off, with its own sentence, and nothing is asked of the fetcher", () => {
+    let asked = false
+    const at = ENGINE.at({
+      env: { [OPENCODE_ENV]: "" },
+      cwd: CWD,
+      found: () => {
+        asked = true
+        return HELD
+      },
+    })
+    expect(at).toBe(OFF)
+    expect(asked).toBe(false)
+  })
+
+  test("nothing but whitespace is the same as empty: switched off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to start, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [OPENCODE_ENV]: blank }, cwd: CWD, found })).toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still that path", () => {
+    expect(ENGINE.at({ env: { [OPENCODE_ENV]: " /home/alice/bin/opencode\n" }, cwd: CWD, found: () => null }))
+      .toEqual({ command: "/home/alice/bin/opencode", args: ["acp"] })
+  })
+
+  test("another engine's variable is not this one's", () => {
+    expect(ENGINE.at({ env: { KOLU_ACP_AGENT: "/adapter" }, cwd: CWD, found: () => null })).toBe(INSTALL)
+  })
 })

@@ -14,34 +14,69 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { ENGINE, PI_AGENT_ENV } from "./server.ts"
-import { ADAPTER_GONE, INSTALL } from "./install.ts"
+import { ENGINE, PI_AGENT_ENV, PI_ENV } from "./server.ts"
+import { ADAPTER_GONE, INSTALL, OFF } from "./install.ts"
 
 const CWD = "/vault"
 
 const nowhere = () => null
-const foundPi = (word: string) => word === "pi" ? "/home/u/.npm-global/bin/pi" : null
+/** The copy the `agent-distro` plugin holds, as chat's lookup answers it. */
+const HELD = "/nix/store/abc-pi/bin/pi"
+const foundPi = (word: string) => word === "pi" ? HELD : null
 
-describe("finding pi on a host", () => {
-  test("the adapter named and a `pi` found is a row, wrapping the pi the probe found", () => {
+describe("which pi this engine wraps", () => {
+  test("the adapter named and agent-distro's `pi` held is a row, wrapping that `pi`", () => {
+    expect(ENGINE.harness).toEqual({ name: "pi", variable: PI_ENV })
     expect(
       ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp --flag" }, cwd: CWD, found: foundPi }),
     ).toEqual({
       command: "/store/bin/pi-acp",
       args: ["--flag"],
-      // The EXACT executable the probe found — otherwise pi-acp resolves the
-      // word `pi` against its child's PATH, which is olai's and no other.
-      env: { PI_ACP_PI_COMMAND: "/home/u/.npm-global/bin/pi" },
+      // The EXACT program held — otherwise pi-acp resolves the word `pi`
+      // against its child's PATH, which is olai's and no other.
+      env: { PI_ACP_PI_COMMAND: HELD },
     })
   })
 
   test("adapter without agent is the agent's own sentence, not the adapter's", () => {
     // A row that failed at every `session/new` would be offered, which is the
-    // one promise the picker may not make. The absence names the half that
-    // failed — `pi` is the person's to install — so the sentence a machine
-    // without it is owed is the PATH one and not the adapter one.
+    // one promise the picker may not make. Chat makes this a row to fetch.
     expect(ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp" }, cwd: CWD, found: nowhere }))
       .toBe(INSTALL)
+  })
+
+  test("`OLAI_PI` set to a path wraps that copy; set empty switches pi off", () => {
+    expect(
+      ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: "/home/alice/bin/pi" }, cwd: CWD, found: foundPi }),
+    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi" } })
+    expect(ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: "" }, cwd: CWD, found: foundPi }))
+      .toBe(OFF)
+  })
+
+  test("nothing but whitespace in `OLAI_PI` is the same as empty: pi off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to wrap, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: blank }, cwd: CWD, found }))
+        .toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still the `pi` wrapped", () => {
+    expect(
+      ENGINE.at({
+        env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: " /home/alice/bin/pi\n" },
+        cwd: CWD,
+        found: nowhere,
+      }),
+    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi" } })
   })
 
   test("agent without adapter is the ADAPTER's sentence — a different reason", () => {

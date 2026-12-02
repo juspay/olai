@@ -5,6 +5,7 @@ import type { AgentChoice } from "../wire.ts"
 import type { Row } from "./agents/roster.ts"
 import type { RowAction } from "olai-plugin-outlines/slots"
 import { freshStartQuestion } from "./agents/fresh-start.ts"
+import { createStarts } from "./agents/starts.ts"
 
 const engines: ReadonlyArray<AgentChoice> = [{ id: "claude", name: "Claude", standing: "here" }, { id: "codex", name: "Codex", standing: "here" }]
 const roster = (bound?: Row, installed = engines): Roster => ({
@@ -13,7 +14,7 @@ const roster = (bound?: Row, installed = engines): Roster => ({
   standings: () => installed,
   only: () => installed.length === 1 ? installed[0]! : null,
   missing: () => null,
-  chats: () => null, askChats: () => {},
+  chats: () => null, askChats: () => {}, starts: createStarts(),
 })
 const node: Row = { id: "one", title: "One", kind: "node", beside: false, file: "house.olai", engine: "claude", session: null, memory: 0, standing: "unbound", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
 
@@ -35,6 +36,19 @@ test("a bare row offers one start choice of every startable engine", () => {
   ])
   expect(drawn(rowVerbs("one", roster(undefined, [])))).toEqual([{ id: "start-agent", label: "Start an agent", choices: [] }])
   expect(rowVerbs("one", roster()).every(action => action.writes)).toBe(true)
+})
+
+test("an engine that downloads on first use is a start choice like any other", () => {
+  // The STARTABLE fold is what the verbs are handed (`./agents/answered.tsx`),
+  // and a `to-fetch` row is in it: the press starts the conversation and the
+  // download is what the panel then waits on (`./chat/Fetching.tsx`). The
+  // words about downloading are the PICKER's, beside the name in the menu —
+  // a row verb is a verb, and its label is the agent.
+  const fetched: ReadonlyArray<AgentChoice> = [engines[0]!, { id: "opencode", name: "opencode", standing: "to-fetch" }]
+  expect(drawn(rowVerbs("one", roster(undefined, fetched)))).toEqual([{ id: "start-agent", label: "Start an agent", choices: [
+    { id: "start-agent-claude", label: "Claude" },
+    { id: "start-agent-opencode", label: "opencode" },
+  ] }])
 })
 
 test("a node talking through a conversation offers fresh start, its own engine first, then the sleeps and close", () => {

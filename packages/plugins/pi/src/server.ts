@@ -12,17 +12,19 @@
  * different build every day, and the wire facts {@link ./leg.ts} is written
  * against are one revision's).
  *
- * But pi-acp is not an agent — it WRAPS one. A machine HAS pi only when the `pi`
- * executable is found on the agent search path, so this row is the pair: adapter
- * from the variable, agent from the probe, and the found `pi` handed to the
- * adapter as `PI_ACP_PI_COMMAND` so that the one the probe found is the one the
- * session runs. Without that last part the adapter's own lookup would resolve
- * the word `pi` against a THIRD path — its child's, which is olai's, which is
- * not your shell's — and `OLAI_AGENT_PATH` would have been answered for nothing.
+ * But pi-acp is not an agent — it WRAPS one. The `pi` it wraps is
+ * agent-distro's, which the `agent-distro` plugin downloads the first time a
+ * conversation with it starts ({@link Registering.harness}), or the one
+ * {@link PI_ENV} names; set empty, it switches this engine off. Nothing on any
+ * `PATH` is looked at. So this row is the pair: adapter from its variable,
+ * agent from the fetch or the person's own, and that `pi` handed to the
+ * adapter as `PI_ACP_PI_COMMAND` so that it is the one the session runs —
+ * without it the adapter's own lookup would resolve the word `pi` against its
+ * child's `PATH`, which is olai's.
  *
- * The picker's promise is that a row it draws is an agent this machine has, so
- * either half missing is a row that is simply not offered: a pi-acp with no `pi`
- * behind it would fail at every `session/new`.
+ * The picker's promise is that a row it draws is an agent this machine has or
+ * can fetch, so either half missing is a row that is simply not offered: a
+ * pi-acp with no `pi` behind it would fail at every `session/new`.
  */
 
 import { type Adapter, adapterFrom, type NotHere } from "@kolu/acp/engine"
@@ -30,7 +32,7 @@ import { Agents, definePlugin, type Registering } from "@olai/plugin-api/service
 import { Effect } from "effect"
 
 import { name } from "./index.ts"
-import { ADAPTER_GONE, INSTALL, NAME } from "./install.ts"
+import { ADAPTER_GONE, INSTALL, NAME, OFF } from "./install.ts"
 import { PI } from "./leg.ts"
 
 /** The plugin's word, re-exported for the reason every tenant's server door
@@ -52,12 +54,21 @@ export const PI_AGENT_ENV = "OLAI_ACP_PI"
  *  adapter's own name for it; spelled once, beside the probe that fills it. */
 const WRAPS = "PI_ACP_PI_COMMAND"
 
+/** WHICH `pi` THE ADAPTER WRAPS: unset is agent-distro's, fetched on first
+ *  use; a path is that copy; empty — or nothing but whitespace — is this
+ *  engine switched off (issue #748's rule). */
+export const PI_ENV = "OLAI_PI"
+
+/** agent-distro's name for this harness. */
+const HARNESS = "pi"
+
 /** THIS ENGINE, as a VALUE — exported for the reason `olai-plugin-claude`'s is:
  *  what a plugin registers is data, and data is a thing a unit test can hold.
  *  This row is the one where that pays most, because it is the pair. */
 export const ENGINE: Registering = {
   name: NAME,
   leg: PI,
+  harness: { name: HARNESS, variable: PI_ENV },
   at: (where): Adapter | NotHere => {
     // The ADAPTER first: like the claude row, it is shipped and not found, so
     // the variable is the whole of its door. Its absence is NOT a person's
@@ -69,7 +80,12 @@ export const ENGINE: Registering = {
     const adapter = adapterFrom(where.env[PI_AGENT_ENV])
     if (adapter === null) return ADAPTER_GONE
     // ...and then the AGENT the adapter wraps — see the header.
-    const bin = where.found("pi")
+    // TRIMMED: a variable holding nothing but spaces is a person's empty and
+    // not a path to start, and a value a shell left a newline on is the path
+    // they meant.
+    const own = where.env[PI_ENV]?.trim()
+    if (own === "") return OFF
+    const bin = own ?? where.found(HARNESS)
     if (bin === null) return INSTALL
     return { ...adapter, env: { [WRAPS]: bin } }
   },
@@ -82,6 +98,7 @@ export const ENGINE: Registering = {
 export default definePlugin({
   environment: [
     {"key": "OLAI_ACP_PI", "secret": false, "says": "the Pi ACP adapter"},
+    {"key": "OLAI_PI", "secret": false, "says": "a copy of Pi to run in place of the downloaded one; empty switches Pi off"},
   ],
   name,
   needs: [Agents],

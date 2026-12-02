@@ -265,8 +265,13 @@ as `Set` or `Not set` and never shows the value.
 
 | Name | What it supplies |
 | --- | --- |
-| `OLAI_AGENT_PATH` | where olai looks for agent programs; empty means it looks nowhere |
+| `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`, `OLAI_CODEX` | the agent programs olai runs; unset, olai downloads each one when you first use it; empty, or nothing but spaces, switches that agent off |
 | `KOLU_ACP_AGENT`, `OLAI_ACP_CODEX`, `OLAI_ACP_PI` | the adapter programs olai runs, normally supplied by the packaging |
+| `OLAI_AGENT_DISTRO_INDEX` | the address of the published list of agent copies; empty downloads nothing ([agent downloads](plugins/agent-distro.md)) |
+| `OLAI_AGENT_DISTRO_CACHE` | the binary cache those copies come from |
+| `OLAI_AGENT_DISTRO_KEY` | the key that cache signs its copies with |
+| `OLAI_AGENT_DISTRO_SCHEDULE` | how often copies are published, in seconds, and the offset of the first run |
+| `OLAI_AGENT_DISTRO_NIX` | a directory holding a `nix` to download with, used only when the machine has none |
 | `CODEX_CONFIG` | JSON merged into the Codex session configuration each time olai starts Codex |
 | `OLAI_BROWSER_MCP` | the full path of the Playwright MCP program; empty leaves out the browser tools |
 | `OLAI_BROWSER_CHROMIUM` | the full path of the Chromium olai runs; empty gives each conversation its own browser |

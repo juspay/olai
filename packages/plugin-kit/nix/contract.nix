@@ -40,7 +40,7 @@ let
     generated = lib.types.attrsOf lib.types.package;
     npmTrees = lib.types.listOf lib.types.str;
     knobs = lib.types.attrsOf (lib.types.submodule {
-      options.kind = lib.mkOption { type = lib.types.enum [ "file" "dir" ]; };
+      options.kind = lib.mkOption { type = lib.types.enum [ "file" "dir" "fallback-dir" "value" ]; };
       options.path = lib.mkOption { type = lib.types.str; };
       options.holds = lib.mkOption { type = lib.types.nullOr lib.types.str; };
     });
@@ -98,7 +98,7 @@ let
       bothNamed = lib.intersectLists (builtins.attrNames declared) (builtins.attrNames manifestKnobs);
       kindMismatch = lib.filter (k: manifestKnobs.${k} != (declared.${k}).kind) bothNamed;
       badKind = lib.filter
-        (k: !builtins.elem (declared.${k}).kind [ "file" "dir" ])
+        (k: !builtins.elem (declared.${k}).kind [ "file" "dir" "fallback-dir" "value" ])
         (builtins.attrNames declared);
       badGenerated = lib.filter
         (p: builtins.match ".*\\.generated\\..*" p == null)
@@ -118,7 +118,7 @@ let
     else [ ])
     ++ (if badKind != [ ] then
       [
-        "a knob's kind must be `file` or `dir`"
+        "a knob's kind must be `file`, `dir`, `fallback-dir` or `value`"
       ]
     else [ ])
     ++ (if kindMismatch != [ ] then

@@ -1,9 +1,10 @@
 {
-  "//pi": "Oh My Pi's own NAME ends in `pi` — `Oh My Pi` and `oh-my-pi` are this engine's branding, in the install sentence a person reads and the URL they are sent to, and neither is the pi row's.",
+  "//pi": "Oh My Pi's own NAME ends in `pi` — `Oh My Pi` and `oh-my-pi` are this engine's branding, in the sentences a person reads (the install and switched-off sentences, and the description of its `OLAI_OMP` variable) and the URL they are sent to, and none is the pi row's.",
   "mcp": {
     "src/leg.ts": 6
   },
   "pi": {
-    "src/install.ts": 2
+    "src/install.ts": 3,
+    "src/server.ts": 2
   }
 }

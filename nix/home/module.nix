@@ -14,6 +14,11 @@ let
     package = cfg.package;
     inherit (cfg) dataDir host port;
   };
+  # The names `agents` may carry: olai's own variables, and no others. A
+  # launchd plist is in the world-readable store and a systemd unit's
+  # `Environment=` shows in `systemctl show`, so a key or a stranger's
+  # variable arriving here is refused rather than published.
+  strangers = lib.filter (name: builtins.match "OLAI_[A-Z0-9_]+" name == null) (lib.attrNames cfg.agents);
 in
 {
   options.services.olai = {
@@ -41,6 +46,45 @@ in
       description = "Address to listen on. olai has no auth; keep this loopback (or behind Tailscale).";
     };
 
+    agents = lib.mkOption {
+      # str values, not packages: what an engine's variable names is the
+      # PROGRAM to run (`<package>/bin/opencode`), and "" is that engine
+      # switched off — neither of which a `package` can say.
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = lib.literalExpression ''
+        {
+          OLAI_OPENCODE = "''${pkgs.opencode}/bin/opencode";
+          OLAI_CODEX = "";
+        }
+      '';
+      description = ''
+        Which copy of a coding agent this olai runs, as the engine's own
+        variable: `OLAI_OPENCODE`, `OLAI_CODEX`, `OLAI_OMP`, `OLAI_PI`,
+        `OLAI_AGY`. A path is that copy; the empty string switches that
+        engine off; a variable left out means olai downloads the agent itself
+        the first time a conversation with it starts.
+
+        IT IS SET ON BOTH SUPERVISORS — a systemd unit's `Environment=` and a
+        launchd plist's `EnvironmentVariables` — because on macOS it is the
+        only way to name a copy of your own: `environmentFile` is systemd's
+        and is refused there. On a machine agent-distro publishes nothing for
+        (an Intel Mac today) it is the only way to run any of these agents at
+        all.
+
+        NOT A PLACE FOR SECRETS. A launchd plist is in the world-readable nix
+        store, so a provider key belongs in `environmentFile` on Linux and
+        nowhere here. Names other than olai's own `OLAI_*` variables are
+        refused rather than passed on, and olai's own policy — logging,
+        which plugins run — is the vault's, never a supervisor's environment
+        (website/docs/settings.md).
+
+        It is the unit's environment, so it reaches the agents olai spawns
+        too: an agent olai seats is a child of this process and inherits what
+        the SERVICE was given, never your login shell's.
+      '';
+    };
+
     environmentFile = lib.mkOption {
       # str, not path: a file of secrets copied into the world-readable nix
       # store is the one mistake this option exists to make easy to avoid.
@@ -62,29 +106,6 @@ in
 
         Keep the file outside the nix store and readable only by you — it is
         read at start, so a change needs a restart.
-      '';
-    };
-
-    agents = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = [ ];
-      example = lib.literalExpression "[ pkgs.opencode ]";
-      description = ''
-        The coding agents this olai may seat, as packages. Non-empty, the
-        service is started with `OLAI_AGENT_PATH` set to their `bin`
-        directories; empty, the variable is not set at all and olai probes the
-        service's own `PATH`, which is what it has always done.
-
-        IT REPLACES RATHER THAN APPENDS, which is the trap this option exists
-        to take off a reader. `OLAI_AGENT_PATH` is the whole of where olai
-        looks for an engine — listing one agent here means the OTHERS stop
-        being found, however installed they are. That is the variable's own
-        semantics (website/docs/running.md); naming it as a list of packages is only
-        what makes the consequence visible at the place the choice is made.
-
-        It is the unit's environment, so it reaches the agents olai spawns
-        too: an agent olai seats is a child of this process and inherits what
-        the SERVICE was given, never your login shell's.
       '';
     };
 
@@ -110,6 +131,11 @@ in
       {
         assertion = cfg.environmentFile == null || pkgs.stdenv.hostPlatform.isLinux;
         message = "services.olai.environmentFile is systemd-only; launchd has no equivalent.";
+      }
+      {
+        assertion = strangers == [ ];
+        message = "services.olai.agents takes an engine's own OLAI_* variable (OLAI_OPENCODE, OLAI_CODEX, OLAI_OMP, OLAI_PI, OLAI_AGY), a program path or \"\" for off; not: "
+          + lib.concatStringsSep ", " strangers;
       }
     ];
 
@@ -142,10 +168,12 @@ in
           RestartSec = "1s";
           SuccessExitStatus = 130;
 
+        } // lib.optionalAttrs (cfg.agents != { }) {
+          # `Environment=NAME=` sets NAME to the empty string, which is how an
+          # engine is switched off (systemd.exec(5)).
+          Environment = lib.mapAttrsToList (name: value: "${name}=${value}") cfg.agents;
         } // lib.optionalAttrs (cfg.environmentFile != null) {
           EnvironmentFile = cfg.environmentFile;
-        } // lib.optionalAttrs (cfg.agents != [ ]) {
-          Environment = [ "OLAI_AGENT_PATH=${lib.makeBinPath cfg.agents}" ];
         };
         Install = {
           WantedBy = [ "default.target" ];
@@ -172,12 +200,11 @@ in
           # launchd otherwise drops the process's output.
           StandardOutPath = "${config.home.homeDirectory}/Library/Logs/olai.out.log";
           StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/olai.err.log";
-
-        } // lib.optionalAttrs (cfg.agents != [ ]) {
-          # The same variable, in launchd's own spelling — an attrset of
-          # literals rather than a file, which is why `environmentFile` is
-          # refused here and this is not: a search path is not a secret.
-          EnvironmentVariables = { OLAI_AGENT_PATH = lib.makeBinPath cfg.agents; };
+        } // lib.optionalAttrs (cfg.agents != { }) {
+          # The macOS half of `agents`: literal values in the plist, which is
+          # what launchd takes and the reason this is the ONE environment
+          # option both supervisors share.
+          EnvironmentVariables = cfg.agents;
         };
       };
     };

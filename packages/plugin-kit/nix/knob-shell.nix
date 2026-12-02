@@ -1,11 +1,15 @@
 # THE KNOB, SAID ONCE — one function, two renderings, so the packaged wrapper
 # and the dev loop cannot say different things about a variable.
 #
-# A knob table is an attrset var → { kind = "file"; path; } or
-# { kind = "dir"; path; holds = "<exe>"; } (contract.nix). Each entry is one
-# executable a plugin ships: `file` names the executable itself
-# (`KOLU_ACP_AGENT`), `dir` names a bin DIRECTORY to splice onto PATH and the
-# executable it is supposed to hold (`OLAI_ODU_BIN` → `odu`).
+# A knob table is an attrset var → { kind = "file"; path; },
+# { kind = "dir"; path; holds = "<exe>"; }, { kind = "fallback-dir"; path;
+# holds = "<exe>"; } or { kind = "value"; path; } (contract.nix). `file` names
+# an executable a plugin ships (`KOLU_ACP_AGENT`), `dir` names a bin DIRECTORY
+# to splice onto the FRONT of PATH and the executable it is supposed to hold
+# (`OLAI_ODU_BIN` → `odu`), `fallback-dir` names one to put at the END of PATH,
+# so the machine's own copy of that executable wins and this one answers only
+# where the machine has none (`OLAI_AGENT_DISTRO_NIX` → `nix`), and `value` is a
+# plain string the wrapper defaults (`path` holds it), such as a URL.
 #
 # Both renderings keep the same semantics the wrapper had when every knob was
 # hand-written:
@@ -36,16 +40,21 @@ let
   defaultsRun = pkgs.lib.optionalString (allKeys != [ ])
     ''--run 'export OLAI_WRAPPER_DEFAULTS=""; for key in ${keyList}; do if [[ ! -v "$key" ]]; then export OLAI_WRAPPER_DEFAULTS="$OLAI_WRAPPER_DEFAULTS''${OLAI_WRAPPER_DEFAULTS:+,}$key"; fi; done' '';
 
-  # One `--run` per `dir` knob: splice the dir onto PATH when it is a
-  # directory, skip with a stderr line otherwise. `holds` names the
-  # executable the dir is supposed to carry; the message tells a setter which
-  # knob and what shape it wants.
+  # One `--run` per `dir` or `fallback-dir` knob: splice the dir onto PATH
+  # when it is a directory, skip with a stderr line otherwise. `holds` names
+  # the executable the dir is supposed to carry; the message tells a setter
+  # which knob and what shape it wants. A `dir` goes in front of PATH and a
+  # `fallback-dir` behind it.
   dirRunLines = builtins.filter (s: s != "")
     (map
       (k:
-        let d = knobs.${k};
-        in if d.kind == "dir" then
-          "--run 'if [ -n \"\${${k}}\" ]; then if [ -d \"\${${k}}\" ]; then export PATH=\"\${${k}}\"\"\${PATH:+:\$PATH}\"; else echo \"olai: ${k}=\${${k}} is not a directory — no ${d.holds} goes on the PATH of this serve\" >&2; fi; fi'"
+        let
+          d = knobs.${k};
+          guarded = splice:
+            "--run 'if [ -n \"\${${k}}\" ]; then if [ -d \"\${${k}}\" ]; then export PATH=${splice}; else echo \"olai: ${k}=\${${k}} is not a directory — no ${d.holds} goes on the PATH of this serve\" >&2; fi; fi'";
+        in
+        if d.kind == "dir" then guarded "\"\${${k}}\"\"\${PATH:+:\$PATH}\""
+        else if d.kind == "fallback-dir" then guarded "\"\${PATH:+\$PATH:}\"\"\${${k}}\""
         else "")
       keys);
 in

@@ -163,9 +163,9 @@ What is still this package's is the ENVIRONMENT those rows are read against, bec
 **The shipped defaults are Claude Code and Codex, on every documented launch path.** Each engine's adapter is its own plugin's Nix half — claude and pi in their rows' `packages/plugins/claude/default.nix` and `packages/plugins/pi/default.nix`, codex in its row's `packages/plugins/codex/default.nix` — each declaring its knob (`KOLU_ACP_AGENT`, `OLAI_ACP_PI`, `OLAI_ACP_CODEX`), which the fold bakes into the packaged binary's wrapper with `--set-default`. A pi bump no longer moves claude's store path, and nobody following a documented path has to install either adapter or CLI.
 
 `KOLU_ACP_AGENT` supplies an executable command, including the scripted agent
-used by e2e tests. Unset or empty uses the packaged command or a matching
-executable on the search path. An empty command is not a policy switch: put
-`on: no` on the engine's node in `_olai/Settings.olai` to disable it. To remove
-the conversation entirely, switch the `chat` row off.
+used by e2e tests. Unset or empty, the row has no adapter at all and says so:
+nothing is looked for anywhere else. An empty command is not a policy switch:
+put `on: no` on the engine's node in `_olai/Settings.olai` to disable it. To
+remove the conversation entirely, switch the `chat` row off.
 
 The MCP server a session is handed is this process's own, on this process's listener. Loopback clients may omit the bearer; the chat still sends the one it was handed. `olai-plugin-mcp`'s `route.ts` says why HTTP: the tools are this process's ops over this process's store, and a second olai would be a second store watching the same directory.

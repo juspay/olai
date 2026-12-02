@@ -76,10 +76,10 @@ Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group 
 | --- | --- |
 | `claude` | the Claude Code ACP adapter, with its sign-in and its stored sessions |
 | `codex` | `codex-acp`, the activity messages it sends and its refusal to be steered mid-turn |
-| `opencode` | opencode's version 2 messages, found by a probe on the agent search path |
-| `omp` | Oh My Pi, found by the same kind of probe |
-| `antigravity` | Antigravity CLI's `agy acp`, found by the same kind of probe, refusing any other command line |
-| `pi` | both parts of pi: the `pi` on the agent path, which is what offers to link your account, and `pi-acp` |
+| `opencode` | opencode's version 2 messages, run as the copy `OLAI_OPENCODE` names |
+| `omp` | Oh My Pi, named the same way by `OLAI_OMP` |
+| `antigravity` | Antigravity CLI's `agy acp`, named by `OLAI_AGY`, refusing any other command line |
+| `pi` | both parts of pi: the `pi` that `OLAI_PI` names, which is what offers to link your account, and `pi-acp` |
 | `kolu` | kolu's padi socket, placed on the server's `PATH` |
 | `browsing` | the Playwright MCP that a conversation's browser attaches to |
 

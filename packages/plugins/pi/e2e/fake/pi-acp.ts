@@ -52,12 +52,12 @@
  * nothing is stored; set means `session/list` answers (scoped EXACTLY to the
  * request's `cwd`, as the real one filters) and `session/load` replays.
  *
- * It lives beside a stub `pi` in a directory of its own because that directory
- * is what a `@pi` scenario puts on a spawned server's `OLAI_AGENT_PATH`: the
- * roster's row is the PAIR — adapter from `OLAI_ACP_PI`, agent from the probe
- * — and whether this machine "has pi" is a property of the scenario, not of
- * the laptop the run is on. The stub is never run: the adapter is handed its
- * path as `PI_ACP_PI_COMMAND` and a scripted adapter spawns nothing.
+ * It lives beside a stub `pi` in a directory of its own because the row is a
+ * PAIR — the adapter from `OLAI_ACP_PI`, the agent from `OLAI_PI` (or from
+ * the copy agent-distro downloads under the name `pi`) — and whether this
+ * machine "has pi" is a property of the scenario, not of the laptop the run
+ * is on. The stub answers `--version` and nothing else: the adapter is handed
+ * its path as `PI_ACP_PI_COMMAND` and a scripted adapter spawns nothing.
  *
  * Behaviour is keyed on the prompt text:
  *
@@ -79,6 +79,25 @@ import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripte
 
 const emit = emitter(process.stdout);
 const { notify, refuse, respond, take } = speaking(emit, "pi");
+
+/**
+ * WHICH `pi` THIS ADAPTER WAS HANDED, read the way codex's fake reads its
+ * codex: the row is a PAIR, and the half olai downloads is the agent, not the
+ * adapter. The wrapper a downloaded copy is exports `OLAI_FAKE_COPY` into the
+ * program it wraps — which is `pi`, a stub this adapter never runs except for
+ * this one question — so the copy number arrives here only through `pi
+ * --version`, and a conversation can say which copy of pi it is running.
+ *
+ * `PI_ACP_PI_COMMAND` with no copy in its answer is the ordinary machine: the
+ * program `OLAI_PI` names, or the pinned one, neither of which olai
+ * downloaded.
+ */
+const handed = process.env["PI_ACP_PI_COMMAND"];
+if (handed !== undefined && handed !== "") {
+  const version = Bun.spawnSync([handed, "--version"]).stdout.toString();
+  const copy = /copy (\S+)/.exec(version)?.[1];
+  if (copy !== undefined && copy !== "none") process.env["OLAI_FAKE_COPY"] = copy;
+}
 
 const cwd = process.cwd();
 
@@ -161,6 +180,14 @@ const info = (running: boolean, queueDepth: number): void => {
 
 const turn = async (text: string): Promise<string> => {
   const said = commandLine(text);
+
+  // WHICH FETCHED COPY THIS CONVERSATION IS RUNNING. agent-distro's copy is
+  // reached through a wrapper that exports `OLAI_FAKE_COPY`; `none` is the
+  // adapter run directly, as `OLAI_ACP_PI` names it.
+  if (said.includes("which copy")) {
+    say(`copy: ${process.env.OLAI_FAKE_COPY ?? "none"}`);
+    return "end_turn";
+  }
 
   if (said === "slow") {
     // The bash call as the real one announces it: `pending`, a terminal

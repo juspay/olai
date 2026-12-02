@@ -11,17 +11,21 @@
         "@effect/platform-node": "4.1.5",
         "@modelcontextprotocol/sdk": "^1.31.0",
         "@parcel/watcher": "^2.5.1",
+        "@solid-primitives/keyed": "^1.5.3",
         "@solid-primitives/rootless": "^1.5.3",
         "@solid-primitives/scheduled": "^1.5.3",
         "@standard-schema/spec": "^1.1.0",
         "@xterm/xterm": "^6.0.0",
         "cosmokit": "^1.8.1",
+        "dequal": "^2.0.3",
         "effect": "4.1.5",
         "js-yaml": "^4.1.0",
         "neverthrow": "^8.2.0",
         "p-limit": "^7.3.1",
+        "quick-lru": "^7.3.0",
         "simple-git": "^4.0.1",
         "solid-js": "^1.9.0",
+        "split2": "^4.2.0",
         "string-argv": "^0.3.2",
         "ts-pattern": "^5.9.0",
         "ws": "^8.23.0",
@@ -30,6 +34,7 @@
       "devDependencies": {
         "@types/bun": "^1.4.0",
         "@types/js-yaml": "^4.0.9",
+        "@types/split2": "^4.2.3",
         "@types/ws": "^8.18.1",
         "typescript": "^5.8.0",
       },
@@ -56,6 +61,7 @@
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
         "effect": "4.1.5",
+        "olai-plugin-agent-distro": "workspace:*",
         "olai-plugin-alerts": "workspace:*",
         "olai-plugin-antigravity": "workspace:*",
         "olai-plugin-browsing": "workspace:*",
@@ -244,6 +250,23 @@
         "solid-js": "^1.9.0",
       },
     },
+    "packages/plugins/agent-distro": {
+      "name": "olai-plugin-agent-distro",
+      "version": "0.1.0",
+      "dependencies": {
+        "@olai/effect-cordis": "workspace:*",
+        "@olai/plugin-api": "workspace:*",
+        "@olai/ui-primitives": "workspace:*",
+        "@olai/web": "workspace:*",
+        "effect": "4.1.5",
+        "solid-js": "^1.9.0",
+      },
+      "devDependencies": {
+        "@olai/tests": "workspace:*",
+        "olai-plugin-chat": "workspace:*",
+        "olai-plugin-plugin-inspector": "workspace:*",
+      },
+    },
     "packages/plugins/alerts": {
       "name": "olai-plugin-alerts",
       "version": "0.1.0",
@@ -308,7 +331,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
@@ -423,7 +446,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
@@ -728,7 +751,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-outlines": "workspace:*",
@@ -884,7 +907,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
@@ -985,7 +1008,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-ui-renderer": "workspace:*",
@@ -1003,7 +1026,7 @@
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-chat": "workspace:*",
         "olai-plugin-layout": "workspace:*",
@@ -1103,7 +1126,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
-        "@solid-primitives/keyed": "^1.5.2",
+        "@solid-primitives/keyed": "^1.5.3",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
@@ -1710,6 +1733,8 @@
 
     "@types/normalize-package-data": ["@types/normalize-package-data@2.4.4", "", {}, "sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA=="],
 
+    "@types/split2": ["@types/split2@4.2.3", "", { "dependencies": { "@types/node": "*" } }, "sha512-59OXIlfUsi2k++H6CHgUQKEb2HKRokUA39HY1i1dS8/AIcqVjtAAFdf8u+HxTWK/4FUHMJQlKSZ4I6irCBJ1Zw=="],
+
     "@types/unist": ["@types/unist@3.0.3", "", {}, "sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q=="],
 
     "@types/ws": ["@types/ws@8.18.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w=="],
@@ -2162,6 +2187,8 @@
 
     "object-inspect": ["object-inspect@1.13.4", "", {}, "sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew=="],
 
+    "olai-plugin-agent-distro": ["olai-plugin-agent-distro@workspace:packages/plugins/agent-distro"],
+
     "olai-plugin-alerts": ["olai-plugin-alerts@workspace:packages/plugins/alerts"],
 
     "olai-plugin-antigravity": ["olai-plugin-antigravity@workspace:packages/plugins/antigravity"],
@@ -2298,6 +2325,8 @@
 
     "qs": ["qs@6.15.3", "", { "dependencies": { "es-define-property": "^1.0.1", "side-channel": "^1.1.1" } }, "sha512-O9gl3zCl5h5blw1KGUzQKhA5oUXSl8rwUIM5o0S3nCXMliSvy5Dzx7/DJcI+SwgICv+IneSZwhBh1oSyEHA71A=="],
 
+    "quick-lru": ["quick-lru@7.3.0", "", {}, "sha512-k9lSsjl36EJdK7I06v7APZCbyGT2vMTsYSRX1Q2nbYmnkBqgUhRkAuzH08Ciotteu/PLJmIF2+tti7o3C/ts2g=="],
+
     "range-parser": ["range-parser@1.3.0", "", {}, "sha512-hek2mFQpPuI4E1BBKrSto+BU3e3x4xuarsbiwr3+lf7p44juvFMV0XFWQAP3xUyqXA4RrXLIoaSUGbSt056ZMw=="],
 
     "raw-body": ["raw-body@3.0.2", "", { "dependencies": { "bytes": "~3.1.2", "http-errors": "~2.0.1", "iconv-lite": "~0.7.0", "unpipe": "~1.0.0" } }, "sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA=="],
@@ -2389,6 +2418,8 @@
     "spdx-expression-parse": ["spdx-expression-parse@3.0.1", "", { "dependencies": { "spdx-exceptions": "^2.1.0", "spdx-license-ids": "^3.0.0" } }, "sha512-cbqHunsQWnJNE6KhVSMsMeH5H/L9EpymbzqTQ3uLwNCLZ1Q481oWaofqH7nO6V07xlXwY6PhQdQ2IedWx/ZK4Q=="],
 
     "spdx-license-ids": ["spdx-license-ids@3.0.23", "", {}, "sha512-CWLcCCH7VLu13TgOH+r8p1O/Znwhqv/dbb6lqWy67G+pT1kHmeD/+V36AVb/vq8QMIQwVShJ6Ssl5FPh0fuSdw=="],
+
+    "split2": ["split2@4.2.0", "", {}, "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg=="],
 
     "stackframe": ["stackframe@1.3.4", "", {}, "sha512-oeVtt7eWQS+Na6F//S4kJ2K2VbRlS9D43mAlMyVpVWovy9o+jfgH8O9agzANzaiLjclA0oYzUXEM4PurhSUChw=="],
 

@@ -323,10 +323,9 @@ export const OPENCODE: Leg = {
   // these rather than the wire's: `--standalone` is the path PROVEN to reach
   // the store an `opencode acp` reads (`$XDG_DATA_HOME/opencode/opencode.db`);
   // the default path goes through opencode's per-machine background service
-  // and is unverified. The program olai puts in front of them is the binary
-  // the probe found, absolute: the corner's bare `opencode` is not on the
-  // olai server's `PATH`, and on a deploy where the agent is reachable only
-  // through `OLAI_AGENT_PATH` it is not on that person's shell `PATH` either.
+  // and is unverified. The program olai puts in front of them is the one the
+  // probe answered, absolute: the corner's bare `opencode` is not on the olai
+  // server's `PATH`, and a fetched copy is on nobody's `PATH`.
   terminalAuth: { byHand: ["auth", "login", "--standalone"] },
   toolNameIn,
   // The id said the tool's name on 1.17.9 and says nothing on 2.x: it is an

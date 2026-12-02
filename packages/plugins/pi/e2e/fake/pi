@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
-# The `pi` the roster's probe finds. Never RUN: the scripted adapter beside it
-# is handed this path as `PI_ACP_PI_COMMAND` and spawns nothing — the probe's
-# answer is what the row is made of, and this file is that answer.
-echo "pi stub: this file is probed, never executed" >&2
+# The `pi` an engine's own variable names, and the program agent-distro
+# publishes under that name. Two things are asked of it.
+#
+# `--version` is the first: agent-distro runs it on a copy it has just put in
+# the store and takes a line on stdout and exit 0 as the copy working
+# (`olai-plugin-agent-distro`'s `steps.ts`). The line NAMES WHICH DOWNLOADED
+# COPY this is (`OLAI_FAKE_COPY`, exported by the wrapper a published copy is),
+# for two readers: olai draws it on the agent line, and the scripted adapter
+# beside this file asks this one question to find out which copy of pi it was
+# handed. A pi no wrapper is around prints the plain line it always did.
+#
+# Anything else is never RUN: the scripted adapter beside it is handed this
+# path as `PI_ACP_PI_COMMAND` and spawns nothing — what this file answers is
+# what the row is made of, and that answer is the refusal below.
+if [ "$1" = "--version" ]; then
+  if [ -n "${OLAI_FAKE_COPY:-}" ]; then
+    echo "pi 0.0.0-fake copy ${OLAI_FAKE_COPY}"
+  else
+    echo "pi 0.0.0-fake"
+  fi
+  exit 0
+fi
+echo "pi stub: this file is asked its version, never otherwise executed" >&2
 exit 1

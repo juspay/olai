@@ -1,10 +1,10 @@
 # opencode, as a chat agent
 
-olai runs the `opencode` it finds on this server's search path, and offers it as **OpenCode**.[^runs] For what a conversation is, read [talking to an agent](../chat.md).
+olai runs opencode, downloading it the first time you talk to it, and offers it as **OpenCode**.[^runs] For what a conversation is, read [talking to an agent](../chat.md).
 
 ## What olai runs
 
-olai looks for `opencode` in the directories `OLAI_AGENT_PATH` lists, which are not the ones your shell searches.[^path] opencode runs in the directory olai serves.[^cwd] Its switch is on the **Plugins** panel.[^off]
+olai starts `opencode acp` in the directory it serves.[^cwd] It runs the downloaded copy, unless `OLAI_OPENCODE` names one of your own.[^path] Its switch is on the **Plugins** panel.[^off]
 
 > This page is about opencode 2, read against version 2.2.7. Against version 1 nothing here matches.[^one]
 
@@ -24,9 +24,9 @@ A message you send while opencode works joins the reply already running; if none
 
 The picker lists the model ids opencode reports, under its own labels.[^models] Signing in needs a terminal on the server, and the card names the command to run there.[^login] Then put the chat to sleep and open it again.[^sleep] A missing `opencode` is listed but cannot start.[^missing]
 
-[^runs]: olai starts `opencode acp` in the directory it serves. It ships no copy of opencode and no adapter for it, and there is no variable for naming a different one, so the `opencode` on the search path is the one that runs.
+[^runs]: olai ships no copy of opencode and no adapter for it. The program comes from the [agent downloads](agent-distro.md) plugin, which fetches it the first time a conversation needs it, checks it, and shows the version that copy answers `--version` with. Later conversations start at once.
 
-[^path]: `OLAI_AGENT_PATH` is the list of directories olai looks in for `opencode`. If you set it, it replaces the search path rather than adding to it. Run as a user service, olai inherits neither your profile nor your login shell ([keeping it running](../deploying.md)), so an `opencode` you can run in a terminal is not necessarily one this process can find.
+[^path]: `OLAI_OPENCODE` names the `opencode` program olai runs. Unset, olai downloads agent-distro's copy the first time it is used. Set to a path, olai runs that copy and downloads nothing. Set to the empty string, opencode is switched off. An `opencode` on this server's `PATH` is never run.
 
 [^cwd]: olai does not pass a `--cwd` option, because opencode 2 answers that option with its usage text instead of starting. The program starts in the directory olai serves, which is also the directory opencode lists saved conversations for. olai filters that list again on its own side.
 
@@ -60,7 +60,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^sleep]: Putting the chat to sleep is what picks up a new sign-in. An `opencode acp` reads its credentials when it starts and never again, so a conversation inside the running program never sees an account connected afterwards, and **Fresh start** is not enough either. **Put to sleep** is on the chat's menu under **Chats**, on a node's own menu, and in the command palette, which `Cmd` + `K` opens (`Ctrl` elsewhere). Opening the chat again continues it in a newly started program.
 
-[^missing]: opencode is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, saying *put `opencode` on this server's `PATH`*, with a link to <https://opencode.ai>. Install it where the olai server can see it, then switch the plugin off and on to look again without restarting olai. A change to the service's environment does need a restart.
+[^missing]: opencode is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. That happens when `OLAI_OPENCODE` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off with no copy named. Switch the plugin off and on to look again; an environment change needs a restart.
 
     A provider opencode cannot reach comes back as an error on your message, such as `-32603 "Internal error: Insufficient balance…"`, rather than as a quiet success. The reply ends with opencode's own words on the banner, and your message is marked undelivered.
 

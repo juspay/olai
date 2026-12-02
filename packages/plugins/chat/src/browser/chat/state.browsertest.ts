@@ -1,6 +1,7 @@
 import { createConversation } from "../agents/conversation-reading.ts"
 import type { Row } from "../agents/roster.ts"
 import { createAgentReadings } from "../agents/reading.ts"
+import { createStarts } from "../agents/starts.ts"
 import type { Roster } from "../agents/answered.tsx"
 import { expect, test } from "bun:test"
 import { buildSurfaceClient } from "@kolu/surface/solid"
@@ -250,7 +251,7 @@ test("a refused fresh start signs in through the node while keeping the previous
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const [row, setRow] = createSignal<Row>({ id: "one", kind: "node", beside: false, file: "Work.olai", title: "one", engine: "alpha", session: "old", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null })
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row(), chatOf: () => row(), named: one => ({ name: one.title }), rows: () => [row()], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {} }) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row(), chatOf: () => row(), named: one => ({ name: one.title }), rows: () => [row()], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
   const view = createRoot(dispose => ({ dispose, reading: createConversation(owner.reading, () => "one", () => true) }))
   try {
     await settle()
@@ -294,7 +295,7 @@ test("a page asks for the node's chat as current and for an earlier chat as a vi
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const row: Row = { id: "one", kind: "node", beside: false, file: "Work.olai", title: "one", engine: "alpha", session: "now", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {} }) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
   const view = createRoot(dispose => ({ dispose, reading: createConversation(owner.reading, () => "one", () => true) }))
   try {
     await settle()

@@ -125,6 +125,7 @@ let
     builtins.filter (a: !a.assertion) evaluated.config.assertions;
   _env =
     assert !(linuxService.Service ? EnvironmentFile);
+    assert !(darwinAgent.config ? EnvironmentVariables);
     assert withEnvFile.config.systemd.user.services.olai.Service.EnvironmentFile
       == "/home/alice/.config/olai/env";
     # Nothing else moved: the file is an addition to the unit, not a rewrite,
@@ -135,29 +136,43 @@ let
     assert builtins.length (failed darwinEnvFile) == 1;
     true;
 
-  # --- the agent search path ---------------------------------------------
-  # The option exists so a consumer never has to know the variable's NAME or
-  # its one surprise (it REPLACES the search path). Empty, nothing is set at
-  # all: an unset variable is what makes the probe fall back to the unit's own
-  # PATH, and `OLAI_AGENT_PATH=""` would be a search path with nothing on it.
-  fakeAgent = pkgs.writeShellScriptBin "an-agent" "exit 1";
-  linuxAgents = evalFor { isLinux = true; isDarwin = false; } { agents = [ fakeAgent ]; };
-  darwinAgents = evalFor { isLinux = false; isDarwin = true; } { agents = [ fakeAgent ]; };
+  # --- an agent's own copy, on BOTH supervisors --------------------------
+  # The one environment option macOS has: `environmentFile` is systemd's, so
+  # without this there is no way under the module to point a Mac's olai at a
+  # copy of your own — and on a machine agent-distro publishes nothing for,
+  # no way to run these agents at all.
+  seated = {
+    OLAI_OPENCODE = "/home/alice/bin/opencode";
+    # "" is that engine switched off, and it must survive as a set-but-empty
+    # value rather than being dropped on the way to either supervisor.
+    OLAI_CODEX = "";
+  };
+  linuxAgents = evalFor { isLinux = true; isDarwin = false; } { agents = seated; };
+  darwinAgents = evalFor { isLinux = false; isDarwin = true; } { agents = seated; };
+  strangerNames = evalFor { isLinux = true; isDarwin = false; }
+    { agents = { OPENAI_API_KEY = "sk-nope"; }; };
   _agents =
+    # Unset: neither supervisor is told anything, which is what the policy
+    # assertions above read.
     assert !(linuxService.Service ? Environment);
     assert !(darwinAgent.config ? EnvironmentVariables);
-    assert linuxAgents.config.systemd.user.services.olai.Service.Environment
-      == [ "OLAI_AGENT_PATH=${lib.makeBinPath [ fakeAgent ]}" ];
-    # ... and the same fact on the other supervisor, in its own spelling: a
-    # search path is not a secret, so launchd takes it where it refuses
-    # `environmentFile`.
-    assert darwinAgents.config.launchd.agents.olai.config.EnvironmentVariables
-      == { OLAI_AGENT_PATH = lib.makeBinPath [ fakeAgent ]; };
-    # Nothing else moved on either: this is an addition to the unit.
+    # systemd takes `NAME=value` lines, in the attrset's own (sorted) order.
+    assert linuxAgents.config.systemd.user.services.olai.Service.Environment == [
+      "OLAI_CODEX="
+      "OLAI_OPENCODE=/home/alice/bin/opencode"
+    ];
+    # Nothing else moved: the environment is an addition to the unit.
     assert linuxAgents.config.systemd.user.services.olai.Service.Restart == "always";
+    # launchd takes literal values, and gets the SAME pair, the empty one included.
+    assert darwinAgents.config.launchd.agents.olai.config.EnvironmentVariables == seated;
     assert darwinAgents.config.launchd.agents.olai.config.RunAtLoad == true;
     assert failed linuxAgents == [ ];
     assert failed darwinAgents == [ ];
+    # A name that is not olai's own is REFUSED rather than published: a plist
+    # lives in the world-readable store.
+    assert builtins.length (failed strangerNames) == 1;
+    # ... and the sentence names what was refused.
+    assert lib.hasInfix "OPENAI_API_KEY" (builtins.head (failed strangerNames)).message;
     true;
 
   # --- Darwin (launchd) --------------------------------------------------
@@ -195,6 +210,7 @@ pkgs.runCommand "olai-hm-module-check" { } ''
   echo "services.olai module evaluates (linux systemd + darwin launchd)"
   echo "  ... and policy options are absent from both supervisors"
   echo "  ... and environmentFile reaches the unit on Linux, and is refused on Darwin"
-  echo "  ... and agents set OLAI_AGENT_PATH on both, and nothing when empty"
+  echo "  ... and agents sets an engine's own variable on BOTH supervisors, empty included"
+  echo "  ... and no other environment is set on either supervisor"
   touch $out
 ''

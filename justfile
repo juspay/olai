@@ -379,12 +379,19 @@ nix:
           fi
           echo "packaged ${name}: $default"
           ;;
-        dir)
+        dir|fallback-dir)
           if [ ! -d "$default" ] || [ -n "$holds" ] && [ ! -x "$default/$holds" ]; then
             echo "the wrapper's pinned ${name} is not a directory holding ${holds:-the answer}: $default" >&2
             exit 1
           fi
           echo "packaged ${name}: $default"
+          ;;
+        value)
+          echo "packaged ${name}: $default"
+          ;;
+        *)
+          echo "the fold names ${name} with a kind this recipe does not know: ${kind}" >&2
+          exit 1
           ;;
       esac
     done <<< "$table"
@@ -398,22 +405,24 @@ nix:
         cat "$out/bin/olai" >&2
         exit 1
     fi
-    # Each `dir` knob must have its PATH splice baked — the probe would
-    # resolve nothing without it. `grep -F` with the interpolation stripped:
-    # the literal text `export PATH="${<NAME>}""${PATH:+:$PATH}"` appears
-    # once per knob, scanned for its two halves separately so the grep
-    # pattern itself never has to escape a `$` the justfile would.
+    # Each `dir` and `fallback-dir` knob must have its PATH splice baked — the
+    # probe would resolve nothing without it. `grep -F` with the interpolation
+    # stripped: the literal text `export PATH="${<NAME>}""${PATH:+:$PATH}"` (a
+    # `dir`, in front) or `export PATH="${PATH:+$PATH:}""${<NAME>}"` (a
+    # `fallback-dir`, behind) appears once per knob.
     printf '%s' "$table" | cut -f1,2 | while IFS=$'\t' read -r name kind; do
-        if [ "$kind" = "dir" ]; then
-            # The literal text scanned for is `export PATH="${NAME}""${PATH:+:$PATH}"`;
-            # the bash string `\$` escapes every dollar so grep sees the file's
-            # own spelling rather than an interpolated value.
-            if ! grep -qF "export PATH=\"\${${name}}\"\"\${PATH:+:\$PATH}\"" "$out/bin/olai"; then
-                echo "the wrapper names $name but never splices it onto PATH —" >&2
-                echo "the probe would resolve nothing. Wrapper:" >&2
-                cat "$out/bin/olai" >&2
-                exit 1
-            fi
+        # The bash string `\$` escapes every dollar so grep sees the file's
+        # own spelling rather than an interpolated value.
+        case "$kind" in
+          dir) splice="export PATH=\"\${${name}}\"\"\${PATH:+:\$PATH}\"" ;;
+          fallback-dir) splice="export PATH=\"\${PATH:+\$PATH:}\"\"\${${name}}\"" ;;
+          *) continue ;;
+        esac
+        if ! grep -qF "$splice" "$out/bin/olai"; then
+            echo "the wrapper names $name but never splices it onto PATH —" >&2
+            echo "the probe would resolve nothing. Wrapper:" >&2
+            cat "$out/bin/olai" >&2
+            exit 1
         fi
     done
 

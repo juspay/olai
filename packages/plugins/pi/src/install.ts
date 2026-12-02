@@ -12,11 +12,11 @@
  * ## TWO ABSENCES, NOT ONE
  *
  * Starting needs BOTH halves: the pinned adapter (`OLAI_ACP_PI`, olai's to ship)
- * and a `pi` on the agent search path (the person's to install). Either missing
- * leaves an unavailable row, whose sentence names the missing prerequisite.
- * A single `INSTALL` would tell somebody whose adapter was unset to go
- * and put `pi` on a PATH that would change nothing. So there are two, one per
- * probe, and the server half picks the one that failed.
+ * and a `pi` (agent-distro's, fetched on first use, or the one `OLAI_PI`
+ * names). Either missing leaves an unavailable row, whose sentence names the
+ * missing prerequisite. A single `INSTALL` would tell somebody whose adapter
+ * was unset to go and fetch a `pi` that would change nothing. So there are
+ * two, one per probe, and the server half picks the one that failed.
  *
  * A MODULE OF ITS OWN rather than lines inside `./server.ts`, because that
  * bench must not open the server door: `packages/tests` runs under a process
@@ -46,12 +46,18 @@ export const ADAPTER_GONE: NotHere = {
   why: "OLAI_ACP_PI is unset or empty — start olai with the wrapper that carries the pinned pi adapter",
 }
 
-/** ...AND WHAT A MACHINE WITHOUT THE AGENT IS TOLD — both halves of this row in
- *  one clause, because a person reading it has one thing to do about it and the
- *  other half is olai's own problem: the adapter comes with olai, and the agent
- *  is theirs to install. */
+/** ...AND WHAT A MACHINE WITHOUT THE AGENT IS TOLD, when nothing held a copy
+ *  and this engine's own variable named none. Chat says something more exact
+ *  in both cases it can tell apart (a row to fetch, or the fetcher off). */
 export const INSTALL: NotHere = {
   name: NAME,
   where: "https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent",
-  why: "put `pi` on this server's PATH — the adapter for it comes with olai",
+  why: "olai downloads `pi` the first time it is used, or runs the one `OLAI_PI` names — the adapter for it comes with olai",
+}
+
+/** ...AND WHAT AN EMPTY `OLAI_PI` SAYS: the person switched it off. */
+export const OFF: NotHere = {
+  name: NAME,
+  where: null,
+  why: "`OLAI_PI` is set empty, which switches Pi off",
 }

@@ -27,13 +27,19 @@ import type { NotHere } from "@kolu/acp/engine"
  *  says so twice. */
 export const NAME = "OpenCode"
 
-/** ...AND WHAT A MACHINE THAT HAS NONE IS TOLD. Two clauses and both are this
- *  plugin's to word: where it comes from, and the one thing a person has to do
- *  about it. "On this server's PATH" rather than "on your PATH" because olai's
- *  PATH is not your shell's when it runs as a service, which is the trap this
- *  sentence exists to stay ahead of. */
+/** ...AND WHAT A MACHINE WITHOUT ONE IS TOLD, when nothing held a copy and
+ *  this engine's own variable named none. Chat says something more exact in
+ *  both cases it can tell apart (a row to fetch, or the fetcher switched off),
+ *  so this is the sentence for an engine asked with no fetcher behind it. */
 export const INSTALL: NotHere = {
   name: NAME,
   where: "https://opencode.ai",
-  why: "put `opencode` on this server's PATH",
+  why: "olai downloads `opencode` the first time it is used, or runs the one `OLAI_OPENCODE` names",
+}
+
+/** ...AND WHAT AN EMPTY `OLAI_OPENCODE` SAYS: the person switched it off. */
+export const OFF: NotHere = {
+  name: NAME,
+  where: null,
+  why: "`OLAI_OPENCODE` is set empty, which switches OpenCode off",
 }

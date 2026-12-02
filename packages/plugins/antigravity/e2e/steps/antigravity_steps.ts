@@ -2,7 +2,7 @@
  * WHAT A MACHINE WITHOUT AGY IS TOLD, and that a sign-in card starts nothing.
  *
  * THESE STEPS ARE THIS ROW'S because the scenarios name this row: the sentence
- * checked is this package's own `INSTALL`, and the marker read is the one this
+ * checked is this package's own `OFF`, and the marker read is the one this
  * package's own fake writes. What they assert about is chat's and the plugins
  * panel's DOM, through `olai-plugin-chat/testids`, a declared contract door of
  * a package this one already depends on.
@@ -14,7 +14,7 @@ import { Given, Then } from "@olai/tests/harness/runner.ts"
 import { HYDRATION_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/ui-primitives/testids.ts"
 import { TESTID } from "olai-plugin-chat/testids"
-import { INSTALL, NAME } from "../../src/install.ts"
+import { NAME, OFF } from "../../src/install.ts"
 import { name } from "../../src/index.ts"
 import { LOGIN_MARKER, REFUSE_MODE_MARKER } from "../../src/testlib.ts"
 
@@ -25,9 +25,12 @@ Then("the Antigravity CLI inspector row explains its absence under Needs attenti
   const row = this.pluginsPanel().locator(`[data-section="Needs attention"] [data-pref="plugin-${name}"]`)
   const said = row.locator(missing)
   await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  // This engine's OWN sentence, and where `agy` comes from as a link.
-  assert.ok((await said.innerText()).includes(INSTALL.why), `the ${name} row to carry ${JSON.stringify(INSTALL.why)}, and it reads ${JSON.stringify(await said.innerText())}`)
-  assert.equal(await said.getByRole("link").getAttribute("href"), INSTALL.where)
+  // This engine's OWN sentence: `OLAI_AGY` is set empty on this serve, which
+  // is a person switching agy off rather than a machine that has not got it.
+  assert.ok((await said.innerText()).includes(OFF.why), `the ${name} row to carry ${JSON.stringify(OFF.why)}, and it reads ${JSON.stringify(await said.innerText())}`)
+  // NO LINK: `OFF.where` is null, because there is nowhere to send somebody
+  // who turned an engine off on purpose.
+  assert.equal(await said.getByRole("link").count(), 0)
   assert.equal(await row.getByRole("switch", { name: `Enable ${NAME}` }).getAttribute("aria-checked"), "true")
 })
 

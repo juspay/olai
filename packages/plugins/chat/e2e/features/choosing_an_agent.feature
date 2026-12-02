@@ -393,8 +393,9 @@ Feature: Choosing a node agent's engine
     # bookkeeping: a conversation names the engine it belongs to, so a node
     # tied to one talks to THAT engine — not one engine's conversation opening
     # under another's name, and not one row standing in for two. omp is the
-    # third, and it is the one that is FOUND on the search path rather than
-    # shipped, so nothing on this side could have guessed it for it.
+    # third, and it is the one olai runs from a copy of its own — the one
+    # `OLAI_OMP` names here, a downloaded one on a real machine — rather than
+    # from a shipped adapter, so nothing on this side could have guessed it.
     Given node "kitchen" in "house.olai" is tied to the stored "opencode" conversation "an opencode conversation"
     And node "order" in "house.olai" is tied to the stored "omp" conversation "an Oh My Pi conversation"
     And node "install" in "house.olai" is tied to the stored "claude" conversation "the last conversation"
@@ -853,9 +854,10 @@ Feature: Choosing a node agent's engine
   Scenario: The node menu offers claude and Oh My Pi
     When I open the node menu of "kitchen"
     # The NAME and not the id, which is worth a scenario rather than a
-    # formality because this row is a PROBE: a runnable `omp` on the agent
-    # search path is the machine saying it has one, and the sentence a person
-    # reads is the plugin's own `NAME` ("Oh My Pi", `src/install.ts`). The two
+    # formality because this row is a PROBE: a runnable `omp` — the copy
+    # `OLAI_OMP` names here, a downloaded one on a real machine — is the
+    # machine saying it has one, and the sentence a person reads is the
+    # plugin's own `NAME` ("Oh My Pi", `src/install.ts`). The two
     # words a menu is built out of are a trap here — the id is `omp`, and the
     # row next along in `olai.yml` is called `pi` outright, which this name ENDS
     # in. `not-a-plugin.json` exists to say out loud that neither branding is

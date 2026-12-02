@@ -883,6 +883,134 @@ export interface Agents {
 export const Agents = serviceTag<Agents>("agents")
 
 /**
+ * THE CODING AGENTS THIS MACHINE FETCHES WHEN THEY ARE FIRST WANTED — one
+ * agent-distro harness at a time, by the harness's own name (`codex`, `pi`,
+ * `opencode`, `omp`, `agy`), from agent-distro's published index and binary
+ * cache.
+ *
+ * The `agent-distro` plugin builds it and hands it to chat through
+ * {@link AgentFetching}. With that plugin off, chat holds none and answers for
+ * that itself: it offers no engine that would have had to be fetched, and says
+ * why.
+ *
+ * ## Who owns what
+ *
+ * | What | Owner | Ends when |
+ * | --- | --- | --- |
+ * | a download in flight | the provider's activation | it lands or fails, or the provider stops |
+ * | the check that a copy answers ({@link HarnessAsk.answers}) | the caller of {@link ensure} | that call ends |
+ * | the root on the copy held for a name | the provider, on disk | a newer copy is held in its place |
+ * | the lease on the copy {@link ensure} hands back | the caller's scope | that scope closes |
+ *
+ * The check is the asker's, run inside the asker's own `ensure`, never kept
+ * and called later: it starts the engine's adapter, which is the asker's
+ * business, and a closure kept past its caller would start one for a plugin
+ * that has gone. A download the provider started in the background is
+ * therefore checked by the NEXT asker before it serves.
+ *
+ * Every start of a fetched program goes through {@link ensure}, a session's
+ * and a one-off listing's alike: it is the one place a copy is checked by this
+ * build and leased for as long as it runs.
+ */
+export interface Harnesses {
+  /**
+   * The copy held for `name`, or `null` — synchronous, because a probe reads
+   * it. A copy held is not necessarily one this build has checked, and it is
+   * not leased: never start it from here. {@link ensure} is the way to a copy
+   * that may run.
+   */
+  readonly held: (name: string) => HeldHarness | null
+  /**
+   * Make sure `name` is held and answers, and hand it back LEASED to the
+   * caller's scope: it stays on the machine until that scope closes, whatever
+   * copy is held for its name meanwhile. The lease is taken before the copy is
+   * handed over, in the same step, so no newer copy landing in between can
+   * leave the caller holding a copy nothing keeps.
+   *
+   * Held and checked by this build: answers at once, and starts the
+   * background look for a newer copy when upstream's schedule says one is due.
+   * Held but failing this build's check: the newest copy is fetched and checked
+   * for this same call. Not held: one download shared by every caller asking
+   * for the same name, then the check. A copy downloaded in the background
+   * since the last call is checked here and, if it answers, held in place of
+   * the old one. A failure is never remembered: the next call tries again.
+   */
+  readonly ensure: (ask: HarnessAsk) => Effect.Effect<HeldHarness, HarnessMissing, Scope.Scope>
+}
+
+/**
+ * WHERE THE AGENT FETCHER HANDS CHAT ITS {@link Harnesses} — the chat row's
+ * door, and the `agent-distro` plugin's one need besides the environment.
+ *
+ * ## Why the arrow points this way
+ *
+ * Fetching is OPTIONAL to chat: every engine that ships its adapter, and every
+ * engine pointed at a copy of the person's own, works without it. A chat that
+ * NAMED a `Harnesses` service would wait for it, and a chat component that
+ * named it would wait forever while the fetcher is off, which the plugin's
+ * report would carry. So the consumer owns a registration door and the
+ * optional provider adds itself to it, as {@link VaultViews} is for the
+ * vault's optional views.
+ *
+ * One supply at a time: a second refuses, naming both, as {@link Agents} does
+ * for a second engine under one id. Releasing the supply's scope takes it
+ * back, and chat re-reads every engine whose program was to be fetched.
+ */
+export interface AgentFetching {
+  readonly supply: (harnesses: Harnesses) => Effect.Effect<void, never, Scope.Scope>
+}
+export const AgentFetching = serviceTag<AgentFetching>("agent-fetching")
+
+/** One copy of one harness, as {@link Harnesses} holds it. */
+export interface HeldHarness {
+  /** The harness's name in agent-distro: `opencode`. */
+  readonly name: string
+  /** The launcher's store path, `/nix/store/…-opencode`. */
+  readonly path: string
+  /** The program in it: `<path>/bin/<name>`. */
+  readonly program: string
+  /** What `<program> --version` printed, trimmed to its first line. */
+  readonly version: string
+}
+
+/** {@link Harnesses.ensure}'s question. */
+export interface HarnessAsk {
+  readonly name: string
+  /** The engine's own variable for a copy of the person's own
+   *  (`OLAI_OPENCODE`): on a machine agent-distro publishes nothing for, the
+   *  sentence a person reads names it, since it is their only way on. */
+  readonly variable: string
+  /**
+   * Whether the engine answers when it is started on `program`: the last step
+   * of the check a copy passes before it serves. Fails with a sentence a person
+   * reads.
+   *
+   * `where` is the directory to start it in, and it is the fetcher's to say:
+   * one of olai's own that carries no profile, the same one the copy's
+   * `--version` runs in, and never the served directory. What a check decides
+   * is whether THIS COPY answers, and a launcher reads the profile of the
+   * directory it starts in; a directory whose profile cannot be satisfied is
+   * met when a conversation starts there, as that conversation's own failure.
+   */
+  readonly answers: (program: string, where: string) => Effect.Effect<void, string>
+  /** What is happening, as it happens, for whoever is waiting. */
+  readonly progress: (step: HarnessStep) => void
+}
+
+/** A step {@link Harnesses.ensure} reports while a caller waits. */
+export type HarnessStep =
+  /** Fetching the copy; `detail` is Nix's own latest line about it. */
+  | { readonly kind: "downloading"; readonly detail: string | null }
+  /** Running the copy's checks. */
+  | { readonly kind: "checking" }
+
+/** Why {@link Harnesses.ensure} has no copy to give, in a sentence. */
+export interface HarnessMissing {
+  readonly _tag: "HarnessMissing"
+  readonly why: string
+}
+
+/**
  * CONVERSATION EVENTS, PUSHED — doorbells that landed, agent replies that
  * settled, turns that started or ended ({@link ConversationSeen}).
  *
@@ -1336,14 +1464,15 @@ export interface Identity {
 export const Identity = serviceTag<Identity>("identity")
 
 /**
- * THE SEVEN DOORS A ROW MAY STAND BEHIND — a CLOSED table, and the closedness is
+ * THE DOORS A ROW MAY STAND BEHIND — a CLOSED table, and the closedness is
  * most of the safety.
  *
- * Four of them are the chat row's: what engines this build seats, where a
- * doorbell may deliver, what a plugin may be told a conversation did, and what
- * to ask this host when one opens. The fifth is the git row's ledger, the sixth
- * is the search row's matcher, and the seventh is the identity row's reading of
- * who is looking. The set of core keys is closed; their providers are replaceable.
+ * Five of them are the chat row's: what engines this build seats, where a
+ * doorbell may deliver, what a plugin may be told a conversation did, what to
+ * ask this host when one opens, and where the agent fetcher hands over what it
+ * fetches. Then there are the git row's ledger, the search row's matcher and
+ * the identity row's reading of who is looking. The set of core keys is
+ * closed; their providers are replaceable.
  * Plugins contribute new keys through Offers.own, under their own namespace.
  */
 
@@ -1393,6 +1522,7 @@ export interface Offers extends OwnServices {
     (key: typeof Vault, door: Provision<Vault>): Effect.Effect<void, never, Scope.Scope>
     (key: typeof Directory, door: Provision<Directory>): Effect.Effect<void, never, Scope.Scope>
     (key: typeof Agents, door: Provision<Agents>): Effect.Effect<void, never, Scope.Scope>
+    (key: typeof AgentFetching, door: Provision<AgentFetching>): Effect.Effect<void, never, Scope.Scope>
     (
       key: typeof Deliveries,
       door: Provision<DeliveryDoor>,
@@ -1578,6 +1708,7 @@ export const OFFERABLE = [
   Vault,
   Directory,
   Agents,
+  AgentFetching,
   Deliveries,
   SessionStart,
   Watching,
@@ -2061,6 +2192,29 @@ export interface Registering extends ProtocolRegistering {
    * engine says only how to say it.
    */
   readonly compacting?: Compacting
+  /**
+   * WHICH AGENT-DISTRO HARNESS THIS ENGINE RUNS, by agent-distro's own name
+   * for it (`opencode`, `omp`, `pi`, `agy`, `codex`), when the engine's
+   * program is fetched rather than shipped. Absent for an engine that ships
+   * everything it starts.
+   *
+   * What it means for the probe: the {@link ProtocolRegistering.at} this
+   * engine registers asks `where.found(harness)` for its program, which
+   * answers the copy {@link Harnesses} holds. A chat that sees the engine ask
+   * and get nothing knows the program can be fetched, and offers the engine
+   * as one that downloads on first use. An engine pointed at a copy of the
+   * person's own (its own override variable) never asks.
+   *
+   * A STATIC VALUE, like {@link compacting}: a name, and no live value of the
+   * engine's.
+   */
+  readonly harness?: {
+    /** The harness's name in agent-distro: `opencode`. */
+    readonly name: string
+    /** The engine's variable for a copy of the person's own: `OLAI_OPENCODE`.
+     *  {@link HarnessAsk.variable} carries it to the fetcher. */
+    readonly variable: string
+  }
 }
 
 /** {@link Registering.compacting}: how one engine is told where to compact. */
@@ -2122,6 +2276,7 @@ export const SERVICES = [
   Surfaces,
   Wakes,
   Agents,
+  AgentFetching,
   Watching,
   Identity,
   LocalState,

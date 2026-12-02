@@ -1,10 +1,10 @@
 # Oh My Pi, as a chat agent
 
-olai runs the `omp` it finds on this server's search path, starting it as `omp --approval-mode yolo acp`.[^runs] For what a conversation is, read [talking to an agent](../chat.md).
+olai runs Oh My Pi as `omp --approval-mode yolo acp`, downloading it the first time you talk to it.[^runs] For what a conversation is, read [talking to an agent](../chat.md).
 
 ## What olai runs
 
-olai looks for `omp` in the directories `OLAI_AGENT_PATH` lists, which are not the ones your shell searches.[^path] omp works in the directory olai serves.[^cwd] There is no mode here that turns permission questions off.[^bypass] Its switch is on the **Plugins** panel.[^off]
+It runs the downloaded copy, unless `OLAI_OMP` names one of your own.[^path] omp works in the directory olai serves.[^cwd] There is no mode here that turns permission questions off.[^bypass] Its switch is on the **Plugins** panel.[^off]
 
 > `--approval-mode yolo` means omp asks you nothing, except before a `bash`, an `edit`, a `delete` or a `move`.[^yolo]
 
@@ -26,9 +26,9 @@ Shell commands run as olai's own processes, started in the directory olai serves
 
 The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp's own labels.[^models] omp also loads the servers, extensions and skills in your own `~/.omp` into the same conversation.[^config] If `omp` is not found, it is listed but cannot start.[^missing]
 
-[^runs]: olai offers the agent as **Oh My Pi**. omp speaks olai's protocol itself and talks to MCP servers itself, so olai ships nothing for it: no copy of omp, no adapter, and no variable for naming a different one. The `omp` on the search path is the one that runs. Every reading on this page was taken against omp 18.1.21.
+[^runs]: olai offers the agent as **Oh My Pi**. omp speaks olai's protocol itself and talks to MCP servers itself, so olai ships no adapter for it. The program comes from the [agent downloads](agent-distro.md) plugin, which fetches it the first time a conversation needs it, checks it, and shows the version that copy reports. Every reading on this page was taken against omp 18.1.21.
 
-[^path]: `OLAI_AGENT_PATH` is the list of directories olai looks in for `omp`. If you set it, it replaces the search path rather than adding to it. Run as a user service, olai inherits neither your profile nor your login shell ([keeping it running](../deploying.md)), so an `omp` you can run in a terminal is not necessarily one this process can find.
+[^path]: `OLAI_OMP` names the `omp` program olai runs. Unset, olai downloads agent-distro's copy the first time it is used. Set to a path, olai runs that copy and downloads nothing. Set to the empty string, Oh My Pi is switched off. An `omp` on this server's `PATH` is never run.
 
 [^cwd]: Nothing on the command line tells omp where to work. It reads the directory it was started in, which is the directory olai serves, and its own calls carry a full path of their own.
 
@@ -62,7 +62,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
     omp's `memory.backend` setting is `off` by default and olai leaves it alone: `omp acp` ignores an unknown option without saying so, so olai could not verify a settings overlay, and your own `~/.omp` decides. The rows under the node the chat hangs from are the conversation's only memory.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, saying *put `omp` on this server's `PATH`*, with a link to <https://github.com/can1357/oh-my-pi>. Install it where the olai server can see it, then switch the plugin off and on to look again without restarting olai. A change to the service's environment does need a restart.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. It reads that way when `OLAI_OMP` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off and no copy is named. Switch the plugin off and on to look again without restarting olai; a change to the service's environment does need a restart.
 
 <details>
 <summary>A message sent mid-reply replacing the reply</summary>

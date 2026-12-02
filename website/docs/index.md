@@ -47,11 +47,11 @@ The six coding agents olai can run.
 | Page | What it covers |
 | --- | --- |
 | [Claude Code, as a chat agent](plugins/claude.md) | Claude Code in olai: the adapter olai ships, `KOLU_ACP_AGENT`, how the agents it starts are shown, and the model and account it reports. |
-| [Codex, as a chat agent](plugins/codex.md) | Codex in olai: the adapter and command-line tool olai ships, `OLAI_ACP_CODEX`, its full-access setting, and the error shown when a mode can't be set. |
-| [opencode, as a chat agent](plugins/opencode.md) | opencode in olai: how olai finds it on the `PATH`, how its tool calls are wrapped, how its child sessions are shown, and which versions work. |
+| [Codex, as a chat agent](plugins/codex.md) | Codex in olai: the adapter olai ships, the Codex it downloads, `OLAI_ACP_CODEX` and `OLAI_CODEX`, its full-access setting, and the error shown when a mode can't be set. |
+| [opencode, as a chat agent](plugins/opencode.md) | opencode in olai: the copy olai downloads, `OLAI_OPENCODE`, how its tool calls are wrapped, how its child sessions are shown, and which versions work. |
 | [pi, as a chat agent](plugins/pi.md) | pi in olai: `OLAI_ACP_PI`, what a message sent while it works does, and how pi gets olai's tools. |
-| [Oh My Pi, as a chat agent](plugins/omp.md) | Oh My Pi in olai: how olai finds it, its approval mode, how olai's tools reach it, and what a message sent while it works does. |
-| [Antigravity CLI, as a chat agent](plugins/antigravity.md) | Antigravity CLI in olai: how olai finds and starts `agy`, what it asks you about, what olai reads from it, and signing in. |
+| [Oh My Pi, as a chat agent](plugins/omp.md) | Oh My Pi in olai: the copy olai downloads, `OLAI_OMP`, its approval mode, how olai's tools reach it, and what a message sent while it works does. |
+| [Antigravity CLI, as a chat agent](plugins/antigravity.md) | Antigravity CLI in olai: the copy olai downloads, `OLAI_AGY`, what it asks you about, what olai reads from it, and signing in. |
 
 ## Your files and git
 
@@ -101,6 +101,7 @@ Other tools olai connects to.
 | Page | What it covers |
 | --- | --- |
 | [Talking to an agent from a row](plugins/chat.md) | How a conversation is stored as a row, the `chat-agent-session` property, and chat's settings. |
+| [Agent downloads: coding agents fetched when first used](plugins/agent-distro.md) | How an agent is downloaded the first time a conversation needs it, how it is kept up to date, and what a download needs. |
 | [Watching kolu terminals from olai](plugins/kolu.md) | Terminals from kolu: a terminal's row, a live view of it, the feed of terminals waiting on you, and messages to a conversation. |
 | [Your browser, shared with your agents](plugins/browsing.md) | A Chromium browser you and your agents share: the page that shows it, shared sign-ins, who owns it, settings and safety. |
 | [odu: CI runs shown on your rows](plugins/odu.md) | CI runs from odu: a chip on the row naming the run, a grid of its jobs, and messages to a conversation about runs. |

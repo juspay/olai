@@ -65,6 +65,15 @@ export const spawnFingerprint = (opts: {
    *  fingerprint used to spell as `opencode=/pi=/omp=/codex=/kolu=`: two
    *  scenarios share a server exactly when the same set of fakes answers. */
   readonly fakes: ReadonlyArray<string>;
+  /** ...and the engine words this server DOWNLOADS (`@fetch:`) rather than is
+   *  handed, which is a different machine from one holding the same engine:
+   *  its variable is not there at all, and what it runs arrives over an index.
+   *  A fetching scenario owns its server anyway, so this is belt and braces —
+   *  and the kind that costs nothing and catches a tag that stops being
+   *  gated. */
+  readonly fetching?: ReadonlyArray<string>;
+  /** ...and the ones whose executable is first on its `PATH` (`@on-path:`). */
+  readonly onPath?: ReadonlyArray<string>;
   readonly git?: string;
   /** Authored git policy belongs in the reuse key: scenarios with different
    *  file properties must never share a server. */
@@ -132,7 +141,8 @@ export const spawnFingerprint = (opts: {
   // or the harness's own un-routable default, and `doors` whether the two
   // credential values were handed over.
   `,himalaya=${opts.himalaya ?? "(unset)"},google=${opts.mailGoogle ?? "-"},maildoors=${opts.mailDoors === true ? 1 : 0}` +
-  `,extra=${opts.rowsOn ?? "-"},without=${opts.rowsOff ?? "-"}`;
+  `,extra=${opts.rowsOn ?? "-"},without=${opts.rowsOff ?? "-"}` +
+  `,fetch=${[...opts.fetching ?? []].sort().join("+")},onpath=${[...opts.onPath ?? []].sort().join("+")}`;
 
 /** Cucumber numbers workers from 0. Unset means this process is the only
  *  one — a serial run, or a unit test. Used to name the per-worker temp
@@ -192,7 +202,7 @@ export const releasePort = (holder: net.Server): Promise<void> =>
  */
 /** WHERE A SPAWNED SERVER KEEPS WHAT SURVIVES A RESTART — `$XDG_STATE_HOME`,
  *  under the isolation root {@link isolateEnv} is given. */
-const stateHomeIn = (stateRoot: string): string =>
+export const stateHomeIn = (stateRoot: string): string =>
   path.join(stateRoot, "state");
 
 export const isolateEnv = (

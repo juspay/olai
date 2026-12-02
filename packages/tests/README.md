@@ -301,10 +301,11 @@ AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp SESSION=chat bash wire.sh
 ```
 
 `support/serve.sh` wires `AGENT` through as the served server's
-`KOLU_ACP_AGENT` (and pins `OLAI_AGENT_PATH=` empty, so which agents the driver
-finds is a property of the driver and never of the laptop it runs on). Without
-it the panel comes up with no agent to send to, and the driver says so and stops
-rather than waiting out a timeout on an attribute.
+`KOLU_ACP_AGENT` (and pins every engine's own override and the downloads index
+empty, so which agents the driver finds is a property of the driver and never
+of the laptop it runs on). Without it the panel comes up with no agent to send
+to, and the driver says so and stops rather than waiting out a timeout on an
+attribute.
 
 The second is `DELAY=`, and it is the whole reason the session exists in this
 shape. `transcript-stream-quadratic` is TWO defects, and only one of them is
@@ -745,17 +746,17 @@ roster rather than through `support/`. The generic core imports the other way
 round freely: `support/ndjson.ts` is a function and nothing else, so there is
 nothing for Cucumber's import of it to start.
 
-`@no-agent` clears the explicit adapter paths and the engine discovery search path. Engine rows remain enabled, but none can find an executable, so the panel explains how to install one. Disabling engine rows through file policy is a separate scenario.
+`@no-agent` sets every engine's own variable — its adapter knob and its program knob — to the empty string, which is each row's own off switch. Engine rows remain enabled, but every one of them is switched off, so the panel explains each absence. Disabling engine rows through file policy is a separate scenario.
 
-`@agent-path:empty` gives a private `@scratch:<corpus>` scenario an initially
-empty directory at `world.agentSearchPath`. The harness creates it before the
-first server boot, preserves it across explicit restarts, and removes it with
-the scenario. A step may install
-an executable there and toggle its engine without restarting the server.
-The directory is **prepended** to the search paths of the tagged fakes, not
-substituted for them: a scenario can retain its already installed engines
-while adding another. It is refused on shared scratch because the next
-scenario must not inherit an installation it never requested.
+`@fetch:<engine>` (repeatable, or a comma list) is how a scenario gets an engine DOWNLOADED rather than handed over. olai looks for an agent on no `PATH` at all: an engine's own variable (`OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`) is a copy of the person's own, the empty string is that engine switched off, and NOT SET means olai fetches agent-distro's copy on first use. The tag is the third of those: the harness deletes that engine's variable from the child, and points the server at a stand-in index of its own.
+
+That index is the agent downloads row's own (`olai-plugin-agent-distro/testlib`, which the harness imports the way it imports kolu's padi and mail's himalaya: what agent-distro publishes, and the variables a serve reads it through, are that row's statements and not this package's). The harness owns its LIFETIME — one HTTP server per worker, started on the first scenario that fetches and closed with the run, reset for each such scenario. It serves `latest/<system>/<harness>.json` for each harness it has an entry for and 404 for the rest, over store paths it built itself: `<tmp>/<harness>-<n>/bin/<harness>`, a short `sh` script that exports `OLAI_FAKE_COPY=<n>` and execs that engine's scripted fake, added to this machine's store with `nix-store --add` (the e2e dev shell has nix). Nothing is ever copied from a cache — Nix's warm check finds the path already valid — so the cache the server is handed is an un-routable loopback port, and a download that reached for one would fail loudly rather than quietly talk to the real agent-distro.
+
+What a step can then do, through the world: `publishAgentCopy(harness, n)` points the entry at a different copy (what a newer agent-distro run makes true), with an optional third argument for how that copy behaves when it is CHECKED — `"refuses"` is a copy that downloads, prints its version and will not answer `initialize`, `"slow"` is one that answers late enough for the *checking* line to be read, and both export `OLAI_FAKE_ANSWERS` into the engine's fake beside `OLAI_FAKE_COPY`. `agentIndexUnreachable(harness)` / `agentIndexReachable(harness)` make the index answer 503 for one harness and then answer again; `agentIndexPublishesNothing(harness)` makes it answer 404, the machine agent-distro builds nothing for; `agentIndexSlow(harness, ms)` makes it sit on its answer, which is the one step a real download spends most of its time in; and `agentIndexAsked(harness)` is how many times this server went to the index, which is what tells one download shared by two conversations from two downloads that both happened to work. Which copy a conversation is running is a question a scenario can ASK: every fake answers a prompt carrying `which copy` with `copy: <OLAI_FAKE_COPY or "none">`.
+
+The schedule the server is given is one second, so a look for a newer copy is due at every conversation start a second after the last. It needs a private `@scratch:<corpus>` (and `@own-scratch` inside a sharing feature): a download changes what this MACHINE holds — a record and a GC root under the spawn's own state directory — and a sibling scenario sharing the process would inherit an agent no feature of its own mentions.
+
+`@on-path:<engine>` is its negative twin, and one scenario's: that engine's scripted executable goes FIRST on the child's `PATH`, under its own name, and the claim is that olai goes on ignoring it.
 
 `@agent-stored` is the second knob: with it, the agent answers `session/list` with two stored conversations, so boot loads one and replays it. Without it, nothing is stored and boot opens a fresh session. The two boot paths, chosen by a property of the machine the agent woke up on rather than by anything the client says. Whichever way it boots, the list is the live half too: a session that has carried a turn in this process is something `session/list` names from that moment, the transcript a real agent's disk picked up while it was running — a fresh vault is a vault whose list is empty, not one whose agent cannot say so. Every ask can be COUNTED: arm it by writing the empty `.agent-list-asks` and the fake appends one line per call from then on — refused or not, the asking is the asking — so a scenario can note the count and say the answer naming a conversation is where asking stops, which is what `the list-asks have not grown` asserts. Existence is the arming and nothing counts unarmed, because the commit pill counts the whole repository: a counter that rode into every served directory unasked would add one to every count the suite asserts.
 
@@ -770,14 +771,18 @@ The real Claude adapter is for driving the panel by hand: `just serve` resolves 
 ### The opencode-shaped one
 
 `packages/plugins/opencode/e2e/fake/opencode` is an executable named exactly
-that, and its directory
-goes on `OLAI_AGENT_PATH` for a scenario tagged `@opencode` — the variable olai
-probes for installed agents. Every OTHER server this suite spawns gets that
-variable set to the EMPTY string, which is "look nowhere": which agents a server
-finds decides whether its panel ASKS which one a conversation is with, so a
-developer with the real opencode installed would otherwise run a different suite
-than a CI lane does. The fake `kolu` in its own plugin makes the same argument
-about PATH.
+that, and it is what `OLAI_OPENCODE` names for a scenario tagged `@opencode` —
+the variable that says which copy of opencode olai runs. Every OTHER server
+this suite spawns gets that variable set to the EMPTY string, which is this
+engine switched off: which agents a server has decides whether its panel ASKS
+which one a conversation is with, so a developer with the real opencode
+installed would otherwise run a different suite than a CI lane does. A
+`@fetch:opencode` scenario is the third state — the variable deleted, and a
+copy of this same executable DOWNLOADED through the stand-in index. The fake
+`kolu` in its own plugin makes the same argument about PATH.
+
+Before anything else it does, it answers `--version` with one line and exit 0:
+that is the first thing agent-distro asks a copy it has just put in the store.
 
 Its differences from the file above are opencode 2.2.7's own, captured live,
 and the fake is only worth having while it keeps saying exactly what that wire
@@ -842,13 +847,14 @@ to aim at, and it is the window a message typed into it used to be lost in.
 ### The Oh My Pi-shaped one
 
 `packages/plugins/omp/e2e/fake/omp` is an executable named exactly that, and
-its directory goes on `OLAI_AGENT_PATH` for a scenario tagged `@omp` — the same
-variable, and the same empty-string default everywhere else, that the
-opencode-shaped one uses. The fake `kolu` in its own plugin makes the same
-argument about PATH, and the reason this fake is found rather than handed in is
-the same: what a server finds on its PATH decides what its panel
-offers, so a machine with a real `omp` installed must not run a different suite
-than a CI lane does.
+it is what `OLAI_OMP` names for a scenario tagged `@omp` — the same three
+states, and the same empty-string default everywhere else, that the
+opencode-shaped one has, and `@fetch:omp` is its downloaded form. The fake
+`kolu` in its own plugin makes the same argument about PATH, and the reason
+this engine is handed over by variable rather than found is the product's own:
+olai looks on no `PATH` for an agent, so a machine with a real `omp` installed
+must not run a different suite than a CI lane does. It answers `--version`
+before anything else, for the reason the opencode-shaped one does.
 
 Its differences from the two files above are omp 18.1.21's own, captured live:
 no `_meta` on any frame, so a tool's name is the head of the `toolCallId`
@@ -893,8 +899,9 @@ conversation`.
 
 ### The Antigravity-shaped one
 
-`packages/plugins/antigravity/e2e/fake/agy` goes on `OLAI_AGENT_PATH` for a
-scenario tagged `@antigravity`. It refuses to start under any command line but
+`packages/plugins/antigravity/e2e/fake/agy` is what `OLAI_AGY` names for a
+scenario tagged `@antigravity`. It answers `--version` and otherwise refuses
+to start under any command line but
 `acp --process-per-session`, so every turn it answers is also the proof that
 olai started it that way, and started as `acp --login` it writes
 `.agy-login-ran` in its directory, which is how a sign-in scenario says

@@ -35,10 +35,12 @@ serve:
     export OLAI_DIST_DIR="$PWD/packages/web/dist"
     # The one law for every knob that reaches the served server: THE CALL
     # ANSWERS, the recipe passes through, EMPTY IS OFF — the recipe itself
-    # decides nothing. A pi row needs both halves handed in: OLAI_ACP_PI for
-    # the adapter, the `pi` on OLAI_AGENT_PATH for the probe.
-    # THE CALL ANSWERS: AGENT/PI_AGENT from the environment, else a seed file
-    # in HOME. Empty leaves executable discovery to the supplied search path.
+    # decides nothing. A pi row needs BOTH HALVES HANDED IN SEPARATELY, and
+    # they are two different programs: OLAI_ACP_PI is the adapter (PI_AGENT),
+    # OLAI_PI is the `pi` the adapter wraps (PI). One input for both would
+    # tell the adapter to run itself as `pi`.
+    # THE CALL ANSWERS: AGENT/PI_AGENT/PI from the environment, else a seed
+    # file in HOME. Empty switches that engine off.
     if [[ -z "${AGENT:-}" && -f "$HOME/olai-acp-agent" ]]; then
         AGENT="$(cat "$HOME/olai-acp-agent")"
     fi
@@ -49,7 +51,12 @@ serve:
         export ODU_WEB_ORIGIN="$(cat "$HOME/odu-web-origin")"
     fi
     export OLAI_ACP_PI="${PI_AGENT:-}"
-    export OLAI_AGENT_PATH="${OLAI_AGENT_PATH:-}"
+    if [[ -z "${PI:-}" && -f "$HOME/olai-pi" ]]; then
+        PI="$(cat "$HOME/olai-pi")"
+    fi
+    # Nothing handed in is OFF, not a download: a screenshot run reaches
+    # agent-distro's index only when the call names a `pi` to reach it with.
+    export OLAI_PI="${PI:-}"
     # The pinned Himalaya the mail row spawns, the same value default.nix bakes
     # on the packaged wrapper — the row runs the pin, never one off PATH.
     export OLAI_HIMALAYA="$(sh scripts/nix-out.sh .#himalaya-bin)/bin/himalaya"

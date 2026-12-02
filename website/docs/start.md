@@ -59,7 +59,9 @@ Your line is now a git commit over plain text files that you own.[^plain]
 | the file format underneath | [format.md](format.md) |
 
 [^nix]: nix is the package manager that fetches and runs olai for you in step
-    2. Everything olai needs beyond nix and a terminal is downloaded for you.
+    2. Everything olai needs beyond nix and a terminal is downloaded for you,
+    including the coding agent you talk to, which olai downloads the first
+    time you use it ([chat.md](chat.md)).
 
 [^repo]: git records versions of the files in a directory. Running `git init`
     in `~/notes` makes that directory a git repository, which gives git

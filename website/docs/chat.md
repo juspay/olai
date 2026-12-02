@@ -80,7 +80,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^path]: Each of these agents is started by a helper program, called an adapter, and you can name a different one: `KOLU_ACP_AGENT` for Claude Code, `OLAI_ACP_CODEX` for Codex, `OLAI_ACP_PI` for Pi. An empty value for one of the three variables makes that agent unavailable, with an explanation, and leaves the other agents alone.
 
-    `OLAI_AGENT_PATH` is where olai looks for these commands, and it replaces `PATH` rather than adding to it. Set it when olai's `PATH` is not your shell's, which is what running olai as a service costs you ([keeping it running](deploying.md)).
+    Each engine plugin also names the agent's own program in a variable of its own: `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI` and `OLAI_CODEX`. Unset, olai downloads that agent the first time you talk to it. A path runs that copy, and an empty value makes that agent unavailable ([agent downloads](plugins/agent-distro.md)).
 
 [^none]: Under **No agent yet.**, the heading **Install one of these to start an agent:** lists every agent whose plugin is on and whose command this machine has not got. Each entry says why that agent is unavailable, with a link where a link helps. The last line says your notes work without any agent. olai looks for each agent's command once when its plugin starts, so after installing a command, switch that plugin off and on again.
 

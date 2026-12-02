@@ -1,26 +1,31 @@
-# The Codex plugin's complete executable side: one npm pin, the native Codex
-# binary that pin resolves, and the ACP wrapper olai spawns. It lives with the
-# plugin because neither its release clock nor its platform layout is shared by
-# the patched Claude/Pi adapter bundle in nix/acp-agent.nix.
+# The Codex plugin's ACP adapter: one npm pin, and the wrapper olai spawns. It
+# lives with the plugin because neither its release clock nor its platform
+# layout is shared by the patched Claude/Pi adapter bundle.
+#
+# THE CODEX CLI IS NOT IN IT. The adapter's npm lockfile pulls in the native
+# `@openai/codex-<platform>` package for this host; it is deleted after install
+# and the build refuses if a `codex` program is left, and the wrapper sets no
+# `CODEX_PATH`. The Codex this adapter drives is the one the engine hands it at
+# spawn (`CODEX_PATH`, `../src/server.ts`): agent-distro's copy, fetched the
+# first time a conversation with Codex starts, or the one `OLAI_CODEX` names.
 { lib, stdenv, buildNpmPackage, fetchFromGitHub, fetchpatch, makeWrapper, nodejs }:
 
 let
   adapterVersion = "1.13.1";
-  codexVersion = "0.156.1"; # resolved by this adapter release's package-lock
-  # The optional npm package and the native binary inside it use different
-  # platform vocabularies. One table keeps the pair atomic and makes an
-  # unsupported host fail at evaluation rather than fall into a Darwin branch.
+  # The native package npm installs for each host, named in npm's platform
+  # vocabulary: the one deleted below. An unsupported host fails at
+  # evaluation rather than falling into another platform's branch.
   codexPlatforms = {
-    "x86_64-linux" = { npm = "linux-x64"; target = "x86_64-unknown-linux-musl"; };
-    "aarch64-linux" = { npm = "linux-arm64"; target = "aarch64-unknown-linux-musl"; };
-    "x86_64-darwin" = { npm = "darwin-x64"; target = "x86_64-apple-darwin"; };
-    "aarch64-darwin" = { npm = "darwin-arm64"; target = "aarch64-apple-darwin"; };
+    "x86_64-linux" = "linux-x64";
+    "aarch64-linux" = "linux-arm64";
+    "x86_64-darwin" = "darwin-x64";
+    "aarch64-darwin" = "darwin-arm64";
   };
   platform = codexPlatforms.${stdenv.hostPlatform.system};
 in
 buildNpmPackage {
   pname = "olai-codex-agent";
-  version = "${adapterVersion}+codex-${codexVersion}";
+  version = adapterVersion;
 
   src = fetchFromGitHub {
     owner = "agentclientprotocol";
@@ -54,18 +59,23 @@ buildNpmPackage {
       package = "$out/lib/node_modules/@agentclientprotocol/codex-acp";
       mods = "${package}/node_modules";
       adapter = "${package}/dist/index.js";
-      codex = "${mods}/@openai/codex-${platform.npm}/vendor/${platform.target}/bin/codex";
+      native = "${mods}/@openai/codex-${platform}";
     in
     ''
       test -f "${adapter}"
-      test -x "${codex}"
+      test -d "${native}"
+      rm -r "${native}"
+      if find "$out" -name codex -type f | grep -q .; then
+        echo "a codex program is still inside the adapter:" >&2
+        find "$out" -name codex -type f >&2
+        exit 1
+      fi
       makeWrapper ${nodejs}/bin/node "$out/bin/codex-acp" \
-        --add-flags "${adapter}" \
-        --set-default CODEX_PATH "${codex}"
+        --add-flags "${adapter}"
     '';
 
   meta = {
-    description = "The Codex ACP adapter and Codex CLI olai ships";
+    description = "The Codex ACP adapter olai ships, without a Codex CLI of its own";
     homepage = "https://github.com/agentclientprotocol/codex-acp";
     mainProgram = "codex-acp";
     platforms = builtins.attrNames codexPlatforms;

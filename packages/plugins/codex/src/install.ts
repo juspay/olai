@@ -14,15 +14,36 @@
  * sentence and never composes one** — the reason there is no template with a
  * noun dropped into it: what an engine is and how you get it are facts only its
  * own package knows.
- * The missing adapter comes from olai's wrapper, not the product download
- * page, so this reason has no installation link.
+ *
+ * THREE ABSENCES, because starting needs both halves: the pinned adapter
+ * (`OLAI_ACP_CODEX`, olai's to ship) and a `codex` it drives (agent-distro's,
+ * fetched on first use, or the one `OLAI_CODEX` names), which can also be
+ * switched off.
  */
 import type { NotHere } from "@kolu/acp/engine"
 
 export const NAME = "Codex"
 
-export const INSTALL: NotHere = {
+/** The adapter is missing. It comes from olai's wrapper, not a product
+ *  download page, so this reason has no installation link. */
+export const ADAPTER_GONE: NotHere = {
   name: NAME,
   where: null,
   why: "not found — olai was started without the wrapper that carries the pinned adapter",
+}
+
+/** The adapter is there and no `codex` is held, and `OLAI_CODEX` names none.
+ *  Chat says something more exact in both cases it can tell apart (a row to
+ *  fetch, or the fetcher switched off). */
+export const INSTALL: NotHere = {
+  name: NAME,
+  where: "https://github.com/openai/codex",
+  why: "olai downloads `codex` the first time it is used, or runs the one `OLAI_CODEX` names — the adapter for it comes with olai",
+}
+
+/** An empty `OLAI_CODEX`: the person switched Codex off. */
+export const OFF: NotHere = {
+  name: NAME,
+  where: null,
+  why: "`OLAI_CODEX` is set empty, which switches Codex off",
 }

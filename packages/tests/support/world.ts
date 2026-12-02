@@ -76,6 +76,7 @@ const ROW_TESTID = {
 };
 import { makeReferrerWays } from "@olai/markdown-ui/ReferrersSection.tsx";
 import { listenHeaderProxy, type HeaderProxy } from "./headerProxy.ts";
+import type { Manners, StandInIndex } from "olai-plugin-agent-distro/testlib";
 import type { LivePadi } from "olai-plugin-kolu/appliance/testlib";
 import type { LiveOdu } from "olai-plugin-odu/appliance/testlib";
 // THE MAIL ROW'S TWO FAKES, for the same reason the two above are here: the
@@ -1591,18 +1592,82 @@ export class OlaiWorld extends World {
    *  restart reproduces the same boot. The ONE shape the spawn and the
    *  fingerprint read, so neither names an engine. */
   fakes: ReadonlyArray<string> = [];
-  /** THE DIRECTORY THIS SCENARIO OWNS on its server's agent search path
-   *  (`@agent-path:empty`), created before the first boot and empty then — so
-   *  an engine that is FOUND rather than shipped is `not-here` on the first
-   *  paint, and a step can install one into it (a symlink to a fake's
-   *  executable) while the server runs. Ahead of the roster's own paths rather
-   *  than instead of them, so a scenario's engine tags still answer.
+  /** THE ENGINES THIS SCENARIO DOWNLOADS (`@fetch:<word>`): their own
+   *  variable is deleted from the server's environment, so the only copy
+   *  there could be is one the agent downloads plugin fetches from the
+   *  stand-in index below.
    *
-   *  Carried on the world for the reason every other spawn-shaping tag is: a
-   *  restart mid-scenario has to reproduce this boot, installation and all
-   *  (`hooks.ts`'s `startOwnServer`). Undefined is every other scenario,
-   *  whose server looks for agents only where the roster put its fakes. */
-  agentSearchPath?: string;
+   *  Carried on the world for the reason every other spawn-shaping vote is: a
+   *  restart mid-scenario has to reproduce this boot. */
+  fetching: ReadonlyArray<string> = [];
+  /** ...and the engines whose executable this scenario put FIRST on the
+   *  server's `PATH` (`@on-path:<word>`) — a machine olai must go on
+   *  ignoring, which is a claim one scenario makes. */
+  onPath: ReadonlyArray<string> = [];
+  /** The stand-in agent-distro index this scenario's server reads, for a
+   *  scenario that fetches. One per WORKER, reset for each such scenario, so
+   *  the field is a hold on it rather than a thing this scenario owns
+   *  (`olai-plugin-agent-distro/testlib`, the row's own door). Undefined is
+   *  every other scenario, whose server is pointed at no index at all. */
+  distroIndex?: StandInIndex;
+  /** Whether that server was given a publishing SCHEDULE, so that it looks for
+   *  a newer copy on its own (`hooks.ts`'s `@no-background-looks` argues the
+   *  scenarios that want none). Carried here because a restart has to come
+   *  back as the same machine. */
+  distroLooks = true;
+
+  /** PUBLISH COPY `copy` OF `harness` — what a newer agent-distro run makes
+   *  true, as the one thing a scenario can do to the index: the entry starts
+   *  naming a different store path, whose program reports that number when a
+   *  conversation asks it which copy it is. `manners` is how that copy
+   *  behaves when it is CHECKED, which is the copy's own fact rather than the
+   *  index's (the row's `Manners`). */
+  publishAgentCopy(harness: string, copy: number, manners?: Manners): Promise<void> {
+    return this.standIn().publish(harness, copy, manners);
+  }
+
+  /** NOTHING IS PUBLISHED FOR `harness` ANY MORE — HTTP 404, which is what a
+   *  machine agent-distro builds nothing for reads. */
+  agentIndexPublishesNothing(harness: string): void {
+    this.standIn().withdraw(harness);
+  }
+
+  /** How many times this scenario's server has asked the index for
+   *  `harness` — what tells one download shared by two conversations from
+   *  two downloads that both happened to work. */
+  agentIndexAsked(harness: string): number {
+    return this.standIn().asked(harness);
+  }
+
+  /** The index stops answering for `harness` — HTTP 503, which is what an
+   *  index that is up and cannot serve looks like from here. */
+  agentIndexUnreachable(harness: string): void {
+    this.standIn().refuse(harness);
+  }
+
+  agentIndexReachable(harness: string): void {
+    this.standIn().reach(harness);
+  }
+
+  /** The index takes `millis` to answer for `harness` — a download slow
+   *  enough to be WATCHED. Every real one is; the stand-in's copies are
+   *  already in this machine's store, so without this the whole fetch can be
+   *  over before a panel has mounted. */
+  agentIndexSlow(harness: string, millis: number): void {
+    this.standIn().slow(harness, millis);
+  }
+
+  /** The index, or the sentence for a scenario that forgot to ask for one. */
+  private standIn(): StandInIndex {
+    const index = this.distroIndex;
+    if (index === undefined) {
+      throw new Error(
+        "this scenario speaks to the agent-distro index its server reads, so it " +
+          "must have one: tag it @fetch:<engine>",
+      );
+    }
+    return index;
+  }
   /** Read the roster's vote list into the word list the restarter replays.
    *  Nothing else is set: the spawn reads `fakes` and the fingerprint reads
    *  `fakes`, and the harness's `hooks.ts` never spells an engine's name
@@ -1652,6 +1717,14 @@ export class OlaiWorld extends World {
    *  repository in a temp directory, wired up as `origin`. Undefined for every
    *  scenario that is not about pushing, which is all but one of them. */
   remote?: string;
+  /** WHERE THIS SCENARIO'S SERVER KEEPS WHAT SURVIVES A RESTART: the private
+   *  `$XDG_STATE_HOME` its spawn was isolated with. A step that reads what a
+   *  ROW wrote down there — the agent downloads plugin's record of which copy
+   *  of an agent this machine holds — asks that row where under it to look
+   *  and gets the root from here, rather than either of them guessing at the
+   *  other's half of the path. Undefined for a scenario served by a shared
+   *  corpus server, whose state is not this one's. */
+  serverState?: string;
   /** The server process a `@scratch:` scenario is served by. Killed in
    *  `After` when the copy is private; left running when `@share-scratch`. */
   ownServer?: ChildProcess;

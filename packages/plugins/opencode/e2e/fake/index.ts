@@ -1,16 +1,23 @@
 /**
  * OPENCODE'S FAKE DESCRIPTOR — the one fact this plugin contributes to the
- * harness fold (section 13.3). An opencode is found PROBE-style: the harness
- * finds it on `OLAI_AGENT_PATH` and wraps the probe's command line into the
- * adapter kind `opencode`. So there is no `adapter` knob here — the
- * `searchPath` this row returns is how the server reaches the executable
- * beside this file, and `@opencode` is the word a scenario's tags vote for.
+ * harness fold (section 13.3). olai runs the `opencode` agent-distro downloads,
+ * or the one `OLAI_OPENCODE` names, and looks on no `PATH` at all — so the
+ * descriptor's `program` is this engine's whole half of the fold: the knob, the
+ * scripted executable beside this file, and `opencode`, the name agent-distro
+ * publishes that program under. `@opencode` points the knob at the fake;
+ * `@fetch:opencode` leaves it unset, so the harness's stand-in index is what
+ * answers.
  */
+import { resolve } from "node:path";
 import type { Fake } from "@olai/tests/harness/fake.ts";
 
 export const fake: Fake = {
   word: "opencode",
-  searchPath: import.meta.dirname,
+  program: {
+    knob: "OLAI_OPENCODE",
+    exe: resolve(import.meta.dirname, "opencode"),
+    harness: "opencode",
+  },
   env: ({ on, stored }): Readonly<Record<string, string>> =>
     on && stored ? { OLAI_FAKE_OPENCODE_STORED: "yes" } : {},
 };

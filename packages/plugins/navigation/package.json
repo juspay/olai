@@ -36,7 +36,7 @@
     "@olai/prose": "workspace:*",
     "@olai/surface": "workspace:*",
     "olai-plugin-outlines": "workspace:*",
-    "@solid-primitives/keyed": "^1.5.2",
+    "@solid-primitives/keyed": "^1.5.3",
     "olai-plugin-layout": "workspace:*",
     "@olai/edit-history": "workspace:*",
     "olai-plugin-vault": "workspace:*",
