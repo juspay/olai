@@ -16,6 +16,7 @@
 import { Dynamic } from "solid-js/web"
 import type { JSX } from "solid-js"
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 export function RailButton(props: {
   readonly testid: string
@@ -43,7 +44,7 @@ export function RailButton(props: {
       data-testid={props.testid}
       aria-label={props.label}
       onClick={() => props.onClick?.()}
-      ref={(element: HTMLElement) => element.addEventListener("olai-navigated", () => props.onNavigate?.())}
+      ref={listen("olai-navigated", () => props.onNavigate?.())}
     >
       {props.children}
     </Dynamic>

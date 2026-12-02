@@ -37,6 +37,7 @@ import type { JSX } from "solid-js"
 import { GLYPH_BOX } from "@olai/ui-primitives/touch.ts"
 
 import { useDragging } from "./dragging.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 export function Handle(props: {
   readonly row: Row
@@ -72,7 +73,7 @@ export function Handle(props: {
       // bullet the reader used as a handle. Solid has no `onClickCapture`
       // prop, so the listener is attached from the `ref` with the option: the
       // only spelling that gets a listener on the way DOWN.
-      ref={element => element.addEventListener("click", (event) => {
+      ref={listen("click", (event) => {
         if (!dragging.dragged()) return
         event.preventDefault()
         event.stopPropagation()

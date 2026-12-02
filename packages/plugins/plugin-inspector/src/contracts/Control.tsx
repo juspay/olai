@@ -14,6 +14,7 @@ import { Tip } from "@olai/web/client/Tip.tsx"
 import { TESTID } from "../testids.ts"
 import { switchText } from "@olai/plugin-api/configuration"
 import { configurationAuthored, controlOf, labelOf, knobLabel, knobUnit, knobWidth, knobAuthored, type PolicyReading } from "./knobs.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /** THE PANEL'S OWN WORD for a typed value beside a list — a choice's `other`
  *  (`@olai/plugin-api/configuration`'s `Control`). One word for every such
@@ -136,7 +137,7 @@ export function Control(props: {
         onInput={event => { setDraft(event.currentTarget.value); setRefused(undefined) }}
         onBlur={event => { if (leaving(event)) saveDraft() }} value={own.value}
         ref={element => {
-          element.addEventListener("keydown", keyboard)
+          listen("keydown", keyboard)(element)
           if (typeof own.ref === "function") own.ref(element)
         }} />
     </Tip>

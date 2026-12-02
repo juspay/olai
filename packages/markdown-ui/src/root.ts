@@ -10,6 +10,8 @@
  * block LOOKS, and a title wears it too.
  */
 
+import { listen } from "@olai/ui-primitives/listen.ts"
+
 import { unfetched } from "./rewrite/pictures.ts"
 
 const ROOT = "data-markdown-root"
@@ -19,7 +21,7 @@ const ROOT = "data-markdown-root"
  *  phase. A listener attached here goes with the element. */
 export const blockRoot = (element: HTMLElement): void => {
   element.setAttribute(ROOT, "")
-  element.addEventListener("error", unfetched, { capture: true })
+  listen("error", unfetched, { capture: true })(element)
 }
 
 /** The root an element sits in, found by what roots wear. */

@@ -47,6 +47,7 @@ import { agentAbove, trailOf } from "./above.ts"
 import { type Row } from "./roster.ts"
 import { useAgents } from "./answered.tsx"
 import { focusAgent, visitAgent } from "./focus.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /** One bound ancestor as a press: its engine's mark, its title, and the name of
  *  the engine beside it. */
@@ -60,7 +61,7 @@ function Pill(props: { readonly row: Row; readonly engine: string }) {
         data-testid={TESTID.agentAbove}
         data-agent={props.row.id}
         data-engine={props.row.engine}
-        ref={element => element.addEventListener("olai-navigated", () => visitAgent(props.row))}
+        ref={listen("olai-navigated", () => visitAgent(props.row))}
       >
         <span aria-hidden="true">↑</span>
         <AgentMark id={props.row.engine} />

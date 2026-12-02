@@ -10,6 +10,7 @@
  */
 import { type JSX, Show } from "solid-js"
 import { Dynamic } from "solid-js/web"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 export function Thumb(props: {
   readonly label: string
@@ -35,7 +36,7 @@ export function Thumb(props: {
       aria-label={props.label}
       aria-current={props.current === true ? "page" : undefined}
       onClick={() => props.onClick?.()}
-      ref={(element: HTMLElement) => element.addEventListener("olai-navigated", () => props.onNavigate?.())}
+      ref={listen("olai-navigated", () => props.onNavigate?.())}
     >
       <span class="relative inline-flex size-6 items-center justify-center" aria-hidden="true">
         {props.children}

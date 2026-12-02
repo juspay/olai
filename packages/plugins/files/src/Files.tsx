@@ -40,6 +40,7 @@ import type { SidebarRegionProps } from "olai-plugin-sidebar/contract"
 import { fileTypes } from "./contract.ts"
 import type { Making } from "olai-plugin-files/making"
 import { openNewFile } from "./file/NewFile.tsx"
+import { listen } from "@olai/ui-primitives/listen.ts"
 const NewMenu = lazy(() => import("./NewMenu.tsx"))
 
 const ENTRY = `${ENTRY_SHAPE} ${ROW_GAP}`
@@ -461,7 +462,7 @@ function File(props: {
   const outline = () => servedDirectory()?.claims().byKind.get(props.row.of)?.holds === "nodes"
 
   return (
-    <li class="mb-0.5" onPointerDown={carry.grab} onContextMenu={carry.heldMenu} draggable={false} onDragStart={event => event.preventDefault()} ref={element => element.addEventListener("click", carry.click, { capture: true })}>
+    <li class="mb-0.5" onPointerDown={carry.grab} onContextMenu={carry.heldMenu} draggable={false} onDragStart={event => event.preventDefault()} ref={listen("click", carry.click, { capture: true })}>
       <Link
         route={atFile(props.row.file)}
         class={ENTRY}

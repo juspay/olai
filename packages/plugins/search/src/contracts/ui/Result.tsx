@@ -88,6 +88,7 @@ import { MARK_BOX } from "@olai/ui-primitives/mark.ts"
 import type { Place } from "./place.ts"
 import { PlaceLine, type CrumbFaces } from "./PlaceLine.tsx"
 import type { NodeProp } from "olai-plugin-search/ui/props.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /**
  * The handles ONE door gives this row's three lines.
@@ -190,7 +191,7 @@ export function Result(props: {
       // list and land the click on nothing. Preventing the default on
       // mousedown keeps focus where it is and still lets `click` fire.
       onMouseDown={(event: MouseEvent) => event.preventDefault()}
-      ref={(element: HTMLElement) => element.addEventListener("olai-navigated", () => props.onNavigate?.())}
+      ref={listen("olai-navigated", () => props.onNavigate?.())}
       onClick={() => { if (props.href === undefined) props.onSelect() }}
     >
       <span class="flex w-full min-w-0 items-center gap-3">

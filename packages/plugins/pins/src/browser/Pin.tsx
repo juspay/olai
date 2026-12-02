@@ -32,6 +32,7 @@ import { useRouter } from "olai-plugin-navigation/routing"
 import { Link } from "olai-plugin-navigation/routing"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import type { Pin } from "./pins.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /**
  * The row's own box, and the two faces it wears — the SAME shape and gap every
@@ -93,7 +94,7 @@ export function Pin(props: {
       // one bubbled the browser would already be navigating to the page whose
       // row the reader used as a handle. Attached from the `ref` for the same
       // reason as `../drag/Handle.tsx`'s.
-      ref={element => element.addEventListener("click", (event) => {
+      ref={listen("click", (event) => {
         if (!props.dragged()) return
         event.preventDefault()
         event.stopPropagation()
