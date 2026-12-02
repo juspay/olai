@@ -70,10 +70,10 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  type JSX,
   type Signal,
   on,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { wikilinkFor, wikilinkOffers } from "@olai/format"
 import { tagText } from "@olai/prose/tags.ts"

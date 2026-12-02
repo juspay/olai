@@ -18,8 +18,7 @@
  */
 
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { Key } from "@solid-primitives/keyed"
-import { createEffect, createMemo, onCleanup } from "solid-js"
+import { createEffect, createMemo, For, onCleanup } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
@@ -57,10 +56,10 @@ export default function ChatRowPanel(props: {
             from the top, and the two entries below it are the SAME entries —
             the caret stays where a person left it, and the arrow keys with
             it. The outline's menu keys its entries for the same reason. */}
-        <Key each={props.verbs} by="id">{verb =>
+        <For each={props.verbs} keyed={verb => verb.id}>{verb =>
           <DropdownMenu.Item class={MENU_ITEM} data-testid={TESTID.chatRowMenuItem} data-action={verb().id}
             onSelect={() => props.pick(verb())}>{verb().label}</DropdownMenu.Item>
-        }</Key>
+        }</For>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu>

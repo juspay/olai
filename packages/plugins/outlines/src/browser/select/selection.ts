@@ -103,7 +103,7 @@ export const useSelection = (): Selection => {
   return selection
 }
 
-export const SelectionProvider = SelectionContext.Provider
+export const SelectionProvider = SelectionContext
 
 export const createSelection = (
   page: {

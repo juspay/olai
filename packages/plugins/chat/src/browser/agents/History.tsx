@@ -1,4 +1,3 @@
-import { Key } from "@solid-primitives/keyed"
 import { createMemo, For, Show } from "solid-js"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { historySeat } from "./history.ts"
@@ -36,7 +35,7 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
   return <div class="relative flex flex-wrap items-center gap-2 border-b border-rule px-3 py-1.5 text-caption text-muted">
     <span class="font-semibold uppercase tracking-[0.08em]">Chat</span><span class="h-px min-w-2 flex-1 bg-rule" />
     <button type="button" ref={picker.setTrigger} class="hover:text-ink"
-      data-testid={TESTID.chatSessions} data-count={past().length + 1} aria-expanded={picker.open()} onClick={picker.toggle}>
+      data-testid={TESTID.chatSessions} data-count={past().length + 1} aria-expanded={picker.open() ? "true" : "false"} onClick={picker.toggle}>
       <Show when={isPast()} fallback={<>
         <Show when={whenOf(props.chat.state().session?.updatedAt ?? null)}>{date => <>Last {date()} · </>}</Show>
         <Show when={count() !== null} fallback={<>Earlier chats ↑</>}>{count()} earlier messages ↑</Show>
@@ -60,9 +59,9 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
           the composer, still under the strip, the drawers and the app bar. */}
       <ul ref={picker.setList} class={`absolute inset-x-3 top-full ${LAYER.page} mt-1 max-h-80 list-none overflow-x-hidden overflow-y-auto rounded-surface border border-rule/60 bg-panel p-1 shadow-raised`} data-testid={TESTID.chatSessionList}>
         <li class="px-2 py-1 text-label text-muted" data-testid={TESTID.chatPastSessions} data-count={past().length}>Earlier chats ({past().length})</li>
-        <Key each={past()} by={one => `${one.agent}\0${one.id}`}>{session => <li><Conversation session={session()}
+        <For each={past()} keyed={one => `${one.agent}\0${one.id}`}>{session => <li><Conversation session={session()}
           successor={successorIn(agents.chats()?.sessions ?? [], session())} current={(visiting()?.agent ?? agent()?.engine) === session().agent && (visiting()?.session ?? agent()?.session) === session().id}
-          testid={TESTID.chatPastSession} onPick={() => { picker.shut(); props.chat.loadSession(session().agent, session().id) }} /></li>}</Key>
+          testid={TESTID.chatPastSession} onPick={() => { picker.shut(); props.chat.loadSession(session().agent, session().id) }} /></li>}</For>
       </ul>
     </Show>
   </div>

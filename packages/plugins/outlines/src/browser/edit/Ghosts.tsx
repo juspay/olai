@@ -7,8 +7,7 @@
  * Parked inputs do not take focus; clicking one resumes it.
  */
 
-import { Key } from "@solid-primitives/keyed"
-import { createMemo } from "solid-js"
+import { createMemo, For } from "solid-js"
 
 import type { Ghost, Pending } from "./draft.ts"
 import { useEditor } from "./editing.tsx"
@@ -36,15 +35,15 @@ export function Ghosts(props: {
     return live === undefined ? parked : [...parked, live]
   })
   return (
-    <Key each={drafts()} by="slot">
+    <For each={drafts()} keyed={(line) => line.slot}>
       {(line) => <GhostRow line={line()} active={props.live?.slot === line().slot} from={props.from} />}
-    </Key>
+    </For>
   )
 }
 
 /** Slot is captured as a string at mount: a blur fires as this row unmounts
  *  (Enter spent the draft, a mirror took its place), and reading the
- *  `<Show>`/`<Key>` accessor then is the stale-value throw. */
+ *  `<Show>`/`<For>` accessor then is the stale-value throw. */
 function GhostRow(props: {
   readonly line: Ghost
   readonly active?: boolean

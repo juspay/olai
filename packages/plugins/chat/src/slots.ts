@@ -2,7 +2,7 @@
 import type { Effect } from "effect"
 export interface Refusal { readonly reason: string }
 import type { Json } from "./json.ts"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 declare module "@olai/plugin-api/slots" {

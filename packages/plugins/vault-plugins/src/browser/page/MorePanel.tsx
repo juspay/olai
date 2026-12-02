@@ -16,8 +16,7 @@
  */
 
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { Key } from "@solid-primitives/keyed"
-import { createEffect, createMemo, onCleanup } from "solid-js"
+import { createEffect, createMemo, For, onCleanup } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
@@ -67,7 +66,7 @@ export default function MorePanel(props: {
               open while the plugin's state moves under it loses the entries
               that stopped applying and keeps the caret on the ones that did
               not. */}
-          <Key each={props.verbs} by="id">
+          <For each={props.verbs} keyed={(verb) => verb.id}>
             {(verb) => (
               <DropdownMenu.Item
                 class={MENU_ITEM}
@@ -78,7 +77,7 @@ export default function MorePanel(props: {
                 {verb().label}
               </DropdownMenu.Item>
             )}
-          </Key>
+          </For>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu>

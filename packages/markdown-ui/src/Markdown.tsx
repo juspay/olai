@@ -41,8 +41,8 @@ import { intentOf } from "@olai/surface"
  * no explanation.
  */
 import { type Claims, type Names, wikilinkPath } from "@olai/format"
-import { createComponent, createEffect, createMemo, createRoot, getOwner, type JSX, onCleanup, Show } from "solid-js"
-import { insert } from "solid-js/web"
+import { createComponent, createEffect, createMemo, createRoot, getOwner, onCleanup, Show } from "solid-js"
+import { insert, type JSX } from "@solidjs/web"
 
 import { markdownFailure, markdownReady, markdownWaiting } from "./chunk.ts"
 import { renderMarkdown, renderStreaming, renderLineLanding } from "./render.ts"

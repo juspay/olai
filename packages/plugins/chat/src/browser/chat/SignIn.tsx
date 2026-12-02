@@ -1,4 +1,3 @@
-import { Index } from "solid-js"
 /**
  * SIGN IN, as a row in the panel.
  *
@@ -26,7 +25,8 @@ import { Index } from "solid-js"
 
 import type { AuthMethod, SignIn as Attempt, SignInLink } from "@kolu/acp/wire"
 import { agentIn } from "olai-plugin-chat/wire"
-import { createSignal, For, type JSX, Match, Show, Switch } from "solid-js"
+import { createSignal, For, Match, Show, Switch } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { TESTID } from "../../testids.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -112,7 +112,7 @@ export function SignIn(props: { readonly chat: Chat }) {
         class="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-label"
         data-testid={TESTID.chatSignInOutput}
       >
-        <Index each={linkify(body.attempt.output)}>
+        <For each={linkify(body.attempt.output)} keyed={false}>
           {(piece) => (
             <Show when={piece().href} fallback={piece().text}>
               {(href) => (
@@ -127,7 +127,7 @@ export function SignIn(props: { readonly chat: Chat }) {
               )}
             </Show>
           )}
-        </Index>
+        </For>
       </pre>
       {/* ONE LINE, and only while there is a process to write to: the code a
           sign-in asks for is the whole of what a person types here, and a box

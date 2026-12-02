@@ -1,5 +1,4 @@
 import { useShown } from "olai-plugin-navigation/routing"
-import { createEffect } from "solid-js"
 /**
  * The date picker: a day, and optionally a time of day, chosen on a row that
  * already exists.
@@ -58,7 +57,7 @@ import type { Said } from "@olai/web/client/saying.ts"
 
 import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { PANEL_OUT } from "@olai/web/client/pill.ts"
-import { createSignal, Show } from "solid-js"
+import { createEffect, createSignal, Show } from "solid-js"
 import { browserInstantAt, type Chosen, noticeOf, pressOf, valueOf } from "./pick.ts"
 
 /** The one button that empties the time box — named once, because the sentence

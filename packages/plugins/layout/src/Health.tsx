@@ -44,7 +44,7 @@ import { sameList } from "@olai/web/client/same.ts"
 import { TESTID } from "olai-plugin-layout/testids"
 import type { Hung } from "@olai/plugin-api"
 import { createMemo, createSignal, For, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { type Anchor, styleOf } from "@olai/web/client/anchor.ts"
@@ -133,7 +133,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
           // to be asserted or inspected.
           data-connection={connectionReadout().status}
           aria-label={nameOf(statuses())}
-          aria-expanded={popover.open()}
+          aria-expanded={popover.open() ? "true" : "false"}
           aria-haspopup="true"
           onClick={() => popover.toggle()}
         >
@@ -173,13 +173,13 @@ export function Health(props: { readonly slots: RendererSlots }) {
           </Portal>
         )}
       </Show>
-      <HealthSeat.Provider value={{
+      <HealthSeat value={{
         dot: () => dot,
         foot: () => (popover.open() ? foot() : undefined),
         shut: popover.close,
       }}>
         <Tools slots={props.slots} where="health" />
-      </HealthSeat.Provider>
+      </HealthSeat>
     </>
   )
 }

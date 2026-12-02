@@ -29,24 +29,24 @@ export function Sidebar(props: SidebarRegionProps) {
       </Show>
 
       <nav
-        class={
+        class={[
           // Mobile closed: `hidden` (off-screen translate still counts as
           // visible to Playwright). Mobile open: FIXED under the header —
           // never also `relative` (that utility wins the cascade and demotes
           // the drawer into flow offsets). Desktop: a STICKY column, pinned
           // under the header (see the note above).
-          (props.open ? "flex " : "hidden ") +
-          `${LAYER.chrome} ${COLUMN} olai-frame flex-col border-r border-rule ` +
+          { "flex": props.open, "hidden": !props.open },
+          `${LAYER.chrome} ${COLUMN} olai-frame flex-col border-r border-rule`,
           // Wide enough that the month's 7 day cells still hit 44×44.
-          "fixed bottom-0 left-0 top-[var(--height-header)] w-[min(22rem,92vw)] " +
+          "fixed bottom-0 left-0 top-[var(--height-header)] w-[min(22rem,92vw)]",
           // `top-` above is BOTH positions' offset — the drawer's inset and
           // this column's sticky threshold are the same seam, so they read the
           // same token. `bottom`/`left` are the drawer's alone and must not
           // survive here: an inset on a sticky box is a constraint against the
           // scrollport, not a place to sit.
-          "md:sticky md:bottom-auto md:left-auto md:flex " +
-          "md:h-[calc(100dvh-var(--height-header))] md:w-full md:translate-x-0"
-        }
+          "md:sticky md:bottom-auto md:left-auto md:flex",
+          "md:h-[calc(100dvh-var(--height-header))] md:w-full md:translate-x-0",
+        ]}
         data-testid={TESTID.sidebar}
         data-open={props.open ? "true" : "false"}
       >

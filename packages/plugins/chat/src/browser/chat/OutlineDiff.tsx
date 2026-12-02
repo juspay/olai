@@ -163,7 +163,7 @@ export function OutlineDiff(props: {
           type="button"
           class="w-full border-t border-rule px-2 py-1 text-left font-mono text-caption text-muted hover:text-ink"
           data-testid={TESTID.chatDiffExpand}
-          aria-expanded={open()}
+          aria-expanded={open() ? "true" : "false"}
           onClick={() => toggleFold(props.id)}
         >
           {open() ? "Show less" : `+${more()} more rows`}

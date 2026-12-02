@@ -15,5 +15,5 @@ export const createWaitingForms = () => {
   }
 }
 const context = createContext<ReturnType<typeof createWaitingForms>>()
-export const WaitingFormsProvider = context.Provider
+export const WaitingFormsProvider = context
 export const useWaitingForms = () => useContext(context)

@@ -20,7 +20,6 @@ import { useHere } from "olai-plugin-navigation/routing"
  * behaves. That is the seam the primitive drew: the two used to be one file
  * and had no reason left to be.
  */
-import { Key } from "@solid-primitives/keyed"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { nestedMenus, type NestedMenus } from "./nested.ts"
@@ -158,7 +157,7 @@ export function Panel(props: {
   }
 
   const Entries = (list: { readonly entries: ReadonlyArray<MenuEntry>; readonly nested: NestedMenus }) => (
-    <Key each={list.entries} by="id">
+    <For each={list.entries} keyed={(entry) => entry.id}>
       {(entry) => (
         <>
           {/* The rule between groups, as a `role="separator"` rather than as
@@ -171,7 +170,7 @@ export function Panel(props: {
           <Show when={isSub(entry())} fallback={<Verb action={entry() as MenuAction} />}><Sub entry={entry() as MenuSub} nested={list.nested} /></Show>
         </>
       )}
-    </Key>
+    </For>
   )
 
   const Verb = (one: { readonly action: MenuAction }) => {

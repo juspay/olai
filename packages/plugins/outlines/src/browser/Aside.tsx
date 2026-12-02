@@ -17,7 +17,8 @@
  * place both values meet, is the only place that decision can be made at all.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { type JSX, Match, Show, Switch } from "solid-js"
+import { Match, Show, Switch } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { foldSays } from "@olai/web/client/hidden.ts"
 import type { Hot } from "./hot.ts"

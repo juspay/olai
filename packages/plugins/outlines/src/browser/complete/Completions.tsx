@@ -44,8 +44,8 @@ import { servedDirectory } from "../vault.ts"
 import { crumbAsides } from "../faces.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { Popper } from "@kobalte/core/popper"
-import { createSignal, Index, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { createSignal, For, Show } from "solid-js"
+import { Portal } from "@solidjs/web"
 
 import { ALARM_BAND, SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -131,14 +131,15 @@ export function Completions(props: { readonly listing: Listing }) {
             />
           )}
         </Show>
-        {/* `<Index>`, not `<For>`: the rows are POSITIONAL and there are at
-            most eight of them, and every keystroke mints a fresh `Choice` per
-            row (each carries its own `choose` closure), so a reference-keyed
-            diff would match nothing and tear down every row to build it again
-            — including while a `((` list is sitting unchanged behind its
-            debounce. Index-keying updates the props in place. */}
+        {/* An UNKEYED `<For>` (`keyed={false}`), not the default one: the rows
+            are POSITIONAL and there are at most eight of them, and every
+            keystroke mints a fresh `Choice` per row (each carries its own
+            `choose` closure), so a reference-keyed diff would match nothing and
+            tear down every row to build it again — including while a `((` list
+            is sitting unchanged behind its debounce. Position-keying updates
+            the props in place. */}
         <ul class="m-0 max-h-64 list-none overflow-x-hidden overflow-y-auto p-1">
-          <Index each={props.listing.choices()}>
+          <For each={props.listing.choices()} keyed={false}>
             {(choice, index) => (
               <li>
                 <Result
@@ -157,7 +158,7 @@ export function Completions(props: { readonly listing: Listing }) {
                 />
               </li>
             )}
-          </Index>
+          </For>
         </ul>
       </div>
       </Popper.Positioner>

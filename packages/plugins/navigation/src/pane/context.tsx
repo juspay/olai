@@ -7,7 +7,8 @@
  * under a pane does not have to be told it is not.
  */
 
-import { createContext,type JSX,useContext } from "solid-js"
+import { createContext, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { randomUuid } from "@olai/web/client/uuid.ts"
 
 export interface PaneHere {
@@ -39,9 +40,9 @@ export function PaneProvider(props: {
     },
   }
   return (
-    <PaneContext.Provider value={here}>
+    <PaneContext value={here}>
       {props.children}
-    </PaneContext.Provider>
+    </PaneContext>
   )
 }
 

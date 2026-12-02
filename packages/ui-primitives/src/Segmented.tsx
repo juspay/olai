@@ -78,7 +78,7 @@ export function Segmented<T extends string>(props: {
   const isInForce = (value: T): boolean => props.value === value
 
   return (
-    <div class={`${SEGMENT_STRIP} ${frozen() ? "opacity-60" : ""}`}>
+    <div class={[SEGMENT_STRIP, { "opacity-60": frozen() }]}>
       <For each={props.choices}>
         {(choice) => (
           <button
@@ -89,11 +89,11 @@ export function Segmented<T extends string>(props: {
             // one would sit on top of the edge beside it. Both of those facts
             // live in `SEGMENT` above now, with the forced-colours answer that
             // the fill alone cannot survive.
-            class={`${SEGMENT} ${
-              isInForce(choice.value)
-                ? SEGMENT_IN_FORCE
-                : `text-muted ${frozen() ? "" : "hover:text-ink"}`
-            }`}
+            class={[SEGMENT, {
+              [SEGMENT_IN_FORCE]: isInForce(choice.value),
+              "text-muted": !isInForce(choice.value),
+              "hover:text-ink": !isInForce(choice.value) && !frozen(),
+            }]}
             data-testid={TESTID.prefsChoice}
             data-value={choice.value}
             aria-pressed={isInForce(choice.value) ? "true" : "false"}
@@ -102,7 +102,7 @@ export function Segmented<T extends string>(props: {
             // focus, and the sentence saying WHO set this is exactly what a
             // keyboard reader has come for. Absent rather than `false` on a
             // live strip.
-            aria-disabled={frozen() ? true : undefined}
+            aria-disabled={frozen() ? "true" : undefined}
             onClick={() => {
               if (!frozen()) props.onPick?.(choice.value)
             }}

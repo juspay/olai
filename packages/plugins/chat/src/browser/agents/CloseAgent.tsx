@@ -47,7 +47,7 @@ export function CloseAgent(props: { readonly node: string }) {
           tip is drawn rather than spoken. The visible word stays first, so
           the name still begins with the label a person reads (WCAG 2.5.3). */}
       <button type="button" class={LINE_VERB} data-testid={TESTID.chatCloseAgent}
-        disabled={closing()} aria-busy={closing()}
+        disabled={closing()} aria-busy={closing() ? "true" : "false"}
         onClick={close}>Close<span class="sr-only"> the chat. {closeCost(props.node)}</span></button>
     </Tip>
   </span>

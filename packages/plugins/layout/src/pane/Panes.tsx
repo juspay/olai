@@ -190,7 +190,6 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     if (visible() && tabbed()) onCleanup(holdPhoneTabs())
   })
   return <div ref={host} data-testid={TESTID.lane} data-lane-front={String(visible())}
-    class="flex min-w-0 flex-col bg-paper"
     style={{
       "content-visibility": visible() ? undefined : "hidden",
       visibility: visible() ? undefined : "hidden",
@@ -210,7 +209,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     // away": a `sticky` child is held by its own containing block, so a strip
     // pinned inside a box one screen tall left the screen on the second
     // screen of a long conversation.
-    classList={{ [SHELL_SPLIT]: columns(), [SHELL_LONE]: !columns() }}>
+    class={["flex min-w-0 flex-col bg-paper", { [SHELL_SPLIT]: columns(), [SHELL_LONE]: !columns() }]}>
     <Show when={tabbed()}><TabStrip /></Show>
     <div ref={row} class="flex min-h-0 min-w-0 flex-1">
       <For each={router.panes()}>{pane => {
@@ -224,7 +223,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
             <Divider left={pane.index() - 1} right={pane.index()} row={() => row} onLive={setLive} />
           </Show>
           <Show when={columns() && share() === 0}><Rail index={pane.index()} pane={reading()} focused={() => focused(pane.index())} /></Show>
-          <div ref={root => { element = root; onCleanup(pane.mount(root)) }} class="group/pane flex min-h-0 min-w-0 flex-col"
+          <div ref={root => { element = root; onCleanup(pane.mount(root)) }}
             data-pane-id={pane.id}
             style={{ display: drawn() ? undefined : "none", "flex-grow": columns() ? String(share()) : "1", "flex-basis": "0" }}
             // WHICH PANE HAS THE CARET: a 2px accent edge along its TOP, and
@@ -233,12 +232,12 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
             // Contrast deletes; and only the focused pane has one, because a
             // transparent border is repainted in the screen's own colour there
             // and every pane would look marked.
-            classList={{
+            class={["group/pane flex min-h-0 min-w-0 flex-col", {
               "border-t-2 border-accent": columns() && focused(pane.index()),
               "pt-[2px]": columns() && !focused(pane.index()),
-            }}>
+            }]}>
             <Show when={columns()}><Header index={pane.index()} pane={reading()} row={() => row} focused={() => focused(pane.index())} /></Show>
-            <div ref={host => { scrolls.set(host, { top: 0, left: 0, anchor: undefined }); onCleanup(() => scrolls.delete(host)) }} class="flex min-h-0 flex-1 flex-col" classList={{ "overflow-y-auto": columns() }}
+            <div ref={host => { scrolls.set(host, { top: 0, left: 0, anchor: undefined }); onCleanup(() => scrolls.delete(host)) }} class={["flex min-h-0 flex-1 flex-col", { "overflow-y-auto": columns() }]}
               // WHAT A STICKY ROW INSIDE THIS PAGE CLEARS. A column is its own
               // scrollport and its top already clears the app's chrome, so it
               // reserves nothing; a phone reserves the bar, and the tab strip
@@ -332,8 +331,8 @@ function Header(props: { readonly index: number; readonly pane: Pane; readonly r
         })
       }}
     >
-      <span class="min-w-0 flex-1 truncate text-label"
-        classList={{ "font-medium text-ink": focused(), "text-muted": !focused() }}>
+      <span class={["min-w-0 flex-1 truncate text-label",
+        { "font-medium text-ink": focused(), "text-muted": !focused() }]}>
         {nameOf(props.pane.route)}
       </span>
       {/* THE × ON HOVER of the pane, and otherwise quiet at rest as the
@@ -357,16 +356,15 @@ function Rail(props: { readonly index: number; readonly pane: Pane; readonly foc
   return (
     <button
       type="button"
-      class="flex w-9 shrink-0 flex-col items-center gap-2 border-x border-rule bg-desk pb-3 hover:text-ink"
       // The same mark a column wears: a 2px accent edge along its top, and the
       // same 2px kept as padding while it is not focused, so the name does
       // not move when focus arrives. Each state names its own top and its own
-      // ink; a class in `classList` does not beat one in `class` that sets the
+      // ink; a conditional class does not beat a static one that sets the
       // same property (Tailwind orders `text-ink` before `text-muted`).
-      classList={{
+      class={["flex w-9 shrink-0 flex-col items-center gap-2 border-x border-rule bg-desk pb-3 hover:text-ink", {
         "border-t-2 border-t-accent pt-3 text-ink": focused(),
         "pt-[calc(0.75rem+2px)] text-muted": !focused(),
-      }}
+      }]}
       style={{ width: `${PANE_RAIL_PX}px` }}
       data-testid={TESTID.paneRail}
       data-pane={String(props.index)}
@@ -475,13 +473,12 @@ function TabStrip() {
             <button
               type="button"
               role="tab"
-              aria-selected={focused()}
+              aria-selected={focused() ? "true" : "false"}
               aria-current={focused() ? "page" : undefined}
-              class={`${TAB} h-[1.875rem] shrink-0 truncate px-2`}
-              classList={{
+              class={[`${TAB} h-[1.875rem] shrink-0 truncate px-2`, {
                 [TAB_FRONT]: focused(),
                 [TAB_BEHIND]: !focused(),
-              }}
+              }]}
               data-testid={TESTID.paneTab}
               data-pane={String(i())}
               onClick={() => router.focus(i())}

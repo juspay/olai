@@ -22,7 +22,7 @@ import { overlayRoot } from "../overlay.ts"
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 import { LAYER } from "@olai/web/client/layer.ts"
 

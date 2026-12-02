@@ -1,4 +1,5 @@
-import { createComponent, createContext, createSelector, useContext, type JSX } from "solid-js"
+import { createContext, createSelector, useContext } from "solid-js"
+import { createComponent, type JSX } from "@solidjs/web"
 /**
  * What is folded FOR THIS READING — which is not the same question as what
  * this browser has folded.
@@ -44,6 +45,6 @@ export const createFoldReading = (): (() => ReadonlySet<string>) => {
 const FoldContext = createContext<(id: string) => boolean>()
 export function FoldProvider(props: { readonly children: JSX.Element }) {
   const matches = createSelector(createFoldReading(), (id: string, folded) => folded.has(id))
-  return createComponent(FoldContext.Provider, { value: matches, get children() { return props.children } })
+  return createComponent(FoldContext, { value: matches, get children() { return props.children } })
 }
 export const useFolded = () => useContext(FoldContext) ?? createSelector(createFoldReading(), (id: string, folded) => folded.has(id))

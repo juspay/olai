@@ -407,12 +407,11 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // push the rest of the outline off the screen; a chat PAGE is the pane,
       // so its transcript takes whatever is left under the bar.
       style={{ "max-height": props.page ? undefined : "24rem" }}
-      class="min-w-0 px-3 py-2 text-ink"
-      classList={{
+      class={["min-w-0 px-3 py-2 text-ink", {
         "olai-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-contain": !props.page,
         "min-h-0": previewing() === null,
         "min-h-[7rem]": previewing() !== null,
-      }}
+      }]}
       data-testid={TESTID.chatTranscript}
       ref={pane}
       onScroll={props.page ? undefined : scrolled}

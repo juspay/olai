@@ -49,7 +49,7 @@ export function Conversation(props: {
       onClick={() => props.onPick()}
     >
       <span class="flex w-full items-baseline gap-2">
-        <span class={`min-w-0 flex-1 truncate ${props.current ? "text-accent" : ""}`}>
+        <span class={["min-w-0 flex-1 truncate", { "text-accent": props.current }]}>
           {props.session.title ?? props.session.id}
         </span>
         <Show when={size()}>

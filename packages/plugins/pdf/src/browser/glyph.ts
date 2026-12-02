@@ -4,7 +4,7 @@
 import { definePlugin } from "@olai/plugin-api"
 import { fileKindKey } from "@olai/plugin-api/file-kinds"
 import { Effect } from "effect"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { fileKinds } from "olai-plugin-files/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { claim, name } from "../claim.ts"

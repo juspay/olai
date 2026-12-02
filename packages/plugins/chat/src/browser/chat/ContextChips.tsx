@@ -16,8 +16,7 @@
  * the node itself, rather than a longer label.
  */
 import { servedDirectory } from "../vault.ts"
-import { Key } from "@solid-primitives/keyed"
-import { Show } from "solid-js"
+import { For, Show } from "solid-js"
 
 import { renderTitle } from "@olai/markdown-ui/title.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
@@ -43,12 +42,12 @@ export function ContextChips(props: {
   return (
     <Show when={props.nodes.length > 0}>
       <ul class="mb-1 flex flex-wrap gap-1" data-testid={TESTID.chatContext}>
-        {/* `<Key>` by the id, the way the tree keys its rows: the composer's
-            chips are minted fresh whenever the SET publishes (the title is
-            read out of it), so `<For>`, which compares by reference, would
-            tear down the chip and its button several times a second while a
-            reader is pointing at them. */}
-        <Key each={props.nodes} by="id">
+        {/* A `<For>` KEYED BY THE ID, the way the tree keys its rows: the
+            composer's chips are minted fresh whenever the SET publishes (the
+            title is read out of it), so keying by identity, which compares by
+            reference, would tear down the chip and its button several times a
+            second while a reader is pointing at them. */}
+        <For each={props.nodes} keyed={node => node.id}>
           {(node) => (
             <li
               class="flex max-w-full items-center gap-1 rounded-control border border-accent/40 bg-paper px-1.5 py-0.5 text-caption"
@@ -86,7 +85,7 @@ export function ContextChips(props: {
               </Show>
             </li>
           )}
-        </Key>
+        </For>
       </ul>
     </Show>
   )

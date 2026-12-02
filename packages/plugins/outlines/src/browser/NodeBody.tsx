@@ -74,10 +74,9 @@ import {
 } from "@olai/format"
 import { useReading } from "./reading.tsx"
 import { TESTID } from "olai-plugin-outlines/testids"
-import { createMemo, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
 
 import { PluginFolds } from "./Folds.tsx"
-import { For } from "solid-js"
 import { excerptOf } from "./note/excerpt.ts"
 import { NoteLine } from "./note/Line.tsx"
 import { measuredAt } from "./note/preview.ts"

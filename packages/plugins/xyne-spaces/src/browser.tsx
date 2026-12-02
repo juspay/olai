@@ -13,7 +13,7 @@
  * tab loaded this module and drew nothing out of it. It means the chunk is
  * never fetched now: the roster is what asks for one.
  */
-import { createRoot } from "solid-js"
+import { createRoot, type Accessor } from "solid-js"
 import type {} from "olai-plugin-chat/slots"
 import type {} from "olai-plugin-layout/slots"
 // THE APP'S DOOR — the tags this half names and the `definePlugin` that turns
@@ -21,7 +21,6 @@ import type {} from "olai-plugin-layout/slots"
 // opens exactly the one door over, and neither of them names `cordis`.
 import { Bar, definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import type { Accessor } from "solid-js"
 
 import type { SpacesApp } from "./browser/app.ts"
 import { SPACES_UNDIALED, type SpacesLink } from "./wire.ts"

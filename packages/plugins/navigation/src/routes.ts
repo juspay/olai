@@ -19,7 +19,8 @@ SOURCE_LINE,
 writtenAddress,
 } from "@olai/format"
 
-import { type Accessor,type JSX } from "solid-js"
+import { type Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { Drawn } from "olai-plugin-outlines/page"
 

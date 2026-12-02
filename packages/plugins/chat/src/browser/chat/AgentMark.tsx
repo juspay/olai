@@ -49,8 +49,7 @@
  * this panel has not been told which" are two different sentences.
  */
 
-import type { JSX } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Dynamic, type JSX } from "@solidjs/web"
 
 import { markOf } from "../marks.ts"
 import { TESTID } from "../../testids.ts"

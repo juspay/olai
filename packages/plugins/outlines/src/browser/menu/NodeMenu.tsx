@@ -62,7 +62,7 @@
  */
 
 import { Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 
 import type { MenuEntry } from "./action.ts"
 import { dropdownNow, menuFailure, menuReady } from "./chunk.ts"

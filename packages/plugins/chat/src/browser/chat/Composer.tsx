@@ -1,4 +1,3 @@
-import { onCleanup } from "solid-js"
 import { insertAt, type Insertion } from "./insertion.ts"
 /**
  * The input row: type, send, cancel.
@@ -120,7 +119,7 @@ import { insertAt, type Insertion } from "./insertion.ts"
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface"
 import { agentIn } from "olai-plugin-chat/wire"
-import { batch, createEffect, createMemo, createSignal, on, Show } from "solid-js"
+import { batch, createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
 
 import type { Written } from "@olai/markdown-ui/insert.ts"
 import { camera } from "./camera.ts"

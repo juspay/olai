@@ -62,7 +62,7 @@
  * why they are one file rather than a second table somewhere else.
  *
  * The difference is the whole of what the caret costs. A row that moves among
- * its SIBLINGS keeps its key, so the tree's `<Key by="key">` moves the very
+ * its SIBLINGS keeps its key, so the tree's `<For keyed>` moves the very
  * element the editor is drawn in and the platform keeps the selection inside
  * it. A row that changes PARENT does not: its key is the chain of ids down to
  * it (`@olai/format`'s `derive.ts`), so the branch it was drawn in stops

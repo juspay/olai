@@ -2,7 +2,7 @@
  * capabilities which are currently registered. */
 
 import { location,serviceTag } from "@olai/plugin-api/contracts"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 export const name = "files"
 /** ONE KIND OF FILE a reader can start from the sidebar, contributed by the
  *  kind's own row (outlines, markdown). `making` is the item it puts in the

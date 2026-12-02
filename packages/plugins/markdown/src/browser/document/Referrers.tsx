@@ -49,9 +49,8 @@ import { usePaneId } from "olai-plugin-navigation/routing"
  * that way round).
  */
 import type { Claims, PageReading, Reference } from "@olai/format"
-import type { Accessor } from "solid-js"
+import { createMemo, Show, untrack, type Accessor } from "solid-js"
 import { TESTID } from "olai-plugin-markdown/testids"
-import { createMemo, Show, untrack } from "solid-js"
 
 import { makeReferrerWays, referrerRowOf, ReferrersSection, type ReferrerRow } from "@olai/markdown-ui/ReferrersSection.tsx"
 import { only } from "@olai/web/client/narrow.ts"

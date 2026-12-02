@@ -72,7 +72,8 @@
  * by carrying a list somebody typed.
  */
 
-import { type Accessor, createComponent, createContext, createMemo, type JSX, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { type Accessor, createComponent, createContext, createMemo, useContext } from "solid-js"
 import type { CollectionDelta } from "@kolu/surface/define"
 import type { CollectionFold } from "@kolu/surface/solid"
 import { Effect, Result, type Stream } from "effect"
@@ -219,7 +220,7 @@ export function createFleet(props: {readonly sources: FleetSources; readonly now
 
 export function FleetProvider(props: ({readonly value: Fleet} | {readonly sources: FleetSources; readonly now: Accessor<number>}) & {readonly children: JSX.Element}) {
   const fleet = "value" in props ? props.value : createFleet(props)
-  return createComponent(FleetContext.Provider, {value: fleet, get children() {return props.children}})
+  return createComponent(FleetContext, {value: fleet, get children() {return props.children}})
 }
 
 /**

@@ -55,7 +55,6 @@ import { proseIn } from "@olai/prose/frontmatter.ts"
 import type { BesideDoor } from "olai-plugin-chat/beside"
 import { Control } from "olai-plugin-plugin-inspector/control"
 import { useHere } from "olai-plugin-navigation/routing"
-import { Key } from "@solid-primitives/keyed"
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 
 import { TESTID } from "../testids.ts"
@@ -91,9 +90,9 @@ export function PluginPage(props: {
           component. */}
       <Show when={plugin()} fallback={<Missing word={props.word} />}>
         {(found) => (
-          <Key each={[props.word]} by={(word) => word}>
+          <For each={[props.word]} keyed={(word) => word}>
             {() => <Known plugin={found()} file={props.file} management={props.management} />}
-          </Key>
+          </For>
         )}
       </Show>
     </main>
@@ -303,7 +302,7 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
                   snapshot, and a plain `<For>` over those replaces every row
                   whenever anything anywhere in the vault moves. The plugins
                   panel keys the same controls for the same reason. */}
-              <Key each={props.plugin.configurationValues ?? []} by="key">
+              <For each={props.plugin.configurationValues ?? []} keyed={(value) => value.key}>
                 {(value) => (
                   <div data-testid={TESTID.pageKnob} data-key={value().key}>
                     {/* The plugins panel's own control, over the leaves this
@@ -312,7 +311,7 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
                     <Control name={props.plugin.name} value={value()} configure={props.management.configure} />
                   </div>
                 )}
-              </Key>
+              </For>
             </div>
           </Block>
         </Show>
@@ -462,8 +461,8 @@ function Landing(props: { readonly source: Defined["source"] }) {
       <For each={rows()}>
         {(row) => (
           <li class="flex items-baseline gap-2" data-file={row.file} data-written={row.there ? "yes" : "no"}>
-            <span class={row.there ? "text-done" : "text-muted"} aria-hidden="true">{row.there ? "✓" : "·"}</span>
-            <span class={row.there ? "text-ink" : "text-muted"}>{row.file}</span>
+            <span class={{ "text-done": row.there, "text-muted": !row.there }} aria-hidden="true">{row.there ? "✓" : "·"}</span>
+            <span class={{ "text-ink": row.there, "text-muted": !row.there }}>{row.file}</span>
             <span class="font-sans text-caption text-muted">{row.there ? "written" : "waiting…"} · {row.said}</span>
           </li>
         )}
@@ -499,7 +498,10 @@ const changedSaid = (plugin: Defined): string => {
 function Banner(props: { readonly tone: "amber" | "red"; readonly testid: string; readonly children: unknown }) {
   return (
     <p
-      class={`mt-4 rounded-control px-3 py-2 text-label ${props.tone === "red" ? "bg-alarm/10 text-alarm" : "bg-doing/10 text-ink"}`}
+      class={[
+        "mt-4 rounded-control px-3 py-2 text-label",
+        { "bg-alarm/10 text-alarm": props.tone === "red", "bg-doing/10 text-ink": props.tone !== "red" },
+      ]}
       data-testid={props.testid}
       role={props.tone === "red" ? "alert" : "status"}
     >

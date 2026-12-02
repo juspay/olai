@@ -32,7 +32,7 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import type { Row } from "@olai/format"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { GLYPH_BOX } from "@olai/ui-primitives/touch.ts"
 

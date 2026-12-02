@@ -57,7 +57,6 @@ import { paletteCrumbs, paletteOnly } from "../faces.ts"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { type Navigation,paletteAdapters } from "../index.ts"
 import { readLocation } from "../locations.ts"
-import { Key } from "@solid-primitives/keyed"
 import {
 createEffect,
 createMemo,
@@ -1183,18 +1182,18 @@ export function Palette(props: {
                   // for THIS search rather than for any rows at all.
                   data-asked={nodes.answering() ?? undefined}
                 >
-                  {/* `<Key>` rather than `<For>`, for the reason the tree uses it
-                      (`../Tree.tsx`): the rows are minted fresh on every read, so
-                      every keystroke during the 200 ms settle rebuilt a list whose
+                  {/* Keyed by id rather than by identity, for the reason the tree
+                      keys (`../Tree.tsx`): the rows are minted fresh on every read,
+                      so every keystroke during the 200 ms settle rebuilt a list whose
                       hits had not changed, under a cursor somebody was walking
-                      down. `<Key>` and not `<Index>`, unlike the shortlists, for
+                      down. Keyed and not `keyed={false}`, unlike the shortlists, for
                       the same reason the tree is keyed: these rows MOVE — the
                       hits arrive under the commands and rank against each other —
                       and {@link PaletteItem.id} already promises the id is unique
                       in this list, which is what makes it a key. */}
-                  <Key
+                  <For
                     each={items()}
-                    by="id"
+                    keyed={(item) => item.id}
                     fallback={
                       <li class="px-3 py-2 text-label text-muted">
                         No matches
@@ -1227,7 +1226,7 @@ export function Palette(props: {
                         />
                       </li>
                     )}
-                  </Key>
+                  </For>
                 </ul>
                 {/* WHAT IS BEHIND THE HITS, and only ever about them: the rows
                     above the hits are this tab's own (the zoomed node's verbs,

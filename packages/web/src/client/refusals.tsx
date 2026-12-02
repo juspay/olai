@@ -21,19 +21,19 @@
  * `./served.tsx`'s arrangement over the served paths and `./names.ts`'s over the
  * names: a query that goes on refusing the same token returns an EQUAL list, so
  * the memo's value does not move, nothing downstream re-runs, and nothing is
- * announced twice. The `<Index>` below is then the second half of the same
- * promise rather than the whole of it.
+ * announced twice. The `<For keyed={false}>` below is then the second half of
+ * the same promise rather than the whole of it.
  *
- * `<Index>` rather than `<Key>`, for the reason `./search/Shortlist.tsx`
+ * NON-KEYED rather than keyed, for the reason `./search/Shortlist.tsx`
  * gives about hits: these lines are positional and there are a handful of them
  * — and a token can be refused twice in one query (`is:OPEN is:OPEN`), so the
  * token is not a key.
  *
  * ONE EXPORT, and that is the second half of the same argument. The memo, the
- * `<Index>` and the alarmed row were a hook plus eight hand-written lines at
+ * `<For>` and the alarmed row were a hook plus eight hand-written lines at
  * each of the three doors, and the two halves only keep their promise
  * TOGETHER: a memo whose value holds is announced twice anyway by a list drawn
- * with `<Key>`, and a door that remembered the memo could still forget the
+ * keyed, and a door that remembered the memo could still forget the
  * keying. Handed over as a component, neither is a door's to remember. What a
  * door still says is what only it knows — where the rows sit, and what it
  * calls them.
@@ -48,7 +48,7 @@
  */
 
 import type { Refusal } from "@olai/format"
-import { createMemo, Index } from "solid-js"
+import { createMemo, For } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import type { AnyTestId as TestId } from "@olai/ui-primitives/testids.ts"
@@ -96,7 +96,7 @@ export function Refusals(props: {
    *  tracks the door's own reading through it. */
   const lines = createMemo(() => props.of.map(said), undefined, { equals: sameLines })
   return (
-    <Index each={lines()}>
+    <For each={lines()} keyed={false}>
       {(line) => (
         <SaidLine
           said={{ tone: "alarm", text: line() }}
@@ -104,6 +104,6 @@ export function Refusals(props: {
           testid={props.testid}
         />
       )}
-    </Index>
+    </For>
   )
 }

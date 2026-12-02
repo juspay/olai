@@ -9,7 +9,7 @@
  * tone already said they were the same fact.
  */
 import { TESTID } from "olai-plugin-markdown/testids"
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 import { BODY_REFUSED } from "@olai/surface"
 
 

@@ -27,7 +27,7 @@
  * warning. Should the other doors learn to ask, this is the copy the question
  * would be built from.
  */
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 import { itemOf } from "@olai/format"
 import { heldService } from "@olai/ui-primitives/held.ts"
 

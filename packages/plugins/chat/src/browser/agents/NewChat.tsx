@@ -28,7 +28,7 @@ export function NewChat() {
     <Tip text="New chat">
     <button type="button" class={HEAD_ACTION} data-testid={TESTID.chatNew}
       aria-label="New chat" aria-haspopup={agents.engines().length === 0 ? "menu" : "dialog"}
-      aria-expanded={menu() !== null} aria-busy={creation?.pending()}
+      aria-expanded={menu() !== null ? "true" : "false"} aria-busy={creation === undefined ? undefined : creation.pending() ? "true" : "false"}
       onPointerDown={() => { shutting = menu() !== null }}
       onClick={event => {
         // Deliberately LET the click bubble: the sidebar body puts the phone

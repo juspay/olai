@@ -33,7 +33,7 @@ export function MarkdownPageView() {
   const page = createMemo<import("@olai/format").PageReading | undefined>(was => reading() ?? was)
   const history = useHistory()
   router.report(here, () => ({ history, file: file(), title: nameOf(route(),undefined) }))
-  return <main class={`flex min-w-0 flex-1 flex-col overflow-x-clip ${PAGE_INSET} ${CLEARANCE} md:pb-10 ${!desktop() ? "pb-16" : ""}`}
+  return <main class={[`flex min-w-0 flex-1 flex-col overflow-x-clip ${PAGE_INSET} ${CLEARANCE} md:pb-10`, { "pb-16": !desktop() }]}
     data-testid={IDS_NAVIGATION.pane} data-pane={String(here())}
     data-pane-focused={here() === router.focusIndex() ? "true" : undefined}
     data-href={hrefOf(route())} onPointerDown={() => router.focus(here())}>

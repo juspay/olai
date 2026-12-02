@@ -27,7 +27,7 @@ import { overlayRoot } from "../overlay.ts"
  * here is one line drawn one way.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 import { LAYER } from "@olai/web/client/layer.ts"
 

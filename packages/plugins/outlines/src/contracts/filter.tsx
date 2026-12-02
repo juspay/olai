@@ -27,11 +27,11 @@
  * throw because "no filter" is a real thing to be, unlike a missing router.
  */
 
-import { createContext, createMemo, createSelector, type JSX, useContext } from "solid-js"
+import { type Accessor, createContext, createMemo, createSelector, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import type { MatchedNode } from "@olai/format"
 
 const NO_NEEDLES: ReadonlyArray<string> = []
-import type { Accessor } from "solid-js"
-import type { MatchedNode } from "@olai/format"
 
 /**
  * The three parts of the page's reading (`./narrowing.ts`) that a ROW asks for:
@@ -71,9 +71,9 @@ export function NarrowedProvider(props: {
     behind,
   }
   return (
-    <NarrowedContext.Provider value={narrowed}>
+    <NarrowedContext value={narrowed}>
       {props.children}
-    </NarrowedContext.Provider>
+    </NarrowedContext>
   )
 }
 

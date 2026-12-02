@@ -55,7 +55,7 @@ import { MARK_BOX } from "@olai/ui-primitives/mark.ts"
 import { CLEARANCE } from "olai-plugin-layout/clearance"
 import { type AgentItem, itemKey } from "@olai/format"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 
 import { TESTID } from "../../testids.ts"
 import { LINKS_ELSEWHERE } from "olai-plugin-navigation/elsewhere"

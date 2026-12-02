@@ -1,5 +1,4 @@
 import { useWaitingForms } from "./waiting-forms.ts"
-import { Key } from "@solid-primitives/keyed"
 /**
  * A question the agent asked, as a form in the conversation.
  *
@@ -125,9 +124,8 @@ export function AskForm(props: {
 
   return (
     <div ref={element => forms?.register(element, waiting)}
-      class={`rounded-control border-l-[3px] py-1.5 pl-3 pr-2 ${
-        waiting() ? "border-doing bg-doing/10" : "border-rule"
-      }`}
+      class={["rounded-control border-l-[3px] py-1.5 pl-3 pr-2",
+        { "border-doing bg-doing/10": waiting(), "border-rule": !waiting() }]}
       data-testid={TESTID.chatAsk}
       data-asking={waiting()}
       data-how={ask().outcome?.how ?? ""}
@@ -162,7 +160,7 @@ export function AskForm(props: {
       </Show>
 
       <div class="mt-2 flex flex-col gap-3">
-        <Key each={blocks()} by="key">
+        <For each={blocks()} keyed={field => field.key}>
           {(field) => (
             <div data-testid={TESTID.chatAskField} data-field={field().key}>
               <Show when={field().label}>
@@ -206,7 +204,7 @@ export function AskForm(props: {
               </Show>
             </div>
           )}
-        </Key>
+        </For>
       </div>
 
       <Show

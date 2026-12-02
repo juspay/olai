@@ -64,10 +64,10 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         is wide enough to draw them and has no hover to find them with. */}
     <Tip text="More">
     <button type="button"
-      class={"hidden size-6 items-center justify-center rounded-control bg-desk text-caption leading-none tracking-[0.05em] text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100 md:inline-flex " + SHOWN_WITHOUT_HOVER}
-      classList={{ "opacity-100": anchor() !== null }}
+      class={["hidden size-6 items-center justify-center rounded-control bg-desk text-caption leading-none tracking-[0.05em] text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100 md:inline-flex",
+        SHOWN_WITHOUT_HOVER, { "opacity-100": anchor() !== null }]}
       data-testid={TESTID.chatRowMenu} data-agent={props.row.id}
-      aria-haspopup="menu" aria-expanded={anchor() !== null}
+      aria-haspopup="menu" aria-expanded={anchor() !== null ? "true" : "false"}
       aria-label={`More for ${agents.named(props.row).name}`}
       onClick={event => {
         // A control inside the row's own anchor would navigate as well as

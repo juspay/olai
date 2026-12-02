@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE TERMINAL DOOR — kolu's own Dock row, drawn where the property is, and
  * the live pane it opens.
@@ -52,7 +51,7 @@ import { createMemo } from "solid-js"
  * terminals until somebody presses one.
  */
 
-import { createResource, createSignal, Match, Show, Switch } from "solid-js"
+import { createMemo, createSignal, Show } from "solid-js"
 
 import { DockRow, DockSection, type RowRecency } from "@kolu/solid-dockrow"
 import {

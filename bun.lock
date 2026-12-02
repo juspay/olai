@@ -226,8 +226,8 @@
         "@olai/format": "workspace:*",
         "@olai/ops": "workspace:*",
         "@olai/store": "workspace:*",
+        "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
-        "solid-js": "^2.0.4",
       },
     },
     "packages/plugin-build": {

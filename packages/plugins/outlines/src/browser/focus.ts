@@ -3,7 +3,8 @@ import { heldService } from "@olai/ui-primitives/held.ts"
 import { rowElements } from "./row-elements.ts"
 /** Outlines owns the row registry and selection/scroll act. Navigation owns
  * whether a reference reveals here or needs a file landing elsewhere. */
-import { type Accessor, createSignal, createSelector, createContext, createComponent, useContext, type JSX } from "solid-js"
+import { type Accessor, createSignal, createSelector, createContext, useContext } from "solid-js"
+import { createComponent, type JSX } from "@solidjs/web"
 
 import { useShown } from "olai-plugin-navigation/routing"
 
@@ -24,7 +25,7 @@ const FocusContext = createContext<(id: string) => boolean>()
 export function FocusProvider(props: { readonly children: JSX.Element }) {
   const shown = useShown()
   const matches = createSelector(() => shown() ? focused() : null)
-  return createComponent(FocusContext.Provider, { value: matches, get children() { return props.children } })
+  return createComponent(FocusContext, { value: matches, get children() { return props.children } })
 }
 export const useFocused = (): ((id: string) => boolean) => useContext(FocusContext) ?? createSelector(focused)
 

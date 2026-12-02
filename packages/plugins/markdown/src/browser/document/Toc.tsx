@@ -1,4 +1,3 @@
-import { Key } from "@solid-primitives/keyed"
 /**
  * A document's table of contents: the headings it has, as links into itself.
  *
@@ -113,7 +112,7 @@ export function Toc(props: {
             Contents
           </summary>
           <ol class="mt-2 space-y-0.5 text-label">
-            <Key each={props.headings} by="id">
+            <For each={props.headings} keyed={(heading) => heading.id}>
               {(heading) => (
                 <li style={{ "padding-left": `${(heading().depth - base()) * INDENT_REM}rem` }}>
                   <a href={heading().route ?? `#${heading().id}`} class={LINE} data-testid={TESTID.tocLink}>
@@ -121,7 +120,7 @@ export function Toc(props: {
                   </a>
                 </li>
               )}
-            </Key>
+            </For>
           </ol>
         </details>
       </nav>

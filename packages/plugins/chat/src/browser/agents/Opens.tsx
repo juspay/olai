@@ -52,7 +52,7 @@ export function Opens(props: { readonly path: string; readonly name: string; rea
             type="button"
             role="switch"
             aria-label={`Open with ${props.name} beside`}
-            aria-checked={props.beside}
+            aria-checked={props.beside ? "true" : "false"}
             data-testid={TESTID.chatOpensSwitch}
             disabled={pressing()}
             onClick={() => void press()}

@@ -16,8 +16,7 @@
  *
  * It draws the list and nothing else: every verb is `tabs.state`'s.
  */
-import { Key } from "@solid-primitives/keyed"
-import { createEffect, createMemo, createSelector, createSignal, on, Show } from "solid-js"
+import { createEffect, createMemo, createSelector, createSignal, For, on, Show } from "solid-js"
 
 import { DOT } from "@olai/web/client/readout.ts"
 import { createDrags } from "@olai/web/client/pointer.ts"
@@ -131,7 +130,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
     <div data-testid={TESTID.tabsStrip} class="flex h-full items-end gap-1 pl-1.5 pr-1">
       <div ref={row} role="tablist" aria-label="Open tabs"
         class="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
-        <Key each={tabs.tabs()} by="id">{(tab, index) => {
+        <For each={tabs.tabs()} keyed={(tab) => tab.id}>{(tab, index) => {
           const front = () => isFront(tab().id)
           const href = createMemo(() => tab().href)
           const glyph = createMemo(() => glyphOf(props.router.routes, href()))
@@ -155,9 +154,9 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
             <Tip text={face()?.tip ?? tab().href} layer={LAYER.over}>
               <div
                 role="tab"
-                aria-selected={front()}
+                aria-selected={front() ? "true" : "false"}
                 aria-label={said()}
-                tabIndex={front() ? 0 : -1}
+                tabindex={front() ? 0 : -1}
                 data-testid={TESTID.tabsTab}
                 data-tab={String(index())}
                 data-tab-id={tab().id}
@@ -171,12 +170,11 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                 // standing on its foot, so the front tab's paper meets the page.
                 // The shape is the frame's one tab (`olai-plugin-layout/tab`);
                 // a tab behind here also takes a wash on hover.
-                class={`${TAB} group/tab relative flex h-[2.125rem] min-w-[5rem] flex-1 basis-0 cursor-default select-none items-center gap-1.5 whitespace-nowrap pl-3 pr-1`}
-                classList={{
+                class={[`${TAB} group/tab relative flex h-[2.125rem] min-w-[5rem] flex-1 basis-0 cursor-default select-none items-center gap-1.5 whitespace-nowrap pl-3 pr-1`, {
                   [TAB_FRONT]: front(),
                   [`${TAB_BEHIND} hover:bg-ink/5`]: !front(),
                   "opacity-40": isLifted(),
-                }}
+                }]}
                 draggable={false}
                 onPointerDown={(event) => press(event, tab())}
                 onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
@@ -198,8 +196,8 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
               >
                 {/* WHERE THE CARRIED TAB WOULD LAND, drawn on the tab it is over. */}
                 <Show when={drop()}>{(side) =>
-                  <span aria-hidden="true" class="pointer-events-none absolute inset-y-1.5 w-0.5 rounded-full bg-accent"
-                    classList={{ "-left-0.5": side() === "before", "-right-0.5": side() === "after" }} />
+                  <span aria-hidden="true" class={["pointer-events-none absolute inset-y-1.5 w-0.5 rounded-full bg-accent",
+                    { "-left-0.5": side() === "before", "-right-0.5": side() === "after" }]} />
                 }</Show>
                 <span aria-hidden="true" class="shrink-0 text-caption opacity-70">{glyph()}</span>
                 <span data-testid={TESTID.tabsTitle} class="min-w-0 flex-1 truncate">{title()}</span>
@@ -220,8 +218,8 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                     type="button"
                     data-testid={TESTID.tabsClose}
                     aria-label={`Close ${title()}`}
-                    class={`flex size-5 shrink-0 items-center justify-center rounded-control text-body leading-none text-muted hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 group-hover/tab:opacity-100 ${SHOWN_WITHOUT_HOVER}`}
-                    classList={{ "opacity-0": !front() }}
+                    class={[`flex size-5 shrink-0 items-center justify-center rounded-control text-body leading-none text-muted hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 group-hover/tab:opacity-100 ${SHOWN_WITHOUT_HOVER}`,
+                      { "opacity-0": !front() }]}
                     onClick={(event) => {
                       event.stopPropagation()
                       tabs.close(tab().id)
@@ -231,7 +229,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
               </div>
             </Tip>
           )
-        }}</Key>
+        }}</For>
       </div>
       <Tip text="New tab" layer={LAYER.over}>
         <button

@@ -18,7 +18,7 @@
  */
 
 import { writeWrappedValue } from "@kolu/surface/solid"
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 
 import type { Door, Licence, Named, PageReading, Row } from "@olai/format"
 

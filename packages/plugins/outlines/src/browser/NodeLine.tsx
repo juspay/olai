@@ -58,7 +58,8 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import type { Occasion, Status } from "@olai/format"
-import { type JSX, Show } from "solid-js"
+import { Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { DateBadge } from "./DateBadge.tsx"
 import { PluginAsides } from "./Asides.tsx"
@@ -169,15 +170,19 @@ export function NodeLine(props: {
           title, a baseline is also the first line's, which is where a fact
           about the title belongs. */}
       <span
-        class="flex min-w-0 flex-1 flex-wrap items-baseline gap-1.5 md:flex-nowrap"
-        classList={{ "cursor-text": props.onEdit !== undefined }}
+        class={[
+          "flex min-w-0 flex-1 flex-wrap items-baseline gap-1.5 md:flex-nowrap",
+          { "cursor-text": props.onEdit !== undefined },
+        ]}
         onClick={(event) => props.onEdit?.(event)}
       >
         <span
-          class={`min-w-0 break-words ${props.section === true ? SECTION_TITLE : ROW_TITLE} ${toneOf(props.status)}`}
-          classList={{
-            [TITLE_OPEN]: props.open === true,
-          }}
+          class={[
+            "min-w-0 break-words",
+            props.section === true ? SECTION_TITLE : ROW_TITLE,
+            toneOf(props.status),
+            { [TITLE_OPEN]: props.open === true },
+          ]}
           data-testid={TESTID.nodeTitle}
         >
           {props.children}

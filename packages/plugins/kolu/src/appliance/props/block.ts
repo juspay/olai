@@ -21,7 +21,7 @@
  * compiler carries it across the wall.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 /** One property, as the drawer hands it over. */
 export interface BlockEntry {

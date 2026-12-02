@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE PADI READOUT — whether this olai can see kolu's terminals.
  *
@@ -45,7 +44,7 @@ import { createMemo } from "solid-js"
  * its `data-padi` attribute, asserted where a scenario needs it.
  */
 
-import { Show } from "solid-js"
+import { createMemo, Show } from "solid-js"
 
 import { TONE } from "olai-plugin-layout/slots"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -86,7 +85,7 @@ export function Padi(props: { readonly app: KoluApp }) {
           data-padi={fleet.link().status}
           data-padibeat={said().beat?.kind ?? "none"}
           aria-label={`kolu: ${said().detail}`}
-          aria-expanded={popover.open()}
+          aria-expanded={popover.open() ? "true" : "false"}
           aria-haspopup="true"
           onClick={() => popover.toggle()}
         >

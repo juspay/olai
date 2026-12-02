@@ -49,7 +49,7 @@ export type EditorMemory = ReturnType<typeof editorMemory>
 export const clearEditorMemory = (): void => { activation++ }
 
 const Context = createContext<EditorMemory>()
-export const EditorMemoryProvider = Context.Provider
+export const EditorMemoryProvider = Context
 export const useEditorMemory = (): EditorMemory => useContext(Context) ?? editorMemory()
 
 export const resetEditorMemory = (memory: EditorMemory): void => {

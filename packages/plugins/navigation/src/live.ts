@@ -1,4 +1,3 @@
-import { createStore, produce } from "solid-js/store"
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import type { Lane, Router } from "./routing.tsx"
 import {
@@ -6,7 +5,9 @@ batch,
 createEffect,
 createSignal,
 createMemo,
+createStore,
 onCleanup,
+produce,
 untrack
 } from "solid-js"
 

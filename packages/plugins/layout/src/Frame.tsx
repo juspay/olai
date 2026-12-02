@@ -21,11 +21,11 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TipFloor } from "@olai/web/client/Tip.tsx"
 import { TESTID as LAYOUT_TESTID } from "./testids.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
-import { For } from "solid-js"
 import { contentStatus,overlays,sidebar,thumbs } from "./index.ts"
 import {
 createEffect,
 createMemo,
+For,
 onCleanup,
 Show
 } from "solid-js"
@@ -77,7 +77,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
 
   return (
       <RouterProvider router={router}>
-      <TipFloor.Provider value={() => header?.getBoundingClientRect().bottom ?? 0}>
+      <TipFloor value={() => header?.getBoundingClientRect().bottom ?? 0}>
       <PluginsMounted>
       {/* THE FREEZE, over everything — the app takes no gesture at all while
           the wire cannot carry a question (`./connection/Offline.tsx`, the
@@ -119,14 +119,10 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
             page's own head — stopped sticking at the first screen's end,
             which is why the way back to a note scrolled away. */}
         <div
-          class="flex-1"
-          classList={{
-            "min-h-0": columns(),
-          }}
+          class={["flex-1", { "min-h-0": columns() }]}
         >
                   <div
-                    class="relative md:grid"
-                    classList={{
+                    class={["relative md:grid", {
                       [SHELL_SPLIT]: columns(),
                       // Split columns own scrolling. In particular, sticky
                       // children after a resize must not extend document overflow.
@@ -136,7 +132,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
                       // the column it holds read one number.
                       "md:grid-cols-[var(--width-sidebar)_1fr]": props.slots.read(sidebar).length > 0,
                       [SHELL_LONE]: !columns(),
-                    }}
+                    }]}
                   >
                     <For each={props.slots.read(sidebar)}>{({ value: parts }) => <>
                     <Show when={desktop() && !sidebarOpen()}>
@@ -189,7 +185,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
         </Show>
       </div>
       </PluginsMounted>
-      </TipFloor.Provider>
+      </TipFloor>
       </RouterProvider>
   )
 }

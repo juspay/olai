@@ -38,9 +38,8 @@
  * forced layout for an answer that cannot have changed.
  */
 import { TESTID } from "olai-plugin-pins/testids"
-import { Key } from "@solid-primitives/keyed"
 import type { Undo } from "@olai/edit-history/undoing.ts"
-import { createEffect,createMemo,createSelector,createSignal,Show } from "solid-js"
+import { createEffect,createMemo,createSelector,createSignal,For,Show } from "solid-js"
 
 import { createDrags,TRAVEL_PX } from "@olai/web/client/pointer.ts"
 import { selector } from "@olai/ui-primitives/testids.ts"
@@ -229,7 +228,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
             looking at the whole column actually needs (human, 2026-08-19). */}
         <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Pinned</h2></div>
         <ul class="m-0 list-none p-0" ref={list}>
-          {/* `<Key>` BY THE PIN NODE'S OWN ID, not `<For>`, for the reason the
+          {/* KEYED BY THE PIN NODE'S OWN ID, not by reference, for the reason the
               tree uses it (`../Tree.tsx`): `pinsOf` mints a fresh `Pin` per row
               off every pins frame — one pin added, one reorder, one pinned node
               retitled anywhere in the vault — so drawn by reference the whole
@@ -237,7 +236,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
               flicker in the corner of the eye of somebody typing on a different
               page. The id is the PIN's, never the target's: two pins may name
               one node, and it is the row that is being kept. */}
-          <Key each={pins()} by="id">
+          <For each={pins()} keyed={(pin) => pin.id}>
             {(pin, at) => (
               <Pin
                 pin={pin()}
@@ -249,7 +248,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
                 onRename={() => askName({ kind: "rename", pin: pin() })}
               />
             )}
-          </Key>
+          </For>
           {/* Where it would land: drawn only while something is carried,
               positioned against the LIST rather than the page (so it does not
               have to know where in the column the shelf sits), and read off

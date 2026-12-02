@@ -24,7 +24,7 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { createEffect, createSignal, onCleanup, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import type { Said } from "@olai/web/client/saying.ts"

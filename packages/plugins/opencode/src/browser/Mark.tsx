@@ -28,7 +28,7 @@
  * and is legible in both themes without a palette of its own.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export const OpencodeMark = (): JSX.Element => (
   <g

@@ -59,7 +59,7 @@ export function DayMint(props: { readonly date: string }) {
           class="cursor-pointer rounded-control border border-rule bg-transparent px-2 py-0.5 text-body text-muted hover:bg-rule/60 hover:text-ink"
           data-testid={TESTID.dayMint}
           disabled={sending()}
-          aria-busy={sending()}
+          aria-busy={sending() ? "true" : "false"}
           aria-label={`Create a note for ${props.date}`}
           onClick={() => void mint()}
         >

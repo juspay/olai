@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE CI CHIP — an `odu-run` property's living face, drawn beside the id it
  * is about.
@@ -48,7 +47,7 @@ import { createMemo } from "solid-js"
  * nothing to shut it, and the next run in that checkout would open itself.
  */
 
-import { createEffect, Show } from "solid-js"
+import { createEffect, createMemo, Show } from "solid-js"
 
 import { type CiRun, liveOf } from "olai-plugin-odu/appliance/wire"
 

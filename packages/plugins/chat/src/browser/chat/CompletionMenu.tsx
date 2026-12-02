@@ -25,7 +25,7 @@ import { servedDirectory } from "../vault.ts"
 import type { Place } from "olai-plugin-search/ui/place.ts"
 import { PlaceLine } from "olai-plugin-search/ui/PlaceLine.tsx"
 import { crumbMarks } from "../faces.ts"
-import { createMemo, createSignal, Index, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 
 import { listKey } from "@olai/web/client/keys.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
@@ -278,15 +278,15 @@ export function CompletionMenu(props: {
       data-kind={props.completing?.kind}
       data-asked={props.asked}
     >
-      {/* `<Index>` rather than `<For>`, which is `../search/Shortlist.tsx`'s
-          rule over the identical rows: they are positional — the cursor above
-          walks them by index, and the section heading is a comparison with the
-          row ABOVE — and there are at most eight. What it costs here is the
-          list's own shape: the composer answers it TWICE, the paths at once and
-          the nodes a round trip later, so by reference the file rows a reader
-          was already looking at were rebuilt the moment the second half landed
-          beside them. */}
-      <Index each={props.rows}>
+      {/* NON-KEYED rather than keyed by identity, which is
+          `../search/Shortlist.tsx`'s rule over the identical rows: they are
+          positional — the cursor above walks them by index, and the section
+          heading is a comparison with the row ABOVE — and there are at most
+          eight. What it costs here is the list's own shape: the composer
+          answers it TWICE, the paths at once and the nodes a round trip later,
+          so by reference the file rows a reader was already looking at were
+          rebuilt the moment the second half landed beside them. */}
+      <For each={props.rows} keyed={false}>
         {(row, index) => (
           <>
             {/* The block's own word, over the row that opens it — which is
@@ -308,9 +308,8 @@ export function CompletionMenu(props: {
             <li>
               <button
                 type="button"
-                class={`block w-full truncate rounded-control px-2 py-1 text-left text-label ${
-                  index === selection.selected() ? "bg-rule" : ""
-                }`}
+                class={["block w-full truncate rounded-control px-2 py-1 text-left text-label",
+                  { "bg-rule": index === selection.selected() }]}
                 data-testid={TESTID.chatCompletionRow}
                 data-value={row().value}
                 data-active={index === selection.selected()}
@@ -327,7 +326,7 @@ export function CompletionMenu(props: {
             </li>
           </>
         )}
-      </Index>
+      </For>
       <Show when={requiresSelection(props.completing)}>
         <li class="px-2 py-1 text-label text-muted">
           {selection.selected() !== null ? "Enter completes" : "↑/↓ select · Tab completes · Enter sends"}

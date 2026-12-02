@@ -20,8 +20,7 @@
  */
 
 import { type AskField, YES_NO } from "@kolu/acp/wire"
-import { Key } from "@solid-primitives/keyed"
-import { Match, Show, Switch } from "solid-js"
+import { For, Match, Show, Switch } from "solid-js"
 
 import { TESTID } from "../../testids.ts"
 
@@ -117,18 +116,17 @@ function Chips(props: {
 }) {
   return (
     <div class="flex flex-wrap gap-1.5">
-      <Key each={props.choices} by="value">
+      <For each={props.choices} keyed={choice => choice.value}>
         {(choice) => (
           <button
             type="button"
-            class={`min-h-11 rounded-control border px-2 py-1 text-left text-body ${
-              props.picked(choice().value)
-                ? "border-accent text-accent"
-                : "border-rule text-ink hover:border-accent"
-            } disabled:hover:border-rule`}
+            class={["min-h-11 rounded-control border px-2 py-1 text-left text-body disabled:hover:border-rule", {
+              "border-accent text-accent": props.picked(choice().value),
+              "border-rule text-ink hover:border-accent": !props.picked(choice().value),
+            }]}
             data-testid={TESTID.chatAskChoice}
             data-value={choice().value}
-            aria-pressed={props.picked(choice().value)}
+            aria-pressed={props.picked(choice().value) ? "true" : "false"}
             disabled={props.disabled}
             onClick={() => props.onPick(choice().value, props.many)}
           >
@@ -142,7 +140,7 @@ function Chips(props: {
             </Show>
           </button>
         )}
-      </Key>
+      </For>
     </div>
   )
 }

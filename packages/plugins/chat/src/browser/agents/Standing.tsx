@@ -121,11 +121,11 @@ export function StandingWords(props: { readonly row: Row }) {
 export function AgentStanding(props: { readonly row: Row; readonly fold: string }) {
   const look = () => LOOK[props.row.standing]
   return <Tip text={look().detail}>
-    <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-caption text-muted enabled:hover:bg-ink/5 enabled:hover:text-ink"
-      classList={{ "text-doing": props.row.standing === "needs-you" }}
+    <button type="button" class={["inline-flex items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-caption text-muted enabled:hover:bg-ink/5 enabled:hover:text-ink",
+      { "text-doing": props.row.standing === "needs-you" }]}
       disabled={!talking(props.row)}
       data-testid={TESTID.agentStanding} data-agent={props.row.id} data-standing={props.row.standing}
-      aria-expanded={talking(props.row) ? unfolded(props.fold) : undefined}
+      aria-expanded={talking(props.row) ? (unfolded(props.fold) ? "true" : "false") : undefined}
       onClick={event => { event.stopPropagation(); unfolded(props.fold) ? fold(props.fold) : unfold(props.fold) }}>
       <StandingWords row={props.row} />
     </button>

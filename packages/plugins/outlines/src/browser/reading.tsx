@@ -1,4 +1,3 @@
-import { untrack } from "solid-js"
 /**
  * WHAT THE PAGE IN FRONT OF SOMEBODY SAYS — asked of the server, once per open
  * pane.
@@ -57,10 +56,11 @@ import {
   createContext,
   createMemo,
   createSignal,
-  type JSX,
   onCleanup,
+  untrack,
   useContext,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { createDoors, type Doors } from "./doors.ts"
 import type { NodePageRoute } from "olai-plugin-navigation/routes"
@@ -323,17 +323,17 @@ export function ReadingProvider(props: {
   readonly children: JSX.Element
 }) {
   return (
-    <ReadingContext.Provider value={props.reading.page}>
-      <FramesContext.Provider value={props.reading.at}>
-        <NamesContext.Provider value={props.reading.names}>
-          <DoorsContext.Provider value={props.reading.doors}>
-            <LicencesContext.Provider value={props.reading.licences}>
+    <ReadingContext value={props.reading.page}>
+      <FramesContext value={props.reading.at}>
+        <NamesContext value={props.reading.names}>
+          <DoorsContext value={props.reading.doors}>
+            <LicencesContext value={props.reading.licences}>
               {props.children}
-            </LicencesContext.Provider>
-          </DoorsContext.Provider>
-        </NamesContext.Provider>
-      </FramesContext.Provider>
-    </ReadingContext.Provider>
+            </LicencesContext>
+          </DoorsContext>
+        </NamesContext>
+      </FramesContext>
+    </ReadingContext>
   )
 }
 
@@ -409,7 +409,7 @@ export interface Readings {
 
 const ReadingsContext = createContext<Readings>()
 
-export const ReadingsProvider = ReadingsContext.Provider
+export const ReadingsProvider = ReadingsContext
 
 /** The workspace's readings. A throw outside the provider, for
  *  `drag/fields.ts`'s reason: a pane mounted where nobody meant to mount one. */
@@ -465,7 +465,7 @@ export function PropertyReading(props: { readonly page: Accessor<PageReading | u
   const names = createNames(props.page)
   const doors = createDoors(props.page)
   const licences = createLicences(props.page)
-  return <NamesContext.Provider value={names}><DoorsContext.Provider value={doors}><LicencesContext.Provider value={licences}>
+  return <NamesContext value={names}><DoorsContext value={doors}><LicencesContext value={licences}>
     {props.children}
-  </LicencesContext.Provider></DoorsContext.Provider></NamesContext.Provider>
+  </LicencesContext></DoorsContext></NamesContext>
 }

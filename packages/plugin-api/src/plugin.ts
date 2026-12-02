@@ -95,7 +95,7 @@
  * without the tool already shows, and that state already had to work.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 
 /**

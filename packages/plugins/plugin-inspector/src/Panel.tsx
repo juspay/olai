@@ -422,7 +422,7 @@ function Environment(props: { readonly values: ReadonlyArray<EnvironmentReading>
         takes terms and values as its own children and nothing else. */}
     <dt><Tip text={one.key}><span>{sentenceOf(one.says || one.key)}</span></Tip></dt>
     <dd class="plugins-env" data-testid={TESTID.pluginConfig} data-config={one.key} data-value={environmentValue(one)} data-set-by="env">
-      <span class={one.set ? "" : "plugins-muted"}>{one.kind === "secret" ? (one.set ? "Set" : "Not set") : one.value === undefined ? "Not set" : <code>{one.value}</code>}</span>
+      <span class={{ "plugins-muted": !one.set }}>{one.kind === "secret" ? (one.set ? "Set" : "Not set") : one.value === undefined ? "Not set" : <code>{one.value}</code>}</span>
       <code class="plugins-env-key">{one.key}</code>
     </dd>
   </>}</For>
@@ -515,7 +515,7 @@ function PluginRow(props: {
             <Show when={shown() !== plugin().name}><span class="sr-only">{plugin().name}</span></Show>
           </Tip>
         }>
-          <button type="button" class="plugins-name" aria-expanded={open()} aria-controls={detailId}
+          <button type="button" class="plugins-name" aria-expanded={open() ? "true" : "false"} aria-controls={detailId}
             onClick={() => props.panel.state.setExpanded(plugin().name, !open())}>
             <Chevron />
             <span class="plugins-name-text">{shown()}</span>

@@ -1,6 +1,5 @@
-import { createMemo } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { ShownProvider, useShown } from "olai-plugin-navigation/routing"
-import { createEffect, createSignal, onCleanup } from "solid-js"
 import { documentBox } from "@olai/web/client/carry.ts"
 import { carriedNodes } from "olai-plugin-outlines/carry"
 import { carriedText } from "../../carry.ts"
@@ -11,7 +10,6 @@ import { inserted } from "../chat/completion.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { CLEARANCE } from "olai-plugin-layout/clearance"
 import { ConversationUIProvider } from "../chat/ui.tsx"
-import { Show } from "solid-js"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
 import { unfolded } from "./folding.ts"
@@ -127,7 +125,7 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
       <Fetching chat={props.chat} />
       <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
         <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} />
-        <div class={props.page ? FOOT : "contents"}>
+        <div class={{ [FOOT]: props.page === true, contents: props.page !== true }}>
           <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
           <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
         </div>

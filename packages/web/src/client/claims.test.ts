@@ -310,7 +310,7 @@ test("only the outline's scaffolding is marked as a sweep surface", () => {
 // The other two attributes a row's LINE and its HANDLE wear, swept for the same
 // reason and with the same shape. Each is declared once as a constant and
 // written out once as a literal, because a JSX spread would put every attribute
-// of those elements — including the row line's `classList` — on Solid's runtime
+// of those elements — including the row line's `class` object — on Solid's runtime
 // spread path, per row, per frame. A literal cannot be renamed by the type
 // checker; these are what hold the two spellings together.
 test("a row's line is marked in exactly the module that reads it and the tree that draws it", () => {

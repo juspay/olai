@@ -1,4 +1,3 @@
-import { createSelector } from "solid-js"
 /**
  * WHICH of the waiting files this commit is going to record.
  *
@@ -26,7 +25,7 @@ import { createSelector } from "solid-js"
  */
 
 import { type Claims, composed, type NodeChange, type Other, type Pending } from "@olai/format"
-import { type Accessor, createSignal, type Signal } from "solid-js"
+import { type Accessor, createSelector, createSignal, type Signal } from "solid-js"
 
 export interface Selection {
   /** Whether this path is going in. */

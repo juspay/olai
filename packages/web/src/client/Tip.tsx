@@ -30,8 +30,8 @@
  * is a fact about the text and the window rather than one we can be told.
  */
 import { TESTID } from "@olai/ui-primitives/testids.ts"
-import { createContext, useContext, createEffect, createSignal, type JSX, onCleanup, onMount, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { createContext, useContext, createEffect, createSignal, onCleanup, onMount, Show } from "solid-js"
+import { Portal, type JSX } from "@solidjs/web"
 
 import { LAYER } from "./layer.ts"
 
@@ -54,7 +54,7 @@ interface At {
 
 const Tips = createContext<ReturnType<typeof createTips>>()
 export function TipScope(props: { readonly children: JSX.Element }) {
-  return <Tips.Provider value={createTips()}>{props.children}</Tips.Provider>
+  return <Tips value={createTips()}>{props.children}</Tips>
 }
 
 export const TipFloor = createContext<() => number>(() => 0)
@@ -179,7 +179,11 @@ export function Tip(props: {
           // `whitespace-pre-line` rather than plain wrapping: a story told in
           // LINES (the ⏱ chip's rounds, one per line) must not collapse into
           // one run — and a text without newlines is drawn exactly as before.
-          class={`pointer-events-none fixed ${props.layer ?? LAYER.page} max-w-[min(24rem,calc(100vw-1rem))] rounded-control border border-rule/60 bg-panel px-2 py-1 text-label whitespace-pre-line text-ink shadow-raised`}
+          class={[
+            "pointer-events-none fixed",
+            props.layer ?? LAYER.page,
+            "max-w-[min(24rem,calc(100vw-1rem))] rounded-control border border-rule/60 bg-panel px-2 py-1 text-label whitespace-pre-line text-ink shadow-raised",
+          ]}
           style={{ left: `${drawn.at.left}px`, top: `${drawn.at.top}px` }}
           data-testid={TESTID.tip}
           role="presentation"

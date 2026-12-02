@@ -29,7 +29,8 @@
  * weather.
  */
 
-import { type Accessor, createContext, createMemo, type JSX, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { type Accessor, createContext, createMemo, useContext } from "solid-js"
 
 import { type CiRun, type CiRuns, NO_RUNS } from "olai-plugin-odu/appliance/wire"
 
@@ -72,5 +73,5 @@ export function createRuns(runs: Accessor<CiRuns | undefined>): Runs {
 }
 
 export function RunsProvider(props: {readonly value: Runs;readonly children: JSX.Element}): JSX.Element {
-  return <RunsContext.Provider value={props.value}>{props.children}</RunsContext.Provider>
+  return <RunsContext value={props.value}>{props.children}</RunsContext>
 }

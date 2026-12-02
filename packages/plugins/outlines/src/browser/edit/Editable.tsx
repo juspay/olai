@@ -1,5 +1,4 @@
 import { usePaneId, useShown } from "olai-plugin-navigation/routing"
-import { createEffect, createSignal } from "solid-js"
 import { carriedText } from "olai-plugin-chat/carry"
 import { documentBox } from "@olai/web/client/carry.ts"
 import { landings } from "../landings.ts"
@@ -70,7 +69,8 @@ import { useUndo } from "./undoing.ts"
  */
 
 import { printAddress, type Row } from "@olai/format"
-import { type Accessor, createMemo, type JSX, onCleanup, onMount, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { createFoldReading } from "../fold/reading.ts"
 import { Aiming } from "../drag/Aiming.tsx"

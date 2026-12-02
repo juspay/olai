@@ -24,7 +24,8 @@
  */
 import type { Address } from "@olai/format"
 import type { Hung } from "@olai/plugin-api"
-import { type Accessor, type JSX, mapArray } from "solid-js"
+import { type Accessor, mapArray } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { FilePage } from "./index.ts"
 import type { FilePageFace } from "./slots.ts"

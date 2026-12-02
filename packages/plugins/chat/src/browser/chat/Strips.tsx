@@ -29,7 +29,8 @@
  * another chip.
  */
 
-import { createEffect, createMemo, createSignal, createUniqueId, type JSX, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { notHere } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -106,8 +107,8 @@ export function StripChips(props: { readonly chat: Chat }) {
     <Show when={present(chip.strip)}>
       <button
         type="button"
-        class={`${CHIP} ${chip.tone ?? ""}`}
-        aria-expanded={picker.showing() === chip.strip}
+        class={[CHIP, chip.tone]}
+        aria-expanded={picker.showing() === chip.strip ? "true" : "false"}
         aria-controls={panel}
         data-testid={TESTID.chatBarChip}
         data-strip={chip.strip}
@@ -147,7 +148,8 @@ export function StripChips(props: { readonly chat: Chat }) {
       ref={picker.setList}
       hidden={!picker.open()}
       data-testid={TESTID.chatBarPanel}
-      class={`absolute inset-x-3 ${up() ? "bottom-full mb-1" : "top-full mt-1"} ${LAYER.page} rounded-surface border border-rule bg-panel text-ink shadow-raised`}
+      class={["absolute inset-x-3", { "bottom-full mb-1": up(), "top-full mt-1": !up() },
+        LAYER.page, "rounded-surface border border-rule bg-panel text-ink shadow-raised"]}
     >
       <Shown strip="plan"><Plan chat={props.chat} /></Shown>
       <Shown strip="tools"><Roster chat={props.chat} /></Shown>

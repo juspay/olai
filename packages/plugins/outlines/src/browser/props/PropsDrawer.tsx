@@ -1,4 +1,4 @@
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 /**
  * A node's properties, as a RUN OF CHIPS: `key value` pairs on one wrapping
  * line, the key small and muted, the value first-class — a compact byline under
@@ -154,8 +154,7 @@ import { Dynamic } from "solid-js/web"
  */
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
 import { TESTID as IDS_UI_PRIMITIVES } from "@olai/ui-primitives/testids.ts"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, createSignal, For, Index, Show } from "solid-js"
+import { createMemo, createSignal, For, Show } from "solid-js"
 
 import type { Entry } from "olai-plugin-outlines/property-values"
 import { type Door, doorFor } from "./door.ts"
@@ -386,13 +385,13 @@ export function PropsDrawer(props: {
           class="mt-0.5 mb-1 flex flex-wrap items-baseline gap-1 text-body leading-snug"
           data-testid={IDS_UI_PRIMITIVES.props}
         >
-        {/* `<Key>`, not `<For>`, for the reason the tree uses it
-            (`../Tree.tsx`): `customEntries` mints fresh entries from a node
+        {/* A KEYED `<For>`, not the default one, for the reason the tree uses
+            it (`../Tree.tsx`): `customEntries` mints fresh entries from a node
             that is itself a fresh object per frame on a ROW, so drawn by
             reference every chip of every row would be rebuilt on every frame
             of the page. Keyed by {@link keyOf}, which is where the one thing
             that could collide is answered. */}
-        <Key each={laid().run} by={keyOf}>
+        <For each={laid().run} keyed={keyOf}>
           {(laid) => (
             <>
               <Chip
@@ -431,7 +430,7 @@ export function PropsDrawer(props: {
               />
             </>
           )}
-        </Key>
+        </For>
         <Show when={naming()}>
           <NewChip
             onCommit={(key, value) => void commit(null, key, value)}
@@ -471,10 +470,10 @@ export function PropsDrawer(props: {
           belongs to the block, because a block already owns the width a chip
           never had. Outside the run's `<Show>` for the said line's reason
           below: a run can be empty of chips and still have blocks in it. */}
-      <Key each={laid().blocks} by={one => one.entry.key}>{one =>
+      <For each={laid().blocks} keyed={one => one.entry.key}>{one =>
         <Dynamic component={one().block} entry={one().entry} chrome={BLOCK_CHROME}
           onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: one().entry.key, value: one().entry.value })} />
-      }</Key>
+      }</For>
       {/* THE OPEN LIVE PANE — what a chip's press opened, drawn HERE rather
           than beside the chip for the reason a block is a block: a chip is an
           inline box in a wrapping line and cannot carry a grid, so the pane
@@ -484,10 +483,10 @@ export function PropsDrawer(props: {
           matrix's own clock cost a person looking at it (`../ci/RunMatrix.tsx`).
           Placed after the blocks so a node with both keeps the door-and-row
           reading order the file's own key order gives it. */}
-      <Key each={laid().run.filter(one => one.pane !== undefined && paned() === one.entry.key)} by={one => one.entry.key}>{one =>
+      <For each={laid().run.filter(one => one.pane !== undefined && paned() === one.entry.key)} keyed={one => one.entry.key}>{one =>
         <Dynamic component={one().pane} entry={one().entry} chrome={BLOCK_CHROME}
           onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: one().entry.key, value: one().entry.value })} />
-      }</Key>
+      }</For>
       {/* THE ANSWER OUTLIVES THE RUN. The line hangs off the drawer's own
           component rather than beside the chips, because one answer needs
           exactly that: a chip whose key was dropped under its open, typed
@@ -597,11 +596,13 @@ function Chip(props: {
   const opens = () => (props.entry.system ? undefined : props.onOpen)
   return (
     <span
-      class={CHIP}
-      classList={{
-        "items-baseline rounded-full": !folds(),
-        "items-start rounded-control": folds(),
-      }}
+      class={[
+        CHIP,
+        {
+          "items-baseline rounded-full": !folds(),
+          "items-start rounded-control": folds(),
+        },
+      ]}
       data-testid={IDS_UI_PRIMITIVES.prop}
       data-key={props.entry.key}
       data-system={props.entry.system ? "true" : undefined}
@@ -688,11 +689,11 @@ function Chip(props: {
  * The comma rides BETWEEN members rather than after each: unlike the run's old
  * dot it sits inside one chip and cannot start a line.
  *
- * `<Index>` rather than `<Key>` because these are STRINGS and a list may hold
- * the same one twice (`{"reviewer":["pi","pi"]}` is a badly written record, not
- * an impossible one) — one value handed to a keyed helper twice is a crash
- * rather than a wrong draw. Position is the honest identity for a list whose
- * members are its content.
+ * An UNKEYED `<For>` (`keyed={false}`) rather than a keyed one because these
+ * are STRINGS and a list may hold the same one twice (`{"reviewer":["pi","pi"]}`
+ * is a badly written record, not an impossible one) — one value handed to a
+ * keyed list twice is a crash rather than a wrong draw. Position is the honest
+ * identity for a list whose members are its content.
  */
 function Values(props: {
   readonly values: ReadonlyArray<string>
@@ -702,7 +703,7 @@ function Values(props: {
   readonly onOpen?: () => void
 }) {
   return (
-    <Index each={props.values}>
+    <For each={props.values} keyed={false}>
       {(value, index) => (
         <>
           <Show when={index > 0}>
@@ -715,7 +716,7 @@ function Values(props: {
           />
         </>
       )}
-    </Index>
+    </For>
   )
 }
 
@@ -1029,17 +1030,20 @@ function Box(props: {
   return (
     <input
       type="text"
-      class={`${TARGET} md:min-h-0 min-w-0 rounded-control border border-rule bg-paper px-1 py-0 text-ink`}
-      classList={{
-        "font-mono text-caption w-16": props.mono === true,
-        // `min-w-*` beside the `flex-1`, and it is load-bearing rather than
-        // taste: `flex: 1 1 0%` in a SHRINK-TO-FIT box (the chip is an
-        // `inline-flex`) resolves to no width at all when the box is empty,
-        // because there is no content for the chip to size itself around. An
-        // add chip on a 390pt screen drew a key box and a value box nobody
-        // could see or type in.
-        "flex-1 min-w-28 text-body": props.wide === true,
-      }}
+      class={[
+        TARGET,
+        "md:min-h-0 min-w-0 rounded-control border border-rule bg-paper px-1 py-0 text-ink",
+        {
+          "font-mono text-caption w-16": props.mono === true,
+          // `min-w-*` beside the `flex-1`, and it is load-bearing rather than
+          // taste: `flex: 1 1 0%` in a SHRINK-TO-FIT box (the chip is an
+          // `inline-flex`) resolves to no width at all when the box is empty,
+          // because there is no content for the chip to size itself around. An
+          // add chip on a 390pt screen drew a key box and a value box nobody
+          // could see or type in.
+          "flex-1 min-w-28 text-body": props.wide === true,
+        },
+      ]}
       data-testid={props.testid}
       data-key={props.about}
       placeholder={props.placeholder}

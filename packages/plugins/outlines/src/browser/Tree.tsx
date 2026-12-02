@@ -75,8 +75,7 @@ import { dressed } from "./faces.ts"
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { isOverdue, type Row, shownRecord } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
-import { createEffect, createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 
 import { Aside } from "./Aside.tsx"
 import { blockedIds, WAITING_DIM } from "./blocked.ts"
@@ -176,28 +175,29 @@ export function Tree(props: {
         data-sweep=""
         data-testid={TESTID.outlineTree}
       >
-        {/* `<Key>`, not `<For>`, and `Row.key` is why it can be. `<For>` compares
-            by REFERENCE, and what arrives is a value off the wire: a page reading
-            is re-derived on the server per published revision, so the rows in a
-            frame are not the objects the last frame carried. Keyed by the id the
-            format already mints per PLACE, each row is held across the frame —
-            its DOM, its collapse memo and its rendered note with it — and only
-            the bindings whose values actually moved re-run.
+        {/* A KEYED `<For>`, not the default one, and `Row.key` is why it can be.
+            A `<For>` left to itself compares by REFERENCE, and what arrives is a
+            value off the wire: a page reading is re-derived on the server per
+            published revision, so the rows in a frame are not the objects the
+            last frame carried. Keyed by the id the format already mints per
+            PLACE, each row is held across the frame — its DOM, its collapse memo
+            and its rendered note with it — and only the bindings whose values
+            actually moved re-run.
 
             WHAT THE STORE DOES UNDER THAT MOVED, and the comment used to say the
             opposite: the merge REPLACED every element of every array, so a fresh
             object arrived per row per frame even when the frame repeated itself,
-            and `keyArray` handed every `Branch` a new one — the DOM survived and
-            all ~25 bindings per row re-ran anyway (the audit's 2.11). Since
+            and the keyed map handed every `Branch` a new one — the DOM survived
+            and all ~25 bindings per row re-ran anyway (the audit's 2.11). Since
             `@olai/surface`'s `page` stream declares `arrayKey: "key"`, the merge
             recycles a row by that same key: an identical frame notifies nothing,
             a changed row notifies that row, and a REORDER moves the objects this
-            `<Key>` is following. `Tree.browsertest.ts` measures both sides. The
+            key is following. `Tree.browsertest.ts` measures both sides. The
             key here is what makes that possible and is not made redundant by it —
             it is the same identity, now agreed on at the merge as well as here. */}
-        <Key each={props.rows} by="key">
+        <For each={props.rows} keyed={(row) => row.key}>
           {(row) => <Branch row={row()} depth={0} />}
-        </Key>
+        </For>
       </ul>
     </RowForms></FoldProvider>
   )
@@ -518,10 +518,12 @@ function Branch(props: {
 
   return (
     <li
-      class="my-0"
-      // A section's branch carries its heading's measured height, which every
-      // jump target inside it reads as its scroll margin (`../all.css`).
-      classList={{ "olai-section": section() }}
+      class={[
+        "my-0",
+        // A section's branch carries its heading's measured height, which every
+        // jump target inside it reads as its scroll margin (`../all.css`).
+        { "olai-section": section() },
+      ]}
       style={section() && band() !== undefined ? { "--olai-pinned-band": `${band()}px` } : undefined}
       // The item's own box is scaffolding too — the indent strip beside a
       // child list, the margin left of a note — so a press there is a sweep
@@ -596,9 +598,47 @@ function Branch(props: {
         // (./NodeLine.tsx), and centring would set the bullet and the fold
         // triangle beside the middle of the paragraph rather than its first
         // line. A day page's row was already aligned this way (./DatedRow.tsx).
-        class={`group/row ${ROW_LINE} ${HELD} ${
-          WAITING_DIM(props.row.blocked)
-        } ${CONTEXT_DIM(narrowed, shownId())}`}
+        class={[
+          "group/row",
+          ROW_LINE,
+          HELD,
+          WAITING_DIM(props.row.blocked),
+          CONTEXT_DIM(narrowed, shownId()),
+          // Two ways of being THE row, drawn in one accent and told apart by
+          // weight: the caret fills its row, a reference outlines the row it
+          // points at. One vocabulary, because "this is the one" is one thing to
+          // say — and two tones, because a row can be both at once and a reader
+          // pointed at a row they are already typing in should not see the
+          // highlight simply not appear.
+          {
+            // A SECTION holds its place at the top of the reading while its own
+            // branch scrolls past — `position: sticky` inside this row's own
+            // `<li>`, which is exactly the branch it heads, so it lets go the
+            // moment the next section arrives. The scroll owner supplies the
+            // chrome offset: header plus strip for the document, zero within
+            // a split pane whose scrollport already clears both. The layer is
+            // {@link LAYER.row}: over the rows it covers, under every piece of
+            // chrome. Overlays that hang off a row (the `•••` menu, the
+            // title-cell completions) portal out of this context — a heading
+            // left at the same layer as an in-tree menu is the heading that
+            // paints through it (`menu-under-headers`).
+            [`sticky top-[var(--height-chrome)] mt-2 py-1 ${LAYER.row}`]: section(),
+            // ...and an opaque backdrop, or the rows would read through it. NOT
+            // when this row is the caret's or is picked: those wear a wash of
+            // their own, and two backgrounds on one element is a race between two
+            // utilities rather than a decision.
+            "bg-paper": section() && !editing() && !picked(),
+            "rounded-control bg-accent/8": editing() || picked(),
+            "rounded-control ring-1 ring-accent/35": focused(),
+            // A PICKED row wears the same accent wash the caret's row does —
+            // "this is one of the ones" is the same thing to say, and a caret and
+            // a pick are never on screen together. A row in the air fades, so the
+            // eye follows the line that says where it is going rather than the
+            // rows it left. (It is folded into the editing arm above: one class
+            // string may be one key of this object, and the two washes are one.)
+            "opacity-40": carried(),
+          },
+        ]}
         // The phone's door to the `•••` menu: hold a finger on the row. Touch
         // only, so a mouse and a pen are untouched — and so is the page, which
         // goes on scrolling under a finger that moves (./longPress.ts).
@@ -609,45 +649,11 @@ function Branch(props: {
         //
         // Named one by one rather than spread: a spread anywhere on an element
         // moves EVERY attribute of it onto Solid's runtime `spread` path,
-        // where the `classList` beside them is diffed key by key on every
+        // where the `class` object beside them is diffed key by key on every
         // frame the store publishes — for every row in the outline. The two
         // handlers are the whole of `LongPress`.
         onPointerDown={menu.hold.onPointerDown}
         onContextMenu={menu.hold.onContextMenu}
-        // Two ways of being THE row, drawn in one accent and told apart by
-        // weight: the caret fills its row, a reference outlines the row it
-        // points at. One vocabulary, because "this is the one" is one thing to
-        // say — and two tones, because a row can be both at once and a reader
-        // pointed at a row they are already typing in should not see the
-        // highlight simply not appear.
-        classList={{
-          // A SECTION holds its place at the top of the reading while its own
-          // branch scrolls past — `position: sticky` inside this row's own
-          // `<li>`, which is exactly the branch it heads, so it lets go the
-          // moment the next section arrives. The scroll owner supplies the
-          // chrome offset: header plus strip for the document, zero within
-          // a split pane whose scrollport already clears both. The layer is
-          // {@link LAYER.row}: over the rows it covers, under every piece of
-          // chrome. Overlays that hang off a row (the `•••` menu, the
-          // title-cell completions) portal out of this context — a heading
-          // left at the same layer as an in-tree menu is the heading that
-          // paints through it (`menu-under-headers`).
-          [`sticky top-[var(--height-chrome)] mt-2 py-1 ${LAYER.row}`]: section(),
-          // ...and an opaque backdrop, or the rows would read through it. NOT
-          // when this row is the caret's or is picked: those wear a wash of
-          // their own, and two backgrounds on one element is a race between two
-          // utilities rather than a decision.
-          "bg-paper": section() && !editing() && !picked(),
-          "rounded-control bg-accent/8": editing() || picked(),
-          "rounded-control ring-1 ring-accent/35": focused(),
-          // A PICKED row wears the same accent wash the caret's row does —
-          // "this is one of the ones" is the same thing to say, and a caret and
-          // a pick are never on screen together. A row in the air fades, so the
-          // eye follows the line that says where it is going rather than the
-          // rows it left. (It is folded into the editing arm above: one class
-          // string may be one key of this object, and the two washes are one.)
-          "opacity-40": carried(),
-        }}
         data-testid={TESTID.nodeGutter}
         // What a gesture measures — a drag's gaps, a sweep's crossings. On the
         // LINE and not on the item, because an item's box contains every row
@@ -657,7 +663,7 @@ function Branch(props: {
         //
         // Written out rather than spread from that constant, which is the same
         // rule `data-sweep` above follows and matters MOST here: this element
-        // carries the `classList` beside it, and a spread anywhere on it puts
+        // carries the `class` object beside it, and a spread anywhere on it puts
         // every attribute — those two toggles included — on Solid's runtime
         // spread path, diffed key by key on every frame the store publishes,
         // for every row in the outline. A static attribute NAME with a dynamic
@@ -710,14 +716,13 @@ function Branch(props: {
               type="button"
               class={`${HOVER_CELL} ${HOVER_REVEAL} cursor-pointer border-0 bg-transparent p-0 text-caption leading-none text-muted hover:text-ink`}
               data-testid={TESTID.toggle}
-              aria-expanded={!collapsed()}
+              aria-expanded={collapsed() ? "false" : "true"}
               aria-label={collapsed() ? "Expand" : "Collapse"}
               onClick={() => setFolded([foldOf(props.row)], !collapsed())}
             >
               {/* Small filled triangle — Workflowy's chevron, rotated. */}
               <span
-                class="inline-block transition-transform duration-100"
-                classList={{ "-rotate-90": collapsed() }}
+                class={["inline-block transition-transform duration-100", { "-rotate-90": collapsed() }]}
                 aria-hidden="true"
               >
                 ▼
@@ -954,9 +959,9 @@ function Branch(props: {
         <ul class={CHILD_INDENT} data-sweep="">
           <Ghosts parked={parked("under")} live={live("under")} from={props.row.at.file} />
           <Show when={!collapsed()}>
-            <Key each={props.row.children} by="key">
+            <For each={props.row.children} keyed={(child) => child.key}>
               {(child) => <Branch row={child()} depth={props.depth + 1} />}
-            </Key>
+            </For>
           </Show>
         </ul>
       </Show>

@@ -22,7 +22,8 @@
 import { definePlugin, serviceTag } from "@olai/plugin-api"
 import type { Who } from "@olai/surface"
 import { Effect } from "effect"
-import { createSignal, type JSX } from "solid-js"
+import { createSignal } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 interface Viewer {
   readonly who: () => Who | null | undefined

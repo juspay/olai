@@ -60,7 +60,7 @@ import type { AgentChoice } from "olai-plugin-chat/wire"
 import { TESTID } from "../../testids.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import type { Who as Person } from "@olai/surface"
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 import { viewer } from "../viewer.ts"
 import { AgentMark, MARK } from "./AgentMark.tsx"
 import { PluginMark } from "./PluginMark.tsx"
@@ -136,14 +136,13 @@ export function Speaker(props: Faced) {
     props.party.of === "human" ? personTitle(person()) : undefined
   return (
     <div
-      class="mb-1 flex min-w-0 items-center gap-1.5 text-caption text-muted"
-      classList={{
+      class={["mb-1 flex min-w-0 items-center gap-1.5 text-caption text-muted", {
         // The face sits on the side its words do. `flex-row-reverse` rather
         // than a second class list: what changes is which end of the line the
         // mark is at, and mirroring the row is one statement of that where an
         // alignment plus an order would be two.
         "flex-row-reverse": onTheRight(props.party),
-      }}
+      }]}
       data-testid={TESTID.chatSpeaker}
       data-speaker={props.party.of}
       data-speaker-name={called()}
@@ -161,7 +160,7 @@ export function Speaker(props: Faced) {
                 alt=""
                 width={14}
                 height={14}
-                referrerPolicy="no-referrer"
+                referrerpolicy="no-referrer"
                 /* A face per message, fourteen pixels across, in a column that
                    can be hundreds of rows long — and every one of them a fetch
                    to somebody else's host. So it waits until its row is near

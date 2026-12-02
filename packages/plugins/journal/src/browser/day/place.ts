@@ -3,7 +3,7 @@
  *
  * A day crosses the whole set, and `parent` never crosses a file, so the
  * file/id pair names one record wherever it was written. Used both for
- * `<Key>` identity and for note-expand, the same way `Row.key` names a place
+ * `<For keyed>` identity and for note-expand, the same way `Row.key` names a place
  * in a tree.
  */
 

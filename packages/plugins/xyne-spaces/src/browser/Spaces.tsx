@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE SPACES READOUT — whether this olai can post to a bound channel.
  *
@@ -7,7 +6,7 @@ import { createMemo } from "solid-js"
  * no feed to open — so it is a `<span>` rather than a `<button>`.
  */
 
-import { Show } from "solid-js"
+import { createMemo, Show } from "solid-js"
 
 import { TESTID } from "../testids.ts"
 

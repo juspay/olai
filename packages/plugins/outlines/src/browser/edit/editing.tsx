@@ -53,13 +53,15 @@ import {
   createContext,
   createEffect,
   createMemo,
-  type JSX,
+  createStore,
+  produce,
+  unwrap,
   batch,
   untrack,
   useContext,
   createSelector,
 } from "solid-js"
-import { createStore, produce, unwrap } from "solid-js/store"
+import type { JSX } from "@solidjs/web"
 import { Result } from "effect"
 
 import { datePick } from "../date/pick.ts"
@@ -266,9 +268,9 @@ export function EditorProvider(props: {
   readonly children: JSX.Element
 }) {
   return (
-    <EditorContext.Provider value={props.editor}>
+    <EditorContext value={props.editor}>
       {props.children}
-    </EditorContext.Provider>
+    </EditorContext>
   )
 }
 

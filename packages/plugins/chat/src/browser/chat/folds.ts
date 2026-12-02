@@ -1,7 +1,7 @@
 /** Per-conversation folds state, created by the conversation UI owner.
  * It survives folding within this tab activation and leaves with that owner. */
 
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 
 export const diffKey = (call: string, at: number, path: string): string =>
   `${call}\u0000${at}\u0000${path}`

@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * The Commit pill: what olai wrote, what it last recorded — and, since
  * `one-git-indicator`, whether git is in any state to record anything at all.
@@ -62,8 +61,8 @@ import { createMemo } from "solid-js"
  * which the preferences at the other end of the bar are the second consumer of.
  */
 
-import { For, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { createMemo, For, Show } from "solid-js"
+import { Portal } from "@solidjs/web"
 
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
 import {
@@ -182,9 +181,7 @@ export function Commit() {
           // the paper-page hover — muted words going dark — and on this bar
           // it painted the label the colour of the bar. The tip is a hover;
           // asking what the pill says made the pill unreadable.
-          class={`${PILL} min-w-9 max-w-[9rem] sm:max-w-none ${
-            inert() ? "opacity-60" : ""
-          }`}
+          class={[PILL, "min-w-9 max-w-[9rem] sm:max-w-none", { "opacity-60": inert() }]}
           data-testid={TESTID.commitPill}
           // The STATE as an attribute, so a scenario asserts on which face this
           // is rather than on the sentence it is rendered into.
@@ -202,11 +199,11 @@ export function Commit() {
           // Absent rather than `false` on the faces with no panel behind them:
           // a control that says it can expand and never does is a promise the
           // page does not keep.
-          aria-expanded={inert() ? undefined : panel.open()}
+          aria-expanded={inert() ? undefined : panel.open() ? "true" : "false"}
           // `aria-disabled`, NOT `disabled`. A disabled button takes no focus,
           // and the sentence below is the whole point of the control in exactly
           // the states where nothing can be written — see the header.
-          aria-disabled={inert() ? true : undefined}
+          aria-disabled={inert() ? "true" : undefined}
           aria-label={said()}
           onClick={() => {
             if (!inert()) panel.toggle()
@@ -255,8 +252,8 @@ export function Commit() {
           data-repo={commit.pending().repo._tag}
           data-auto={auto()}
           data-push-refused={pushSaid() === null ? undefined : "true"}
-          aria-expanded={inert() ? undefined : panel.open()}
-          aria-disabled={inert() ? true : undefined}
+          aria-expanded={inert() ? undefined : panel.open() ? "true" : "false"}
+          aria-disabled={inert() ? "true" : undefined}
           aria-label={said()}
           onClick={() => {
             if (!inert()) panel.toggle()

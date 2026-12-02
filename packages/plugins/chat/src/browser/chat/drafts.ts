@@ -1,7 +1,7 @@
 /** Per-conversation drafts state, created by the conversation UI owner.
  * It survives folding within this tab activation and leaves with that owner. */
 
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 
 /** `\u0000` is not in a JSON Schema property name or a transcript key, so one
  *  map does the work of a map of maps. */

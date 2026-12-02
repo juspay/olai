@@ -44,14 +44,13 @@
  * nothing.
  */
 
-import { Key } from "@solid-primitives/keyed"
 import { DOT } from "@olai/web/client/readout.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { CHIP_ALARM, CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, HEAD_ACTION, REGION, REGION_HEAD, REGION_LABEL, ROW_GAP } from "olai-plugin-layout/entry"
 import { WORD } from "@olai/surface"
 import type { BrowserManagement } from "@olai/surface/management"
-import { createMemo, createSelector, Show } from "solid-js"
+import { createMemo, createSelector, For, Show } from "solid-js"
 
 import { TESTID } from "../testids.ts"
 import { palette, router } from "./doors.ts"
@@ -123,13 +122,13 @@ export function Section(props: { readonly management: BrowserManagement }) {
         </Show>
       </div>
       <ul class="m-0 list-none p-0">
-        <Key each={rows()} by="name">
+        <For each={rows()} keyed={(row) => row.name}>
           {(row) => (
             <li>
               <Row plugin={row()} current={current(row().name)} />
             </li>
           )}
-        </Key>
+        </For>
       </ul>
       <Show when={rows().length === 0}><Empty /></Show>
     </section>
@@ -206,8 +205,7 @@ function Row(props: { readonly plugin: Defined; readonly current: boolean }) {
       aria-description={addressable()
         ? (props.plugin.source.description === "" ? undefined : props.plugin.source.description)
         : faultSaid(props.plugin)}
-      class={`${ENTRY_SHAPE} ${ROW_GAP} w-full text-left`}
-      classList={{ "opacity-60": mark() === "quiet" }}
+      class={[ENTRY_SHAPE, ROW_GAP, "w-full text-left", { "opacity-60": mark() === "quiet" }]}
       data-testid={TESTID.sectionRow}
       data-plugin={props.plugin.name}
       data-stage={stage()}

@@ -9,13 +9,12 @@ import type { CarriedPath } from "./carry.ts"
 
 import { TESTID } from "olai-plugin-files/testids"
 import { type BrokenFile, inOlaiDir, isTrashed, nameOf } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
+import type { JSX } from "@solidjs/web"
 import {
 createMemo,
 createSelector,
 createSignal,
 For,
-type JSX,
 lazy,
 Match,
 Show,
@@ -149,9 +148,9 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
                 its item is picked. */}
             <For each={kinds()}>{({ value: kind }) => <kind.Create />}</For>
             <ul class="m-0 list-none p-0" data-testid={TESTID.fileList}>
-              <Key each={tree()} by="key">
+              <For each={tree()} keyed={(row) => row.key}>
                 {(row) => <Entry row={row()} view={view} />}
-              </Key>
+              </For>
             </ul>
           </section>
 
@@ -188,7 +187,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
                   <FileAnatomy of={null} name="olai" broken={false} />
                 </div>
                 <ul class="m-0 ml-2.5 list-none border-l border-rule p-0 pl-1.5">
-                  <Key each={vault()} by={(file) => file}>
+                  <For each={vault()} keyed={(file) => file}>
                     {(file) => (
                       <VaultFile
                         file={file()}
@@ -196,7 +195,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
                         broken={(servedDirectory()?.broken() ?? NO_BROKEN)}
                       />
                     )}
-                  </Key>
+                  </For>
                 </ul>
               </li>
             </ul>
@@ -220,7 +219,7 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
         visible words for a different name to contradict. */}
     <Tip text="New outline or document">
       <button type="button" class={HEAD_ACTION} data-testid={TESTID.newFile}
-        aria-label="New outline or document" aria-haspopup="menu" aria-expanded={menu() !== null}
+        aria-label="New outline or document" aria-haspopup="menu" aria-expanded={menu() === null ? "false" : "true"}
         onPointerDown={() => { shutting = menu() !== null }}
         onClick={(event) => {
           // The sidebar body puts the phone drawer away on any click that
@@ -403,7 +402,7 @@ function Dir(props: {
           type="button"
           class={DIR}
           data-testid={TESTID.fileDirToggle}
-          aria-expanded={!folded()}
+          aria-expanded={folded() ? "false" : "true"}
           aria-label={folded() ? `Expand ${props.row.name}` : `Collapse ${props.row.name}`}
           onClick={(event) => {
             event.stopPropagation()
@@ -415,8 +414,7 @@ function Dir(props: {
                 0.55rem: that mark sat in the same cell and still read as a
                 different drawing. */}
             <svg
-              class="size-2.5 shrink-0 transition-transform duration-100"
-              classList={{ "-rotate-90": folded() }}
+              class={["size-2.5 shrink-0 transition-transform duration-100", { "-rotate-90": folded() }]}
               viewBox="0 0 10 10"
               fill="currentColor"
             >
@@ -442,9 +440,9 @@ function Dir(props: {
       </Tip>
       <Show when={!folded()}>
         <ul class="m-0 ml-2.5 list-none border-l border-rule p-0 pl-1.5">
-          <Key each={props.row.children} by="key">
+          <For each={props.row.children} keyed={(child) => child.key}>
             {(child) => <Entry row={child()} view={props.view} />}
-          </Key>
+          </For>
         </ul>
       </Show>
     </li>

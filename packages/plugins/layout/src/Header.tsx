@@ -156,12 +156,11 @@ export function Header(props: {
           `md:px-0` beside `md:pl-4 md:pr-2` loses to them in Tailwind's order
           and the railed leaf sat off the rail's centre (`./layout/entry.ts`
           says why two classes on one property are a trap). */}
-      <div class="flex shrink-0 items-center gap-2"
-        classList={{
+      <div class={["flex shrink-0 items-center gap-2", {
           "md:w-[var(--width-sidebar)]": props.menu !== undefined,
           "md:pl-4 md:pr-2": !railed(),
           "md:justify-center": railed(),
-        }}>
+        }]}>
         <Show when={props.menu}>
           {(menu) => (
             <button
@@ -169,7 +168,7 @@ export function Header(props: {
               class={`${TARGET_BOX} -ml-1 inline-flex items-center justify-center rounded-control text-muted hover:text-ink md:hidden`}
               data-testid={TESTID.sidebarToggle}
               data-open={menu().open}
-              aria-expanded={menu().open}
+              aria-expanded={menu().open ? "true" : "false"}
               aria-label={menu().open ? "Hide sidebar" : "Show sidebar"}
               onClick={() => menu().onToggle()}
             >
@@ -183,7 +182,7 @@ export function Header(props: {
               (`named.ts`): `olai [machine]`, so a laptop's olai and a
               NUC's are two bars a person can tell apart. The shell's word
               while it has not — a first paint, not a wrong name. */}
-          <span class="truncate" classList={{ "sr-only": railed() }}>{calledApp() ?? "olai"}</span>
+          <span class={["truncate", { "sr-only": railed() }]}>{calledApp() ?? "olai"}</span>
         </h1>
       </div>
 

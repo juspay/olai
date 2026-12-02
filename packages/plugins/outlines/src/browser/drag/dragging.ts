@@ -168,7 +168,7 @@ export const useDragging = (): Dragging => {
   return dragging
 }
 
-export const DraggingProvider = DraggingContext.Provider
+export const DraggingProvider = DraggingContext
 
 export const createDragging = (
   page: {

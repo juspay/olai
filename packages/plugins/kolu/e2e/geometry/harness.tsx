@@ -18,7 +18,7 @@
  * #2217 — so they are placeholders here and the shots say so. The human is
  * choosing GEOMETRY, not hues.
  */
-import { render } from "solid-js/web"
+import { render } from "@solidjs/web"
 
 import { DockRow, DockSection } from "@kolu/solid-dockrow"
 import {

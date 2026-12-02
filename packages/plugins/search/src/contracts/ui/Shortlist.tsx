@@ -9,7 +9,7 @@
  * the rows with the same cursor, and both send one write per take. Before this
  * file they were that TWICE — the same input with the same focus-on-attach
  * ritual, the same four-key switch, the same failure line, the same
- * `<Index>`-over-`Result` list at the same height, and the same `data-asked`
+ * non-keyed `<For>`-over-`Result` list at the same height, and the same `data-asked`
  * convention — differing only in a testid and in what a take sends. That is the
  * confession `../edit/RowPanel.tsx` was extracted on, one panel-kind over: a
  * rule held by two copies and a comment holds in one of them the day it
@@ -49,9 +49,8 @@
  * refused in the other direction.
  */
 import type { Claims } from "@olai/format"
-import type { Signal } from "solid-js"
 import type { NodeHit } from "@olai/format"
-import { type Accessor, createMemo, createSelector, createSignal, Index, onMount, Show } from "solid-js"
+import { type Accessor, createMemo, createSelector, createSignal, For, onMount, Show, type Signal } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { listKey } from "@olai/web/client/keys.ts"
@@ -181,12 +180,12 @@ export function Shortlist(props: {
    * where a hit becomes a row for all four doors that draw this list.
    *
    * A MEMO rather than a call per binding, for {@link verdicts}' reason one
-   * block down: the four lines of a row each want it, and `<Index>` re-runs a
-   * binding rather than the row around it.
+   * block down: the four lines of a row each want it, and a non-keyed `<For>`
+   * re-runs a binding rather than the row around it.
    */
   const rows = createMemo(() => hits().map(hit => hitRow(hit)))
 
-  /** The row at `index`. `<Index>` walks the same list this is built from, so
+  /** The row at `index`. The list walks the same hits this is built from, so
    *  there is always one; the `!` is that, said. */
   const row = (index: number): HitRow => rows()[index]!
 
@@ -345,9 +344,9 @@ export function Shortlist(props: {
       </Show>
 
       <ul class="m-0 max-h-56 list-none overflow-x-hidden overflow-y-auto p-0">
-        {/* `<Index>` rather than `<For>`: the rows are positional, there are at
-            most eight, and every keystroke mints fresh hits. */}
-        <Index each={hits()}>
+        {/* `keyed={false}` rather than a keyed list: the rows are positional,
+            there are at most eight, and every keystroke mints fresh hits. */}
+        <For each={hits()} keyed={false}>
           {(hit, index) => (
             // The verdict is a fact about the ROW rather than a tone: a hit
             // that cannot be taken is dimmed so a reader scanning the list can
@@ -355,7 +354,7 @@ export function Shortlist(props: {
             // the one under the cursor cannot.
             <li
               data-refused={verdicts()[index] === null ? undefined : "true"}
-              classList={{ "opacity-60": verdicts()[index] !== null }}
+              class={{ "opacity-60": verdicts()[index] !== null }}
             >
               <Result
                 claims={props.claims}
@@ -372,7 +371,7 @@ export function Shortlist(props: {
               />
             </li>
           )}
-        </Index>
+        </For>
       </ul>
 
       {/* `../Refused.tsx`, which is the component that exists so a refusal is

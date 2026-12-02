@@ -1,7 +1,8 @@
 import { localLink, type Intent } from "@olai/surface"
 /** Stateless route consumers. They receive the navigation provider through
  * context; importing this contract starts no history, observer or timer. */
-import { type Accessor,createContext,createMemo,type JSX,useContext } from "solid-js"
+import { type Accessor,createContext,createMemo,useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { elsewhereOf, ELSEWHERE_SELECTOR } from "./elsewhere.ts"
 import type { Landing } from "./landing.ts"
@@ -145,16 +146,16 @@ export function RouterProvider(
   props: { readonly router: Router; readonly children: JSX.Element },
 ) {
   return (
-    <RouterContext.Provider value={props.router}>
+    <RouterContext value={props.router}>
       {props.children}
-    </RouterContext.Provider>
+    </RouterContext>
   )
 }
 
 export const useMaybeRouter = (): Router | undefined => useContext(RouterContext)
 const ShownContext = createContext<Accessor<boolean>>()
 export function ShownProvider(props: { readonly shown: Accessor<boolean>; readonly children: JSX.Element }) {
-  return <ShownContext.Provider value={props.shown}>{props.children}</ShownContext.Provider>
+  return <ShownContext value={props.shown}>{props.children}</ShownContext>
 }
 export const useShown = (): Accessor<boolean> => {
   const shown = useContext(ShownContext)

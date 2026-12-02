@@ -30,7 +30,7 @@
  * Activation-owned, like everything else on the roster ({@link
  * ./answered.tsx}): a tab that recomposed is not a tab mid-press.
  */
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 
 /** A start this tab has made and not yet seen the end of, or the reason the
  *  last one on this node did not happen. */

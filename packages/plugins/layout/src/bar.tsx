@@ -7,7 +7,7 @@ import { createPopover } from "@olai/web/client/popover.ts"
 import { DOT, PANEL_BOX, PILL } from "@olai/web/client/readout.ts"
 import { desktop } from "./layout/live.ts"
 import { Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 const panelPopover = (): AppPopover => {
   const popover = createPopover()

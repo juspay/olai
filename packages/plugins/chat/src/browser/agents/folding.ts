@@ -1,5 +1,5 @@
 /** Fold state is local to this browser plugin activation, never persisted. */
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 
 export const createFolding = () => {

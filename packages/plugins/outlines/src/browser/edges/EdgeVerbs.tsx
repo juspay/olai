@@ -43,7 +43,7 @@ export function EdgeVerbs(props: {
             // `aria-expanded` and nothing beside it: whether this panel is up
             // is ONE fact, and the `data-` twin it had was a second spelling
             // of it that nothing read.
-            aria-expanded={props.openFor === one.relation}
+            aria-expanded={props.openFor === one.relation ? "true" : "false"}
             onClick={() => props.open(one.relation)}
           >
             {one.verb}

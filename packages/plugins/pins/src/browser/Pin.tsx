@@ -69,13 +69,12 @@ export function Pin(props: {
   const href = () => { const target = props.pin.target; return target.kind === "page" ? router.routes.href(target.route) : router.routes.layoutHref(target.workspace) }
   return (
     <li
-      class="group/pin relative mb-0.5"
+      class={["group/pin relative mb-0.5", { "opacity-40": props.lifted }]}
       data-testid={TESTID.pin}
       data-pin={props.pin.id}
       data-at={href()}
       data-kind={props.pin.target.kind}
       data-lifted={props.lifted ? "true" : undefined}
-      classList={{ "opacity-40": props.lifted }}
       // THE WHOLE ROW IS THE HANDLE, which is what a shelf of five doors wants
       // and what a tree of a thousand rows could not have (there the handle is
       // the bullet, because the row is text somebody selects). The press is

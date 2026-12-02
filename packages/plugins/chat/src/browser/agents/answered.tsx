@@ -9,10 +9,10 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  type JSX,
   useContext,
   onCleanup,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { createRosterTable } from "./table.ts"
 import { pickable } from "./choices.ts"
 import { createStarts, type Starts } from "./starts.ts"
@@ -213,7 +213,7 @@ const AgentsContext = createContext<Roster>()
 
 /** Each contribution carries the same activation-owned roster to its children. */
 export function AgentsProvider(props: { readonly value: Roster; readonly children: JSX.Element }) {
-  return <AgentsContext.Provider value={props.value}>{props.children}</AgentsContext.Provider>
+  return <AgentsContext value={props.value}>{props.children}</AgentsContext>
 }
 
 /** The roster as the server last answered it — or a throw when a consumer is

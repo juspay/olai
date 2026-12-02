@@ -1,7 +1,6 @@
-import { createStore, produce } from "solid-js/store"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, createStore, getOwner, on, onCleanup, produce, runWithOwner } from "solid-js"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
-import { type Accessor, createEffect, createMemo, createSignal, on, createRoot, getOwner, runWithOwner, onCleanup } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import type { PanelAddress } from "../../wire/session.ts"
 import type { Conversing } from "../../sessions.ts"

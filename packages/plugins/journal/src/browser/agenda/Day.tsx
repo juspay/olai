@@ -44,8 +44,7 @@
  */
 
 import { isOverdue, owedFact, type Standing } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
 
 import { CRUMB } from "olai-plugin-outlines/chrome"
 import { DayNode } from "../day/DayNode.tsx"
@@ -233,7 +232,7 @@ export function Day(props: {
           <ul class={`m-0 list-none p-0 ${SPINE_INDENT}`}>
             {/* An entry is one record of the set, which `file/id` names the
                 same way `Row.key` names a place in a tree. */}
-            <Key each={rows()} by={placeOf}>
+            <For each={rows()} keyed={placeOf}>
               {(dated) => (
                 <DayNode
                   dated={dated()}
@@ -245,7 +244,7 @@ export function Day(props: {
                   )}
                 />
               )}
-            </Key>
+            </For>
           </ul>
         </Show>
       </div>

@@ -34,7 +34,8 @@
  * a refusal leaves the row exactly where it was with the reason under it.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { createContext, type JSX, Show, useContext } from "solid-js"
+import { createContext, Show, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { MovePicker } from "./MovePicker.tsx"
 import { createMoving as createGesture } from "./gesture.ts"
@@ -82,7 +83,7 @@ export const useMoving = (): Moving => {
   return moving
 }
 
-export const MovingProvider = MovingContext.Provider
+export const MovingProvider = MovingContext
 
 /** The picker is a view of the page-owned gesture, not its lifetime owner. */
 export const createMoving = (...args: Parameters<typeof createGesture>): Moving => {

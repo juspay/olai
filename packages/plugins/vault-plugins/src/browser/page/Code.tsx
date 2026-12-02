@@ -90,7 +90,7 @@ export function Code(props: {
             <button
               type="button"
               role="tab"
-              aria-selected={shown()?.file === one.file}
+              aria-selected={shown()?.file === one.file ? "true" : "false"}
               data-testid={TESTID.pageCodeTab}
               data-file={one.file}
               class="rounded-control px-2 py-0.5 text-label text-muted hover:text-ink aria-selected:bg-ink/8 aria-selected:font-medium aria-selected:text-ink"

@@ -2,7 +2,7 @@ import { createDoneRows } from "./pruning.ts"
 import { FocusProvider } from "./focus.ts"
 import { usePaneId } from "olai-plugin-navigation/routing"
 import { EditorMemoryProvider, editorMemory, resetEditorMemory } from "./edit/memory.ts"
-import { Dynamic } from "solid-js/web"
+import { Dynamic, type JSX } from "@solidjs/web"
 import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
 /**
  * ONE pane's page: the same chrome a lone view has always drawn.
@@ -49,7 +49,7 @@ import { panesOf } from "olai-plugin-navigation/workspace"
 import { pageFileOf, doneHiddenOn, landingReveal } from "./settings/done.ts"
 
 
-export function OutlinePageView(props: {readonly render?: (props: import("../index.ts").PageBodyProps) => import("solid-js").JSX.Element} = {}) {
+export function OutlinePageView(props: {readonly render?: (props: import("../index.ts").PageBodyProps) => JSX.Element} = {}) {
   const router = useRouter()
   const here = useHere()
   const route = createMemo(() => router.panes()[here()]!.route())
@@ -59,7 +59,7 @@ export function OutlinePageView(props: {readonly render?: (props: import("../ind
   )
 }
 
-function PageAt(props: { readonly source: MountedNodePage | null; readonly render?: (props: import("../index.ts").PageBodyProps) => import("solid-js").JSX.Element }) {
+function PageAt(props: { readonly source: MountedNodePage | null; readonly render?: (props: import("../index.ts").PageBodyProps) => JSX.Element }) {
   const router = useRouter()
   const here = useHere()
   const today = useToday()
@@ -249,9 +249,13 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
 
   return (
     <main
-      class={`relative flex min-w-0 flex-1 flex-col overflow-x-clip ${PAGE_INSET} ${CLEARANCE} md:pb-6 ${
-        !desktop() ? "pb-16" : ""
-      }`}
+      class={[
+        "relative flex min-w-0 flex-1 flex-col overflow-x-clip",
+        PAGE_INSET,
+        CLEARANCE,
+        "md:pb-6",
+        { "pb-16": !desktop() },
+      ]}
       data-testid={IDS_NAVIGATION.pane}
       data-pane={String(here())}
       data-pane-focused={here() === router.focusIndex() ? "true" : undefined}
@@ -313,7 +317,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
             {reading.failure() === undefined ? "Loading…" : `Could not load page: ${reading.failure()!.message}`}
           </p>
         </Show>
-        <div class="contents" {...{ [PAGE_SUBJECT]: String(here()) }} aria-busy={reading.pending()}>
+        <div class="contents" {...{ [PAGE_SUBJECT]: String(here()) }} aria-busy={reading.pending() ? "true" : "false"}>
         {/* NOTHING YET, AND ONLY EVER ONCE PER PANE: navigation asks the server
             (the design's §5a ruling — round-tripping is acceptable and nothing
             is cached), so there is one honest beat between an address and the

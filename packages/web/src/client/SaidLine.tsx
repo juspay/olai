@@ -53,7 +53,7 @@
  * decision a reader has to know ARIA to read.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { Said } from "./saying.ts"
 
@@ -79,19 +79,18 @@ export const ALARM_BAND =
 export function SaidLine(props: {
   readonly said: Said
   /** Where this line sits, and how it is boxed — the caller's. */
-  readonly class?: string
+  readonly class?: JSX.ClassValue
   /** Viewport coordinates, when the caller has portalled the line. */
   readonly style?: JSX.CSSProperties
   readonly testid: string
 }) {
   return (
     <p
-      class={props.class}
-      style={props.style}
-      classList={{
+      class={[props.class, {
         "text-alarm": props.said.tone === "alarm",
         "text-muted": props.said.tone === "aside",
-      }}
+      }]}
+      style={props.style}
       data-testid={props.testid}
       data-tone={props.said.tone}
       data-kind={props.said.kind}

@@ -62,8 +62,8 @@
  * standing when the shell is rebuilt.
  */
 
-import { createContext, type JSX, Show, useContext } from "solid-js"
-import { Portal } from "solid-js/web"
+import { createContext, Show, useContext } from "solid-js"
+import { Portal, type JSX } from "@solidjs/web"
 
 import { LAYER } from "@olai/web/client/layer.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -158,23 +158,24 @@ export function BarDoor(props: {
         ref={(el) => {
           if (seat === undefined) popover.setTrigger(el)
         }}
-        class={
+        class={[
           closet()
             ? `${ENTRY_SHAPE} ${ROW_GAP} w-full`
             : health()
-            ? `${STATUS_ROW} ${open() ? "bg-pill/60" : ""}`
-            : `${ICON_BUTTON} !px-0 md:!w-7`
-        }
+            ? STATUS_ROW
+            : `${ICON_BUTTON} !px-0 md:!w-7`,
+          { "bg-pill/60": !closet() && health() && open() },
+        ]}
         data-testid={props.testid}
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
         aria-haspopup="true"
         onClick={() => {
           seat?.shut()
           popover.toggle()
         }}
       >
-        <span aria-hidden="true" class={health() ? "inline-block w-2 text-center text-muted" : undefined}>{props.glyph}</span>
-        <span class={closet() || health() ? undefined : "sr-only"}>
+        <span aria-hidden="true" class={{ "inline-block w-2 text-center text-muted": health() }}>{props.glyph}</span>
+        <span class={{ "sr-only": !closet() && !health() }}>
           {props.name}
         </span>
       </button>

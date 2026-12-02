@@ -49,7 +49,7 @@ export const useAir = (): Air => {
   return air
 }
 
-export const AirProvider = AirContext.Provider
+export const AirProvider = AirContext
 
 export const createAir = (): Air => {
   const [held, setHeld] = createSignal<ReadonlySet<string>>(new Set())

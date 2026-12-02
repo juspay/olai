@@ -45,10 +45,10 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  type JSX,
   onCleanup,
   useContext,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { sameList } from "@olai/web/client/same.ts"
 import { client } from "../../client.ts"
@@ -177,9 +177,9 @@ export function DocumentsProvider(props: {
   readonly children: JSX.Element
 }) {
   return (
-    <DocumentsContext.Provider value={props.documents}>
+    <DocumentsContext value={props.documents}>
       {props.children}
-    </DocumentsContext.Provider>
+    </DocumentsContext>
   )
 }
 

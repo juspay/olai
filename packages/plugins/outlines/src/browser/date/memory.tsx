@@ -1,6 +1,7 @@
 /** Unsubmitted row forms are owned by the retained tree pane. */
 import { edgeMemory } from "../edges/memory.ts"
-import { createComponent, createContext, createSignal, onCleanup, useContext, type JSX } from "solid-js"
+import { createContext, createSignal, onCleanup, useContext } from "solid-js"
+import { createComponent, type JSX } from "@solidjs/web"
 import { createSubmission } from "../edit/submission.ts"
 import type { Chosen } from "./pick.ts"
 
@@ -22,7 +23,7 @@ const Context = createContext<{ rows: Rows; disposed: boolean }>()
 export function RowForms(props: { readonly children: JSX.Element; readonly namespace?: string }) {
   const scope = { rows: new Map<string, HeldForm>(), disposed: false }
   onCleanup(() => { scope.disposed = true; scope.rows.clear() })
-  return createComponent(Context.Provider, { value: scope, get children() { return props.children } })
+  return createComponent(Context, { value: scope, get children() { return props.children } })
 }
 
 export const useRowForms = (key: string): RowForm => {

@@ -71,8 +71,11 @@ export function NewRow(props: {
         // caret changed height) at every landing: a blank is a row one write
         // early, so the two boxes are the same box or the seat they share is
         // only pretending.
-        class={`${ROW_LINE} rounded-control`}
-        classList={{ "bg-accent/10 ring-1 ring-accent/40": props.active !== false }}
+        class={[
+          ROW_LINE,
+          "rounded-control",
+          { "bg-accent/10 ring-1 ring-accent/40": props.active !== false },
+        ]}
         // A CARET IN A LINE THAT IS NOT A ROW LIGHTS NO ROW. The ring a
         // selected row wears (`../focus.ts`) has to leave, or the row above
         // goes on claiming to be the one while this line is what is being
@@ -124,8 +127,7 @@ export function NewRow(props: {
             something to pick up. */}
         <span class={GLYPH_BOX} aria-hidden="true">
           <span
-            class={CONTROL}
-            classList={{ "text-accent": props.active !== false }}
+            class={[CONTROL, { "text-accent": props.active !== false }]}
             // WHAT A STEP MEASURES THE BULLET BY (`../e2e/steps/editing_steps.ts`,
             // which asks the same box of the row it becomes): the blank's cell
             // is not the row's `zoom` link, so the two states are two testids —
@@ -134,7 +136,7 @@ export function NewRow(props: {
             aria-hidden="true"
           >
             <span
-              class={props.active === false ? `${DOT} border-[1.5px] border-muted` : `${DOT} bg-current`}
+              class={[DOT, props.active === false ? "border-[1.5px] border-muted" : "bg-current"]}
             />
           </span>
         </span>

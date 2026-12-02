@@ -1,8 +1,7 @@
 import { ChatName } from "./ChatName.tsx"
 import { agentReadings } from "./reading.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, createSelector, Show } from "solid-js"
+import { createMemo, createSelector, For, Show } from "solid-js"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
@@ -46,9 +45,9 @@ export function NeedsYou() {
   const focus = createFocus()
   const rows = () => needing(agents.rows())
   return <Show when={rows().length > 0}>
-    <section ref={element => readings?.needsSurface(element, shown)} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabIndex={-1}>
+    <section ref={element => readings?.needsSurface(element, shown)} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabindex={-1}>
       <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
-      <ul class="m-0 list-none p-0"><Key each={rows()} by="id">{row => <li>
+      <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li>
         <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left text-doing`} data-testid={TESTID.agentNeedRow}
           data-agent={row().id} data-standing={row().standing} ref={listen("olai-navigated", () => focus.visit(row()))}>
           <span class={`${DOT} ${LOOK[row().standing].dot}`} aria-hidden="true" />
@@ -57,7 +56,7 @@ export function NeedsYou() {
             <span class="shrink-0 text-label text-muted">Not running</span>
           </Show>
         </a>
-      </li>}</Key></ul>
+      </li>}</For></ul>
     </section>
   </Show>
 }
@@ -83,15 +82,15 @@ export function Chats() {
     return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
   }, new Set<string>(), { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
   const current = createSelector<ReadonlySet<string>, string>(currentIds, (id, ids) => ids.has(id))
-  // `tabIndex={-1}` so a door can put the caret here, which scrolls the list
+  // `tabindex={-1}` so a door can put the caret here, which scrolls the list
   // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
-  return <section ref={element => readings?.rosterSurface(element, shown)} class={REGION} data-testid={TESTID.agentRoster} tabIndex={-1}>
+  return <section ref={element => readings?.rosterSurface(element, shown)} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
       <NewChat />
     </div>
     <NewChatSaid />
-    <ul class="m-0 list-none p-0"><Key each={rows()} by="id">{row => <li class="group/chat relative">
+    <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li class="group/chat relative">
       {/* THE WHOLE TITLE under the pointer, because the row truncates it. It
           is a convenience and nothing more: the same words are the anchor's
           own text, so a reader who never hovers already has them. */}
@@ -113,7 +112,7 @@ export function Chats() {
         <Show when={awake(row().standing)}>
           <span class={`${DOT} ${LOOK[row().standing].dot}`} role="img" aria-label={LOOK[row().standing].label} />
         </Show>
-        <ChatName row={row()} class={`min-w-0 flex-1 truncate${row().unread ? " font-semibold" : ""}`} />
+        <ChatName row={row()} class={["min-w-0 flex-1 truncate", { "font-semibold": row().unread }]} />
         <Show when={row().unread}><span class="sr-only"> Unread</span></Show>
         <Show when={row().said?.at ?? row().changed}>{at => <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), now())}</span>}</Show>
       </a>
@@ -131,7 +130,7 @@ export function Chats() {
         <BesideDoor id={row().id} name={agents.named(row()).name} />
         <ChatRowMenu row={row()} />
       </div>
-    </li>}</Key></ul>
+    </li>}</For></ul>
   </section>
 }
 

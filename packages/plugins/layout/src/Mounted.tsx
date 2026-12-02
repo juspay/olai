@@ -55,7 +55,8 @@
  * nothing here and the fold skips it.
  */
 import type {} from "olai-plugin-layout/slots"
-import { createMemo, type JSX, Show } from "solid-js"
+import { createMemo, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { Hung, SlotFaces } from "@olai/plugin-api"
 

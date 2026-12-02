@@ -1,4 +1,4 @@
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 /**
  * A tool call: one line, foldable.
  *
@@ -76,8 +76,7 @@ import { Terminals } from "./Terminals.tsx"
 import { fileKind } from "@olai/format"
 import type { ToolEntry } from "olai-plugin-chat/wire"
 import type { ToolStatus } from "@kolu/acp/wire"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
 
 import { TESTID } from "../../testids.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -143,8 +142,8 @@ const FOLD_BLOCK =
 function Saying(props: { readonly said: string; readonly tall: boolean }) {
   return (
     <pre
-      class="m-0 overflow-auto whitespace-pre-wrap border-t border-rule px-2 py-1 font-mono text-caption text-ink"
-      classList={{ "max-h-64": props.tall, "max-h-32": !props.tall }}
+      class={["m-0 overflow-auto whitespace-pre-wrap border-t border-rule px-2 py-1 font-mono text-caption text-ink",
+        { "max-h-64": props.tall, "max-h-32": !props.tall }]}
       data-testid={TESTID.chatToolProgress}
     >{props.said}</pre>
   )
@@ -177,13 +176,14 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
    * It carries the block's PLACE in the report, because a path does not name a
    * block: the adapter reports an `Edit` as one `diff` per hunk of the patch,
    * all under one path, so an edit that landed in three places is three blocks
-   * with one name between them. `<Key>` answers a repeated key with the SAME
-   * element repeated, which is a thing no list of DOM nodes may contain — the
-   * framework's reconciliation walks off the end of the array it is patching
-   * and throws mid-draw, taking the page with it.
+   * with one name between them. A keyed `<For>` answers a repeated key with the
+   * SAME element repeated, which is a thing no list of DOM nodes may contain —
+   * the framework's reconciliation walks off the end of the array it is
+   * patching and throws mid-draw, taking the page with it.
    *
-   * Upserts replace the whole entry, including these nested diffs. Key keeps
-   * each block mounted; each diff compares its text inputs before computing.
+   * Upserts replace the whole entry, including these nested diffs. The key
+   * keeps each block mounted; each diff compares its text inputs before
+   * computing.
    */
   const blocks = createMemo(() =>
     (props.entry.diffs ?? []).map((diff, at) => ({
@@ -221,7 +221,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
         type="button"
         class="flex w-full items-center gap-2 px-2 py-1 text-left font-mono text-label text-muted hover:text-ink"
         data-testid={TESTID.chatToolFold}
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
         disabled={!body()}
         onClick={() => toggleFold(props.entry.id)}
       >
@@ -421,7 +421,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
           FILE, and one call reports several blocks about one file — so three
           hunks of one edit were three rows answering to one key, and the list
           drew one element three times. See `blocks` above. */}
-      <Key each={blocks()} by="key">
+      <For each={blocks()} keyed={block => block.key}>
         {(block) => (
           /* Which SHAPE a change is drawn in is decided by the FILE and not by
              the tool: an outline is one line per node, so a text diff of one is
@@ -435,7 +435,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
             <OutlineDiff id={block().key} diff={block().diff} />
           </Show>
         )}
-      </Key>
+      </For>
 
       <Terminals entries={props.entry.terminals ?? []} />
       <Show when={open()}>

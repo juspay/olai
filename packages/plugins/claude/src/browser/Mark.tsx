@@ -35,7 +35,7 @@
  * line it sits on and is legible in both themes without a palette of its own.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export const ClaudeMark = (): JSX.Element => (
   <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round">

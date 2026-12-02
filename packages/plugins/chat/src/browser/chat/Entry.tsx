@@ -280,7 +280,7 @@ export function Entry(props: {
               agent paragraph. The chips and pictures ride with the words,
               because they went with the message. A machine's sentence takes
               the other shape — the full column, on the left. */
-          <div class={rang() === undefined ? MINE_COLUMN : RANG_COLUMN}>
+          <div class={{ [MINE_COLUMN]: rang() === undefined, [RANG_COLUMN]: rang() !== undefined }}>
             {/* What the message was ABOUT, above what it said — the order the
                 composer had them in, and the order they were meant in: the node
                 is the subject and the words are what was asked about it. Still

@@ -297,7 +297,7 @@ function StartFresh(props: { readonly chat: Chat; readonly node: string }) {
     <Show when={bound()}>
       {(pair) => (
         <button type="button" class={GO_PILL} data-testid={TESTID.chatUnopenedFresh}
-          data-node={props.node} disabled={starting()} aria-busy={starting()}
+          data-node={props.node} disabled={starting()} aria-busy={starting() ? "true" : "false"}
           onClick={() => press(pair())}>
           Start fresh chat
         </button>

@@ -40,15 +40,16 @@ page: {
       outputSchema: FiledPageReading,
       /**
        * A ROW IS ITS `key`, and this is the declaration that says so — the one
-       * thing `solid-js/store`'s `reconcile` cannot be told anywhere else, and
-       * the member where it pays most in this whole spec.
+       * thing `reconcile` cannot be told anywhere else, and the member where it
+       * pays most in this whole spec.
        *
        * Without it a frame REPLACES every element of every array it merges, so
        * a frame that merely repeats what a tab already holds still notifies
-       * every reader of every row: `Tree.tsx`'s `<Key each={rows} by="key">`
-       * keeps its DOM, but `keyArray` hands every `Branch` a new object, and
-       * some twenty-five bindings per row re-run for a one-character change in
-       * one row (`https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md`'s 2.11 — the
+       * every reader of every row: `Tree.tsx`'s keyed `<For each={rows}>` keeps
+       * its DOM, but the keyed `mapArray` under it hands every `Branch` a new
+       * object, and some twenty-five bindings per row re-run for a
+       * one-character change in one row
+       * (`https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md`'s 2.11 — the
        * one finding of that audit with no client-side fix). With it, an
        * identical frame notifies nothing at all, a changed row notifies that
        * row, and a REORDER moves the row objects the keyed view is following
@@ -58,13 +59,14 @@ page: {
        * reaching every array at every depth. `@olai/format`'s `Row.key` is a
        * required, non-nullable string and the identity a place is drawn under
        * (the chain of ids from the page's roots — the same key the fold, the
-       * editor's `refound` and every `<Key>` in the tree already follow), where
-       * `id` names the NODE and a mirror draws one node in two places. The
-       * arrays whose elements carry no `key` — `names`, the crumb trail,
+       * editor's `refound` and every keyed list in the tree already follow),
+       * where `id` names the NODE and a mirror draws one node in two places.
+       * The arrays whose elements carry no `key` — `names`, the crumb trail,
        * `backlinks`, `referrers`, a day's groups — merge BY POSITION, which is
        * the declared reach of this key rather than a fallback around it, and
        * which is silent on a repeated frame just the same. Their consumers all
-       * key by VALUE (`<Key by="id">`, `by={placeOf}`, `by="file"`), so
+       * key by VALUE (`keyed={(one) => one.id}`, `keyed={placeOf}`,
+       * `keyed={(one) => one.file}`), so
        * position is exactly the right amount of identity to give them.
        */
       arrayKey: "key",

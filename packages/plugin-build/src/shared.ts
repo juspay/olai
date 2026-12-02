@@ -40,8 +40,8 @@
  * door — which is the whole of what "olai resolves them itself" buys, and the
  * reason the two lists below differ rather than one list being a subset.
  *
- * `solid-js/web` is on the browser list and is NOT a name an agent may write: it
- * is what the Solid transform EMITS (`template`, `insert`, `createComponent`),
+ * `@solidjs/web` is on the browser list and is NOT a name an agent may write: it
+ * is what Solid's compiler EMITS (`template`, `insert`, `createComponent`),
  * so it has to be bound, and it is refused as an import for the same reason
  * every other specifier is — see `./imports.ts`.
  */

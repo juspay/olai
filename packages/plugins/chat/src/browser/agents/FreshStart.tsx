@@ -139,7 +139,7 @@ export function FreshStart(props: {
         own name, after the visible words, as well as under the pointer. */}
     <Tip text={`Start over, ${keeping()}`}>
       <button ref={trigger} type="button" class={LINE_VERB} data-testid={TESTID.chatFreshSession}
-        data-agent={props.agent.id} disabled={starting() && alone()} aria-busy={starting()}
+        data-agent={props.agent.id} disabled={starting() && alone()} aria-busy={starting() ? "true" : "false"}
         onClick={pressed}>Fresh start<span class="sr-only"> — start over, {keeping()}</span></button>
     </Tip>
     <Show when={confirm.where() === "asking"}>

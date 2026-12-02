@@ -6,7 +6,8 @@
  * — and a component another package may mount must reach nothing this
  * activation holds (`./control.ts`). Everything it draws from arrives as a
  * prop; everything it keeps is one draft, which dies with the mount. */
-import { createEffect, createSignal, For, onCleanup, Show, splitProps, Switch, Match, type JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createSignal, For, onCleanup, Show, splitProps, Switch, Match } from "solid-js"
 import type { BrowserManagement } from "@olai/surface/management"
 import { run } from "@olai/web/client/run.ts"
 import { takingOfflineFocus } from "@olai/web/client/connection/focus.ts"
@@ -132,7 +133,7 @@ export function Control(props: {
   const DraftInput = (input: JSX.InputHTMLAttributes<HTMLInputElement>) => {
     const [own, rest] = splitProps(input, ["class", "value", "ref"])
     return <Tip text={frozen() ?? ""} disabled={frozen() === undefined}>
-      <input {...rest} class={own.class === undefined ? "plugins-knob-input" : `plugins-knob-input ${own.class}`} disabled={disabled()}
+      <input {...rest} class={["plugins-knob-input", own.class]} disabled={disabled()}
         enterkeyhint="done" autocorrect="off" autocapitalize="none" spellcheck={false}
         onInput={event => { setDraft(event.currentTarget.value); setRefused(undefined) }}
         onBlur={event => { if (leaving(event)) saveDraft() }} value={own.value}
@@ -157,12 +158,12 @@ export function Control(props: {
             }>
               <Tip text={frozen() ?? ""} disabled={frozen() === undefined}>
                 <div ref={segments} class="plugins-knob-segments" role="group" aria-label={named()}>
-                  <For each={list().options}>{option => <button type="button" disabled={disabled()} aria-pressed={!typedOpen() && text() === option} data-value={option}
+                  <For each={list().options}>{option => <button type="button" disabled={disabled()} aria-pressed={!typedOpen() && text() === option ? "true" : "false"} data-value={option}
                     onClick={() => save(option)}>{option}</button>}</For>
                   {/* PRESSING IT SAVES NOTHING: it opens the field below. It
                       carries no `data-value`, so no option's word can name it. */}
                   <Show when={list().other}>
-                    <button type="button" disabled={disabled()} aria-pressed={typedOpen()} data-testid={TESTID.pluginOther}
+                    <button type="button" disabled={disabled()} aria-pressed={typedOpen() ? "true" : "false"} data-testid={TESTID.pluginOther}
                       onClick={() => { setTyping(true); queueMicrotask(() => field?.focus()) }}>{OTHER}</button>
                   </Show>
                 </div>
@@ -171,9 +172,9 @@ export function Control(props: {
           }</Match>
           <Match when={!props.value.problem && metadata()?.kind === "switch"}>
             <Tip text={frozen() ?? ""} disabled={frozen() === undefined}>
-              <button type="button" role="switch" aria-label={named()} aria-checked={props.value.value === true} disabled={disabled()}
-                class={`prototype-switch relative h-5 w-9 shrink-0 rounded-full ${props.value.value === true ? "bg-done" : "bg-rule"}`} onClick={() => save(switchText(props.value.value !== true))}>
-                <span class={`absolute top-0.5 size-4 rounded-full bg-panel ${props.value.value === true ? "left-[18px]" : "left-0.5"}`} />
+              <button type="button" role="switch" aria-label={named()} aria-checked={props.value.value === true ? "true" : "false"} disabled={disabled()}
+                class={["prototype-switch relative h-5 w-9 shrink-0 rounded-full", { "bg-done": props.value.value === true, "bg-rule": props.value.value !== true }]} onClick={() => save(switchText(props.value.value !== true))}>
+                <span class={["absolute top-0.5 size-4 rounded-full bg-panel", { "left-[18px]": props.value.value === true, "left-0.5": props.value.value !== true }]} />
               </button>
             </Tip>
           </Match>

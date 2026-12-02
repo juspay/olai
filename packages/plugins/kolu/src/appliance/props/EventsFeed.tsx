@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE EVENTS FEED — what recently wanted attention, as a log.
  *
@@ -29,7 +28,8 @@ import { createMemo } from "solid-js"
  * skipped rows, never as odd paint.
  */
 
-import { For, type JSX, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createMemo, For, Show } from "solid-js"
 
 import { StatePip } from "@kolu/solid-statepip"
 import { RowLabel } from "@kolu/solid-dockrow"

@@ -17,7 +17,7 @@
  * is what the reader pressed; and the union travels whole, so what the list is
  * up over is the one this frame asked for and not the departed one's.
  */
-import { createStore, produce } from "solid-js/store"
+import { createStore, produce } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import type { PickerSeat, PickerState } from "@olai/web/client/inlinePicker.ts"
 

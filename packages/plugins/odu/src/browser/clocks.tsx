@@ -26,7 +26,8 @@
  * copied onto one somebody is (`./app.ts`'s header argues this in full).
  */
 
-import { createContext, type JSX, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createContext, useContext } from "solid-js"
 
 import type { OduClocks } from "./app.ts"
 
@@ -63,8 +64,8 @@ export function ClocksProvider(props: {
   readonly children: JSX.Element
 }): JSX.Element {
   return (
-    <ClocksContext.Provider value={props.clocks}>
+    <ClocksContext value={props.clocks}>
       {props.children}
-    </ClocksContext.Provider>
+    </ClocksContext>
   )
 }

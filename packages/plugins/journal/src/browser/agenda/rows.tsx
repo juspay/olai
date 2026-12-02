@@ -50,8 +50,7 @@
 
 import { feltOn, type OwedReading, type OwedRow, owedMore } from "@olai/format"
 import { Tip } from "@olai/web/client/Tip.tsx"
-import { Key } from "@solid-primitives/keyed"
-import { type Accessor, createMemo, Show } from "solid-js"
+import { type Accessor, createMemo, For, Show } from "solid-js"
 
 import { ENTRY_SHAPE, HEAD_ACTION, ROW_GAP } from "olai-plugin-layout/entry"
 import { Link } from "olai-plugin-navigation/routing"
@@ -101,7 +100,7 @@ function Row(props: { readonly row: Accessor<OwedRow>; readonly today: string })
         label={props.row().title}
       >
         <span
-          class={`size-1.5 shrink-0 rounded-full ${late() ? ROW_DOT.overdue : ROW_DOT.today}`}
+          class={["size-1.5 shrink-0 rounded-full", { [ROW_DOT.overdue]: late(), [ROW_DOT.today]: !late() }]}
           // The SHAPE is the promise, as it is on the rail: a filled mark for
           // late work and a ring for today's, so the two differ with no colour
           // at all. A scenario asks this rather than the classes that paint it.
@@ -142,7 +141,7 @@ export function AgendaRows(props: {
   return (
     <div
       id={ROWS_ID}
-      class={`ml-3 border-l pl-2 ${anyLate() ? "border-alarm/40" : "border-muted/40"}`}
+      class={["ml-3 border-l pl-2", { "border-alarm/40": anyLate(), "border-muted/40": !anyLate() }]}
       data-testid={TESTID.agendaRows}
     >
       <ul class="m-0 list-none p-0">
@@ -150,9 +149,9 @@ export function AgendaRows(props: {
             per frame (a value, not the wire's live store), and drawing those
             positionally would rebuild every link on every revision
             (`../agenda/Day.tsx` draws a day's rows the same way). */}
-        <Key each={props.reading.rows} by={(row) => row.id}>
+        <For each={props.reading.rows} keyed={(row) => row.id}>
           {(row) => <Row row={row} today={props.today} />}
-        </Key>
+        </For>
       </ul>
       <Show when={more() > 0}>
         <Link
@@ -193,7 +192,7 @@ export function AgendaFold() {
         type="button"
         class={HEAD_ACTION}
         data-testid={TESTID.agendaFold}
-        aria-expanded={!folded()}
+        aria-expanded={folded() ? "false" : "true"}
         aria-controls={ROWS_ID}
         aria-label={said()}
         onClick={(event) => {
@@ -203,8 +202,7 @@ export function AgendaFold() {
       >
         <svg
           viewBox="0 0 16 16"
-          class="size-3.5 transition-transform duration-100"
-          classList={{ "rotate-90": !folded() }}
+          class={["size-3.5 transition-transform duration-100", { "rotate-90": !folded() }]}
           aria-hidden="true"
           fill="currentColor"
         >

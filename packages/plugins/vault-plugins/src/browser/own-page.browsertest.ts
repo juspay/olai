@@ -12,7 +12,8 @@
  * Under the browser condition because `<Show>` is a memo.
  */
 import { expect, test } from "bun:test"
-import { createRoot, createSignal, type JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createRoot, createSignal } from "solid-js"
 
 import type { PluginPageFace } from "../slots.ts"
 import { drawOwnPage } from "./own-page.ts"

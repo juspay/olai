@@ -48,7 +48,8 @@
  * this app has no way to walk.
  */
 
-import { createSignal, type JSX, Show } from "solid-js"
+import { createSignal, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { TESTID } from "../../testids.ts"

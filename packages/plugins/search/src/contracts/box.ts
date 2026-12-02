@@ -1,5 +1,6 @@
 /** Static contracts: the session pick and the optional face under listing boxes. */
-import type { Accessor, JSX } from "solid-js"
+import type { Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { serviceTag } from "@olai/plugin-api/contracts"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 import type { Search, SearchKind } from "./reading.ts"

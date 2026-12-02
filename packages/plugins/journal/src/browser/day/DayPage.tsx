@@ -102,10 +102,10 @@ export function DayPage(props: {
       </header>
 
       {/* The written half, first — and a filtered day arrives with none, for
-          the reason the header gives. `For` rather than `<Key>`: these are
-          PATHS, and a string is its own key — two frames naming the same file
-          are the same file, so the note keeps its DOM and its rendering across
-          every frame the live store publishes. */}
+          the reason the header gives. Keyed by the value itself rather than by
+          a place key: these are PATHS, and a string is its own key — two
+          frames naming the same file are the same file, so the note keeps its
+          DOM and its rendering across every frame the live store publishes. */}
       <For each={props.notes}>{(file) => <DayNote file={file} />}</For>
 
       {/* NOTHING here at all — said once, as the one condition it is. A day

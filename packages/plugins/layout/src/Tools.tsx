@@ -22,5 +22,5 @@ export function Tools(props: {
   const seat = props.where === "health" ? useContext(HealthSeat) : undefined
   return <For each={entries()}>{({ value: tool }) => seat === undefined
     ? <tool.body where={props.where} />
-    : <HealthSeat.Provider value={{ ...seat, order: tool.headerOrder }}><tool.body where={props.where} /></HealthSeat.Provider>}</For>
+    : <HealthSeat value={{ ...seat, order: tool.headerOrder }}><tool.body where={props.where} /></HealthSeat>}</For>
 }

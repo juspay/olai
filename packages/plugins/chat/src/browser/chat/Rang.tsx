@@ -300,7 +300,7 @@ export function Rang(props: {
             // and this is the transcript's third pressable thing joining them.
             class="shrink-0 cursor-pointer rounded-control leading-4 hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
             data-testid={TESTID.chatRangFold}
-            aria-expanded={said().open}
+            aria-expanded={said().open ? "true" : "false"}
             aria-label={said().open ? "Hide details" : "Show details"}
             onClick={() => toggleFold(props.entry.id)}
           >

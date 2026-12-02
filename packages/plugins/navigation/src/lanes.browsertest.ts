@@ -1,6 +1,5 @@
-import { createSignal } from "solid-js"
+import { createRoot, createSignal } from "solid-js"
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
 
 import { createRouter } from "./router.tsx"
 import { atFile, HOME_ROUTE } from "./routes.ts"

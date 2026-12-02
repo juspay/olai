@@ -190,8 +190,11 @@ export function TitleEditor(props: {
       // draws it in its title cell (the title's): the same `em` was two
       // heights, and a bullet aligned to a 27px cell's foot sat six pixels
       // under the one aligned to a 23px cell's baseline.
-      class={`relative inline-grid min-h-[1.5em] min-w-0 max-w-full overflow-hidden ${props.section === true ? SECTION_TITLE : ROW_TITLE}`}
-      classList={{ "flex-1": props.fillsLine === true }}
+      class={[
+        "relative inline-grid min-h-[1.5em] min-w-0 max-w-full overflow-hidden",
+        props.section === true ? SECTION_TITLE : ROW_TITLE,
+        { "flex-1": props.fillsLine === true },
+      ]}
     >
       {/* The sizer: the SOURCE, which is exactly what the input shows while
           it is open (`./RowEditor.tsx`'s header — a title reads as its markdown
@@ -215,7 +218,10 @@ export function TitleEditor(props: {
         // input's own intrinsic width is `size`'s twenty characters, and an
         // in-flow item would make the box at least that wide whatever the
         // title said.
-        class={`absolute left-0 right-0 top-0 m-0 h-[1.5em] w-full min-h-0 appearance-none border-0 bg-transparent p-0 text-ink outline-none ${props.section === true ? SECTION_TITLE : ROW_TITLE}`}
+        class={[
+          "absolute left-0 right-0 top-0 m-0 h-[1.5em] w-full min-h-0 appearance-none border-0 bg-transparent p-0 text-ink outline-none",
+          props.section === true ? SECTION_TITLE : ROW_TITLE,
+        ]}
         data-testid={TESTID.titleEditor}
         value={props.text}
         placeholder={props.placeholder}

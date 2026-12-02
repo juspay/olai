@@ -1,10 +1,9 @@
-import { createStore, reconcile } from "solid-js/store"
 /** The page's lookup is stable for its lifetime. Frames reconcile individual
  * keys, so readers track the name/door/licence they actually use. The copied
  * wire values also avoid invalidating unchanged keys after navigation. */
 
 import type { Licence, PageReading } from "@olai/format"
-import { type Accessor, createMemo, createRenderEffect } from "solid-js"
+import { type Accessor, createMemo, createRenderEffect, createStore, reconcile } from "solid-js"
 
 /** What word claims a property value on this page — `undefined` for one nothing
  *  claims, which is nearly every value and is what makes a property draw as the

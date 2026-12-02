@@ -68,7 +68,7 @@ export function Sleeping(props: { readonly chat: Chat }) {
       <span class="text-muted">Sleep</span>
       <span aria-hidden="true" class="text-muted">·</span>
       <Show when={!said().switch} fallback={
-        <button type="button" role="switch" aria-label="Sleep when idle" aria-checked={on()} data-testid={TESTID.chatSleepSwitch} onClick={() => {
+        <button type="button" role="switch" aria-label="Sleep when idle" aria-checked={on() ? "true" : "false"} data-testid={TESTID.chatSleepSwitch} onClick={() => {
           setProblem(undefined)
           void runAsync(chatWire().procedures.conversation.setSleeping({ node: held().id, on: !on() })).then(outcome => {
             if (Result.isFailure(outcome)) setProblem(outcome.failure.message)

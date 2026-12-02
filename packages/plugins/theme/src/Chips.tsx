@@ -104,7 +104,7 @@ export function ThemeChips(props: { readonly state: Appearance }) {
         // swatch inside it is the drawing. The ring says which is in force,
         // and the focus ring where the caret is — the page's accent, so it
         // shows against any swatch.
-        class={`${SWATCH} ${palette.scheme === "light" ? "md:row-start-1" : "md:row-start-2"} md:[grid-column:var(--swatch-column)]`}
+        class={[SWATCH, { "md:row-start-1": palette.scheme === "light", "md:row-start-2": palette.scheme !== "light" }, "md:[grid-column:var(--swatch-column)]"]}
         style={{ "--swatch-column": columnOf(palette)?.toString() }}
         data-testid={TESTID.themeChip}
         data-value={palette.name}

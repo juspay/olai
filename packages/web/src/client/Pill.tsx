@@ -31,12 +31,12 @@
  * The TONE. A date takes the attention tone for being late — the visible half
  * of `isOverdue` — and a repeat rule never takes one, because a rule is a claim
  * about what happens next and nothing about it can go wrong on a day. That is
- * a fact about the field, so it arrives as `classList` from the badge that
+ * a fact about the field, so it arrives as `class` from the badge that
  * knows it, and this file has no opinion about colour beyond the neutral box.
  */
 
-import { type JSX, Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Show } from "solid-js"
+import { Dynamic, type JSX } from "@solidjs/web"
 
 import { Tip } from "./Tip.tsx"
 
@@ -45,7 +45,7 @@ export function Pill(props: {
   /** The tone and anything else about how this pill READS — the badge's own,
    *  because what a value means is the badge's own. Merged over the neutral
    *  box below. */
-  readonly classList?: Record<string, boolean | undefined>
+  readonly class?: JSX.ClassValue
   /** Facts the badge states about itself, `data-` and all. Spread verbatim, so
    *  a badge that wants to say which of a node's dates it is says it here
    *  rather than teaching this file about occasions. */
@@ -81,8 +81,11 @@ export function Pill(props: {
     <Dynamic
       component={picks() ? "button" : "span"}
       type={picks() ? "button" : undefined}
-      class="shrink-0 rounded-control border border-transparent px-1.5 text-caption leading-5 tabular-nums"
-      classList={{ "cursor-pointer hover:text-ink": picks(), ...props.classList }}
+      class={[
+        "shrink-0 rounded-control border border-transparent px-1.5 text-caption leading-5 tabular-nums",
+        { "cursor-pointer hover:text-ink": picks() },
+        props.class,
+      ]}
       data-testid={props.testid}
       data-picks={String(picks())}
       {...props.attrs}

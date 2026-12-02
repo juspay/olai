@@ -72,7 +72,7 @@ export function Dots(props: { readonly onArm: () => void }) {
         class={DOTS}
         data-testid={TESTID.nodeMenu}
         aria-haspopup="true"
-        aria-expanded={false}
+        aria-expanded="false"
         aria-label="More"
         onPointerDown={arm}
         onKeyDown={(event) => {

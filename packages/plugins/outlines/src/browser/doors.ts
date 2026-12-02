@@ -1,10 +1,9 @@
-import { createStore, reconcile } from "solid-js/store"
 /** The page's lookup is stable for its lifetime. Frames reconcile individual
  * keys, so readers track the name/door/licence they actually use. The copied
  * wire values also avoid invalidating unchanged keys after navigation. */
 
 import type { Door, Meaning, PageReading } from "@olai/format"
-import { type Accessor, createMemo, createRenderEffect } from "solid-js"
+import { type Accessor, createMemo, createRenderEffect, createStore, reconcile } from "solid-js"
 
 /** What a property value on this page names — `undefined` for one that names
  *  nothing, which is nearly every value and is what makes a chip stay text. */

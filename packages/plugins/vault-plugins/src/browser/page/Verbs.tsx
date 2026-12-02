@@ -121,7 +121,7 @@ export function Verbs(props: {
           screen, so a button at its own width would be a small target in a
           wide empty bar — which is the one place a thumb is aiming. A switch
           keeps its size: it is a control with a shape, not a label. */}
-      <div class={`flex items-center gap-2 ${props.foot === true ? "[&>button:first-of-type:not([role=switch])]:flex-1" : ""}`}>
+      <div class={["flex items-center gap-2", { "[&>button:first-of-type:not([role=switch])]:flex-1": props.foot === true }]}>
         <Primary plugin={props.plugin} stage={props.stage} acts={props.acts} />
         {/* BOTH COPIES DRAW THE `•••`, and it was a prop until the day the
             foot got one too: the menu holds *Always trust changes* and
@@ -242,7 +242,7 @@ function More(props: { readonly plugin: Defined; readonly stage: Stage; readonly
         data-testid={TESTID.pageMore}
         data-plugin={props.plugin.name}
         aria-haspopup="menu"
-        aria-expanded={anchor() !== null}
+        aria-expanded={anchor() === null ? "false" : "true"}
         aria-label={`More for ${props.plugin.source.title}`}
         onClick={(event) => {
           const button = event.currentTarget

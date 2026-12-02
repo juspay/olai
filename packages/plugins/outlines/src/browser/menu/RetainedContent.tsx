@@ -1,4 +1,5 @@
-import { children, onMount, onCleanup, Show, type JSX } from "solid-js"
+import { children, onMount, onCleanup, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { useShown } from "olai-plugin-navigation/routing"
 
 /** State and menu items belong to this owner. Only the visible content shell

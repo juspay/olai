@@ -7,8 +7,7 @@
  * walk that folded back up on that remount would be the same unusable panel
  * the live roster already was. Closing the activation forgets both. */
 import type { FileLink } from "@olai/plugin-api"
-import { createStore, produce, reconcile } from "solid-js/store"
-import { createSignal } from "solid-js"
+import { createSignal, createStore, produce, reconcile } from "solid-js"
 import type { HeldOpen } from "@olai/web/client/popover.ts"
 export const createInspectorState = () => {
   const [open, setOpen] = createSignal(false)

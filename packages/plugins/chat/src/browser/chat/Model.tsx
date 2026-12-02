@@ -134,9 +134,8 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
             createEffect(() => { if (selected(index())) button?.scrollIntoView({ block: "nearest" }) })
             return <li>
               <button type="button" ref={button}
-                class="block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule"
-                classList={{ "bg-rule": selected(index()) }}
-                aria-selected={selected(index())}
+                class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", { "bg-rule": selected(index()) }]}
+                aria-selected={selected(index()) ? "true" : "false"}
                 onPointerEnter={() => cursor.to(index())}
                 onClick={() => pick(model)}>
                 {model.name}
@@ -160,7 +159,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       fallback={<span data-testid={TESTID.chatModel}>{props.name}</span>}>
       <button type="button" ref={picker.setTrigger} disabled={disabled()}
         class="truncate text-left hover:text-accent disabled:cursor-default"
-        aria-label="Change model" aria-expanded={picker.open()} onClick={(event) => {
+        aria-label="Change model" aria-expanded={picker.open() ? "true" : "false"} onClick={(event) => {
           if (props.foot && !picker.open()) setHang(hangFrom(event.currentTarget.offsetParent ?? event.currentTarget))
           picker.toggle()
         }}>
@@ -169,7 +168,8 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       </button>
       <Show when={picker.open()}>
         <ul ref={picker.setList} aria-label="Models"
-          class={`absolute inset-x-3 ${hang()?.up === true ? "bottom-full mb-1" : "top-full mt-1"} ${LAYER.page} max-h-80 list-none overflow-y-auto rounded-surface border border-rule bg-panel p-1 shadow-raised`}
+          class={["absolute inset-x-3", { "bottom-full mb-1": hang()?.up === true, "top-full mt-1": hang()?.up !== true },
+            LAYER.page, "max-h-80 list-none overflow-y-auto rounded-surface border border-rule bg-panel p-1 shadow-raised"]}
           style={hang() === undefined ? undefined : { "max-height": `min(20rem, ${hang()?.room}px)` }}>
           <Show when={state().models.length > 0}>
             <ModelFilter />

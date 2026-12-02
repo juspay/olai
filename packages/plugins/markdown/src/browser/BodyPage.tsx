@@ -1,6 +1,7 @@
 /** Shared read-only page chrome. Every live value is handed in by the page
  * component that declared it; this module owns no client or directory holder. */
-import { createMemo, Show, Switch, Match, type JSX } from "solid-js"
+import { createMemo, Show, Switch, Match } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Directory } from "olai-plugin-vault/file-state"
 import { useHere, useRouter } from "olai-plugin-navigation/routing"
 import { samePageRequest, type DocumentPageRequest, type PageReading } from "@olai/format"

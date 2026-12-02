@@ -14,7 +14,7 @@ import { definePlugin, locations, Offers, slotFacade } from "@olai/plugin-api"
 import { BrowserMount } from "@olai/plugin-api/mount"
 import { Effect } from "effect"
 import { createRoot, createSignal, ErrorBoundary, For, untrack } from "solid-js"
-import { render } from "solid-js/web"
+import { render } from "@solidjs/web"
 import { name, root } from "./index.ts"
 
 export default definePlugin({

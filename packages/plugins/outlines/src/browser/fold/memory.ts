@@ -1,4 +1,3 @@
-import { createSignal } from "solid-js"
 /**
  * Which nodes this browser is keeping folded.
  *
@@ -40,7 +39,7 @@ import { createSignal } from "solid-js"
  * remember at all — is already said once per key by `writePreference`.
  */
 
-import type { Accessor } from "solid-js"
+import { type Accessor, createSignal } from "solid-js"
 
 import type { HomesAnswer, HomesRequest } from "@olai/format"
 

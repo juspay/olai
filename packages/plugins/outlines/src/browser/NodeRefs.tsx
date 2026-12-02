@@ -25,8 +25,8 @@
  */
 import type { AnyTestId as TestId } from "@olai/ui-primitives/testids.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
-import { Key } from "@solid-primitives/keyed"
-import { type JSX, Show } from "solid-js"
+import { For, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { DropRef } from "./edges/DropRef.tsx"
 import { NodeTitle } from "./NodeTitle.tsx"
@@ -73,14 +73,14 @@ export function NodeRefs(props: {
         data-testid={props.testid}
       >
         <span class="text-muted">{props.label}</span>
-        {/* `<Key>`, not `<For>`, for the reason the tree uses it (../Tree.tsx):
-            the refs are minted fresh on every frame the store publishes, and
-            `<For>` compares by reference — so every link's DOM would be torn
-            down and rebuilt on each frame rather than the title binding
-            updating. Keyed by the id, which is what a ref IS — honest exactly
-            while each target appears once, which is what `refs` promises
-            above and why that promise is written down there. */}
-        <Key each={props.refs} by="id">
+        {/* A KEYED `<For>`, not the default one, for the reason the tree uses
+            it (../Tree.tsx): the refs are minted fresh on every frame the store
+            publishes, and an unkeyed `<For>` compares by reference — so every
+            link's DOM would be torn down and rebuilt on each frame rather than
+            the title binding updating. Keyed by the id, which is what a ref
+            IS — honest exactly while each target appears once, which is what
+            `refs` promises above and why that promise is written down there. */}
+        <For each={props.refs} keyed={(ref) => ref.id}>
           {(ref) => (
             <span class="inline-flex items-baseline gap-0.5">
               <NodeRefLink to={ref()} class={REF} testid={TESTID.nodeRef}>
@@ -110,7 +110,7 @@ export function NodeRefs(props: {
               </Show>
             </span>
           )}
-        </Key>
+        </For>
       </div>
     </Show>
   )

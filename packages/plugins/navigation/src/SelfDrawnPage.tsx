@@ -20,7 +20,7 @@
  * no `pending` prop on the face to report back through.
  */
 import { createMemo, Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { TESTID as UI } from "@olai/ui-primitives/testids.ts"
 import { useHere, useRouter } from "./routing.tsx"

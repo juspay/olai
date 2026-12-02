@@ -38,7 +38,7 @@ export function RepeatBadge(props: {
   return (
     <Pill
       testid={TESTID.repeat}
-      classList={{ "bg-pill text-muted": true }}
+      class="bg-pill text-muted"
       onPick={props.onPick}
       tip={props.onPick === undefined ? undefined : "Change repeat"}
     >

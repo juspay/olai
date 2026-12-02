@@ -11,7 +11,9 @@
  * That is the same rule, not a second one: the tip is still drawn by the
  * nearest owner that is allowed to know what a tip is.
  */
-import { For, type JSX, Show } from "solid-js"
+import { For, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
+
 export function FileWake(props: {
   readonly plugin: string
   readonly subject: string
@@ -38,7 +40,7 @@ export function FileWake(props: {
    *  basename, so the directory it is in was only ever in the tooltip. */
   const said = (): string => props.file ?? "No file chosen"
   const trigger = (): JSX.Element => (
-    <button type="button" class={`${props.triggerClass} max-w-[16rem] truncate${props.fault ? " text-alarm" : ""}`} data-testid={props.ids.picker} data-plugin={props.plugin} data-file={props.file ?? "off"} ref={props.picker.setTrigger} aria-expanded={props.picker.open()} onClick={props.picker.toggle}>
+    <button type="button" class={[props.triggerClass, "max-w-[16rem] truncate", { "text-alarm": props.fault !== null }]} data-testid={props.ids.picker} data-plugin={props.plugin} data-file={props.file ?? "off"} ref={props.picker.setTrigger} aria-expanded={props.picker.open() ? "true" : "false"} onClick={props.picker.toggle}>
       {props.file ? name(props.file) : "Off"}
       <Show when={props.file}>{(file) => <span class="sr-only">{file()}</span>}</Show>
     </button>

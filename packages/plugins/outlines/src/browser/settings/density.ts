@@ -1,4 +1,3 @@
-import { createSignal } from "solid-js"
 /**
  * How much of a row this browser wants to see by default.
  *
@@ -22,7 +21,7 @@ import { createSignal } from "solid-js"
  * started once from `main.tsx`.
  */
 
-import type { Accessor } from "solid-js"
+import { type Accessor, createSignal } from "solid-js"
 
 import { createPreference, type PreferenceCodec } from "@olai/web/client/preference.ts"
 

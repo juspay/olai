@@ -2,7 +2,8 @@
  * THE LINK, as this tab holds it — ONE subscription, for the pill.
  */
 
-import { type Accessor, createContext, type JSX, useContext } from "solid-js"
+import { type Accessor, createContext, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { SPACES_UNDIALED, type SpacesLink } from "../wire.ts"
 
@@ -13,7 +14,7 @@ export function LinkProvider(props: {
   readonly children: JSX.Element
 }): JSX.Element {
   const link: Accessor<SpacesLink> = () => props.link() ?? SPACES_UNDIALED
-  return <LinkContext.Provider value={link}>{props.children}</LinkContext.Provider>
+  return <LinkContext value={link}>{props.children}</LinkContext>
 }
 
 export const useLink = (): Accessor<SpacesLink> => useContext(LinkContext)

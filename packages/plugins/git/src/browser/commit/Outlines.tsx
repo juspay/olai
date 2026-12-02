@@ -65,7 +65,7 @@ export function Outlines(props: {
           // Unticked is DIMMED rather than hidden: what a person left out is
           // still waiting, and a row that vanished when it was unticked would
           // read as one that had been dealt with.
-          class={props.selection.ticked(outline.path) ? "" : "opacity-40"}
+          class={{ "opacity-40": !props.selection.ticked(outline.path) }}
         >
           <p class="flex items-baseline gap-2">
             <Tick

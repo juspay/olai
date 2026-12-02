@@ -31,7 +31,7 @@ import { overlayRoot } from "../overlay.ts"
  * face at all.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 import { Refused } from "@olai/web/client/Refused.tsx"
 import { LAYER } from "@olai/web/client/layer.ts"

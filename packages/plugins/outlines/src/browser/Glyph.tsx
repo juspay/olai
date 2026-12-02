@@ -86,8 +86,10 @@ export function Glyph(props: {
       {/* Halo behind the glyph — always for collapsed; also on hover, so the
           one control that navigates has a Workflowy-style affordance. */}
       <span
-        class="pointer-events-none absolute left-1/2 top-1/2 h-[0.95rem] w-[0.95rem] -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-muted/60 bg-muted/10 group-hover/glyph:visible"
-        classList={{ invisible: !halo() }}
+        class={[
+          "pointer-events-none absolute left-1/2 top-1/2 h-[0.95rem] w-[0.95rem] -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-muted/60 bg-muted/10 group-hover/glyph:visible",
+          { invisible: !halo() },
+        ]}
         aria-hidden="true"
       />
       <Show

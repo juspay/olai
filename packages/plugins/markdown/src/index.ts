@@ -34,7 +34,7 @@ export interface MarkdownBrowser {
 }
 export const browserState = serviceTag<MarkdownBrowser>("markdown.browser-state")
 import { location } from "@olai/plugin-api/contracts"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Router } from "olai-plugin-navigation/contract"
 export const documentBodies = location<(props: {readonly file: string}) => JSX.Element>("markdown.body", "one")
 /**

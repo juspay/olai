@@ -44,7 +44,7 @@ export interface OutlinesBrowser {
 export const browserState = serviceTag<OutlinesBrowser>("outlines.browser-state")
 
 import type { DayEntry } from "@olai/format"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 export interface DatedRowProps { readonly dated: DayEntry; readonly trail: "over" | "under"; readonly pill?: string }
 export const datedRows = location<(props: DatedRowProps) => JSX.Element>("outlines.dated-row", "one")
 import type { Shown } from "@olai/format"
