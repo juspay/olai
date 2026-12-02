@@ -145,6 +145,11 @@ export interface Installed {
    *  `compact-at` settings. The registration's own static value, carried as
    *  is: absent, the engine is opened with {@link leg} and {@link adapter}. */
   readonly compacting?: Registering["compacting"]
+  /** Which spelling of olai's tool names this engine is handed, carried from
+   *  the registration as {@link compacting} is. `"jointless"` means
+   *  {@link ../chat.ts} hands the `ToolServer.jointless` address; absent is the
+   *  ordinary one. */
+  readonly toolNames?: Registering["toolNames"]
   /** The agent-distro harness this row runs a FETCHED copy of, when it does:
    *  the engine asked {@link Where.found} for its {@link Registering.harness}
    *  and was answered. Absent for a shipped adapter, and for an engine pointed
@@ -334,6 +339,7 @@ const standingOf = (engine: Engine, env: Where["env"], cwd: string, fetching: Fe
         leg: engine.leg,
         prompt: engine.prompt,
         ...(engine.compacting === undefined ? {} : { compacting: engine.compacting }),
+        ...(engine.toolNames === undefined ? {} : { toolNames: engine.toolNames }),
         ...(asked === "held" && engine.harness !== undefined ? { fetched: engine.harness.name } : {}),
       },
     }
