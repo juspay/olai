@@ -26,7 +26,7 @@ const foundPi = (word: string) => word === "pi" ? HELD : null
 
 describe("which pi this engine wraps", () => {
   test("the adapter named and agent-distro's `pi` held is a row, wrapping that `pi`", () => {
-    expect(ENGINE.harness).toBe("pi")
+    expect(ENGINE.harness).toEqual({ name: "pi", variable: PI_ENV })
     expect(
       ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp --flag" }, cwd: CWD, found: foundPi }),
     ).toEqual({
@@ -51,6 +51,32 @@ describe("which pi this engine wraps", () => {
     ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi" } })
     expect(ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: "" }, cwd: CWD, found: foundPi }))
       .toBe(OFF)
+  })
+
+  test("nothing but whitespace in `OLAI_PI` is the same as empty: pi off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to wrap, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: blank }, cwd: CWD, found }))
+        .toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still the `pi` wrapped", () => {
+    expect(
+      ENGINE.at({
+        env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: " /home/alice/bin/pi\n" },
+        cwd: CWD,
+        found: nowhere,
+      }),
+    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi" } })
   })
 
   test("agent without adapter is the ADAPTER's sentence — a different reason", () => {

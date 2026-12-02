@@ -60,7 +60,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^sleep]: Putting the chat to sleep is what picks up a new sign-in. An `opencode acp` reads its credentials when it starts and never again, so a conversation inside the running program never sees an account connected afterwards, and **Fresh start** is not enough either. **Put to sleep** is on the chat's menu under **Chats**, on a node's own menu, and in the command palette, which `Cmd` + `K` opens (`Ctrl` elsewhere). Opening the chat again continues it in a newly started program.
 
-[^missing]: opencode is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, with the reason. That happens when `OLAI_OPENCODE` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off with no copy named. Switch the plugin off and on to look again; an environment change needs a restart.
+[^missing]: opencode is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. That happens when `OLAI_OPENCODE` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off with no copy named. Switch the plugin off and on to look again; an environment change needs a restart.
 
     A provider opencode cannot reach comes back as an error on your message, such as `-32603 "Internal error: Insufficient balance…"`, rather than as a quiet success. The reply ends with opencode's own words on the banner, and your message is marked undelivered.
 

@@ -33,7 +33,8 @@ import { OPENCODE } from "./leg.ts"
 export { name } from "./index.ts"
 
 /** WHICH `opencode` TO RUN: unset is agent-distro's, fetched on first use; a
- *  path is that copy; empty is this engine switched off (issue #748's rule). */
+ *  path is that copy; empty — or nothing but whitespace — is this engine
+ *  switched off (issue #748's rule). */
 export const OPENCODE_ENV = "OLAI_OPENCODE"
 
 /** agent-distro's name for this harness: the program it fetches, and the
@@ -45,9 +46,12 @@ const HARNESS = "opencode"
 export const ENGINE: Registering = {
   name: NAME,
   leg: OPENCODE,
-  harness: HARNESS,
+  harness: { name: HARNESS, variable: OPENCODE_ENV },
   at: (where): Adapter | NotHere => {
-    const own = where.env[OPENCODE_ENV]
+    // TRIMMED: a variable holding nothing but spaces is a person's empty and
+    // not a path to start, and a value a shell left a newline on is the path
+    // they meant.
+    const own = where.env[OPENCODE_ENV]?.trim()
     if (own === "") return OFF
     const bin = own ?? where.found(HARNESS)
     // Nothing held and no copy of the person's own: the answer is this

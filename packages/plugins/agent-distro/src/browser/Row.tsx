@@ -41,7 +41,7 @@ import { Effect } from "effect"
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
 
 import { TESTID } from "../testids.ts"
-import { type Harnesses } from "../wire.ts"
+import { ASKS, type Harnesses } from "../wire.ts"
 
 /** The member of this plugin's sibling client this face spends: the one
  *  procedure its button calls, spelled structurally at the depth the client
@@ -49,7 +49,7 @@ import { type Harnesses } from "../wire.ts"
 export interface DistroClient {
   readonly procedures: {
     readonly look: {
-      readonly now: (input: { readonly name: string }) => Effect.Effect<unknown, unknown>
+      readonly now: (input: { readonly name: string }) => Effect.Effect<{ readonly refused: string | null }, unknown>
     }
   }
 }
@@ -70,17 +70,22 @@ export function DistroRow(props: {
    *  server's answer. The cell's own `busy` takes over the moment the policy
    *  has started looking, which is the next frame — this covers the call. */
   const [asking, setAsking] = createSignal<string | null>(null)
+  /** The server's refusal of the last press, beside the line it was about. */
+  const [refused, setRefused] = createSignal<{ readonly name: string; readonly why: string } | null>(null)
   const now = createNow()
 
   const press = (name: string): void => {
     if (asking() !== null) return
     setAsking(name)
-    // NEITHER ARM REJECTS: the procedure declares no refusal, so a failure
-    // here is a defect or a dropped connection, and both land on the throw arm
-    // — where the only honest thing to do is stop saying the press is in
-    // flight. What the look DID is on the cell.
+    setRefused(null)
+    // A FAILURE HERE is a defect or a dropped connection, and the only honest
+    // thing to do then is stop saying the press is in flight. A refusal is an
+    // answer, drawn under the line; what a look DID is on the cell.
     Effect.runPromise(props.client.procedures.look.now({ name })).then(
-      () => setAsking(null),
+      (answer) => {
+        setAsking(null)
+        if (answer.refused !== null) setRefused({ name, why: answer.refused })
+      },
       () => setAsking(null),
     )
   }
@@ -104,7 +109,7 @@ export function DistroRow(props: {
               <Show when={one.look}>
                 {(look) => (
                   <p
-                    class={`text-label leading-relaxed ${look().kind === "failed" || look().kind === "refused" ? "text-alarm" : "text-muted"}`}
+                    class={`text-label leading-relaxed ${ASKS[look().kind] ? "text-alarm" : "text-muted"}`}
                     data-testid={TESTID.distroLookOutcome}
                     data-outcome={look().kind}
                   >
@@ -112,18 +117,29 @@ export function DistroRow(props: {
                   </p>
                 )}
               </Show>
-              <div class="flex gap-1.5">
-                <button
-                  type="button"
-                  class="rounded-control border border-rule px-2 py-0.5 text-label"
-                  disabled={one.busy || asking() === one.name}
-                  data-testid={TESTID.distroLookNow}
-                  data-harness={one.name}
-                  onClick={() => press(one.name)}
-                >
-                  Look now
-                </button>
-              </div>
+              <Show when={refused()?.name === one.name ? refused() : null}>
+                {(said) => (
+                  <p class="text-label leading-relaxed text-alarm" data-testid={TESTID.distroLookRefused}>
+                    {said().why}
+                  </p>
+                )}
+              </Show>
+              {/* ONLY A HELD COPY HAS A NEWER ONE TO LOOK FOR: a line for an
+                  agent being downloaded for the first time has no button. */}
+              <Show when={one.version !== null}>
+                <div class="flex gap-1.5">
+                  <button
+                    type="button"
+                    class="rounded-control border border-rule px-2 py-0.5 text-label"
+                    disabled={one.busy || asking() === one.name}
+                    data-testid={TESTID.distroLookNow}
+                    data-harness={one.name}
+                    onClick={() => press(one.name)}
+                  >
+                    Look now
+                  </button>
+                </div>
+              </Show>
             </div>
           )}
         </For>

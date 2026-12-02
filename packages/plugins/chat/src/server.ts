@@ -121,8 +121,9 @@ import { readings } from "./server/readings.ts"
 import type { Change } from "@kolu/acp-harness"
 import * as Chat from "./scoped.ts"
 import { whyNoAgent } from "./adapter.ts"
-import { answersInitialize } from "./agents/answers.ts"
+import { answersHandshake } from "./agents/answers.ts"
 import { choiceOf, detecting, type Engine, FETCHER_OFF, here, offBecause, pickable, type Roster } from "./agents/roster.ts"
+import { waiting } from "./agents/waiting.ts"
 import { openLocalState } from "./local.ts"
 import { forLocalState as liveIn } from "./live.ts"
 import { forLocalState as scopesIn } from "./scopes.ts"
@@ -304,18 +305,22 @@ export default definePlugin({
      * reads. There is no lost signal to catch up on.
      */
     /**
-     * THE DOWNLOADS AND CHECKS CONVERSATIONS ARE WAITING ON, by engine id —
-     * written by {@link prepare} while it waits and published on the engines
-     * cell beside each row ({@link choices}), because a conversation being
-     * started on a node has no panel a person can see yet: the place they
-     * started it from is where the wait is drawn.
+     * THE DOWNLOADS AND CHECKS CONVERSATIONS ARE WAITING ON — written by
+     * {@link prepare} while it waits and published on the engines cell beside
+     * each row ({@link choices}), because a conversation being started on a
+     * node has no panel a person can see yet: the place they started it from
+     * is where the wait is drawn.
+     *
+     * ONE ENTRY PER WAITING CALL rather than per engine, which is what lets
+     * two conversations want one agent at once without the first to finish
+     * clearing the line the second is still behind (`./agents/waiting.ts`).
      */
-    const waitingOn = new Map<string, FetchStep>()
+    const waitingOn = waiting()
     const choices = (table: Roster): ChatState["roster"] =>
       table.map((row) => {
         const choice = choiceOf(row)
-        const step = waitingOn.get(choice.id)
-        return step === undefined || choice.standing === "not-here" ? choice : { ...choice, fetching: step }
+        const step = waitingOn.on(choice.id)
+        return step === null || choice.standing === "not-here" ? choice : { ...choice, fetching: step }
       })
     const publishEngines = (): void => {
       mine?.cells.engines.set(choices(detect.read(mounted())))
@@ -394,51 +399,65 @@ export default definePlugin({
 
     /**
      * BEFORE A CONVERSATION OPENS ON AN ENGINE — make sure the program it runs
-     * is here and answers, and hand back the row to spawn and a lease on it.
+     * is here and answers, and hand back the row to spawn.
      *
      * An engine that runs a FETCHED copy ({@link Installed.fetched}, or a
      * `to-fetch` row) waits on `Harnesses.ensure`: the download when nothing is
      * held, then the check, of which the last step is this row's own
-     * ({@link answersInitialize} over the engine's own probe). The engine is then
+     * ({@link answersHandshake} over the engine's own probe). The engine is then
      * re-read, so its row spawns exactly the copy that was checked — the first
      * copy, or a newer one that has just replaced the old — and a person who
      * picked a `to-fetch` row sees it become `here`. Every other engine opens
      * on its row as it stands.
      *
-     * THE LEASE IS THE CALLER'S, taken on the session's own scope: a newer copy
-     * landing while the conversation runs cannot let Nix collect the one it
-     * started on.
+     * THE COPY COMES BACK LEASED TO THE CALLER'S SCOPE, which this call needs
+     * one of and never makes: `ensure` takes the lease in the same step as it
+     * hands the copy over (`@olai/plugin-api`'s `Harnesses.ensure`), so there is
+     * no moment in which a copy is somebody's and nothing keeps it. Whoever
+     * calls this says how long it is to live by the scope it runs this in — a
+     * conversation's own, closed with its subprocess, or a one-off listing's,
+     * closed when the list has been answered.
      */
     const prepare = (
       id: string,
       progress: (step: HarnessStep) => void,
-    ): Effect.Effect<Chat.Prepared, string> =>
+    ): Effect.Effect<Chat.Prepared, string, Scope.Scope> =>
       Effect.gen(function*() {
         const engine = engines.get(id)
         if (engine === undefined) return yield* Effect.fail(`there is no agent called \`${id}\` on this machine`)
         const standing = detect.read([engine])[0]
         if (standing === undefined) return yield* Effect.fail(`there is no agent called \`${id}\` on this machine`)
-        const harness = standing.standing === "to-fetch"
+        // WHETHER THIS ROW RUNS A FETCHED COPY, as the table answered it, and
+        // then the engine's own registration for the name and the variable to
+        // ask under: the table carries the name alone, and the sentence a
+        // person reads on a machine nothing is published for names the
+        // engine's own variable (`@olai/plugin-api`'s `HarnessAsk.variable`).
+        const runs = standing.standing === "to-fetch"
           ? standing.harness
           : standing.standing === "here"
           ? standing.installed.fetched
           : undefined
+        const harness = runs === undefined ? undefined : engine.harness
         const at = fetching
         if (harness === undefined || at === null) {
-          if (standing.standing === "here") return { row: standing.installed, lease: null, version: null }
+          if (standing.standing === "here") return { row: standing.installed, version: null }
           return yield* Effect.fail(standing.standing === "not-here" ? standing.missing.why : `${engine.name}: ${FETCHER_OFF}`)
         }
+        // THE WAITER IS THIS CALL, and nothing else: two conversations wanting
+        // one agent at once each clear their own line (`./agents/waiting.ts`).
+        const waiter = {}
         const held = yield* at.harnesses.ensure({
-          name: harness,
+          name: harness.name,
+          variable: harness.variable,
           progress: (step) => {
-            waitingOn.set(id, { step: step.kind, detail: step.kind === "downloading" ? step.detail : null })
+            waitingOn.note(waiter, id, { step: step.kind, detail: step.kind === "downloading" ? step.detail : null })
             publishEngines()
             progress(step)
           },
           answers: (program) => answersOn(engine, program),
         }).pipe(
           Effect.ensuring(Effect.sync(() => {
-            if (waitingOn.delete(id)) publishEngines()
+            if (waitingOn.done(waiter)) publishEngines()
           })),
           Effect.mapError((missing) => missing.why),
         )
@@ -455,23 +474,21 @@ export default definePlugin({
           program: held.program,
           version: held.version,
         })
-        return { row: fresh.installed, lease: at.harnesses.lease(held), version: held.version }
+        return { row: fresh.installed, version: held.version }
       })
 
     /** The last check a fetched copy passes: the engine's own probe, pointed at
-     *  `program`, started and asked `initialize` ({@link answersInitialize}). */
+     *  `program`, started through olai's own client and asked for what it has
+     *  stored ({@link answersHandshake}). */
     const answersOn = (engine: Engine, program: string): Effect.Effect<void, string> =>
       Effect.gen(function*() {
         const adapter = engine.at({
           env: env.vars,
           cwd: vault.served,
-          found: (name) => name === engine.harness ? program : null,
+          found: (name) => name === engine.harness?.name ? program : null,
         })
         if ("why" in adapter) return yield* Effect.fail(adapter.why)
-        yield* Effect.tryPromise({
-          try: (signal) => answersInitialize(adapter, env.vars, vault.served, signal),
-          catch: (cause) => cause instanceof Error ? cause.message : String(cause),
-        })
+        yield* answersHandshake({ id: engine.id, leg: engine.leg, adapter, cwd: vault.served })
       })
 
     /**

@@ -900,37 +900,42 @@ export const Agents = serviceTag<Agents>("agents")
  * | a download in flight | the provider's activation | it lands or fails, or the provider stops |
  * | the check that a copy answers ({@link HarnessAsk.answers}) | the caller of {@link ensure} | that call ends |
  * | the root on the copy held for a name | the provider, on disk | a newer copy is held in its place |
- * | a lease ({@link lease}) | the caller's scope | that scope closes |
+ * | the lease on the copy {@link ensure} hands back | the caller's scope | that scope closes |
  *
  * The check is the asker's, run inside the asker's own `ensure`, never kept
  * and called later: it starts the engine's adapter, which is the asker's
  * business, and a closure kept past its caller would start one for a plugin
  * that has gone. A download the provider started in the background is
  * therefore checked by the NEXT asker before it serves.
+ *
+ * Every start of a fetched program goes through {@link ensure}, a session's
+ * and a one-off listing's alike: it is the one place a copy is checked by this
+ * build and leased for as long as it runs.
  */
 export interface Harnesses {
   /**
    * The copy held for `name`, or `null` — synchronous, because a probe reads
-   * it. A copy held is not necessarily one this build has checked: the next
-   * {@link ensure} does that before a session opens on it.
+   * it. A copy held is not necessarily one this build has checked, and it is
+   * not leased: never start it from here. {@link ensure} is the way to a copy
+   * that may run.
    */
   readonly held: (name: string) => HeldHarness | null
   /**
-   * Make sure `name` is held and answers, for a session about to open.
+   * Make sure `name` is held and answers, and hand it back LEASED to the
+   * caller's scope: it stays on the machine until that scope closes, whatever
+   * copy is held for its name meanwhile. The lease is taken before the copy is
+   * handed over, in the same step, so no newer copy landing in between can
+   * leave the caller holding a copy nothing keeps.
    *
    * Held and checked by this build: answers at once, and starts the
    * background look for a newer copy when upstream's schedule says one is due.
-   * Not held: one download shared by every caller asking for the same name,
-   * then the check. A copy downloaded in the background since the last call
-   * is checked here and, if it answers, held in place of the old one. A
-   * failure is never remembered: the next call tries again.
+   * Held but failing this build's check: the newest copy is fetched and checked
+   * for this same call. Not held: one download shared by every caller asking
+   * for the same name, then the check. A copy downloaded in the background
+   * since the last call is checked here and, if it answers, held in place of
+   * the old one. A failure is never remembered: the next call tries again.
    */
-  readonly ensure: (ask: HarnessAsk) => Effect.Effect<HeldHarness, HarnessMissing>
-  /**
-   * Keep `held.path` on the machine for as long as the caller's scope is open,
-   * whatever copy is held for its name in the meantime.
-   */
-  readonly lease: (held: HeldHarness) => Effect.Effect<void, never, Scope.Scope>
+  readonly ensure: (ask: HarnessAsk) => Effect.Effect<HeldHarness, HarnessMissing, Scope.Scope>
 }
 
 /**
@@ -971,6 +976,10 @@ export interface HeldHarness {
 /** {@link Harnesses.ensure}'s question. */
 export interface HarnessAsk {
   readonly name: string
+  /** The engine's own variable for a copy of the person's own
+   *  (`OLAI_OPENCODE`): on a machine agent-distro publishes nothing for, the
+   *  sentence a person reads names it, since it is their only way on. */
+  readonly variable: string
   /**
    * Whether the engine answers when it is started on `program`: the last step
    * of the check a copy passes before it serves. Fails with a sentence a person
@@ -2192,7 +2201,13 @@ export interface Registering extends ProtocolRegistering {
    * A STATIC VALUE, like {@link compacting}: a name, and no live value of the
    * engine's.
    */
-  readonly harness?: string
+  readonly harness?: {
+    /** The harness's name in agent-distro: `opencode`. */
+    readonly name: string
+    /** The engine's variable for a copy of the person's own: `OLAI_OPENCODE`.
+     *  {@link HarnessAsk.variable} carries it to the fetcher. */
+    readonly variable: string
+  }
 }
 
 /** {@link Registering.compacting}: how one engine is told where to compact. */

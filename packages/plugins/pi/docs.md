@@ -53,7 +53,7 @@ You sign in and configure pi in a terminal; olai draws no sign-in.[^login] If ei
 
 [^login]: The one sign-in method the adapter offers is its own `pi-acp --terminal-login`, which you run in a terminal. A `pi` that is not signed in refuses to open a conversation, with `-32000 "Authentication required"`, which the panel shows as a refused conversation you can open again.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, with the reason. Switch the plugin off and on to look again; an environment change needs a restart.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. Switch the plugin off and on to look again; an environment change needs a restart.
 
     | What is missing | What the panel says |
     | --- | --- |

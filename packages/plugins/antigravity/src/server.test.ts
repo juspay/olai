@@ -18,7 +18,7 @@ const FOUND = "/nix/store/abc-agy/bin/agy"
 
 describe("which Antigravity CLI this engine starts", () => {
   test("unset: agent-distro's copy, held for its harness, started as an ACP server with one worker per session", () => {
-    expect(ENGINE.harness).toBe(antigravityVocab.cli.basename)
+    expect(ENGINE.harness).toEqual({ name: antigravityVocab.cli.basename, variable: AGY_ENV })
     expect(
       ENGINE.at({
         env: {},
@@ -41,6 +41,26 @@ describe("which Antigravity CLI this engine starts", () => {
     expect(ENGINE.at({ env: { [AGY_ENV]: "/opt/tools/bin/agy" }, cwd: CWD, found: () => FOUND }))
       .toEqual({ command: "/opt/tools/bin/agy", args: ["acp", "--process-per-session"] })
     expect(ENGINE.at({ env: { [AGY_ENV]: "" }, cwd: CWD, found: () => FOUND })).toBe(OFF)
+  })
+
+  test("nothing but whitespace is the same as empty: switched off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to start, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return FOUND
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [AGY_ENV]: blank }, cwd: CWD, found })).toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still that path", () => {
+    expect(ENGINE.at({ env: { [AGY_ENV]: " /opt/tools/bin/agy\n" }, cwd: CWD, found: () => null }))
+      .toEqual({ command: "/opt/tools/bin/agy", args: ["acp", "--process-per-session"] })
   })
 
   test("another engine's variable is not this one's", () => {

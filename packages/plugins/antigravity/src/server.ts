@@ -41,7 +41,8 @@ import { ANTIGRAVITY } from "./leg.ts"
 export { name } from "./index.ts"
 
 /** WHICH `agy` TO RUN: unset is agent-distro's, fetched on first use; a path
- *  is that copy; empty is this engine switched off (issue #748's rule). */
+ *  is that copy; empty — or nothing but whitespace — is this engine switched
+ *  off (issue #748's rule). */
 export const AGY_ENV = "OLAI_AGY"
 
 /** agent-distro's name for this harness. */
@@ -52,9 +53,12 @@ const HARNESS = antigravityVocab.cli.basename
 export const ENGINE: Registering = {
   name: NAME,
   leg: ANTIGRAVITY,
-  harness: HARNESS,
+  harness: { name: HARNESS, variable: AGY_ENV },
   at: (where): Adapter | NotHere => {
-    const own = where.env[AGY_ENV]
+    // TRIMMED: a variable holding nothing but spaces is a person's empty and
+    // not a path to start, and a value a shell left a newline on is the path
+    // they meant.
+    const own = where.env[AGY_ENV]?.trim()
     if (own === "") return OFF
     const bin = own ?? where.found(HARNESS)
     // Nothing held and no copy of the person's own: this engine's own

@@ -1546,7 +1546,15 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             reason: `node ${node} is no longer available for an agent session`,
           }))
           : working(node, undefined, ({ slot }) =>
-            slot.opening.withPermit(Effect.gen(function*() {
+            // THE PROGRAM BEFORE THIS SEAT'S OWN PERMIT, for the reason the
+            // panel takes its permits late (`./chat.ts`'s `using`): a download
+            // is minutes, and `opening` is what this node's next gesture
+            // queues on — held across one, picking a second agent for this
+            // node waited out the first agent's download. A readying that a
+            // later gesture overtook opens nothing: the agent picked last is
+            // the one this node talks to.
+            Effect.flatMap(slot.panel.preparing(agent), (newest) => !newest ? Effect.succeed(null) :
+              slot.opening.withPermit(Effect.gen(function*() {
               activate(slot)
               options.onConversationClosed?.(slot.state)
               // WHAT THIS FRESH START REPLACES — and it is not always a
@@ -1634,7 +1642,11 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
               }
               const session = slot.panel.state().session!
               return { agent, session: session.id }
-            }))),
+            })))),
+      // THE FOREGROUND PANEL'S, because that is whose open it would be: a
+      // node's seat readies its own before taking its permit
+      // ({@link startAgentSession}).
+      preparing: (agent) => root.preparing(agent),
       chooseAgent: (agent) => {
         activateRoot()
         return root.chooseAgent(agent)

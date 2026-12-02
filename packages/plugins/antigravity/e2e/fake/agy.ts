@@ -63,9 +63,16 @@ const args = process.argv.slice(2);
  *  answers — before the command-line refusal below, which is about how olai
  *  starts a CONVERSATION. agent-distro runs `<program> --version` on a copy it
  *  has just put in the store and takes a line on stdout and exit 0 as the copy
- *  working (`olai-plugin-agent-distro`'s `steps.ts`). */
+ *  working (`olai-plugin-agent-distro`'s `steps.ts`).
+ *
+ *  IT NAMES WHICH DOWNLOADED COPY IT IS, because olai draws this line on the
+ *  agent line: two copies with one version make "the newer copy's version is
+ *  on screen" unassertable. `OLAI_FAKE_COPY` is exported by the wrapper a
+ *  published copy is (`olai-plugin-agent-distro/testlib`), so the program
+ *  `OLAI_AGY` names — which has no wrapper — prints the plain line. */
 if (args.includes("--version")) {
-  process.stdout.write("agy 0.0.0-fake\n");
+  const copy = process.env["OLAI_FAKE_COPY"];
+  process.stdout.write(`agy 0.0.0-fake${copy === undefined ? "" : ` copy ${copy}`}\n`);
   process.exit(0);
 }
 

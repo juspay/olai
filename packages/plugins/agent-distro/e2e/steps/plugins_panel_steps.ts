@@ -9,10 +9,11 @@
  * download borrows while it runs. These read this plugin's OWN face, through
  * this plugin's own testids, which is the face it keeps afterwards.
  *
- * WHAT THE HARNESS OWNS, and why none of it is here: the stand-in index and
- * the copies it publishes are a resource with a lifetime
- * (`@olai/tests/harness/agent_distro.ts`), and the steps that publish a copy
- * and date a record are `./fetch_steps.ts`'s. A feature calls both.
+ * WHAT THE HARNESS OWNS, and why none of it is here: the stand-in index is a
+ * resource with a lifetime, so the harness starts it, resets it per scenario
+ * and stops it with the run; WHAT it publishes is this row's own
+ * (`../../src/e2e.testlib.ts`). The steps that publish a copy and date a
+ * record are `./fetch_steps.ts`'s. A feature calls both.
  */
 import assert from "node:assert/strict"
 
@@ -81,5 +82,62 @@ Then("the agent downloads row says a newer {string} was downloaded", async funct
   assert.ok(
     words.includes("newer copy downloaded"),
     `the ${harness} line to say a newer copy arrived, and it reads ${JSON.stringify(words)}`,
+  )
+})
+
+/**
+ * A LOOK THAT CAME BACK WITH NOTHING, and what it says — the same place on the
+ * line, under a different outcome. `kind` is asserted beside the words because
+ * they are what the panel files the row by: `failed` and `refused` are what
+ * put this row under **Needs attention** (`../../src/wire.ts`'s `ASKS`), and a
+ * line that said the right sentence under the wrong kind would read correctly
+ * and be filed quietly away.
+ */
+const outcomeOf = async (world: OlaiWorld, harness: string, kind: string) => {
+  const line = await harnessLine(world, harness)
+  const outcome = line.locator(`${selector(TESTID.distroLookOutcome)}${attr("data-outcome", kind)}`)
+  await outcome.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  return await outcome.innerText()
+}
+
+Then("the agent downloads row says the look for {string} failed, saying {string}", async function(this: OlaiWorld, harness: string, quoted: string) {
+  const words = await outcomeOf(this, harness, "failed")
+  assert.ok(
+    words.includes("could not look") && words.includes(quoted),
+    `the ${harness} line to say the look failed over ${JSON.stringify(quoted)}, and it reads ${JSON.stringify(words)}`,
+  )
+})
+
+Then("the agent downloads row says the newer {string} did not answer", async function(this: OlaiWorld, harness: string) {
+  const words = await outcomeOf(this, harness, "refused")
+  assert.ok(
+    words.includes("newer copy did not answer"),
+    `the ${harness} line to say the newer copy was refused, and it reads ${JSON.stringify(words)}`,
+  )
+})
+
+Then("the agent downloads row says {string} is up to date", async function(this: OlaiWorld, harness: string) {
+  const words = await outcomeOf(this, harness, "same")
+  assert.ok(
+    words.includes("up to date"),
+    `the ${harness} line to say it is up to date, and it reads ${JSON.stringify(words)}`,
+  )
+})
+
+/**
+ * WHERE THE ROW IS FILED — the group a person finds it in, which is the whole
+ * of what "the panel tells somebody" means for a look nobody was watching: a
+ * refusal drawn on a row shut inside **Agents** is a sentence nobody reads.
+ *
+ * Read off the row's own `data-section`, as the engines' steps read theirs,
+ * and waited for: the roster republishes when the look lands, which moves the
+ * row between groups under the reader.
+ */
+Then("the agent downloads row is under {string}", async function(this: OlaiWorld, group: string) {
+  const row = await this.showPluginRow(name, { detail: false })
+  await this.waitUntil(
+    async () => await row.evaluate((element) => element.closest("[data-section]")?.getAttribute("data-section")) === group,
+    `the agent downloads row to be filed under ${JSON.stringify(group)}`,
+    POLL_TIMEOUT,
   )
 })

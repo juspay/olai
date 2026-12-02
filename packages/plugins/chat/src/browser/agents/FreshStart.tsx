@@ -19,8 +19,31 @@ import type { Conversing } from "../../sessions.ts"
  *  door the other two engine pickers use. */
 const EngineMenu = lazy(() => import("./EngineMenu.tsx"))
 
-/** The node's fresh-start gesture is independent of which of its sessions the
- *  reader has open. The pending owner guards physical repeat presses. */
+/**
+ * The node's fresh-start gesture is independent of which of its sessions the
+ * reader has open.
+ *
+ * ## WHAT THE PENDING GUARD IS FOR, and what it must not be for
+ *
+ * It guards PHYSICAL REPEAT PRESSES: two presses of one engine are one fresh
+ * start, and the second would mint a conversation nobody asked for. It used to
+ * guard rather more than that — the control was disabled for the whole life of
+ * the request — and since a start may now WAIT FOR A DOWNLOAD, that locked the
+ * node for minutes: a person who picked an agent olai had to fetch could not
+ * pick another one until the fetch was over, which is the one thing a person
+ * does when they realise they are waiting.
+ *
+ * So the guard is per ENGINE now. A press naming the engine already starting
+ * is the repeat and is refused; a press naming another is a change of mind and
+ * is served at once, while the first start carries on behind it (chat's own
+ * permits are taken after the wait, `../../chat.ts`'s `using`, and the node's
+ * seat readies its program before taking its own, `../../scoped.ts`'s
+ * `startAgentSession`). When the first one's download lands it opens nothing:
+ * the agent picked last is the one the conversation keeps (`../../chat.ts`'s
+ * `gesture`). The control says it is busy either way (`aria-busy`), and is
+ * disabled only where a press could not mean anything else: a machine with
+ * one engine on it.
+ */
 export function FreshStart(props: {
   readonly agent: Row
   /** Whether the press sits on a zoomed page (over layer) rather than a row. */
@@ -30,11 +53,19 @@ export function FreshStart(props: {
   const [menu, setMenu] = createSignal<HTMLElement | null>(null)
   const agents = useAgents()
   const confirm = createConfirming(() => JSON.stringify([props.agent.id, props.agent.engine, props.agent.session]))
-  const starting = () => confirm.where() === "working"
+  /** WHICH ENGINES THIS NODE HAS A START IN FLIGHT FOR — a list, because a
+   *  change of mind leaves two, and the one thing that is refused is a second
+   *  start of an engine already starting. */
+  const [running, setRunning] = createSignal<ReadonlyArray<string>>([])
+  const starting = () => running().length > 0
+  const repeating = (engine: string) => running().includes(engine)
+  /** ...and the one press that cannot mean another engine: the node's own,
+   *  where the machine offers nothing else to pick. */
+  const alone = () => agents.only() !== null || agents.engines().length < 2
   const [chosen, setChosen] = createSignal("")
   let trigger: HTMLButtonElement | undefined
   const ask = (engine: string): void => {
-    if (starting() || confirm.where() === "asking") return
+    if (repeating(engine) || confirm.where() === "asking") return
     setChosen(engine)
     confirm.ask()
   }
@@ -47,7 +78,8 @@ export function FreshStart(props: {
    *  gesture ({@link ./fresh-start.ts}), with this face's question in front of
    *  it and this face's said-line under it. */
   const fresh = (engine: string): void => {
-    if (starting() || confirm.where() !== "asking") return
+    if (repeating(engine) || confirm.where() !== "asking") return
+    setRunning((were) => [...were, engine])
     confirm.begin()
     const node = props.agent.id
     const previous: Conversing | null = props.agent.session === null
@@ -60,6 +92,7 @@ export function FreshStart(props: {
       // predicate that knows a conversation is a PAIR ({@link ./past.ts}).
       const failure = await startFreshChat(node, engine, () =>
         previous !== null && !movedOn(previous, props.agent) ? previous : null)
+      setRunning((were) => were.filter((one) => one !== engine))
       confirm.done()
       // The completed history revision refreshes this tab and its siblings.
       if (failure !== null) saying.say({ tone: "alarm", text: failure.message, kind: failure._tag })
@@ -67,7 +100,7 @@ export function FreshStart(props: {
   }
 
   const pressed = (event: MouseEvent): void => {
-    if (starting() || confirm.where() === "asking") return
+    if ((starting() && alone()) || confirm.where() === "asking") return
     if (agents.only() !== null || agents.engines().length === 0) {
       // Preserve the node's engine. A withdrawal must refuse this request,
       // never silently move its conversation onto a surviving engine.
@@ -106,7 +139,7 @@ export function FreshStart(props: {
         own name, after the visible words, as well as under the pointer. */}
     <Tip text={`Start over, ${keeping()}`}>
       <button ref={trigger} type="button" class={LINE_VERB} data-testid={TESTID.chatFreshSession}
-        data-agent={props.agent.id} disabled={starting()} aria-busy={starting()}
+        data-agent={props.agent.id} disabled={starting() && alone()} aria-busy={starting()}
         onClick={pressed}>Fresh start<span class="sr-only"> — start over, {keeping()}</span></button>
     </Tip>
     <Show when={confirm.where() === "asking"}>

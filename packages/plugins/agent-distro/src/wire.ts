@@ -18,9 +18,9 @@
  *
  * ## THE LOOK'S OUTCOME IS A KIND AND A SENTENCE, both on the wire
  *
- * The four kinds are a closed set the row branches on — a failed look is what
- * files this row under **Needs you** — and the sentence is what a person
- * reads. Composed on the SERVER (`./lines.ts`), because three of the four
+ * The kinds are a closed set the row branches on — a failed look is what
+ * files this row under **Needs attention** — and the sentence is what a person
+ * reads. Composed on the SERVER (`./lines.ts`), because most of the kinds
  * carry a reason that is Nix's own words or the engine's, and a renderer that
  * assembled the sentence would be a second place deciding what a refusal says.
  *
@@ -39,10 +39,10 @@ import { Schema } from "effect"
 
 export { name } from "./index.ts"
 
-/** How the last look ended, as a word the row branches on. The four arms are
+/** How the last look ended, as a word the row branches on. The arms are
  *  `./harnesses.ts`'s `LookOutcome` with its payloads spent: what each arm
  *  SAYS travels beside it, so a reader never composes a sentence. */
-export const LookKind = Schema.Literals(["same", "newer", "failed", "refused"])
+export const LookKind = Schema.Literals(["same", "newer", "failed", "refused", "replaced", "broken"])
 export type LookKind = typeof LookKind.Type
 
 /** The last look for one agent: when it happened and how it ended. */
@@ -89,7 +89,7 @@ export const sameHarnesses: (a: Harnesses, b: Harnesses) => boolean = Schema.toE
 
 /**
  * WHETHER THIS ROW IS WAITING ON A PERSON — the reading the plugins panel
- * files the row under **Needs you** by.
+ * files the row under **Needs attention** by.
  *
  * A look that FAILED or was REFUSED is the only thing here a person can act
  * on: the first is this machine not reaching the index, which is a network or
@@ -98,8 +98,19 @@ export const sameHarnesses: (a: Harnesses, b: Harnesses) => boolean = Schema.toE
  * working, which is why this row asks rather than alarms. An agent being
  * downloaded right now asks nothing, and neither does one that is up to date.
  */
+/** Which outcomes ask something of a person (see above): the held copy that
+ *  stopped answering this olai, with nothing newer that does, among them. */
+export const ASKS: Record<LookKind, boolean> = {
+  same: false,
+  newer: false,
+  failed: true,
+  refused: true,
+  replaced: false,
+  broken: true,
+}
+
 export const distroNeedsYou = (harnesses: Harnesses): boolean =>
-  harnesses.some((one) => one.look !== null && (one.look.kind === "failed" || one.look.kind === "refused"))
+  harnesses.some((one) => one.look !== null && ASKS[one.look.kind])
 
 export const surface = defineSurface({
   cells: {
@@ -121,7 +132,9 @@ export const surface = defineSurface({
        *  `lookNow` argues why a look is never waited on). */
       now: {
         input: Schema.Struct({ name: Schema.String }),
-        output: Schema.Struct({}),
+        /** `refused` is the sentence the row shows when this machine holds
+         *  no copy of `name`, so there is nothing newer to look for. */
+        output: Schema.Struct({ refused: Schema.NullOr(Schema.String) }),
       },
     },
   },

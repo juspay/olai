@@ -122,7 +122,17 @@ import {
   type TurnEnded,
 } from "@kolu/acp-harness"
 import type { Conversing, Overheard, Sessions } from "./sessions.ts"
-import { choiceOf, here, offBecause, type Installed, type Pickable, pickable, type Roster } from "./agents/roster.ts"
+import {
+  choiceOf,
+  FETCHER_OFF,
+  fetcherLeftMidConversation,
+  here,
+  type Installed,
+  offBecause,
+  type Pickable,
+  pickable,
+  type Roster,
+} from "./agents/roster.ts"
 import * as Attachments from "./attachments.ts"
 import * as Context from "./context.ts"
 import type { Stored } from "@kolu/acp-client"
@@ -256,11 +266,20 @@ export interface PanelOptions {
   /**
    * WHAT A ROW NEEDS BEFORE A CONVERSATION OPENS ON IT, and the row to spawn —
    * the server's `prepare`: a fetched program downloaded when it is not held
-   * yet, checked, and leased for the session ({@link Prepared}). `progress` is
-   * told each step while this waits. Fails with the sentence a person reads.
-   * Absent: every row opens as the roster has it, with no lease.
+   * yet and checked ({@link Prepared}). `progress` is told each step while this
+   * waits. Fails with the sentence a person reads. Absent: every row opens as
+   * the roster has it, and nothing is leased.
+   *
+   * IT TAKES A SCOPE, and the scope is the lease: the copy it hands back is
+   * held against collection for exactly as long as the scope this runs in
+   * lives. A conversation runs it in a scope of the agent's own, closed with
+   * the subprocess ({@link unbind}); a one-off listing runs it in one that
+   * closes when the list has been answered.
    */
-  readonly prepare?: (id: string, progress: (step: HarnessStep) => void) => Effect.Effect<Prepared, string>
+  readonly prepare?: (
+    id: string,
+    progress: (step: HarnessStep) => void,
+  ) => Effect.Effect<Prepared, string, Scope.Scope>
   /** Where to start it: the served directory, exactly. An agent keys its
    *  stored sessions by the directory it was started in, which is what makes
    *  them findable at all — and it is what olai's own note of WHICH of them
@@ -434,6 +453,21 @@ export interface Panel {
    * that case is compare two lists and return.
    */
   readonly enginesMoved: Effect.Effect<void>
+  /**
+   * MAKE SURE OF AN AGENT'S PROGRAM, WITHOUT OPENING ANYTHING — the download
+   * and the check a `to-fetch` row needs, run before whatever permit the
+   * caller holds across an open ({@link ./scoped.ts}'s per-node `opening`), so
+   * that one person's download does not hold the lane their next gesture
+   * queues on. The copy it readies is leased to this panel and taken by the
+   * NEXT open of that agent; a readied copy nobody opens on is released when
+   * the panel stops, or when another is readied in its place.
+   *
+   * Never fails: what could not be made sure of is raised by the open that
+   * takes it, because that is where a person reads it. Answers whether this
+   * readying is still the newest gesture when it ends: `false` means another
+   * was made meanwhile, the copy was given back, and the caller opens nothing.
+   */
+  readonly preparing: (agent: string) => Effect.Effect<boolean>
   /**
    * WHAT OLAI HAS OVERHEARD, as this machine's record holds it
    * ({@link ./sessions.ts}) — empty for a chat built without one.
@@ -777,13 +811,32 @@ interface Bound {
   readonly version: string | null
 }
 
-/** {@link PanelOptions.prepare}'s answer: the row to spawn, a lease on the
- *  copy it runs when that copy was fetched, and that copy's version. */
+/** {@link PanelOptions.prepare}'s answer: the row to spawn, and the version of
+ *  the fetched copy it runs where that copy was fetched. The copy itself is
+ *  already LEASED to the scope `prepare` was run in, which is why nothing
+ *  about a lease is handed back here: the two used to be separate values and
+ *  the gap between taking one and arranging its release was a copy with no
+ *  owner (`website/docs/architecture/cordis.md`, "Arrange a resource's release
+ *  in the same step that obtains it"). */
 export interface Prepared {
   readonly row: Installed
-  readonly lease: Effect.Effect<void, never, Scope.Scope> | null
   readonly version: string | null
 }
+
+/** ...and the same thing with the scope its copy is leased to, as the panel
+ *  carries it from the step that made sure of the program to the bring-up
+ *  that starts it. */
+interface Leased extends Prepared {
+  readonly lease: Scope.Closeable
+}
+
+/** What making sure of a row's program came to, as the step before an open
+ *  hands it on: the copy leased for this open, `null` where the open needs no
+ *  program of its own (the agent is already up), or the sentence it could not
+ *  be made sure with. */
+type Ready =
+  | { readonly kind: "ready"; readonly leased: Leased | null }
+  | { readonly kind: "no"; readonly why: HarnessUnavailable }
 
 /**
  * WHAT A NODE AGENT'S MESSAGE CARRIES ABOUT TO GO OUT: the lines, whether they
@@ -2259,35 +2312,88 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const SIGNED_IN_FROM = "the environment olai itself runs in"
 
     /**
-     * The conversation for this row, OPENED — and the agent that was talking
-     * before it stopped, where it was somebody else.
+     * THE PROGRAM A ROW RUNS, MADE SURE OF AND LEASED — in ONE step, which is
+     * the whole of why this is a function rather than two lines at the call
+     * site. The scope is made here, the copy that fills it is asked for here,
+     * and the release is arranged here, on the same stack: a scope made in one
+     * step and filled in another leaves a copy nobody owns in between, and a
+     * newer copy landing in that gap moves the held root off the very one this
+     * conversation is about to start (`website/docs/architecture/cordis.md`,
+     * "Arrange a resource's release in the same step that obtains it").
      *
-     * One agent at a time, which is the shape of the ruling: a conversation is
-     * bound to one, and the panel holds one conversation. A second live
-     * subprocess would be a second language-model session held open for a
-     * conversation nobody is looking at.
-     *
-     * SPAWN AND OPEN ARE ONE CALL now, because they are one sequence whose
-     * order is a protocol fact: `startHarness` spawns, hands shakes, opens or
-     * resumes, applies the leg's permission mode and the remembered model, and
-     * stops the child itself if any of it fails — so a refusal cannot leave an
-     * adapter running for every retry. Which conversation to open is the one
-     * argument ({@link Opening}): a boot ADOPTS (the remembered one, else the
-     * most recent, else fresh), a picker names one, and `+ new` asks for a
-     * fresh one.
-     *
-     * UNDER ITS OWN PERMIT ({@link binding}), which every caller reaches
-     * through this function rather than having to remember: the verbs that open
-     * a conversation hold {@link switching} as well, and a BOOT holds neither,
-     * so the guard that matters has to be here. Two callers interleaving would
-     * leave the panel talking to one agent and drawing another's name, and,
-     * worse, would spawn two children with only one of them ever stopped.
+     * What comes back is the row to spawn and the scope that keeps its copy.
+     * The caller hands that scope to {@link Bound}, which closes it with the
+     * subprocess ({@link unbind}); until it does, a failure here closes it.
      */
-    const using = (
+    const leasing = (picked: Pickable): Effect.Effect<Leased, HarnessUnavailable> =>
+      Effect.gen(function*() {
+        const lease = yield* Scope.make()
+        return yield* readied(picked).pipe(
+          Scope.provide(lease),
+          Effect.map((ready) => ({ ...ready, lease })),
+          Effect.onError(() => Scope.close(lease, Exit.void)),
+        )
+      })
+
+    /**
+     * ...AND WHAT MAKING SURE MEANS, which is the server's to answer
+     * ({@link PanelOptions.prepare}): a fetched agent downloaded when it is not
+     * here yet and checked when this build has not checked it, with each step
+     * on the panel while this waits. A panel built with no `prepare` behind it
+     * opens the roster's own row and leases nothing.
+     */
+    const readied = (picked: Pickable): Effect.Effect<Prepared, HarnessUnavailable, Scope.Scope> =>
+      Effect.gen(function*() {
+        const prepare = options.prepare
+        if (prepare === undefined) {
+          const row = here(options.roster()).find((one) => one.id === picked.id)
+          return row === undefined
+            ? yield* Effect.fail(new HarnessUnavailable(`${picked.name} cannot start on this machine`))
+            : { row, version: null }
+        }
+        return yield* prepare(picked.id, (step) =>
+          move({
+            fetching: {
+              id: picked.id,
+              name: picked.name,
+              step: step.kind,
+              detail: step.kind === "downloading" ? step.detail : null,
+            },
+          })).pipe(
+            // ...AND THE LINE GOES WHEN THIS WAIT IS OVER, and only if it is
+            // still THIS wait's line: two starts can be in flight in one panel
+            // — somebody picked a second agent while the first downloaded —
+            // and a start that is over must not take the words off a download
+            // that is still going.
+            Effect.ensuring(Effect.sync(() => {
+              if (state.fetching?.id === picked.id) move({ fetching: null })
+            })),
+            Effect.mapError((why) => new HarnessUnavailable(why)),
+          )
+      })
+
+    /**
+     * THE BRING-UP ITSELF, under {@link binding} — everything that reads or
+     * writes `talking`, with the program it is to start already in hand.
+     *
+     * `ready` is `null` for the one open that needs no program of its own: the
+     * agent this panel is already talking to, moving between its own
+     * conversations. A `ready` that arrives to find that agent bound after all
+     * — somebody else got there while this one waited for a download — is
+     * released rather than used, because the copy it keeps is the copy the
+     * running conversation is already on.
+     */
+    const bindTo = (
       picked: Pickable,
       opens: Opening,
-    ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> =>
-      binding.withPermit(Effect.gen(function*() {
+      ready: Leased | null,
+    ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> => {
+      // WHOSE THE LEASE IS AS THIS GOES: ours while the bring-up is in flight,
+      // and the conversation's the moment `talking` takes it — after which a
+      // failure here must NOT close it, because the one refusal a bring-up
+      // keeps its child for leaves that child running on this very copy.
+      let holding: Scope.Closeable | null = ready?.lease ?? null
+      return Effect.gen(function*() {
         // A SHUTDOWN has already taken the agent this would replace, and a
         // subprocess started after it is one nothing will ever stop.
         if (closing) {
@@ -2307,6 +2413,13 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // rows, the model, the usage and the servers go with the session the
         // conversation leaves, because the conversation says so.
         if (already !== null && already.row.id === picked.id && already.harness.alive()) {
+          // A COPY NOBODY NEEDS: this agent is up, on a copy its own lease
+          // keeps, so the one made sure of while this waited is released here
+          // rather than carried into a conversation that is not starting.
+          if (ready !== null) {
+            holding = null
+            yield* Scope.close(ready.lease, Exit.void)
+          }
           listings.forget(already.row.id)
           opened()
           switch (opens.kind) {
@@ -2364,37 +2477,19 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           signIn: null,
         })
         /**
-         * THE PROGRAM BEFORE THE SUBPROCESS: a fetched agent downloaded when
-         * it is not here yet and checked when it has not been, with each step
-         * on the panel while this waits ({@link PanelOptions.prepare}). What
-         * comes back is the row to spawn — the copy that was just checked —
-         * and a lease on that copy, taken on a scope of this agent's own and
-         * closed with its subprocess ({@link unbind}).
+         * THE PROGRAM BEFORE THE SUBPROCESS, already in hand: made sure of and
+         * leased before this permit was taken ({@link using}), so that a person
+         * picking another agent — or an engine table that moved — is not stuck
+         * behind somebody else's download.
+         *
+         * The second call is the rare one and is the same step: the agent that
+         * was bound when this started is gone by the time the permit came
+         * round, so there is a program to make sure of after all.
          */
-        const unprepared = here(options.roster()).find((row) => row.id === picked.id)
-        const prepared: Prepared | null = options.prepare !== undefined
-          ? yield* options.prepare(picked.id, (step) =>
-            move({
-              fetching: {
-                id: picked.id,
-                name: picked.name,
-                step: step.kind,
-                detail: step.kind === "downloading" ? step.detail : null,
-              },
-            })
-          ).pipe(
-            Effect.ensuring(Effect.sync(() => move({ fetching: null }))),
-            Effect.mapError((why) => new HarnessUnavailable(why)),
-          )
-          : unprepared === undefined
-          ? null
-          : { row: unprepared, lease: null, version: null }
-        if (prepared === null) {
-          return yield* Effect.fail(new HarnessUnavailable(`${picked.name} cannot start on this machine`))
-        }
+        const prepared = ready ?? (yield* leasing(picked))
+        holding = prepared.lease
         const row = prepared.row
-        const lease = yield* Scope.make()
-        if (prepared.lease !== null) yield* Scope.provide(lease)(prepared.lease)
+        const lease = prepared.lease
         /**
          * THE BRING-UP CAN BE GIVEN UP ON, which is a thing only the
          * conversation can do and so a thing it is told
@@ -2476,8 +2571,11 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               onChange,
             }),
           catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
-        }).pipe(Effect.onError(() => Scope.close(lease, Exit.void)))
+        })
         talking = { row, harness: made, lease, version: prepared.version }
+        // ... AND THE CONVERSATION OWNS THE LEASE FROM HERE, closed with its
+        // subprocess rather than with this bring-up ({@link unbind}).
+        holding = null
         conversation = made.state()
         projecting()
         // THE AGENT SAID NO, AND IS STILL RUNNING — the one refusal a bring-up
@@ -2502,7 +2600,171 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           )
         }
         yield* noting(remembering(), remembranceLost)
-      }))
+      }).pipe(Effect.onError(() => holding === null ? Effect.void : Scope.close(holding, Exit.void)))
+    }
+
+    /**
+     * The conversation for this row, OPENED — and the agent that was talking
+     * before it stopped, where it was somebody else.
+     *
+     * One agent at a time, which is the shape of the ruling: a conversation is
+     * bound to one, and the panel holds one conversation. A second live
+     * subprocess would be a second language-model session held open for a
+     * conversation nobody is looking at.
+     *
+     * SPAWN AND OPEN ARE ONE CALL, because they are one sequence whose order is
+     * a protocol fact: `startHarness` spawns, hands shakes, opens or resumes,
+     * applies the leg's permission mode and the remembered model, and stops the
+     * child itself if any of it fails — so a refusal cannot leave an adapter
+     * running for every retry. Which conversation to open is the one argument
+     * ({@link Opening}): a boot ADOPTS (the remembered one, else the most
+     * recent, else fresh), a picker names one, and `+ new` asks for a fresh one.
+     *
+     * UNDER ITS OWN PERMIT ({@link binding}), which every caller reaches
+     * through this function rather than having to remember: the verbs that open
+     * a conversation hold {@link switching} as well, and a BOOT holds neither,
+     * so the guard that matters has to be here. Two callers interleaving would
+     * leave the panel talking to one agent and drawing another's name, and,
+     * worse, would spawn two children with only one of them ever stopped.
+     *
+     * ...AND THE WAIT HAPPENS BEFORE ANY OF THEM IS TAKEN, which is the half
+     * this file used to get wrong. A download is minutes; the permits are what
+     * a person's next gesture queues on. Held across one, picking a second
+     * agent in this conversation waited for the first agent's download, and an
+     * engine switched off was not acted on in this panel until it ended. So
+     * the program is made sure of and leased FIRST ({@link readyFor}, run
+     * outside every permit by {@link openWith}), and what the permits cover is
+     * the bring-up alone ({@link bindTo}).
+     */
+    const usingReady = (
+      picked: Pickable,
+      opens: Opening,
+      ready: Effect.Effect<Ready>,
+    ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> =>
+      Effect.gen(function*() {
+        const at = yield* ready
+        // RAISED HERE rather than where it was found: a start that could not
+        // be made sure of is a start that failed, and what a person reads
+        // about one is written by the verb around this ({@link changeSession}).
+        if (at.kind === "no") return yield* Effect.fail(at.why)
+        return yield* binding.withPermit(bindTo(picked, opens, at.leased))
+      })
+
+    /** ...and the open that makes sure of its own program, which is every one
+     *  that is not a person pressing a row: a boot, and a refused open tried
+     *  again. */
+    const using = (
+      picked: Pickable,
+      opens: Opening,
+    ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> => usingReady(picked, opens, readyFor(picked))
+
+    /**
+     * THE PROGRAM FOR ONE OPEN, MADE SURE OF — the copy leased for it, `null`
+     * where this open needs none, or the sentence it could not be made sure
+     * with, CARRIED rather than raised: where a failure is raised decides what
+     * a person reads, and the panel's own account of a start that did not
+     * happen is written inside {@link changeSession}.
+     */
+    const readyFor = (picked: Pickable): Effect.Effect<Ready> =>
+      Effect.gen(function*() {
+        // A SHUTDOWN has already taken the agent this would replace, and a
+        // download started after it is one nothing is waiting for.
+        if (closing) {
+          return { kind: "no", why: new HarnessUnavailable("the server is shutting down") } as const
+        }
+        // THE ONE OPEN THAT NEEDS NO PROGRAM: the agent already up, moving
+        // between its own conversations. Read without the permit and re-read
+        // under it ({@link bindTo}), because what this decides is only whether
+        // to make a program sure of — and the answer to that is allowed to go
+        // stale, where the answer to "which agent is bound" is not.
+        const already = talking
+        if (already !== null && already.row.id === picked.id && already.harness.alive()) {
+          return { kind: "ready", leased: null } as const
+        }
+        return yield* leasing(picked).pipe(
+          Effect.map((leased) => ({ kind: "ready", leased }) as const),
+          Effect.catch((why) => Effect.succeed({ kind: "no", why } as const)),
+        )
+      })
+
+    /**
+     * ...AND ONE READIED AHEAD OF AN OPEN, which is {@link Panel.preparing}'s
+     * whole business: the caller above this panel holds a permit of its own
+     * across an open (`./scoped.ts`'s per-node `opening`), so the download has
+     * to happen before that permit is taken or it is held for the length of
+     * one. At most one is held — a second readying releases the first, because
+     * a copy nobody is going to open on is a copy this panel should stop
+     * keeping.
+     */
+    let readiedAhead: { readonly agent: string; readonly ready: Ready } | null = null
+
+    /**
+     * WHICH GESTURE IS NEWEST — counted at every readying and every open a
+     * person asks for. Both of two presses are real and neither can be
+     * cancelled in flight, so a slow one (a download) finishing after a later
+     * one has opened would otherwise take the panel back from the agent the
+     * person picked last. A wait that ends overtaken gives its copy back and
+     * opens nothing.
+     */
+    let gesture = 0
+
+    /** Give back the copy one overtaken wait made sure of. */
+    const giveBack = (ready: Ready): Effect.Effect<void> =>
+      ready.kind === "ready" && ready.leased !== null ? Scope.close(ready.leased.lease, Exit.void) : Effect.void
+
+    /** Release one nobody took. */
+    const dropReadied = (): Effect.Effect<void> =>
+      Effect.suspend(() => {
+        const held = readiedAhead
+        readiedAhead = null
+        return held !== null && held.ready.kind === "ready" && held.ready.leased !== null
+          ? Scope.close(held.ready.leased.lease, Exit.void)
+          : Effect.void
+      })
+
+    const preparing = (agent: string): Effect.Effect<boolean> =>
+      Effect.gen(function*() {
+        const mine = ++gesture
+        const row = pickable(options.roster()).find((one) => one.id === agent)
+        if (row === undefined) return true
+        yield* dropReadied()
+        const ready = yield* readyFor(row)
+        // READ AGAIN, because making sure of a program takes as long as a
+        // download: a panel stopped meanwhile keeps nothing, and a gesture
+        // made meanwhile is the one that counts.
+        if (closing || gesture !== mine) {
+          yield* giveBack(ready)
+          return false
+        }
+        readiedAhead = { agent, ready }
+        return true
+      })
+
+    /** ...and taking it, where this open is the one it was readied for. */
+    const readiedOr = (picked: Pickable): Effect.Effect<Ready> =>
+      Effect.suspend(() => {
+        const held = readiedAhead
+        if (held === null || held.agent !== picked.id) return readyFor(picked)
+        readiedAhead = null
+        return Effect.succeed(held.ready)
+      })
+
+    /**
+     * ...TAKEN ONCE, which is what makes it safe to hand a readied program to
+     * an effect this panel KEEPS. A refused open is held for a retry
+     * ({@link changeSession}'s `unopened`) and tried again whenever somebody
+     * presses — minutes later, with the copy it was readied on superseded and
+     * the lease it carried owned by the conversation that is running. So the
+     * first run takes what was readied and every later one makes sure afresh.
+     */
+    const takenOnce = (picked: Pickable, first: Ready): Effect.Effect<Ready> => {
+      let left: Ready | null = first
+      return Effect.suspend(() => {
+        const take = left
+        left = null
+        return take === null ? readyFor(picked) : Effect.succeed(take)
+      })
+    }
 
     /**
      * THE ENGINE TABLE MOVED — see {@link Panel.enginesMoved}, which carries the
@@ -2527,6 +2789,12 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       // conversation this machine can no longer start, which is the same
       // leaving as a plugin switched off.
       const orphaned = at !== null && !startable.some((row) => row.id === at.row.id)
+      // ...AND WHAT ITS ROW SAYS NOW, which is what decides WHOSE departure
+      // this was: the table never drops a row, so an engine that left the
+      // `here` fold is still in it with its own account of why.
+      const left = at === null
+        ? undefined
+        : roster.find((row) => (row.standing === "here" ? row.installed.id : row.id) === at.row.id)
       if (at !== null && orphaned) {
         // THE SWAP'S OWN SEQUENCE, reached through the one verb that IS it
         // ({@link unbind}) — the only thing that differs is the word this
@@ -2572,8 +2840,16 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // THE PLUGIN'S DEPARTURE IN WORDS, because `gone` alone is a face
             // with no account of itself and the three ways of getting there
             // read very differently to somebody who was mid-conversation.
+            //
+            // ...AND WHICH PLUGIN IT WAS, which is not always the engine's: an
+            // engine whose program olai downloads reads `not-here` with chat's
+            // own `FETCHER_OFF` sentence the moment the Agent downloads plugin
+            // leaves, with its own row still switched on. Named the engine, a
+            // person was sent to switch on something that was never off.
             trouble: at === null
               ? null
+              : left?.standing === "not-here" && left.missing.why === FETCHER_OFF
+              ? fetcherLeftMidConversation(at.row.name)
               : `${at.row.name} was switched off at the plugins panel, so this `
                 + `conversation ended. Turning it back on lets you start another.`,
           }
@@ -2682,7 +2958,23 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       opens: Opening,
       completed?: Effect.Effect<void, OpFailure>,
     ): Effect.Effect<void, OpFailure> =>
-      withRow(id, (row) => changeSession(using(row, opens), completed))
+      withRow(id, (row) =>
+        Effect.suspend(() => {
+          const mine = ++gesture
+          // THE PROGRAM FIRST, AND OUTSIDE EVERY PERMIT — a download is
+          // minutes, and {@link switching} is what the next press queues on.
+          // Taken once, so that the retry this open may be kept for makes
+          // sure afresh ({@link takenOnce}). Overtaken by a later gesture
+          // while it waited, it gives its copy back and opens nothing
+          // ({@link gesture}).
+          return Effect.flatMap(
+            readiedOr(row),
+            (ready) =>
+              gesture !== mine
+                ? giveBack(ready)
+                : changeSession(usingReady(row, opens, takenOnce(row, ready)), completed),
+          )
+        }))
 
     /** WHAT THE AGENT THIS PANEL IS TALKING TO HAS STORED HERE, asked of the
      *  conversation rather than of a second process: the one it is already
@@ -2736,8 +3028,18 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       // `null`, so `running` above answers "not the bound one" for EVERY row —
       // the incoming one included — and a listing that took that answer would
       // start a second copy of the very agent being bound.
+      //
+      // ...AND THROUGH THE SAME DOOR A CONVERSATION GOES THROUGH, which is the
+      // half this lane used to skip. A question about stored conversations
+      // STARTS A PROGRAM, and for a fetched agent the roster's row is only the
+      // copy that was held when the table was last read: nothing says this
+      // build has ever checked it, and nothing holds it against a newer copy
+      // landing mid-question. So the row this starts is the one
+      // {@link PanelOptions.prepare} hands back — checked, and leased to the
+      // scope this listing is answered in. An agent whose copy cannot be made
+      // sure of is one this panel cannot ask, and says so.
       aside: (row) =>
-        binding.withPermit(Effect.gen(function*() {
+        Effect.scoped(Effect.gen(function*() {
           // THE SAME RULE {@link using} KEEPS, because it is the same hazard:
           // an agent spawned after `stop` has run is one nothing will ever
           // kill, and `stop` does not know about a probe. A question about
@@ -2749,26 +3051,37 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               why: "the server is shutting down",
             })
           }
-          // READ AGAIN, now that no swap can be in flight. `running` was asked
-          // before the permit — it has to be, because the whole point of that
-          // lane is to cost no permit at all — and the answer can have gone
-          // stale in exactly one way: this row became the bound agent while we
-          // queued. Asking the live one is then both cheaper and truer than
-          // starting a second of it.
-          const at = talking
-          if (at !== null && at.row.id === row.id) {
-            // NOT WORTH KEEPING: the agent this panel is talking to is the one
-            // whose list this panel is changing.
-            return { stored: yield* storedIn(at.harness), keep: false }
-          }
-          const borrowed = options.runningSessions?.(row.id)
-          if (borrowed != null) return { stored: yield* borrowed, keep: false }
-          const probe = yield* probeFor(row)
-          // STOPPED whichever way the question went, INTERRUPTION included. A
-          // probe left running is the same stray process one line up, arrived
-          // at from the other direction.
-          const stored = yield* Effect.ensuring(probe.sessions, probe.stopWithReason("session list complete"))
-          return { stored, keep: true }
+          // BEFORE THE PERMIT, for the reason {@link using} takes it late: a
+          // download is minutes, and a listing holding the lane that a
+          // person's own picking queues on would be this panel waiting on a
+          // question nobody asked.
+          const prepare = options.prepare
+          const ready = prepare === undefined ? row : yield* prepare(row.id, () => {}).pipe(
+            Effect.map((prepared) => prepared.row),
+            Effect.mapError((why) => new AcpAgent.AgentGone({ gone: "unreachable", why })),
+          )
+          return yield* binding.withPermit(Effect.gen(function*() {
+            // READ AGAIN, now that no swap can be in flight. `running` was asked
+            // before the permit — it has to be, because the whole point of that
+            // lane is to cost no permit at all — and the answer can have gone
+            // stale in exactly one way: this row became the bound agent while we
+            // queued. Asking the live one is then both cheaper and truer than
+            // starting a second of it.
+            const at = talking
+            if (at !== null && at.row.id === row.id) {
+              // NOT WORTH KEEPING: the agent this panel is talking to is the one
+              // whose list this panel is changing.
+              return { stored: yield* storedIn(at.harness), keep: false }
+            }
+            const borrowed = options.runningSessions?.(row.id)
+            if (borrowed != null) return { stored: yield* borrowed, keep: false }
+            const probe = yield* probeFor(ready)
+            // STOPPED whichever way the question went, INTERRUPTION included. A
+            // probe left running is the same stray process one line up, arrived
+            // at from the other direction.
+            const stored = yield* Effect.ensuring(probe.sessions, probe.stopWithReason("session list complete"))
+            return { stored, keep: true }
+          }))
         })),
       now: () => Date.now(),
     })
@@ -3736,6 +4049,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
 
     const stopWithReason = (reason: AcpAgent.StopReason) => Effect.gen(function*() {
       closing = true
+      // A COPY READIED FOR AN OPEN THAT WILL NEVER COME ({@link preparing}) is
+      // released here: this panel is the only thing that was keeping it.
+      yield* dropReadied()
       // End the transport before joining work which may be waiting on it. The
       // conversation stops its own turns with the child: a turn still on the
       // wire ends a moment later, and nothing it would have said is published
@@ -3780,6 +4096,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       },
       state: () => state,
       enginesMoved,
+      preparing,
       overheard: () => options.overheard?.rows() ?? [],
       // THE REPLACED ENGINE'S CACHED LISTING IS STALE NOW, and nothing else
       // will invalidate it: a fresh start on a node that already had one never

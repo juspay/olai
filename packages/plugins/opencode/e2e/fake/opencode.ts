@@ -159,7 +159,7 @@ import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripte
  *  EACH DOWNLOADED COPY SAYS WHICH ONE IT IS, because olai draws this line on
  *  the agent line: two copies with one version make "the newer copy's version
  *  is on screen" unassertable. `OLAI_FAKE_COPY` is exported by the wrapper the
- *  stand-in index publishes (`@olai/tests/harness/agent_distro.ts`), so the
+ *  stand-in index publishes (`olai-plugin-agent-distro/testlib`), so the
  *  program olai ships or a variable names — which has no wrapper — prints the
  *  plain line it always did. */
 const copy = process.env["OLAI_FAKE_COPY"];
@@ -167,6 +167,30 @@ if (process.argv.includes("--version")) {
   process.stdout.write(`opencode 0.0.0-fake${copy === undefined ? "" : ` copy ${copy}`}\n`);
   process.exit(0);
 }
+
+/**
+ * HOW THIS COPY BEHAVES WHEN IT IS CHECKED — the other half of what the
+ * wrapper a downloaded copy is may export (`OLAI_FAKE_ANSWERS`, beside
+ * `OLAI_FAKE_COPY` above).
+ *
+ * A copy that downloads and then will not answer, or takes long enough over
+ * answering that a person reads the *checking* line, are two states only a
+ * DOWNLOADED copy can be in — the copy passed `--version` above and is refused
+ * one step later, by the engine's own `initialize` check. Neither is something
+ * an index can say, so neither rides on the entry: it rides on the copy, which
+ * is what olai is holding when it finds out.
+ *
+ *   refused  `initialize` is answered with an error, the one the panel quotes
+ *   slow     `initialize` is answered after {@link SLOW_ANSWER_MS}
+ *
+ * Unset — every copy this suite publishes unless a scenario says otherwise,
+ * and every program a variable names — answers at once, as the real one does.
+ */
+const answers = process.env["OLAI_FAKE_ANSWERS"];
+
+/** Long enough that the panel mounts and draws the line while the check
+ *  waits, short enough that it costs a scenario nothing else. */
+const SLOW_ANSWER_MS = 3_000;
 
 /** The wire, and what an agent puts on it — the transport this file shares with
  *  the other scripted agent. What is NOT shared is anything either of them
@@ -936,6 +960,14 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
   switch (method) {
     case "initialize": {
+      // WHAT THIS COPY'S MANNERS SAY, before anything else `initialize` does:
+      // a refusal is an error frame to the id that asked (which is what olai's
+      // check reads and quotes), and a slow copy is this same answer, late.
+      if (answers === "refused") {
+        refuse(id, -32603, "the fake opencode was published as a copy that does not answer");
+        return;
+      }
+      if (answers === "slow") await new Promise((wake) => setTimeout(wake, SLOW_ANSWER_MS));
       // THE OPT-IN, read exactly where the real one reads it. A client that
       // does not advertise this gets a subagent's frames flattened into the
       // parent's stream, with no lifecycle to draw a lane from.

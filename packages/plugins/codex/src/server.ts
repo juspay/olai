@@ -23,8 +23,8 @@ export { name } from "./index.ts"
 export const CODEX_AGENT_ENV = "OLAI_ACP_CODEX"
 
 /** WHICH `codex` THE ADAPTER DRIVES: unset is agent-distro's, fetched on
- *  first use; a path is that copy; empty is this engine switched off (issue
- *  #748's rule). */
+ *  first use; a path is that copy; empty — or nothing but whitespace — is
+ *  this engine switched off (issue #748's rule). */
 export const CODEX_ENV = "OLAI_CODEX"
 
 /** ...and the adapter's own variable for it. */
@@ -72,14 +72,17 @@ const objectOf = (value: unknown): Record<string, unknown> =>
 export const ENGINE: Registering = {
   name: NAME,
   leg: CODEX,
-  harness: HARNESS,
+  harness: { name: HARNESS, variable: CODEX_ENV },
   // The ADAPTER first: an absent or empty pin is an absence rather than a
   // fault, answered with its own sentence so the roster publishes the row.
   at: (where): Adapter | NotHere => {
     const adapter = adapterFrom(where.env[CODEX_AGENT_ENV])
     if (adapter === null) return ADAPTER_GONE
     // ...and then the CODEX it drives — see the header.
-    const own = where.env[CODEX_ENV]
+    // TRIMMED: a variable holding nothing but spaces is a person's empty and
+    // not a path to start, and a value a shell left a newline on is the path
+    // they meant.
+    const own = where.env[CODEX_ENV]?.trim()
     if (own === "") return OFF
     const program = own ?? where.found(HARNESS)
     if (program === null) return INSTALL

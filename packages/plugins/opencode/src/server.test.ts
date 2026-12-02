@@ -22,7 +22,7 @@ const HELD = "/nix/store/abc-opencode/bin/opencode"
 
 describe("which opencode this engine starts", () => {
   test("unset: agent-distro's copy, held for its harness, started for THIS directory", () => {
-    expect(ENGINE.harness).toBe("opencode")
+    expect(ENGINE.harness).toEqual({ name: "opencode", variable: OPENCODE_ENV })
     expect(
       ENGINE.at({
         env: {},
@@ -67,6 +67,26 @@ describe("which opencode this engine starts", () => {
     })
     expect(at).toBe(OFF)
     expect(asked).toBe(false)
+  })
+
+  test("nothing but whitespace is the same as empty: switched off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to start, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [OPENCODE_ENV]: blank }, cwd: CWD, found })).toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still that path", () => {
+    expect(ENGINE.at({ env: { [OPENCODE_ENV]: " /home/alice/bin/opencode\n" }, cwd: CWD, found: () => null }))
+      .toEqual({ command: "/home/alice/bin/opencode", args: ["acp"] })
   })
 
   test("another engine's variable is not this one's", () => {

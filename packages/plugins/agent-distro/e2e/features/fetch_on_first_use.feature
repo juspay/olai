@@ -113,3 +113,35 @@ Feature: An agent is downloaded the first time somebody wants it
     # The copy that answered is the DOWNLOADED one, not the one on PATH.
     Then the conversation's latest answer is "copy: 1"
     And there should be no page errors
+
+  @fetch:opencode @scratch:chat
+  Scenario: The wait says which half of it is happening
+    # TWO WAITS, ONE AFTER THE OTHER, and a person who only ever read
+    # "Downloading…" would watch a finished download sit there while the copy
+    # was being checked. The index takes its time, and the copy published here
+    # takes its time over `initialize` — the step after the download, and this
+    # row's last one before a conversation may open on the copy.
+    Given the downloads index takes its time over "opencode"
+    And agent-distro publishes copy 1 of "opencode" that is slow to answer
+    When I press the agent start pill on "kitchen"
+    And I pick "opencode" in the agent menu
+    Then the node "kitchen" says it is downloading the agent
+    And the node "kitchen" says it is checking the agent
+    When the node agent's fold is ready
+    And I ask the agent "which copy"
+    Then the conversation's latest answer is "copy: 1"
+    And there should be no page errors
+
+  @fetch:opencode @scratch:chat
+  Scenario: A machine agent-distro publishes nothing for is told the one thing it can do
+    # 404 FOR THIS SYSTEM: agent-distro builds the agents for some machines and
+    # not others, and on one of the others no amount of waiting or retrying
+    # helps. The engine's own variable is the only way to run it there, so the
+    # sentence a person reads names that variable.
+    Given agent-distro publishes no "opencode" for this machine
+    When I press the agent start pill on "kitchen"
+    And I pick "opencode" in the agent menu
+    Then the start on node "kitchen" fails, saying "publishes no opencode"
+    And the start on node "kitchen" fails, saying "OLAI_OPENCODE"
+    And this machine holds no "opencode"
+    And there should be no page errors

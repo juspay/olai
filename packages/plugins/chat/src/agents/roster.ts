@@ -287,6 +287,15 @@ export const FETCHER_OFF =
   "it is downloaded by the Agent downloads plugin, which is switched off: switch it on in the Plugins panel, " +
   "or set this agent's own variable to a copy of yours"
 
+/** ...and the same fact said to somebody who was IN a conversation with such
+ *  an engine when the fetcher left: the engine plugin is still on, so a
+ *  sentence naming IT would send a person to switch on a row that is already
+ *  switched on. What went is the plugin that holds the program.
+ *  (`../chat.ts`'s `enginesMoved`.) */
+export const fetcherLeftMidConversation = (name: string): string =>
+  `Agent downloads was switched off at the plugins panel, so this conversation with ${name} ended. `
+  + `Turning it back on lets you start another.`
+
 /**
  * Every mounted engine's standing, in the order it was given.
  *
@@ -331,7 +340,7 @@ const standingOf = (engine: Engine, env: Where["env"], cwd: string, fetching: Fe
     cwd,
     found: (name) => {
       const program = fetching?.held(name) ?? null
-      if (name === engine.harness) asked = program === null ? "missing" : "held"
+      if (name === engine.harness?.name) asked = program === null ? "missing" : "held"
       return program
     },
   })
@@ -345,14 +354,14 @@ const standingOf = (engine: Engine, env: Where["env"], cwd: string, fetching: Fe
         leg: engine.leg,
         prompt: engine.prompt,
         ...(engine.compacting === undefined ? {} : { compacting: engine.compacting }),
-        ...(asked === "held" && engine.harness !== undefined ? { fetched: engine.harness } : {}),
+        ...(asked === "held" && engine.harness !== undefined ? { fetched: engine.harness.name } : {}),
       },
     }
   }
   if (asked === "missing" && engine.harness !== undefined) {
     return fetching === null
       ? { id: engine.id, name: engine.name, standing: "not-here", missing: { ...at, why: FETCHER_OFF } }
-      : { id: engine.id, name: engine.name, standing: "to-fetch", harness: engine.harness }
+      : { id: engine.id, name: engine.name, standing: "to-fetch", harness: engine.harness.name }
   }
   return { id: engine.id, name: engine.name, standing: "not-here", missing: at }
 }

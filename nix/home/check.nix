@@ -111,7 +111,7 @@ let
   # --- only bootstrap and environment options remain ---------------------
   _removed =
     assert builtins.attrNames linux.options.services.olai ==
-      [ "dataDir" "enable" "environmentFile" "host" "package" "port" ];
+      [ "agents" "dataDir" "enable" "environmentFile" "host" "package" "port" ];
     true;
 
   # --- the environment agents inherit ------------------------------------
@@ -134,6 +134,45 @@ let
     assert failed linux == [ ];
     assert failed darwin == [ ];
     assert builtins.length (failed darwinEnvFile) == 1;
+    true;
+
+  # --- an agent's own copy, on BOTH supervisors --------------------------
+  # The one environment option macOS has: `environmentFile` is systemd's, so
+  # without this there is no way under the module to point a Mac's olai at a
+  # copy of your own — and on a machine agent-distro publishes nothing for,
+  # no way to run these agents at all.
+  seated = {
+    OLAI_OPENCODE = "/home/alice/bin/opencode";
+    # "" is that engine switched off, and it must survive as a set-but-empty
+    # value rather than being dropped on the way to either supervisor.
+    OLAI_CODEX = "";
+  };
+  linuxAgents = evalFor { isLinux = true; isDarwin = false; } { agents = seated; };
+  darwinAgents = evalFor { isLinux = false; isDarwin = true; } { agents = seated; };
+  strangerNames = evalFor { isLinux = true; isDarwin = false; }
+    { agents = { OPENAI_API_KEY = "sk-nope"; }; };
+  _agents =
+    # Unset: neither supervisor is told anything, which is what the policy
+    # assertions above read.
+    assert !(linuxService.Service ? Environment);
+    assert !(darwinAgent.config ? EnvironmentVariables);
+    # systemd takes `NAME=value` lines, in the attrset's own (sorted) order.
+    assert linuxAgents.config.systemd.user.services.olai.Service.Environment == [
+      "OLAI_CODEX="
+      "OLAI_OPENCODE=/home/alice/bin/opencode"
+    ];
+    # Nothing else moved: the environment is an addition to the unit.
+    assert linuxAgents.config.systemd.user.services.olai.Service.Restart == "always";
+    # launchd takes literal values, and gets the SAME pair, the empty one included.
+    assert darwinAgents.config.launchd.agents.olai.config.EnvironmentVariables == seated;
+    assert darwinAgents.config.launchd.agents.olai.config.RunAtLoad == true;
+    assert failed linuxAgents == [ ];
+    assert failed darwinAgents == [ ];
+    # A name that is not olai's own is REFUSED rather than published: a plist
+    # lives in the world-readable store.
+    assert builtins.length (failed strangerNames) == 1;
+    # ... and the sentence names what was refused.
+    assert lib.hasInfix "OPENAI_API_KEY" (builtins.head (failed strangerNames)).message;
     true;
 
   # --- Darwin (launchd) --------------------------------------------------
@@ -166,10 +205,12 @@ assert _linux;
 assert _darwin;
 assert _removed;
 assert _env;
+assert _agents;
 pkgs.runCommand "olai-hm-module-check" { } ''
   echo "services.olai module evaluates (linux systemd + darwin launchd)"
   echo "  ... and policy options are absent from both supervisors"
   echo "  ... and environmentFile reaches the unit on Linux, and is refused on Darwin"
+  echo "  ... and agents sets an engine's own variable on BOTH supervisors, empty included"
   echo "  ... and no other environment is set on either supervisor"
   touch $out
 ''

@@ -16,13 +16,15 @@ export const TESTID = {
    * version, when the copy arrived and how the last look went.
    */
   distroHarness: "distro-harness",
-  /** THE **Look now** BUTTON on that line, one per agent. Disabled while a
-   *  download or a look for this agent is running. */
+  /** THE **Look now** BUTTON on that line, one per agent this machine holds a
+   *  copy of. Disabled while a download or a look for this agent is running. */
   distroLookNow: "distro-look-now",
   /** HOW THE LAST LOOK ENDED, drawn on the line it belongs to.
-   *  `data-outcome` is the kind (`same`, `newer`, `failed`, `refused`) and the
-   *  words are the sentence a person reads. */
+   *  `data-outcome` is the kind (`same`, `newer`, `failed`, `refused`,
+   *  `replaced`, `broken`) and the words are the sentence a person reads. */
   distroLookOutcome: "distro-look-outcome",
+  /** WHY A **Look now** PRESS WAS REFUSED, under the line it was pressed on. */
+  distroLookRefused: "distro-look-refused",
 } as const
 
 import type {} from "@olai/ui-primitives/testids.ts"

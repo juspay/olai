@@ -55,8 +55,8 @@ export const PI_AGENT_ENV = "OLAI_ACP_PI"
 const WRAPS = "PI_ACP_PI_COMMAND"
 
 /** WHICH `pi` THE ADAPTER WRAPS: unset is agent-distro's, fetched on first
- *  use; a path is that copy; empty is this engine switched off (issue #748's
- *  rule). */
+ *  use; a path is that copy; empty — or nothing but whitespace — is this
+ *  engine switched off (issue #748's rule). */
 export const PI_ENV = "OLAI_PI"
 
 /** agent-distro's name for this harness. */
@@ -68,7 +68,7 @@ const HARNESS = "pi"
 export const ENGINE: Registering = {
   name: NAME,
   leg: PI,
-  harness: HARNESS,
+  harness: { name: HARNESS, variable: PI_ENV },
   at: (where): Adapter | NotHere => {
     // The ADAPTER first: like the claude row, it is shipped and not found, so
     // the variable is the whole of its door. Its absence is NOT a person's
@@ -80,7 +80,10 @@ export const ENGINE: Registering = {
     const adapter = adapterFrom(where.env[PI_AGENT_ENV])
     if (adapter === null) return ADAPTER_GONE
     // ...and then the AGENT the adapter wraps — see the header.
-    const own = where.env[PI_ENV]
+    // TRIMMED: a variable holding nothing but spaces is a person's empty and
+    // not a path to start, and a value a shell left a newline on is the path
+    // they meant.
+    const own = where.env[PI_ENV]?.trim()
     if (own === "") return OFF
     const bin = own ?? where.found(HARNESS)
     if (bin === null) return INSTALL

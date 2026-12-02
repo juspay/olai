@@ -87,6 +87,12 @@ describe("how the last look ended", () => {
     const line = lineOf(status({ look: { at: 1_700_000_900, outcome: { kind: "failed", why: "offline" } } }))
     expect(line.look).toEqual({ at: 1_700_000_900, kind: "failed", says: "could not look: offline" })
   })
+
+  test("a held copy this olai replaced says why, and with what", () => {
+    const why = "The opencode olai holds (opencode 1.0) did not answer this olai: it refused `initialize`."
+    expect(lookSaid("opencode", { kind: "replaced", why, version: "opencode 2.0" }))
+      .toBe(`${why} Replaced by opencode 2.0, which answers.`)
+  })
 })
 
 describe("whether the row is waiting on a person", () => {
@@ -102,6 +108,12 @@ describe("whether the row is waiting on a person", () => {
   test("a look that failed or was refused asks", () => {
     expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "failed", why: "offline" } } })]))).toBe(true)
     expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "refused", why: "no" } } })]))).toBe(true)
+  })
+
+  test("a held copy nothing replaced asks; one that was replaced does not", () => {
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "broken", why: "both" } } })]))).toBe(true)
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "replaced", why: "old", version: "2" } } })])))
+      .toBe(false)
   })
 
   test("one agent in trouble among several is enough", () => {

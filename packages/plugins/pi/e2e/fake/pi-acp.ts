@@ -80,6 +80,25 @@ import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripte
 const emit = emitter(process.stdout);
 const { notify, refuse, respond, take } = speaking(emit, "pi");
 
+/**
+ * WHICH `pi` THIS ADAPTER WAS HANDED, read the way codex's fake reads its
+ * codex: the row is a PAIR, and the half olai downloads is the agent, not the
+ * adapter. The wrapper a downloaded copy is exports `OLAI_FAKE_COPY` into the
+ * program it wraps — which is `pi`, a stub this adapter never runs except for
+ * this one question — so the copy number arrives here only through `pi
+ * --version`, and a conversation can say which copy of pi it is running.
+ *
+ * `PI_ACP_PI_COMMAND` with no copy in its answer is the ordinary machine: the
+ * program `OLAI_PI` names, or the pinned one, neither of which olai
+ * downloaded.
+ */
+const handed = process.env["PI_ACP_PI_COMMAND"];
+if (handed !== undefined && handed !== "") {
+  const version = Bun.spawnSync([handed, "--version"]).stdout.toString();
+  const copy = /copy (\S+)/.exec(version)?.[1];
+  if (copy !== undefined && copy !== "none") process.env["OLAI_FAKE_COPY"] = copy;
+}
+
 const cwd = process.cwd();
 
 /** The request names THIS DIRECTORY? `getcwd(2)` answers the PHYSICAL

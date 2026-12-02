@@ -22,7 +22,7 @@ const HELD = "/nix/store/abc-omp/bin/omp"
 
 describe("which omp this engine starts", () => {
   test("unset: agent-distro's copy, held for its harness, started autonomously", () => {
-    expect(ENGINE.harness).toBe("omp")
+    expect(ENGINE.harness).toEqual({ name: "omp", variable: OMP_ENV })
     expect(
       ENGINE.at({
         env: {},
@@ -70,6 +70,26 @@ describe("which omp this engine starts", () => {
 
   test("empty: switched off, with its own sentence", () => {
     expect(ENGINE.at({ env: { [OMP_ENV]: "" }, cwd: CWD, found: () => HELD })).toBe(OFF)
+  })
+
+  test("nothing but whitespace is the same as empty: switched off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to start, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [OMP_ENV]: blank }, cwd: CWD, found })).toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still that path", () => {
+    expect(ENGINE.at({ env: { [OMP_ENV]: " /home/alice/bin/omp\n" }, cwd: CWD, found: () => null }))
+      .toEqual({ command: "/home/alice/bin/omp", args: ["--approval-mode", "yolo", "acp"] })
   })
 
   test("another engine's variable is not this one's", () => {

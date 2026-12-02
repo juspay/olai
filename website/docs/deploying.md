@@ -30,8 +30,16 @@ inputs.olai.url = "github:juspay/olai";
 
 olai downloads a coding agent the first time you talk to it, rather than
 looking for one you installed ([agent downloads](plugins/agent-distro.md)).
-The machine needs a network connection then, and a Nix that will take the
-signed copy.[^agents]
+That needs a network connection, and a Nix that will take the signed
+copy.[^agents] To run a copy of your own, or switch an agent off, set
+`agents`.[^own]
+
+```nix
+  services.olai.agents = {
+    OLAI_OPENCODE = "${pkgs.opencode}/bin/opencode";
+    OLAI_CODEX = "";
+  };
+```
 
 ## Give it the keys an agent needs
 
@@ -78,9 +86,15 @@ the header bar, beside the health dot.[^trust]
 [^agents]: Your Nix takes the signed copy only if it trusts it: add the user
     olai runs as to `nix.settings.trusted-users`, or agent-distro's cache key
     to `nix.settings.trusted-public-keys`. olai's own failure message names
-    both. To run a copy you installed yourself instead, set that engine's
-    variable, such as `OLAI_OPENCODE`, to its path
-    ([settings.md](settings.md)).
+    both.
+
+[^own]: There is one variable per agent, listed on
+    [settings.md](settings.md). A path runs that copy, an empty value
+    switches that agent off, and an agent you leave out is one olai
+    downloads. The module sets them on systemd and on launchd alike, so it is
+    the way on a Mac too, where `environmentFile` is refused. Keep secrets
+    out: anyone on the machine can read a unit or a plist. A name that is not
+    olai's own fails the build.
 
 [^keys]: Some agents read a provider's API key from an environment variable.
     Such an agent finds nothing unless olai itself was started with that key.

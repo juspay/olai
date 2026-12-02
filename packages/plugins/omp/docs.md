@@ -62,7 +62,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
     omp's `memory.backend` setting is `off` by default and olai leaves it alone: `omp acp` ignores an unknown option without saying so, so olai could not verify a settings overlay, and your own `~/.omp` decides. The rows under the node the chat hangs from are the conversation's only memory.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs you**, with the reason. It reads that way when `OLAI_OMP` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off and no copy is named. Switch the plugin off and on to look again without restarting olai; a change to the service's environment does need a restart.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. It reads that way when `OLAI_OMP` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off and no copy is named. Switch the plugin off and on to look again without restarting olai; a change to the service's environment does need a restart.
 
 <details>
 <summary>A message sent mid-reply replacing the reply</summary>

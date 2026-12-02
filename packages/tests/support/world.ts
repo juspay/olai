@@ -76,7 +76,7 @@ const ROW_TESTID = {
 };
 import { makeReferrerWays } from "@olai/markdown-ui/ReferrersSection.tsx";
 import { listenHeaderProxy, type HeaderProxy } from "./headerProxy.ts";
-import type { StandInIndex } from "./agent_distro.ts";
+import type { Manners, StandInIndex } from "olai-plugin-agent-distro/testlib";
 import type { LivePadi } from "olai-plugin-kolu/appliance/testlib";
 import type { LiveOdu } from "olai-plugin-odu/appliance/testlib";
 // THE MAIL ROW'S TWO FAKES, for the same reason the two above are here: the
@@ -1607,16 +1607,36 @@ export class OlaiWorld extends World {
   /** The stand-in agent-distro index this scenario's server reads, for a
    *  scenario that fetches. One per WORKER, reset for each such scenario, so
    *  the field is a hold on it rather than a thing this scenario owns
-   *  (`support/agent_distro.ts`). Undefined is every other scenario, whose
-   *  server is pointed at no index at all. */
+   *  (`olai-plugin-agent-distro/testlib`, the row's own door). Undefined is
+   *  every other scenario, whose server is pointed at no index at all. */
   distroIndex?: StandInIndex;
+  /** Whether that server was given a publishing SCHEDULE, so that it looks for
+   *  a newer copy on its own (`hooks.ts`'s `@no-background-looks` argues the
+   *  scenarios that want none). Carried here because a restart has to come
+   *  back as the same machine. */
+  distroLooks = true;
 
   /** PUBLISH COPY `copy` OF `harness` — what a newer agent-distro run makes
    *  true, as the one thing a scenario can do to the index: the entry starts
    *  naming a different store path, whose program reports that number when a
-   *  conversation asks it which copy it is. */
-  publishAgentCopy(harness: string, copy: number): Promise<void> {
-    return this.standIn().publish(harness, copy);
+   *  conversation asks it which copy it is. `manners` is how that copy
+   *  behaves when it is CHECKED, which is the copy's own fact rather than the
+   *  index's (the row's `Manners`). */
+  publishAgentCopy(harness: string, copy: number, manners?: Manners): Promise<void> {
+    return this.standIn().publish(harness, copy, manners);
+  }
+
+  /** NOTHING IS PUBLISHED FOR `harness` ANY MORE — HTTP 404, which is what a
+   *  machine agent-distro builds nothing for reads. */
+  agentIndexPublishesNothing(harness: string): void {
+    this.standIn().withdraw(harness);
+  }
+
+  /** How many times this scenario's server has asked the index for
+   *  `harness` — what tells one download shared by two conversations from
+   *  two downloads that both happened to work. */
+  agentIndexAsked(harness: string): number {
+    return this.standIn().asked(harness);
   }
 
   /** The index stops answering for `harness` — HTTP 503, which is what an

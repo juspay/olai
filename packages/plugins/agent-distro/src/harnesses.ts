@@ -10,10 +10,15 @@
  *
  * ## What is held, and where it is written down
  *
- * One {@link HarnessRecord} per harness name, saved whole (the real disk
- * writes it beside the others and renames it into place), and one GC root on
- * the copy it names. A record is replaced only after the copy it names has
- * passed every check, so a session start always reads a copy that answered.
+ * One GC root per harness name, `held/<name>`, and notes on each copy it has
+ * pointed at (`Steps.held`). The ROOT is what says which copy is held: a
+ * record is read back as "the copy the root points at, with that copy's
+ * notes", so the copy a record names always has the held root, whichever olai
+ * on this machine wrote last. Holding a copy writes its notes first and moves
+ * the root second; both are single atomic writes, so two olai holding two
+ * copies at once leave one of them, whole. Nothing is cached across a
+ * decision: every one re-reads the disk, because another olai may have moved
+ * the root since.
  *
  * ## The three ways a copy arrives
  *
@@ -29,8 +34,10 @@
  *    the next caller, whose own check decides whether it is held. The
  *    revision in the index is not compared: it moves with every upstream commit,
  *    including the ones that left this harness alone.
- * 3. **A new olai.** A record says which build checked its copy. A copy checked
+ * 3. **A new olai.** A copy's notes say which build checked it. A copy checked
  *    by another build is checked again, without a download, before it serves.
+ *    One that fails sends the same start on to the newest copy: downloaded,
+ *    checked and held, or, when that fails too, both reasons in one sentence.
  *
  * ## What a copy passes
  *
@@ -45,16 +52,21 @@
  *
  * ## What stays on disk
  *
- * The held copy, behind its name's root. A copy a session is still running,
- * behind a lease root this process holds until the last session using it
- * closes. A candidate, behind its own root until it is held or dropped.
+ * The held copy, behind its name's root. A copy handed to a caller, behind a
+ * lease root of its own taken BEFORE the hand-out, under the same permit that
+ * read which copy is held, and released when the caller's scope closes: one
+ * root per lease, so two leases on one copy never share a root and one ending
+ * cannot take the other's away. A candidate, behind its own root until it is
+ * held or dropped.
  */
 
 import { updateDue } from "@juspay/agent-distro/update/due"
+import type { Gate } from "@olai/effect-cordis"
 import type { HarnessAsk, HarnessMissing, Harnesses, HarnessStep, HeldHarness } from "@olai/plugin-api/services"
 import { Effect, Exit, Fiber, Scope, Semaphore } from "effect"
 
-/** One harness as this machine holds it, saved as a whole. */
+/** One harness as this machine holds it: the copy its root points at, and
+ *  that copy's notes. */
 export interface HarnessRecord {
   readonly name: string
   /** The held copy's store path. */
@@ -64,7 +76,8 @@ export interface HarnessRecord {
   readonly fetchedAt: number
   /** Which olai build last checked this copy ({@link Config.build}). */
   readonly checkedBy: string
-  /** When a look last read the index, in epoch seconds; `null` before any. */
+  /** When a look last read the index for this name, in epoch seconds;
+   *  `null` before any. */
   readonly lookedAt: number | null
 }
 
@@ -80,20 +93,14 @@ export interface Latest {
 /** What a step answers: its value, or why not, in a sentence. */
 export type Answer<A> = { readonly ok: true; readonly value: A } | { readonly ok: false; readonly why: string }
 
-/** The roots this policy keeps, by what they keep. */
-export interface Roots {
-  /** The copy held for a name. */
-  readonly held: (name: string) => string
-  /** A copy downloaded for a name and not yet held. */
-  readonly candidate: (name: string) => string
-  /** A copy a session in this process is still running. */
-  readonly lease: (path: string) => string
-}
+/** What reading the index answers. `unpublished` marks the index's own "not
+ *  for this machine", which a person can only answer with a copy of their own. */
+export type LatestAnswer = Answer<Latest> | { readonly ok: false; readonly why: string; readonly unpublished: true }
 
 /** Every step that leaves this process. */
 export interface Steps {
   /** Read the index for the newest copy of `name` this machine can take. */
-  readonly latest: (name: string, signal: AbortSignal) => Promise<Answer<Latest>>
+  readonly latest: (name: string, signal: AbortSignal) => Promise<LatestAnswer>
   /** Put `latest` in this machine's store, behind `root`. */
   readonly pull: (pull: {
     readonly latest: Latest
@@ -107,12 +114,29 @@ export interface Steps {
   readonly root: (root: string, path: string) => Promise<Answer<void>>
   /** Remove `root`; a root that is not there is already removed. */
   readonly unroot: (root: string) => Promise<void>
-  readonly records: {
+  /** What this machine holds, as the disk says NOW, shared by every olai on it. */
+  readonly held: {
+    /** Every name held. */
     readonly load: () => Promise<ReadonlyArray<HarnessRecord>>
-    /** Replace the record for `record.name`, whole. */
-    readonly save: (record: HarnessRecord) => Promise<void>
+    /** `name`'s record: the copy its held root points at, with its notes; a
+     *  copy with no notes reads as checked by no build, so it is checked
+     *  again before it serves. */
+    readonly read: (name: string) => Promise<HarnessRecord | null>
+    /** Hold `record.path` for `record.name`: its notes written, then the held
+     *  root moved onto it. */
+    readonly hold: (record: HarnessRecord) => Promise<Answer<void>>
+    /** Rewrite the notes on `record.path` (its version, which build checked
+     *  it). Moves no root. */
+    readonly note: (record: HarnessRecord) => Promise<void>
+    /** When a look last read the index for `name`. */
+    readonly looked: (name: string, at: number) => Promise<void>
   }
-  readonly roots: Roots
+  readonly roots: {
+    /** A copy downloaded for a name and not yet held, by this process. */
+    readonly candidate: (name: string) => string
+    /** A FRESH root for one lease on `path`, never handed out twice. */
+    readonly lease: (path: string) => string
+  }
   /** Epoch seconds. */
   readonly now: () => number
 }
@@ -131,7 +155,12 @@ export type LookOutcome =
   | { readonly kind: "same" }
   | { readonly kind: "newer"; readonly path: string; readonly version: string }
   | { readonly kind: "failed"; readonly why: string }
+  /** A newer copy was downloaded and did not answer. */
   | { readonly kind: "refused"; readonly why: string }
+  /** The held copy did not answer this olai, and the newest copy now serves. */
+  | { readonly kind: "replaced"; readonly why: string; readonly version: string }
+  /** The held copy did not answer this olai, and nothing newer did either. */
+  | { readonly kind: "broken"; readonly why: string }
 
 /** One harness's line on the plugin's status. */
 export interface HarnessStatus {
@@ -149,7 +178,22 @@ interface Candidate {
   readonly version: string
 }
 
+/** Why a download found no copy, with the index's "not for this machine"
+ *  kept apart: only the asker knows which variable to name then. */
+interface Missed {
+  readonly why: string
+  readonly unpublished: boolean
+}
+
 const missing = (why: string): HarnessMissing => ({ _tag: "HarnessMissing", why })
+
+/** The sentence a person reads for a copy that could not be had. */
+const missedFor = (ask: HarnessAsk, missed: Missed): HarnessMissing =>
+  missing(
+    missed.unpublished
+      ? `${missed.why}. To run ${ask.name} on this machine, set ${ask.variable} to a copy of your own.`
+      : missed.why,
+  )
 
 const programOf = (name: string, path: string): string => `${path}/bin/${name}`
 
@@ -160,22 +204,35 @@ const heldOf = (record: HarnessRecord): HeldHarness => ({
   version: record.version,
 })
 
+const sameRecord = (a: HarnessRecord | undefined, b: HarnessRecord | null): boolean =>
+  a === undefined
+    ? b === null
+    : b !== null && a.path === b.path && a.version === b.version && a.fetchedAt === b.fetchedAt &&
+      a.checkedBy === b.checkedBy && a.lookedAt === b.lookedAt
+
 /** A promise-returning step as an Effect that is interrupted by aborting it. */
 const step = <A>(run: (signal: AbortSignal) => Promise<A>): Effect.Effect<A> =>
   Effect.tryPromise({ try: run, catch: (cause) => cause }).pipe(
     Effect.catch((cause) => Effect.die(cause)),
   )
 
+/** A write to the disk shared with every olai on this machine, run to its
+ *  end once begun: interrupting a promise does not stop it, so a write left
+ *  running past a cut would land after the plugin stopped. Uninterruptible,
+ *  the cut waits for it instead. */
+const write = <A>(run: () => Promise<A>): Effect.Effect<A> => Effect.uninterruptible(step(run))
+
 /** The policy over `steps`, its background work forked into `scope`. */
 export interface Policy extends Harnesses {
   /** Every harness this process knows of, for the plugin's status. */
   readonly status: () => ReadonlyArray<HarnessStatus>
-  /** Look for a newer copy of `name` now, whatever the schedule says. */
-  readonly lookNow: (name: string) => Effect.Effect<void>
+  /** Look for a newer copy of `name` now, whatever the schedule says. Refused,
+   *  in a sentence, for a name this machine holds no copy of. */
+  readonly lookNow: (name: string) => Effect.Effect<void, string>
 }
 
 /** `changed` is told after anything {@link Policy.status} reads has moved: a
- *  record saved, a look started or ended, a download started or ended. */
+ *  record read or saved, a look started or ended, a download started or ended. */
 export const makePolicy = (
   steps: Steps,
   config: Config,
@@ -183,19 +240,23 @@ export const makePolicy = (
   changed: () => void = () => {},
 ): Effect.Effect<Policy> =>
   Effect.gen(function*() {
+    /** What the disk said at the last read, for {@link Harnesses.held}'s
+     *  synchronous answer and the status. Never decided from. */
     const records = new Map<string, HarnessRecord>()
-    for (const record of yield* step(() => steps.records.load())) records.set(record.name, record)
+    for (const record of yield* step(() => steps.held.load())) records.set(record.name, record)
 
     const candidates = new Map<string, Candidate>()
-    /** The first download of a name, shared by everyone asking for it. */
+    /** Why a downloaded copy did not answer, by its store path: a second
+     *  caller who waited on the same download reads the first one's reason. */
+    const refusals = new Map<string, string>()
+    /** The download of a name, shared by everyone asking for it. */
     const downloads = new Map<string, {
-      readonly fiber: Fiber.Fiber<void, HarnessMissing>
+      readonly fiber: Fiber.Fiber<Candidate, Missed>
       readonly listeners: Set<(step: HarnessStep) => void>
     }>()
     const looking = new Set<string>()
     const looks = new Map<string, { readonly at: number; readonly outcome: LookOutcome }>()
     const permits = new Map<string, Semaphore.Semaphore>()
-    const leases = new Map<string, number>()
 
     const permit = (name: string): Semaphore.Semaphore => {
       let one = permits.get(name)
@@ -206,9 +267,35 @@ export const makePolicy = (
       return one
     }
 
+    const told = (name: string, outcome: LookOutcome): void => {
+      looks.set(name, { at: steps.now(), outcome })
+      changed()
+    }
+
+    /** `name`'s record as the disk says now, kept for the status. */
+    const refresh = (name: string): Effect.Effect<HarnessRecord | null> =>
+      Effect.gen(function*() {
+        const now = yield* step(() => steps.held.read(name))
+        if (!sameRecord(records.get(name), now)) {
+          if (now === null) records.delete(name)
+          else records.set(name, now)
+          changed()
+        }
+        return now
+      })
+
     /** Steps 2 and 3: the program is there and `--version` answers. */
     const runs = (name: string, path: string): Effect.Effect<Answer<string>> =>
       step((signal) => steps.version(programOf(name, path), signal))
+
+    /** Step 4, the asker's: does the engine answer on this program. */
+    const answers = (ask: HarnessAsk, path: string): Effect.Effect<Answer<void>> =>
+      ask.answers(programOf(ask.name, path)).pipe(
+        Effect.match({
+          onSuccess: () => ({ ok: true as const, value: undefined }),
+          onFailure: (why) => ({ ok: false as const, why }),
+        }),
+      )
 
     /** Download `latest` behind `name`'s candidate root and check its
      *  program: a candidate, or why not. */
@@ -226,40 +313,42 @@ export const makePolicy = (
         return { ok: true as const, value: { path: latest.storePath, version: version.value } }
       })
 
-    const save = (record: HarnessRecord): Effect.Effect<void> =>
+    /** Hold `candidate` for `name`, then drop its candidate root: a copy
+     *  rooted at every instant. */
+    const hold = (name: string, candidate: Candidate): Effect.Effect<Answer<HarnessRecord>> =>
       Effect.gen(function*() {
-        yield* step(() => steps.records.save(record))
-        records.set(record.name, record)
-        changed()
-      })
-
-    /** Hold `candidate` for `name`: its root, then its record, then the
-     *  candidate root goes. The order keeps a copy rooted at every instant. */
-    const land = (name: string, candidate: Candidate): Effect.Effect<Answer<HarnessRecord>> =>
-      Effect.gen(function*() {
-        const rooted = yield* step(() => steps.root(steps.roots.held(name), candidate.path))
-        if (!rooted.ok) return rooted
+        const before = yield* refresh(name)
         const record: HarnessRecord = {
           name,
           path: candidate.path,
           version: candidate.version,
           fetchedAt: steps.now(),
           checkedBy: config.build,
-          lookedAt: records.get(name)?.lookedAt ?? steps.now(),
+          lookedAt: before?.lookedAt ?? steps.now(),
         }
-        yield* save(record)
+        const held = yield* write(() => steps.held.hold(record))
+        if (!held.ok) return held
+        // A COPY JUST READ OFF THE INDEX IS A LOOK: the first download stamps
+        // it, so the next start does not look again at once.
+        if (before?.lookedAt === null || before === null) yield* write(() => steps.held.looked(name, record.lookedAt ?? steps.now()))
         yield* step(() => steps.unroot(steps.roots.candidate(name)))
+        yield* refresh(name)
         return { ok: true as const, value: record }
       })
 
-    /** Step 4, the asker's: does the engine answer on this program. */
-    const answers = (ask: HarnessAsk, program: string): Effect.Effect<Answer<void>> =>
-      ask.answers(program).pipe(
-        Effect.match({
-          onSuccess: () => ({ ok: true as const, value: undefined }),
-          onFailure: (why) => ({ ok: false as const, why }),
+    /** THE LEASE, taken and its release arranged in one step, in the
+     *  caller's scope: a root of its own on `path`, removed when that scope
+     *  closes. A copy is never handed over without one. */
+    const lease = (path: string, caller: Scope.Scope): Effect.Effect<void, HarnessMissing> =>
+      Effect.acquireRelease(
+        Effect.gen(function*() {
+          const root = steps.roots.lease(path)
+          const rooted = yield* step(() => steps.root(root, path))
+          if (!rooted.ok) return yield* Effect.fail(missing(`olai could not keep ${path} while it runs: ${rooted.why}`))
+          return root
         }),
-      )
+        (root) => step(() => steps.unroot(root)),
+      ).pipe(Effect.asVoid, Scope.provide(caller))
 
     /** THE BACKGROUND LOOK, forked into this activation's scope: read the
      *  index, and download a different copy as a candidate. */
@@ -270,8 +359,7 @@ export const makePolicy = (
         changed()
         yield* Effect.forkIn(
           Effect.gen(function*() {
-            const outcome = yield* lookFor(name)
-            looks.set(name, { at: steps.now(), outcome })
+            told(name, yield* lookFor(name))
           }).pipe(Effect.ensuring(Effect.sync(() => {
             looking.delete(name)
             changed()
@@ -284,10 +372,13 @@ export const makePolicy = (
       Effect.gen(function*() {
         const latest = yield* step((signal) => steps.latest(name, signal))
         if (!latest.ok) return { kind: "failed", why: latest.why }
-        const held = records.get(name)
+        const held = yield* refresh(name)
         const stamp = (): Effect.Effect<void> =>
-          held === undefined ? Effect.void : save({ ...records.get(name) ?? held, lookedAt: steps.now() })
-        if (held !== undefined && held.path === latest.value.storePath) {
+          Effect.gen(function*() {
+            yield* write(() => steps.held.looked(name, steps.now()))
+            yield* refresh(name)
+          })
+        if (held !== null && held.path === latest.value.storePath) {
           yield* stamp()
           return { kind: "same" }
         }
@@ -298,12 +389,12 @@ export const makePolicy = (
         return { kind: "newer", path: fetched.value.path, version: fetched.value.version }
       })
 
-    /** THE FIRST DOWNLOAD of `name`, or the one already running: forked into
-     *  this activation's scope, so the caller waits on it without owning it.
-     *  The caller awaits the FIBER rather than a value the fiber would set,
+    /** THE DOWNLOAD of `name`, or the one already running: forked into this
+     *  activation's scope, so the caller waits on it without owning it. The
+     *  caller awaits the FIBER rather than a value the fiber would set,
      *  because a fiber interrupted before its first step runs none of its own
      *  code, and a caller waiting on that code would wait forever. */
-    const download = (name: string, progress: (step: HarnessStep) => void): Effect.Effect<void, HarnessMissing> =>
+    const download = (name: string, progress: (step: HarnessStep) => void): Effect.Effect<Candidate, Missed> =>
       Effect.gen(function*() {
         let running = downloads.get(name)
         // One that ended with nobody waiting is an answer nobody heard, and a
@@ -316,10 +407,13 @@ export const makePolicy = (
           const fiber = yield* Effect.forkIn(
             Effect.gen(function*() {
               const latest = yield* step((signal) => steps.latest(name, signal))
-              if (!latest.ok) return yield* Effect.fail(missing(latest.why))
+              if (!latest.ok) {
+                return yield* Effect.fail<Missed>({ why: latest.why, unpublished: "unpublished" in latest })
+              }
               const fetched = yield* fetch(name, latest.value, (line) => tell({ kind: "downloading", detail: line }))
-              if (!fetched.ok) return yield* Effect.fail(missing(fetched.why))
+              if (!fetched.ok) return yield* Effect.fail<Missed>({ why: fetched.why, unpublished: false })
               candidates.set(name, fetched.value)
+              return fetched.value
             }),
             scope,
           )
@@ -341,79 +435,111 @@ export const makePolicy = (
           })),
         )
         if (Exit.isSuccess(exit) || Exit.hasFails(exit)) return yield* exit
-        return yield* Effect.fail(missing(`the download of ${name} stopped before it finished`))
+        return yield* Effect.fail<Missed>({
+          why: `the download of ${name} stopped before it finished`,
+          unpublished: false,
+        })
       })
 
-    /** What a caller gets once the copy is on disk, under `name`'s permit:
-     *  the candidate checked and held, the held copy re-checked by this build,
-     *  or `null` when there is nothing to check yet. */
-    const settle = (ask: HarnessAsk): Effect.Effect<HeldHarness | null, HarnessMissing> =>
+    /**
+     * THE HELD COPY FAILED THIS BUILD'S CHECK: the same start goes on to the
+     * newest copy, under `name`'s permit. Downloaded, checked and held, or
+     * the reason it could not be, said after `heldWhy` so a person reads both.
+     */
+    const replace = (ask: HarnessAsk, held: HarnessRecord, heldWhy: string): Effect.Effect<HarnessRecord, HarnessMissing> =>
+      Effect.gen(function*() {
+        const name = ask.name
+        const broken = (why: string) => {
+          const sentence = `${heldWhy} ${why}`
+          told(name, { kind: "broken", why: sentence })
+          return Effect.fail(missing(sentence))
+        }
+        const latest = yield* step((signal) => steps.latest(name, signal))
+        if (!latest.ok) {
+          const said = missedFor(ask, { why: latest.why, unpublished: "unpublished" in latest }).why
+          return yield* broken(`olai could not look for a newer copy: ${said}`)
+        }
+        if (latest.value.storePath === held.path) return yield* broken("agent-distro's newest copy is that same one.")
+        ask.progress({ kind: "downloading", detail: null })
+        const fetched = yield* fetch(name, latest.value, (line) => ask.progress({ kind: "downloading", detail: line }))
+        if (!fetched.ok) return yield* broken(`Its newest copy could not be downloaded: ${fetched.why}`)
+        ask.progress({ kind: "checking" })
+        const answered = yield* answers(ask, fetched.value.path)
+        if (!answered.ok) {
+          yield* step(() => steps.unroot(steps.roots.candidate(name)))
+          return yield* broken(`Its newest copy, ${fetched.value.version}, did not answer either: ${answered.why}`)
+        }
+        const landed = yield* hold(name, fetched.value)
+        if (!landed.ok) return yield* broken(`Its newest copy could not be held: ${landed.why}`)
+        told(name, { kind: "replaced", why: heldWhy, version: landed.value.version })
+        return landed.value
+      })
+
+    /**
+     * What a caller gets once the copy is on disk, under `name`'s permit: the
+     * candidate checked and held, the held copy re-checked by this build (or
+     * replaced by the newest when it fails), or `null` when there is nothing
+     * to check yet. A copy handed back is LEASED to `caller` before the
+     * permit is let go, so no copy landing after the read can leave it with
+     * nothing keeping it.
+     */
+    const settle = (ask: HarnessAsk, caller: Scope.Scope): Effect.Effect<HeldHarness | null, HarnessMissing> =>
       permit(ask.name).withPermit(Effect.gen(function*() {
         const name = ask.name
         const candidate = candidates.get(name)
         if (candidate !== undefined) {
           candidates.delete(name)
           ask.progress({ kind: "checking" })
-          const answered = yield* answers(ask, programOf(name, candidate.path))
+          const answered = yield* answers(ask, candidate.path)
           if (answered.ok) {
-            const landed = yield* land(name, candidate)
+            const landed = yield* hold(name, candidate)
             if (!landed.ok) return yield* Effect.fail(missing(landed.why))
+            yield* lease(landed.value.path, caller)
             return heldOf(landed.value)
           }
           yield* step(() => steps.unroot(steps.roots.candidate(name)))
           const why = `${name} ${candidate.version} did not answer: ${answered.why}`
-          looks.set(name, { at: steps.now(), outcome: { kind: "refused", why } })
-          changed()
-          if (!records.has(name)) return yield* Effect.fail(missing(why))
+          refusals.set(candidate.path, why)
+          told(name, { kind: "refused", why })
         }
-        const record = records.get(name)
-        if (record === undefined) return null
+        let record = yield* refresh(name)
+        if (record === null) return null
         if (record.checkedBy !== config.build) {
           ask.progress({ kind: "checking" })
           const version = yield* runs(name, record.path)
-          if (!version.ok) return yield* Effect.fail(missing(version.why))
-          const answered = yield* answers(ask, programOf(name, record.path))
-          if (!answered.ok) return yield* Effect.fail(missing(`${name} ${version.value} did not answer: ${answered.why}`))
-          yield* save({ ...record, version: version.value, checkedBy: config.build })
+          const answered = version.ok ? yield* answers(ask, record.path) : version
+          if (!answered.ok) {
+            const heldWhy = `The ${name} olai holds (${record.version || record.path}) did not answer this olai: ${answered.why}.`
+            record = yield* replace(ask, record, heldWhy)
+          } else if (version.ok) {
+            record = { ...record, version: version.value, checkedBy: config.build }
+            yield* write(() => steps.held.note(record!))
+            yield* refresh(name)
+          }
         }
-        const current = records.get(name) ?? record
-        if (config.schedule !== null && updateDue(steps.now(), current.lookedAt, config.schedule.period, config.schedule.offset)) {
+        yield* lease(record.path, caller)
+        if (config.schedule !== null && updateDue(steps.now(), record.lookedAt, config.schedule.period, config.schedule.offset)) {
           yield* look(name)
         }
-        return heldOf(current)
+        return heldOf(record)
       }))
 
-    const ensure = (ask: HarnessAsk): Effect.Effect<HeldHarness, HarnessMissing> =>
+    const ensure = (ask: HarnessAsk): Effect.Effect<HeldHarness, HarnessMissing, Scope.Scope> =>
       Effect.gen(function*() {
-        const now = yield* settle(ask)
+        const caller = yield* Effect.scope
+        const now = yield* settle(ask, caller)
         if (now !== null) return now
-        yield* download(ask.name, ask.progress)
-        const fetched = yield* settle(ask)
+        const downloaded = yield* download(ask.name, ask.progress).pipe(
+          Effect.mapError((missed) => missedFor(ask, missed)),
+        )
+        const fetched = yield* settle(ask, caller)
         if (fetched !== null) return fetched
-        return yield* Effect.fail(missing(`${ask.name} was downloaded and then lost before it could be checked`))
+        // ANOTHER CALLER CHECKED IT FIRST, under the permit, and it did not
+        // answer: that caller's reason is this one's too.
+        return yield* Effect.fail(missing(
+          refusals.get(downloaded.path) ?? `${ask.name} was downloaded and then lost before it could be checked`,
+        ))
       })
-
-    const lease = (held: HeldHarness): Effect.Effect<void, never, Scope.Scope> =>
-      Effect.acquireRelease(
-        Effect.gen(function*() {
-          const count = leases.get(held.path) ?? 0
-          leases.set(held.path, count + 1)
-          if (count === 0) {
-            const rooted = yield* step(() => steps.root(steps.roots.lease(held.path), held.path))
-            if (!rooted.ok) yield* Effect.logWarning(`agent-distro: no lease root for ${held.path}: ${rooted.why}`)
-          }
-        }),
-        () =>
-          Effect.gen(function*() {
-            const count = (leases.get(held.path) ?? 1) - 1
-            if (count > 0) {
-              leases.set(held.path, count)
-              return
-            }
-            leases.delete(held.path)
-            yield* step(() => steps.unroot(steps.roots.lease(held.path)))
-          }),
-      )
 
     const status = (): ReadonlyArray<HarnessStatus> => {
       const names = new Set([...records.keys(), ...looks.keys(), ...downloads.keys()])
@@ -425,14 +551,57 @@ export const makePolicy = (
       }))
     }
 
+    const lookNow = (name: string): Effect.Effect<void, string> =>
+      Effect.gen(function*() {
+        const held = yield* refresh(name)
+        if (held === null) {
+          return yield* Effect.fail(
+            `olai has not downloaded ${name} on this machine, so there is no newer copy of it to look for`,
+          )
+        }
+        yield* look(name)
+      })
+
     return {
       held: (name) => {
         const record = records.get(name)
         return record === undefined ? null : heldOf(record)
       },
       ensure,
-      lease,
       status,
-      lookNow: look,
+      lookNow,
     }
   })
+
+/** The sentence a caller reads when Agent downloads stops during its call. */
+export const SWITCHED_OFF = "Agent downloads was switched off before olai had the agent ready"
+
+/**
+ * THE POLICY AS CHAT IS HANDED IT, every call through this activation's
+ * gate: a call that arrives after the plugin stopped is refused, and one
+ * still running when it stops is cut and joined before the plugin's
+ * resources close (`@olai/effect-cordis`'s `gate`). Either way the caller is
+ * told, in {@link SWITCHED_OFF}'s words, and nothing is rooted or written
+ * for it afterwards. A lease already taken is released by the caller's scope
+ * as ever: removing a root needs nothing of the plugin's.
+ */
+export const offered = (policy: Policy, owned: Gate): Harnesses => ({
+  held: policy.held,
+  ensure: (ask) =>
+    Effect.gen(function*() {
+      const caller = yield* Effect.scope
+      const exit = yield* owned.through(
+        Effect.exit(policy.ensure(ask).pipe(Scope.provide(caller))),
+        (started) =>
+          started === undefined
+            ? Effect.succeed(Exit.fail(missing(SWITCHED_OFF)))
+            : Effect.map(Fiber.await(started), (ended) =>
+              Exit.isSuccess(ended) ? ended.value : Exit.fail(missing(SWITCHED_OFF))),
+      )
+      if (Exit.isSuccess(exit)) return exit.value
+      if (Exit.hasInterrupts(exit) && !Exit.hasFails(exit) && !Exit.hasDies(exit)) {
+        return yield* Effect.fail(missing(SWITCHED_OFF))
+      }
+      return yield* exit
+    }),
+})

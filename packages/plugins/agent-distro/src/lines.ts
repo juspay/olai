@@ -48,6 +48,10 @@ export const lookSaid = (name: string, outcome: LookOutcome): string => {
       return `could not look: ${outcome.why}`
     case "refused":
       return `newer copy did not answer: ${reasonRefused(name, outcome.why)}`
+    case "replaced":
+      return `${outcome.why} Replaced by ${outcome.version}, which answers.`
+    case "broken":
+      return outcome.why
   }
 }
 

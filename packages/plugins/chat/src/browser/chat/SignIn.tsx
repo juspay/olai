@@ -207,7 +207,8 @@ export function SignIn(props: { readonly chat: Chat }) {
           button. The agent's sign-in is an interactive wizard that refuses a
           pipe, so a button would be one that could not finish what it looks
           like it starts — and the command names an absolute path because the
-          engine may be one olai found on a search path of its own. */}
+          engine's program is the copy olai downloaded (or the one its own
+          variable names), never a word some `PATH` would resolve. */}
       <For each={methods().filter((method) => method.runs === "hand")}>{method => (
         <div class="mt-2" data-testid={TESTID.chatSignInByHand} data-method={method.id}>
           <p class="m-0 text-label text-muted">{method.name} — run this in a terminal on the server:</p>

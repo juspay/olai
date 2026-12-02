@@ -93,7 +93,7 @@ import { findLogfmt } from "@olai/log/testlib";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 
-import { standInIndex, stopStandInIndex } from "./agent_distro.ts";
+import { downloadsEnv, standInIndex, stopStandInIndex } from "olai-plugin-agent-distro/testlib";
 import { ALERTS, recordAlerts } from "./alerts.ts";
 import { BROWSER_ARGS } from "./browser.ts";
 import { LAN_RESOLVER_ARG } from "./lan.ts";
@@ -501,9 +501,10 @@ const STORED_TAG = "@agent-stored";
 
 /** `@no-agent`: this scenario's server is started with NO agent, which is the
  *  one state a person should never reach by following a documented launch path
- *  — every one of them defaults to the pinned adapter. It is reached here the
- *  without an executable resource: empty command inputs and an empty
- *  agent search path. This is availability, not an enablement policy. */
+ *  — every one of them defaults to the pinned adapter. It is reached here
+ *  without an executable resource: every engine's own variable is set EMPTY,
+ *  which is each of them switched off, and no index to download one from. This
+ *  is availability, not an enablement policy. */
 const NO_AGENT_TAG = "@no-agent";
 
 /** `@remind-every:<n>`: every how many messages a node agent is reminded of
@@ -536,7 +537,8 @@ const ROWS_OFF_TAG = /^@rows-off:([a-z0-9,-]+)$/;
  * switched off. Every other engine keeps the ordinary treatment, so
  * `@opencode @fetch:omp` is a machine with one engine here and one to fetch.
  *
- * What it is pointed at is this module's own stand-in (`./agent_distro.ts`):
+ * What it is pointed at is the stand-in the row itself keeps
+ * (`olai-plugin-agent-distro/testlib`):
  * an index serving one entry per harness it was asked for, over store paths it
  * added to this machine's store, with an UN-ROUTABLE cache beside it — a
  * download that reached for a cache at all would fail loudly rather than
@@ -554,6 +556,22 @@ const ROWS_OFF_TAG = /^@rows-off:([a-z0-9,-]+)$/;
  * inherit an agent no feature of its own mentions.
  */
 const FETCH_TAG = /^@fetch:([\w,-]+)$/;
+
+/**
+ * `@no-background-looks`: this scenario's server is given NO publishing
+ * schedule at all, so nothing ever looks for a newer copy on its own.
+ *
+ * A REAL CONFIGURATION rather than a convenience: a build with no schedule
+ * baked is a serve where a look only happens when somebody presses for one,
+ * and the agent downloads row says as much. A `@fetch:` scenario is otherwise
+ * given a schedule of one SECOND, which is what makes "a newer copy landed
+ * while I was talking" a scenario — and which also means nearly every
+ * conversation start is due a look. This tag is for the scenarios that count
+ * what went to the index, or read the outcome of ONE look: a background look
+ * landing in the middle of those is the suite's clock talking, not the
+ * product.
+ */
+const NO_LOOKS_TAG = "@no-background-looks";
 
 /**
  * `@on-path:<engine>`: that engine's scripted executable is FIRST on the
@@ -847,10 +865,13 @@ interface Spawn {
    *  ({@link ON_PATH_TAG}) — a machine olai must go on ignoring. */
   readonly onPath: ReadonlyArray<string>;
   /** Where agent-distro publishes, for a scenario that fetches: this worker's
-   *  stand-in index (`./agent_distro.ts`). Absent is every other scenario,
-   *  whose server is pointed at no index at all — the empty string, which is
-   *  the plugin's own "it can fetch nothing" and never a developer's. */
+   *  stand-in index, the row's own (`olai-plugin-agent-distro/testlib`).
+   *  Absent is every other scenario, whose server is pointed at no index at
+   *  all — the row's own "it can fetch nothing", and never a developer's. */
   readonly distroIndex?: string;
+  /** `false` gives that server no publishing schedule, so it never looks for
+   *  a newer copy on its own ({@link NO_LOOKS_TAG}). */
+  readonly distroLooks?: boolean;
   /** `false` starts the server with no agent at all. */
   readonly agent?: boolean;
   /** `true` makes the scratch copy a repository — see {@link GIT_TAG}. */
@@ -998,21 +1019,12 @@ const startServerChild = async (
             agentOn(fake, spawnOptions) ? fake.program!.exe : "",
           ]),
         ),
-        // WHERE AN AGENT IS DOWNLOADED FROM, and by default nowhere: the
-        // empty string is the plugin's own "it can fetch nothing", so a
-        // developer who has pointed their laptop at a real agent-distro
-        // cannot have a scenario quietly download the real opencode. A
-        // fetching scenario is pointed at this worker's stand-in instead
-        // (`./agent_distro.ts`), with a cache nothing can reach — the copies
-        // are already in this machine's store, so nothing is ever copied —
-        // and a schedule of one second, which is what makes a look for a
-        // newer copy due at a conversation start a second after the last.
-        OLAI_AGENT_DISTRO_INDEX: spawnOptions.distroIndex ?? "",
-        ...(spawnOptions.distroIndex === undefined ? {} : {
-          OLAI_AGENT_DISTRO_CACHE: "http://127.0.0.1:1",
-          OLAI_AGENT_DISTRO_KEY: "e2e-stand-in:0",
-          OLAI_AGENT_DISTRO_SCHEDULE: "1 0",
-        }),
+        // WHERE AN AGENT IS DOWNLOADED FROM, and by default nowhere: what a
+        // serve is told about downloads is the row's own composition
+        // (`olai-plugin-agent-distro/testlib`'s `downloadsEnv`, which argues
+        // the empty index, the un-routable cache and the one-second
+        // schedule), so this module spells no variable of that row's.
+        ...downloadsEnv(spawnOptions.distroIndex, { schedule: spawnOptions.distroLooks ?? true }),
         // FIRST, so a real fake on the developer's PATH does not decide a
         // scenario: every `path` the roster ships is ahead of the host's, and
         // the broken git goes ahead of even that, for exactly the same
@@ -1255,9 +1267,12 @@ export const startOwnServer = async (world: OlaiWorld): Promise<void> => {
       fakes: world.fakes,
       fetching: world.fetching,
       onPath: world.onPath,
-      // ...and the same index, on the same sentence: a restart that came back
-      // unable to download would be a different machine, not the same one.
+      // ...and the same index on the same sentence, and the same schedule: a
+      // restart that came back unable to download — or looking on its own when
+      // this scenario's first boot did not — would be a different machine,
+      // not the same one.
       ...(world.distroIndex === undefined ? {} : { distroIndex: world.distroIndex.origin }),
+      distroLooks: world.distroLooks,
       stateRoot: scratchState(world.scratch()),
       ...(world.gitMode === undefined ? {} : { git: world.gitMode }),
       // ... and the same git POLICY, for the same reason: a restart that came
@@ -1746,6 +1761,10 @@ Before(
     // boot.
     this.fetching = votedWords(scenario.pickle.tags, FETCH_TAG, "@fetch");
     this.onPath = votedWords(scenario.pickle.tags, ON_PATH_TAG, "@on-path");
+    // ...and whether anything on that server ever looks for a newer copy on
+    // its own, which is a property of the SCHEDULE it was started with and so
+    // one more thing a restart has to reproduce.
+    this.distroLooks = !scenario.pickle.tags.some((tag) => tag.name === NO_LOOKS_TAG);
     const pinned = Object.keys(this.gitPolicy).length > 0;
     // Policy scenarios name their repository condition so a refusal has an explicit cause.
     if (pinned && this.gitMode === undefined) {
@@ -1902,6 +1921,7 @@ Before(
         ...(this.distroIndex === undefined
           ? {}
           : { distroIndex: this.distroIndex.origin }),
+        distroLooks: this.distroLooks,
         ...(this.padi === undefined ? {} : { padiSocket: this.padi.socket }),
         ...(this.odu === undefined ? {} : { oduOrigin: this.odu.origin }),
         // THE MAIL ROW'S THREE, and here the difference between them matters:

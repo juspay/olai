@@ -19,6 +19,13 @@
  * What neither owns: the check that a copy answers, which is the asker's and
  * runs inside the asker's call (`./harnesses.ts`).
  *
+ * EVERY CALL CHAT MAKES GOES THROUGH MAIN'S GATE (`./harnesses.ts`'s
+ * `offered`): the policy closes over this activation's scope and tables, and
+ * chat holds what it was handed across long waits. A call arriving after main
+ * stopped is refused, and one still inside is cut and joined before main's
+ * resources close, so a caller left holding the closure cannot root or write
+ * anything for a plugin that has gone.
+ *
  * MAIN ALSO OWNS THE ROW'S OWN FACE — the cell listing what this machine
  * holds and the **Look now** procedure beside it (`./wire.ts`), registered on
  * `Surfaces` in the same activation. It belongs to main rather than to a third
@@ -34,10 +41,11 @@
 
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
 import { inMemoryStore } from "@kolu/surface/server"
+import { gate } from "@olai/effect-cordis"
 import { AgentFetching, definePlugin, Env, type Harnesses, Offers, serviceTag, Surfaces } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
-import { makePolicy, type Policy as HarnessPolicy } from "./harnesses.ts"
+import { makePolicy, offered, type Policy as HarnessPolicy } from "./harnesses.ts"
 import { name } from "./index.ts"
 import { linesOf } from "./lines.ts"
 import { realSteps, stateDirectory, sweep } from "./steps.ts"
@@ -126,8 +134,15 @@ export default definePlugin({
           // activation's scope and answers at once, so the press comes back
           // while the index is still being read and what it finds arrives on
           // the cell. A procedure that awaited the look would be a button
-          // holding a call open for as long as a download takes.
-          look: { now: ({ input }) => policy.lookNow(input.name).pipe(Effect.as({})) },
+          // holding a call open for as long as a download takes. A name this
+          // machine holds nothing of is refused, in the sentence the row shows.
+          look: {
+            now: ({ input }) =>
+              policy.lookNow(input.name).pipe(
+                Effect.as({ refused: null }),
+                Effect.catch((why) => Effect.succeed({ refused: why })),
+              ),
+          },
         },
       } satisfies ImplementSurfaceDeps<typeof surface.spec>,
       // THE FIRST FRAME A CLIENT GETS is the one the store already holds, and
@@ -141,11 +156,10 @@ export default definePlugin({
       },
     })
 
-    yield* (yield* Offers).own("policy", () => ({
-      held: policy.held,
-      ensure: policy.ensure,
-      lease: policy.lease,
-    }))
+    // OPENED AFTER EVERYTHING THE POLICY USES, though the activation shuts
+    // and cuts every gate before it unwinds anything, whatever the order.
+    const owned = yield* gate(name, "harnesses")
+    yield* (yield* Offers).own("policy", () => offered(policy, owned))
   }),
 })
 

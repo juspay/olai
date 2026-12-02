@@ -10,7 +10,7 @@ const held = (word: string) => word === "codex" ? HELD : null
 
 describe("which Codex this engine starts", () => {
   test("the adapter named and agent-distro's `codex` held: the adapter, driving that `codex`", () => {
-    expect(ENGINE.harness).toBe("codex")
+    expect(ENGINE.harness).toEqual({ name: "codex", variable: CODEX_ENV })
     expect(ENGINE.at({
       env: { [CODEX_AGENT_ENV]: "/nix/store/x/bin/codex-acp" },
       cwd: CWD,
@@ -80,5 +80,29 @@ describe("which Codex this engine starts", () => {
     })).toMatchObject({ env: { [CODEX_PATH_ENV]: "/home/alice/bin/codex" } })
     expect(ENGINE.at({ env: { [CODEX_AGENT_ENV]: "/x/codex-acp", [CODEX_ENV]: "" }, cwd: CWD, found: held }))
       .toBe(OFF)
+  })
+
+  test("nothing but whitespace in `OLAI_CODEX` is the same as empty: Codex off, and nothing is asked of the fetcher", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to drive, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of [" ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [CODEX_AGENT_ENV]: "/x/codex-acp", [CODEX_ENV]: blank }, cwd: CWD, found }))
+        .toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still the `codex` driven", () => {
+    expect(ENGINE.at({
+      env: { [CODEX_AGENT_ENV]: "/x/codex-acp", [CODEX_ENV]: " /home/alice/bin/codex\n" },
+      cwd: CWD,
+      found: () => null,
+    })).toMatchObject({ env: { [CODEX_PATH_ENV]: "/home/alice/bin/codex" } })
   })
 })

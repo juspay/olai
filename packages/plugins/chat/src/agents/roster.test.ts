@@ -175,9 +175,10 @@ describe("why there is nothing to talk to", () => {
   })
 })
 
-/** An engine whose program is fetched, written the way the four engine
+/** An engine whose program is fetched, written the way the five engine
  *  plugins write theirs: its own variable decides first (empty is off, a path is
- *  that copy), and unset asks for the harness. */
+ *  that copy), and unset asks for the harness — which the registration names
+ *  beside the variable a person would point at a copy of their own. */
 const OWN = "OLAI_FAKE_AGENT"
 const fetchedEngine = (id: string): Engine => ({
   ...engine(id, (where) => {
@@ -186,7 +187,7 @@ const fetchedEngine = (id: string): Engine => ({
     const program = own ?? where.found(id)
     return program === null ? missing(id) : { command: program, args: ["acp"] }
   }),
-  harness: id,
+  harness: { name: id, variable: OWN },
 })
 
 describe("a program fetched on first use", () => {

@@ -254,6 +254,7 @@
       "name": "olai-plugin-agent-distro",
       "version": "0.1.0",
       "dependencies": {
+        "@olai/effect-cordis": "workspace:*",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",

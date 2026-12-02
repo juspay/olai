@@ -41,6 +41,31 @@ Feature: The Plugins panel says which agents are downloaded
     And the page has not reloaded
     And there should be no page errors
 
+  @fetch:opencode @scratch:chat
+  Scenario: A look that could not reach the index says so, and Look now clears it
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "which copy"
+    Then the conversation's latest answer is "copy: 1"
+    # THE INDEX GOES AWAY — a network, a proxy, an agent-distro that is up and
+    # cannot serve. A look is the one thing on this row a person starts
+    # themselves, so it is also where they find out.
+    Given the downloads index cannot be reached for "opencode"
+    When I open the plugins panel
+    And I press Look now for "opencode"
+    Then the agent downloads row says the look for "opencode" failed, saying "503"
+    # ...AND THE ROW ASKS FOR THEM. A failed look leaves the agent they have
+    # working, so the row is filed where a person goes to fix something rather
+    # than drawn as an alarm over their conversation.
+    And the agent downloads row is under "Needs attention"
+    # ...AND THE PRESS THAT FIXED IT CLEARS IT: the same button, once the
+    # index answers again, and the row goes back to its own group.
+    When the downloads index can be reached again for "opencode"
+    And I press Look now for "opencode"
+    Then the agent downloads row says "opencode" is up to date
+    And the agent downloads row is under "Agents"
+    And there should be no page errors
+
   @omp @scratch:chat
   Scenario: A machine that has downloaded nothing says so
     # No `@fetch:` tag, so this server is pointed at no index at all: there is

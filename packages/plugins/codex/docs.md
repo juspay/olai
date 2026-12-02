@@ -62,7 +62,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
     The overlay is merged, not substituted: every other key you set in `CODEX_CONFIG` is kept, and only `features.memories` is overridden. A `CODEX_CONFIG` that is not a JSON object is treated as if it were absent.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins. The **Plugins** panel files it under **Needs you**, saying *not found — olai was started without the wrapper that carries the pinned adapter*, or that `OLAI_CODEX` is set empty. A Codex olai has not downloaded yet is offered, marked *downloads on first use*. A changed environment variable takes a restart.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins. The **Plugins** panel files it under **Needs attention**, saying *not found — olai was started without the wrapper that carries the pinned adapter*, or that `OLAI_CODEX` is set empty. A Codex olai has not downloaded yet is offered, marked *downloads on first use*. A changed environment variable takes a restart.
 
 [^newer]: A model this build of Codex does not know can still appear in the picker. It then fails on your first message, with a warning about missing model metadata and the words *requires a newer version of Codex*. olai looks for a newer Codex as conversations start, at most once per agent-distro publishing run.
 
