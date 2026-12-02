@@ -1352,6 +1352,7 @@
         "@olai/surface": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
+        "olai-plugin-agent-distro": "workspace:*",
         "olai-plugin-alerts": "workspace:*",
         "olai-plugin-chat": "workspace:*",
         "olai-plugin-csv": "workspace:*",
@@ -1381,7 +1382,6 @@
       "name": "@olai/web",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^0.13.13",
         "@olai/appearance": "workspace:*",
         "@olai/bundle": "workspace:*",
         "@olai/edit-history": "workspace:*",
