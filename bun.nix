@@ -2935,6 +2935,25 @@
       hasInstallScript = false;
     };
   };
+  "@types/split2@4.2.3" = fetchurl
+    {
+      url = "https://registry.npmjs.org/@types/split2/-/split2-4.2.3.tgz";
+      hash = "sha512-59OXIlfUsi2k++H6CHgUQKEb2HKRokUA39HY1i1dS8/AIcqVjtAAFdf8u+HxTWK/4FUHMJQlKSZ4I6irCBJ1Zw==";
+    } // {
+    manifest = {
+      tarballUrl = "https://registry.npmjs.org/@types/split2/-/split2-4.2.3.tgz";
+      dependencies = {
+        "@types/node" = "*";
+      };
+      peerDependencies = { };
+      optionalDependencies = { };
+      optionalPeers = [ ];
+      bin = { };
+      os = [ ];
+      cpu = [ ];
+      hasInstallScript = false;
+    };
+  };
   "@types/unist@3.0.3" = fetchurl
     {
       url = "https://registry.npmjs.org/@types/unist/-/unist-3.0.3.tgz";
@@ -7416,6 +7435,7 @@
       hasInstallScript = false;
     };
   };
+  "olai-plugin-agent-distro" = copyPathToStore ./packages/plugins/agent-distro;
   "olai-plugin-alerts" = copyPathToStore ./packages/plugins/alerts;
   "olai-plugin-antigravity" = copyPathToStore ./packages/plugins/antigravity;
   "olai-plugin-browsing" = copyPathToStore ./packages/plugins/browsing;
@@ -7826,6 +7846,23 @@
         "es-define-property" = "^1.0.1";
         "side-channel" = "^1.1.1";
       };
+      peerDependencies = { };
+      optionalDependencies = { };
+      optionalPeers = [ ];
+      bin = { };
+      os = [ ];
+      cpu = [ ];
+      hasInstallScript = false;
+    };
+  };
+  "quick-lru@7.3.0" = fetchurl
+    {
+      url = "https://registry.npmjs.org/quick-lru/-/quick-lru-7.3.0.tgz";
+      hash = "sha512-k9lSsjl36EJdK7I06v7APZCbyGT2vMTsYSRX1Q2nbYmnkBqgUhRkAuzH08Ciotteu/PLJmIF2+tti7o3C/ts2g==";
+    } // {
+    manifest = {
+      tarballUrl = "https://registry.npmjs.org/quick-lru/-/quick-lru-7.3.0.tgz";
+      dependencies = { };
       peerDependencies = { };
       optionalDependencies = { };
       optionalPeers = [ ];
@@ -8774,6 +8811,23 @@
     } // {
     manifest = {
       tarballUrl = "https://registry.npmjs.org/spdx-license-ids/-/spdx-license-ids-3.0.23.tgz";
+      dependencies = { };
+      peerDependencies = { };
+      optionalDependencies = { };
+      optionalPeers = [ ];
+      bin = { };
+      os = [ ];
+      cpu = [ ];
+      hasInstallScript = false;
+    };
+  };
+  "split2@4.2.0" = fetchurl
+    {
+      url = "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz";
+      hash = "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==";
+    } // {
+    manifest = {
+      tarballUrl = "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz";
       dependencies = { };
       peerDependencies = { };
       optionalDependencies = { };

@@ -101,6 +101,7 @@ Other tools olai connects to.
 | Page | What it covers |
 | --- | --- |
 | [Talking to an agent from a row](plugins/chat.md) | How a conversation is stored as a row, the `chat-agent-session` property, and chat's settings. |
+| [Agent downloads: coding agents fetched when first used](plugins/agent-distro.md) | How an agent is downloaded the first time a conversation needs it, how it is kept up to date, and what a download needs. |
 | [Watching kolu terminals from olai](plugins/kolu.md) | Terminals from kolu: a terminal's row, a live view of it, the feed of terminals waiting on you, and messages to a conversation. |
 | [Your browser, shared with your agents](plugins/browsing.md) | A Chromium browser you and your agents share: the page that shows it, shared sign-ins, who owns it, settings and safety. |
 | [odu: CI runs shown on your rows](plugins/odu.md) | CI runs from odu: a chip on the row naming the run, a grid of its jobs, and messages to a conversation about runs. |

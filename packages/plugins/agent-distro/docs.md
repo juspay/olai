@@ -1,0 +1,47 @@
+# Agent downloads: coding agents fetched when first used
+
+This plugin downloads a coding agent from [agent-distro](https://github.com/juspay/agent-distro) the first time a conversation needs it, and keeps it up to date afterwards.
+
+## What happens the first time
+
+olai reads agent-distro's published list for your kind of machine, has your Nix copy that agent from agent-distro's binary cache, and checks the copy before it is used.[^check] Every conversation asking for the same agent waits on the one download.[^owner]
+
+## How it stays up to date
+
+When a conversation with an agent starts, olai looks for a newer copy of it at most once per agent-distro publishing run, which is four times a day.[^schedule] A newer copy downloads in the background and is checked when the next conversation starts. A conversation already running keeps the copy it began with.[^roots]
+
+## What it needs
+
+- A network connection the first time an agent is used.
+- A Nix that will take the copy: `nix` on olai's `PATH`, or the one a packaged olai carries.[^nix]
+
+## When a download fails
+
+The agent stays in the list, and the reason is shown in Nix's own words. Nothing is remembered: the next try starts again.[^offline]
+
+<details>
+<summary>The variables this plugin reads</summary>
+
+A packaged olai sets each of these from agent-distro's own settings. Set one yourself to override it.
+
+| Variable | What it holds |
+| --- | --- |
+| `OLAI_AGENT_DISTRO_INDEX` | the address of agent-distro's published list. Empty: nothing is downloaded. |
+| `OLAI_AGENT_DISTRO_CACHE` | the binary cache the agents come from |
+| `OLAI_AGENT_DISTRO_KEY` | the key that cache signs with |
+| `OLAI_AGENT_DISTRO_SCHEDULE` | agent-distro's publishing period and the offset of its first run, in seconds |
+| `OLAI_AGENT_DISTRO_NIX` | a directory holding a `nix`, used only when the machine has none |
+
+</details>
+
+[^check]: The check has three parts. Nix verifies the copy against the cache's signature, or against its own hash for a content-addressed copy. The agent's program must run and answer `--version`, and that answer is the version olai shows. The agent must then answer olai when it is started. A copy that fails any part is never used.
+
+[^owner]: The download belongs to this plugin, not to the conversation that started it. Closing that conversation does not stop it; switching this plugin off or stopping olai does.
+
+[^schedule]: The rule is agent-distro's own: a look is due when one of agent-distro's scheduled publishing runs has come round since the last look. A look that fails, such as one made offline, does not count, and the agent you already have keeps working.
+
+[^roots]: Each copy in use is kept from Nix's garbage collector: the newest copy of each agent, and any older copy a running conversation still uses. They are recorded under `$XDG_STATE_HOME/olai/agent-distro`, or `~/.local/state/olai/agent-distro`.
+
+[^nix]: On Linux with Nix 2.17 to 2.34, olai fetches the content-addressed copy, which needs no trust. Elsewhere it fetches the signed copy, and your Nix takes it only if it trusts it: add the user olai runs as to `nix.settings.trusted-users`, or agent-distro's cache key to `nix.settings.trusted-public-keys`. The failure message names both.
+
+[^offline]: Offline, an agent you have already downloaded keeps working. One you have never downloaded cannot start until there is a network. agent-distro publishes for x86_64 Linux and Apple silicon Macs only; on any other machine the list answers that nothing is published.

@@ -118,10 +118,10 @@ test("every plugin's olai.knobs equals the executable resources its server decla
     const knobKeys = Object.keys(knobs).sort()
 
     // The manifest's `kind` is the whole of what makes an environment entry a
-    // knob — the wrapper has defaults for `file` and `dir`, and for nothing
-    // else. The server's `environment` array may also hold URLs, sockets,
-    // search paths and secrets the wrapper has nothing to default; those are
-    // spelled beside the knobs and are not counted here.
+    // knob — the wrapper has defaults for `file`, `dir`, `fallback-dir` and
+    // `value`, and for nothing else. The server's `environment` array may also
+    // hold URLs, sockets and secrets the wrapper has nothing to default; those
+    // are spelled beside the knobs and are not counted here.
     if (!existsSync(serverPath)) {
       expect(
         knobKeys,
@@ -137,8 +137,8 @@ test("every plugin's olai.knobs equals the executable resources its server decla
     // The manifest may only name knobs, and the knob shapes the wrapper knows.
     for (const [key, kind] of Object.entries(knobs)) {
       expect(
-        kind.kind === "file" || kind.kind === "dir",
-        `plugin "${dir}" declares a knob with kind ${JSON.stringify(kind.kind)}; every olai.knobs value is "file" or "dir"`,
+        typeof kind.kind === "string" && ["file", "dir", "fallback-dir", "value"].includes(kind.kind),
+        `plugin "${dir}" declares a knob with kind ${JSON.stringify(kind.kind)}; every olai.knobs value is "file", "dir", "fallback-dir" or "value"`,
       ).toBe(true)
       expect(
         environmentSet.has(key),
@@ -149,7 +149,6 @@ test("every plugin's olai.knobs equals the executable resources its server decla
     // The manifest is the fold's enumeration of the knobs — a server's variable
     // the manifest does not declare is not a knob, whatever its name or its
     // prose. Non-knob configuration sits beside the knobs in `environment`
-    // (`OLAI_SPACES_URL`, `OLAI_AGENT_PATH`) and the wrapper has nothing to
-    // default for it.
+    // (`OLAI_SPACES_URL`) and the wrapper has nothing to default for it.
   }
 })

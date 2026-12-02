@@ -22,7 +22,7 @@
     "@olai/web": "workspace:*",
     "@olai/format": "workspace:*",
     "olai-plugin-layout": "workspace:*",
-    "@solid-primitives/keyed": "^1.5.2",
+    "@solid-primitives/keyed": "^1.5.3",
     "@olai/surface": "workspace:*",
     "@olai/ui-primitives": "workspace:*"
   },

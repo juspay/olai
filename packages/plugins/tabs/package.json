@@ -18,7 +18,7 @@
     "@olai/plugin-api": "workspace:*",
     "@olai/ui-primitives": "workspace:*",
     "@olai/web": "workspace:*",
-    "@solid-primitives/keyed": "^1.5.2",
+    "@solid-primitives/keyed": "^1.5.3",
     "effect": "4.1.5",
     "olai-plugin-chat": "workspace:*",
     "olai-plugin-layout": "workspace:*",

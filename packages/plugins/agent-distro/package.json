@@ -1,0 +1,41 @@
+{
+  "name": "olai-plugin-agent-distro",
+  "//name": "UNSCOPED, like every other plugin: `@olai/*` is the scope for the packages that ARE olai. The directory is the plugin word (`agent-distro`), which is the row's `id`, the settings namespace and the address of its docs page.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "//": "THE CODING AGENTS, FETCHED ON DEMAND \u2014 the `Harnesses` service: which agents agent-distro's cache has given this machine, one download shared by every conversation that asks, the background look for a newer copy on upstream's schedule, the check a copy passes before it answers, and the GC roots that keep a copy while it is held or a conversation still runs it.",
+  "//dependencies": "`@kolu/surface-remote` (the index reader, the route and the pull) is hydrated from the kolu pin, as every `@kolu/*` source is, and seeded by this plugin's `default.nix`. `@olai/plugin-api` supplies the service it offers; `effect` owns apply and every lifetime here.",
+  "dependencies": {
+    "@olai/plugin-api": "workspace:*",
+    "effect": "4.1.5"
+  },
+  "olai": {
+    "knobs": {
+      "OLAI_AGENT_DISTRO_INDEX": {
+        "kind": "value"
+      },
+      "OLAI_AGENT_DISTRO_CACHE": {
+        "kind": "value"
+      },
+      "OLAI_AGENT_DISTRO_KEY": {
+        "kind": "value"
+      },
+      "OLAI_AGENT_DISTRO_SCHEDULE": {
+        "kind": "value"
+      },
+      "OLAI_AGENT_DISTRO_NIX": {
+        "kind": "fallback-dir"
+      }
+    }
+  }
+}

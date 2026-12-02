@@ -997,10 +997,12 @@ describe("an appliance's product tier stays inside its tenant", () => {
       Object.fromEntries(TENANTS_OF.map(({ name, dir }) => [name, [dir]])),
     )
     // ...and each APPLIANCE tenant has a TIER, which is the other way this
-    // derivation comes back empty.
+    // derivation comes back empty. `agent-distro`'s tier is upstream's own
+    // `@juspay/agent-distro` (the `updateDue` rule its schedule is read with),
+    // which no other package of olai's names.
     expect(
       Object.fromEntries([...TENANTS_OF].map(({ name }) => [name, (TIERS.get(name) ?? new Set()).size > 0])),
-    ).toEqual(Object.fromEntries(TENANTS_OF.map(({ name }) => [name, ["kolu", "odu"].includes(name)])))
+    ).toEqual(Object.fromEntries(TENANTS_OF.map(({ name }) => [name, ["agent-distro", "kolu", "odu"].includes(name)])))
   })
 
   /**

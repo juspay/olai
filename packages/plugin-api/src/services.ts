@@ -883,6 +883,95 @@ export interface Agents {
 export const Agents = serviceTag<Agents>("agents")
 
 /**
+ * THE CODING AGENTS THIS MACHINE FETCHES WHEN THEY ARE FIRST WANTED — one
+ * agent-distro harness at a time, by the harness's own name (`codex`, `pi`,
+ * `opencode`, `omp`, `agy`), from agent-distro's published index and binary
+ * cache.
+ *
+ * The `agent-distro` plugin stands behind it. With that plugin off the
+ * service is absent, and a consumer answers for that itself: chat offers no
+ * engine that would have had to be fetched, and says why.
+ *
+ * ## Who owns what
+ *
+ * | What | Owner | Ends when |
+ * | --- | --- | --- |
+ * | a download in flight | the provider's activation | it lands or fails, or the provider stops |
+ * | the check that a copy answers ({@link HarnessAsk.answers}) | the caller of {@link ensure} | that call ends |
+ * | the root on the copy held for a name | the provider, on disk | a newer copy is held in its place |
+ * | a lease ({@link lease}) | the caller's scope | that scope closes |
+ *
+ * The check is the asker's, run inside the asker's own `ensure`, never kept
+ * and called later: it starts the engine's adapter, which is the asker's
+ * business, and a closure kept past its caller would start one for a plugin
+ * that has gone. A download the provider started in the background is
+ * therefore checked by the NEXT asker before it serves.
+ */
+export interface Harnesses {
+  /**
+   * The copy held for `name`, or `null` — synchronous, because a probe reads
+   * it. A copy held is not necessarily one this build has checked: the next
+   * {@link ensure} does that before a session opens on it.
+   */
+  readonly held: (name: string) => HeldHarness | null
+  /**
+   * Make sure `name` is held and answers, for a session about to open.
+   *
+   * Held and checked by this build: answers at once, and starts the
+   * background look for a newer copy when upstream's schedule says one is due.
+   * Not held: one download shared by every caller asking for the same name,
+   * then the check. A copy downloaded in the background since the last call
+   * is checked here and, if it answers, held in place of the old one. A
+   * failure is never remembered: the next call tries again.
+   */
+  readonly ensure: (ask: HarnessAsk) => Effect.Effect<HeldHarness, HarnessMissing>
+  /**
+   * Keep `held.path` on the machine for as long as the caller's scope is open,
+   * whatever copy is held for its name in the meantime.
+   */
+  readonly lease: (held: HeldHarness) => Effect.Effect<void, never, Scope.Scope>
+}
+export const Harnesses = serviceTag<Harnesses>("harnesses")
+
+/** One copy of one harness, as {@link Harnesses} holds it. */
+export interface HeldHarness {
+  /** The harness's name in agent-distro: `opencode`. */
+  readonly name: string
+  /** The launcher's store path, `/nix/store/…-opencode`. */
+  readonly path: string
+  /** The program in it: `<path>/bin/<name>`. */
+  readonly program: string
+  /** What `<program> --version` printed, trimmed to its first line. */
+  readonly version: string
+}
+
+/** {@link Harnesses.ensure}'s question. */
+export interface HarnessAsk {
+  readonly name: string
+  /**
+   * Whether the engine answers when it is started on `program`: the last step
+   * of the check a copy passes before it serves. Fails with a sentence a person
+   * reads.
+   */
+  readonly answers: (program: string) => Effect.Effect<void, string>
+  /** What is happening, as it happens, for whoever is waiting. */
+  readonly progress: (step: HarnessStep) => void
+}
+
+/** A step {@link Harnesses.ensure} reports while a caller waits. */
+export type HarnessStep =
+  /** Fetching the copy; `detail` is Nix's own latest line about it. */
+  | { readonly kind: "downloading"; readonly detail: string | null }
+  /** Running the copy's checks. */
+  | { readonly kind: "checking" }
+
+/** Why {@link Harnesses.ensure} has no copy to give, in a sentence. */
+export interface HarnessMissing {
+  readonly _tag: "HarnessMissing"
+  readonly why: string
+}
+
+/**
  * CONVERSATION EVENTS, PUSHED — doorbells that landed, agent replies that
  * settled, turns that started or ended ({@link ConversationSeen}).
  *
@@ -1336,14 +1425,15 @@ export interface Identity {
 export const Identity = serviceTag<Identity>("identity")
 
 /**
- * THE SEVEN DOORS A ROW MAY STAND BEHIND — a CLOSED table, and the closedness is
+ * THE DOORS A ROW MAY STAND BEHIND — a CLOSED table, and the closedness is
  * most of the safety.
  *
  * Four of them are the chat row's: what engines this build seats, where a
  * doorbell may deliver, what a plugin may be told a conversation did, and what
  * to ask this host when one opens. The fifth is the git row's ledger, the sixth
- * is the search row's matcher, and the seventh is the identity row's reading of
- * who is looking. The set of core keys is closed; their providers are replaceable.
+ * is the search row's matcher, the seventh is the identity row's reading of
+ * who is looking, and the eighth is the agent-distro row's fetched agents. The
+ * set of core keys is closed; their providers are replaceable.
  * Plugins contribute new keys through Offers.own, under their own namespace.
  */
 
@@ -1393,6 +1483,7 @@ export interface Offers extends OwnServices {
     (key: typeof Vault, door: Provision<Vault>): Effect.Effect<void, never, Scope.Scope>
     (key: typeof Directory, door: Provision<Directory>): Effect.Effect<void, never, Scope.Scope>
     (key: typeof Agents, door: Provision<Agents>): Effect.Effect<void, never, Scope.Scope>
+    (key: typeof Harnesses, door: Provision<Harnesses>): Effect.Effect<void, never, Scope.Scope>
     (
       key: typeof Deliveries,
       door: Provision<DeliveryDoor>,
@@ -1578,6 +1669,7 @@ export const OFFERABLE = [
   Vault,
   Directory,
   Agents,
+  Harnesses,
   Deliveries,
   SessionStart,
   Watching,
@@ -2122,6 +2214,7 @@ export const SERVICES = [
   Surfaces,
   Wakes,
   Agents,
+  Harnesses,
   Watching,
   Identity,
   LocalState,

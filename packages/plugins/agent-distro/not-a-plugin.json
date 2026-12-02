@@ -1,0 +1,6 @@
+{
+  "//settings": "`nix.settings.trusted-users` and `nix.settings.trusted-public-keys` are the NixOS options the trust-refusal sentence names, so a person can paste them. They are Nix's settings, not a reach for the settings plugin.",
+  "settings": {
+    "src/steps.ts": 2
+  }
+}
