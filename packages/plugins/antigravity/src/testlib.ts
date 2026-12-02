@@ -9,7 +9,9 @@
  * THE SHAPES are `agy` 1.5.19's, read in one sampled turn (`./leg.ts`'s header):
  * the tool's programmatic name in a `name` field beside the `title`, its
  * arguments under both `rawInput` and `args`, kind `other`, and the completion's
- * text under `rawOutput` and as one content block. EVERY VALUE is invented.
+ * text under `rawOutput` and as one content block. An olai tool is announced
+ * under the name olai LISTS at the address it hands — a jointless one, never
+ * `outlines_done`. EVERY VALUE is invented.
  */
 
 import type { PermissionOption } from "@agentclientprotocol/sdk"

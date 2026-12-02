@@ -1,4 +1,5 @@
 import { refusalIn } from "@olai/surface"
+import { jointless } from "@olai/plugin-api/tool-names"
 /**
  * The tool surface, through a real MCP client.
  *
@@ -433,6 +434,21 @@ test("the tool list is reads and writes, and nothing that names a byte", async (
     const list = tools.find((tool) => tool.name === "outlines_index")
     expect(list?.inputSchema).toMatchObject({ type: "object", properties: {} })
     expect(JSON.stringify(list?.inputSchema)).not.toContain(`"value"`)
+  })
+})
+
+/**
+ * NO TOOL OF THIS BUILD IS LEFT OFF THE JOINTLESS ADDRESS, and no two collapse
+ * into one name there. The address is handed to an engine that reads every tool
+ * as `mcp_<server>_<tool>`, so a tool with no spelling would silently be absent
+ * from its list and a collision would stop every turn.
+ */
+test("every tool this build lists has a jointless spelling, and they are distinct", async () => {
+  await withTools({ "house.olai": HOUSE }, async ({ client }) => {
+    const { tools } = await client.listTools()
+    const spelt = tools.map((tool) => jointless(tool.name))
+    expect(spelt.filter((name) => name === null)).toEqual([])
+    expect(new Set(spelt).size).toBe(tools.length)
   })
 })
 

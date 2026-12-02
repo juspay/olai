@@ -1561,6 +1561,12 @@ export const Offers = serviceTag<Offers>("offers")
 export interface ToolServer {
   readonly name: string
   readonly url: string
+  /** THE SAME SERVER, with every tool listed and called under its jointless
+   *  name (`@olai/plugin-api/tool-names`'s `jointless`): `markdown_read` is
+   *  `markdownRead` there. Handed to an engine whose wire cannot tell where a
+   *  server's name ends in `mcp_<server>_<tool>` ({@link Registering.toolNames}).
+   *  Same roster, same bearer rules, one owner with {@link url}. */
+  readonly jointless: string
   /** Presented as a bearer token. The route is on the same loopback listener as
    *  everything else, and a WRITE surface any page could POST at is a different
    *  bargain from a read-only one. */
@@ -2215,6 +2221,17 @@ export interface Registering extends ProtocolRegistering {
      *  {@link HarnessAsk.variable} carries it to the fetcher. */
     readonly variable: string
   }
+  /**
+   * WHICH SPELLING OF OLAI'S TOOL NAMES THIS ENGINE IS HANDED, when it needs
+   * the second one. `"jointless"` hands {@link ToolServer.jointless} instead of
+   * {@link ToolServer.url}, so every tool reaches the engine as
+   * `markdownRead`: no underscore in the tool half, which is what lets a name
+   * `mcp_<server>_<tool>` be read one way only.
+   *
+   * A STATIC VALUE, like {@link compacting} and {@link harness}: a spelling,
+   * and no live value of the engine's. Absent is the ordinary address.
+   */
+  readonly toolNames?: "jointless"
 }
 
 /** {@link Registering.compacting}: how one engine is told where to compact. */

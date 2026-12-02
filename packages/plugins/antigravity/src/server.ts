@@ -25,6 +25,14 @@
  * Here: how to find it, how to spawn it, how to read its wire ({@link ./leg.ts}).
  * Not here, and never: a session, a prompt, a transcript. `olai-plugin-chat`
  * does the talking. The registration is released with this plugin's scope.
+ *
+ * ## WHAT IT IS HANDED: olai's tools under names with no underscore
+ *
+ * `agy` names an MCP tool `mcp_<server>_<tool>`, and a tool half holding `_`
+ * leaves the server's name unreadable. So this engine is handed the jointless
+ * address (`ToolServer.jointless`), where `markdown_read` is `markdownRead`, and
+ * {@link ./leg.ts}'s rule approves only a name with one underscore after
+ * `mcp_` that names a server olai handed.
  */
 
 import { type Adapter, type NotHere } from "@kolu/acp/engine"
@@ -54,6 +62,9 @@ export const ENGINE: Registering = {
   name: NAME,
   leg: ANTIGRAVITY,
   harness: { name: HARNESS, variable: AGY_ENV },
+  // Every tool reaches this engine as `markdownRead`, so `mcp_<server>_<tool>`
+  // has one reading and the leg can answer for olai's own tools.
+  toolNames: "jointless",
   at: (where): Adapter | NotHere => {
     // TRIMMED: a variable holding nothing but spaces is a person's empty and
     // not a path to start, and a value a shell left a newline on is the path
