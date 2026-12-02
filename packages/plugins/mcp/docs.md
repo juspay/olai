@@ -1,6 +1,6 @@
 # The MCP endpoint for agents outside olai
 
-This plugin serves `/mcp`, the address an agent outside olai reads and writes the directory olai serves through, using MCP, the protocol agents call tools over.[^point]
+This plugin serves `/mcp`, the address an agent outside olai reads and writes the directory olai serves through, using MCP, the protocol agents call tools over.[^point][^jointless]
 
 ## What the endpoint answers
 
@@ -18,7 +18,7 @@ Nothing is ever pushed down this route: one message in, one answer out.[^push] A
 
 ## Which tools an agent sees
 
-Every tool is named `<plugin>_<verb>`, such as `outlines_read` or `git_commit`, so a plugin that is off has no tools here, and a tool you cannot see is one you cannot call.[^resources] The list follows which plugins are running.[^changed] The endpoint works on a serve with no directory at all.[^nodirectory] A tool's description stays under 2,000 bytes.[^size]
+Every tool is named `<plugin>_<verb>`, such as `outlines_read` or `git_commit`, so a plugin that is off has no tools here.[^resources] The list follows which plugins are running.[^changed] The endpoint works on a serve with no directory at all.[^nodirectory] A tool's description stays under 2,000 bytes.[^size]
 
 ## What a client is told when it connects
 
@@ -34,9 +34,11 @@ A conversation attached to a row of an outline is handed its own bearer token, a
 
 [^push]: A client that wants live updates is asking for the half of the protocol this endpoint refuses with that `405`.
 
+[^jointless]: A name `mcp_<server>_<tool>` cannot say where the server ends when the tool holds `_`. At `/mcp/jointless` each `_x` is written `X`, so `markdown_read` is `markdownRead`, listed and called by that name. It is one server with one roster, and the Antigravity CLI is the agent handed this address.
+
 [^token]: Needing no token on this machine is how a client here reaches the same directory the browser is looking at, with nothing to configure but the address. From another machine, and when the address of the caller is unknown, the bearer token olai mints for this process is required. A request from this machine that carries one is accepted too.
 
-[^resources]: The `surface://` resources come from the same plugins.
+[^resources]: The `surface://` resources come from the same plugins. A tool you cannot see is one you cannot call.
 
 [^size]: Some MCP clients drop a tool whose declaration is too large; the Antigravity CLI reports a limit near 2.2 KB. Every olai tool description stays under 2,000 bytes, and a serve test checks the full bundle, the mail tools included.
 
