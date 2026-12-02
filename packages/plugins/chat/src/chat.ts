@@ -989,7 +989,7 @@ const openingOf = (
  * headers it was given rather than deciding how somebody else's route lets a
  * caller in.
  */
-export const handedOwn = (row: Installed, own: ToolServer): HttpServer => ({
+export const ownServerFor = (row: Installed, own: ToolServer): HttpServer => ({
   kind: "http",
   name: own.name,
   url: row.toolNames === "jointless" ? own.jointless : own.url,
@@ -1023,12 +1023,12 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const tell = yield* Effect.annotateLogs(emitter, { surface: "chat" })
 
     /** THE ONE MCP SERVER OLAI HANDS WHATEVER IT STARTS, read for one row:
-     *  the entry is {@link handedOwn}'s, and the address in it is the row's
+     *  the entry is {@link ownServerFor}'s, and the address in it is the row's
      *  spelling. Whatever else this host turns out to be running arrives
      *  through the probes beside it. */
     const ownServers = (row: Installed): ReadonlyArray<HttpServer> => {
       const own = options.tools()
-      return own === null ? [] : [handedOwn(row, own)]
+      return own === null ? [] : [ownServerFor(row, own)]
     }
 
     /**
@@ -2530,9 +2530,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               configDir: SIGNED_IN_FROM,
               // OLAI'S OWN SERVER, as the one entry handed over, and whatever
               // else this host turns out to be running after it (`probes`).
-              // The bearer line is composed HERE because it is olai's: the
-              // conversation carries the headers it was given rather than
-              // deciding how somebody else's route lets a caller in.
+              // The entry, its bearer line and its address are
+              // {@link ownServerFor}'s, so a conversation and a listing are
+              // handed the same one.
               mcpServers: ownServers(row),
               probes: options.probes,
               // NOTHING FOR THE CONVERSATION TO TEACH. Olai's standing words

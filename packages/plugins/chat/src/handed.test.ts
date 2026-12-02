@@ -2,7 +2,7 @@ import { QUEUES } from "@kolu/acp-client/testlib"
 import { expect, test } from "bun:test"
 
 import type { Installed } from "./agents/roster.ts"
-import { handedOwn } from "./chat.ts"
+import { ownServerFor } from "./chat.ts"
 
 const row = (toolNames?: Installed["toolNames"]): Installed => ({
   id: "antigravity",
@@ -21,7 +21,7 @@ const OWN = {
 }
 
 test("an engine that asks for jointless names is handed the jointless address", () => {
-  expect(handedOwn(row("jointless"), OWN)).toEqual({
+  expect(ownServerFor(row("jointless"), OWN)).toEqual({
     kind: "http",
     name: "olai",
     url: OWN.jointless,
@@ -30,5 +30,5 @@ test("an engine that asks for jointless names is handed the jointless address", 
 })
 
 test("an engine that says nothing is handed the ordinary address", () => {
-  expect(handedOwn(row(), OWN).url).toBe(OWN.url)
+  expect(ownServerFor(row(), OWN).url).toBe(OWN.url)
 })

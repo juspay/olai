@@ -56,7 +56,7 @@ import { HttpRouter, type HttpServerRequest, HttpServerResponse } from "effect/h
 import { AsyncLocalStorage } from "node:async_hooks"
 
 import type { TransportSurface } from "@olai/plugin-api/transport"
-import { jointlessInbound, jointlessOutbound, type Inbound } from "./names.ts"
+import { jointlessReply, jointlessRequest, type JointlessRequest } from "./names.ts"
 type Reading = TransportSurface["who"]
 
 /** Where the route lives. Named once: `session/new` is told the same URL. */
@@ -309,15 +309,15 @@ export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.L
             }, { status: 400 }))
           }
 
-          const inbound: Inbound = jointless ? jointlessInbound(body.success) : { forward: body.success }
-          if ("refused" in inbound) {
+          const routed: JointlessRequest = jointless ? jointlessRequest(body.success) : { forward: body.success }
+          if ("refused" in routed) {
             // A name this address cannot read never reaches the server: the
             // call names no tool it serves, and `-32602` is what the protocol
             // says an unknown tool is.
             return yield* Effect.orDie(HttpServerResponse.json({
               jsonrpc: "2.0",
-              id: inbound.refused.id,
-              error: { code: -32602, message: `Tool ${inbound.refused.name} not found` },
+              id: routed.refused.id,
+              error: { code: -32602, message: `Tool ${routed.refused.name} not found` },
             }))
           }
 
@@ -330,12 +330,12 @@ export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.L
           const reply = yield* Effect.promise(() =>
             WHOSE.run(
               who === null ? null : who.login,
-              () => HANDED.run(held, () => options.transport.ask(inbound.forward)),
+              () => HANDED.run(held, () => options.transport.ask(routed.forward)),
             )
           )
           // The answer's tool names, when this address spells them another
           // way. A notification's `null` crosses untouched.
-          const answered = jointless ? jointlessOutbound(reply, body.success) : reply
+          const answered = jointless ? jointlessReply(reply, body.success) : reply
           // A notification has no reply, and the transport says so with a 202
           // and an empty body rather than with a null JSON-RPC frame.
           return answered === null
