@@ -39,11 +39,13 @@ export const jointlessInbound = (message: unknown): Inbound => {
 }
 
 /**
- * Every tool a `tools/list` answer lists, under its jointless name. A name with
- * no such spelling is LEFT OUT rather than listed under a name this address
- * cannot call back.
+ * The answer to a `tools/list` request, under jointless names. A tool with no
+ * such spelling is LEFT OUT rather than listed under a name this address cannot
+ * call back. Every other reply crosses untouched — an error, a notification's
+ * `null`, and a reply to another method that happens to carry a `tools` list.
  */
-export const jointlessOutbound = (reply: unknown): unknown => {
+export const jointlessOutbound = (reply: unknown, request: unknown): unknown => {
+  if (!record(request) || request["method"] !== "tools/list") return reply
   if (!record(reply) || !record(reply["result"])) return reply
   const result = reply["result"]
   const tools = result["tools"]

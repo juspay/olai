@@ -335,7 +335,7 @@ export const mcpRoute = (source: Options | (() => Options | undefined)): Layer.L
           )
           // The answer's tool names, when this address spells them another
           // way. A notification's `null` crosses untouched.
-          const answered = jointless ? jointlessOutbound(reply) : reply
+          const answered = jointless ? jointlessOutbound(reply, body.success) : reply
           // A notification has no reply, and the transport says so with a 202
           // and an empty body rather than with a null JSON-RPC frame.
           return answered === null
