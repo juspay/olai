@@ -41,7 +41,8 @@ export default function EngineMenu(props: {
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)
-  const here = () => props.engines.filter(pickable)
+  /** What can be picked: here now, or downloaded on first use. */
+  const choices = () => props.engines.filter(pickable)
   /** Which row of the plugins panel explains the absence: the first engine
    *  this serve mounted and cannot start, or chat's own row when none is. */
   const explains = () => props.engines.find(engine => engine.standing === "not-here")?.id ?? "chat"
@@ -53,14 +54,14 @@ export default function EngineMenu(props: {
         data-testid={TESTID.agentEngineMenu}
         ref={element => queueMicrotask(() => { if (shown() && element.isConnected) element.focus({ preventScroll: true }) })}
         onCloseAutoFocus={event => { event.preventDefault(); shown() && anchor().isConnected && anchor().focus({ preventScroll: true }) }}>
-        <Show when={here().length > 0} fallback={<>
+        <Show when={choices().length > 0} fallback={<>
           <p class="m-0 px-3 py-1.5 text-muted" data-testid={TESTID.agentEngineNone}>No agent is set up</p>
           <Show when={pluginsDoor()}>{door =>
             <DropdownMenu.Item class={MENU_ITEM} data-action="open-plugins"
               onSelect={() => { const open = door().open; const id = explains(); props.close(); open(id) }}>Open plugins</DropdownMenu.Item>
           }</Show>
         </>}>
-          <For each={here()}>{engine =>
+          <For each={choices()}>{engine =>
             <DropdownMenu.Item class={MENU_ITEM} data-engine={engine.id} data-standing={engine.standing}
               onSelect={() => props.pick(engine.id)}>{engine.name}
               <Show when={noteOf(engine)}>{note =>

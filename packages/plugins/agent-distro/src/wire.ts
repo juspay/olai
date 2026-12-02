@@ -89,17 +89,15 @@ export const sameHarnesses: (a: Harnesses, b: Harnesses) => boolean = Schema.toE
 
 /**
  * WHETHER THIS ROW IS WAITING ON A PERSON — the reading the plugins panel
- * files the row under **Needs attention** by.
+ * files the row under **Needs attention** by, per outcome.
  *
- * A look that FAILED or was REFUSED is the only thing here a person can act
- * on: the first is this machine not reaching the index, which is a network or
- * a Nix that will not take the copy, and the second is a copy that downloaded
- * and then would not answer. Both leave the agent a person already has
- * working, which is why this row asks rather than alarms. An agent being
- * downloaded right now asks nothing, and neither does one that is up to date.
+ * A person can act on three: a look that FAILED (this machine not reaching
+ * the index, or a Nix that will not take the copy), a newer copy REFUSED, and
+ * a held copy that stopped answering this olai with nothing newer that does.
+ * The first two leave the agent a person already has working, which is why
+ * this row asks rather than alarms. An agent being downloaded right now asks
+ * nothing, and neither does one that is up to date.
  */
-/** Which outcomes ask something of a person (see above): the held copy that
- *  stopped answering this olai, with nothing newer that does, among them. */
 export const ASKS: Record<LookKind, boolean> = {
   same: false,
   newer: false,

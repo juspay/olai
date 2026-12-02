@@ -123,7 +123,7 @@ import * as Chat from "./scoped.ts"
 import { whyNoAgent } from "./adapter.ts"
 import { answersHandshake } from "./agents/answers.ts"
 import { choiceOf, detecting, type Engine, FETCHER_OFF, here, offBecause, pickable, type Roster } from "./agents/roster.ts"
-import { waiting } from "./agents/waiting.ts"
+import { fetchStepOf, waiting } from "./agents/waiting.ts"
 import { openLocalState } from "./local.ts"
 import { forLocalState as liveIn } from "./live.ts"
 import { forLocalState as scopesIn } from "./scopes.ts"
@@ -425,19 +425,16 @@ export default definePlugin({
       Effect.gen(function*() {
         const engine = engines.get(id)
         if (engine === undefined) return yield* Effect.fail(`there is no agent called \`${id}\` on this machine`)
-        const standing = detect.read([engine])[0]
-        if (standing === undefined) return yield* Effect.fail(`there is no agent called \`${id}\` on this machine`)
-        // WHETHER THIS ROW RUNS A FETCHED COPY, as the table answered it, and
-        // then the engine's own registration for the name and the variable to
-        // ask under: the table carries the name alone, and the sentence a
-        // person reads on a machine nothing is published for names the
-        // engine's own variable (`@olai/plugin-api`'s `HarnessAsk.variable`).
-        const runs = standing.standing === "to-fetch"
-          ? standing.harness
-          : standing.standing === "here"
-          ? standing.installed.fetched
-          : undefined
-        const harness = runs === undefined ? undefined : engine.harness
+        // ONE ENGINE IN IS ONE ROW OUT (`detect.read` maps the list it is given).
+        const standing = detect.read([engine])[0]!
+        // WHETHER THIS ROW RUNS A FETCHED COPY, as the table answered it; the
+        // name and the variable to ask under are the engine's registration,
+        // since the sentence a person reads on a machine nothing is published
+        // for names the engine's own variable (`@olai/plugin-api`'s
+        // `HarnessAsk.variable`).
+        const fetched = standing.standing === "to-fetch"
+          || (standing.standing === "here" && standing.installed.fetched !== undefined)
+        const harness = fetched ? engine.harness : undefined
         const at = fetching
         if (harness === undefined || at === null) {
           if (standing.standing === "here") return { row: standing.installed, version: null }
@@ -450,7 +447,7 @@ export default definePlugin({
           name: harness.name,
           variable: harness.variable,
           progress: (step) => {
-            waitingOn.note(waiter, id, { step: step.kind, detail: step.kind === "downloading" ? step.detail : null })
+            waitingOn.note(waiter, id, fetchStepOf(step))
             publishEngines()
             progress(step)
           },

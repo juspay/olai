@@ -60,7 +60,7 @@ export interface DistroClient {
  *  milliseconds, so the one conversion lives here. A stamp that is not a time
  *  reads as `an unknown time`, which is the one thing a line must not draw
  *  beside a word like *fetched*. */
-export const whenOf = (seconds: number, now: number): string => agoOf(seconds * 1000, now) || "an unknown time"
+const whenOf = (seconds: number, now: number): string => agoOf(seconds * 1000, now) || "an unknown time"
 
 export function DistroRow(props: {
   readonly harnesses: Accessor<Harnesses>

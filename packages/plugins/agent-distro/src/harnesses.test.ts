@@ -435,7 +435,7 @@ describe("look now", () => {
         yield* looked("pi")
         return policy.status()[0]?.look?.outcome
       }))
-    expect(outcome).toEqual({ kind: "newer", path: "/nix/store/new-pi", version: "pi 1.8.0" })
+    expect(outcome).toEqual({ kind: "newer" })
   })
 })
 

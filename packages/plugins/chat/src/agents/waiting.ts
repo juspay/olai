@@ -24,7 +24,16 @@
  * collide with another.
  */
 
+import type { HarnessStep } from "@olai/plugin-api/services"
+
 import type { FetchStep } from "../wire/members.ts"
+
+/** A fetcher's step as both waiting lines draw it — the engine row's and the
+ *  panel's — so the two cannot disagree about one event. */
+export const fetchStepOf = (step: HarnessStep): FetchStep => ({
+  step: step.kind,
+  detail: step.kind === "downloading" ? step.detail : null,
+})
 
 export interface Waiting {
   /** This waiter is now waiting on `id`, at `step`. */

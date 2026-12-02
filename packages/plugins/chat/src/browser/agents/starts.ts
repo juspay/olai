@@ -17,7 +17,7 @@
  * So the attempt is a FACT THE ROSTER KEEPS, keyed by node, and the two
  * gestures that start one write it: the pill and the outline row's menu. It
  * is what lets the wait and the reason be drawn BESIDE THE PILL, by a face
- * that did not make the press ({@link ./Standing.tsx}'s `StartWait`) — and
+ * that did not make the press ({@link ./Standing.tsx}'s `waiting` and `refused`) — and
  * what keeps the two gestures from growing two answers.
  *
  * WHAT IT IS NOT is the download's progress. That is the server's reading, on

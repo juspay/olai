@@ -266,7 +266,7 @@ export const latestOf = (baked: Baked, probes: Probes) => async (name: string, s
 
 /** The directory both checks of a copy run in ({@link Steps.checkIn}): under
  *  this plugin's state, where no profile is, and never the served directory. */
-export const checkDirectory = (state: string): string => join(state, "check")
+const checkDirectory = (state: string): string => join(state, "check")
 
 export const realSteps = (state: string, baked: Baked): Steps => {
   const checkIn = checkDirectory(state)

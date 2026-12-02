@@ -64,7 +64,7 @@ const valueOf = (vars: Record<string, string | undefined>, key: string): string 
 }
 
 /** `OLAI_AGENT_DISTRO_SCHEDULE`: upstream's period and offset, in seconds. */
-export const scheduleOf = (value: string | null): { readonly period: number; readonly offset: number } | null => {
+const scheduleOf = (value: string | null): { readonly period: number; readonly offset: number } | null => {
   const [period, offset, ...rest] = (value ?? "").split(/\s+/).map(Number)
   if (period === undefined || offset === undefined || rest.length > 0) return null
   return Number.isInteger(period) && period > 0 && Number.isInteger(offset) && offset >= 0 ? { period, offset } : null

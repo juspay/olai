@@ -2,7 +2,7 @@
  * Which of the engines this build has a machine offers, over values.
  *
  * The roster is a pure function of a made-up environment and a made-up list of
- * engines ({@link rosterOf} hands both in), so its whole behaviour — the row
+ * engines ({@link detecting} reads both), so its whole behaviour — the row
  * shapes, the fold that decides whether there is anything to talk to, the fold
  * that decides what crosses the wire, what the live reading remembers and what
  * a toggle un-remembers — is assertable without a serve, a filesystem or a
@@ -36,7 +36,6 @@ import {
   here,
   offBecause,
   pickable,
-  rosterOf,
   type Standing,
 } from "./roster.ts"
 
@@ -46,13 +45,13 @@ const CWD = "/vault"
 const holdsNothing: Fetching = { held: () => null }
 
 /** The engines' environment, the served directory and a fetcher, as the
- *  detector hands them to each probe. */
+ *  detector hands them to each probe: a fresh one, so every row is asked. */
 const table = (engines: ReadonlyArray<Engine>, fetching: Fetching | null = holdsNothing, env: Where["env"] = {}) =>
-  rosterOf(env, CWD, fetching, engines)
+  detecting(env, CWD, () => fetching).read(engines)
 
 /** A leg is DATA about how to read a wire, and nothing here reads one — so the
  *  cases below need a value rather than a behaviour, and the value travels
- *  through {@link rosterOf} untouched. */
+ *  through the detector untouched. */
 const NO_LEG = {} as Leg
 
 /** One made-up engine, offered where `at` says so. Real engines each live in their own
@@ -193,7 +192,7 @@ const fetchedEngine = (id: string): Engine => ({
 describe("a program fetched on first use", () => {
   test("nothing held, and a fetcher there: `to-fetch`, which a person may pick", () => {
     const found = table([fetchedEngine("opencode")])
-    expect(found).toEqual([{ id: "opencode", name: "opencode (a name)", standing: "to-fetch", harness: "opencode" }])
+    expect(found).toEqual([{ id: "opencode", name: "opencode (a name)", standing: "to-fetch" }])
     expect(choiceOf(found[0]!)).toEqual({ id: "opencode", name: "opencode (a name)", standing: "to-fetch" })
     expect(pickable(found)).toEqual([{ id: "opencode", name: "opencode (a name)" }])
     expect(here(found)).toEqual([])
@@ -253,7 +252,7 @@ describe("a program fetched on first use", () => {
  * engine plugin being switched on or off at the plugins panel makes of it.
  *
  * These are about {@link detecting}, and what makes it worth being its own door
- * rather than calling {@link rosterOf} again is the two halves it keeps apart: the
+ * rather than reading each engine's probe afresh is the two halves it keeps apart: the
  * BUILD's half follows the fibers, and the MACHINE's half deliberately does not
  * — until the person toggles a row, which is the one "look again" this door
  * answers.

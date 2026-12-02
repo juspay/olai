@@ -169,7 +169,7 @@ export interface Installed {
  */
 export type Standing =
   | { readonly standing: "here"; readonly installed: Installed }
-  | { readonly id: string; readonly name: string; readonly standing: "to-fetch"; readonly harness: string }
+  | { readonly id: string; readonly name: string; readonly standing: "to-fetch" }
   | { readonly id: string; readonly name: string; readonly standing: "not-here"; readonly missing: NotHere }
 
 /**
@@ -296,26 +296,6 @@ export const fetcherLeftMidConversation = (name: string): string =>
   `Agent downloads was switched off at the plugins panel, so this conversation with ${name} ended. `
   + `Turning it back on lets you start another.`
 
-/**
- * Every mounted engine's standing, in the order it was given.
- *
- * PURE over the environment, the served directory, what is held and the
- * engines handed in, which makes each row's shape and each absence sentence
- * assertable by a function a test can call with made-up ones.
- *
- * THE ORDER IS THE CALLER'S. It is the order the picker draws and the order the
- * rows are listed in, and it is decided against the BUNDLE'S own list of
- * rows rather than here — because registration order is the order two dynamic
- * imports came back in, which is a fact about the filesystem on the day
- * (`@olai/server`'s `probes.ts` argues it, and has an e2e failure behind it).
- */
-export const rosterOf = (
-  env: Where["env"],
-  cwd: string,
-  fetching: Fetching | null,
-  engines: ReadonlyArray<Engine>,
-): Roster => engines.map((engine) => standingOf(engine, env, cwd, fetching))
-
 /** One engine asked, as a row of the table. THE ONE PLACE the union is
  *  split: every other reader folds ({@link here}, {@link pickable},
  *  {@link offBecause}, {@link choiceOf}) rather than re-deriving what a
@@ -361,7 +341,7 @@ const standingOf = (engine: Engine, env: Where["env"], cwd: string, fetching: Fe
   if (asked === "missing" && engine.harness !== undefined) {
     return fetching === null
       ? { id: engine.id, name: engine.name, standing: "not-here", missing: { ...at, why: FETCHER_OFF } }
-      : { id: engine.id, name: engine.name, standing: "to-fetch", harness: engine.harness.name }
+      : { id: engine.id, name: engine.name, standing: "to-fetch" }
   }
   return { id: engine.id, name: engine.name, standing: "not-here", missing: at }
 }

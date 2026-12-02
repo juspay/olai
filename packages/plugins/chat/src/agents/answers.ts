@@ -52,13 +52,13 @@ import { Deferred, Effect, Exit } from "effect"
 
 import { volatile } from "../memory.ts"
 
-/** How long an agent may take to answer. Measured under 1.2 s for every
- *  fetched agent; a launcher that first resolves its profiles can take longer
- *  on a cold machine. */
-const ANSWER_TIMEOUT = "60 seconds"
+/** How long an agent may take to answer, in seconds. Measured under 1.2 s for
+ *  every fetched agent; a launcher that first resolves its profiles can take
+ *  longer on a cold machine. */
+const ANSWER_SECONDS = 60
 
 /** ...as the sentence a person reads when it runs out. */
-const TOO_SLOW = "it did not finish its handshake within 60 seconds"
+const TOO_SLOW = `it did not finish its handshake within ${ANSWER_SECONDS} seconds`
 
 /** WHAT TO START, as the engine's own probe answered for this copy: the row a
  *  conversation would spawn, the leg that reads what comes back, and the
@@ -124,7 +124,7 @@ export const answersHandshake = (one: Checked): Effect.Effect<void, string> =>
     )
     return yield* Effect.ensuring(
       Effect.raceFirst(Deferred.await(shook), bringUp).pipe(
-        Effect.timeoutOrElse({ duration: ANSWER_TIMEOUT, orElse: () => Effect.fail(TOO_SLOW) }),
+        Effect.timeoutOrElse({ duration: `${ANSWER_SECONDS} seconds`, orElse: () => Effect.fail(TOO_SLOW) }),
       ),
       // STOPPED WHICHEVER WAY IT WENT, interruption included — by the client,
       // which is the only end that knows what going away means for a

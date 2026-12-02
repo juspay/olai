@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { HarnessStatus } from "./harnesses.ts"
-import { lineOf, linesOf, lookSaid, reasonRefused } from "./lines.ts"
+import { lineOf, linesOf, lookSaid } from "./lines.ts"
 import { distroNeedsYou } from "./wire.ts"
 
 const held = {
@@ -56,31 +56,21 @@ describe("one agent's line", () => {
 
 describe("how the last look ended", () => {
   test("a look that found the same copy", () => {
-    expect(lookSaid("opencode", { kind: "same" })).toBe("up to date")
+    expect(lookSaid({ kind: "same" })).toBe("up to date")
   })
 
   test("a look that downloaded a newer one says when it will be used", () => {
-    expect(lookSaid("opencode", { kind: "newer", path: "/nix/store/ccc", version: "opencode 0.0.1" }))
-      .toBe("newer copy downloaded, checked at the next start")
+    expect(lookSaid({ kind: "newer" })).toBe("newer copy downloaded, checked at the next start")
   })
 
   test("a look that could not happen quotes the reason", () => {
-    expect(lookSaid("opencode", { kind: "failed", why: "the index answered 503" }))
+    expect(lookSaid({ kind: "failed", why: "the index answered 503" }))
       .toBe("could not look: the index answered 503")
   })
 
-  test("a copy that would not answer quotes the reason once, not twice", () => {
-    // The policy composes this refusal naming the copy, and the line already
-    // opens with the same clause (`./lines.ts`).
-    expect(lookSaid("opencode", { kind: "refused", why: "opencode 0.0.1 did not answer: the agent never said hello" }))
+  test("a copy that would not answer quotes the engine's reason after the line's own clause", () => {
+    expect(lookSaid({ kind: "refused", why: "the agent never said hello" }))
       .toBe("newer copy did not answer: the agent never said hello")
-  })
-
-  test("a refusal composed any other way is passed through whole", () => {
-    expect(reasonRefused("opencode", "the program is not executable")).toBe("the program is not executable")
-    // Another agent's sentence is not this one's to trim.
-    expect(reasonRefused("opencode", "codex 1.0 did not answer: nothing on stdout"))
-      .toBe("codex 1.0 did not answer: nothing on stdout")
   })
 
   test("the outcome travels as a kind beside its sentence", () => {
@@ -90,7 +80,7 @@ describe("how the last look ended", () => {
 
   test("a held copy this olai replaced says why, and with what", () => {
     const why = "The opencode olai holds (opencode 1.0) did not answer this olai: it refused `initialize`."
-    expect(lookSaid("opencode", { kind: "replaced", why, version: "opencode 2.0" }))
+    expect(lookSaid({ kind: "replaced", why, version: "opencode 2.0" }))
       .toBe(`${why} Replaced by opencode 2.0, which answers.`)
   })
 })
@@ -102,7 +92,7 @@ describe("whether the row is waiting on a person", () => {
 
   test("an agent that is up to date, or being looked at, asks nothing", () => {
     expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "same" } }, busy: true })]))).toBe(false)
-    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "newer", path: "/nix/store/ccc", version: "x" } } })]))).toBe(false)
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "newer" } } })]))).toBe(false)
   })
 
   test("a look that failed or was refused asks", () => {

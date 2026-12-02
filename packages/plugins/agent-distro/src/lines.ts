@@ -3,38 +3,23 @@
  * mapping between `./harnesses.ts`'s status and `./wire.ts`'s cell.
  *
  * It is a PURE function of the status, in a module of its own, for the reason
- * every sentence a person reads in this tree is: the four look outcomes are
- * four different sentences with a reason quoted in two of them, and a table of
+ * every sentence a person reads in this tree is: the look outcomes are
+ * different sentences with a reason quoted in most of them, and a table of
  * cases in a unit test (`./lines.test.ts`) is how they are checked rather than
- * by downloading an agent four times.
+ * by downloading an agent once per outcome.
  *
- * WHY THE SENTENCE IS THE SERVER'S. Three of the four outcomes carry words
- * that belong to somebody else — Nix's refusal, the index's failure, the
- * engine's own complaint — and the row draws them verbatim. A renderer that
- * assembled the sentence from a kind and a reason would be a second place
- * deciding what a refusal says, and the first place is here.
+ * WHY THE SENTENCE IS THE SERVER'S. Most outcomes carry words that belong to
+ * somebody else — Nix's refusal, the index's failure, the engine's own
+ * complaint — and the row draws them verbatim. A renderer that assembled the
+ * sentence from a kind and a reason would be a second place deciding what a
+ * refusal says, and the first place is here.
  */
 
 import type { HarnessStatus, LookOutcome } from "./harnesses.ts"
 import type { Harness, Harnesses } from "./wire.ts"
 
-/**
- * THE REASON INSIDE A REFUSAL, without the clause the line already carries.
- *
- * The policy composes a refusal as `<name> <version> did not answer: <why>`
- * (`./harnesses.ts`'s `settle`, which is the only place that knows which copy
- * was refused). The line below opens with *newer copy did not answer*, so the
- * leading clause is dropped rather than read twice. A refusal composed any
- * other way is passed through whole.
- */
-export const reasonRefused = (name: string, why: string): string => {
-  const mark = " did not answer: "
-  const at = why.indexOf(mark)
-  return at > 0 && why.startsWith(`${name} `) ? why.slice(at + mark.length) : why
-}
-
 /** HOW THE LAST LOOK ENDED, in the words the row draws. */
-export const lookSaid = (name: string, outcome: LookOutcome): string => {
+export const lookSaid = (outcome: LookOutcome): string => {
   switch (outcome.kind) {
     case "same":
       return "up to date"
@@ -47,7 +32,7 @@ export const lookSaid = (name: string, outcome: LookOutcome): string => {
     case "failed":
       return `could not look: ${outcome.why}`
     case "refused":
-      return `newer copy did not answer: ${reasonRefused(name, outcome.why)}`
+      return `newer copy did not answer: ${outcome.why}`
     case "replaced":
       return `${outcome.why} Replaced by ${outcome.version}, which answers.`
     case "broken":
@@ -63,7 +48,7 @@ export const lineOf = (status: HarnessStatus): Harness => ({
   look: status.look === null ? null : {
     at: status.look.at,
     kind: status.look.outcome.kind,
-    says: lookSaid(status.name, status.look.outcome),
+    says: lookSaid(status.look.outcome),
   },
   busy: status.busy,
 })

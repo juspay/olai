@@ -1594,17 +1594,11 @@ export const ChatState = Schema.Struct({
   trouble: Schema.NullOr(Schema.String),
   /**
    * THE AGENT BEING DOWNLOADED OR CHECKED before a conversation opens on it,
-   * or `null`. Set while the panel waits on `Harnesses.ensure`: `downloading`
-   * with Nix's own latest line about it as `detail`, then `checking` while
-   * the copy answers its checks. A failure clears it and lands on
+   * or `null`: which agent, and its {@link FetchStep}. Set while the panel
+   * waits on `Harnesses.ensure`. A failure clears it and lands on
    * {@link ChatState.trouble}, in the store's own words.
    */
-  fetching: Schema.NullOr(Schema.Struct({
-    id: Schema.String,
-    name: Schema.String,
-    step: Schema.Literals(["downloading", "checking"]),
-    detail: Schema.NullOr(Schema.String),
-  })),
+  fetching: Schema.NullOr(Schema.Struct({ id: Schema.String, name: Schema.String, ...FetchStep.fields })),
   /**
    * THE TURN IN FLIGHT IS OLAI'S OWN, and not anybody's question to answer.
    *

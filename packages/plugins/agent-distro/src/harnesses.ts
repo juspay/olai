@@ -158,9 +158,10 @@ export interface Config {
 /** How the last look for one harness ended, for the plugin's status. */
 export type LookOutcome =
   | { readonly kind: "same" }
-  | { readonly kind: "newer"; readonly path: string; readonly version: string }
+  | { readonly kind: "newer" }
   | { readonly kind: "failed"; readonly why: string }
-  /** A newer copy was downloaded and did not answer. */
+  /** A newer copy was downloaded and did not answer: the engine's own reason,
+   *  which the row reads after *newer copy did not answer*. */
   | { readonly kind: "refused"; readonly why: string }
   /** The held copy did not answer this olai, and the newest copy now serves. */
   | { readonly kind: "replaced"; readonly why: string; readonly version: string }
@@ -323,19 +324,20 @@ export const makePolicy = (
     const hold = (name: string, candidate: Candidate): Effect.Effect<Answer<HarnessRecord>> =>
       Effect.gen(function*() {
         const before = yield* refresh(name)
+        const lookedAt = before?.lookedAt ?? steps.now()
         const record: HarnessRecord = {
           name,
           path: candidate.path,
           version: candidate.version,
           fetchedAt: steps.now(),
           checkedBy: config.build,
-          lookedAt: before?.lookedAt ?? steps.now(),
+          lookedAt,
         }
         const held = yield* write(() => steps.held.hold(record))
         if (!held.ok) return held
         // A COPY JUST READ OFF THE INDEX IS A LOOK: the first download stamps
         // it, so the next start does not look again at once.
-        if (before?.lookedAt === null || before === null) yield* write(() => steps.held.looked(name, record.lookedAt ?? steps.now()))
+        if (before?.lookedAt == null) yield* write(() => steps.held.looked(name, lookedAt))
         yield* step(() => steps.unroot(steps.roots.candidate(name)))
         yield* refresh(name)
         return { ok: true as const, value: record }
@@ -391,7 +393,7 @@ export const makePolicy = (
         if (!fetched.ok) return { kind: "failed", why: fetched.why }
         candidates.set(name, fetched.value)
         yield* stamp()
-        return { kind: "newer", path: fetched.value.path, version: fetched.value.version }
+        return { kind: "newer" }
       })
 
     /** THE DOWNLOAD of `name`, or the one already running: forked into this
@@ -503,9 +505,10 @@ export const makePolicy = (
             return heldOf(landed.value)
           }
           yield* step(() => steps.unroot(steps.roots.candidate(name)))
-          const why = `${name} ${candidate.version} did not answer: ${answered.why}`
-          refusals.set(candidate.path, why)
-          told(name, { kind: "refused", why })
+          // THE CALLER READS WHICH COPY did not answer; the row already says
+          // it was the newer one, and reads the engine's reason alone.
+          refusals.set(candidate.path, `${name} ${candidate.version} did not answer: ${answered.why}`)
+          told(name, { kind: "refused", why: answered.why })
         }
         let record = yield* refresh(name)
         if (record === null) return null

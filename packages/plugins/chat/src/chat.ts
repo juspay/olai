@@ -133,6 +133,7 @@ import {
   pickable,
   type Roster,
 } from "./agents/roster.ts"
+import { fetchStepOf } from "./agents/waiting.ts"
 import * as Attachments from "./attachments.ts"
 import * as Context from "./context.ts"
 import type { Stored } from "@kolu/acp-client"
@@ -2357,12 +2358,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         }
         return yield* prepare(picked.id, (step) =>
           move({
-            fetching: {
-              id: picked.id,
-              name: picked.name,
-              step: step.kind,
-              detail: step.kind === "downloading" ? step.detail : null,
-            },
+            fetching: { id: picked.id, name: picked.name, ...fetchStepOf(step) },
           })).pipe(
             // ...AND THE LINE GOES WHEN THIS WAIT IS OVER, and only if it is
             // still THIS wait's line: two starts can be in flight in one panel
@@ -2736,9 +2732,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       Effect.suspend(() => {
         const held = readiedAhead
         readiedAhead = null
-        return held !== null && held.ready.kind === "ready" && held.ready.leased !== null
-          ? Scope.close(held.ready.leased.lease, Exit.void)
-          : Effect.void
+        return held === null ? Effect.void : giveBack(held.ready)
       })
 
     const preparing = (agent: string): Effect.Effect<boolean> =>
