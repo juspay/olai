@@ -17,8 +17,11 @@
  *     `title` beside it is display text and is never read here.
  *   - **`agy` asks before calling a tool of an MCP server**, and its request
  *     names the tool by that same `name` alone: nothing in the request states
- *     the SERVER apart from the tool. So the request cannot say which server a
- *     tool belongs to, and {@link allowedWithoutAsking} answers none of them.
+ *     the SERVER apart from the tool. olai hands its own tools under jointless
+ *     names (`markdownRead` for `markdown_read`), so the tool half holds no
+ *     `_` and `mcp_<server>_<tool>` has exactly one `_` after `mcp_` — one
+ *     reading, which names the server. A name with another `_` has more than
+ *     one reading, so {@link allowedWithoutAsking} leaves it to the person.
  *   - **the model is the one `configOptions` entry of category `model`**, and
  *     the model reported current is one of its values, so the header reads it
  *     exactly ({@link ANTIGRAVITY}'s `models`).
@@ -34,9 +37,27 @@
  * call a person is asked about.
  */
 
-import { type Leg, mcpCallBy, namedExactly } from "@kolu/acp/engine"
+import { type Leg, allowFlavoured, mcpCallBy, namedExactly } from "@kolu/acp/engine"
+import { jointed } from "@olai/plugin-api/tool-names"
 
 // ── which tool a call is ───────────────────────────────────────────────
+
+/**
+ * THE ONE READING `mcp_<server>_<tool>` HAS, or `null` when it has another.
+ *
+ * A name with exactly one `_` after `mcp_` and a non-empty half either side
+ * splits one way, and no other (server, tool) pair spells it. One with another
+ * `_` — a server named after a handed one plus a word, an olai tool under its
+ * underscore name — can be read more than one way, and none of the readings may
+ * be trusted.
+ */
+export const reading = (name: string): { readonly server: string; readonly tool: string } | null => {
+  if (!name.startsWith("mcp_")) return null
+  const rest = name.slice("mcp_".length)
+  const at = rest.indexOf("_")
+  if (at <= 0 || at === rest.length - 1 || rest.includes("_", at + 1)) return null
+  return { server: rest.slice(0, at), tool: rest.slice(at + 1) }
+}
 
 /**
  * What `agy` calls the tools of the MCP server named `server`: the prefix of
@@ -65,27 +86,46 @@ const byPrefix = mcpCallBy(spelling)
 /**
  * Which of olai's tools this frame is about — DISPLAY ONLY.
  *
- * Read off `name` alone. kolu's `mcpCallBy` falls back to the title when a frame
- * has no name; on this wire the title is display text (`Run …`), so a frame
- * without `name` is answered empty here rather than read out of a sentence.
+ * Read off `name` alone. A name {@link reading} reads one way, whose server
+ * this conversation was handed, is olai's own tool under its jointless name:
+ * the tool is {@link jointed} back for the catalogue's title. Every other name
+ * keeps the prefix reading — including an ambiguous one, which may be drawn
+ * under the wrong server but is never approved by it.
+ *
+ * kolu's `mcpCallBy` falls back to the title when a frame has no name; on this
+ * wire the title is display text (`Run …`), so a frame without `name` is
+ * answered empty here rather than read out of a sentence.
  */
-export const mcpCall: Leg["mcpCall"] = (frame, servers) =>
-  typeof frame.name === "string" && frame.name !== "" ? byPrefix({ name: frame.name }, servers) : []
+export const mcpCall: Leg["mcpCall"] = (frame, servers) => {
+  if (typeof frame.name !== "string" || frame.name === "") return []
+  const named = reading(frame.name)
+  if (named !== null && servers.includes(named.server)) {
+    return [{ server: named.server, tool: jointed(named.tool) ?? named.tool }]
+  }
+  return byPrefix({ name: frame.name }, servers)
+}
 
 // ── which permissions are answered without asking ──────────────────────
 
 /**
  * The option a permission request is answered with WITHOUT asking a person —
- * never, on this wire.
+ * and only when the name has exactly one reading that names a server olai
+ * handed this conversation.
  *
- * Positive recognition needs the request to say WHICH SERVER a tool belongs to,
- * exactly, and `agy`'s does not: the server is only the head of a name whose
- * joint is an underscore ({@link spelling}), so `mcp_olai_extra_x` could be
- * olai's `extra_x` or a tool of a server called `olai_extra`. Every request is
- * therefore the person's. `agy`'s own permission rules, which know each server
- * exactly (Google's `mcp(<server>/*)`), are where a person stops being asked.
+ * THE WHOLE PATH GOES THROUGH {@link reading}: an ambiguous name has no value
+ * of that type, so it cannot reach an allow. `mcp_olai_markdownRead` is olai's
+ * `markdown_read` under its jointless name, and `mcp_olai_markdown_read` — the
+ * same tool under its ordinary one, which another server can also hold — is
+ * not. A request offering no allow-flavoured option is answered by nothing.
+ *
+ * `agy`'s own permission rules, which know each server exactly (Google's
+ * `mcp(<server>/*)`), are where a person stops being asked at all.
  */
-export const allowedWithoutAsking: Leg["allowedWithoutAsking"] = () => null
+export const allowedWithoutAsking: Leg["allowedWithoutAsking"] = (tool, given, options) => {
+  const named = tool === null ? null : reading(tool)
+  if (named === null || !given.includes(named.server)) return null
+  return allowFlavoured(options)
+}
 
 // ── the leg ────────────────────────────────────────────────────────────
 
