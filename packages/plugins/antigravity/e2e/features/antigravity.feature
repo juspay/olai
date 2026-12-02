@@ -31,19 +31,16 @@ Feature: Antigravity CLI as a chat agent
     And there should be no page errors
 
   @antigravity @scratch:chat
-  Scenario: One of olai's own tools is put to the person, and lands only once allowed
+  Scenario: One of olai's own tools runs without a question
     When I open the "Antigravity CLI" agent on node "kitchen"
     And the node agent's fold is ready
-    # `agy` asks before an MCP tool, and its request names the tool only as
-    # `mcp_<server>_<tool>`: one underscore cannot say where the server's name
-    # ends, so olai approves nothing itself. The card is the person's.
+    # olai's tools reach `agy` under jointless names at the address olai
+    # handed, so `mcp_olai_outlinesDone` has one reading — olai's own — and the
+    # card never appears.
     And I ask the agent "done order"
-    Then the chat shows a question
-    And node "order" is not done
-    When I choose "Permit"
-    And I answer the question
-    Then the chat eventually shows "marked order done"
+    Then the chat shows no question
     And node "order" is done
+    And the chat shows a tool call named "Mark done"
     And the page has not reloaded
 
   @antigravity @scratch:chat
@@ -53,6 +50,24 @@ Feature: Antigravity CLI as a chat agent
     # The same spelling for a server that is not olai's: a person is asked.
     And I ask the agent "foreign"
     Then the chat shows a question
+    When I choose "Refuse"
+    And I answer the question
+    Then the chat eventually shows "the other server's call was refused"
+
+  @antigravity @scratch:chat
+  Scenario: A name another server could hold is put to the person
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # `mcp_olai_outlines_done` reads as olai's `outlines_done`, or as the tool
+    # `done` of a server called `olai_outlines`. More than one reading is the
+    # person's.
+    And I ask the agent "shadow order"
+    Then the chat shows a question
+    And node "order" is not done
+    When I choose "Refuse"
+    And I answer the question
+    Then the chat eventually shows "not allowed to mark order done"
+    And node "order" is not done
 
   @antigravity @scratch:chat @signin
   Scenario: Signing in is a command to run by hand, and nothing is started
