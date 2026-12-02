@@ -24,7 +24,7 @@ const JOINED = /^[A-Za-z0-9-]+$/
 /**
  * `markdown_read` → `markdownRead`, `vault-plugins_guide` →
  * `vault-pluginsGuide`. `null` for a name with no such spelling — an upper-case
- * letter, `a_3`, `a__b`, a leading or trailing `_`, or nothing at all.
+ * letter, `a_3`, `a__b`, a trailing `_`, or nothing at all.
  *
  * The result holds no `_`: every one in the input was followed by a lower-case
  * letter and became an upper-case one.
