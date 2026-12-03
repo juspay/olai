@@ -1183,7 +1183,13 @@ export function Composer(props: {
         </div>
       </Show>
 
-      <div class="mt-2 flex items-center gap-2">
+      {/* THE ROW WRAPS. On a phone a running turn adds Cancel and Interrupt
+          beside Send, and four buttons and a spacer are wider than the screen:
+          unwrapped, Send was pushed past its right edge, so the page grew
+          wider than the phone, the browser zoomed out to fit it, and the
+          window's height (and with it the scroll's floor) changed under the
+          conversation following its newest line. */}
+      <div class="mt-2 flex flex-wrap items-center gap-2">
         {/* One tap to the library, on every device — and on a phone one of
             THREE doors, beside photo and video capture. There is deliberately
             no `capture` on THIS input: a file is often already in the library,
