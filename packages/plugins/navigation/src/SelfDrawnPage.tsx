@@ -23,7 +23,7 @@ import { createMemo, onSettled, Show } from "solid-js"
 import { Dynamic } from "@solidjs/web"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { TESTID as UI } from "@olai/ui-primitives/testids.ts"
-import { useHere, useRouter } from "./routing.tsx"
+import { useHere, useHereRoute, useRouter } from "./routing.tsx"
 import { HOME_ROUTE, type Route } from "./routes.ts"
 import { TESTID } from "./testids.ts"
 import { PAGE_INSET } from "olai-plugin-layout/clearance"
@@ -34,9 +34,7 @@ export const selfDrawn = (route: Route): boolean =>
 
 export function SelfDrawnPage() {
   const router = useRouter(), here = useHere()
-  // A pane closing publishes the shorter list in the flush that disposes this
-  // drawing: the slot can be gone while this is asked one last time.
-  const route = createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!)
+  const route = useHereRoute()
   // The same PAGE across a `?q=` keystroke, so the face is not handed a fresh
   // value for a change that was only the filter.
   const opened = createMemo(route, { equals: router.routes.samePage })

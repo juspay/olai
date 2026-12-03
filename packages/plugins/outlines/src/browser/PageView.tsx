@@ -40,8 +40,8 @@ import { Nothing } from "./Nothing.tsx"
 import { drawnBy, requestFor, fileOf, sameDrawn } from "./page.ts"
 import { createReading, ReadingProvider, useReadings } from "./reading.tsx"
 import { OutlinePage } from "./OutlinePage.tsx"
-import { useHere, useLanding, useRouter } from "olai-plugin-navigation/routing"
-import type { MountedNodePage, Route } from "olai-plugin-navigation/routes"
+import { useHere, useHereRoute, useLanding, useRouter } from "olai-plugin-navigation/routing"
+import type { MountedNodePage } from "olai-plugin-navigation/routes"
 import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import { TESTID } from "../testids.ts"
 import { filterOf, hrefOf, narrowable, narrowedTo, routeFace, samePage } from "./routing.ts"
@@ -70,13 +70,7 @@ const sameKeys = (
 }
 
 export function OutlinePageView(props: {readonly render?: (props: import("../index.ts").PageBodyProps) => JSX.Element} = {}) {
-  const router = useRouter()
-  const here = useHere()
-  // The same reading as {@link PageAt}'s, and the same moment to survive: a
-  // pane closing publishes the shorter list in the flush that disposes this
-  // drawing, so the slot this view stands in can be gone while it is asked
-  // one last time.
-  const route = createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!)
+  const route = useHereRoute()
   const source = createMemo(() => routeFace(route()))
   return (
     <FocusProvider><PageAt source={source() ?? null} render={props.render} /></FocusProvider>
@@ -87,13 +81,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
   const router = useRouter()
   const here = useHere()
   const today = useToday()
-  /** WHAT THIS PANE SHOWS — and what it goes on showing for the moment
-   *  between its slot leaving the list and this drawing being disposed.
-   *  Closing a pane publishes the shorter list first and takes the drawing
-   *  down with the same flush, so this memo is asked once about an index that
-   *  is no longer there; a page on its way out keeps the last page it had
-   *  rather than reading `undefined.route()`. */
-  const route = createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!, { name: "page.route" })
+  const route = useHereRoute()
   const opened = createMemo(route, { equals: samePage, name: "page.opened" })
   const memory = editorMemory()
   const missing = createMemo(() => props.source === null && opened().kind === "plugin", { name: "page.missing" })

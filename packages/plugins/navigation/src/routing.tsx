@@ -193,6 +193,17 @@ export const useHere = (): (() => number) => {
   return () => pane?.index ?? router?.focusIndex() ?? 0
 }
 
+/** WHAT THE PANE AT {@link useHere} SHOWS — and what it goes on showing for
+ *  the moment between its slot leaving the list and this drawing being
+ *  disposed. Closing a pane publishes the shorter list first and takes the
+ *  drawing down with the same flush, so this is asked once about an index
+ *  that is no longer there; a page on its way out keeps the last page it had
+ *  rather than reading `undefined.route()`. */
+export const useHereRoute = (): Accessor<Route> => {
+  const router = useRouter(), here = useHere()
+  return createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!, { name: "page.route" })
+}
+
 /**
  * WHERE INSIDE THIS PANE'S PAGE the navigation was asked to land — read two
  * ways, because the two questions a surface asks about a landing have

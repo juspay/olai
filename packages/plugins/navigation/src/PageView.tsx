@@ -2,8 +2,8 @@
 
 import { type Address, fileKind } from "@olai/format"
 import { content, pages } from "./index.ts"
-import { useHere, useRouter } from "./routing.tsx"
-import { HOME_ROUTE, type Route } from "./routes.ts"
+import { useHere, useHereRoute, useRouter } from "./routing.tsx"
+import { HOME_ROUTE } from "./routes.ts"
 import { readLocation } from "./locations.ts"
 import { directory, pluginFilePages } from "./pages.ts"
 import type { FilePageFace } from "./slots.ts"
@@ -42,10 +42,7 @@ const sameAddress = (a: Address | undefined, b: Address | undefined): boolean =>
 
 export function PageView() {
   const router = useRouter(), here = useHere()
-  // A pane closing publishes the shorter list in the flush that disposes this
-  // drawing: the slot can be gone while this is asked one last time, and a
-  // page on its way out shows the page it had.
-  const route = createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!, { name: "page.route" })
+  const route = useHereRoute()
   const revealing = createMemo(() => { const at = route(); return at.kind === "at" && at.reveal }, { name: "page.revealing" })
   // Compared by WHAT IT NAMES. The route is a fresh reading whenever its URL
   // changes — a filter typed into the page is part of the URL — and the
