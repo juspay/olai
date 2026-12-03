@@ -93,14 +93,11 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   // Read positions and the lane box before hiding its contents. Restore after
   // it has geometry, before transcript followers perform their next-frame jump.
   const visible = router.shown
-  // WHETHER THIS LANE IS IN FRONT, as a plain value beside the signal: the
-  // restore below lands a microtask later and must not put a hidden lane's
-  // readers back. A signal read there is an untracked read of a value that
-  // moved; the render effect writes this down as the lane is drawn, which is
-  // the one record the microtask can trust.
-  let laneInFront = false
+  // WHETHER THIS LANE IS IN FRONT is read where it is used: by the render
+  // effect's first function, and by the restore's microtask and the element's
+  // ref when they run — a read at the event, the same age as any copy of it
+  // would be, and with no copy to fall a flush behind.
   createRenderEffect(visible, shown => {
-    laneInFront = shown
     holdBox(shown)
     if (!shown) {
       for (const host of scrolls.keys()) scrolls.set(host, readScroll(host))
@@ -108,7 +105,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   }, { name: "lane.leaving" })
   createEffect(visible, shown => {
     if (shown) queueMicrotask(() => {
-      if (!alive || !laneInFront) return
+      if (!alive || !visible()) return
       for (const [host, at] of scrolls) restoreScroll(host, at)
     })
   }, { name: "lane.restore" })
@@ -275,7 +272,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     },
     { name: "lane.strip" },
   )
-  return <div ref={element => { host = element; holdBox(laneInFront) }} data-testid={TESTID.lane} data-lane-front={String(visible())}
+  return <div ref={element => { host = element; holdBox(visible()) }} data-testid={TESTID.lane} data-lane-front={String(visible())}
     // WHERE A HIDDEN LANE IS PINNED is not here: it is the box this lane had
     // while it was on screen, written onto this element by `holdBox` in the
     // render effect above — the one scope that can read it before the hide.
