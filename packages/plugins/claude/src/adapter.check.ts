@@ -1,45 +1,65 @@
 /**
- * DOES THE SHIPPED CLAUDE ADAPTER STILL OFFER A MODEL PICKER — asked of the
- * built `claude-agent-acp`, over its own stdio, in the build sandbox.
+ * DOES THE SHIPPED CLAUDE ADAPTER READ THE VARIABLE THIS PLUGIN SETS — asked of
+ * the built `claude-agent-acp`, in the build sandbox, with no Claude Code.
  *
  * ## Why this exists as its own leg
  *
- * The rows of the chat's model picker are not written down anywhere in olai or
- * kolu: the Claude Code CLI behind the adapter reports them on `session/new`,
- * as the `configOptions` entry whose `id` is `"model"` (`@kolu/acp-claude`'s
- * `MODELS.config`), and every layer above passes them through. Every e2e
- * scenario talks to a fake adapter (`../e2e/fake`), and the live scripts need
- * an account, so nothing else in CI asks the real pair. A build that wires the
- * adapter to a CLI that answers no picker, or to no CLI at all, was green.
+ * kolu's adapter carries no Claude Code. It refuses to start until a spawner
+ * names one in `CLAUDE_CODE_EXECUTABLE`, an absolute path to an executable
+ * regular file. `../src/server.ts` sets that variable on every spawn, from the
+ * copy the `agent-distro` plugin downloaded or the one `OLAI_CLAUDE` names.
+ * The name lives in `./cli.ts`, which both sides read — but the wrapper is
+ * kolu's, built from olai's kolu pin, and a kolu bump that renames its side
+ * would leave this plugin setting a variable nothing reads. Nothing else in
+ * CI would notice: every browser scenario runs the scripted adapter, and the
+ * live scripts need an account.
  *
  * ## What it asks, and what it does not
  *
- * `initialize`, then `session/new`, with an empty `HOME`, no credentials and
- * no network: that handshake was measured to answer the picker in exactly that
- * state. It fails unless the answer carries a `model` entry with at least one
- * row. It names NO model: the list moves with the CLI the kolu pin's
- * derivation drives, and a check that pinned a name would fail on every bump
- * for being right.
+ * It writes a stand-in `claude` that answers `--version` with a line of its
+ * own, starts the BUILT wrapper with only `CLAUDE_CODE_EXECUTABLE` set to that
+ * file, and asks it `--cli --version`. The only way the stand-in's line can
+ * come back is that the wrapper read this variable, so the check passes on the
+ * pair and needs no real Claude Code at build time. It does not open a session:
+ * the adapter answers a handshake by itself, which is a different claim, and
+ * the downloaded copy is held to that in chat.
  *
- * Run by `checks.plugin-claude-adapter` (`../default.nix`):
+ * Run by `checks.plugin-claude-adapter` (`../default.nix`), which hands it
+ * this file and `./cli.ts` and nothing else:
  *
- *     bun adapter.check.ts <claude-agent-acp> <empty home>
+ *     bun adapter.check.ts <claude-agent-acp> <empty dir>
  */
 
 import { spawn } from "node:child_process"
+import { chmodSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 
-const [adapter, home] = process.argv.slice(2)
-if (adapter === undefined || home === undefined) {
-  console.error("usage: adapter.check.ts <claude-agent-acp> <empty home>")
+import { CLAUDE_CLI_ENV } from "./cli.ts"
+
+const [adapter, work] = process.argv.slice(2)
+if (adapter === undefined || work === undefined) {
+  console.error("usage: adapter.check.ts <claude-agent-acp> <empty dir>")
   process.exit(2)
 }
 
-/** A leaf of the picker: a row a person can choose. A select's options are
- *  either such rows or groups of them. */
-type Row = { readonly value: string; readonly name: string }
-type Choice = Row | { readonly options?: readonly Choice[] }
-const rowsOf = (choices: readonly Choice[]): readonly Row[] =>
-  choices.flatMap((c) => ("value" in c && typeof c.value === "string" ? [c] : rowsOf("options" in c ? (c.options ?? []) : [])))
+/** What the stand-in prints, and the only thing this check looks for in the
+ *  adapter's answer. */
+const MARK = "olai-adapter-check-stub"
+const stub = join(work, "claude")
+writeFileSync(
+  stub,
+  `#!/bin/sh
+case "$1" in
+  --version)
+    echo "${MARK} 0.0.0"
+    exit 0
+    ;;
+esac
+echo "this stand-in claude answers --version and nothing else" >&2
+exit 1
+`,
+)
+chmodSync(stub, 0o755)
 
 const fail = (why: string): never => {
   console.error(`claude adapter check: ${why}`)
@@ -47,59 +67,35 @@ const fail = (why: string): never => {
   process.exit(1)
 }
 
-// The adapter's own environment and nothing of the builder's: an empty home,
-// so the CLI finds no config or credentials, and Claude Code told to make no
-// traffic it can skip.
-const child = spawn(adapter, [], {
-  env: { HOME: home, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
-  cwd: home,
-  stdio: ["pipe", "pipe", "inherit"],
+// The variable and nothing else: an empty environment is the claim that the
+// wrapper's own lookup is the only thing that can supply a `claude`.
+const child = spawn(adapter, ["--cli", "--version"], {
+  env: { [CLAUDE_CLI_ENV]: stub },
+  stdio: ["ignore", "pipe", "pipe"],
 })
-const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`)
 
-const deadline = setTimeout(() => fail("no answer to `session/new` within 120s"), 120_000)
+const deadline = setTimeout(() => fail("no answer to `--cli --version` within 60s"), 60_000)
+let said = ""
+let complained = ""
+child.stdout.on("data", (chunk: Buffer) => {
+  said += chunk.toString()
+})
+child.stderr.on("data", (chunk: Buffer) => {
+  complained += chunk.toString()
+})
 // A path that does not exist or cannot run is the adapter not starting, said in
 // this check's own words rather than as an unhandled spawn error.
 child.on("error", (error) => fail(`the adapter did not start: ${error.message}`))
-child.on("exit", (code, signal) => fail(`the adapter exited (${code ?? signal}) before answering`))
-
-let buffered = ""
-child.stdout.on("data", (chunk: Buffer) => {
-  buffered += chunk.toString()
-  for (let end = buffered.indexOf("\n"); end !== -1; end = buffered.indexOf("\n")) {
-    const line = buffered.slice(0, end)
-    buffered = buffered.slice(end + 1)
-    let message: {
-      id?: unknown
-      method?: unknown
-      error?: unknown
-      result?: { configOptions?: { id?: unknown; options?: Choice[] }[] }
-    }
-    try {
-      message = JSON.parse(line)
-    } catch {
-      continue
-    }
-    // JSON-RPC ids are per direction: a request or notification FROM the agent
-    // may carry the id of one of ours, and only a message without a `method`
-    // is an answer.
-    if (message.method !== undefined) continue
-    if (message.error !== undefined) fail(`request ${String(message.id)} failed: ${JSON.stringify(message.error)}`)
-    if (message.id === 1) {
-      send({ jsonrpc: "2.0", id: 2, method: "session/new", params: { cwd: home, mcpServers: [] } })
-    }
-    if (message.id === 2) {
-      const model = (message.result?.configOptions ?? []).find((option) => option.id === "model")
-      if (model === undefined) fail("`session/new` carries no `model` entry in `configOptions`")
-      const rows = rowsOf(model?.options ?? [])
-      if (rows.length === 0) fail("the `model` entry offers no rows")
-      for (const row of rows) console.log(`${row.value}\t${row.name}`)
-      clearTimeout(deadline)
-      child.removeAllListeners("exit")
-      child.kill()
-      process.exit(0)
-    }
+child.on("exit", (code, signal) => {
+  clearTimeout(deadline)
+  if (code !== 0) {
+    fail(
+      `the adapter exited (${code ?? signal}) asking the ${CLAUDE_CLI_ENV} program for its version, and said: ${complained.trim()}`,
+    )
   }
+  if (!said.includes(MARK)) {
+    fail(`the adapter did not answer with the stand-in's own line (${MARK}); it said: ${said.trim()}`)
+  }
+  console.log(said.trim())
+  process.exit(0)
 })
-
-send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: 1, clientCapabilities: {} } })
