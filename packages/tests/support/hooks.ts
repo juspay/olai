@@ -564,6 +564,24 @@ const ROWS_OFF_TAG = /^@rows-off:([a-z0-9,-]+)$/;
 const FETCH_TAG = /^@fetch:([\w,-]+)$/;
 
 /**
+ * `@off:<engine>`: that engine's own program variable is EMPTY while its
+ * adapter half follows the ordinary `@<engine>` / default-agent rule.
+ *
+ * The state a person reaches by setting the variable to nothing, and one the
+ * harness's three knob positions could not produce on their own for the
+ * DEFAULT agent: its adapter is handed to every server unless `@no-agent`,
+ * so "adapter on, program empty" had no vote. The value is written in the one
+ * place that composes the program knob ({@link startServerChild}), never in a
+ * descriptor's `env` — two writers would win or lose by the order two spreads
+ * happened to be in.
+ *
+ * A word in both `@fetch:` and `@off:` is refused in the scenario setup: one
+ * deletes the variable and the other writes the empty string, and a scenario
+ * that asked for both would be asserting whichever the harness applied last.
+ */
+const OFF_TAG = /^@off:([\w,-]+)$/;
+
+/**
  * `@no-background-looks`: this scenario's server is given NO publishing
  * schedule at all, so nothing ever looks for a newer copy on its own.
  *
@@ -867,6 +885,10 @@ interface Spawn {
    *  FETCH_TAG}): their program knob is deleted from the child, and the
    *  stand-in index below is what answers for them. */
   readonly fetching: ReadonlyArray<string>;
+  /** The fakes whose PROGRAM is switched off while their adapter half stays
+   *  on ({@link OFF_TAG}): the row is `not-here` with the engine's own
+   *  switched-off sentence, and nothing is fetched. */
+  readonly off: ReadonlyArray<string>;
   /** ...and the fakes whose executable sits FIRST on the child's `PATH`
    *  ({@link ON_PATH_TAG}) — a machine olai must go on ignoring. */
   readonly onPath: ReadonlyArray<string>;
@@ -1010,19 +1032,26 @@ const startServerChild = async (
           ]),
         ),
         // THE ENGINES THEMSELVES, one knob per roster row that HAS a program
-        // of its own. The same three states the product rules on (issue #748):
-        // the fake's executable when the row is on, the EMPTY string when it
-        // is not — the engine switched off, which is what keeps a developer's
-        // own copy from deciding a scenario — and, for a row this scenario
+        // of its own. The same states the product rules on (issue #748): the
+        // fake's executable when the row is on; the EMPTY string when the row
+        // is off, which is what keeps a developer's own copy from deciding a
+        // scenario; the EMPTY string when `@off:<engine>` asks for exactly
+        // that with the adapter half still on; and, for a row this scenario
         // downloads, no variable at all ({@link withoutFetched}, which runs
-        // over what this composes). No engine is named here: the roster is,
+        // over what this composes). ONE WRITER for the knob, here — a
+        // descriptor that also wrote it would win or lose by the order two
+        // spreads happened to be in. No engine is named here: the roster is,
         // once (`FAKES`), and each descriptor names its own knob.
         ...Object.fromEntries(
           FAKES.filter((fake) =>
             fake.program !== undefined && !spawnOptions.fetching.includes(fake.word)
           ).map((fake) => [
             fake.program!.knob,
-            agentOn(fake, spawnOptions) ? fake.program!.exe : "",
+            spawnOptions.off.includes(fake.word)
+              ? ""
+              : agentOn(fake, spawnOptions)
+              ? fake.program!.exe
+              : "",
           ]),
         ),
         // WHERE AN AGENT IS DOWNLOADED FROM, and by default nowhere: what a
@@ -1272,6 +1301,7 @@ export const startOwnServer = async (world: OlaiWorld): Promise<void> => {
       agent: world.hasAgent,
       fakes: world.fakes,
       fetching: world.fetching,
+      off: world.off,
       onPath: world.onPath,
       // ...and the same index on the same sentence, and the same schedule: a
       // restart that came back unable to download — or looking on its own when
@@ -1376,7 +1406,7 @@ const serverFor = (corpus: string): Promise<RunningServer> => {
           active.bin,
           root,
           `corpus "${corpus}"`,
-          { fakes: [], fetching: [], onPath: [], stateRoot: corpusHome(corpus) },
+          { fakes: [], fetching: [], off: [], onPath: [], stateRoot: corpusHome(corpus) },
         );
 
   // A FAILED start is not kept: the next scenario asking for this corpus
@@ -1766,7 +1796,16 @@ Before(
     // both are carried on the world, because a restart has to reproduce this
     // boot.
     this.fetching = votedWords(scenario.pickle.tags, FETCH_TAG, "@fetch");
+    this.off = votedWords(scenario.pickle.tags, OFF_TAG, "@off");
     this.onPath = votedWords(scenario.pickle.tags, ON_PATH_TAG, "@on-path");
+    const both = this.fetching.filter((word) => this.off.includes(word));
+    if (both.length > 0) {
+      throw new Error(
+        `@fetch:${both.join(",")} and @off:${both.join(",")} name the same engine: ` +
+          "one deletes its variable and the other sets it empty, and the harness " +
+          "writes one value for a knob.",
+      );
+    }
     // ...and whether anything on that server ever looks for a newer copy on
     // its own, which is a property of the SCHEDULE it was started with and so
     // one more thing a restart has to reproduce.
@@ -1818,7 +1857,7 @@ Before(
     // all: any word the scenario named, it must own the server that answers
     // with it. Said here rather than left to an assertion that would fail
     // thirty seconds later about the transcript instead of about the tag.
-    const named = [...this.fakes, ...this.fetching, ...this.onPath];
+    const named = [...this.fakes, ...this.fetching, ...this.off, ...this.onPath];
     if (named.length > 0 && !writes) {
       throw new Error(
         `an engine tag (${named.map((word) => `@${word}`).join(", ")}) decides ` +
@@ -1921,6 +1960,7 @@ Before(
         agent: this.hasAgent,
         fakes: this.fakes,
         fetching: this.fetching,
+        off: this.off,
         onPath: this.onPath,
         // THE FIRST BOOT gets it, not just the restart: what this scenario is
         // about is the first paint of an engine this machine downloads.

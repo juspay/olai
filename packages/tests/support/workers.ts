@@ -72,6 +72,11 @@ export const spawnFingerprint = (opts: {
    *  and the kind that costs nothing and catches a tag that stops being
    *  gated. */
   readonly fetching?: ReadonlyArray<string>;
+  /** ...and the engine words this server switches OFF by their own variable
+   *  (`@off:`) — the program knob empty while the adapter half stays on, so
+   *  the row is present with the engine's own switched-off sentence. A
+   *  different machine from one handed the program, so a different slot. */
+  readonly off?: ReadonlyArray<string>;
   /** ...and the ones whose executable is first on its `PATH` (`@on-path:`). */
   readonly onPath?: ReadonlyArray<string>;
   readonly git?: string;
@@ -142,7 +147,8 @@ export const spawnFingerprint = (opts: {
   // credential values were handed over.
   `,himalaya=${opts.himalaya ?? "(unset)"},google=${opts.mailGoogle ?? "-"},maildoors=${opts.mailDoors === true ? 1 : 0}` +
   `,extra=${opts.rowsOn ?? "-"},without=${opts.rowsOff ?? "-"}` +
-  `,fetch=${[...opts.fetching ?? []].sort().join("+")},onpath=${[...opts.onPath ?? []].sort().join("+")}`;
+  `,fetch=${[...opts.fetching ?? []].sort().join("+")},onpath=${[...opts.onPath ?? []].sort().join("+")}` +
+  `,off=${[...opts.off ?? []].sort().join("+")}`;
 
 /** Cucumber numbers workers from 0. Unset means this process is the only
  *  one — a serial run, or a unit test. Used to name the per-worker temp

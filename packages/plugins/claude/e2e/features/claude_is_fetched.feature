@@ -21,6 +21,9 @@ Feature: Claude Code drives the claude olai downloads, and never one of its own
     # THE ADAPTER ANSWERED WITH THE COPY NUMBER, which it could only have
     # learnt from the program it was handed: the pair is wired up.
     Then the conversation's latest answer is "copy: 1"
+    # ...AND THE LINE A PERSON READS NAMES THE VERSION THE COPY ANSWERED, so
+    # the row's number is the downloaded copy's own.
+    And the agent line names the version "claude 0.0.0-fake copy 1"
     And there should be no page errors
 
   @claude @codex @scratch:chat
@@ -35,7 +38,7 @@ Feature: Claude Code drives the claude olai downloads, and never one of its own
 
   # TWO ENGINES BESIDE CLAUDE, so a menu opens with Claude's row absent from it
   # rather than the pill starting the only engine left.
-  @claude-off @codex @omp @scratch:chat
+  @off:claude @codex @omp @scratch:chat
   Scenario: An empty `OLAI_CLAUDE` switches Claude Code off, and the plugins panel says so
     When I press the agent start pill on "kitchen"
     Then the agent menu has no row for "claude"
