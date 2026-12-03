@@ -1338,6 +1338,8 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "scripts/check-hydrated-deps.sh": ["pins"],
     "// scripts/cordis-graph.ts": "walks plugin words to draw the cordis graph",
     "scripts/cordis-graph.ts": ["ui-renderer", "layout"],
+    "// scripts/e2e.sh": "the browser suite's CI body: spells the git CLI (the commit in an attempt's evidence name) and odu, the runner whose shard variables and exported log it is written for",
+    "scripts/e2e.sh": ["git", "odu"],
     "// scripts/test-shard.sh": "spells the git CLI and one odu-shaped perf bucket; per-member heavy-test weights come from each member's own test-weights.json; and names `packages/markdown-ui`, the client's pipeline, whose tests run again under the build the client ships",
     "scripts/test-shard.sh": ["git", "odu", "files", "markdown"],
     "// shell.nix": "the dev shell carries OLAI_KOLU_HYDRATE / OLAI_KOLU_EXTERNALS — harness constants outside any plugin's `olai.knobs`; the vault's OSS_OLAI_VAULT workspace import does not match `OLAI_VAULT` and is not a knob spelling",
