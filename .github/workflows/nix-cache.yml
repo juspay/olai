@@ -161,17 +161,21 @@ jobs:
       # (#169). A pull request still builds and pushes, and still holds
       # nothing.
       #
-      # THE ACTION PIN IS ODU MASTER, `069accd` — the commit that reports a
-      # venue lock it cannot take as `error` rather than holding the machine
-      # `busy` forever, and every pushed narinfo still carries the run and
-      # commit that built it. `odu cache` speaks the bucket daemon's own HTTP
-      # API and no released `odu` has cache verbs, so this is re-pinned by SHA.
+      # THE ACTION PIN IS ODU MASTER, `069accd` — #192's merge commit, where a
+      # venue lock that cannot be taken is reported as `error` instead of
+      # holding the machine `busy` forever, and where every pushed narinfo
+      # still carries the run and commit that built it. `odu cache` speaks the
+      # bucket daemon's own HTTP API and no released `odu` has cache verbs, so
+      # this is re-pinned by SHA.
       #
-      # IT IS PINNED SEPARATELY FROM `npins/sources.json`'s `odu`, even though
-      # both name the same commit today. That pin is what the plugin's hydrated
-      # `@odu/*` sources are compiled from; this sha is a GitHub action fetched
-      # by ref, so it answers to nothing in this tree and moves only when the
-      # action does.
+      # IT IS NOT, AND NEED NOT BE, `npins/sources.json`'s `odu`. That pin is
+      # the one the plugin's hydrated `@odu/*` sources are compiled from, and
+      # kolu's `nix/consumer.nix` refuses any value but the revision KOLU was
+      # built against — kolu grafts those three gitignored packages from its
+      # own odu pin and olai grafts them from this one, and a `tsc` that mixes
+      # two revisions typechecks until a field moves. So that pin walks when
+      # kolu's does. This sha is a GitHub action fetched by ref; it answers to
+      # nothing in this tree.
       - uses: juspay/odu/.github/actions/push@069accdb14201a5d96bd5451faa67bccbde635f0 # odu master: #192 merged
         with:
           token: ${{ secrets.ODU_CACHE_TOKEN }}

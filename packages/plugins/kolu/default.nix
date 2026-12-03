@@ -46,13 +46,22 @@ in
     revision = pins.agent-distro.revision;
   };
 
-  # The `@odu/*` trio is the ODU PIN'S, not this one's. `@kolu/padi-client`
-  # carries odu's service contract as a sibling, and kolu's closure records the
-  # revision it was built against, but the odu plugin hydrates those three
-  # packages from the odu pin — so they arrive from the plugin that owns them,
-  # at exactly one revision, and kolu's copier skips them (`nix/kolu.nix`'s
-  # `hydratedElsewhere`). Passing them here as well would either copy a second
-  # tree over the first or pin olai's odu behind kolu's record.
+  # The `@odu/*` trio, same contract: `@kolu/padi-client` carries odu's service
+  # contract as a sibling, and the kolu pin's closure names the revision it was
+  # built against (`26ccaaf9…` at kolu#2443). All three are pinned members, so
+  # all three are grafted from the one `odu` pin.
+  koluPins."@odu/run-client" = {
+    src = "${pins.odu}/packages/run-client";
+    revision = pins.odu.revision;
+  };
+  koluPins."@odu/run-history" = {
+    src = "${pins.odu}/packages/run-history";
+    revision = pins.odu.revision;
+  };
+  koluPins."@odu/service-client" = {
+    src = "${pins.odu}/packages/service-client";
+    revision = pins.odu.revision;
+  };
 
   # The favicon, stamped and inlined by `kit.mark`; `just install` (and the
   # packaged build) copies the `mark.generated.ts` file beside the component

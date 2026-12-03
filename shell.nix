@@ -16,7 +16,6 @@ let
     inherit pkgs;
     extraSeeds = bundle.koluSeeds;
     pinnedSources = bundle.koluPins;
-    hydratedElsewhere = map (h: h.dest) bundle.hydrate;
   };
   cordis = import ./nix/cordis.nix { inherit pkgs; };
   olaiFonts = import ./packages/fonts { inherit pkgs; };
