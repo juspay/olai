@@ -9,38 +9,16 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { transformAsync } from "@babel/core"
-// @ts-expect-error — the babel preset ships loose types
-import babelTypeScript from "@babel/preset-typescript"
-// @ts-expect-error — the Solid Babel plugin ships no types
-import solidBabel from "@solidjs/babel-plugin"
 import { buildSurfaceClient } from "@kolu/surface-app/bun"
 import { ASSET_PREFIX, chunkFile } from "@olai/surface"
 import type { BunPlugin } from "bun"
 import { BROWSER_ROWS } from "@olai/bundle"
 import { BROWSER_MODULES_ID } from "@olai/plugin-api/mount"
+import { solidJsx } from "./solid-jsx.ts"
 
 import { BUILD_ASSETS } from "@olai/bundle/assets"
 
 const CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), "client")
-
-const solidJsx: BunPlugin = {
-  name: "olai-solid",
-  setup(build) {
-    build.onLoad({ filter: /\.(?:js|ts)x$/ }, async (args) => {
-      const source = await Bun.file(args.path).text()
-      const result = await transformAsync(source, {
-        filename: args.path,
-        plugins: [[solidBabel, {}]],
-        presets: [[babelTypeScript, {}]],
-      })
-      if (result?.code == null) {
-        throw new Error(`the Solid transform produced no output for ${args.path}`)
-      }
-      return { contents: result.code, loader: "js" }
-    })
-  },
-}
 
 /**
  * The utilities, as Tailwind writes them.
@@ -160,7 +138,7 @@ export const buildClient = async (distDir: string): Promise<void> => {
         htmlPlaceholder: `href="./styles.css"`,
       },
     ],
-    plugins: [solidJsx, moduleManifest],
+    plugins: [solidJsx(), moduleManifest],
   }).finally(() => rmSync(templateDir, { recursive: true, force: true }))
   // What the helper emitted, reported rather than re-walked: one row per
   // compressible file in the hashed dir — the entry, the markdown chunk the

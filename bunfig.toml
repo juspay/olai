@@ -25,7 +25,14 @@
 [install]
 linker = "isolated"
 
-# The client's browser globals, for unit tests that import its modules in
-# Node. The file says why it exists and how little it defines.
+# TWO PRELOADS, and the first one is the loader. `solid-jsx-preload.ts` puts
+# Solid's compiler in front of Bun's own JSX, which emits an import Solid 2
+# does not publish — without it any test that reaches a `.tsx` fails to load.
+# The browser suite needs the same thing from a `bun <script>` run, so it is
+# named a second time in `packages/tests/bunfig.toml`; both files say why.
+#
+# `bun-test-preload.ts` is the client's browser globals, for unit tests that
+# import its modules in Node. The file says why it exists and how little it
+# defines.
 [test]
-preload = ["./scripts/bun-test-preload.ts"]
+preload = ["./scripts/solid-jsx-preload.ts", "./scripts/bun-test-preload.ts"]

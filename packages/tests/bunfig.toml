@@ -1,0 +1,28 @@
+# A SECOND BUNFIG, because bun reads one and only one: the file in its cwd.
+# The root `bunfig.toml` holds the arguments; this one exists because the
+# browser suite is the one runner that works from a directory other than the
+# root.
+#
+# `preload` without a section is the `bun <script>` form of the root's `[test]
+# preload`, and it is here for the same reason: Bun's own JSX emits an import
+# of `@solidjs/web/jsx-dev-runtime`, which Solid 2 does not publish, so the
+# harness died before its first scenario with `SyntaxError: Export named
+# 'jsxDEV' not found in module '…/@solidjs/web/dist/web.dev.js'` as soon as a
+# step file reached a `.tsx`. The preload puts Solid's own compiler in front
+# of the runtime loader instead; its header has the rest.
+#
+# It covers the WORKERS too, which is the half a `--preload` flag on the `test`
+# script would have had to be checked for: cucumber forks each parallel worker
+# with the coordinator's cwd (`@cucumber/cucumber`'s parallel adapter), so a
+# worker reads this file exactly as the coordinator did. It also covers the
+# other bun entry points in this directory — `tour.ts`, `panel-live.ts`,
+# `reads.ts` — which reach the client's names the same way.
+preload = ["../../scripts/solid-jsx-preload.ts"]
+
+# NOT a second policy: the same one, restated where bun will look for it. An
+# install run from this directory reads this file and not the root's, and the
+# linker choice is load-bearing for the whole tree (the root `bunfig.toml` has
+# the argument, and `scripts/check-hydrated-deps.sh` is what checks the
+# invariant it buys). Ordinary installs are `just install`, from the root.
+[install]
+linker = "isolated"

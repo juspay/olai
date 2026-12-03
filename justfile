@@ -140,6 +140,14 @@ typecheck: install
 # condition, here, where they fail this leg like any other test rather than
 # living in a lane nobody runs.
 #
+# WHICH BUILD RESOLVES IS ALSO WHAT COMPILES THE JSX. Bun's own JSX emits an
+# import Solid 2 does not publish, so a test that reaches a `.tsx` would not
+# load at all; `bunfig.toml` preloads `scripts/solid-jsx-preload.ts`, which
+# puts Solid's compiler in front of it and asks the resolver which build this
+# process got — server output for the first command, DOM output under
+# `--conditions browser`. One compiler, the client build's own
+# (`packages/web/src/solid-jsx.ts`).
+#
 # The FILENAME is what keeps the two runs apart: bun discovers `.test.` /
 # `_test_` / `.spec.` / `_spec_` and nothing else, so a `.browsertest.ts` is
 # invisible to the first command and named as a path by the second. Running the
