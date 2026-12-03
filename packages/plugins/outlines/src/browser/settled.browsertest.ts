@@ -37,7 +37,7 @@
 
 import { expect, test } from "bun:test"
 import { Effect } from "effect"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
 import { createSettled, SETTLE_MS } from "@olai/web/client/settled.ts"
 
@@ -96,7 +96,20 @@ const over = async (
   const parts = createRoot((off) => {
     dispose = off
     const [question, ask] = createSignal<string | null>(null)
-    return { ask, settled: createSettled(question, fake.ask), server: fake }
+    // ONE GESTURE, ONE FLUSH. A caret move, an Escape, a keystroke: each is an
+    // event of its own, and on Solid 2 a write is visible to a read only once
+    // the frame it was made in has flushed. Writing them back to back without
+    // this would be one frame holding every gesture at once — a session that
+    // ended and the next one that opened coalesced into a single value, which
+    // is not a thing a reader can do.
+    return {
+      ask: (asking: string | null) => {
+        ask(asking)
+        flush()
+      },
+      settled: createSettled(question, fake.ask),
+      server: fake,
+    }
   })
   try {
     await body(parts)

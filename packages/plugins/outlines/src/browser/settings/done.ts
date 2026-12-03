@@ -169,12 +169,31 @@ export const letDoneFollow = (file: string): void => {
 type Reveals = ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>
 export const createDoneReveals = () => {
   const [read, set] = createSignal<Reveals>(new Map())
-  return { read, set }
+  // WHAT THE TABLE NOW HOLDS, as a plain value beside the signal that
+  // publishes it — `@olai/ui-primitives/held.ts`'s shape. The two guards
+  // below decide against this door's OWN last write, and a signal read
+  // answers that only after a flush: a reveal and the conceal of the token
+  // it handed back, both in one frame, would read the table from before the
+  // reveal — the idempotent reveal would mint a second set that is not the
+  // table's entry, and the conceal would refuse to take its own reveal down.
+  let standing: Reveals = new Map()
+  return {
+    read,
+    /** The table AS IT STANDS, for a guard that must know what it just wrote. */
+    now: (): Reveals => standing,
+    set: (next: (before: Reveals) => Reveals) => {
+      standing = next(standing)
+      set(standing)
+    },
+  }
 }
 const heldReveals = heldService<ReturnType<typeof createDoneReveals>>()
 export const holdDoneReveals = heldReveals.hold
 const emptyReveals: Reveals = new Map()
+/** The TRACKED reading, which is what a drawing follows. */
 const revealed = (): Reveals => heldReveals.read()?.read() ?? emptyReveals
+/** ...and the standing one, which is what the two writes below ask. */
+const standingReveals = (): Reveals => heldReveals.read()?.now() ?? emptyReveals
 const setRevealed = (next: (before: Reveals) => Reveals) => heldReveals.read()?.set(next)
 
 
@@ -204,7 +223,7 @@ export const revealDone = (
   pane: string,
   keys: ReadonlySet<string>,
 ): ReadonlySet<string> => {
-  const standing = revealed().get(pane)?.get(file)
+  const standing = standingReveals().get(pane)?.get(file)
   if (
     standing !== undefined && standing.size === keys.size &&
     [...keys].every((key) => standing.has(key))
@@ -233,7 +252,7 @@ export const concealDone = (
   pane: string,
   keys: ReadonlySet<string>,
 ): void => {
-  if (revealed().get(pane)?.get(file) !== keys) return
+  if (standingReveals().get(pane)?.get(file) !== keys) return
   setRevealed((before) => {
     const next = new Map(before)
     const box = new Map(before.get(pane))

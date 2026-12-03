@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createStore, mapArray, onCleanup, type Accessor } from "solid-js"
+import { createEffect, createMemo, createStore, mapArray, onCleanup, snapshot, type Accessor } from "solid-js"
 import type { LivePane } from "./routing.tsx"
 import { atElement, fileNamed, type Route } from "./routes.ts"
 import { nodeTargets } from "./nodes.ts"
@@ -26,7 +26,13 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
      *  moves on and the pane is back to resolving the reveal route it holds. */
     const want = createMemo(() => {
       const route = pane.route(), ask = asked[pane.id]
-      return ask !== undefined && ask.at === route
+      // THE ROUTE THE ASK WAS MADE AGAINST, taken RAW. A store wraps every
+      // object it holds in a proxy of its own, so the `at` read back out of
+      // one is never the route object the pane handed over — and identity is
+      // the whole of this comparison. Without `snapshot` the ask is spent on
+      // the frame it is made, `sought` below never asks the provider, and a
+      // followed link never lands.
+      return ask !== undefined && snapshot(ask).at === route
         ? { id: ask.id, how: "push" as How }
         : { id: revealed(route), how: "replace" as How }
     }, { equals: (a, b) => a.id === b.id && a.how === b.how })
