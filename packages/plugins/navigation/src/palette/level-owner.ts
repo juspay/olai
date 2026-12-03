@@ -60,7 +60,10 @@ export interface Live {
  *  the signal that publishes them. Every verb below decides from what the verb
  *  before it in the same frame wrote (a chord opens a level inside another; a
  *  submit raises the busy flag and lowers it again), and a read of the signal
- *  answers with the frame before. Every write goes through {@link putPath}. */
+ *  answers with the frame before. The plain record is the memory: every verb
+ *  writes it, and {@link putPath} writes it and publishes it together.
+ *  `takeDown` writes it itself, and the effect that takes down a withdrawn
+ *  level trims it there without publishing (see `takeDown`). */
 const memory = createSignal<ReadonlyArray<Step>>([])
 let openNow: ReadonlyArray<Step> = []
 const putPath = (next: ReadonlyArray<Step>): void => { openNow = next; memory[1](next) }
