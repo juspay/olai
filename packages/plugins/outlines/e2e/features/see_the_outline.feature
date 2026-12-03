@@ -13,6 +13,9 @@ Feature: See the outline
     # finished rows rather than leave the pick at its per-page default.
     And I show the done nodes
 
+  # On the shipped binary too (`just e2e-shipped`): the app boots, connects
+  # and draws an outline.
+  @shipped-build
   Scenario: The tree shows the outline's nodes
     Then the tree is shown
     And the node "kitchen" is shown

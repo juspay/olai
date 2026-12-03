@@ -33,6 +33,9 @@ Feature: Agent session controls and progress
     Then the chat shows a refusal
     And session setting "Reasoning" is "medium"
 
+  # On the shipped binary too (`just e2e-shipped`): a chat turn with the
+  # scripted agent runs.
+  @shipped-build
   Scenario: Agent notifications refresh session controls
     When I ask the agent "settings update"
     # Settings close while a turn is busy. Wait for this turn's response,

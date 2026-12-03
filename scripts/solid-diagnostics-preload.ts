@@ -16,12 +16,13 @@
  * it would pass for having nothing to report. It is refused at load, and so is
  * a development build without `OBSERVE`, the channel the diagnostics come on.
  *
- * WHAT FAILS. Every event on `OBSERVE.diagnostics`, at any grade. It is
- * collected with the stack at the moment Solid raised it, and the test's
- * `afterEach` throws with all of them: the code, the message, the owner path,
- * the place the compiler recorded, and the stack. One raised while a test
- * file's modules load fails that file's first test; one raised after the last
- * test fails in `afterAll`.
+ * WHAT FAILS. Every event on `OBSERVE.diagnostics`, at any grade, that the
+ * allowance ledger does not name (`@olai/web`'s `solid-diagnostics.ts`, the
+ * one ledger the browser suite's judge reads too). It is collected with the
+ * stack at the moment Solid raised it, and the test's `afterEach` throws with
+ * all of them: the code, the message, the owner path, the place the compiler
+ * recorded, and the stack. One raised while a test file's modules load fails
+ * that file's first test; one raised after the last test fails in `afterAll`.
  *
  * THE ATTRIBUTION ENGINE IS ON. Some of Solid's codes (an effect writing its
  * own source, an immutable update in a store, the feedback family) come from
@@ -31,19 +32,21 @@
  * test, because `enable()` is also what makes the once-per-path findings
  * forget what they have already said.
  *
- * WHAT THE ENGINE IS ASKED TO JUDGE. Its log is off — the findings come
- * through the channel above, and the log would print every run as well. Its
- * timing findings are off: hot runs and hot time, wasted recomputes, holds and
- * long holds, waterfalls. Each of those measures how long something took, and
- * a unit test that waits on a real timer would fail for its own fixture's
- * delay; what they find is the browser suite's to judge, on a real page. The
- * counting checks stay on.
+ * WHAT THE ENGINE IS ASKED TO JUDGE is the one judged set the development
+ * client enables it with too (`SOLID_ATTRIBUTION_OPTIONS`, beside the ledger),
+ * so a finding is never red here and silent on a page. Its log is off — the
+ * findings come through the channel above. Its timing findings are off: hot
+ * runs and hot time, wasted recomputes, holds and long holds, waterfalls. Each
+ * of those measures how long something took, and would fail a test for its own
+ * fixture's delay rather than for its code. The counting checks stay on.
  */
 
 import { basename } from "node:path"
 import { afterAll, afterEach, beforeEach } from "bun:test"
 import { type DiagnosticEvent, OBSERVE } from "solid-js"
-import { type AttributionOptions, attribution } from "solid-js/attribution"
+import { attribution } from "solid-js/attribution"
+
+import { isAllowed, SOLID_ATTRIBUTION_OPTIONS as JUDGED } from "../packages/web/src/solid-diagnostics.ts"
 
 const build = basename(Bun.resolveSync("@solidjs/web", import.meta.dir))
 
@@ -66,18 +69,9 @@ if (build === "web.dev.js") {
   type Raised = { readonly event: DiagnosticEvent; readonly stack: string }
   let raised: Raised[] = []
   OBSERVE.diagnostics.subscribe((event) => {
-    raised.push({ event, stack: new Error().stack ?? "" })
+    const stack = new Error().stack ?? ""
+    if (!isAllowed(event, stack)) raised.push({ event, stack })
   })
-
-  const JUDGED = {
-    log: false,
-    hotRuns: false,
-    hotTime: false,
-    wastedRecompute: false,
-    holds: false,
-    longHolds: false,
-    waterfalls: false,
-  } as const satisfies AttributionOptions
 
   // The hold for the whole process, taken before any test file loads.
   attribution.enable(JUDGED)

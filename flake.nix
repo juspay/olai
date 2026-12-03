@@ -154,6 +154,12 @@
           plugin-fold = import ./packages/bundle/nix/fold-check.nix {
             inherit pkgs;
           };
+          # THE DEVELOPMENT BINARY, BUILT ON EVERY PLATFORM THE CHECKS ARE: its
+          # build is where its runtime check runs (the development client must
+          # carry Solid's development runtime, the attribution engine and the
+          # diagnostics hand-over), and `legacyPackages` alone is built by
+          # nothing — Actions builds `packages` and `checks`, on Linux and on a Mac.
+          olai-solid-dev = olai.olai-solid-dev;
         } // bundle.checks { tree = olai.base; });
     };
 }

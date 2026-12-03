@@ -7,6 +7,13 @@
     "./testlib": "./src/suite.testlib.ts",
     "./client/*": "./src/client/*"
   },
+  "imports": {
+    "#solid-diagnostics": {
+      "development": "./src/client/solid-diagnostics.dev.ts",
+      "default": "./src/client/solid-diagnostics.prod.ts"
+    }
+  },
+  "//imports": "`#solid-diagnostics` is the one module whose build differs by runtime: under the `development` condition, which Bun resolves unless the build was started with NODE_ENV=production, the client hands Solid's diagnostics channel to the page and enables the attribution engine; otherwise it is empty. `src/client/main.tsx` imports it first. What every judge of those diagnostics reads (the global, the judged engine options, the allowance ledger) is `src/solid-diagnostics.ts`: the browser suite through `./testlib`, the unit-test preload by path.",
   "//exports": "TWO DOORS, and neither is an application. The build script produces browser assets, so there is no root export to name — the products are `src/build.ts` and its dist, and nothing imports an app. `./client/*` is the shared browser furniture a plugin composes with. `./testlib` is the curated list the cucumber suite reads, and it now carries ONLY names this package owns: it used to re-export five constants out of four plugins, which is how a general package came to declare seven rows for a handful of strings. A feature's names come from the row that owns the feature; see `src/suite.testlib.ts`'s last section for where each of them went.",
   "scripts": {
     "typecheck": "tsc --noEmit"

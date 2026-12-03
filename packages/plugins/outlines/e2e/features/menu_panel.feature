@@ -41,6 +41,9 @@ Feature: The ••• menu opens and shuts
     Then the node menu is closed
     And the caret is nowhere
 
+  # On the shipped binary too (`just e2e-shipped`): a dropdown menu opens and
+  # picks by keyboard.
+  @shipped-build
   Scenario: The keyboard opens it, reaches an entry, and chooses
     # What the primitive brought. The panel this replaced was a plain list of
     # buttons — "not role=menu: we do not implement roving focus / arrow keys",

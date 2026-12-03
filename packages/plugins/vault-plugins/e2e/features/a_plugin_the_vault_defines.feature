@@ -87,7 +87,8 @@ Feature: A plugin the vault defines
     And the plugin page's README says "Says hello on the server's own log"
     And there should be no page errors
 
-  @scratch:plugins
+  # On the shipped binary too (`just e2e-shipped`): a vault plugin mounts.
+  @scratch:plugins @shipped-build
   Scenario: Turn on, from the page, and the face draws with no reload
     Given I open the outline "colours.olai"
     And I mark the page

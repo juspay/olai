@@ -25,10 +25,19 @@
  * - THE ATTRIBUTION ENGINE: the diagnostic codes only the engine raises (its
  *   own file's codes, less any that another file of the runtime also names).
  *   A client that carries one has the engine in it.
+ * - THE DIAGNOSTICS HAND-OVER: the global the development client writes
+ *   Solid's diagnostics channel to (`./solid-diagnostics.ts`). This one is
+ *   olai's own name, so it is read from the module that defines it.
+ *
+ * A production client carries none of the three. A development client carries
+ * all three: the runtime, and the engine and the hand-over that let the
+ * browser suite judge what it raises.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
+
+import { SOLID_OBSERVE_GLOBAL } from "./solid-diagnostics.ts"
 
 /** The two runtimes a client is built with. */
 export type SolidRuntime = "production" | "development"
@@ -42,6 +51,8 @@ export interface Fingerprints {
   readonly development: string
   /** The codes only the attribution engine raises. */
   readonly attribution: ReadonlyArray<string>
+  /** The global the diagnostics hand-over writes. */
+  readonly handover: string
 }
 
 type Exports = Record<string, unknown>
@@ -105,15 +116,12 @@ export const fingerprints = (): Fingerprints => {
   if (attribution.length === 0) {
     throw new Error(`solid runtime: no diagnostic code in ${engine} is the engine's alone, so its presence in a client could not be told`)
   }
-  return { development, attribution }
+  return { development, attribution, handover: SOLID_OBSERVE_GLOBAL }
 }
 
 /**
  * WHAT `distDir` CARRIES, and whether that is `runtime` — a sentence for the
  * build log when it is, a thrown sentence naming the files when it is not.
- *
- * A production client carries neither the development runtime nor the engine.
- * A development client carries the development runtime.
  */
 export const checkRuntime = (distDir: string, runtime: SolidRuntime, prints: Fingerprints = fingerprints()): string => {
   const scripts = scriptsUnder(distDir)
@@ -121,6 +129,7 @@ export const checkRuntime = (distDir: string, runtime: SolidRuntime, prints: Fin
   const carrying = (needle: string) => scripts.filter((file) => text(file).includes(needle)).map((file) => relative(distDir, file))
   const dev = carrying(prints.development)
   const engine = prints.attribution.flatMap((code) => carrying(code).map((file) => `${file} (${code})`))
+  const handover = carrying(prints.handover)
   if (runtime === "production") {
     if (dev.length > 0) {
       throw new Error(`solid runtime: this production client carries Solid's development runtime ("${prints.development}") in ${dev.join(", ")}. Start the build with NODE_ENV=production.`)
@@ -128,10 +137,19 @@ export const checkRuntime = (distDir: string, runtime: SolidRuntime, prints: Fin
     if (engine.length > 0) {
       throw new Error(`solid runtime: this production client carries Solid's attribution engine, in ${engine.join(", ")}.`)
     }
-    return `solid runtime: production — none of ${scripts.length} scripts carries the development runtime or any of the ${prints.attribution.length} codes only the attribution engine raises`
+    if (handover.length > 0) {
+      throw new Error(`solid runtime: this production client carries the diagnostics hand-over ("${prints.handover}") in ${handover.join(", ")}.`)
+    }
+    return `solid runtime: production — none of ${scripts.length} scripts carries the development runtime, the diagnostics hand-over or any of the ${prints.attribution.length} codes only the attribution engine raises`
   }
   if (dev.length === 0) {
     throw new Error(`solid runtime: this development client carries no development runtime ("${prints.development}" is in none of ${scripts.length} scripts). Start the build with NODE_ENV=development.`)
   }
-  return `solid runtime: development — ${dev.join(", ")} carries the development runtime`
+  if (engine.length === 0) {
+    throw new Error(`solid runtime: this development client carries no attribution engine (none of its ${prints.attribution.length} codes is in any of ${scripts.length} scripts), so the browser suite could not judge what the engine raises.`)
+  }
+  if (handover.length === 0) {
+    throw new Error(`solid runtime: this development client carries no diagnostics hand-over ("${prints.handover}" is in none of ${scripts.length} scripts), so the browser suite could not read what Solid raises.`)
+  }
+  return `solid runtime: development — ${dev.join(", ")} carries the development runtime, ${[...new Set(engine.map((at) => at.split(" ")[0]))].join(", ")} the attribution engine and ${handover.join(", ")} the diagnostics hand-over`
 }

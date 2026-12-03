@@ -110,6 +110,8 @@ packages/tests/
 │   ├── hooks.ts             # browser + a server per corpus copy (and per scratch copy)
 │   ├── reaper.ts            # process-group kill; SIGINT/SIGTERM of cucumber takes the servers with it
 │   ├── scratch.ts           # @share-scratch / @own-scratch, restore, the leftover refusal
+│   ├── solid_diagnostics.ts # Solid's findings off the page, the judge's verdict
+│                           #   per scenario, and the served client's check
 │   ├── settling.ts          # the client's own count of the keys it has not
 │                           #   finished with — the ONE wait after a key (see
 │                           #   "Waiting", below)
@@ -149,16 +151,18 @@ packages/tests/
 
 ```bash
 odu ci run                    # full CI; E2E borrows up to nine execution slots
-just e2e                      # the whole E2E suite on this machine
+just e2e                      # the whole E2E suite on this machine, on the development build
+just e2e-shipped              # the @shipped-build scenarios on the shipped build
 just e2e-fast-remote          # only E2E through this tree's pinned Odu
 ```
 
-`just e2e` is the leg `just check` runs. It is parallel by default, sized to the machine — see `CUCUMBER_PARALLEL` below. To iterate faster, run the suite yourself inside the e2e dev shell (which is the default shell plus Playwright's browsers):
+`just e2e` and `just e2e-shipped` are the legs `just check` runs. `just e2e` runs every feature against `.#olai-solid-dev` — `.#olai` with a client built on Solid's development runtime, with names kept — and judges Solid's diagnostics per scenario (see *Solid's diagnostics* below). `just e2e-shipped` runs the scenarios tagged `@shipped-build` against `.#olai`, the minified production client a user runs, with no retry. Both are parallel by default, sized to the machine — see `CUCUMBER_PARALLEL` below. To iterate faster, run the suite yourself inside the e2e dev shell (which is the default shell plus Playwright's browsers):
 
 `odu ci run` is the one full-CI command: it expands `just check`, fans the platform legs out to the configured SSH/Nix machines, posts the stable logical contexts to GitHub, and opportunistically borrows up to nine free slots for `e2e` — one per fleet host. Nine is a ceiling, not a fleet reservation. If only three slots are available, Odu tells Cucumber to run three complete, non-overlapping slices; a one-slot run is the whole suite. Every leased lane immediately dispatches its own `install` prerequisite in parallel; Odu reports the burst copies as nodes such as `e2e[2-of-3]::install`, so a slow shard start is visible instead of being charged to E2E. The logical E2E duration is the slowest slice's execution time. The ordinary platform lease remains held for the CI run, while each extra E2E lease is released as its slice finishes. `just e2e-fast-remote` is only a thin pinned-Odu spelling of `odu ci run e2e --platform x86_64-linux`; it contains no SSH scheduler of its own. It has a 10-minute wall-clock backstop (`ODU_E2E_REMOTE_TIMEOUT` to override) and interrupts Odu cleanly before forcing termination.
 
 ```bash
-export OLAI_BIN="$(nix build .#olai --no-link --print-out-paths)/bin/olai"
+export OLAI_BIN="$(nix build .#olai-solid-dev --no-link --print-out-paths)/bin/olai"
+export OLAI_E2E_SOLID=development
 nix develop .#e2e -c bash
 cd packages/tests
 
@@ -174,11 +178,17 @@ just build-client
 export OLAI_BIN="$(just dev-bin)"
 ```
 
-`just dev-bin` writes `.olai-dev/bin` inside THIS worktree. `/tmp/olai-dev` is a path every checkout shares, and two e2e lanes used to drive one tree through it. The dev binary sources the plugin-env snippet produced by `.#plugin-env` — the same `export VAR="${VAR-default}"` lines the dev shell uses — so which odu the server resolves is the build's pin on both shapes; the harness cannot tell the difference. It defaults `OLAI_DIST_DIR` to this worktree's `packages/web/dist` (an explicit environment override wins), so a client change needs the `just build-client` first. `just e2e` always uses the nix-built binary, which is what a user runs.
+`just dev-bin` writes `.olai-dev/bin` inside THIS worktree. `/tmp/olai-dev` is a path every checkout shares, and two e2e lanes used to drive one tree through it. The dev binary sources the plugin-env snippet produced by `.#plugin-env` — the same `export VAR="${VAR-default}"` lines the dev shell uses — so which odu the server resolves is the build's pin on both shapes; the harness cannot tell the difference. It defaults `OLAI_DIST_DIR` to this worktree's `packages/web/dist` (an explicit environment override wins), so a client change needs the `just build-client` first; that client is built on Solid's development runtime, so `OLAI_E2E_SOLID=development` judges it. `just e2e` and `just e2e-shipped` always use a nix-built binary.
 
 Bun hosts the runner. Bun executes `.ts` directly, so there is no tsx, no ts-node and no build step between a step definition and the browser — which is also why the dev shell needs no node. JSX is the one exception, and it is a loader rather than a build: `bunfig.toml` in this directory preloads `scripts/solid-jsx-preload.ts`, which puts Solid's compiler in front of Bun's own. Bun's JSX emits an import of `@solidjs/web/jsx-dev-runtime`, a module Solid 2 does not publish, so the first step file to reach a `.tsx` used to kill the whole run before its first scenario (`SyntaxError: Export named 'jsxDEV' not found in module '…/@solidjs/web/dist/web.dev.js'`). The preload compiles for whichever Solid build the resolver hands the process — the server one here — and cucumber forks each parallel worker with this directory as its cwd, so every worker reads the same `bunfig.toml` and loads the same loader. It is the client build's own compile step, shared rather than copied (`packages/web/src/solid-jsx.ts`).
 
 It hosts it because the `test` script names cucumber's entry file (`bun ./node_modules/@cucumber/cucumber/bin/cucumber.js`) rather than the `cucumber-js` bin. The bin is a shebang file that says `#!/usr/bin/env node`, and `bun run` executes a package script's argv rather than interpreting it — so the shebang is resolved against PATH. Bun supplies a `node`-to-bun shim there, but only when the host has no node of its own; a machine that has one hands the suite to it, and `nix develop` appends the host's PATH rather than replacing it, so being inside `.#e2e` does not save you. The symptom was the whole suite dying before its first scenario with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`: node refusing the raw-TypeScript `@kolu/*` sources. `runner.test.ts` pins the spelling.
+
+### Solid's diagnostics
+
+With `OLAI_E2E_SOLID=development` every scenario is judged on what Solid's development runtime reported while it ran. The development client hands Solid's diagnostics channel to the page (`packages/web/src/client/solid-diagnostics.dev.ts`); an init script in `support/solid_diagnostics.ts` subscribes to it before any app code runs and sends each finding, with the step it arrived in, to the worker. After the scenario, any finding the allowance ledger (`packages/web/src/solid-diagnostics.ts`, the one ledger the unit tests' judge reads too) does not name fails it, with the code, place, owner path and stack of each. A ledger row is a measurement, a third-party finding named by its owner path and upstream issue, or the owner's named exception; nothing else passes.
+
+Before the first step each scenario checks the client it was served: under `development` the page's scripts must hand diagnostics over, under `production` they must not, so a run on the wrong binary fails at once instead of passing silently. `OLAI_E2E_SOLID_FINDINGS=<file>` appends every finding of a run to a file as JSON lines, for reading a whole run by the place that raised each.
 
 ## Environment
 
@@ -194,7 +204,9 @@ Which server the suite drives is two decisions, not one — **who owns the proce
 | `OLAI_TEST_SLOW` | The multiplier Chromium slows this scenario's RENDERER by (`Emulation.setCPUThrottlingRate`). Unset, or `1`, is a browser nobody touched and no CDP session at all. It is how a race only a loaded box loses is reproduced on a quiet one — see *Making it flake on purpose*. |
 | `CUCUMBER_TAGS` | Replaces the default tag filter (`not @skip`). `CUCUMBER_TAGS='@corpus:tangled'` runs only the tangled-corpus scenarios. |
 | `CUCUMBER_PARALLEL` | Worker count. Unset, the suite sizes itself to the machine (`os.availableParallelism() - 1`, floored at 1, capped at 4; from 20 cores up it is one worker per four cores instead, at most 8) so a laptop and a CI box both run parallel by default without a flag. Set it to override, including `=1` for a serial run. |
-| `CUCUMBER_RETRY` | Scenario retry budget. Default 0 — a local run should show a real failure the first time. |
+| `CUCUMBER_RETRY` | Scenario retry budget. Default 0 — a local run should show a real failure the first time. `just e2e-shipped` sets 0 explicitly. |
+| `OLAI_E2E_SOLID` | `development`, `production` or unset. Which Solid build the served client must carry; `development` also turns the judge on. The recipes set it. |
+| `OLAI_E2E_SOLID_FINDINGS` | A file every Solid finding of the run is appended to, one JSON line each with its scenario. Unset, nothing is written. |
 | `CUCUMBER_SHARD` | Cucumber's native one-based `<index>/<total>` scenario shard. The `e2e` recipe derives it from Odu's zero-based `ODU_SHARD_INDEX` and actual `ODU_SHARD_TOTAL`; ordinary `just e2e` runs leave it unset. |
 
 Playwright's browsers come from the Nix store via `PLAYWRIGHT_BROWSERS_PATH`, which `.#e2e` sets. The npm `playwright` version is pinned to the Nix `playwright-driver`'s (1.61.1) because the driver refuses a browser build it was not compiled against; the two move together or not at all.

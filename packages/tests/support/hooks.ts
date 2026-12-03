@@ -87,7 +87,7 @@ import * as path from "node:path";
 
 import { installReaper, killProcessGroup, reap } from "./reaper.ts";
 
-import { After, AfterAll, AfterStep, Before, BeforeAll, Status } from "@cucumber/cucumber";
+import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, Status } from "@cucumber/cucumber";
 import { findLogfmt } from "@olai/log/testlib";
 
 import { chromium } from "playwright";
@@ -134,6 +134,7 @@ import {
   stateHomeIn,
   workerId,
 } from "./workers.ts";
+import { clientHandsOver, expectedClient, keepFindings, listenForSolid, solidVerdict } from "./solid_diagnostics.ts";
 
 const FIXTURES = path.resolve(import.meta.dirname, "..", "fixtures");
 
@@ -195,6 +196,11 @@ let failures = 0;
 
 AfterStep(function (this: OlaiWorld, step) {
   if (step.result.status === Status.FAILED) failingStep = step.pickleStep?.text;
+});
+
+/** The step a Solid finding is stamped with (`./solid_diagnostics.ts`). */
+BeforeStep(function (this: OlaiWorld, step) {
+  this.currentStep = step.pickleStep.text;
 });
 
 /**
@@ -1999,6 +2005,27 @@ Before(
       baseURL: this.baseUrl,
       ...(zone === undefined ? {} : { timezoneId: zone }),
     });
+    // SOLID'S FINDINGS, heard from before the app boots: an init script only
+    // reaches documents not yet created, and a diagnostic raised while the
+    // client's modules evaluate is still this scenario's (`./solid_diagnostics.ts`).
+    this.solidFindings = [];
+    this.currentStep = undefined;
+    await listenForSolid(
+      this.context,
+      () => this.currentStep ?? "(before the first step)",
+      (finding) => { this.solidFindings.push(finding); },
+    );
+    // ...AND THE CLIENT IS THE ONE THE LANE SAID: a lane told to judge Solid's
+    // diagnostics fails here, at the start, if its server's client does not
+    // hand them over, rather than passing for having heard nothing.
+    const expected = expectedClient();
+    if (expected !== undefined && (await clientHandsOver(this.baseUrl)) !== (expected === "development")) {
+      throw new Error(
+        expected === "development"
+          ? `OLAI_E2E_SOLID=development, but the client at ${this.baseUrl} does not hand Solid's diagnostics over: this lane needs olai-solid-dev, the development binary.`
+          : `OLAI_E2E_SOLID=production, but the client at ${this.baseUrl} hands Solid's diagnostics over: this lane needs .#olai, the shipped binary.`,
+      );
+    }
     // BEFORE the first page, because an init script only reaches documents
     // that have not been created yet — and the recorder has to be in place
     // before the app's own boot can raise anything. See {@link ALERTS_TAG}.
@@ -2098,6 +2125,21 @@ Before(
     });
   },
 );
+
+/**
+ * THE VERDICT ON SOLID'S DIAGNOSTICS, after everything else: Cucumber runs
+ * `After` hooks in the reverse of the order they are defined in, so this one,
+ * defined above the hook that tears a scenario down, runs once that teardown
+ * is done, and a scenario it fails has still been cleaned up. Any finding the
+ * allowance ledger does not name fails the scenario, and so does one an
+ * earlier attempt of it raised (`./solid_diagnostics.ts`).
+ */
+After(function (this: OlaiWorld, scenario) {
+  const where = `${scenario.pickle.uri}#${scenario.pickle.astNodeIds.join(",")}`;
+  keepFindings(`${scenario.pickle.uri}: ${scenario.pickle.name}`, this.solidFindings);
+  const verdict = solidVerdict(where, this.solidFindings);
+  if (verdict !== undefined) throw new Error(verdict);
+});
 
 After({ timeout: AFTER_SHARE_TIMEOUT }, async function (this: OlaiWorld, scenario) {
   if (scenario.result?.status === Status.FAILED) {

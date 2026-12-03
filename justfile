@@ -48,7 +48,7 @@ default:
 [parallel]
 [metadata("ci")]
 [doc("Run all checks in the CI pipeline")]
-check: typecheck test e2e kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold website
+check: typecheck test e2e e2e-shipped kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold website
 
 # Install deps (bun) and hydrate the @kolu/* sources from the npins kolu pin.
 # Each plugin's `npmTrees` leg is its own — the pi engine's MCP bridge tests
@@ -820,13 +820,20 @@ dev-bin:
     chmod +x "$dir/bin"
     echo "$dir/bin"
 
-# The browser tests: Cucumber features driven through Playwright against the
-# nix-built binary, which is what a user actually runs. The `nix` leg is NOT a
-# dependency of this one: the edge guarded nothing (`nix-out.sh` realises the
-# same derivation for `$bin` below, and Nix's per-derivation build lock makes
-# the two wait on one build rather than race), and it ran that leg again in
-# front of every borrowed box's slice start — 17–43s each in the first fleet
-# run (`a4349b4`, odu run `0mvb54d8z-fi3dxwg5`, its `e2e[k]::nix` nodes).
+# The browser tests: Cucumber features driven through Playwright against a
+# nix-built binary. The FULL suite runs on `olai-solid-dev`, the same server
+# serving its client on Solid's DEVELOPMENT runtime, and judges what Solid
+# raises: any diagnostic the allowance ledger does not name fails the scenario
+# (`packages/tests/support/solid_diagnostics.ts`). `OLAI_E2E_SOLID` is the
+# lane's own assertion of which client it was handed, so a lane given the wrong
+# binary fails at the first scenario rather than passing for having heard
+# nothing. `e2e-shipped` below runs the short `@shipped-build` set on `.#olai`,
+# the binary a user runs. The `nix` leg is NOT a dependency of this one: the
+# edge guarded nothing (`nix-out.sh` realises the same derivation for `$bin`
+# below, and Nix's per-derivation build lock makes the two wait on one build
+# rather than race), and it ran that leg again in front of every borrowed box's
+# slice start — 17–43s each in the first fleet run (`a4349b4`, odu run
+# `0mvb54d8z-fi3dxwg5`, its `e2e[k]::nix` nodes).
 #
 # Odu may borrow up to NINE free execution slots for this leaf — one per fleet
 # host. Nine is a ceiling, not a reservation: Odu tells every slice the total it
@@ -835,13 +842,30 @@ dev-bin:
 # numbers them from one. The conditional keeps `just e2e` the ordinary unsharded
 # local command.
 [metadata("odu:shard=9")]
-[doc("Run browser tests against the Nix-packaged binary")]
-e2e: install
+[doc("Run the browser tests against the development binary, judging Solid's diagnostics")]
+e2e: install (_e2e ".#olai-solid-dev" "development" "")
+
+# THE SHIPPED BINARY'S OWN LEG: the scenarios tagged `@shipped-build` — the app
+# boots and connects, a page of markdown draws, an outline edit is saved, a
+# dropdown menu opens and picks by keyboard, a vault plugin mounts, a chat turn
+# with the scripted agent runs — on `.#olai`, whose client is Solid's
+# production runtime, with no retry. The full suite proves the app on the
+# development runtime; this proves the build a user runs is the same app.
+[doc("Run the @shipped-build browser tests against the shipped binary, with no retry")]
+e2e-shipped: install (_e2e ".#olai" "production" "0" "--tags" "@shipped-build")
+
+# What `e2e` and `e2e-shipped` share: build `attr`, assert its client is
+# `solid`'s, run the suite with `args`, and print where a failure's evidence is.
+# `retry`, when given, is the retry budget the leg fixes whatever the
+# environment says; empty leaves `CUCUMBER_RETRY` to the caller.
+_e2e attr solid retry *args:
     #!/usr/bin/env bash
     # NOT `-e`: a failing suite is this recipe's whole subject, and the evidence
     # below has to be printed BEFORE the status is handed on.
     set -uo pipefail
-    bin="$(sh scripts/nix-out.sh .#olai)/bin/olai"
+    bin="$(sh scripts/nix-out.sh {{ attr }})/bin/olai"
+    export OLAI_E2E_SOLID={{ solid }}
+    if [[ -n "{{ retry }}" ]]; then export CUCUMBER_RETRY="{{ retry }}"; fi
     #
     # WHERE A FAILURE'S EVIDENCE GOES, and why the recipe chooses the name.
     #
@@ -866,7 +890,7 @@ e2e: install
     if [[ -n "${ODU_SHARD_TOTAL:-}" ]]; then
       export CUCUMBER_SHARD="$((ODU_SHARD_INDEX + 1))/$ODU_SHARD_TOTAL"
     fi
-    OLAI_BIN="$bin" {{ nix_shell_e2e }} bun run test
+    OLAI_BIN="$bin" {{ nix_shell_e2e }} bun run test {{ args }}
     status=$?
     kept="$OLAI_E2E_EVIDENCE/$OLAI_E2E_ATTEMPT"
     if [[ -d "$kept" ]]; then

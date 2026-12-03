@@ -99,6 +99,7 @@ import type {
 
 import type { TerminalAgent } from "./mcp.ts";
 import type { ScratchShare } from "./scratch.ts";
+import type { StampedFinding } from "./solid_diagnostics.ts";
 import { attr } from "./selectors.ts";
 
 /** Per-step budget for interaction polls against a settled UI — a click
@@ -1282,6 +1283,15 @@ export class OlaiWorld extends World {
    *  silent client-side exception behind a green UI assertion is exactly the
    *  bug an e2e suite exists to catch. */
   errors: string[] = [];
+
+  /** Solid's findings on this scenario's pages that the allowance ledger does
+   *  not name, each stamped with the step it arrived in
+   *  (`./solid_diagnostics.ts`). Any one fails the scenario in `After`. */
+  solidFindings: StampedFinding[] = [];
+
+  /** The step the scenario is on, recorded by `BeforeStep`, which is what a
+   *  finding is stamped with. */
+  currentStep: string | undefined;
 
   /** WHERE A CONTROLLED OUTAGE BEGAN — the lowest index `errors` had when this
    *  suite cut the wire ITSELF (`the browser goes offline`, and the held

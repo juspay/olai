@@ -153,6 +153,11 @@ export const buildClient = async (distDir: string, runtime: SolidRuntime): Promi
         htmlPlaceholder: `href="./styles.css"`,
       },
     ],
+    // THE DEVELOPMENT CLIENT KEEPS ITS NAMES. A diagnostic's stack is how the
+    // browser suite tells which function raised it — the allowance ledger
+    // names an owner's exception by the functions it comes from
+    // (`./solid-diagnostics.ts`) — and a reader of a failure needs the same.
+    minify: runtime === "production",
     plugins: [solidJsx({ dev: runtime === "development" }), moduleManifest],
   }).finally(() => rmSync(templateDir, { recursive: true, force: true }))
   // What the helper emitted, reported rather than re-walked: one row per

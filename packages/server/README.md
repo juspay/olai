@@ -144,7 +144,7 @@ just serve docs              # build the client, serve this repo's own roadmap
 just run                     # a worktree's own server, on an OS-assigned port
 ```
 
-The first is the web edit loop: two `bun --watch` processes (client bundler and server), so a validator rule you change is live on the next reload. `just run` is a worktree's own `olai web` on this repo's docs, on a port the OS picks every boot — a `bun --watch` restart may land on a new one, and neither squat the production `.mcp.json` at `7714` — with the server alone under `bun --watch`. `just nix` is the packaged path: the binary, built from tracked files only, which is what CI and `just e2e` prove.
+The first is the web edit loop: two `bun --watch` processes (client bundler and server), so a validator rule you change is live on the next reload. `just run` is a worktree's own `olai web` on this repo's docs, on a port the OS picks every boot — a `bun --watch` restart may land on a new one, and neither squat the production `.mcp.json` at `7714` — with the server alone under `bun --watch`. `just nix` is the packaged path: the binary, built from tracked files only, which is what CI and `just e2e-shipped` prove (`just e2e` runs the same binary with a development-runtime client).
 
 `/mcp` is JSON-RPC over HTTP, one message per POST, which makes it curl-able — the fastest way to see what an agent is actually offered:
 
