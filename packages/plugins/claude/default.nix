@@ -4,11 +4,13 @@
 # starting olai must come with one. The adapter is KOLU'S DERIVATION, built
 # here from olai's own pins: kolu's `nix/packages/acp-adapter.nix` (the npm
 # shim, patches and names from `@kolu/acp-claude`, the wrapper and the env it
-# arms) driving `bin/claude` of agent-distro's Claude launcher, built from
-# olai's `agent-distro` pin. So the Claude Code olai's Claude talks to is the
-# one agent-distro ships, the one kolu's terminals and kolu's own adapter run,
-# and a kolu pin bump moves adapter and CLI together. kolu's adapter file says
-# in its header that another repository imports it by path.
+# arms), which carries no Claude Code of its own, paired through its
+# `passthru.driving` with `bin/claude` of agent-distro's Claude launcher, built
+# from olai's `agent-distro` pin. So the Claude Code olai's Claude talks to is
+# the one agent-distro ships, the one kolu's terminals and kolu's own adapter
+# run, and a kolu pin bump moves adapter and CLI together. kolu's adapter file
+# says in its header that another repository imports it by path and names its
+# own `claude` through `driving`.
 #
 # THE LAUNCHER ALONE, not agent-distro's whole package. kolu's
 # `packages/agent-distro/package.nix` returns only the package, which links
@@ -23,9 +25,8 @@
 #
 # THE FLOOR'S REVISION IS CHECKED HERE. kolu builds its own floor from one
 # `agent-distro` revision, which it publishes for consumers in
-# `nix/consumer-closure.json`, and `LAUNCHER_SETTINGS` restates that floor's
-# launcher at that revision; a different pin here would be a different Claude
-# Code from kolu's, behind settings stated for another one. So this file
+# `nix/consumer-closure.json`; a different pin here would be a different
+# Claude Code from the one kolu's terminals and adapter run. So this file
 # refuses at eval when olai's `agent-distro` pin and that record disagree,
 # naming both. It does not lean on the kolu plugin's graft guard: that one
 # compares only while the kolu plugin's seeds happen to reach
@@ -69,9 +70,9 @@ let
         # rather than hold its source.
         nixpkgs = { outPath = nixpkgsSource; inherit (lockedNixpkgs) rev narHash; };
       }).claude;
-  # kolu's adapter drives `${agent-distro}/bin/claude`; the launcher alone
-  # answers that path.
-  adapter = pkgs.callPackage "${pins.kolu}/nix/packages/acp-adapter.nix" { agent-distro = launcher; };
+  # kolu's adapter carries no `claude`; `driving` fixes this launcher's
+  # `bin/claude` as the one it starts, and runs it once at build time.
+  adapter = (pkgs.callPackage "${pins.kolu}/nix/packages/acp-adapter.nix" { }).passthru.driving "${launcher}/bin/claude";
 in
 {
   # THE PACKAGE THIS ENGINE'S SOURCE IMPORTS out of the kolu pin — the leg, the

@@ -95,14 +95,24 @@
 #
 #   * PR #2431 — the Claude adapter olai ships is kolu's own derivation.
 #     `packages/plugins/claude/default.nix` builds `nix/packages/acp-adapter.nix`
-#     (the wrapper, its env, and which `claude` it drives) over the floor that
+#     (the wrapper and its env) beside the floor that
 #     `packages/agent-distro/package.nix` builds from olai's `agent-distro` pin,
 #     so olai's Claude drives the Claude Code agent-distro ships, the one kolu
-#     drives, and offers the models it offers. `LAUNCHER_SETTINGS` from
-#     `@kolu/acp-claude` is what that launcher passes as `--settings`;
-#     `olai-plugin-claude`'s `compacting` restates it, because session
-#     settings replace it. Both Nix files are imported by path, so a rename in
-#     kolu fails olai's eval at the bump. https://github.com/juspay/kolu/pull/2431
+#     drives, and offers the models it offers. Both Nix files are imported by
+#     path, so a rename in kolu fails olai's eval at the bump.
+#     https://github.com/juspay/kolu/pull/2431
+#
+#   * PR #2457 — kolu's adapter carries no Claude Code of its own. Whoever
+#     builds it names the `claude` it drives through its `passthru.driving`;
+#     `packages/plugins/claude/default.nix` names agent-distro's launcher.
+#     https://github.com/juspay/kolu/pull/2457
+#
+#   * PR #2458 — `@kolu/acp-claude` no longer restates the launcher's
+#     `--settings` (`LAUNCHER_SETTINGS` is gone, and `compactingAt` takes the
+#     token count alone): agent-distro's `claude` adds its own defaults to the
+#     session's settings, so a person's own Claude Code attribution setting
+#     wins. `olai-plugin-claude`'s `compacting` sends only the compaction
+#     settings, as kolu does. https://github.com/juspay/kolu/pull/2458
 #
 #   * PR #2443 — `kolu-antigravity`: the Antigravity CLI (`agy`) as an agent
 #     kind. A kolu terminal running `agy` reaches the kolu plugin's Dock row
@@ -113,10 +123,9 @@
 #
 #   * PR #2438 — the kolu libraries move to Solid 2. olai compiles their
 #     sources with its own `tsc` and runs them on its own Solid, so the pin and
-#     olai's Solid move together: the pin is exactly the merge commit, before
-#     anything after it. The root manifest carries the Solid ranges this
-#     closure declares (`solid-js` and `@solidjs/web` ^2.0.4, `rootless` and
-#     `scheduled` ^2.0.0), which `just kolu-deps` checks.
+#     olai's Solid move together. The root manifest carries the Solid ranges
+#     this closure declares (`solid-js` and `@solidjs/web` ^2.0.4, `rootless`
+#     and `scheduled` ^2.0.0), which `just kolu-deps` checks.
 #     https://github.com/juspay/kolu/pull/2438
 #
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
