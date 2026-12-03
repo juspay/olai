@@ -112,3 +112,27 @@ test("the first load holds no Markdown parser, and the deferred chunk still does
     rmSync(dist, { recursive: true, force: true })
   }
 }, 180_000)
+
+/**
+ * THE BUILD CHECKS ITS OWN RUNTIME, and refuses a client that carries the
+ * other one.
+ *
+ * Nothing else would notice if `./build.ts` stopped calling the check: the Nix
+ * builds pass, the client loads, and a production client carrying Solid's
+ * development runtime (or, from step 15, the attribution engine) ships. So the
+ * build is asked for the runtime this process does NOT resolve: under `bun
+ * test` it resolves the development runtime, so a client asked for as
+ * `production` is built with development Solid in it, and must be refused,
+ * naming what it carries.
+ */
+test("a client asked for as the other runtime than the one it resolved is refused", async () => {
+  const dist = mkdtempSync(join(tmpdir(), "olai-wrong-runtime-"))
+  try {
+    const resolvesProduction = process.env.NODE_ENV === "production"
+    await expect(buildClient(dist, resolvesProduction ? "development" : "production")).rejects.toThrow(
+      resolvesProduction ? "carries no development runtime" : "carries Solid's development runtime",
+    )
+  } finally {
+    rmSync(dist, { recursive: true, force: true })
+  }
+}, 180_000)
