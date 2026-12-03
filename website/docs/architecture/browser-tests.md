@@ -57,7 +57,7 @@ Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group 
 
     The step `the harness keeps distinct sessions on disk` turns on the stand-in agent's own store, so session ids are unique, only sessions that were prompted can be listed, and a replay survives a restart.
 
-[^count]: The count is of Gherkin entries, where a scenario outline counts once. `tabs/switch_benchmark.feature` is tagged `@skip` and stays out of the default run.
+[^count]: The count is of Gherkin entries, where a scenario outline counts once.
 
 <details>
 <summary>The environment variables a run reads</summary>
