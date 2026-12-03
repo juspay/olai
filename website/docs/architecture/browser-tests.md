@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,553 entries in 322 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,699 entries in 345 feature files.
 
 ## Run the suite
 
@@ -33,13 +33,13 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,699 entries as about 2,869 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
 [^judge]: Solid's problem reports are judged per scenario: one the allowance list in `packages/web/src/solid-diagnostics.ts` does not name fails the scenario, with each report's place, owner and stack. The list names a few reports from inside Kobalte's own components, each with its upstream issue. Each scenario first checks that the page's code is the Solid build `OLAI_E2E_SOLID` names, and fails if it is not.
 
-[^shipped]: The `@shipped-build` features cover one path each through the outline, a document, editing, the row menu, a plugin the directory defines and a conversation. They run with no retry, so the minified production build is shown working end to end.
+[^shipped]: The `@shipped-build` features cover one path each through the outline, a document, editing, the row menu, a plugin the directory defines and a conversation. They run with no retry, so the minified production build is shown working end to end. Two of them time a switch: `tabs/switch_benchmark.feature` prints its times, and `chat/switching_is_instant.feature` fails a switch between chats over 100 ms on this build only.
 
 [^remote]: On the remote machines, Odu takes up to nine free run slots and tells Cucumber how many it got, and Cucumber splits the list of scenarios into that many pieces. The watching stops after ten minutes, which ends the watching and not the remote work. `nix run .#odu -- ci cancel --run <id>` stops the run itself.
 
