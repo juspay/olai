@@ -79,10 +79,7 @@ describe("the allowance ledger", () => {
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: kobalte.slice(2) }, undefined)).toBe(false)
   })
 
-  test("every row names the issue that removes it, or what it measures", () => {
-    for (const row of ALLOWANCES) {
-      if (row.kind === "measurement") expect(row.measures.length).toBeGreaterThan(0)
-      else expect(row.issue).toMatch(/^[\w-]+\/[\w-]+#\d+$/)
-    }
+  test("every row names the issue that removes it", () => {
+    for (const row of ALLOWANCES) expect(row.issue).toMatch(/^[\w-]+\/[\w-]+#\d+$/)
   })
 })

@@ -50,11 +50,8 @@ export interface DiagnosticFields {
 }
 
 /**
- * ONE ROW OF THE LEDGER. Three kinds, and nothing else passes:
+ * ONE ROW OF THE LEDGER. Two kinds, and nothing else passes:
  *
- * - a MEASUREMENT: an effect that reads a fact outside the graph (geometry,
- *   focus, time) and writes it in, so the tear a reader sees is the cost of
- *   measuring. Named by the relaying effect and the node it wrote.
  * - a THIRD-PARTY FINDING: raised inside a library's own component, named by
  *   the code, the owner path ending in that component, and the upstream issue.
  * - the OWNER'S NAMED EXCEPTION: a finding olai's own code raises on purpose,
@@ -62,13 +59,6 @@ export interface DiagnosticFields {
  *   raise it, with the issue whose fix removes it.
  */
 export type Allowance =
-  | {
-    readonly kind: "measurement"
-    readonly relay: string
-    readonly wrote: string
-    readonly outside: "geometry" | "focus" | "time"
-    readonly measures: string
-  }
   | {
     readonly kind: "third-party"
     readonly code: string
@@ -177,11 +167,6 @@ export const raisedFrom = (stack: string, name: string): boolean =>
 export const isAllowed = (event: DiagnosticFields, stack: string | undefined): boolean =>
   ALLOWANCES.some((row) => {
     switch (row.kind) {
-      case "measurement": {
-        if (event.code !== "EFFECT_RELAY_TEAR" || event.severity !== "info") return false
-        const data = event.data as { readonly relay?: unknown; readonly wrote?: unknown } | undefined
-        return data?.relay === row.relay && data?.wrote === row.wrote
-      }
       case "third-party": {
         const path = event.ownerPath
         return event.code === row.code && Array.isArray(path) && path.length >= row.ownerTail.length
