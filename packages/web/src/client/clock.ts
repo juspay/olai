@@ -60,6 +60,18 @@ export const untilMidnight = (at: Date): number => {
   return midnight.getTime() - at.getTime() + 1
 }
 
+/** Read again on the way BACK to the page, which is the moment the answer is
+ *  looked at. Only on the way in: a tab being hidden is nobody reading it,
+ *  and a value that went stale for nobody can wait until there is somebody.
+ *  Hands back the stop. */
+const onReturn = (read: () => void): (() => void) => {
+  const woke = (): void => {
+    if (document.visibilityState === "visible") read()
+  }
+  document.addEventListener("visibilitychange", woke)
+  return () => { document.removeEventListener("visibilitychange", woke) }
+}
+
 /** Today, as a signal that re-reads itself when the day changes. */
 export const createToday = (): Accessor<string> => {
   const [today, setToday] = createSignal(isoDayOf(new Date()))
@@ -78,23 +90,16 @@ export const createToday = (): Accessor<string> => {
     timer = setTimeout(reread, untilMidnight(now))
   }
 
-  // Coming BACK to the page, which is the moment the answer is looked at. Only
-  // on the way in: a tab being hidden is nobody reading it, and a day changed
-  // for nobody can wait until there is somebody.
-  const woke = (): void => {
-    if (document.visibilityState === "visible") reread()
-  }
-
   // Aimed and listened for once the first settle is past — the read and the
   // listener are this hook's setup, and the teardown rides back with them.
   // The first aim is the same call: there is no timer to clear yet, and
   // `clearTimeout(undefined)` is a no-op.
   onSettled(() => {
     reread()
-    document.addEventListener("visibilitychange", woke)
+    const stop = onReturn(reread)
     return () => {
       clearTimeout(timer)
-      document.removeEventListener("visibilitychange", woke)
+      stop()
     }
   })
 
@@ -159,16 +164,11 @@ export const createTicking = (
     (open) => {
       if (!open) return
       const timer = setInterval(tick, every)
-      // Only on the way IN, like the day's: a tab being hidden is nobody reading
-      // it, and a number that went stale for nobody can wait until there is
-      // somebody. Inside the gate, so a shut conversation listens for nothing.
-      const woke = (): void => {
-        if (document.visibilityState === "visible") tick()
-      }
-      document.addEventListener("visibilitychange", woke)
+      // Inside the gate, so a shut conversation listens for nothing.
+      const stop = onReturn(tick)
       return () => {
         clearInterval(timer)
-        document.removeEventListener("visibilitychange", woke)
+        stop()
       }
     },
     // NAMED: the roots these clocks make are the caller's, so a diagnostic
@@ -222,13 +222,10 @@ export const createTwoSpeed = (
         }, Date.now() - then < coarsenAfter ? SECOND : MINUTE)
       }
       again()
-      const woke = (): void => {
-        if (document.visibilityState === "visible") tick()
-      }
-      document.addEventListener("visibilitychange", woke)
+      const stop = onReturn(tick)
       return () => {
         clearTimeout(timer)
-        document.removeEventListener("visibilitychange", woke)
+        stop()
       }
     },
     { name: "clock.twoSpeed" },
