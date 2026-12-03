@@ -55,7 +55,7 @@ Feature: The reading companion
     When I go to the plugin "reader"
     Then the plugin page is "review"
     And the plugin page's code tabs are "README.md, server.ts, browser.tsx, columns.tsx, lib/sm2.ts, pairs.ts, types.ts, words.ts"
-    And the plugin page's status says "7 files, 446 lines"
+    And the plugin page's status says "7 files, 452 lines"
     When I open the plugin page's "lib/sm2.ts" tab
     Then the plugin page's code is "lib/sm2.ts"
     And the plugin page's code names "export const scheduled"

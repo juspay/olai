@@ -147,7 +147,7 @@ import { Effect } from "effect"
 import { createSignal } from "solid-js"
 ```
 
-olai resolves all three itself, against the copies inside the running binary, so what a plugin draws uses the same Solid the app does. The directory has no `node_modules`, so any other import is refused when olai reads the plugin, not while it runs:
+olai resolves all three itself, against the copies inside the running binary, so a plugin draws with the app's own Solid 2, whose store functions such as `createStore` come from `solid-js` itself. The directory has no `node_modules`, so any other import is refused when olai reads the plugin, not while it runs:
 
 ```
 olai resolves @olai/plugin-api, effect and solid-js for a plugin it mounts from
@@ -155,7 +155,15 @@ a vault, and nothing else — so "left-pad" names nothing this serve can hand
 over. A vault has no node_modules.
 ```
 
-A subpath is also refused (`effect/Schema`, `solid-js/web`), and so is an `import()` whose path is computed while the plugin runs. A person approves the source they read, so every module a plugin imports must be visible in it.
+A subpath is also refused (`effect/Schema`, `solid-js/web`, `solid-js/store`), and so is an `import()` whose path is computed while the plugin runs. A person approves the source they read, so every module a plugin imports must be visible in it.
+
+So is a name the module does not export, such as Solid 1's `onMount`:
+
+```
+"onMount" is not a name solid-js has, so this plugin would fail where it uses
+it. It is Solid 1's: in Solid 2, write onSettled, which runs once the component
+is on the page and returns its cleanup.
+```
 
 A file imports another file of its own folder by a relative path with its suffix, such as `import { splitPair } from "./pairs.ts"`. Each of these is refused with a sentence naming the import:
 
@@ -213,7 +221,7 @@ export default definePlugin({
 
 Every edit changes the version, and every version costs a person a decision, so be sure the file is right before you ask for approval.
 
-Write each file with `vault-plugins_write`, which says in the same reply whether the plugin compiles with that file in it, so the loop is one call rather than a write and a guess. Or compile it yourself, with the call the server makes:
+Write each file with `vault-plugins_write`, which says in the same reply whether the plugin compiles with that file in it. Or compile it yourself, with the call the server makes:
 
 ```ts
 import { asDataUrl, buildPlugin } from "@olai/plugin-build"
@@ -222,7 +230,7 @@ console.log(await buildPlugin("browser", "browser.tsx", files, (_path, text) => 
 // { ok: true, text, modules } | { ok: false, why }
 ```
 
-Run that from a package that depends on `@olai/plugin-build`; `packages/server` does. It catches every way the folder can fail to become modules: a module olai does not provide, an import of a file the folder does not hold, a computed `import()`, a syntax error. Then typecheck the files with `bun x tsc --noEmit`.
+Run that from a package that depends on `@olai/plugin-build`; `packages/server` does. It catches every way the folder can fail to become modules: a module olai does not provide, an import of a file the folder does not hold, a computed `import()`, a syntax error. Only `vault-plugins_write` also checks each imported name. Then typecheck the files with `bun x tsc --noEmit`.
 
 > The typecheck has one trap. Both files import the bare `@olai/plugin-api`, and each gets different services, so typechecking a server file as written reports `has no exported member 'Kinds'`. Point that import at `@olai/plugin-api/services` for the check, then put it back.
 

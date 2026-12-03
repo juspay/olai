@@ -111,10 +111,13 @@ export default definePlugin({
     const Transcribed = (props: { readonly file: string; readonly revision: number | undefined }) => {
       const [text, setText] = createSignal("")
       const [refused, setRefused] = createSignal<string | null>(null)
+      // The first function reads everything the read depends on: this plugin's
+      // connection, the file and its revision. The second runs the read and
+      // returns what calls it off.
       createEffect(
-        () => [props.file, props.revision] as const,
-        ([file]) => {
-          const call = client()?.pages.read({ file })
+        () => ({ procedures: client(), file: props.file, revision: props.revision }),
+        ({ procedures, file }) => {
+          const call = procedures?.pages.read({ file })
           if (call === undefined) return
           const controller = new AbortController()
           void Effect.runPromise(Effect.match(call, {
@@ -128,7 +131,7 @@ export default definePlugin({
             // Called off: a newer revision is being read.
             () => {},
           )
-          return () => controller.abort()
+          return () => { controller.abort() }
         },
       )
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
