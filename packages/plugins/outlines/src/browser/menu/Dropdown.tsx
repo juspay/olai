@@ -172,6 +172,7 @@ export function Dropdown(props: {
     // own handler, which runs after this one, reads that record before Solid
     // has applied it — and moves the caret to the first or last item instead
     // (kobaltedev/kobalte#826). Applying it here is what that handler needs.
+    // A named exception: this line goes when a Kobalte release carries the fix.
     flush()
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the

@@ -151,6 +151,8 @@ export function Panel(props: {
           onFocusIn={event => {
             // Pending writes land first, for the list's own handler after this
             // one (`./Dropdown.tsx`'s `rememberFocus`, kobaltedev/kobalte#826).
+            // A named exception: this line goes when a Kobalte release carries
+            // the fix.
             flush()
             if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
             props.gestures.onFocusIn(event)
