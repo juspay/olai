@@ -20,11 +20,13 @@
  *
  * ## What this does and does not prove
  *
- * It proves the example BUILDS: its imports are ones olai binds, its JSX
- * compiles, and the module that comes out has no imports left in it. It does not
- * prove the face draws the right thing — nothing short of a browser does — so
- * the shape the mistake had is pinned separately, as the one word that was
- * wrong.
+ * It proves the example BUILDS, by the serve's own rules: its imports are ones
+ * olai binds, every name it imports is one its module exports (so an example
+ * still written in Solid 1 is refused here, as a person's copy of it would be),
+ * its JSX compiles, and the module that comes out has no imports left in it.
+ * It does not prove the face draws the right thing — nothing short of a
+ * browser does — so the shape the mistake had is pinned separately, as the
+ * one word that was wrong.
  */
 
 import { asDataUrl, buildPlugin, type Half } from "@olai/plugin-build"
@@ -32,6 +34,8 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
+import { namesFor } from "./names.ts"
 
 /** The pages the worked examples are on, from the tree rather than from a copy.
  *  The authoring guide is `website/docs/dynamic-plugins.md`; the examples are
@@ -102,7 +106,7 @@ const built = (half: Half, text: string, source: string) => {
   const entry = half === "server" ? "server.ts" : "browser.tsx"
   const helpers = [...text.matchAll(/`([^`\n]+\.tsx?)`:\n+```[a-z]*\n([\s\S]*?)```/g)]
     .flatMap((hit) => (hit[1] === undefined || hit[2] === undefined || hit[1] === "server.ts" || hit[1] === "browser.tsx" ? [] : [[hit[1], hit[2]] as const]))
-  return buildPlugin(half, entry, new Map([[entry, source], ...helpers]), (_path, module) => asDataUrl(module))
+  return buildPlugin(half, entry, new Map([[entry, source], ...helpers]), (_path, module) => asDataUrl(module), namesFor(half))
 }
 
 test("every server half on the page builds", async () => {

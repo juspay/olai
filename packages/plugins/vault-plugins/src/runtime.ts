@@ -55,6 +55,7 @@ import { Effect } from "effect"
 import { CONFIGURATION_FILE, decodePolicy, policyEdit, type PolicyRow } from "@olai/plugin-api/configuration"
 
 import { readmeItem } from "./index.ts"
+import { namesFor } from "./names.ts"
 import { ALWAYS, APPROVED_KEY, CHECKED_KEY, type Defined, definedIn, isApproved, isBuilding, isOn, ON_KEY } from "./source.ts"
 
 /**
@@ -654,13 +655,13 @@ const optionsKey = (one: Defined): string => {
 const builtFrom = (one: Defined) =>
   Effect.gen(function*() {
     const server = yield* Effect.promise(() =>
-      buildPlugin("server", PLUGIN_SERVER_FILE, one.code, (path, text) => serverModule(one, path, text)))
+      buildPlugin("server", PLUGIN_SERVER_FILE, one.code, (path, text) => serverModule(one, path, text), namesFor("server")))
     if (!server.ok) return { ok: false as const, why: server.why }
     if (one.browser === null) return { ok: true as const, server, browser: null }
     const base = chunkBaseOf(one)
     // The route decodes the address back to the path stored here (`./route.ts`).
     const browser = yield* Effect.promise(() =>
-      buildPlugin("browser", PLUGIN_BROWSER_FILE, one.code, (path) => `${base}/${encodedPath(path)}.js`))
+      buildPlugin("browser", PLUGIN_BROWSER_FILE, one.code, (path) => `${base}/${encodedPath(path)}.js`, namesFor("browser")))
     if (!browser.ok) return { ok: false as const, why: browser.why }
     return { ok: true as const, server, browser }
   })
