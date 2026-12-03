@@ -53,8 +53,8 @@ cells: {
        *  reordered, or one pinned node retitled in the file it lives in, and
        *  without a key every other row of the shelf was replaced with it. The
        *  sidebar keys the shelf by this same id (`pins/Shelf.tsx`'s
-       *  `<Key each={pins()} by="id">`), so a reorder now MOVES the rows it
-       *  reorders.
+       *  `<For each={pins()} keyed={(pin) => pin.id}>`), so a reorder now MOVES
+       *  the rows it reorders.
        *
        *  IT IS THE ONE DECLARATION HERE WHOSE FIELD ALSO LIVES OUTSIDE THE ROWS
        *  it was chosen for, and kolu warns about exactly that: a declared key is

@@ -24,7 +24,7 @@
  * eye cannot find.
  */
 
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
@@ -64,10 +64,10 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         is wide enough to draw them and has no hover to find them with. */}
     <Tip text="More">
     <button type="button"
-      class={"hidden size-6 items-center justify-center rounded-control bg-desk text-caption leading-none tracking-[0.05em] text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100 md:inline-flex " + SHOWN_WITHOUT_HOVER}
-      classList={{ "opacity-100": anchor() !== null }}
+      class={["hidden size-6 items-center justify-center rounded-control bg-desk text-caption leading-none tracking-[0.05em] text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100 md:inline-flex",
+        SHOWN_WITHOUT_HOVER, { "opacity-100": anchor() !== null }]}
       data-testid={TESTID.chatRowMenu} data-agent={props.row.id}
-      aria-haspopup="menu" aria-expanded={anchor() !== null}
+      aria-haspopup="menu" aria-expanded={anchor() !== null ? "true" : "false"}
       aria-label={`More for ${agents.named(props.row).name}`}
       onClick={event => {
         // A control inside the row's own anchor would navigate as well as
@@ -78,10 +78,15 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         setAnchor(before => before === null ? button : null)
       }}>•••</button>
     </Tip>
-    <Show when={anchor()}>{at =>
+    {/* `<Loading>`: the panel's chunk arrives on its own, and nothing else in
+        the press waits for it. IT IS DRAWN WITH THE `•••` rather than inside
+        the press: a boundary made the moment a press lands has never revealed,
+        so it shows its fallback for the few milliseconds the chunk takes — a
+        flicker under the pointer. Revealed once, it holds the change. */}
+    <Loading><Show when={anchor()}>{at =>
       <ChatRowPanel anchor={at()} node={props.row.id} verbs={verbs()}
         pick={verb => void run(verb)} close={() => setAnchor(null)} />
-    }</Show>
+    }</Show></Loading>
     <Show when={saying.said()}>{said =>
       <SaidLine said={said()} testid={TESTID.chatRowMenuSaid}
         class={`absolute right-0 top-full ${WITHIN.pop} m-0 mt-1 w-max max-w-[14rem] rounded-control bg-panel px-2 py-1 text-label shadow-raised`} />

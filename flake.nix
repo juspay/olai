@@ -96,6 +96,15 @@
           plugin-env = bundle.devEnv;
         }));
 
+      # TEST ARTIFACTS, outside `packages` so nothing that installs or ships
+      # olai can pick one up: the same binary serving its client on Solid's
+      # DEVELOPMENT runtime, the one that names a Solid mistake in the console
+      # (`default.nix`'s `olai-client-solid-dev`). `nix build
+      # .#olai-solid-dev` finds it here.
+      legacyPackages = eachSystem ({ pkgs, b2n }:
+        let olai = import ./default.nix { inherit pkgs b2n rev; };
+        in { inherit (olai) olai-solid-dev olai-client-solid-dev; });
+
       # Two shells, and the second is the first plus browsers. Playwright's
       # browser set is ~600ms of cold `nix develop` that every non-e2e leg
       # would pay for nothing, so `just e2e` enters `.#e2e` and everything
@@ -145,6 +154,12 @@
           plugin-fold = import ./packages/bundle/nix/fold-check.nix {
             inherit pkgs;
           };
+          # THE DEVELOPMENT BINARY, BUILT ON EVERY PLATFORM THE CHECKS ARE: its
+          # build is where its runtime check runs (the development client must
+          # carry Solid's development runtime, the attribution engine and the
+          # diagnostics hand-over), and `legacyPackages` alone is built by
+          # nothing — Actions builds `packages` and `checks`, on Linux and on a Mac.
+          olai-solid-dev = olai.olai-solid-dev;
         } // bundle.checks { tree = olai.base; });
     };
 }

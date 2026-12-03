@@ -81,7 +81,7 @@
  */
 import { TESTID } from "olai-plugin-csv/testids"
 import { csvTable } from "@olai/format"
-import { createEffect, createSignal, onCleanup, createMemo, createUniqueId, Index, Show } from "solid-js"
+import { createEffect, createSignal, createMemo, createUniqueId, For, Show } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { WITHIN } from "@olai/web/client/layer.ts"
@@ -102,14 +102,15 @@ export function Csv(props: { readonly file: string }) {
   createEffect(() => {
     const directory = servedDirectory()
     const file = props.file
-    const revision = directory?.head(() => file)()
+    return { directory, file, revision: directory?.head(() => file)() }
+  }, ({ directory, file, revision }) => {
     if (directory === undefined || revision === undefined) { setServed(undefined); return }
     const controller = new AbortController()
-    onCleanup(() => controller.abort())
     void Effect.runPromise(directory.body(file), { signal: controller.signal }).then(
       body => { if (!controller.signal.aborted) setServed(body) },
       () => { if (!controller.signal.aborted) setServed({ text: null, refused: true }) },
     )
+    return () => controller.abort()
   })
   // ONE PARSE per body, not one per row drawn. A memo rather than a call in the
   // markup: `<For>` reads its source once per change, but the clamp line below
@@ -183,29 +184,29 @@ export function Csv(props: { readonly file: string }) {
                       the page. */}
                   <thead class={`sticky top-0 ${WITHIN.raised} bg-paper`}>
                     <tr>
-                      <Index each={header() ?? []}>
+                      <For each={header() ?? []} keyed={false}>
                         {(cell) => (
                           <th scope="col" class="border-b border-muted bg-rule/40 px-2 py-1 text-left align-top font-semibold whitespace-pre">
                             {cell()}
                           </th>
                         )}
-                      </Index>
+                      </For>
                     </tr>
                   </thead>
                   <tbody>
-                    <Index each={body()}>
+                    <For each={body()} keyed={false}>
                       {(row) => (
                         <tr>
-                          <Index each={row()}>
+                          <For each={row()} keyed={false}>
                             {(cell) => (
                               <td class="border-b border-rule px-2 py-1 text-left align-top whitespace-pre">
                                 {cell()}
                               </td>
                             )}
-                          </Index>
+                          </For>
                         </tr>
                       )}
-                    </Index>
+                    </For>
                   </tbody>
                 </table>
               </div>

@@ -24,7 +24,7 @@ import { Wake as WakeFace } from "./browser/Wake.tsx"
  * face below can read anything: what the roster names, the tab fetches once and
  * both mounts and dials.
  */
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner } from "solid-js"
 import type {} from "olai-plugin-chat/slots"
 import type {} from "olai-plugin-layout/slots"
 import type {} from "olai-plugin-outlines/slots"
@@ -80,7 +80,7 @@ export default definePlugin({
     // receiver threw deep inside a render, so every call site had to re-wrap one.
     // A tag's shape is the record, so holding one is exactly what it was when the
     // app handed a record over (`@olai/plugin-api`'s `browser.test.ts`).
-    const owned = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => ({dispose, value: createKoluUi({client:wired.client() as KoluClient, now:clocks.createTicking(clocks.MINUTE)})}))), owned => Effect.sync(owned.dispose))
+    const owned = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => ({dispose, value: createKoluUi({client:wired.client() as KoluClient, now:clocks.createTicking(clocks.MINUTE)})})))), owned => Effect.sync(owned.dispose))
     const app: KoluApp = {
       desktop: bar.desktop,
       pill: bar.pill,

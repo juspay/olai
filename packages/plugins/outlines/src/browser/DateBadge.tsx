@@ -83,7 +83,7 @@ export function DateBadge(props: {
   return (
     <Pill
       testid={TESTID.date}
-      classList={{
+      class={{
         "bg-alarm/10 text-alarm": props.overdue,
         "bg-pill text-muted": !props.overdue,
       }}

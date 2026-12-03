@@ -1,4 +1,6 @@
-import { createComponent, createContext, createSelector, useContext, type JSX } from "solid-js"
+import { createContext, useContext } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
+import { createComponent, type JSX } from "@solidjs/web"
 /**
  * What is folded FOR THIS READING — which is not the same question as what
  * this browser has folded.
@@ -41,9 +43,9 @@ export const createFoldReading = (): (() => ReadonlySet<string>) => {
   return () => (narrowed.active() ? NONE : collapsedNodes())
 }
 
-const FoldContext = createContext<(id: string) => boolean>()
+const FoldContext = createContext<((id: string) => boolean) | null>(null)
 export function FoldProvider(props: { readonly children: JSX.Element }) {
-  const matches = createSelector(createFoldReading(), (id: string, folded) => folded.has(id))
-  return createComponent(FoldContext.Provider, { value: matches, get children() { return props.children } })
+  const matches = createMembership(createFoldReading())
+  return createComponent(FoldContext, { value: matches, get children() { return props.children } })
 }
-export const useFolded = () => useContext(FoldContext) ?? createSelector(createFoldReading(), (id: string, folded) => folded.has(id))
+export const useFolded = () => useContext(FoldContext) ?? createMembership(createFoldReading())

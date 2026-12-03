@@ -1,8 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
-import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
+import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
 import { useShown } from "olai-plugin-navigation/routing"
-import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
-import { useHere } from "olai-plugin-navigation/routing"
 /**
  * What is INSIDE the open panel: the list, or the question one verb asks first
  * (`./Confirm.tsx`).
@@ -20,12 +18,11 @@ import { useHere } from "olai-plugin-navigation/routing"
  * behaves. That is the seam the primitive drew: the two used to be one file
  * and had no reason left to be.
  */
-import { Key } from "@solid-primitives/keyed"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
-import { useMenuContext } from "@kobalte/core/menu"
+import { nestedMenus, type NestedMenus } from "./nested.ts"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createSignal, flush, For, onCleanup, Show } from "solid-js"
 import { LAYER } from "@olai/web/client/layer.ts"
 
 import { asks, isSub, type MenuAction, type MenuEntry, type MenuSub } from "./action.ts"
@@ -46,9 +43,10 @@ export function Panel(props: {
   readonly onPick: (action: MenuAction) => void | Promise<void>
   readonly onGone: () => void
   readonly gestures: Gestures
+  /** The root panel's record of the submenus open under it (`./nested.ts`). */
+  readonly nested: NestedMenus
 }) {
   const shown = useShown()
-  const here = useHere()
   const [asking, setAsking] = createSignal<MenuAction | null>(null)
   onCleanup(() => props.onGone())
   /** The entries as they stand, by the verb each one is for — so cancelling
@@ -62,11 +60,15 @@ export function Panel(props: {
    *  content under an unmoved focus would leave the keyboard on an element that
    *  is gone), so cancelling has to hand it back — otherwise a person who
    *  opened this menu with the keyboard is returned to the top of the document
-   *  and has to walk down the whole page again. After the frame that redraws
-   *  the list, because the entry being aimed at does not exist until then. */
+   *  and has to walk down the whole page again. The entry being aimed at does
+   *  not exist until the list is redrawn, and the menu makes it focusable, and
+   *  knows it as one of its items, only as that redraw lands — so the press
+   *  lands it (`flush`, Solid's own "apply now" for a handler) and then hands
+   *  the caret over. */
   const cancel = (action: MenuAction): void => {
     setAsking(null)
-    queueMicrotask(() => entries.get(action.id)?.focus())
+    flush()
+    entries.get(action.id)?.focus()
   }
 
   /**
@@ -77,27 +79,61 @@ export function Panel(props: {
    * asks first swaps the ROOT panel for the question, which takes the submenu
    * down with the list it hung off.
    */
-  const Sub = (sub: { readonly entry: MenuSub }) => {
+  const Sub = (sub: { readonly entry: MenuSub; readonly nested: NestedMenus }) => {
     const [open, setOpen] = createSignal(false)
     const afterGesture = createAfterGesture()
     let focusOutside = false
     let lastFocused: HTMLElement | undefined
-    const [nestedMenus, setNestedMenus] = createSignal<(() => Element[])>()
-    const insideChild = (target: EventTarget | null) => target instanceof Node && nestedMenus()?.().some(element => element.contains(target))
-    const Surface = (surface: { readonly register: (read: () => Element[]) => () => void }) => {
-      const menu = useMenuContext()
-      onCleanup(surface.register(menu.nestedMenus))
-      return (
+    /** This submenu's own level: the panels opened from inside it. */
+    const nested = nestedMenus(sub.nested)
+    const focusAfterMount = focusMenuAfterMount(shown)
+    const mount = overlayRoot()
+    /** The panel's own element, taken from its ref and recorded HERE: a ref
+     *  runs with no owner, and the record is held for exactly as long as this
+     *  submenu is mounted. */
+    const [panel, setPanel] = createSignal<HTMLElement>()
+    createEffect(
+      () => panel(),
+      (el) => {
+        if (el === undefined) return
+        const drop = sub.nested.record(el)
+        return () => { drop() }
+      },
+    )
+    markPageSubject(panel)
+    return (
+    // `overlap`: on a phone there is no room beside the panel, so the submenu
+    // may slide back over it rather than hang off the screen's edge.
+    <DropdownMenu.Sub gutter={2} shift={-5} overlap open={open()} onOpenChange={next => {
+      if (!shown() || (!next && focusOutside)) return
+      if (next) setOpen(true)
+      else afterGesture(() => { if (shown() && !nested.holds(document.activeElement)) setOpen(false) })
+    }}>
+      <DropdownMenu.SubTrigger
+        ref={el => entries.set(sub.entry.id, el)}
+        class={`${MENU_ITEM} flex items-center justify-between gap-6 data-[expanded]:bg-rule`}
+        data-testid={TESTID.nodeMenuItem}
+        data-action={sub.entry.id}
+        // Opens on its click, which a tap's ghost-eater must leave alone
+        // (`./Dropdown.tsx`'s `tappedInPanel`).
+        data-opens=""
+      >
+        <span>{sub.entry.label}</span>
+        <span class="text-muted" aria-hidden="true">›</span>
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal mount={mount}>
         <RetainedContent draw={content => <DropdownMenu.SubContent
-          {...{ [PAGE_SUBJECT]: String(here()) }}
           ref={(el: HTMLElement) => {
+            // On the record of the level that opened it, for as long as this
+            // panel is mounted (the effect above).
+            setPanel(el)
             // Kobalte preventDefault's its own focus of the first row, and the
             // list's deferred autofocus is a timer the next key can beat.
             // Focusing the row runs its own onFocus, which is what makes the
             // following arrow move off it. A caret already inside the submenu
             // is left where the arrows put it.
             const remembered = lastFocused
-            focusMenuAfterMount(el, shown, () => {
+            focusAfterMount(el, () => {
               if (remembered?.isConnected) return remembered
               const active = document.activeElement
               if (active !== el && el.contains(active)) return undefined
@@ -109,7 +145,16 @@ export function Panel(props: {
           data-testid={TESTID.nodeMenuSub}
           data-sub={sub.entry.id}
           aria-label={sub.entry.label}
-          onFocusIn={event => {
+          onFocusIn={function rememberSubFocus(event: FocusEvent) {
+            // Pending writes land first, for the list's own handler after this
+            // one (`./Dropdown.tsx`'s `rememberFocus`, kobaltedev/kobalte#826).
+            // A named exception, as that one is: it goes when a Kobalte release
+            // carries kobaltedev/kobalte#827; it prints FLUSH_IN_EFFECT_CALLBACK
+            // when Kobalte moves focus from an effect; and `menu_panel.feature`
+            // :58 and :131 fail without it. The function's NAME is how the
+            // allowance ledger knows that finding came from here
+            // (`@olai/web/solid-diagnostics`).
+            flush()
             if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
             props.gestures.onFocusIn(event)
           }}
@@ -122,48 +167,21 @@ export function Panel(props: {
             queueMicrotask(() => { focusOutside = false })
           }}
           onPointerDownOutside={event => {
-            if (insideChild(event.detail.originalEvent.target)) event.preventDefault()
+            if (nested.holds(event.detail.originalEvent.target)) event.preventDefault()
           }}
           onKeyDown={props.gestures.onKeyDown}
           onPointerDown={props.gestures.onPointerDown}
           onPointerUp={props.gestures.onPointerUp}
         >{content()}</DropdownMenu.SubContent>}>
-          <Entries entries={sub.entry.entries} />
+          <Entries entries={sub.entry.entries} nested={nested} />
         </RetainedContent>
-      )
-    }
-    return (
-    // `overlap`: on a phone there is no room beside the panel, so the submenu
-    // may slide back over it rather than hang off the screen's edge.
-    <DropdownMenu.Sub gutter={2} shift={-5} overlap open={open()} onOpenChange={next => {
-      if (!shown() || (!next && focusOutside)) return
-      if (next) setOpen(true)
-      else afterGesture(() => { if (shown() && !insideChild(document.activeElement)) setOpen(false) })
-    }}>
-      <DropdownMenu.SubTrigger
-        ref={(el: HTMLElement) => entries.set(sub.entry.id, el)}
-        class={`${MENU_ITEM} flex items-center justify-between gap-6 data-[expanded]:bg-rule`}
-        data-testid={TESTID.nodeMenuItem}
-        data-action={sub.entry.id}
-        // Opens on its click, which a tap's ghost-eater must leave alone
-        // (`./Dropdown.tsx`'s `tappedInPanel`).
-        data-opens=""
-      >
-        <span>{sub.entry.label}</span>
-        <span class="text-muted" aria-hidden="true">›</span>
-      </DropdownMenu.SubTrigger>
-      <DropdownMenu.Portal mount={overlayRoot()}>
-        <Surface register={read => {
-          setNestedMenus(() => read)
-          return () => setNestedMenus(current => current === read ? undefined : current)
-        }} />
       </DropdownMenu.Portal>
     </DropdownMenu.Sub>
     )
   }
 
-  const Entries = (list: { readonly entries: ReadonlyArray<MenuEntry> }) => (
-    <Key each={list.entries} by="id">
+  const Entries = (list: { readonly entries: ReadonlyArray<MenuEntry>; readonly nested: NestedMenus }) => (
+    <For each={list.entries} keyed={(entry) => entry.id}>
       {(entry) => (
         <>
           {/* The rule between groups, as a `role="separator"` rather than as
@@ -173,17 +191,17 @@ export function Panel(props: {
           <Show when={entry().divider}>
             <DropdownMenu.Separator class="my-1 border-t border-rule" />
           </Show>
-          <Show when={isSub(entry())} fallback={<Verb action={entry() as MenuAction} />}><Sub entry={entry() as MenuSub} /></Show>
+          <Show when={isSub(entry())} fallback={<Verb action={entry() as MenuAction} />}><Sub entry={entry() as MenuSub} nested={list.nested} /></Show>
         </>
       )}
-    </Key>
+    </For>
   )
 
   const Verb = (one: { readonly action: MenuAction }) => {
     const action = () => one.action
     return (
               <DropdownMenu.Item
-                ref={(el: HTMLElement) => entries.set(action().id, el)}
+                ref={el => entries.set(action().id, el)}
                 // The classes are this app's own — Kobalte ships no styles —
                 // so this is the same box the hand-rolled `<button>` was, in a
                 // `role="menuitem"` this time. `data-[highlighted]` is where
@@ -211,7 +229,7 @@ export function Panel(props: {
   }
 
   return (
-    <Show when={asking()} fallback={<Entries entries={props.actions} />}>
+    <Show when={asking()} fallback={<Entries entries={props.actions} nested={props.nested} />}>
       {(action) => (
         <Confirm action={action()} onGo={props.onPick} onCancel={cancel} />
       )}

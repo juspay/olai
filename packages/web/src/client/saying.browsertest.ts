@@ -1,6 +1,11 @@
 /**
  * A said-line's three rules (`./saying.ts`).
  *
+ * Under the browser condition, because every case is a write followed by a
+ * read: on a server-resolved Solid `said()` after `say()` still answers what
+ * the line held before, so each of these would pass having observed nothing
+ * (`justfile`'s `test` leg).
+ *
  * They used to be spelled once per surface — inside the `•••` menu's component
  * and again inside the Trash's row — where nothing could hold them and the two
  * had already drifted into different shapes for the same behaviour. `SAID_MS`
@@ -12,23 +17,28 @@
  */
 
 import { expect, spyOn, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import { createSaying, type Saying } from "./saying.ts"
 
 /** An owner, because `createSaying` registers a cleanup — and disposing it is
- *  not a formality: it is the third rule. */
+ *  not a formality: it is the third rule. The saying happens OUTSIDE the root,
+ *  which is where a verb's answer comes from and what a write in an owned
+ *  scope is refused for. */
 const withSaying = (run: (saying: Saying) => void): void => {
-  createRoot((dispose) => {
-    run(createSaying())
+  const { saying, dispose } = createRoot((dispose) => ({ saying: createSaying(), dispose }))
+  try {
+    run(saying)
+  } finally {
     dispose()
-  })
+  }
 }
 
 test("a sentence is on screen the moment it is said", () => {
   withSaying(({ said, say }) => {
     expect(said()).toBeNull()
     say({ tone: "aside", text: "link copied" })
+    flush()
     expect(said()).toEqual({ tone: "aside", text: "link copied" })
   })
 })
@@ -41,6 +51,7 @@ test("saying NOTHING clears the line rather than drawing an empty one", () => {
   withSaying(({ said, say }) => {
     say({ tone: "alarm", text: "no" })
     say(undefined)
+    flush()
     expect(said()).toBeNull()
   })
 })
@@ -85,6 +96,7 @@ test("a new sentence replaces the one before it, countdown and all", () => {
     withSaying(({ said, say }) => {
       say({ tone: "aside", text: "first" })
       say({ tone: "aside", text: "second" })
+      flush()
       expect(said()).toEqual({ tone: "aside", text: "second" })
       expect(seen.cancelled).toContain(seen.armed[0])
     })
@@ -95,12 +107,11 @@ test("the timer dies with the owner", () => {
   // A surface that has gone cannot be written to, and a pending write to it is
   // a leak: the handle the last `say` armed is the handle disposal cancels.
   watchingTimers((seen) => {
-    createRoot((dispose) => {
-      createSaying().say({ tone: "aside", text: "gone in a moment" })
-      expect(seen.armed).toHaveLength(1)
-      expect(seen.cancelled).not.toContain(seen.armed[0])
-      dispose()
-    })
+    const { saying, dispose } = createRoot((dispose) => ({ saying: createSaying(), dispose }))
+    saying.say({ tone: "aside", text: "gone in a moment" })
+    expect(seen.armed).toHaveLength(1)
+    expect(seen.cancelled).not.toContain(seen.armed[0])
+    dispose()
     expect(seen.cancelled).toContain(seen.armed[0])
   })
 })

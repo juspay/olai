@@ -1,6 +1,5 @@
-import { createSignal } from "solid-js"
+import { createRoot, createSignal, flush, onSettled } from "solid-js"
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
 
 import { createRouter } from "./router.tsx"
 import { atFile, HOME_ROUTE } from "./routes.ts"
@@ -280,16 +279,20 @@ test("lane reports propagate loading and failure changes with an unchanged title
     const owner = createRoot(dispose => {
       const [pending, setPending] = createSignal(true)
       const [failure, setFailure] = createSignal<string>()
-      router.report(() => 0, () => ({ title: "same page", file: "one.md", pending: pending(), failure: failure() }))
+      onSettled(router.report(() => 0, () => ({ title: "same page", file: "one.md", pending: pending(), failure: failure() })))
       return { dispose, setPending, setFailure }
     })
+    flush()
     expect(router.info(0)?.pending).toBe(true)
     owner.setPending(false)
+    flush()
     expect(router.info(0)?.pending).toBe(false)
     expect(router.focused()?.pending).toBe(false)
     owner.setFailure("read refused")
+    flush()
     expect(router.focused()?.failure).toBe("read refused")
     owner.setFailure(undefined)
+    flush()
     expect(router.info(0)?.failure).toBeUndefined()
     owner.dispose()
   })
@@ -319,6 +322,7 @@ test("a history arrival keeps its unavailable address until a provider returns",
       expect(page.path()).toBe("/d/2019-11-05")
       expect(router.route().kind).not.toBe("plugin")
       setClaims(pages)
+      flush()
       expect(router.route().kind).toBe("plugin")
       expect(drawn(router)).toBe("/d/2019-11-05")
     }, "/d/2019-11-05")
@@ -331,11 +335,13 @@ test("forgetting the front keeps its live readings until a replacement is instal
     const retained = router.lanes()[0]!
     router.forgetLane("a")
     router.openRight(0, atFile("second.md"), true)
+    flush()
     expect(router.lanes()).toEqual([retained])
     expect(retained.split()).toBe(true)
     expect(retained.focusIndex()).toBe(1)
     expect(router.routes.href(retained.route())).toBe("/second.md")
     router.switchLane("b", { workspace: lone(HOME_ROUTE) })
+    flush()
     expect(router.lanes()).not.toContain(retained)
   })
 })
@@ -346,12 +352,15 @@ test("content visibility gates retained lanes without changing their owners", as
     const pane = lane.panes()[0]!
     const [ready, setReady] = createSignal(true)
     const release = router.drawContent(ready)
+    flush()
     expect(lane.shown()).toBe(true)
     setReady(false)
+    flush()
     expect(lane.shown()).toBe(false)
     expect(router.shown()).toBe(true)
     router.go(atFile("while-reading.md"))
     setReady(true)
+    flush()
     expect(lane.shown()).toBe(true)
     expect(lane.panes()[0]).toBe(pane)
     expect(router.routes.href(pane.route())).toBe("/while-reading.md")
@@ -367,8 +376,10 @@ test("Back and Forward across reorder preserve each address's pane owner", async
   await withRouter(async (router, page) => {
     router.go(atFile("first.md"))
     router.openRight(0, atFile("second.md"), true)
+    flush()
     const [first, second] = router.panes()
     router.reorder(0, 1)
+    flush()
     expect(router.panes()).toEqual([second!, first!])
     page.back()
     await settled()
@@ -392,8 +403,10 @@ test("reordering leaves across a nested sibling subtree keeps the actual permuta
       ] } },
       { layout: { kind: "leaf", route: atFile("last.md") } },
     ] } })
+    flush()
     const before = [...router.panes()]
     router.reorder(0, 3)
+    flush()
     expect(router.panes().map(pane => pane.id)).toEqual([before[1]!.id, before[2]!.id, before[3]!.id, before[0]!.id])
   })
 })

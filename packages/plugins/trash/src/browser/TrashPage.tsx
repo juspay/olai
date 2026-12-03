@@ -54,8 +54,7 @@
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
 import { TESTID as IDS_TRASH } from "olai-plugin-trash/testids"
 import { isMirror,type Row,settles,shownRecord } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo,Match,Show,Switch } from "solid-js"
+import { createMemo,For,Match,Show,Switch } from "solid-js"
 
 import type { TrashGroup } from "@olai/format"
 import { Empty } from "@olai/web/client/Empty.tsx"
@@ -114,7 +113,7 @@ export function TrashPage(props: {
           </Show>
         }
       >
-        <Key each={props.groups} by="file">
+        <For each={props.groups} keyed={(group) => group.file}>
           {(group) => (
             <section data-testid={IDS_TRASH.trashGroup} data-file={group().file}>
               {/* One archive is the ordinary case and needs no heading; a
@@ -128,7 +127,7 @@ export function TrashPage(props: {
               <Rows rows={group().rows} />
             </section>
           )}
-        </Key>
+        </For>
       </Show>
     </div>
   )
@@ -139,9 +138,9 @@ function Rows(props: {
 }) {
   return (
     <ul class="m-0 list-none p-0">
-      <Key each={props.rows} by="key">
+      <For each={props.rows} keyed={(row) => row.key}>
         {(row) => <Branch row={row()} />}
-      </Key>
+      </For>
     </ul>
   )
 }
@@ -163,7 +162,7 @@ function Branch(props: {
   const putBack = async () => {
     const answer = await applying(
       { verb: "untrash", id: props.row.at.node.id },
-      undo.record,
+      undo().record,
     )
     // A landed put-back removes this row on the next frame, so what lingers
     // here is the half worth reading in place: the refusal, verbatim, or a
@@ -200,15 +199,12 @@ function Branch(props: {
           reader gets instead is the row and its pile — which is what this page
           is for. */}
       <div
-        class={`group flex min-h-6 items-baseline gap-2 py-0.5 ${
-          CONTEXT_DIM(narrowed, shownId())
-        }`}
+        class={["group flex min-h-6 items-baseline gap-2 py-0.5", CONTEXT_DIM(narrowed, shownId())]}
       >
         <span class="select-none text-muted" aria-hidden="true">
           {isMirror(props.row.at.node) ? "⇢" : "•"}
         </span>
         <span
-          class="flex-1 text-ink"
           // What a row is CALLED, said the way every other surface says it
           // (`../NodeLine.tsx`): a title span is a title span, and a reader of
           // this page — a scenario, the evidence pass — should not have to
@@ -217,12 +213,15 @@ function Branch(props: {
           // SETTLED work is struck through here as it is everywhere else, and
           // that means both marks: what the strike says is "nobody is waiting
           // on this line" (`../tone.ts`), which is what `done` and `cancelled`
-          // share. Its own classList rather than `toneOf` because this page
+          // share. Its own class rather than `toneOf` because this page
           // paints its rows in the trash's dimmer ink to begin with.
-          classList={{
-            "line-through opacity-60": props.row.status !== undefined &&
-              settles(props.row.status),
-          }}
+          class={[
+            "flex-1 text-ink",
+            {
+              "line-through opacity-60":
+                props.row.status !== undefined && settles(props.row.status),
+            },
+          ]}
         >
           <Title row={props.row} needles={lighting(narrowed, shownId())} />
         </span>

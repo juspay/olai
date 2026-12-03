@@ -11,7 +11,7 @@
  * Exported as `slots` from the server door (`./server.ts`), which is what
  * `vault-plugins_inspect` reads to tell an author the seat exists.
  */
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 /** The plugin's page, handed the path below `/plugins/<word>/app/` — `""` at

@@ -48,18 +48,28 @@ export function NewOutline() {
   const router = useRouter()
 
   return (
-    <Show when={outlineMaking()}>{making => <NewFile
-      making={making()}
-      create={async (file) => {
-        const started = router.workspace()
-        const outcome = await applied({ verb: "outlineNew", file }, undo.record)
-        if (Result.isFailure(outcome)) return outcome.failure.message
-        // WHERE it landed is the ANSWER's, not the box's: the ops layer says
-        // which file the write produced, and reading it back off what was typed
-        // would be a second spelling of a path (`../document/minted.ts`'s rule).
-        if (router.workspace() === started) router.go(atFile(outcome.success.file))
-        return null
+    // KEYED ON THE ROW, and the box below is handed a plain value rather than
+    // a reading of one. `NewFile` keeps its draft per kind, which it looks up
+    // in its own body — so what it is handed has to be settled by the time it
+    // is made, and a row that changed is a different door with its own draft.
+    // The condition is read here, which is where a tracking scope is.
+    <Show when={servedDirectory()?.outlineRow()} keyed>
+      {row => {
+        const making = MAKING_OUTLINE(row)
+        return <NewFile
+          making={making}
+          create={async (file) => {
+            const started = router.workspace()
+            const outcome = await applied({ verb: "outlineNew", file }, undo.record)
+            if (Result.isFailure(outcome)) return outcome.failure.message
+            // WHERE it landed is the ANSWER's, not the box's: the ops layer says
+            // which file the write produced, and reading it back off what was typed
+            // would be a second spelling of a path (`../document/minted.ts`'s rule).
+            if (router.workspace() === started) router.go(atFile(outcome.success.file))
+            return null
+          }}
+        />
       }}
-    />}</Show>
+    </Show>
   )
 }

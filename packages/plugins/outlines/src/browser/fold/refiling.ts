@@ -37,8 +37,8 @@
  * asked as somebody types, with the settle and the latest-wins rule named once
  * — and every shortlist door in this client is built on it. This one is not,
  * and the reason is the same one the rule below turns on: what `createSettled`
- * hands back is three ACCESSORS a door DRAWS, over a `createResource` that
- * holds the answer in a signal. Nothing draws this answer. It is applied and
+ * hands back is three ACCESSORS a door DRAWS, over signals that hold the
+ * answer. Nothing draws this answer. It is applied and
  * forgotten, and holding it in a signal is precisely what let an effect read it
  * and apply it twice. Nor is it a keystroke: the settle here is a hand clicking
  * triangles, which is why it is not that file's `SETTLE_MS`. Two doors, one
@@ -146,9 +146,9 @@ export const createRefiling = (wire: Asking): void => {
    * Ask, and apply what comes back — ONCE, on the call completing, and never
    * again.
    *
-   * NOT A `createResource`, and that is the correction #276's review forced.
-   * That primitive is for an async value something DRAWS: it holds the answer
-   * in a signal so a page can re-render as it arrives, and it is what
+   * NOT AN ANSWER HELD IN A SIGNAL, and that is the correction #276's review
+   * forced. A held answer is for an async value something DRAWS: a page
+   * re-renders as it arrives, and it is what
    * `../filter/asking.ts` and `../search/nodes.ts` want, because their answers
    * are rows on a screen. Nothing draws this one. Its whole life is *arrive, be
    * applied to a preference, be forgotten* — and putting it in a signal made it
@@ -161,7 +161,7 @@ export const createRefiling = (wire: Asking): void => {
    * very write dropped the fold before the finger was off the triangle.
    *
    * Out here the apply is not in the graph at all, so applying twice is not a
-   * thing that can happen; what a resource was giving — drop the answer to a
+   * thing that can happen; what a held answer was giving — drop the answer to a
    * question that has been overtaken — is the counter above, which is where
    * that rule was before and where it costs three lines. (`./refiling.browsertest.ts`
    * pins both.)
@@ -187,18 +187,23 @@ export const createRefiling = (wire: Asking): void => {
 
   const settle = debounce(put, SETTLE_MS)
 
-  createEffect(() => {
-    const memory = folded()
-    // NOTHING IS ASKED INTO A DEAD SOCKET and nothing is queued behind the
-    // reader — `../filter/asking.ts`'s rule, and this door's for a smaller
-    // reason: the memory is not wrong while the wire is down, only untidy. A
-    // browser holding no folds has nothing to ask about either. Tracking the
-    // readout is what asks again when the wire comes back, with the memory as
-    // it is at that moment.
-    if (memory.printed === null || !wire.reachable()) {
-      settle.clear()
-      return
-    }
-    settle(memory)
-  })
+  createEffect(
+    () => {
+      const memory = folded()
+      // NOTHING IS ASKED INTO A DEAD SOCKET and nothing is queued behind the
+      // reader — `../filter/asking.ts`'s rule, and this door's for a smaller
+      // reason: the memory is not wrong while the wire is down, only untidy. A
+      // browser holding no folds has nothing to ask about either. Tracking the
+      // readout is what asks again when the wire comes back, with the memory as
+      // it is at that moment.
+      return memory.printed === null || !wire.reachable() ? undefined : memory
+    },
+    (memory) => {
+      if (memory === undefined) {
+        settle.clear()
+        return
+      }
+      settle(memory)
+    },
+  )
 }

@@ -15,7 +15,7 @@
  * back, and only then is the service withdrawn and the root disposed.
  */
 import { Effect } from "effect"
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner } from "solid-js"
 
 import { chatState } from "olai-plugin-chat/attention"
 
@@ -39,7 +39,7 @@ export default definePlugin({
   apply: Effect.gen(function* () {
     const router = yield* navigation
     const state = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => ({ value: createTabs(router), dispose }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => ({ value: createTabs(router), dispose })))),
       ({ dispose }) => Effect.sync(dispose),
     )
     yield* (yield* Offers).own("state", (): TabsState => state.value)
@@ -81,15 +81,20 @@ export const components = {
       const chat = yield* chatState
       const router = yield* navigation
       yield* Effect.acquireRelease(
-        Effect.sync(() => createRoot((dispose) => {
-          const releases = marksOver(chat, router.routes, tabs.tabs).map((reading) => tabs.dot(reading))
+        // The readings are made in a root of their own and lent outside it: a
+        // dot is a write, and a root's body is an owned scope.
+        Effect.sync(() => {
+          const made = runWithOwner(null, () => createRoot((dispose) => ({
+            dispose, readings: marksOver(chat, router.routes, tabs.tabs),
+          })))
+          const releases = made.readings.map((reading) => tabs.dot(reading))
           return () => {
             // Released in reverse, like every other list of acquisitions here:
             // the second reading's row goes before the first's.
             for (const release of releases.reverse()) release()
-            dispose()
+            made.dispose()
           }
-        })),
+        }),
         (stop) => Effect.sync(stop),
       )
     }),

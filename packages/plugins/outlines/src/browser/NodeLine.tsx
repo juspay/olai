@@ -58,7 +58,8 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import type { Occasion, Status } from "@olai/format"
-import { type JSX, Show } from "solid-js"
+import { Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { DateBadge } from "./DateBadge.tsx"
 import { PluginAsides } from "./Asides.tsx"
@@ -169,32 +170,39 @@ export function NodeLine(props: {
           title, a baseline is also the first line's, which is where a fact
           about the title belongs. */}
       <span
-        class="flex min-w-0 flex-1 flex-wrap items-baseline gap-1.5 md:flex-nowrap"
-        classList={{ "cursor-text": props.onEdit !== undefined }}
+        class={[
+          "flex min-w-0 flex-1 flex-wrap items-baseline gap-1.5 md:flex-nowrap",
+          { "cursor-text": props.onEdit !== undefined },
+        ]}
         onClick={(event) => props.onEdit?.(event)}
       >
         <span
-          class={`min-w-0 break-words ${props.section === true ? SECTION_TITLE : ROW_TITLE} ${toneOf(props.status)}`}
-          classList={{
-            [TITLE_OPEN]: props.open === true,
-          }}
+          class={[
+            "min-w-0 break-words",
+            props.section === true ? SECTION_TITLE : ROW_TITLE,
+            toneOf(props.status),
+            { [TITLE_OPEN]: props.open === true },
+          ]}
           data-testid={TESTID.nodeTitle}
         >
           {props.children}
           <Show
             when={props.titleEditor}
+            keyed
             fallback={
               <NodeTitle title={props.title} from={props.from} needles={props.needles} />
             }
           >
             {/* The editor is MADE here and nowhere else: reading the thunk is
                 what creates the component, and this child runs once per editing
-                session (`<Show>`'s own contract — its condition compares
-                truthiness, so a keystroke does not re-run it), which is what
-                keeps the `<input>` — and the caret in it — across every
-                character typed. The double call is that: the accessor, then the
-                thunk behind it. */}
-            {(draw) => draw()()}
+                session, which is what keeps the `<input>` — and the caret in it
+                — across every character typed. KEYED, so the thunk arrives as
+                the value it is: a child handed an accessor would have to call
+                it in its own body, which is not a tracking scope, and the only
+                honest reading of that call is this one. A new thunk is a new
+                editing session and gets a new editor, which is the same
+                contract the untracked call had and could not state. */}
+            {(draw) => draw()}
           </Show>
         </span>
         {/* The pilcrow hugs the TITLE, because it is about the title — "there

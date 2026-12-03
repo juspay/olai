@@ -343,7 +343,7 @@ export interface Rows {
 export const createRows = (fold: CollectionFold<string, ChatEntry>): Rows => {
   const order = fold(TRANSCRIPT_ORDER)
   return {
-    keys: createMemo(() => order()?.keys ?? NO_ROWS),
-    lanes: createMemo(() => order()?.lanes ?? NO_LANES),
+    keys: createMemo(() => order()?.keys ?? NO_ROWS, { name: "transcript.keys" }),
+    lanes: createMemo(() => order()?.lanes ?? NO_LANES, { name: "transcript.lanes" }),
   }
 }

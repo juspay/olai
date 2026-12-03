@@ -1874,9 +1874,9 @@ test("the count is of PLACES, which is what a reader counts on the screen", () =
 // kept: a day's rows are flat and each already carries the trail that says what
 // it is about, so a filter over one is exactly the rows that matched.
 
-/** What a day draws, as `file/id` per row — the same pair a day's own `<Key>`
- *  is built on, because a day crosses files and an id alone would not say
- *  which one a row came from. */
+/** What a day draws, as `file/id` per row — the same pair a day's own
+ *  `<For keyed>` is keyed by, because a day crosses files and an id alone
+ *  would not say which one a row came from. */
 const listed = (groups: ReadonlyArray<DayGroup>): ReadonlyArray<string> =>
   groups.flatMap((group) =>
     group.nodes.map((one) => `${group.file}/${one.shows.node.id}`)

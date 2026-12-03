@@ -85,18 +85,18 @@ export function Code(props: {
   return (
     <div class="overflow-hidden rounded-control border border-line/60" data-testid={TESTID.pageCode} data-file={shown()?.file}>
       <div class="flex flex-wrap items-center gap-1 border-b border-line/60 bg-desk px-2 py-1" role="tablist" aria-label="Which file to read">
-        <For each={choices()}>
+        <For each={choices()} keyed={(one) => one.file}>
           {(one) => (
             <button
               type="button"
               role="tab"
-              aria-selected={shown()?.file === one.file}
+              aria-selected={shown()?.file === one().file ? "true" : "false"}
               data-testid={TESTID.pageCodeTab}
-              data-file={one.file}
+              data-file={one().file}
               class="rounded-control px-2 py-0.5 text-label text-muted hover:text-ink aria-selected:bg-ink/8 aria-selected:font-medium aria-selected:text-ink"
-              onClick={() => pick(one.file)}
+              onClick={() => pick(one().file)}
             >
-              {one.file}
+              {one().file}
             </button>
           )}
         </For>

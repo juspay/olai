@@ -30,38 +30,36 @@
  * presses closes anything — {@link lightDismiss} below — because the attribute
  * that says so is not everywhere yet.
  *
- * ## Which is Kobalte's, not ours
+ * ## Which is Kobalte's, and which is this file's
  *
  * The `•••` menu is a `@kobalte/core` `DropdownMenu` (`menu/Dropdown.tsx`), and
- * this is the same library's dismissal reached one layer down, so the panels
- * that are NOT primitives yet shut by the same code the one that is shuts by.
+ * it shuts by that library's own layer. The panels that are NOT primitives shut
+ * by the two listeners below, which keep the rules that layer keeps:
  *
- * The two primitives below are also, since `menu/chunk.ts`, the ONLY
- * `@kobalte/core` left on the first-paint chunk: `DropdownMenu` is fetched when
- * a row is first asked for its menu, and what stays behind is
- * `createEscapeKeyDown`, `createInteractOutside` and the layer stack they share:
- * ~10 kB raw / ~3 kB brotli, measured by stubbing the two out, against the
- * menu's ~80 kB / ~23 kB. These panels are up at first paint, so their
- * dismissal has to be.
+ *   - a press outside is `pointerdown` in the CAPTURE phase on the document,
+ *     so a press that also navigates still shuts this first, and a trigger's
+ *     own click cannot race a bubble-phase listener;
+ *   - it is listened for from a tick after the panel opens, so the press that
+ *     opened it is not also the press that shuts it;
+ *   - a TOUCH is answered on the `click` that follows it — which is the one
+ *     thing every copy here got wrong by never considering it.
  *
- * The SolidJS rule is the reason to reach for the library rather than
- * keep a hand-rolled listener pair that happens to be shared:
- * `createInteractOutside` is `pointerdown` in the CAPTURE phase (so a press
- * that also navigates still shuts this first, and a trigger's own click cannot
- * race a bubble-phase listener), deferred by a tick past the press that opened
- * the panel, and it defers a TOUCH to the `click` that follows — which is the
- * one thing every copy here got wrong by never considering it.
+ * They were Kobalte's two gesture primitives, reached one layer down, until
+ * the library stopped offering them (`@kobalte/core` 2 exports neither), so the
+ * rules are spelled here. Nothing of `@kobalte/core` is left on the first-paint
+ * chunk: `DropdownMenu` is fetched when a row is first asked for its menu
+ * (`menu/chunk.ts`).
  *
- * **Why the primitives and not `DismissableLayer` itself**, which is the same
- * two gestures already composed AND the stack `./topmost.ts` had to rebuild: it
- * is a COMPONENT that has to wrap the panel element, and no caller has one to
- * give it. `./popover.ts` is a factory that hands out refs precisely so the two
+ * **Why not Kobalte's `DismissableLayer`**, which is the same two gestures
+ * already composed AND the stack `./topmost.ts` had to rebuild: it is a
+ * COMPONENT that has to wrap the panel element, and no caller has one to give
+ * it. `./popover.ts` is a factory that hands out refs precisely so the two
  * panels it serves stay ordinary markup, and `./note/expand.ts` runs on every
  * visible ROW — a layer that registers on mount, with no way to sit out while
  * the note is shut, would put one on the stack per row of the outline. An
- * accessor plus `isDisabled` is the shape these callers need, and it is the
- * shape the stack takes for the same reason: a layer is a panel that is OPEN,
- * never a component that exists.
+ * accessor that says whether the panel is open is the shape these callers
+ * need, and it is the shape the stack takes for the same reason: a layer is a
+ * panel that is OPEN, never a component that exists.
  *
  * What this does NOT own is what "shut" MEANS — whether the trigger toggles
  * instead, whether anything is remembered. That is the caller's, because it
@@ -74,8 +72,7 @@
  * costs no flag.
  */
 
-import { createEscapeKeyDown, createInteractOutside } from "@kobalte/core"
-import { onCleanup, type Accessor } from "solid-js"
+import { createEffect, onCleanup, type Accessor } from "solid-js"
 
 import { topmostWhileOpen } from "./topmost.ts"
 
@@ -127,38 +124,89 @@ export const dismissOn = (on: Dismissable): void => {
   const shut = () => !on.open()
   const topmost = topmostWhileOpen(on.open)
 
-  createInteractOutside(
-    {
-      isDisabled: shut,
-      // The trigger counts as inside, and only ever the trigger: the root is
-      // the ref below, and Kobalte checks that one itself.
-      shouldExcludeElement: (element) =>
-        on.trigger?.()?.contains(element) === true,
-      // Outside THIS panel, and outside everything over it: a press that shut
-      // the menu above is not also a press that shuts this. The caret stays
-      // where the press put it (see `trigger`).
-      onPointerDownOutside: () => {
-        if (topmost()) on.dismiss()
-      },
-    },
-    on.root,
-  )
-
-  createEscapeKeyDown({
-    isDisabled: shut,
-    onEscapeKeyDown: (event) => {
-      if (!topmost()) return
-      // The key is SPENT on the panel that shut. Nothing in this client reads
-      // `defaultPrevented` off a keystroke, so this is about the browser's own
-      // default rather than about the rest of the app: the editors and the
-      // palette match on `event.key` and go on seeing it.
-      event.preventDefault()
-      on.dismiss()
-      // AFTER it is gone, and only for the key: until the panel is shut the
-      // caret is still on something on its way out.
-      on.trigger?.()?.focus()
+  listenForPressOutside({
+    shut,
+    root: on.root,
+    // The trigger counts as inside, and only ever the trigger.
+    exclude: (element) => on.trigger?.()?.contains(element) === true,
+    // Outside THIS panel, and outside everything over it: a press that shut
+    // the menu above is not also a press that shuts this. The caret stays
+    // where the press put it (see `trigger`).
+    pressed: () => {
+      if (topmost()) on.dismiss()
     },
   })
+
+  listenForEscape(shut, (event) => {
+    if (!topmost()) return
+    // The key is SPENT on the panel that shut. Nothing in this client reads
+    // `defaultPrevented` off a keystroke, so this is about the browser's own
+    // default rather than about the rest of the app: the editors and the
+    // palette match on `event.key` and go on seeing it.
+    event.preventDefault()
+    on.dismiss()
+    // AFTER it is gone, and only for the key: until the panel is shut the
+    // caret is still on something on its way out.
+    on.trigger?.()?.focus()
+  })
+}
+
+/**
+ * A POINTER DOWN OUTSIDE `root`, while `shut()` is false, by the three rules
+ * in this file's header. Outside means: an element still in the document, not
+ * in `root`, and not one `exclude` claims. With no root there is no outside.
+ */
+const listenForPressOutside = (on: {
+  readonly shut: () => boolean
+  readonly root: Accessor<HTMLElement | undefined>
+  readonly exclude: (element: Element) => boolean
+  readonly pressed: () => void
+}): void => {
+  createEffect(
+    () => on.shut(),
+    (shut) => {
+      if (shut) return
+      /** The answer a touch is waiting on, for the `click` that follows it. */
+      let touched = (): void => {}
+      const down = (event: PointerEvent): void => {
+        const answer = (): void => {
+          const root = on.root()
+          const target = event.target
+          if (root !== undefined && target instanceof Element && document.contains(target)
+            && !root.contains(target) && !on.exclude(target)) on.pressed()
+        }
+        if (event.pointerType !== "touch") return answer()
+        document.removeEventListener("click", touched)
+        touched = answer
+        document.addEventListener("click", touched, { once: true })
+      }
+      const armed = setTimeout(() => document.addEventListener("pointerdown", down, true), 0)
+      return () => {
+        clearTimeout(armed)
+        document.removeEventListener("click", touched)
+        document.removeEventListener("pointerdown", down, true)
+      }
+    },
+    // NAMED: these roots are the caller's, and a diagnostic about one would
+    // otherwise say "effect" and leave the reader to guess which gesture.
+    { name: "dismiss.pressOutside" },
+  )
+}
+
+/** Escape, anywhere on the document, while `shut()` is false. */
+const listenForEscape = (shut: () => boolean, pressed: (event: KeyboardEvent) => void): void => {
+  createEffect(
+    () => shut(),
+    (closed) => {
+      if (closed) return
+      const key = (event: KeyboardEvent): void => {
+        if (event.key === "Escape") pressed(event)
+      }
+      document.addEventListener("keydown", key)
+      return () => document.removeEventListener("keydown", key)
+    },
+    { name: "dismiss.escape" },
+  )
 }
 
 /**
@@ -192,17 +240,24 @@ export const dismissOn = (on: Dismissable): void => {
  *     take the whole panel away with the question still in it — the same
  *     gesture, two different answers, depending on the engine.
  *
- * It is a Solid primitive like the rest of this file: call it where the
- * element is, and the listeners go with that owner.
+ * A REF DIRECTIVE IN TWO PHASES, which is what a ref may carry: the call makes
+ * the listeners and registers their disposal in the owner that is calling —
+ * `ref={lightDismiss()}` — and the function it hands back is given the element
+ * and does nothing but bind. A ref callback runs with no owner, so the
+ * disposal cannot be registered inside it.
  */
-export const lightDismiss = (dialog: HTMLDialogElement): void => {
+export const lightDismiss = (): ((dialog: HTMLDialogElement) => void) => {
   // The declarative half, for the browsers that have it. Written as an
   // attribute rather than the `closedBy` property on purpose: a property on an
-  // engine that does not implement it is a value nothing reads.
-  dialog.setAttribute("closedby", "any")
-  if ("closedBy" in HTMLDialogElement.prototype) return
+  // engine that does not implement it is a value nothing reads. Where the
+  // engine has it there is nothing else to bind and nothing to dispose.
+  if ("closedBy" in HTMLDialogElement.prototype) {
+    return (element) => element.setAttribute("closedby", "any")
+  }
 
+  let dialog: HTMLDialogElement | undefined
   const outside = (event: PointerEvent): boolean => {
+    if (dialog === undefined) return false
     const box = dialog.getBoundingClientRect()
     return event.clientX < box.left || event.clientX > box.right
       || event.clientY < box.top || event.clientY > box.bottom
@@ -210,17 +265,22 @@ export const lightDismiss = (dialog: HTMLDialogElement): void => {
   let pressedOutside = false
   const down = (event: PointerEvent) => { pressedOutside = outside(event) }
   const up = (event: PointerEvent) => {
-    if (!pressedOutside || !outside(event)) return
+    if (dialog === undefined || !pressedOutside || !outside(event)) return
     pressedOutside = false
     const request = new Event("cancel", { cancelable: true })
     if (dialog.dispatchEvent(request)) dialog.close()
   }
-  dialog.addEventListener("pointerdown", down)
-  dialog.addEventListener("pointerup", up)
   onCleanup(() => {
-    dialog.removeEventListener("pointerdown", down)
-    dialog.removeEventListener("pointerup", up)
+    dialog?.removeEventListener("pointerdown", down)
+    dialog?.removeEventListener("pointerup", up)
   })
+
+  return (element) => {
+    dialog = element
+    element.setAttribute("closedby", "any")
+    element.addEventListener("pointerdown", down)
+    element.addEventListener("pointerup", up)
+  }
 }
 
 /**
@@ -247,14 +307,23 @@ export const lightDismiss = (dialog: HTMLDialogElement): void => {
  * claim. The default action is never touched here: the browser still routes
  * the close request to the topmost modal, which is the rule this is
  * protecting rather than replacing.
+ *
+ * Two phases like `lightDismiss` above, and for the same reason: the listener
+ * is made and its disposal registered where the call is, and the ref is handed
+ * only the element — `ref={claimCloseRequest()}`.
  */
-export const claimCloseRequest = (dialog: HTMLDialogElement): void => {
+export const claimCloseRequest = (): ((dialog: HTMLDialogElement) => void) => {
+  let dialog: HTMLDialogElement | undefined
   const claim = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return
     // Stop it here so no panel UNDER the modal spends it, and leave the
     // default alone so the browser closes the topmost dialog.
     event.stopPropagation()
   }
-  dialog.addEventListener("keydown", claim)
-  onCleanup(() => dialog.removeEventListener("keydown", claim))
+  onCleanup(() => dialog?.removeEventListener("keydown", claim))
+
+  return (element) => {
+    dialog = element
+    element.addEventListener("keydown", claim)
+  }
 }

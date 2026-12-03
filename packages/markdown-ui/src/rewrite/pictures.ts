@@ -77,22 +77,19 @@ export const undrawn = (src: string): { readonly attributes: Readonly<Record<str
  * embed keeps its marks, so the directory moving redraws it as a picture
  * again (`../wikilinks.ts`'s `applyWikilink`).
  */
-export const unfetched = {
-  capture: true,
-  handleEvent: (event: Event): void => {
-    const block = event.currentTarget
-    const picture = event.target
-    if (!(block instanceof HTMLElement) || !(picture instanceof HTMLImageElement)) return
-    const src = picture.getAttribute(WRITTEN_SRC)
-    const face = picture.closest(`[${BLOCK_ATTRIBUTE}]`)
-    if (src === null || (face !== null && block.contains(face))) return
-    const box = undrawn(src)
-    const said = document.createElement("span")
-    for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
-    for (const { name, value } of picture.attributes) if (name.startsWith("data-wikilink")) said.setAttribute(name, value)
-    said.textContent = box.text
-    picture.replaceWith(said)
-  },
+export const unfetched = (event: Event): void => {
+  const block = event.currentTarget
+  const picture = event.target
+  if (!(block instanceof HTMLElement) || !(picture instanceof HTMLImageElement)) return
+  const src = picture.getAttribute(WRITTEN_SRC)
+  const face = picture.closest(`[${BLOCK_ATTRIBUTE}]`)
+  if (src === null || (face !== null && block.contains(face))) return
+  const box = undrawn(src)
+  const said = document.createElement("span")
+  for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
+  for (const { name, value } of picture.attributes) if (name.startsWith("data-wikilink")) said.setAttribute(name, value)
+  said.textContent = box.text
+  picture.replaceWith(said)
 }
 
 /** How many pictures this rendered block has drawn so far — the walk's own

@@ -63,8 +63,8 @@ export type FocusMemory = {
  * when that owner is disposed.
  *
  * (The returned memory's disposer is registered HERE rather than by the caller:
- * `onMount` discards the value its callback returns, so a caller that wrote
- * `onMount(() => rememberFocus())` would leave a listener on `window` for every
+ * a caller that wrote `onSettled(() => rememberFocus())` would hand Solid a
+ * memory where it expects a cleanup, and leave a listener on `window` for every
  * remount, which is how this started.)
  */
 export const watchFocus = (watch: EventTarget = window): FocusMemory => {

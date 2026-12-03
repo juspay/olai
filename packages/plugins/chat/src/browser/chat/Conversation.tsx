@@ -42,14 +42,14 @@ export function Conversation(props: {
       data-testid={props.testid ?? TESTID.chatSession}
       data-session-id={props.session.id}
       data-agent={props.session.agent}
-      data-current={props.current}
+      data-current={String(props.current)}
       // Loading the conversation you are already in would throw away a
       // transcript to replace it with the same one.
       disabled={props.current}
       onClick={() => props.onPick()}
     >
       <span class="flex w-full items-baseline gap-2">
-        <span class={`min-w-0 flex-1 truncate ${props.current ? "text-accent" : ""}`}>
+        <span class={["min-w-0 flex-1 truncate", { "text-accent": props.current }]}>
           {props.session.title ?? props.session.id}
         </span>
         <Show when={size()}>

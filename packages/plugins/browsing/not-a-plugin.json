@@ -19,7 +19,7 @@
   "tabs": {
     "src/browser.tsx": 1,
     "src/browser/Page.tsx": 3,
-    "src/browser/client.ts": 6,
+    "src/browser/client.ts": 7,
     "src/live.ts": 11,
     "src/server.ts": 4,
     "src/surface.check.ts": 4,

@@ -132,7 +132,7 @@ export function NewFile(props: {
           class="w-full rounded-control border border-rule bg-panel px-2 py-1 text-body text-ink outline-none focus:border-accent"
           data-testid={props.making.testids.path}
           aria-label={props.making.aria}
-          aria-busy={sending()}
+          aria-busy={sending() ? "true" : "false"}
           placeholder={props.making.placeholder}
           // `done`, because that is literally what the return key does here:
           // `send()` makes the file and `close()` takes the box off the screen
@@ -153,7 +153,7 @@ export function NewFile(props: {
           enterkeyhint="done"
           autocorrect="off"
           autocapitalize="none"
-          spellcheck={false}
+          spellcheck="false"
           value={path()}
           // The caret in the box the moment it is drawn, on the microtask the
           // date picker's own field uses — a timer here would be a third

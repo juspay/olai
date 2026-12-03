@@ -1,5 +1,6 @@
 /** The page-owned move gesture. Its state and write lifetime outlive the picker view. */
-import { type Accessor, batch, createEffect, createMemo, createSelector, createSignal } from "solid-js"
+import { type Accessor, createMemo, createSignal } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { type Moved, type MovingRequest, type Row, sameMovingRequest } from "@olai/format"
 import type { Edit } from "@olai/surface"
 import { moveMemory } from "./memory.ts"
@@ -102,8 +103,10 @@ export const createMoving = (
    * — and `open` puts it down before the next row stands, so the panel that
    * follows starts from nothing rather than from the last list's rows.
    */
-  const [hitIds, setHitIds] = createSignal<Accessor<ReadonlyArray<string>>>(NONE)
-  const aimed = createMemo<ReadonlyArray<string>, undefined>(() => hitIds()(), undefined, {
+  // An accessor held as a value: the initial one comes back from a compute
+  // that reads nothing, since a function passed bare would BE the compute.
+  const [hitIds, setHitIds] = createSignal<Accessor<ReadonlyArray<string>>>(() => NONE)
+  const aimed = createMemo<ReadonlyArray<string>>(() => hitIds()(), {
     // BY VALUE, because the shortlist's hits are a fresh array on every answer
     // and BOTH readers of this want the destinations rather than the array: the
     // request below, whose own equality would then absorb it, and `refusals`,
@@ -132,7 +135,7 @@ export const createMoving = (
     return { source, value: resolve() }
   })
   const standing = () => located().value
-  const showing = createSelector(() => standing()?.place)
+  const showing = createMembership(() => [standing()?.place])
 
   /**
    * WHAT THE SET SAYS ABOUT THIS MOVE — the row as it stands, and a verdict per
@@ -160,12 +163,11 @@ export const createMoving = (
    * for a round trip, and un-dimmed every refused row in the open list before
    * re-dimming it.
    */
-  const request = createMemo<MovingRequest | null, undefined>(
+  const request = createMemo<MovingRequest | null>(
     () => {
       const held = standing()
       return held === null ? null : { record: held.record, to: judging() ?? aimed() }
     },
-    undefined,
     // The FORMAT's own equivalence over the request, beside the one the server
     // holds its answers by (`@olai/format`'s `sameMovingRequest`) — a
     // hand-written pair of field comparisons here would be the same two fields
@@ -230,7 +232,7 @@ export const createMoving = (
     // one's sentence, and that reads as this one's answer.
     saying.say(null)
     void applying(edit, undo.record)
-      .then((said) => batch(() => {
+      .then((said) => {
         saying.say(said)
         // …and a landed write SPENDS the picker: the row is somewhere else now,
         // so the panel goes rather than offering to move it again from a list
@@ -243,7 +245,7 @@ export const createMoving = (
             ? null
             : { kind: "landed", record: held.record, place: held.place, under }
         )
-      }))
+      })
       .finally(() => setSending(false))
   }
 
@@ -288,16 +290,15 @@ export const createMoving = (
       // the new list arrives. Opening is the moment the gesture starts, so it
       // is the moment the question does.
       //
-      // BATCHED so it is one question and not two: both of these feed the
-      // request, and written apart each would open a subscription of its own.
-      batch(() => {
-        // `() => NONE` and not `NONE`: a function handed to a setter is an
-        // updater, so an accessor is set through one that answers with it.
-        setJudging(null)
-        setHitIds(() => NONE)
-        memory.query[1]("")
-        setStanding({ kind: "picking", ...at })
-      })
+      // ONE QUESTION AND NOT TWO: both of these feed the request, and writes
+      // made in one go land together — they are drained at the flush, so the
+      // subscription is opened once with the whole answer.
+      // `() => NONE` and not `NONE`: a function handed to a setter is an
+      // updater, so an accessor is set through one that answers with it.
+      setJudging(null)
+      setHitIds(() => NONE)
+      memory.query[1]("")
+      setStanding({ kind: "picking", ...at })
     },
     showing,
   }

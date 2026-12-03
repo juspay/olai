@@ -39,7 +39,7 @@
  * (`@olai/plugin-api`'s `Hung`). Two plugins cannot draw into one row, and a
  * plugin cannot draw into another's.
  */
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 /**

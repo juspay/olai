@@ -32,7 +32,7 @@
  * so save-time is never the first anyone hears of a conflict.
  */
 import { TESTID } from "olai-plugin-markdown/testids"
-import { createMemo, onMount, Show } from "solid-js"
+import { createMemo, onSettled, Show } from "solid-js"
 
 import { useHistory } from "../history.ts"
 import { Refused } from "@olai/web/client/Refused.tsx"
@@ -52,47 +52,49 @@ export function DocEditor(props: {
 }) {
   const undo = useHistory()
   /** What this editor READ when it opened — the `was` every guarded commit
-   *  sends, and the baseline drift is measured against. */
-  const draft = props.draft
-  const { base, text, setText, said, setSaid, busy, setBusy } = draft
-  /** The disk has moved since this editor read it: the live half of the
-   *  conflict story, said while there is still time to read it calmly. */
-  const drifted = createMemo(() => props.served !== base)
+   *  sends, and the baseline drift is measured against.
+   *
+   *  The draft is read WHERE it is used — this memo, the commit below, the
+   *  box and its verbs — rather than taken apart at the top of the body. The
+   *  prop is the page's own `editor.draft(…)`, so a body that unwraps it
+   *  reads it once and holds whatever the first frame had. */
+  const drifted = createMemo(() => props.served !== props.draft.base)
 
   const commit = async (guarded: boolean): Promise<void> => {
-    if (busy()) return
+    const draft = props.draft
+    if (draft.busy()) return
     // Nothing changed: leaving is the whole of what Save means, and a write
     // that would change nothing sends nothing — the draft rule, at file size.
-    if (guarded && text() === base) {
+    if (guarded && draft.text() === draft.base) {
       props.onDone(draft)
       return
     }
-    setBusy(true)
+    draft.setBusy(true)
     try {
       const outcome = await applying(
         {
           verb: "doc",
           file: props.file,
-          text: text(),
-          ...(guarded ? { was: base } : {}),
+          text: draft.text(),
+          ...(guarded ? { was: draft.base } : {}),
         },
         undo.record,
       )
       if (outcome?.tone === "alarm") {
         // Refused: the draft is kept and the reason is the ops layer's own —
         // which for this editor is nearly always the file having moved.
-        setSaid(outcome.text)
+        draft.setSaid(outcome.text)
         return
       }
       props.onNudge(outcome?.tone === "aside" ? outcome.text : null)
       props.onDone(draft)
     } finally {
-      setBusy(false)
+      draft.setBusy(false)
     }
   }
 
   let editor: HTMLTextAreaElement | undefined
-  onMount(() => {
+  onSettled(() => {
     // The body arrives independently of navigation. By then the user may
     // already be typing the next filename (or another field); mounting this
     // editor must not redirect their next key into the document instead.
@@ -102,7 +104,7 @@ export function DocEditor(props: {
 
   return (
     <div class="flex flex-col gap-2">
-      <Show when={drifted() && said() === null}>
+      <Show when={drifted() && props.draft.said() === null}>
         <p
           class="m-0 rounded-control border border-alarm/60 bg-paper px-3 py-1.5 text-body leading-snug text-alarm"
           data-testid={TESTID.documentDrifted}
@@ -118,12 +120,12 @@ export function DocEditor(props: {
         class="min-h-[60vh] w-full resize-y rounded-control border border-rule bg-panel p-3 font-mono text-body leading-relaxed text-ink outline-none focus:border-accent"
         data-testid={TESTID.documentEditor}
         aria-label={`Edit ${props.file}`}
-        spellcheck={false}
-        value={text()}
+        spellcheck="false"
+        value={props.draft.text()}
         onInput={(event) => {
-          setText(event.currentTarget.value)
+          props.draft.setText(event.currentTarget.value)
           // Whatever the last write said was about the text this replaces.
-          setSaid(null)
+          props.draft.setSaid(null)
         }}
         onKeyDown={(event) => {
           // The row editors' rule: bare keys and their chords are matched on
@@ -134,12 +136,12 @@ export function DocEditor(props: {
           }
           if (event.key === "Escape") {
             event.preventDefault()
-            props.onDone(draft)
+            props.onDone(props.draft)
           }
         }}
       />
 
-      <Refused said={said()} testid={TESTID.documentSaid} />
+      <Refused said={props.draft.said()} testid={TESTID.documentSaid} />
 
       <div class="flex items-center gap-2">
         <button
@@ -154,13 +156,13 @@ export function DocEditor(props: {
           type="button"
           class="cursor-pointer rounded-control border-0 bg-transparent px-2 py-1 text-body text-muted hover:text-ink"
           data-testid={TESTID.documentCancel}
-          onClick={() => props.onDone(draft)}
+          onClick={() => props.onDone(props.draft)}
         >
           Cancel
         </button>
         {/* The explicit second verb, and only after the refusal has been read:
             a write with no `was`, meaning exactly what it says. */}
-        <Show when={said() !== null && drifted()}>
+        <Show when={props.draft.said() !== null && drifted()}>
           <button
             type="button"
             class="cursor-pointer rounded-control border border-alarm/60 bg-transparent px-2 py-1 text-body text-alarm hover:bg-alarm/10"

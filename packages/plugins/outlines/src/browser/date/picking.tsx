@@ -21,7 +21,8 @@
  * (`./memory.tsx`), and a dated row keeps them for as long as it is drawn.
  */
 import type { RegularNode } from "@olai/format"
-import { type Accessor, type JSX, Show } from "solid-js"
+import { type Accessor, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { useUndo } from "../edit/undoing.ts"
 import { applying } from "../writes.ts"

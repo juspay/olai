@@ -42,12 +42,26 @@ import { useShown } from "olai-plugin-navigation/routing"
  * and removing the row removes the box. Stopping and restarting the row cannot
  * accumulate containers, because the release takes the element off the page and
  * the hold answers `undefined` in between.
+ *
+ * ## AND IT IS NOT A TRACKED READ
+ *
+ * The other services this row holds travel on `heldService`, whose read is a
+ * signal so a consumer can draw the absence. This one cannot be drawn: the
+ * socket is not a value a face shows, it is the ELEMENT a portal is told to
+ * mount in, asked for once while a component is being made and never again —
+ * and the answer to "nobody is holding one" is the throw below rather than a
+ * face. A signal read in a component's body is a read that can never update
+ * (Solid says so, STRICT_READ_UNTRACKED), and making it one would be claiming
+ * a liveness this has no use for. So the hold is a plain value with the same
+ * two rules the tracked one keeps — one holder at a time, and a release that
+ * clears BY IDENTITY — and every consumer is disposed by the activation that
+ * hung it, which is what makes the one read correct.
  */
 
-import { heldService } from "@olai/ui-primitives/held.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 
-const socket = heldService<HTMLDivElement>()
+/** WHICH SOCKET IS IN — a plain value, for the reason above. */
+let socket: HTMLDivElement | undefined
 
 /** Hang the socket on the page for this activation. The answer takes it off
  *  again — and only the one it hung, by identity. */
@@ -59,13 +73,19 @@ export const openOverlaySocket = (): (() => void) => {
   // aimed at the page (its in-flow box is empty).
   root.className = `fixed left-0 top-0 ${LAYER.row}`
   document.body.append(root)
-  const drop = socket.hold(root)
-  return () => { drop(); root.remove() }
+  socket = root
+  return () => {
+    if (socket === root) socket = undefined
+    root.remove()
+  }
 }
 
-/** The socket, for an overlay that is being drawn. */
+/** The socket, for an overlay that is being drawn. It MAKES the overlay's own
+ *  element, removed with the caller's owner, so it is called in a component's
+ *  body and the element is handed to the portal: a portal reads its mount
+ *  where there is no owner to make anything under. */
 export const overlayRoot = (parent?: HTMLElement): HTMLDivElement => {
-  const root = socket.read()
+  const root = socket
   if (root === undefined) {
     // Unreachable from a face of this row: every caller draws inside a page
     // this row contributes, and the socket is hung before the contribution is
@@ -78,7 +98,7 @@ export const overlayRoot = (parent?: HTMLElement): HTMLDivElement => {
   const shown = useShown()
   const page = document.createElement("div")
   ;(parent ?? root).append(page)
-  createRenderEffect(() => { page.style.display = shown() ? "contents" : "none" })
+  createRenderEffect(() => shown(), (here) => { page.style.display = here ? "contents" : "none" })
   onCleanup(() => page.remove())
   return page
 }

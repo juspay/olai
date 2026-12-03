@@ -10,12 +10,19 @@
  * block LOOKS, and a title wears it too.
  */
 
+import { listen } from "@olai/ui-primitives/listen.ts"
+
 import { unfetched } from "./rewrite/pictures.ts"
 
 const ROOT = "data-markdown-root"
 
-/** What a root wears: spread onto the element the block's HTML is given. */
-export const blockRoot = { [ROOT]: "", "on:error": unfetched } as const
+/** What a root wears, put on from the element's `ref` where the block's HTML
+ *  is given: the mark roots are found by, and `unfetched` in the capture
+ *  phase. A listener attached here goes with the element. */
+export const blockRoot = (element: HTMLElement): void => {
+  element.setAttribute(ROOT, "")
+  listen("error", unfetched, { capture: true })(element)
+}
 
 /** The root an element sits in, found by what roots wear. */
 export const BLOCK_ROOT = `[${ROOT}]`

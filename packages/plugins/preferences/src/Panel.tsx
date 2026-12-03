@@ -36,6 +36,7 @@ import { createMemo, For } from "solid-js"
 
 import { type Anchor, styleOf } from "@olai/web/client/anchor.ts"
 import { PANEL_BOX } from "@olai/web/client/readout.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import type { Section } from "./index.ts"
 import { type Group, groupsOf, type Run, runsOf, SCOPE_WORDS } from "./groups.ts"
 
@@ -53,8 +54,15 @@ export function Panel(props: {
   /** WHAT THE PANEL DRAWS: the runs the contributions make, each of them
    *  groups of one scope and the line that closes them. Both readings are this
    *  package's own and both are pure (`./groups.ts`) — what is left here is the
-   *  drawing. */
-  const runs = createMemo(() => runsOf(groupsOf(props.sections())))
+   *  drawing.
+   *
+   *  THE CONTRIBUTIONS ARE READ BEHIND A GATE, because the location hands back
+   *  a fresh list of the same contributions whenever anything about the roster
+   *  moves: without it the runs below are new-but-equivalent arrays on every
+   *  such move and every heading, row and control redraws for a panel that
+   *  says what it said before (Solid says so: UNSTABLE_MEMO_OUTPUT). */
+  const hung = createMemo(() => props.sections(), { equals: sameList, name: "prefs.sections" })
+  const runs = createMemo(() => runsOf(groupsOf(hung())), { name: "prefs.runs" })
 
   return (
     <section

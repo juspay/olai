@@ -19,7 +19,7 @@ import { agenda, agendaRoute, day, dayRoute, todayRoute } from "./routes.ts"
 
 const createAgendaMark = (today: () => string) => {
   const owed = owedToday
-  return createMemo(() => markOf(owed()), undefined, { equals: unchanged })
+  return createMemo(() => markOf(owed()), { equals: unchanged })
 }
 
 /**
@@ -135,7 +135,7 @@ export function TodayEntry() {
             type="button"
             class={HEAD_ACTION}
             data-testid={TESTID.calendarToggle}
-            aria-expanded={calendarOpen()}
+            aria-expanded={calendarOpen() ? "true" : "false"}
             aria-controls={grid}
             aria-label={calendarOpen() ? "Hide month" : "Show month"}
             onClick={(event) => {
@@ -145,7 +145,7 @@ export function TodayEntry() {
               setCalendarOpen(!calendarOpen())
             }}
           >
-            <svg viewBox="0 0 16 16" class="size-3.5 transition-transform duration-100" classList={{ "rotate-90": calendarOpen() }} aria-hidden="true" fill="currentColor">
+            <svg viewBox="0 0 16 16" class={["size-3.5 transition-transform duration-100", { "rotate-90": calendarOpen() }]} aria-hidden="true" fill="currentColor">
               <path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4 4a.75.75 0 0 1 0 1.06l-4 4a.75.75 0 1 1-1.06-1.06L9.44 8 6.22 4.28a.75.75 0 0 1 0-1.06z" />
             </svg>
           </button>

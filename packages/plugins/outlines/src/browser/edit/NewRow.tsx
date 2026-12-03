@@ -28,6 +28,7 @@
  * `marks.tsx`'s: one place a bullet's size is decided.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
+import { Show } from "solid-js"
 import { DOT } from "@olai/web/client/marks.tsx"
 
 import { CONTROL, GLYPH_BOX, HOVER_CELL, HOVER_GUTTER, ROW_LINE } from "@olai/ui-primitives/touch.ts"
@@ -71,8 +72,11 @@ export function NewRow(props: {
         // caret changed height) at every landing: a blank is a row one write
         // early, so the two boxes are the same box or the seat they share is
         // only pretending.
-        class={`${ROW_LINE} rounded-control`}
-        classList={{ "bg-accent/10 ring-1 ring-accent/40": props.active !== false }}
+        class={[
+          ROW_LINE,
+          "rounded-control",
+          { "bg-accent/10 ring-1 ring-accent/40": props.active !== false },
+        ]}
         // A CARET IN A LINE THAT IS NOT A ROW LIGHTS NO ROW. The ring a
         // selected row wears (`../focus.ts`) has to leave, or the row above
         // goes on claiming to be the one while this line is what is being
@@ -124,8 +128,7 @@ export function NewRow(props: {
             something to pick up. */}
         <span class={GLYPH_BOX} aria-hidden="true">
           <span
-            class={CONTROL}
-            classList={{ "text-accent": props.active !== false }}
+            class={[CONTROL, { "text-accent": props.active !== false }]}
             // WHAT A STEP MEASURES THE BULLET BY (`../e2e/steps/editing_steps.ts`,
             // which asks the same box of the row it becomes): the blank's cell
             // is not the row's `zoom` link, so the two states are two testids —
@@ -134,26 +137,35 @@ export function NewRow(props: {
             aria-hidden="true"
           >
             <span
-              class={props.active === false ? `${DOT} border-[1.5px] border-muted` : `${DOT} bg-current`}
+              class={[DOT, props.active === false ? "border-[1.5px] border-muted" : "bg-current"]}
             />
           </span>
         </span>
-        <TitleEditor
-          slot={{ row: props.line.slot, field: "new" }}
-          text={props.line.draft.text}
-          onInput={props.onInput}
-          onKey={props.onKey}
-          onBlur={props.onBlur}
-          active={props.active}
-          onActivate={props.onActivate}
-          onParkedInput={props.onParkedInput}
-          from={props.from}
-          placeholder="New line"
-          // A ghost IS a line: the box is the rest of it, which is what a
-          // person aims at and what the placeholder has to be readable in.
-          // A row's title is the other shape (`../NodeLine.tsx`).
-          fillsLine
-        />
+        {/* The blank's own slot, settled here: the editor consumes the caret
+            range recorded against it while it is being MADE (`./RowEditor.tsx`'s
+            `takeCaret`), which is a body — so the slot is read in this
+            condition, where a tracking scope is, and handed on as a plain
+            value. A blank at another slot is another line and another box. */}
+        <Show when={props.line.slot} keyed>
+          {(row) => (
+            <TitleEditor
+              slot={{ row, field: "new" }}
+              text={props.line.draft.text}
+              onInput={props.onInput}
+              onKey={props.onKey}
+              onBlur={props.onBlur}
+              active={props.active}
+              onActivate={props.onActivate}
+              onParkedInput={props.onParkedInput}
+              from={props.from}
+              placeholder="New line"
+              // A ghost IS a line: the box is the rest of it, which is what a
+              // person aims at and what the placeholder has to be readable in.
+              // A row's title is the other shape (`../NodeLine.tsx`).
+              fillsLine
+            />
+          )}
+        </Show>
       </div>
       {/* Under the line it belongs to. A new row is the draft most likely to
           be refused (a node needs a title), and on an empty outline it is the

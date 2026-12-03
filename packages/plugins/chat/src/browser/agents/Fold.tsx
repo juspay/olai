@@ -1,6 +1,5 @@
-import { createMemo } from "solid-js"
+import { createEffect, createMemo, createSignal, Show } from "solid-js"
 import { ShownProvider, useShown } from "olai-plugin-navigation/routing"
-import { createEffect, createSignal, onCleanup } from "solid-js"
 import { documentBox } from "@olai/web/client/carry.ts"
 import { carriedNodes } from "olai-plugin-outlines/carry"
 import { carriedText } from "../../carry.ts"
@@ -11,7 +10,6 @@ import { inserted } from "../chat/completion.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { CLEARANCE } from "olai-plugin-layout/clearance"
 import { ConversationUIProvider } from "../chat/ui.tsx"
-import { Show } from "solid-js"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
 import { unfolded } from "./folding.ts"
@@ -44,7 +42,7 @@ export function Fold(props: { readonly node: string; readonly record?: string })
   const agents = useAgents()
   const parentShown = useShown()
   const open = createMemo(() => unfolded(props.record ?? props.node))
-  const started = createMemo((was: boolean) => was || open(), false)
+  const started = createMemo<boolean>((was = false) => was || open())
   /** THE CHAT AT THIS ROW — a node's chat is its own row's. */
   const chatRow = createMemo(() => agents.at(props.node)?.id)
   /** ...and the pane that is already drawing it, which is where this fold's
@@ -86,10 +84,9 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
   let box: HTMLDivElement | undefined
   let insert: ((text: Insertion) => void) | undefined
   const [carrying, setCarrying] = createSignal<string | null>(null)
-  createEffect(() => {
-    const table = landings()
+  createEffect(() => landings(), table => {
     if (!table) return
-    onCleanup(table.register({
+    const forget = table.register({
       lift: value => props.chat.state().unopened || !(carriedNodes(value) || carriedText(value) || carriedPath(value)) ? null : documentBox(box),
       aim: value => setCarrying(carriedNodes(value) ? `Drop to ask about ${value.ids.length === 1 ? "it" : "them"}` : carriedText(value) ? "Drop to quote it" : "Drop to mention it"),
       leave: () => setCarrying(null),
@@ -100,7 +97,8 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
         else if (carriedPath(value)) insert?.(inserted(value.path))
         return null
       },
-    }))
+    })
+    return forget
   })
   const holding = createHolding(props.chat)
   const live = () => props.chat.state().status === "thinking" || props.chat.state().watching.length > 0
@@ -126,8 +124,8 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
           (`../chat/Fetching.tsx`). */}
       <Fetching chat={props.chat} />
       <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
-        <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} />
-        <div class={props.page ? FOOT : "contents"}>
+        <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
+        <div class={{ [FOOT]: props.page === true, contents: props.page !== true }}>
           <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
           <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
         </div>

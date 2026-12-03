@@ -25,6 +25,8 @@
  * DRAWING rather than a string.
  */
 
+import type { JSX } from "@solidjs/web"
+
 import type { TitleDrawing } from "./title.ts"
 import { busyMark, waitingMark } from "./waiting.ts"
 
@@ -33,17 +35,16 @@ export function TitleHtml(props: {
    *  from. Taken whole, so the face cannot be forgotten. */
   readonly drawing: TitleDrawing
   /** Additional classes the caller's layout needs (`min-w-0 flex-1 truncate`
-   *  in a search row). The markdown classes are this component's. */
-  readonly class?: string
-  /** As `class`, but per-class: the caller's extra toggles. */
-  readonly classList?: Record<string, boolean>
+   *  in a search row), in any of Solid's class forms — a string, an object of
+   *  toggles, or an array of both. The markdown classes are this
+   *  component's. */
+  readonly class?: JSX.ClassValue
 }) {
   return (
     <span
-      // `class` covers the layout claims; `classList` the behavioural ones
-      // that go on the same element — Solid applies both.
-      class={`olai-md olai-md-inline ${props.class ?? ""}`}
-      classList={props.classList}
+      // The markdown classes are this component's; the caller's layout claims
+      // and its own toggles ride beside them in the same `class`.
+      class={["olai-md olai-md-inline", props.class]}
       // Blurred and swept while the title is its own source, so a title with
       // marks in it is never READ as marks — the same face a note and a
       // document body wear (./waiting.ts, ../styles.css). The same element

@@ -27,7 +27,8 @@
     "@olai/ui-primitives": "workspace:*",
     "@olai/web": "workspace:*",
     "effect": "4.1.5",
-    "solid-js": "^1.9.0"
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4"
   },
   "//devDependencies": "This row's e2e steps, and the one slot contract its browser half hangs a face in. `@olai/tests` is the harness door every row that owns steps declares; `olai-plugin-plugin-inspector` is reached only through its `./slots` static contract, which is what makes `plugins.row` a name the compiler knows; `olai-plugin-chat` is reached only through its `./testids`, because what a DOWNLOAD looks like while it runs is drawn by the conversation panel.",
   "devDependencies": {

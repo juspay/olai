@@ -403,9 +403,9 @@ export const walked = (
  * (`commit` records `placements[newId] = the anchor it was typed at`), and the
  * frame that draws it may arrive before, after or between those two facts. A
  * walk that stopped at the drawn row would draw the line in that row's own list
- * instead of the anchor's, which for `../Tree.tsx` is a different `<Key>` over
- * a different array — the `<input>` a person is typing in destroyed and made
- * again, and the caret with it.
+ * instead of the anchor's, which for `../Tree.tsx` is a different keyed `<For>`
+ * over a different array — the `<input>` a person is typing in destroyed and
+ * made again, and the caret with it.
  *
  * `null` when nothing records it: a write that has not answered yet, or a
  * placing the page has already outlived (`./editing.tsx` drops the ones whose

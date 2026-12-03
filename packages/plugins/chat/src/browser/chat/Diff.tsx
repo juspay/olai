@@ -74,7 +74,7 @@ export function Diff(props: {
   // Recomputed when the texts change and not on every render: an agent
   // rewriting a file reports the call twice, and the second report is the same
   // two texts with a status beside them.
-  const texts = createMemo(() => [props.diff.oldText, props.diff.newText] as const, undefined,
+  const texts = createMemo(() => [props.diff.oldText, props.diff.newText] as const,
     { equals: (a, b) => a[0] === b[0] && a[1] === b[1] })
   const computed = createMemo(() => diffOf(...texts()))
   // A MEMO, because the fold set is one signal for every diff on screen: any
@@ -97,7 +97,7 @@ export function Diff(props: {
       class="mt-1 min-w-0 overflow-hidden rounded-control border border-rule"
       data-testid={TESTID.chatDiff}
       data-path={props.diff.path}
-      data-expanded={open()}
+      data-expanded={String(open())}
     >
       <p class="group/row relative flex items-baseline gap-2 border-b border-rule px-2 py-1 font-mono text-caption">
         <Grip has={true} carry={carry} />
@@ -190,7 +190,7 @@ export function Diff(props: {
           type="button"
           class="w-full border-t border-rule px-2 py-1 text-left font-mono text-caption text-muted hover:text-ink"
           data-testid={TESTID.chatDiffExpand}
-          aria-expanded={open()}
+          aria-expanded={open() ? "true" : "false"}
           onClick={() => toggleFold(props.id)}
         >
           {open() ? "Show less" : `+${more()} more lines`}

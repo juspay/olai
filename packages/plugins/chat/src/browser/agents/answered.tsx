@@ -9,10 +9,10 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  type JSX,
   useContext,
   onCleanup,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { createRosterTable } from "./table.ts"
 import { pickable } from "./choices.ts"
 import { createStarts, type Starts } from "./starts.ts"
@@ -24,7 +24,6 @@ import {
   NO_AGENT_ROSTER,
 } from "olai-plugin-chat/wire"
 import { run } from "@olai/web/client/run.ts"
-import { unreadOf } from "../../attention.ts"
 import type { Row } from "./roster.ts"
 import { chatWire } from "../wire.ts"
 
@@ -97,18 +96,18 @@ export interface Roster {
 export function createAgents(): Roster {
   const engineCell = chatWire().cells.engines.use()
   const cell = chatWire().cells.agents.use()
-  // `unread` IS DERIVED HERE, once per frame — the wire carries the two
+  // `unread` IS DERIVED PER ROW, in the table below: the wire carries the two
   // instants and nothing compares them for a reader
-  // (`../../attention.ts`'s `unreadOf`). One map per roster frame, and a frame
-  // that moved no row never arrives at all: the cell's `equals` is what keeps
-  // this off the paint path of a directory whose agents are sitting still.
-  const rows = createMemo(() => (cell.value() ?? NO_AGENT_ROSTER)
-    .map(row => ({ ...row, unread: unreadOf(row) })))
-  // THE SAME ROWS BY KEY, as a keyed projection rather than a fresh `Map` per
-  // frame — `./table.ts` says why, and its browsertest holds the count. A
-  // node's key is its id and a note's is `/` and its path, so one table
-  // answers both.
-  const byKey = createRosterTable(rows)
+  // (`../../attention.ts`'s `unreadOf`). The frame itself is read whole and
+  // copied nowhere — a copy of every row in one scope subscribed that scope to
+  // every leaf of the cell.
+  const frame = createMemo(() => cell.value() ?? NO_AGENT_ROSTER)
+  // THE ROWS BY KEY, as a keyed projection rather than one `Map` every reader
+  // shares — `./table.ts` says why, and its browsertest holds the count. A
+  // node's key is its id and a note's is `/` and its path, so one table answers
+  // both; the list every region draws is the same cells, in the frame's order.
+  const byKey = createRosterTable(frame)
+  const rows = byKey.rows
   // A NOTE IS NAMED BY ITS FILE, and the server has already done the naming:
   // the row's title is the note's name (`plan` for `notes/plan.md`) and its
   // `file` is the path. What is left for the browser is the MARK, which is a
@@ -193,8 +192,7 @@ export function createAgents(): Roster {
   // for the server's completed history write, not the earlier roster update.
   const sessionsRevision = chatWire().cells.sessionsRevision.use()
   let lastSessionsRevision: number | undefined
-  createEffect(() => {
-    const revision = sessionsRevision.value()
+  createEffect(() => sessionsRevision.value(), revision => {
     if (revision === undefined) return
     const previous = lastSessionsRevision
     lastSessionsRevision = revision
@@ -213,13 +211,9 @@ const AgentsContext = createContext<Roster>()
 
 /** Each contribution carries the same activation-owned roster to its children. */
 export function AgentsProvider(props: { readonly value: Roster; readonly children: JSX.Element }) {
-  return <AgentsContext.Provider value={props.value}>{props.children}</AgentsContext.Provider>
+  return <AgentsContext value={props.value}>{props.children}</AgentsContext>
 }
 
 /** The roster as the server last answered it — or a throw when a consumer is
  * drawn outside the provider, which is a bug rather than a reachable state. */
-export const useAgents = (): Roster => {
-  const roster = useContext(AgentsContext)
-  if (roster === undefined) throw new Error("an agents lookup outside <AgentsProvider>")
-  return roster
-}
+export const useAgents = (): Roster => useContext(AgentsContext)

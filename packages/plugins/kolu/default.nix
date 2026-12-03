@@ -39,7 +39,7 @@ in
 
   # The agent-distro graft, same contract and a different pin: `@kolu/agent-distro`
   # imports agent-distro's own runtime tree from `src/`, and the revision is the
-  # one the kolu pin's closure names (`369cd5b6…` at kolu#2443) — kolu refuses at
+  # one the kolu pin's closure names (`852ec7d2…` at kolu#2464) — kolu refuses at
   # eval if the `agent-distro` pin and that record disagree, so the two cannot drift.
   koluPins."@juspay/agent-distro" = {
     src = "${pins.agent-distro}/src";
@@ -48,7 +48,7 @@ in
 
   # The `@odu/*` trio, same contract: `@kolu/padi-client` carries odu's service
   # contract as a sibling, and the kolu pin's closure names the revision it was
-  # built against (`26ccaaf9…` at kolu#2443). All three are pinned members, so
+  # built against (`069accdb…` at kolu#2464). All three are pinned members, so
   # all three are grafted from the one `odu` pin.
   koluPins."@odu/run-client" = {
     src = "${pins.odu}/packages/run-client";

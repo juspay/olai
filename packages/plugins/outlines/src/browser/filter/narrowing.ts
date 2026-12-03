@@ -55,7 +55,7 @@ import { createMatchedRows } from "../pruning.ts"
  * depending on what else was typed.
  */
 
-import type { Filter, Refusal } from "@olai/format"
+import type { Filter, Refusal, Row } from "@olai/format"
 import { needlesOf } from "@olai/format"
 import { type Accessor, createMemo } from "solid-js"
 
@@ -63,6 +63,7 @@ import type { Drawn } from "../page.ts"
 import type { Matches } from "./matches.ts"
 import { type Counts, NOTHING_COUNTED } from "./count.ts"
 import { matchesIn, narrowed, placesIn } from "./drawn.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 /** WHAT A QUERY THAT SELECTED NOTHING SELECTED — the answer a refused query
  *  gets here, and the fallback the counts read. ONE value, shared: a fresh
@@ -71,6 +72,34 @@ import { matchesIn, narrowed, placesIn } from "./drawn.ts"
  *  `null` rather than this — {@link Narrowing.selected} argues the difference,
  *  and it is the whole of what a round trip added to this reading.) */
 export const NOTHING_MATCHED: Matches = new Map()
+
+/** The empty ANSWERS, shared for the reason the map above is: a memo that
+ *  minted `[]` per run would publish a new value on every frame that re-ran
+ *  it, and a page's rows, its bar and every lit title memoise against these
+ *  (Solid says so, UNSTABLE_MEMO_OUTPUT). */
+const NO_ROWS: ReadonlyArray<Row> = []
+const NO_REFUSALS: ReadonlyArray<Refusal> = []
+
+/** The words a query lights, compared BY VALUE: `needlesOf` folds the groups
+ *  afresh per parse, so two readings of the same query are two equal lists,
+ *  and every matched row on the page re-runs for the difference between
+ *  them if nothing says they are the same. */
+const sameNeedles = (
+  before: ReadonlyArray<string>,
+  after: ReadonlyArray<string>,
+): boolean =>
+  before === after || sameList(before, after)
+
+/** The same, for what the grammar refused — a refusal IS its two sentences
+ *  ({@link Refusal}), and a re-parse of the same unreadable query mints a
+ *  fresh pair that says exactly what the drawn one says. */
+const sameRefusals = (
+  before: ReadonlyArray<Refusal>,
+  after: ReadonlyArray<Refusal>,
+): boolean =>
+  before === after ||
+  (before.length === after.length &&
+    before.every((one, i) => one.token === after[i]!.token && one.reason === after[i]!.reason))
 
 /** What a filtered page knows about itself. */
 export interface Narrowing {
@@ -179,12 +208,12 @@ export const createNarrowing = (source: {
   /** Which query that answer answers, `null` while one is in flight. */
   readonly answering: Accessor<string | null>
 }): Narrowing => {
-  const active = createMemo(() => source.query().kind !== "nothing")
+  const active = createMemo(() => source.query().kind !== "nothing", { name: "filter.active" })
   /** Is there a question for the SERVER — which is not the same as there being
    *  a filter: a query the grammar refused is a filter that selects nothing,
    *  and asking it would be paying a round trip to be told what the parse
    *  already said. */
-  const asking = createMemo(() => source.query().kind === "asking")
+  const asking = createMemo(() => source.query().kind === "asking", { name: "filter.asking" })
 
   /**
    * The three states, as one value. A query the grammar REFUSED is answered
@@ -196,7 +225,7 @@ export const createNarrowing = (source: {
     if (!active()) return null
     if (!asking()) return NOTHING_MATCHED
     return source.matched() ?? null
-  })
+  }, { name: "filter.selected" })
 
   /**
    * ONE GUARD, over the one value that has all three states in it: with nothing
@@ -210,13 +239,20 @@ export const createNarrowing = (source: {
    * a question nobody has answered. The bar says the rows are a question behind
    * instead ({@link Narrowing.answering}).
    */
-  const treeRows = createMemo(() => { const shown = source.visible(); return shown.kind === "tree" ? shown.rows : [] })
-  const matches = createMatchedRows(treeRows, selected)
+  const treeRows = createMemo(() => {
+    const shown = source.visible()
+    // The page's own array when there is one, and the SHARED empty otherwise:
+    // a fresh `[]` per run is a new value for every row memoised against it.
+    return shown.kind === "tree" ? shown.rows : NO_ROWS
+  }, { name: "filter.rows" })
+  // The ids, not the map: a prune asks which rows are in, never what a row
+  // matched on (`@olai/format`'s `Selected` is the other half of that split).
+  const matches = createMatchedRows(treeRows, () => selected()?.keys() ?? null)
   const drawn = createMemo(() => {
     const found = selected()
     const shown = source.visible()
     return shown.kind === "tree" ? { ...shown, rows: matches() } : found === null ? shown : narrowed(shown, found)
-  })
+  }, { name: "filter.drawn" })
 
   /**
    * The denominator — how many places the page HOLDS, which is `all()` and
@@ -237,7 +273,7 @@ export const createNarrowing = (source: {
    * ever drawn beside an active filter, and a memo is a computation whether or
    * not anybody reads it.
    */
-  const held = createMemo(() => (active() ? placesIn(source.all()) : 0))
+  const held = createMemo(() => (active() ? placesIn(source.all()) : 0), { name: "filter.held" })
 
   return {
     text: source.text,
@@ -246,11 +282,17 @@ export const createNarrowing = (source: {
     // A fact about the QUERY and so a memo of its own: it is read by every
     // matched row on the page, and re-deriving it per row per frame would be
     // the tree walking its own groups once for each of them.
-    needles: createMemo(() => needlesOf(source.query())),
+    // BY VALUE, because the parse is minted per reading: `needlesOf` folds the
+    // same words out of two equal queries, and without a word on it every lit
+    // title on the page re-runs for a list that says what the drawn one said.
+    needles: createMemo(() => needlesOf(source.query()), {
+      name: "filter.needles",
+      equals: sameNeedles,
+    }),
     refusals: createMemo(() => {
       const asked = source.query()
-      return asked.kind === "refused" ? asked.refusals : []
-    }),
+      return asked.kind === "refused" ? asked.refusals : NO_REFUSALS
+    }, { name: "filter.refusals", equals: sameRefusals }),
     drawn,
     // A query nobody has to ask answers itself, at once: the parse is the whole
     // answer for an empty box and for a refused query, so neither is ever a
@@ -260,7 +302,7 @@ export const createNarrowing = (source: {
       const typed = source.text().trim()
       if (!asking()) return typed
       return source.answering() === typed ? typed : null
-    }),
+    }, { name: "filter.answering" }),
     /**
      * THE THREE NUMBERS AS ONE VALUE, because they are one fact — what this
      * query found on this page — and nothing ever asks for one of them alone.
@@ -295,7 +337,8 @@ export const createNarrowing = (source: {
           ? 0
           : matchesIn(source.all(), found) - shown,
       }
-    }, NOTHING_COUNTED, {
+    }, {
+      name: "filter.counts",
       equals: (was, is) =>
         was.shown === is.shown && was.held === is.held &&
         was.hiddenAsDone === is.hiddenAsDone,

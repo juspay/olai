@@ -1,6 +1,6 @@
 import { rowElements } from "./row-elements.ts"
 import { usePane } from "olai-plugin-navigation/pane"
-import { usePaneId, useRouter, useShown } from "olai-plugin-navigation/routing"
+import { useRouter, useShown } from "olai-plugin-navigation/routing"
 /**
  * One whole outline: the roots of a file, expanded.
  *
@@ -22,12 +22,11 @@ import { usePaneId, useRouter, useShown } from "olai-plugin-navigation/routing"
 import { TESTID as IDS_NAVIGATION } from "olai-plugin-navigation/testids"
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
 import { type Row, shownRecord } from "@olai/format"
-import { createEffect, createSignal, onCleanup, Show } from "solid-js"
+import { createEffect, Show } from "solid-js"
 
-import { createDeclared } from "./declared.ts"
-import { setFolded } from "./fold/memory.ts"
-import { createFoldReading } from "./fold/reading.ts"
-import { aim, failedSays, missedSays, shutAlong } from "./fold/landing.ts"
+import type { Declared } from "./declared.ts"
+import { openFolds } from "./fold/memory.ts"
+import { aim, failedSays, foldsAlong, missedSays, NO_FOLDS } from "./fold/landing.ts"
 import { Editable } from "./edit/Editable.tsx"
 import { DeleteFile } from "./files.tsx"
 import { StartLine } from "./edit/StartLine.tsx"
@@ -37,7 +36,7 @@ import { bringOntoScreen, selectNode } from "./focus.ts"
 import { useHere, useLanding } from "olai-plugin-navigation/routing"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { createSaying } from "@olai/web/client/saying.ts"
-import { concealDone, doneHiddenOn, revealDone } from "./settings/done.ts"
+
 
 import { Tree } from "./Tree.tsx"
 
@@ -48,19 +47,27 @@ export function OutlinePage(props: {
   readonly file: string
   readonly rows: ReadonlyArray<Row>
   /** The rows the outline HOLDS before this page's pick — and any filter —
-   *  prunes any. TWO answers ask this one value: whether the file really IS
+   *  prunes any. ONE answer asks this value now: whether the file really IS
    *  empty ({@link props.rows} cannot say it, since hidden finished work and
    *  a filter both take rows out, and `hidden` is the DEFAULT now, so an
-   *  empty file and a fully-hidden one were about to be indistinguishable),
-   *  and the landing's reveal question: the row an address named is findable
-   *  in the reading the pick prunes, and nowhere else. */
+   *  empty file and a fully-hidden one would be indistinguishable). The
+   *  landing's reveal used to be the other, and is the page view's own memo
+   *  over these very rows now (`./PageView.tsx`'s `spared`), so by the time
+   *  the act below runs a done-hidden row the address named is DRAWN. */
   readonly held: ReadonlyArray<Row>
+  /** THE SET'S DOOR for "what does this id name", this pane's own and made
+   *  where the reveal is (`./PageView.tsx`): the act asks through it and
+   *  reads the three-state answer (`./declared.ts`'s `told`), and the memo
+   *  that spares the pick's sweep reads the same answers. */
+  readonly declared: Declared
+  /** The ids whose ASK the wire lost — kept beside the asker that lost them,
+   *  so this page can SAY the failure in the line's own voice instead of
+   *  hiding it behind a connected pill ({@link failedSays}). */
+  readonly lost: ReadonlySet<string>
 }) {
   const router = useRouter()
   const narrowed = useNarrowed()
-  const folds = createFoldReading()
   const pane = usePane()
-  const paneId = usePaneId()
   const shown = useShown()
   const here = useHere()
   const landing = useLanding(() => props.file)
@@ -119,45 +126,26 @@ export function OutlinePage(props: {
    * line in this client clears (`./saying.ts`) or the moment the arrival
    * pays after all.
    *
-   * The fold half is asked of the READING, not of the memory —
-   * `createFoldReading`, the same door the tree, the editor, the selection
-   * and the drag ask. They differ on exactly one page: a NARROWED one, where
-   * the reading has already suspended every collapse and the memory still
-   * names the reader's real ones — so `shut` under a filter comes back
-   * empty, and the act writes nothing: a landing that wrote there could
-   * un-collapse branches nobody was hiding from it, which is the promise
-   * `./fold/reading.ts`'s header is for.
+   * The fold half NAMES the chain and asks the memory nothing: which of those
+   * ancestors is shut is read at the write (`./fold/memory.ts`'s `openFolds`),
+   * because the memory is what the write moves — an effect that asked it here
+   * would re-run on its own answer with the folded frame drawn in between
+   * (Solid says so, EFFECT_WRITES_OWN_SOURCE). The one page where the act
+   * writes NOTHING is a NARROWED one: the reading has already suspended every
+   * collapse there while the memory still names the reader's real ones, so a
+   * landing that wrote would un-collapse branches nobody was hiding from it —
+   * which is the promise `./fold/reading.ts`'s header is for, kept here on the
+   * same reading the tree, the editor, the selection and the drag ask
+   * (`unfiltered(narrowed)`, which is that reading's own gate).
    */
   const saying = createSaying()
-  /** The ids whose ASK the wire lost: the call said the socket was up and
-   *  then did not arrive, so the set was never told them — remembered so
-   *  the ask arm can SAY the failure in the line's own voice instead of
-   *  hiding it behind a connected pill (the head's alarm-line ruling).
-   *  Per id rather than per call, exactly as `declared`'s own map is: the
-   *  landing re-asks from each revision, and the old fact is as fresh as
-   *  ever until an answer lands. */
-  const [lost, setLost] = createSignal<ReadonlySet<string>>(new Set())
-  /** ONE SCOPE of the set's door for "what does this id name" —
-   *  `./declared.ts`, the module that asks it for the chat panel's
-   *  spans and, as of the landing, for a page's missed row too: the
-   *  batching, the ask-once-and-remember, the dead-socket ruling and the
-   *  ask-again-when-it-returns are THEIRS, kept whole rather than copied
-   *  here, and this page is just one more scope the same batches answer.
-   *  The failure ear keeps the landing's own word of a call that did not
-   *  arrive: the arrival is owed still, the console hears why, and the
-   *  reader hears why — the line (`{@link failedSays}`), not the console
-   *  alone, because a connected pill cannot speak for an ask it lost. */
-  const declared = createDeclared((message, ids) => {
-    console.warn(
-      "olai: could not ask the set what the landing names, so the arrival is still owed —",
-      message,
-    )
-    setLost((before) => {
-      const next = new Set(before)
-      for (const id of ids) next.add(id)
-      return next
-    })
-  })
+  /** THE SET'S ANSWERS, through the pane's one asker ({@link props.declared}):
+   *  the batching, the ask-once-and-remember, the dead-socket ruling and the
+   *  ask-again-when-it-returns are `./declared.ts`'s, and this page is one
+   *  more scope the same batches answer. It is the PAGE VIEW that owns the
+   *  scope now, because the reveal that spares the pick's sweep asks the same
+   *  question one memo above the pruning (`./PageView.tsx`) — one door per
+   *  pane rather than one per reader of its answer. */
   /** THE STRETCH OF OWING this page is in, and whether the alarm for it has
    *  been drawn — ONE place, because the two halves are one fact: an alarm
    *  belongs to a stretch of contiguous owing of the same id on the same
@@ -175,123 +163,108 @@ export function OutlinePage(props: {
     readonly id: string | undefined
     said: undefined | "failure" | "miss"
   } = { file: undefined, id: undefined, said: undefined }
-  /** THE REVEAL this page's landing minted and that still stands: the SCOPE
-   *  is the answer `revealDone` answered with — the pane, the file and THE
-   *  VERY SET the table was asked to spare — keyed so the release reaches
-   *  exactly the entry the table still holds (`./settings/done.ts`). OUTSIDE
-   *  the stretch record on purpose: a PAID landing's reveal belongs to the
-   *  page the reader is READING, not to the arrival that put it there — it
-   *  outlives `owed` and dies with the page. */
-  let minted:
-    | { readonly file: string; readonly pane: string; readonly keys: ReadonlySet<string> }
-    | undefined
-  const conceal = (): void => {
-    if (minted !== undefined) {
-      concealDone(minted.file, minted.pane, minted.keys)
-      minted = undefined
-    }
-  }
-  onCleanup(conceal)
-  // The reveal's GATES are its law while it stands, not only when it mints:
-  // `aim` asks for the whole page only where BOTH hold, so neither a filter
-  // typed after the landing nor the reader's own flip of the pick may leave
-  // the courtesy running against the reader's words — the answer is taken
-  // down the moment the answer would have stopped existing.
-  createEffect(() => {
-    if (!(unfiltered(narrowed) && doneHiddenOn(props.file))) conceal()
-  })
-  createEffect(() => {
-    const at = landing.owed()
-    if (at !== owing.id || props.file !== owing.file) {
-      // The line belongs to the stretch that said it: the boundary takes
-      // it down, wherever that stretch's six seconds stand. The REVEAL goes
-      // with its page, or with the page being re-asked for a landing — and
-      // stays at a PAID landing's boundary (`at` then undefined the
-      // honourable way): the row somebody was brought to must not snap shut
-      // the moment they start reading it.
-      if (owing.said !== undefined) saying.say(null)
-      if (props.file !== owing.file || at !== undefined) conceal()
-      owing = { file: props.file, id: at, said: undefined }
-    }
-    if (at === undefined || !shown()) return
-    // WHERE THE REVEAL MAY BE ASKED: the pick prunes this page, and nothing
-    // typed does — a filter on the page is the reader's own question, and
-    // the act writes nothing over it (the fold half's own discipline,
-    // `./fold/reading.ts`).
-    const whole = unfiltered(narrowed) && doneHiddenOn(props.file) ? props.held : undefined
-    const aimAt = aim(props.rows, at, declared.told, whole)
-    if (aimAt.kind === "ask") {
+  createEffect(
+    () => {
+      const at = landing.owed()
+      const file = props.file
+      if (at === undefined || !shown()) return { kind: "idle" as const, at, file }
+      // THE REVEAL IS ALREADY SPENT, one memo above this page: a row the pick
+      // hides and the address names is in `props.rows` by the time this runs
+      // (`./PageView.tsx`'s `spared`), so the act asks the drawn rows and
+      // nothing else. What the gate below is still for is the FOLDS: under a
+      // filter the reading has suspended every collapse while the memory
+      // still names the reader's real ones, so an act that wrote there would
+      // un-collapse branches nobody was hiding from it (`./fold/reading.ts`).
+      const typed = !unfiltered(narrowed)
+      const aimAt = aim(props.rows, at, props.declared.told)
       // ASK, and only then: a page that answers the id by itself never has
       // the `told` read — `aim` short-circuits on the chain before the set
-      // is spoken to at all.
-      declared.want([at])
-      // The ask may never arrive even on a live socket — and then the
-      // pre-landing silence comes back exactly where the sentence promises
-      // it cannot: the failure is said in the voice too, once per stretch.
-      // It is NOT the miss: nothing has ruled the id out.
-      //
-      // And the `want` above is NOT a retry of it: a want ridden on the
-      // very failure finds the id still inside the door's own `asking` —
-      // cleared only after the promise settles — so the re-ask that
-      // happens is the next revision's, incidental as the spans',
-      // (`./declared.ts` rules its own span re-asks no sooner). A
-      // REAL retry policy would be the door's to grow, for every scope at
-      // once — this page's contract is only that the ask's loss never goes
-      // untold, which the line above pays in full.
-      if (lost().has(at) && owing.said !== "failure") {
-        owing.said = "failure"
-        saying.say({ tone: "alarm", text: failedSays(at) })
+      // is spoken to at all. The same holds for every read below: each arm
+      // subscribes to what its own answer is made of and to nothing else.
+      if (aimAt.kind === "ask") return { kind: "ask" as const, at, file, lost: props.lost.has(at) }
+      if (aimAt.kind === "miss") return { kind: "miss" as const, at, file, target: aimAt.target }
+      // THE ROWS ARE READ HERE, where the reads are tracked, and what the
+      // effect below is handed is the words it spends: a row off the wire is a
+      // store, so `row.key` and the record a chain's last placement shows are
+      // reactive reads — taken in the callback they would be reads that never
+      // update (Solid's STRICT_READ_UNTRACKED) and the scroll would answer for
+      // whatever the row said on the frame the landing opened.
+      const last = aimAt.chain.at(-1)
+      return {
+        kind: "chain" as const,
+        at,
+        file,
+        // WHICH ROWS THE ACT OPENS — the chain's own ancestors, read here
+        // where the rows are tracked. WHICH OF THEM IS SHUT is the memory's
+        // question and is asked at the write (`./fold/memory.ts`'s
+        // `openFolds`): asked here, this effect would be reading what its own
+        // callback writes — re-run on its own answer, with the still-folded
+        // frame drawn in between (Solid says so, EFFECT_WRITES_OWN_SOURCE).
+        opens: typed ? NO_FOLDS : foldsAlong(aimAt.chain),
+        // The accent answers for the NODE the row landed on shows, not the id
+        // as spelled: the two differ only when the address named a placement,
+        // and the row that wears it (`./focus.ts`'s `data-focused` is matched
+        // on the shown id) is the mirror row then. The scroll is the row as
+        // the document files it, which is the other id.
+        accent: last === undefined ? undefined : shownRecord(last).node.id,
+        record: last?.at.node.id,
       }
-      return
-    }
-    if (aimAt.kind === "miss") {
-      if (owing.said !== "miss") {
-        owing.said = "miss"
-        saying.say({ tone: "alarm", text: missedSays(at, aimAt.target) })
+    },
+    (now) => {
+      if (now.at !== owing.id || now.file !== owing.file) {
+        // The line belongs to the stretch that said it: the boundary takes
+        // it down, wherever that stretch's six seconds stand.
+        if (owing.said !== undefined) saying.say(null)
+        owing = { file: now.file, id: now.at, said: undefined }
       }
-      return
-    }
-    if (aimAt.kind === "reveal") {
-      // The courtesy, spent: the row EXISTS here and the pick is what hides
-      // it — so the places on the way to it are kept out of the sweep, and
-      // the pick's two standing answers never hear about it. Said NOTHING:
-      // the row coming back IS the sentence — and the next pass of this
-      // effect finds the chain the ordinary way and pays the landing. And
-      // the token the release asks for is THE SET THE TABLE NOW HOLDS, so it
-      // is the write's answer that `minted` remembers, never the local copy.
-      const keys = new Set(aimAt.chain.map((row) => row.key))
-      minted = {
-        file: props.file,
-        pane: paneId(),
-        keys: revealDone(props.file, paneId(), keys),
+      if (now.kind === "idle") return
+      if (now.kind === "ask") {
+        props.declared.want([now.at])
+        // The ask may never arrive even on a live socket — and then the
+        // pre-landing silence comes back exactly where the sentence promises
+        // it cannot: the failure is said in the voice too, once per stretch.
+        // It is NOT the miss: nothing has ruled the id out.
+        //
+        // And the `want` above is NOT a retry of it: a want ridden on the
+        // very failure finds the id still inside the door's own `asking` —
+        // cleared only after the promise settles — so the re-ask that
+        // happens is the next revision's, incidental as the spans',
+        // (`./declared.ts` rules its own span re-asks no sooner). A
+        // REAL retry policy would be the door's to grow, for every scope at
+        // once — this page's contract is only that the ask's loss never goes
+        // untold, which the line above pays in full.
+        if (now.lost && owing.said !== "failure") {
+          owing.said = "failure"
+          saying.say({ tone: "alarm", text: failedSays(now.at) })
+        }
+        return
       }
-      return
-    }
-    saying.say(null)
-    const chain = aimAt.chain
-    const shut = shutAlong(chain, folds())
-    if (shut.length > 0) setFolded(shut, false)
-    // The rows carry the same value twice over the frame — the chain's last
-    // placement is the row both the accent and the scroll answer for — so
-    // it is named ONCE: `last`, inside the frame too.
-    const last = chain.at(-1)
-    if (last === undefined) return
-    // The accent answers for the NODE the row landed on shows, not the id as
-    // spelled: the two differ only when the address named a placement, and
-    // the row that wears it (`./focus.ts`'s `data-focused` is matched on the
-    // shown id) is the mirror row then.
-    selectNode(shownRecord(last).node.id)
-    const frame = requestAnimationFrame(() => {
-      // The landing belongs to THIS pane: the SAME outline can sit in two
-      // columns, and the scroll is the pane whose address named the row.
-      if (!shown()) return
-      const row = rowElements.read()?.find(pane?.id, last.at.node.id, "record")
-      if (row === undefined) return
-      bringOntoScreen(row)
-      landing.landed(at)
-    })
-    onCleanup(() => cancelAnimationFrame(frame))
-  })
+      if (now.kind === "miss") {
+        if (owing.said !== "miss") {
+          owing.said = "miss"
+          saying.say({ tone: "alarm", text: missedSays(now.at, now.target) })
+        }
+        return
+      }
+      saying.say(null)
+      openFolds(now.opens)
+      // The chain's last placement is the row both the accent and the scroll
+      // answer for, read once in the frame above and named twice here.
+      if (now.accent === undefined || now.record === undefined) return
+      selectNode(now.accent)
+      const record = now.record
+      const frame = requestAnimationFrame(() => {
+        // The landing belongs to THIS pane: the SAME outline can sit in two
+        // columns, and the scroll is the pane whose address named the row.
+        if (!shown()) return
+        const row = rowElements.read()?.find(pane?.id, record, "record")
+        if (row === undefined) return
+        bringOntoScreen(row)
+        landing.landed(now.at)
+      })
+      return () => cancelAnimationFrame(frame)
+    },
+  )
 
   return (
     <>

@@ -47,7 +47,7 @@
 import type { App } from "@olai/surface"
 import { appName } from "@olai/surface"
 import { Result } from "effect"
-import { type Accessor, createEffect, createRoot, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createRoot, createSignal, onCleanup, runWithOwner } from "solid-js"
 
 import { reachable } from "@olai/web/client/connection/reaching.ts"
 import type { SurfaceReadout } from "@olai/web/client/connection/status.ts"
@@ -133,24 +133,30 @@ export const createName = (opts: FollowName): NameState => {
   // would spin `nameChrome` and the failure pulse for the life of the tab.
   const [tick, pulse] = createSignal(0)
   let inFlight = false
-  return createRoot((dispose) => {
+  return runWithOwner(null, () => createRoot((dispose) => {
     onCleanup(() => { active = false })
-    createEffect(() => {
-      tick() // and the readout below: an edge OR a fresh failure re-considers
-      if (!shouldAsk(opts.readout(), called(), inFlight)) return
-      inFlight = true
-      void opts.ask().then((outcome) => {
-        if (!active) return
-        inFlight = false
-        if (!Result.isSuccess(outcome)) return pulse((n) => n + 1)
-        const landed = landingOf(outcome.success)
-        setCalled(landed.called)
-        opts.named?.(landed.called)
-        setStarted(landed.startedAt)
-      })
-    })
+    createEffect(
+      // and the readout below: an edge OR a fresh failure re-considers
+      () => { tick(); return shouldAsk(opts.readout(), called(), inFlight) },
+      (ask) => {
+        if (!ask) return
+        inFlight = true
+        void opts.ask().then((outcome) => {
+          if (!active) return
+          inFlight = false
+          if (!Result.isSuccess(outcome)) return pulse((n) => n + 1)
+          const landed = landingOf(outcome.success)
+          setCalled(landed.called)
+          opts.named?.(landed.called)
+          setStarted(landed.startedAt)
+        })
+      },
+      // NAMED, because this root is detached: a diagnostic about it would
+      // otherwise say "effect" and leave the reader to guess which one.
+      { name: "deployment-name" },
+    )
     return { called, started, dispose }
-  })
+  }))
 }
 
 /** Install only the scoped handle; retained state belongs to the activation. */

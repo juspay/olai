@@ -352,8 +352,15 @@ export const nodeMenuActions = (args: {
   /** Every node under this row that has children — what the two "all" verbs
    *  name. Passed in rather than walked here: the walk is over Row shape, which
    *  is the tree's business (`../fold/rows.ts`), and this catalog is built for
-   *  a menu somebody has opened. */
-  readonly foldable: ReadonlyArray<Fold>
+   *  a menu somebody has opened.
+   *
+   *  AN ACCESSOR, and that is the cost of the walk rather than a style: this
+   *  catalog is listed inside the panel's own tracking scope, so a list walked
+   *  while LISTING subscribes that scope to every row under this one — six
+   *  hundred sources for a menu of a dozen words, and the whole list re-run on
+   *  any of them (Solid says so: WIDE_SCOPE_DEPS). The walk belongs to the
+   *  press that folds, which is the only reader of it. */
+  readonly foldable: () => ReadonlyArray<Fold>
   readonly go: (route: Route) => void
   readonly record: Undo["record"]
   /** The five panels a tree row draws, each REQUIRED here: a tree row that
@@ -384,12 +391,12 @@ export const nodeMenuActions = (args: {
     {
       id: "expand-all",
       label: "Expand all",
-      run: () => setFolded(args.foldable, false),
+      run: () => setFolded(args.foldable(), false),
     },
     {
       id: "collapse-all",
       label: "Collapse all",
-      run: () => setFolded(args.foldable, true),
+      run: () => setFolded(args.foldable(), true),
     },
   ]
   return subjectMenuActions({

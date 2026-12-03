@@ -17,48 +17,56 @@
  */
 import { expect, test } from "bun:test"
 import type { Hung } from "@olai/plugin-api"
-import { createMemo, createRoot, createSignal } from "solid-js"
+import { createMemo, createRoot, createSignal, flush } from "solid-js"
 
 import { filePagesOver } from "./file-pages.ts"
 import { holdPluginFilePages, pluginFilePages } from "./pages.ts"
 import type { FilePageFace } from "./slots.ts"
 
 test("one page per registration, the same object while other faces come and go", () => {
-  createRoot((dispose) => {
-    const reader: Hung<FilePageFace> = { plugin: "reader", face: () => null }
-    const other: Hung<FilePageFace> = { plugin: "other", face: () => null }
-    const [table, setTable] = createSignal<ReadonlyArray<Hung<FilePageFace>>>([reader])
-    const pages = filePagesOver(table, () => null)
-    const held = pages()[0]
-    expect(held?.by).toEqual({ kind: "reader" })
+  const reader: Hung<FilePageFace> = { plugin: "reader", face: () => null }
+  const other: Hung<FilePageFace> = { plugin: "other", face: () => null }
+  const [table, setTable] = createSignal<ReadonlyArray<Hung<FilePageFace>>>([reader])
+  // The reading is made in a root that owns it; every write below is the test's
+  // own, from outside, with a flush where this reads the answer.
+  const { pages, dispose } = createRoot((stop) => ({ pages: filePagesOver(table, () => null), dispose: stop }))
+  const held = pages()[0]
+  expect(held?.by).toEqual({ kind: "reader" })
 
-    // ANOTHER PLUGIN registers a face, and withdraws it.
-    setTable([reader, other])
-    expect(pages()[0]).toBe(held)
-    setTable([reader])
-    expect(pages()[0]).toBe(held)
-    // ...and the signal moves for a slot this reading does not hold: a new
-    // array of the same registrations.
-    setTable([...table()])
-    expect(pages()[0]).toBe(held)
+  // ANOTHER PLUGIN registers a face, and withdraws it.
+  setTable([reader, other])
+  flush()
+  expect(pages()[0]).toBe(held)
+  setTable([reader])
+  flush()
+  expect(pages()[0]).toBe(held)
+  // ...and the signal moves for a slot this reading does not hold: a new
+  // array of the same registrations.
+  setTable([...table()])
+  flush()
+  expect(pages()[0]).toBe(held)
 
-    // A NEW REGISTRATION by the same plugin is a new page.
-    const again: Hung<FilePageFace> = { plugin: "reader", face: () => null }
-    setTable([again])
-    expect(pages()[0]).not.toBe(held)
-    dispose()
-  })
+  // A NEW REGISTRATION by the same plugin is a new page.
+  const again: Hung<FilePageFace> = { plugin: "reader", face: () => null }
+  setTable([again])
+  flush()
+  expect(pages()[0]).not.toBe(held)
+  dispose()
 })
 
 test("the pages are read through the holder: empty unheld, there once held, empty once released, with no other signal moving", () => {
-  createRoot((dispose) => {
-    const reader: Hung<FilePageFace> = { plugin: "reader", face: () => null }
-    const seen = createMemo(() => pluginFilePages().map((page) => page.by))
-    expect(seen()).toEqual([])
-    const release = holdPluginFilePages(filePagesOver(() => [reader], () => null))
-    expect(seen()).toEqual([{ kind: "reader" }])
-    release()
-    expect(seen()).toEqual([])
-    dispose()
-  })
+  const reader: Hung<FilePageFace> = { plugin: "reader", face: () => null }
+  const { seen, pages, dispose } = createRoot((stop) => ({
+    seen: createMemo(() => pluginFilePages().map((page) => page.by)),
+    pages: filePagesOver(() => [reader], () => null),
+    dispose: stop,
+  }))
+  expect(seen()).toEqual([])
+  const release = holdPluginFilePages(pages)
+  flush()
+  expect(seen()).toEqual([{ kind: "reader" }])
+  release()
+  flush()
+  expect(seen()).toEqual([])
+  dispose()
 })

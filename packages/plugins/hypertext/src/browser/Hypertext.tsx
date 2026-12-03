@@ -106,9 +106,8 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
 } from "solid-js"
 
@@ -608,13 +607,35 @@ export function Hypertext(props: { readonly file: string }) {
     })
   }
 
-  createEffect(() => {
-    if (shown() && latest !== undefined) reported(latest)
+  createEffect(() => shown(), (seen) => {
+    if (seen && latest !== undefined) reported(latest)
   })
+
+  /**
+   * WHERE THIS FRAME HAS ALREADY TAKEN THE READER, as a plain record beside
+   * the router's own word for it.
+   *
+   * The owed half of a landing must be read WITHOUT becoming a reason to run
+   * again: the re-pointing effect below cannot take `landing.owed()` as an
+   * input, because a landing being SPENT is not a reason to fetch the file
+   * again. So what that effect reads is this record — written where the
+   * landing is spent ({@link Landfall.landed}, in the effect that performs
+   * the act) and compared against the slug the router publishes as a fact
+   * (`landing.at()`, which that effect already watches). A slug this frame
+   * has not arrived at is a slug it still owes.
+   */
+  let arrived: { readonly file: string; readonly at: string } | undefined
+  /** WHAT THE NEXT POINTING IS MADE OF, READ AT THE EVENT — the frame's own
+   *  `ref` and the walk-off timer, neither of which is a tracking scope and
+   *  neither of which needs to be: a read taken where the gesture happens is
+   *  the freshest answer there is, and the owed half can be the router's own
+   *  here because nothing follows these reads. */
+  const asked = (): Pointed & { readonly file: string } =>
+    ({ file: props.file, rev: rev(), at: landing.owed() })
 
   /** The file itself, at its own address on the media route — a fresh URL every
    *  time, for {@link VISIT}'s reason. */
-  const show = () => {
+  const show = (aim: Pointed & { readonly file: string }) => {
     visits += 1
     // THE FRAGMENT RIDES ON THE FRAME'S OWN URL, which is the whole of what
     // landing on a section costs for this kind of file. A `.html` is a document
@@ -642,8 +663,8 @@ export function Hypertext(props: { readonly file: string }) {
     // to find the id, and the anchor's position has to come back out — and a
     // landing spent by a frame that turned out to have no such id would be an
     // act nobody performed.
-    const at = landing.owed()
-    point(`${mediaHref(props.file)}?${VISIT}=${visits}${anchor(at)}`, { rev: rev(), at })
+    const at = aim.at
+    point(`${mediaHref(aim.file)}?${VISIT}=${visits}${anchor(at)}`, { rev: aim.rev, at })
   }
 
   /** Put the file back, or — once the budget is out — nothing at all, which is
@@ -653,7 +674,7 @@ export function Hypertext(props: { readonly file: string }) {
   const bring = () => {
     walkOffs += 1
     if (walkOffs > WALK_OFFS) point("about:blank")
-    else show()
+    else show(asked())
   }
 
   const loaded = () => {
@@ -688,7 +709,7 @@ export function Hypertext(props: { readonly file: string }) {
     frameLink = undefined
   }
   onCleanup(clearLink)
-  createEffect(on(() => [shown(), rev(), landing.at()], clearLink, { defer: true }))
+  createEffect(() => [shown(), rev(), landing.at()] as const, () => { clearLink() }, { defer: true })
   const link = (said: Extract<ReturnType<typeof heard>, { kind: "link" }>) => {
     if (!shown() || !frame) return
     if (!frameLink || frameLink.getAttribute("href") !== said.href) {
@@ -730,10 +751,10 @@ export function Hypertext(props: { readonly file: string }) {
   // or it is somebody else's message, and somebody else's message is dropped
   // before its shape is even looked at (`seal.ts` owns the shape).
   //
-  // In `onMount`, which is the shape every window listener in this client has
+  // In `onSettled`, which is the shape every window listener in this client has
   // (`../palette/Shortcuts.tsx`, `../edit/Editable.tsx`) and the one that makes
   // the ref below a fact rather than a hope: the element exists by then.
-  onMount(() => {
+  onSettled(() => {
     const listen = (event: MessageEvent) => {
       if (event.source !== frame?.contentWindow) return
       // WHAT WAS SAID, decided once and carried as a name (`seal.ts`'s `Said`).
@@ -788,7 +809,7 @@ export function Hypertext(props: { readonly file: string }) {
       reported(said.height)
     }
     window.addEventListener("message", listen)
-    onCleanup(() => window.removeEventListener("message", listen))
+    return () => window.removeEventListener("message", listen)
   })
 
   /**
@@ -879,17 +900,20 @@ export function Hypertext(props: { readonly file: string }) {
    * up, and that is what this reads. {@link UNMOVED} is how much of it is noise.
    */
   createEffect(() => {
+    // The frame's height is TRACKED and not merely read: it is what makes the
+    // arithmetic below land where the reader will be looking — and whether the
+    // hang detector may start, because a correction against the guess is not an
+    // act the two seconds should count from.
+    //
+    // THE FILE rides along because the arrival this effect performs is
+    // recorded against it ({@link arrived}), and a prop is read where a
+    // tracking scope can see it.
+    return [shown(), landedAt(), measured(), landing.at(), props.file] as const
+  }, ([seen, top, height, owed, file]) => {
     clearTimeout(correcting)
-    if (!shown()) return
-    onCleanup(() => clearTimeout(correcting))
-    const top = landedAt()
-    // Tracked, not read: the frame's height is what makes the arithmetic below
-    // land where the reader will be looking — and whether the hang detector
-    // may start, because a correction against the guess is not an act the
-    // two seconds should count from.
-    const height = measured()
+    if (!seen) return
     if (top === undefined || frame === undefined || over) return
-    if (pointed?.at === undefined || landing.at() === undefined) return
+    if (pointed?.at === undefined || owed === undefined) return
     const box = frame
     const at = pointed.at
     const painted = requestAnimationFrame(() => {
@@ -933,9 +957,14 @@ export function Hypertext(props: { readonly file: string }) {
       // settles — it reads `pointed`, which is a fact about the document in the
       // frame — so the last run is still the one with the geometry the reader
       // actually sees.
+      //
+      // WRITTEN BESIDE THE SIGNAL, as {@link arrived} says: the re-pointing
+      // effect may not watch the owed half, so this plain record is how it
+      // learns that this slug is no longer an act.
+      arrived = { file, at }
       landing.landed(at)
     })
-    onCleanup(() => cancelAnimationFrame(painted))
+    return () => { clearTimeout(correcting); cancelAnimationFrame(painted) }
   })
 
   // A pending question outlives nothing: an unmounted component must not leave
@@ -1004,7 +1033,8 @@ export function Hypertext(props: { readonly file: string }) {
   // stopped being true the cost is one re-pointing at the file already shown,
   // which is what a walk-off already does and what the budget above bounds.
   createEffect(
-    on(() => [rev(), landing.at()] as const, ([now, at]) => {
+    () => [rev(), landing.at(), props.file] as const,
+    ([now, at, file]) => {
       // The head can withdraw before the page reading replaces this frame.
       // Absence is not a new revision to fetch: keep the last loaded document
       // for that gap, as the image/PDF pointing helper does.
@@ -1019,12 +1049,18 @@ export function Hypertext(props: { readonly file: string }) {
       // The REVISION is the other half of the condition and not an oversight:
       // a file that moved on disk has to be fetched whatever the address says.
       // Compared against the document in the frame ({@link pointed}) rather
-      // than against `on`'s own previous input, which is not there to compare
-      // with — a deferred `on` skips its first run without recording it.
+      // than against this effect's own previous value, which is not there to
+      // compare with — a deferred effect skips its first run without recording
+      // it.
       if (at === undefined && pointed !== undefined && pointed.rev === now) return
       walkOffs = 0
-      show()
-    }, { defer: true }),
+      // WHAT THIS POINTING IS MADE OF comes from the compute above, which is
+      // where a read is seen — and the owed half from {@link arrived}, which
+      // is the one fact this effect may not watch: a slug the frame has
+      // already taken the reader to rides along no further.
+      show({ file, rev: now, at: arrived?.file === file && arrived.at === at ? undefined : at })
+    },
+    { defer: true },
   )
 
   return (
@@ -1051,10 +1087,12 @@ export function Hypertext(props: { readonly file: string }) {
       <iframe hidden={unreadable()}
       // The element, and its first address, in one step: assigning `src` here
       // happens before insertion, so there is no `about:blank` load ahead of
-      // the sealed one and the count starts honest.
+      // the sealed one and the count starts honest. What the address is made
+      // of is read HERE, at the ref, which is as late as a first pointing can
+      // be read and later than any value stood up ahead of it.
       ref={(element) => {
         frame = element
-        show()
+        show(asked())
       }}
       onLoad={loaded}
       // `allow-scripts` and NOTHING ELSE. What is absent is what matters:

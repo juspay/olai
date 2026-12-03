@@ -1,5 +1,5 @@
 /** A tab's prepared commit survives closing the panel and plugin rebuilds. */
-import { batch, createSignal } from "solid-js"
+import { createSignal } from "solid-js"
 
 export const preparation = {
   typed: createSignal<string | null>(null),
@@ -28,7 +28,8 @@ export const prepareForRepository = (identity: string): (() => void) => {
   owner = token
   if (repository !== identity) {
     repository = identity
-    batch(() => { preparation.typed[1](null); preparation.dropped[1](new Set<string>()) })
+    preparation.typed[1](null)
+    preparation.dropped[1](new Set<string>())
   }
   return () => { if (owner === token) owner = undefined }
 }

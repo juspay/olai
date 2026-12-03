@@ -70,10 +70,9 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  type JSX,
-  type Signal,
-  on,
+  flush,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { wikilinkFor, wikilinkOffers } from "@olai/format"
 import { tagText } from "@olai/prose/tags.ts"
@@ -180,9 +179,37 @@ export interface Listing {
   readonly failure: Accessor<string | null>
 }
 
+/** The one empty list every "nothing is armed" answer gives back. */
+const NO_CHOICES: ReadonlyArray<Choice> = []
+/**
+ * ...and the one every ARMED list that has nothing in it gives back too.
+ *
+ * An armed trigger whose rows are empty is as ordinary an answer as no
+ * trigger at all — a `#` whose vocabulary has not landed, a phrase no day
+ * matches, a `((` the server found nothing for — and it is the answer on
+ * every keystroke while one of those is true. A fresh `[]` per run is a
+ * new-but-equal array that no equality closes over, so every reader of the
+ * list would wake for a question nobody asked (Solid says so,
+ * UNSTABLE_MEMO_OUTPUT). A list with rows in it is minted per run as it
+ * always was: the rows carry closures over the trigger they were offered
+ * for, and nothing equal about them is reusable.
+ */
+const offering = <T,>(
+  rows: ReadonlyArray<T>,
+  choiceOf: (one: T) => Choice,
+): ReadonlyArray<Choice> => rows.length === 0 ? NO_CHOICES : rows.map(choiceOf)
+/** WHAT ESCAPE SHUT, as whoever owns it keeps it: a token this field has
+ *  dismissed, and the way to say another one is dismissed. A host that keeps
+ *  it beyond the field's own life hands one in (`../edit/editing.tsx` keys it
+ *  by draft slot); a field without a host keeps its own. */
+export interface Dismissal {
+  readonly dismissed: Accessor<string | null>
+  readonly dismiss: (token: string | null) => void
+}
+
 export const createCompletion = (field: {
   /** Escape belongs to this draft, including when its editor is rebuilt. */
-  readonly dismissal?: Signal<string | null>
+  readonly dismissal?: Dismissal
   /** What is in the editor right now. */
   readonly text: Accessor<string>
   /** Where the caret is in it. */
@@ -206,7 +233,10 @@ export const createCompletion = (field: {
   readonly from?: Accessor<string>
 }): Completion => {
   const today = useToday()
-  const [dismissed, setDismissed] = field.dismissal ?? createSignal<string | null>(null)
+  const own = createSignal<string | null>(null)
+  const dismissed: Accessor<string | null> = field.dismissal?.dismissed ?? own[0]
+  const setDismissed: (token: string | null) => void = field.dismissal?.dismiss
+    ?? ((token) => { own[1](token) })
 
   /** What the caret is inside, minus anything Escape has shut.
    *
@@ -216,7 +246,7 @@ export const createCompletion = (field: {
   const trigger = createMemo<Trigger | null>(() => {
     const found = triggerIn(field.text(), field.caret())
     return found === null || tokenOf(found) === dismissed() ? null : found
-  }, null, { equals: sameTrigger })
+  }, { equals: sameTrigger })
 
   /** WHICH token a dismissal is about: the widget and where it starts, so the
    *  same `#` keeps its dismissal while it is being typed and a second one
@@ -252,10 +282,14 @@ export const createCompletion = (field: {
    *  a fourth trigger could not quietly render node hits. */
   const choices = createMemo<ReadonlyArray<Choice>>(() => {
     const found = trigger()
-    if (found === null) return []
+    // ONE empty list, not a fresh one per run: nothing armed is the answer
+    // this memo gives on nearly every keystroke, and a new-but-equal array
+    // there wakes every reader of the list for a question nobody asked
+    // (Solid says so, UNSTABLE_MEMO_OUTPUT).
+    if (found === null) return NO_CHOICES
     switch (found.kind) {
       case "date":
-        return naturalDays(found.query, today()).map((named) => ({
+        return offering(naturalDays(found.query, today()), (named) => ({
           id: named.day,
           label: named.phrase,
           hint: dayLabel(named.day),
@@ -277,7 +311,7 @@ export const createCompletion = (field: {
         // exists so that where the sigil sits is not a claim made at a call
         // site, and re-spelling it here would be the round trip split across a
         // helper and a template literal.
-        return tags.rows().map((tag) => {
+        return offering(tags.rows(), (tag) => {
           const written = tagText({ sigil: found.sigil, tag: tag.name })
           return {
           id: written,
@@ -309,7 +343,7 @@ export const createCompletion = (field: {
         // RECORDS, asked for on the request and answered in the type
         // (`../search/nodes.ts`): what this widget writes is a mirror, which
         // names a node id.
-        return nodes.hits().map((hit) => ({
+        return offering(nodes.hits(), (hit) => ({
           id: hit.id,
           label: hit.title,
           from: hit.file,
@@ -328,8 +362,8 @@ export const createCompletion = (field: {
         const served = servedDirectory()
         const claims = served?.claims()
         const names = served?.names()
-        if (claims === undefined || names === undefined) return []
-        return wikilinkOffers(names, claims, found.query, LIMIT).map((offer) => ({
+        if (claims === undefined || names === undefined) return NO_CHOICES
+        return offering(wikilinkOffers(names, claims, found.query, LIMIT), (offer) => ({
           id: offer.path,
           label: offer.name,
           // The PATH beside the name, so two notes of one name are two rows a
@@ -359,7 +393,7 @@ export const createCompletion = (field: {
   // the answer a person typing towards something wants. Keyed on the QUERY
   // rather than on the rows, so walking the list with the arrows does not reset
   // it and hits arriving from the server do not either.
-  createEffect(on(() => trigger()?.query ?? null, cursor.top))
+  createEffect(() => trigger()?.query ?? null, () => { cursor.top() })
 
   /**
    * A refused CALL, from whichever list is a question — one accessor, because
@@ -404,6 +438,17 @@ export const createCompletion = (field: {
   return {
     Panel: () => <Completions listing={listing} />,
     key: (event) => {
+      // WHAT THE FIELD SAYS NOW, not what it said before this keystroke's own
+      // `input`. A key and the edit it follows can land in ONE task — a paste,
+      // an IME commit, a hand that types on and presses `Enter` before the
+      // rows have caught up — and Solid holds a write until the task ends, so
+      // every reading below (the armed trigger, and the taker each row carries)
+      // would answer for the question BEFORE the one that is in the box. That
+      // is exactly the window this door is gated for (`@olai/web`'s `spend`):
+      // ungated, the key writes the row of a question the reader has already
+      // typed past. Draining here is what a person's own hands buy for free,
+      // one task apart.
+      flush()
       const found = trigger()
       // NOTHING ON SCREEN TAKES NOTHING. A trigger with no matches draws no
       // popup, and a key that a person cannot see the effect of must go on

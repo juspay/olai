@@ -2,7 +2,7 @@
 # store (kolu's own hydrate script, off the pin — `nix/kolu.nix`'s
 # `hydrateScript`) rather than installed from
 # bun.lock, so their own imports (effect, @effect/platform-node, solid-js,
-# @solid-primitives/*, …) resolve by walking up out of
+# @solidjs/web, @solid-primitives/*, …) resolve by walking up out of
 # node_modules/@kolu/<name> to the ROOT node_modules.
 #
 # The isolated linker satisfies every one of them because each is a direct
@@ -25,7 +25,18 @@
 [install]
 linker = "isolated"
 
-# The client's browser globals, for unit tests that import its modules in
-# Node. The file says why it exists and how little it defines.
+# THREE PRELOADS, and the first one is the loader. `solid-jsx-preload.ts` puts
+# Solid's compiler in front of Bun's own JSX, which emits an import Solid 2
+# does not publish — without it any test that reaches a `.tsx` fails to load.
+# The browser suite needs the same thing from a `bun <script>` run, so it is
+# named a second time in `packages/tests/bunfig.toml`; both files say why.
+#
+# `solid-diagnostics-preload.ts` fails a browser-leg test on any diagnostic
+# Solid's development build raises, and refuses a browser leg that resolved
+# the production build. It does nothing in the other two legs.
+#
+# `bun-test-preload.ts` is the client's browser globals, for unit tests that
+# import its modules in Node. The file says why it exists and how little it
+# defines.
 [test]
-preload = ["./scripts/bun-test-preload.ts"]
+preload = ["./scripts/solid-jsx-preload.ts", "./scripts/solid-diagnostics-preload.ts", "./scripts/bun-test-preload.ts"]

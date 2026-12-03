@@ -27,11 +27,12 @@
  * throw because "no filter" is a real thing to be, unlike a missing router.
  */
 
-import { createContext, createMemo, createSelector, type JSX, useContext } from "solid-js"
+import { type Accessor, createContext, createMemo, useContext } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
+import type { JSX } from "@solidjs/web"
+import type { MatchedNode } from "@olai/format"
 
 const NO_NEEDLES: ReadonlyArray<string> = []
-import type { Accessor } from "solid-js"
-import type { MatchedNode } from "@olai/format"
 
 /**
  * The three parts of the page's reading (`./narrowing.ts`) that a ROW asks for:
@@ -62,8 +63,8 @@ export function NarrowedProvider(props: {
 }) {
   const selected = () => props.narrowed.selected()
   const answered = createMemo(() => selected() !== null)
-  const matches = createSelector(selected, (id: string, found) => found?.has(id) === true)
-  const behind = createSelector(selected, (id: string, found) => found?.get(id)?.matched === "desc")
+  const matches = createMembership(() => selected()?.keys() ?? [])
+  const behind = createMembership(() => [...(selected() ?? [])].flatMap(([id, found]) => found.matched === "desc" ? [id] : []))
   const narrowed: Narrowed = {
     active: () => props.narrowed.active(), selected,
     needles: () => props.narrowed.needles(),
@@ -71,9 +72,9 @@ export function NarrowedProvider(props: {
     behind,
   }
   return (
-    <NarrowedContext.Provider value={narrowed}>
+    <NarrowedContext value={narrowed}>
       {props.children}
-    </NarrowedContext.Provider>
+    </NarrowedContext>
   )
 }
 

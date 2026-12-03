@@ -68,13 +68,13 @@ import { heldService } from "@olai/ui-primitives/held.ts"
  * the wire returns, and without it those spans would stay plain for as long as
  * the message is on screen.
  *
- * ## Why this is not a `createResource`
+ * ## Why this is not a `createSettled`
  *
  * The doors beside it are (`../search/nodes.ts` and `../complete/asking.ts`
  * through `../settled.ts`, and `../filter/asking.ts` with its own), and they
  * ask a different KIND of question: one query, one answer, and an
  * answer to a query the reader has moved on from is worthless — which is
- * exactly what that primitive is for, since it drops the answer to a source
+ * exactly what that asker is for, since it drops the answer to a source
  * that has since moved. Nothing here is ever stale. Answers ACCUMULATE, in any
  * order, into one map of what this message has been told; an id answered a
  * second later is as true as one answered at once, and the last answer must
@@ -99,7 +99,7 @@ import { heldService } from "@olai/ui-primitives/held.ts"
  */
 
 import { Result } from "effect"
-import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
 
 import type { NamedAnswer, OpFailure } from "@olai/format"
 import { reachable } from "@olai/web/client/connection/reaching.ts"
@@ -173,8 +173,21 @@ export interface Declared {
   readonly told: (id: string) => string | null | undefined
 }
 
+/** THE ACTIVATION'S DECLARATION SCOPE: one batching wire, the failure it last
+ *  had to report, and the teardown the activation releases with. Minted once
+ *  per activation (`../browser.tsx`) and held for it. */
+export interface Declarations {
+  /** One declarer over this scope — a panel's, a page's — owned by the caller
+   *  that mints it. */
+  readonly create: (
+    failure?: (message: string, ids: ReadonlyArray<string>) => void,
+    asks?: Accessor<ReadonlyArray<string>>,
+  ) => Declared
+  readonly failure: Accessor<string | null>
+  readonly clear: () => void
+}
 
-export const createDeclarations = () => {
+export const createDeclarations = (): Declarations => {
 /** How many questions have left this tab. The batch's own name, minted where
  *  the question is made. */
 let asked = 0
@@ -274,7 +287,7 @@ let reported = 0
  * answer's QUESTION against what is wanted now, and `../filter/asking.ts` does
  * the same by identity. Neither fits here — there is no question the reader is
  * typing and no settle to sit behind (the header says why this is not a
- * `createResource` at all) — so what is left is the order the calls LEFT in,
+ * `createSettled` at all) — so what is left is the order the calls LEFT in,
  * which is a counter.
  */
 const said = (seq: number, message: string | null): void => {
@@ -296,6 +309,7 @@ const said = (seq: number, message: string | null): void => {
  */
 const createDeclared = (
   failure?: (message: string, ids: ReadonlyArray<string>) => void,
+  asks?: Accessor<ReadonlyArray<string>>,
 ): Declared => {
   let alive = true
   const mine = generation
@@ -316,6 +330,13 @@ const createDeclared = (
    * mutation in place is a change nothing hears about.
    */
   const [known, setKnown] = createSignal<ReadonlyMap<string, Named | null>>(new Map())
+  /** WHAT THE MAP NOW HOLDS, as a plain value beside the signal that publishes
+   *  it — `@olai/ui-primitives/held.ts`'s shape. The asking below is imperative
+   *  and must know what it has already been told, including what landed in this
+   *  same frame; a signal read there would both be a read in an effect's apply
+   *  phase and answer with the map from before the landing. */
+  let standing: ReadonlyMap<string, Named | null> = new Map()
+  const learn = (next: ReadonlyMap<string, Named | null>): void => { standing = next; setKnown(next) }
   /** Ids in a call that has not come back — a fact about a CALL rather than
    *  about what an id means, which is why it is beside the map and not in it.
    *  A plain set: nothing on screen changes when a question leaves. */
@@ -323,54 +344,65 @@ const createDeclared = (
   /** What this message is asking about, as its rendered answer last read. A
    *  plain signal with no equality of its own: a list that has not changed
    *  costs one filter that finds nothing fresh, where a custom `equals` would
-   *  cost a rule about the order `markNodeRefs` returns spans in. */
-  const [wanted, setWanted] = createSignal<ReadonlyArray<string>>([])
+   *  cost a rule about the order `markNodeRefs` returns spans in.
+   *
+   *  A reader whose ids are a reading hands them in as `asks`, and the
+   *  question is that reading; one that learns them while drawing (the
+   *  marking pass) says them through {@link Declared.want}. */
+  const [told, setWanted] = createSignal<ReadonlyArray<string>>([])
+  const wanted = asks ?? told
 
-  createEffect(() => {
-    const ids = wanted()
-    // NOTHING IS ASKED INTO A DEAD SOCKET, and nothing is queued: the spans
-    // stay plain, which is what they are before any answer, and tracking the
-    // readout is what asks again when the wire comes back.
-    if (!reachable(connectionReadout())) return
-    // `untrack`: what is known is read to decide what to ask, and an answer
-    // landing is not a reason to ask again.
-    const told = untrack(known)
-    const fresh = ids.filter((id) => !told.has(id) && !asking.has(id))
-    if (fresh.length === 0) return
-    for (const id of fresh) asking.add(id)
-    // DESTRUCTURED, so what the continuation below holds for the length of a
-    // round trip is a number and a promise rather than the batch — whose `ids`
-    // is every backticked id on screen, retained once per message.
-    const { seq, answer } = askAll(fresh)
-    void answer
-      .then((outcome) => {
-        if (!alive || mine !== generation) return
-        if (Result.isFailure(outcome)) {
-          // NOT WRITTEN DOWN AS A NO — a call that did not arrive said nothing
-          // about these ids, so they are asked again by the next frame of a
-          // streaming answer or by the wire coming back.
-          said(seq, outcome.failure.message)
-          failure?.(outcome.failure.message, fresh)
-          return
-        }
-        said(seq, null)
-        // EVERY ID ASKED ABOUT IS WRITTEN DOWN, the ones the set does not
-        // declare included — which is most of the backticks in any paragraph,
-        // and the whole reason a settled message stops asking. The batch
-        // answered every message on screen; this one reads the ids it asked.
-        const next = new Map(untrack(known))
-        for (const id of fresh) next.set(id, outcome.success.get(id) ?? null)
-        setKnown(next)
-      })
-      // WHATEVER HAPPENED, THE QUESTION IS OVER. A `runAsync` rejects only on a
-      // DEFECT, which belongs in the console loudly (`../run.ts`) and is not
-      // caught here — but ids left in flight for a promise that will never
-      // settle are a message that stops asking and never marks again, silently,
-      // which is a bug hiding a bug.
-      .finally(() => {
-        for (const id of fresh) asking.delete(id)
-      })
-  })
+  createEffect(
+    () => {
+      const ids = wanted()
+      // NOTHING IS ASKED INTO A DEAD SOCKET, and nothing is queued: the spans
+      // stay plain, which is what they are before any answer, and tracking the
+      // readout is what asks again when the wire comes back.
+      return reachable(connectionReadout()) ? ids : undefined
+    },
+    (ids) => {
+      if (ids === undefined) return
+      // What is known is read to decide what to ask, and an answer landing is
+      // not a reason to ask again — which the plain map above gives for
+      // nothing: it is not a source, so this phase tracks nothing.
+      const told = standing
+      const fresh = ids.filter((id) => !told.has(id) && !asking.has(id))
+      if (fresh.length === 0) return
+      for (const id of fresh) asking.add(id)
+      // DESTRUCTURED, so what the continuation below holds for the length of a
+      // round trip is a number and a promise rather than the batch — whose `ids`
+      // is every backticked id on screen, retained once per message.
+      const { seq, answer } = askAll(fresh)
+      void answer
+        .then((outcome) => {
+          if (!alive || mine !== generation) return
+          if (Result.isFailure(outcome)) {
+            // NOT WRITTEN DOWN AS A NO — a call that did not arrive said nothing
+            // about these ids, so they are asked again by the next frame of a
+            // streaming answer or by the wire coming back.
+            said(seq, outcome.failure.message)
+            failure?.(outcome.failure.message, fresh)
+            return
+          }
+          said(seq, null)
+          // EVERY ID ASKED ABOUT IS WRITTEN DOWN, the ones the set does not
+          // declare included — which is most of the backticks in any paragraph,
+          // and the whole reason a settled message stops asking. The batch
+          // answered every message on screen; this one reads the ids it asked.
+          const next = new Map(standing)
+          for (const id of fresh) next.set(id, outcome.success.get(id) ?? null)
+          learn(next)
+        })
+        // WHATEVER HAPPENED, THE QUESTION IS OVER. A `runAsync` rejects only on a
+        // DEFECT, which belongs in the console loudly (`../run.ts`) and is not
+        // caught here — but ids left in flight for a promise that will never
+        // settle are a message that stops asking and never marks again, silently,
+        // which is a bug hiding a bug.
+        .finally(() => {
+          for (const id of fresh) asking.delete(id)
+        })
+    },
+  )
 
   return {
     title: (id) => known().get(id)?.title ?? null,
@@ -388,11 +420,32 @@ const clearDeclared = (): void => { ++generation; cancelGather?.(); cancelGather
   onCleanup(clearDeclared)
   return { create: createDeclared, failure: declaringFailure, clear: clearDeclared }
 }
-const heldDeclarations = heldService<ReturnType<typeof createDeclarations>>()
-export const holdDeclarations = heldDeclarations.hold
-export const createDeclared = (failure?: (message: string, ids: ReadonlyArray<string>) => void): Declared => {
-  const owner = heldDeclarations.read()
+const heldDeclarations = heldService<Declarations>()
+/** WHICH SCOPE IS IN, as a plain value beside the signal that publishes it —
+ *  `held.ts`'s own guard, kept here because the two reads are different
+ *  questions. {@link declaringFailure} is drawn, so it reads the signal and
+ *  follows the row arriving and leaving. {@link createDeclared} is SETUP: it
+ *  is called while a component is being made, mints the scope's own effect
+ *  under that component's owner, and a signal read there is one that can never
+ *  update (STRICT_READ_UNTRACKED). Every declarer is a face of this row, so
+ *  the hold is in before the first of them is made and the component is
+ *  disposed with it; the plain record answers that moment exactly, and clears
+ *  by identity so a stopped activation cannot take a replacement's scope out. */
+let standing: Declarations | undefined
+export const holdDeclarations = (scope: Declarations): (() => void) => {
+  const drop = heldDeclarations.hold(scope)
+  standing = scope
+  return () => {
+    if (standing === scope) standing = undefined
+    drop()
+  }
+}
+export const createDeclared = (
+  failure?: (message: string, ids: ReadonlyArray<string>) => void,
+  asks?: Accessor<ReadonlyArray<string>>,
+): Declared => {
+  const owner = standing
   if (!owner) throw new Error("declarations outside the outlines activation")
-  return owner.create(failure)
+  return owner.create(failure, asks)
 }
 export const declaringFailure: Accessor<string | null> = () => heldDeclarations.read()?.failure() ?? null

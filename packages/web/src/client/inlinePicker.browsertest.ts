@@ -2,16 +2,18 @@
  * The open/shut machine both chat pickers run on (`./inlinePicker.ts`), as its
  * transitions and as what it hands the dismissal.
  *
- * ## WHY THE DISMISSAL IS STUBBED, which is not a preference
+ * Under the browser condition, because every case is a press followed by a
+ * read of what the picker is up over: on a server-resolved Solid the state
+ * signal's write is never visible to the read after it, so a toggle would be
+ * asserted against the value it started from (`justfile`'s `test` leg). Each
+ * press is `flush`ed, which is what a real one gets from the frame it happens
+ * in.
  *
- * `./dismiss.ts` reaches Kobalte's two gesture primitives, and importing
- * `@kobalte/core` under the resolution `bun test` gives it — SolidJS's SERVER
- * build — throws where the library evaluates a client-only `template()` at
- * module scope. Nothing else in this client has a unit test that imports it, so
- * this is the first file to meet that wall. So the module is replaced before the
- * subject is loaded, and the test is BETTER for it rather than merely possible:
- * what the picker hands over is exactly the wiring the two call sites used to
- * spell twice, and a stub is the only way to read it back.
+ * ## WHY THE DISMISSAL IS STUBBED
+ *
+ * What the picker hands over is exactly the wiring the two call sites used to
+ * spell twice, and a stub is the only way to read it back. So the module is
+ * replaced before the subject is loaded.
  *
  * The stub is safe because nothing else in this package imports `./dismiss.ts`
  * from a test — the day something does, it would get this one, and this comment
@@ -19,19 +21,20 @@
  *
  * ## AND WHAT IS STILL NOT HERE
  *
- * The GESTURES themselves. `bun test`'s resolution runs no effects, and both of
- * Kobalte's primitives are effects, so a case that pressed a pointer outside
- * would pass having listened to nothing. Those are pinned where they can happen,
- * in a browser: `packages/plugins/chat/e2e/features/the_agent.feature` holds the three ways out of the
- * conversations list, and `features/dismiss_stack.feature` holds which panel a
- * gesture is for.
+ * The GESTURES themselves, because the module that listens for them is the one
+ * stubbed out above: what a pointer press outside the list does is
+ * `./dismiss.ts`'s own, and nothing here loads it. They are pinned where they
+ * can happen, in a browser:
+ * `packages/plugins/chat/e2e/features/the_agent.feature` holds the three ways
+ * out of the conversations list, and `features/dismiss_stack.feature` holds
+ * which panel a gesture is for.
  *
  * Nothing here asks what a picker LOOKS like. The classes, the anchoring and the
  * rows are the call sites' and are not this module's to have an opinion about.
  */
 
 import { expect, mock, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, createSignal, flush, getOwner, type Owner, runWithOwner } from "solid-js"
 
 import type { Dismissable } from "./dismiss.ts"
 import type { InlinePicker, PickerSeat, PickerState } from "./inlinePicker.ts"
@@ -48,31 +51,52 @@ mock.module("./dismiss.ts", () => ({
 
 // AFTER the stub, and that is the whole reason this import is dynamic: a static
 // one is evaluated before anything in this file runs, and would load the real
-// module — and its `@kobalte/core` — first.
+// module first.
 const { createInlinePicker } = await import("./inlinePicker.ts")
+
+/** A drawing of the list, the way the `<Show>` inside a component makes one:
+ *  under the picker's owner, so it goes with the picker, and droppable on its
+ *  own, which is the `<Show>` letting the list go. `bind` is what the list's
+ *  `ref` is handed. */
+interface Drawing {
+  readonly bind: (el: HTMLElement) => void
+  readonly drop: () => void
+}
 
 /** An owner, because the state behind the list is a signal and Solid wants one.
  *  It is disposed at the end of every case, which is also what runs the
- *  cleanups the disposal case is about. */
+ *  cleanups the disposal case is about — and the case's own body runs OUTSIDE
+ *  it, because a press, and a ref landing on an element, are imperative work
+ *  rather than anything a component body does. */
 const withPicker = <T>(
   opening: () => T,
   run: (
     picker: InlinePicker<T>,
     dismissal: Dismissable,
     dispose: () => void,
+    draw: () => Drawing,
   ) => void,
   seat?: PickerSeat<T>,
+  /** The caller's "what it is up over has gone", when the case is about one. */
+  stale?: (over: T) => boolean,
 ): void => {
-  createRoot((dispose) => {
-    // Cleared first, so a case reads the dismissal THIS picker wired and never
-    // the one before it.
-    wired = undefined
-    const picker = createInlinePicker({ opening }, seat)
-    const dismissal = wired
-    if (dismissal === undefined) throw new Error("the picker wired no dismissal")
-    run(picker, dismissal, dispose)
+  // Cleared first, so a case reads the dismissal THIS picker wired and never
+  // the one before it.
+  wired = undefined
+  const { picker, owner, dispose } = createRoot((dispose) => ({
+    picker: createInlinePicker({ opening, stale }, seat),
+    owner: getOwner() as Owner,
+    dispose,
+  }))
+  const dismissal = wired
+  if (dismissal === undefined) throw new Error("the picker wired no dismissal")
+  const draw = (): Drawing =>
+    runWithOwner(owner, () => createRoot((drop) => ({ bind: picker.listRef(), drop })))
+  try {
+    run(picker, dismissal, dispose, draw)
+  } finally {
     dispose()
-  })
+  }
 }
 
 /** A control that counts the times the caret was handed back to it. Not an
@@ -101,6 +125,7 @@ test("it rests SHUT, and a shut picker is up over nothing", () => {
 test("a press puts it up over what `opening` answers", () => {
   withPicker(() => "start here", (picker) => {
     picker.toggle()
+    flush()
     expect(picker.open()).toBe(true)
     expect(picker.showing()).toBe("start here")
   })
@@ -111,11 +136,15 @@ test("shutting cannot leave anything behind", () => {
   // what somebody typed at it a conversation ago.
   withPicker(() => "", (picker) => {
     picker.toggle()
+    flush()
     picker.show("what was typed")
+    flush()
     picker.shut()
+    flush()
     expect(picker.open()).toBe(false)
     expect(picker.showing()).toBeUndefined()
     picker.toggle()
+    flush()
     expect(picker.showing()).toBe("")
   })
 })
@@ -127,9 +156,12 @@ test("`opening` is asked at every press, not once", () => {
   let presses = 0
   withPicker(() => ++presses, (picker) => {
     picker.toggle()
+    flush()
     expect(picker.showing()).toBe(1)
     picker.toggle()
+    flush()
     picker.toggle()
+    flush()
     expect(picker.showing()).toBe(2)
   })
 })
@@ -137,8 +169,10 @@ test("`opening` is asked at every press, not once", () => {
 test("showing something again replaces what it is up over", () => {
   withPicker(() => "", (picker) => {
     picker.toggle()
+    flush()
     picker.show("a")
     picker.show("b")
+    flush()
     expect(picker.showing()).toBe("b")
     expect(picker.open()).toBe(true)
   })
@@ -152,8 +186,10 @@ test("a press that CLOSES hands the caret back to the trigger", () => {
     const trigger = control()
     picker.setTrigger(trigger.el)
     picker.toggle()
+    flush()
     expect(trigger.focused()).toBe(0)
     picker.toggle()
+    flush()
     expect(trigger.focused()).toBe(1)
   })
 })
@@ -167,7 +203,9 @@ test("...and `shut` on its own does not touch the caret", () => {
     const trigger = control()
     picker.setTrigger(trigger.el)
     picker.toggle()
+    flush()
     picker.shut()
+    flush()
     expect(trigger.focused()).toBe(0)
   })
 })
@@ -182,7 +220,9 @@ test("`focusTrigger` is the caret handed back for a take", () => {
     const trigger = control()
     picker.setTrigger(trigger.el)
     picker.toggle()
+    flush()
     picker.shut()
+    flush()
     expect(trigger.focused()).toBe(0)
     picker.focusTrigger()
     expect(trigger.focused()).toBe(1)
@@ -195,7 +235,9 @@ test("a picker with no trigger yet still opens and shuts", () => {
   // it.
   withPicker(() => "", (picker) => {
     picker.toggle()
+    flush()
     picker.toggle()
+    flush()
     expect(picker.open()).toBe(false)
   })
 })
@@ -205,11 +247,38 @@ test("the list's element is the picker's own to hand out, while it is on the pag
   // back on view — reads the element through the picker: the picker's is the
   // only keeping of it, which it needs for its THE dismissal's root in the
   // first place.
-  withPicker(() => "", (picker) => {
+  withPicker(() => "", (picker, _dismissal, _dispose, draw) => {
     expect(picker.list()).toBeUndefined()
     const el = box()
-    picker.setList(el)
+    draw().bind(el)
+    flush()
     expect(picker.list()).toBe(el)
+  })
+})
+
+test("a list the <Show> lets go of is undefined again while the picker is shut", () => {
+  // The contract's "undefined while shut": the drawing is what knows the list
+  // left the page, so the shut picker holds no detached box and answers a
+  // gesture with nothing rather than with an element that is gone.
+  withPicker(() => "", (picker, dismissal, _dispose, draw) => {
+    picker.toggle()
+    const drawing = draw()
+    const el = box()
+    drawing.bind(el)
+    flush()
+    expect(picker.list()).toBe(el)
+    picker.toggle()
+    drawing.drop()
+    flush()
+    expect(picker.open()).toBe(false)
+    expect(picker.list()).toBeUndefined()
+    expect(dismissal.root()).toBeUndefined()
+    // ...and the next opening's drawing hands over its own element.
+    picker.toggle()
+    const again = box()
+    draw().bind(again)
+    flush()
+    expect(picker.list()).toBe(again)
   })
 })
 
@@ -218,11 +287,12 @@ test("BOTH ROOTS go to the dismissal: the list, and the trigger that is not in i
   // than a child of it, so a click-away told only about the list reads a press
   // of the trigger as a press outside — shutting on the pointerdown and reopened
   // by that same press's click.
-  withPicker(() => "", (picker, dismissal) => {
+  withPicker(() => "", (picker, dismissal, _dispose, draw) => {
     const trigger = control()
     const list = box()
     picker.setTrigger(trigger.el)
-    picker.setList(list)
+    draw().bind(list)
+    flush()
     expect(dismissal.root()).toBe(list)
     expect(dismissal.trigger?.()).toBe(trigger.el)
   })
@@ -232,24 +302,30 @@ test("the dismissal listens only while the list is up, and its shutting is the p
   withPicker(() => "typed", (picker, dismissal) => {
     expect(dismissal.open()).toBe(false)
     picker.toggle()
+    flush()
     expect(dismissal.open()).toBe(true)
     // What `dismiss` means here is the same `shut` a press means, payload and
     // all — the caret it does or does not hand back is the dismissal's own.
     dismissal.dismiss()
+    flush()
     expect(picker.open()).toBe(false)
     expect(picker.showing()).toBeUndefined()
   })
 })
 
 test("a list that has gone is one the dismissal is no longer told about", () => {
-  // The disposal, and why the ref carries one: Solid never calls a ref with
-  // `undefined` and the list lives inside a `<Show>`, so without this a shut
-  // picker keeps its detached box and answers a gesture with an element that is
-  // no longer on the page.
-  withPicker(() => "", (picker, dismissal, dispose) => {
-    picker.setList(box())
+  // The disposal: the drawing is owned under the picker's owner, as the
+  // `<Show>` is in a component, so the picker going takes the drawing and its
+  // forgetting with it. Solid never calls a ref with `undefined`, so what says
+  // the list is gone is that lifetime ending. Without it a disposed picker
+  // keeps its detached box and answers a gesture with an element that is no
+  // longer on the page.
+  withPicker(() => "", (picker, dismissal, dispose, draw) => {
+    draw().bind(box())
+    flush()
     expect(dismissal.root()).toBeDefined()
     dispose()
+    flush()
     expect(dismissal.root()).toBeUndefined()
   })
 })
@@ -278,4 +354,58 @@ test("a SEAT keeps the list up across the component that drew it", () => {
     second.shut()
     expect(second.showing()).toBeUndefined()
   }, seat)
+})
+
+test("a list up over something that has GONE is shut, without anybody shutting it", () => {
+  // The effect this affordance replaced: a scope that read `showing()` and
+  // called `shut()` was writing the signal it had just read.
+  const [idle, setIdle] = createSignal(true)
+  withPicker(() => "the session", (picker) => {
+    picker.toggle()
+    flush()
+    expect(picker.open()).toBe(true)
+    setIdle(false)
+    flush()
+    expect(picker.open()).toBe(false)
+    expect(picker.showing()).toBeUndefined()
+  }, undefined, () => !idle())
+})
+
+test("...and it STAYS shut when the staleness goes away", () => {
+  // The latch, which is the whole reason this is not a plain derivation: a
+  // turn ends and the agent is idle again, and a menu nobody is looking at
+  // must not come back up over a press made before it started.
+  const [idle, setIdle] = createSignal(true)
+  withPicker(() => "the session", (picker) => {
+    picker.toggle()
+    flush()
+    setIdle(false)
+    flush()
+    setIdle(true)
+    flush()
+    expect(picker.open()).toBe(false)
+    // ...and the way back is the ordinary one: a press, over a payload asked
+    // for afresh.
+    picker.toggle()
+    flush()
+    expect(picker.open()).toBe(true)
+    expect(picker.showing()).toBe("the session")
+  }, undefined, () => !idle())
+})
+
+test("the latch is the OPENING's, so the next one is judged on its own", () => {
+  // A payload that was stale when it was taken down says nothing about the
+  // next one: `stale` is asked again at the press, over what that press
+  // opened the list with.
+  const [over, setOver] = createSignal("the old session")
+  withPicker(() => over(), (picker) => {
+    picker.toggle()
+    flush()
+    expect(picker.open()).toBe(false)
+    setOver("a fresh session")
+    flush()
+    picker.toggle()
+    flush()
+    expect(picker.showing()).toBe("a fresh session")
+  }, undefined, (at) => at === "the old session")
 })

@@ -32,7 +32,7 @@
 
 import { expect, jest, test } from "bun:test"
 import { Result } from "effect"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import type { HomesAnswer, HomesRequest } from "@olai/format"
 
@@ -66,9 +66,11 @@ const emptied = () => {
   )
 }
 
-/** Past the settle, and past the microtasks an answer resolves through. Solid's
- *  own effects need none of it: a signal write flushes them where it happens. */
+/** Past the settle, and past the microtasks an answer resolves through. The
+ *  flush is what runs the effect a fold write woke, and the effect is what
+ *  starts the settle, so the clock may only be moved after it. */
 const tidied = async () => {
+  flush()
   jest.advanceTimersByTime(SETTLE_MS + 1)
   await Promise.resolve()
   await Promise.resolve()
@@ -151,6 +153,7 @@ test("a node the set called GONE can be folded again the moment it is back", () 
     expect(store.get(FOLDS_KEY)).toBeUndefined()
 
     setFolded([INSTALL], true)
+    flush()
     expect(collapsedNodes().has("install")).toBe(true)
     expect(store.get(FOLDS_KEY)).toBe(HELD)
     // ...and it is still shut a beat later, with nothing asked in between: the
@@ -180,9 +183,11 @@ test("an answer that has been overtaken says nothing", () => {
   })
   return (async () => {
     setFolded([INSTALL], true)
+    flush()
     jest.advanceTimersByTime(SETTLE_MS + 1)
     // A second fold, and a second question, while the first is still open.
     setFolded([{ id: "herbs", file: "garden.olai" }], true)
+    flush()
     jest.advanceTimersByTime(SETTLE_MS + 1)
     expect(answers.length).toBe(2)
 

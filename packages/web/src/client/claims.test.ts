@@ -310,7 +310,7 @@ test("only the outline's scaffolding is marked as a sweep surface", () => {
 // The other two attributes a row's LINE and its HANDLE wear, swept for the same
 // reason and with the same shape. Each is declared once as a constant and
 // written out once as a literal, because a JSX spread would put every attribute
-// of those elements — including the row line's `classList` — on Solid's runtime
+// of those elements — including the row line's `class` object — on Solid's runtime
 // spread path, per row, per frame. A literal cannot be renamed by the type
 // checker; these are what hold the two spellings together.
 test("a row's line is marked in exactly the module that reads it and the tree that draws it", () => {
@@ -600,8 +600,16 @@ test("every dynamic import() the client spells takes a literal the bundler can r
 // stack cannot see — one that shuts when something over it is dismissed, which
 // is the exact bug `features/dismiss_stack.feature` exists about and the one
 // thing a scenario about the OTHER panels would never catch.
-test("only dismiss.ts reaches for Kobalte's dismissal primitives", () => {
-  expect(filesSpelling(/create(?:EscapeKeyDown|InteractOutside)\s*\(/)).toEqual([
+//
+// THE SPELLING MOVED and the claim did not. This hunted Kobalte's two gesture
+// primitives (`createInteractOutside`, `createEscapeKeyDown`) while dismiss.ts
+// reached for them; `@kobalte/core` 2 offers neither, so dismiss.ts spells the
+// press outside itself, as a capture-phase `pointerdown` on the document, and
+// that is what is hunted now. The one other file listening there is
+// `./after-gesture.ts`, which marks a gesture as under way and shuts nothing.
+test("only dismiss.ts listens for a press outside a panel", () => {
+  expect(filesSpelling(/document\.addEventListener\(\s*"pointerdown"/)).toEqual([
+    "web/src/client/after-gesture.ts",
     "web/src/client/dismiss.ts"
   ])
 })
@@ -632,7 +640,7 @@ test("the stack is joined directly only where the gestures are not dismissOn's",
   expect(filesSpelling(/topmostWhileOpen/)).toEqual([
     "plugins/chat/src/browser/agents/ChatRowPanel.tsx",
     "plugins/chat/src/browser/agents/EngineMenu.tsx",
-    "plugins/chat/src/browser/chat/CompletionMenu.tsx",
+    "plugins/chat/src/browser/chat/Composer.tsx",
     "plugins/files/src/NewMenu.tsx",
     "plugins/navigation/src/palette/Palette.tsx",
     "plugins/navigation/src/palette/Shortcuts.tsx",

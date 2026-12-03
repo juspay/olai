@@ -7,7 +7,8 @@ import { TESTID as IDS_MARKDOWN } from "olai-plugin-markdown/testids"
 import { today } from "../clock.ts"
 import { needlesFrom } from "@olai/format"
 import { proseIn, proseLineOffset } from "@olai/prose/frontmatter.ts"
-import { createEffect, createMemo, type JSX, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { markdownReady } from "@olai/markdown-ui/chunk.ts"
 import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
 import { landingId, outlineOf } from "@olai/markdown-ui/render.ts"
@@ -134,43 +135,47 @@ export function Rendered(props: { readonly file: string }) {
     const route = router.panes()[here()]?.route()
     const query = route?.kind === "at" ? route.filter ?? "" : ""
     return { line: line - proseLineOffset(entry.text), needles: needlesFrom(query, today()) }
-  }, undefined, { equals: (a, b) => a?.line === b?.line && a?.needles.length === b?.needles.length
+  }, { equals: (a, b) => a?.line === b?.line && a?.needles.length === b?.needles.length
     && (a?.needles.every((needle, index) => needle === b?.needles[index]) ?? true) })
-  createEffect(() => {
-    const at = landing.owed()
-    if (!shown() || at === undefined || !markdownReady()) return
-    const id = landingId(text(), props.file, at)
-    const line = sourceLine()
-    const entry = served()
-    if (!isServed(entry)) return
-    let live = true
-    const frame = requestAnimationFrame(() => {
-      // Two panes of the SAME file mint the same heading ids. Look
-      // under THIS pane's root, not the first copy in document order.
-      const root = pane?.element
-      if (line !== undefined && line > entry.text.split("\n").length) {
-        root?.scrollTo({ top: 0 })
-        landing.landed(at)
-        return
-      }
-      const heading = line === undefined
-        ? root?.querySelector(`#${CSS.escape(id)}`) ?? null
-        : root?.querySelector('[data-search-landing="true"]') ?? null
-      if (heading === null) return
-      // ONCE THE FACES ARE IN. Drawing the body is what asks for its fonts,
-      // and a swap that lands after the scroll moves every line above the
-      // target by the difference between two faces' metrics — on a machine
-      // with none of its own, the whole document. `fonts.ready` is the
-      // browser's own word for "nothing is still loading", settled at once
-      // when nothing is.
-      void document.fonts.ready.then(() => {
-        if (!live) return
-        heading.scrollIntoView({ block: "start" })
-        landing.landed(at)
+  createEffect(
+    () => {
+      const at = landing.owed()
+      const entry = served()
+      if (!shown() || at === undefined || !markdownReady() || !isServed(entry)) return undefined
+      return { at, entry, id: landingId(text(), props.file, at), line: sourceLine() }
+    },
+    (owed) => {
+      if (owed === undefined) return
+      const { at, entry, id, line } = owed
+      let live = true
+      const frame = requestAnimationFrame(() => {
+        // Two panes of the SAME file mint the same heading ids. Look
+        // under THIS pane's root, not the first copy in document order.
+        const root = pane?.element
+        if (line !== undefined && line > entry.text.split("\n").length) {
+          root?.scrollTo({ top: 0 })
+          landing.landed(at)
+          return
+        }
+        const heading = line === undefined
+          ? root?.querySelector(`#${CSS.escape(id)}`) ?? null
+          : root?.querySelector('[data-search-landing="true"]') ?? null
+        if (heading === null) return
+        // ONCE THE FACES ARE IN. Drawing the body is what asks for its fonts,
+        // and a swap that lands after the scroll moves every line above the
+        // target by the difference between two faces' metrics — on a machine
+        // with none of its own, the whole document. `fonts.ready` is the
+        // browser's own word for "nothing is still loading", settled at once
+        // when nothing is.
+        void document.fonts.ready.then(() => {
+          if (!live) return
+          heading.scrollIntoView({ block: "start" })
+          landing.landed(at)
+        })
       })
-    })
-    onCleanup(() => { live = false; cancelAnimationFrame(frame) })
-  })
+      return () => { live = false; cancelAnimationFrame(frame) }
+    },
+  )
 
   // NOTHING UNTIL THE BODY IS HERE, which is the page's old gate moved down to
   // the face that needs it. No placeholder: a "reading…" line under a heading
@@ -183,7 +188,7 @@ export function Rendered(props: { readonly file: string }) {
   // the note's own page, so a fence in a plugin's language is that plugin's
   // drawing. Kept while the same drawings are hung, so a face hung elsewhere
   // does not mount every block again.
-  const fences = createMemo(noteFences, undefined, { equals: sameFences })
+  const fences = createMemo(noteFences, { equals: sameFences })
   return (
     <>
       <Show when={served()?.refused}>

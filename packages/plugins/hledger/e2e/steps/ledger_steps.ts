@@ -1203,7 +1203,7 @@ When(
 
 // ── the panel that did not go away ─────────────────────────────────────
 //
-// A live revision re-parses the file into fresh objects; the rows are `<Index>`
+// A live revision re-parses the file into fresh objects; the rows are non-keyed
 // so the DOM a reader was looking at stays. A scenario proves that by MARKING
 // the panel element and asking whether the mark survived the rewrite — the same
 // trick the csv table's steps use, because "the DOM was replaced" and "the

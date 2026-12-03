@@ -5,16 +5,16 @@
  *
  * A SERVER half is TypeScript with no JSX in it, and `Bun.Transpiler` is the
  * whole step: it is in the runtime already, it costs no dependency, and there is
- * nothing for a preset to do.
+ * nothing for Solid's compiler to do.
  *
  * A BROWSER half draws, and Solid's JSX is not a runtime factory — it compiles
- * to template cloning, which is a BABEL preset and not a transpiler option.
- * `@olai/web`'s own build makes the same choice for the app's faces and records
- * why (*Bun's default transform emits `React.createElement`, which Solid does not
- * have*); the pinned Bun honours neither a `jsxImportSource` in a tsconfig nor
- * the `@jsxImportSource` pragma through `Bun.build`, which was measured rather
- * than assumed. An agent-written face has to compile the way a shipped one does,
- * or the slot table would hold two kinds of component.
+ * to template cloning, which is a BABEL plugin (`@solidjs/babel-plugin`) and
+ * not a transpiler option. `@olai/web`'s own build makes the same choice for
+ * the app's faces: Bun's own JSX transform emits a runtime factory call, which
+ * Solid does not answer, and the pinned Bun honours neither a `jsxImportSource`
+ * in a tsconfig nor the `@jsxImportSource` pragma through `Bun.build`, which
+ * was measured rather than assumed. An agent-written face has to compile the
+ * way a shipped one does, or the slot table would hold two kinds of component.
  *
  * ## NOTHING IS BUNDLED, in either half
  *
@@ -37,13 +37,14 @@
  */
 
 import { transformAsync } from "@babel/core"
-// @ts-expect-error — the babel presets ship loose types
+// @ts-expect-error — the babel preset ships loose types
 import babelTypeScript from "@babel/preset-typescript"
-// @ts-expect-error — the babel presets ship loose types
-import babelSolid from "babel-preset-solid"
+// @ts-expect-error — the Solid Babel plugin ships no types
+import solidBabel from "@solidjs/babel-plugin"
 
 import { bind } from "./bind.ts"
 import { type Half, modulesFor, relativeIn, unresolvable } from "./imports.ts"
+import type { ExportLists } from "./names.ts"
 
 export type { Half } from "./imports.ts"
 
@@ -80,12 +81,20 @@ export const asDataUrl = (text: string): string =>
  *
  * `link` answers the address a built file is imported by, given its path and
  * text. It is called once per file, after that file is built.
+ *
+ * `exported` is what each module exports to each half, by specifier, read by
+ * the caller from the copies it holds: a name a file imports that its module
+ * does not have is refused naming the word, and a name the module gives only
+ * the OTHER half is refused saying so (`./names.ts`). This package imports
+ * none of those modules, so it cannot read them itself; without the lists, or
+ * for a module they leave out, names are not checked.
  */
 export const buildPlugin = async (
   half: Half,
   entry: string,
   folder: ReadonlyMap<string, string>,
   link: (path: string, text: string) => string,
+  exported?: ExportLists,
 ): Promise<Linked> => {
   const built = new Map<string, { readonly text: string; readonly url: string }>()
   const modules: Array<Module> = []
@@ -117,7 +126,7 @@ export const buildPlugin = async (
     } catch (thrown) {
       return path === entry ? said(thrown) : `\`${path}\`: ${said(thrown)}`
     }
-    const bound = bind(text, modulesFor(half), local)
+    const bound = bind(text, modulesFor(half), local, exported === undefined ? undefined : { half, lists: exported })
     if (!bound.ok) return path === entry ? bound.why : `\`${path}\`: ${bound.why}`
     built.set(path, { text: bound.text, url: link(path, bound.text) })
     if (path !== entry) modules.push({ path, text: bound.text })
@@ -226,7 +235,8 @@ const drawn = async (source: string, path: string): Promise<string> => {
      * else.
      */
     comments: false,
-    presets: [[babelSolid, {}], [babelTypeScript, {}]],
+    plugins: [[solidBabel, {}]],
+    presets: [[babelTypeScript, {}]],
   })
   if (result?.code == null) {
     throw new Error("the Solid transform produced no output for this plugin's browser half")

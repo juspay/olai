@@ -5,9 +5,7 @@ import { useRouter } from "../routing.tsx"
  * level owns the box. It holds no state of its own: the level, its step and
  * its rows are `./level-owner.ts`'s, and every press is handed back.
  */
-import { Key } from "@solid-primitives/keyed"
-import { type Accessor, createComputed, For, Show } from "solid-js"
-import { createStore } from "solid-js/store"
+import { type Accessor, createProjection, For, Show } from "solid-js"
 import type { needlesFrom } from "@olai/format"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { Result } from "olai-plugin-search/ui/Result.tsx"
@@ -22,23 +20,25 @@ import { PALETTE_ROW } from "./row-testids.ts"
  * WHICH ROWS START A SECTION — a heading per row id, kept per key.
  *
  * A row's heading depends on the row before it, so asking it of the whole
- * list from inside every row woke every row whenever the list moved. One
- * `createComputed` builds the next table instead and writes only the ids whose
- * heading changed, so a filter that leaves a row's heading alone leaves that
- * row asleep.
+ * list from inside every row woke every row whenever the list moved. A
+ * projection builds the next table instead and leaves alone every id whose
+ * heading has not changed, so a filter that leaves a row's heading alone
+ * leaves that row asleep.
  */
 const createHeadings = (rows: Accessor<ReadonlyArray<{ readonly id: string; readonly section?: string }>>) => {
-  const [headings, setHeadings] = createStore<Record<string, string | undefined>>({})
-  createComputed(() => {
+  const headings = createProjection<Record<string, string | undefined>>((all) => {
     const next = new Map<string, string | undefined>()
     let before: string | undefined
     for (const row of rows()) {
       next.set(row.id, row.section !== undefined && row.section !== before ? row.section : undefined)
       before = row.section
     }
-    for (const id of Object.keys(headings)) if (!next.has(id) && headings[id] !== undefined) setHeadings(id, undefined)
-    for (const [id, heading] of next) if (headings[id] !== heading) setHeadings(id, heading)
-  })
+    for (const id of Object.keys(all)) if (!next.has(id)) delete all[id]
+    for (const [id, heading] of next) {
+      if (heading === undefined) { if (all[id] !== undefined) delete all[id] }
+      else if (all[id] !== heading) all[id] = heading
+    }
+  }, {})
   return (id: string) => headings[id]
 }
 
@@ -59,7 +59,7 @@ export function LevelView(props: {
   readonly options: ReadonlyArray<PaletteOption> | undefined
   /** Whether this option is the chosen one — a selector, so moving the
    *  choice wakes the two options it moves between. */
-  readonly chosen: (id: string | undefined) => boolean
+  readonly chosen: (id: string) => boolean
   readonly needles: ReturnType<typeof needlesFrom>
   readonly onHover: (index: number) => void
   readonly onSelect: (item: PaletteItem) => void
@@ -87,7 +87,7 @@ export function LevelView(props: {
       data-id={props.crumb.id}
       data-kind={props.live.level.kind}
       data-busy={busy() ? "true" : "false"}
-      aria-busy={busy()}
+      aria-busy={busy() ? "true" : "false"}
     >
       <Show
         when={props.options}
@@ -96,9 +96,9 @@ export function LevelView(props: {
             class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
             data-testid={TESTID.paletteList}
           >
-            <Key
+            <For
               each={props.items}
-              by="id"
+              keyed={(item) => item.id}
               fallback={
                 <Show when={props.live.level.hint === undefined}>
                   <li class="px-3 py-2 text-label text-muted">No matches</li>
@@ -127,7 +127,7 @@ export function LevelView(props: {
                   />
                 </li>
               )}
-            </Key>
+            </For>
             <LevelHint text={props.live.level.hint} />
           </ul>
         }
@@ -146,10 +146,9 @@ export function LevelView(props: {
                   <button
                     type="button"
                     role="radio"
-                    aria-checked={props.chosen(option.id)}
-                    class={`flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-control px-3 py-1.5 text-left text-body text-ink ${
-                      props.chosen(option.id) ? "bg-ink/8" : "hover:bg-ink/5"
-                    }`}
+                    aria-checked={props.chosen(option.id) ? "true" : "false"}
+                    class={["flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-control px-3 py-1.5 text-left text-body text-ink",
+                      { "bg-ink/8": props.chosen(option.id), "hover:bg-ink/5": !props.chosen(option.id) }]}
                     data-testid={TESTID.paletteOption}
                     data-id={option.id}
                     data-chosen={props.chosen(option.id) ? "true" : "false"}
@@ -159,9 +158,8 @@ export function LevelView(props: {
                     onClick={() => props.onOption(option)}
                   >
                     <span
-                      class={`size-3 shrink-0 rounded-full border-2 ${
-                        props.chosen(option.id) ? "border-accent bg-accent" : "border-muted"
-                      }`}
+                      class={["size-3 shrink-0 rounded-full border-2",
+                        { "border-accent bg-accent": props.chosen(option.id), "border-muted": !props.chosen(option.id) }]}
                       aria-hidden="true"
                     />
                     <span class="flex min-w-0 flex-1 flex-col">

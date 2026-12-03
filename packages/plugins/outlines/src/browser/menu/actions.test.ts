@@ -69,7 +69,7 @@ const actionsFor = (
     routes,
     row: row(id),
     pins: NO_PINS,
-    foldable: [],
+    foldable: () => [],
     go: () => {},
     record: () => {},
     panels: {
@@ -355,7 +355,7 @@ test("a group draws in the catalog's order: the pin ends its group, and the clea
   const here = flatten(rowsOf(set, "due.olai"), new Set()).find((one) => one.at.node.id === "here")!
   const open = () => {}
   const menu = nodeMenuActions({
-    routes, row: here, pins: NO_PINS, foldable: [], go: open, record: open,
+    routes, row: here, pins: NO_PINS, foldable: () => [], go: open, record: open,
     panels: { pickDate: open, pickRepeat: open, pickEdge: open, addProp: open, pickMove: open },
   })
   expect(menu.map((one) => one.id)).toEqual(["zoom", "mark", "set-date", "set-repeat", "pin", "move-to", "more"])

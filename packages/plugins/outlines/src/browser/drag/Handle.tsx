@@ -32,11 +32,12 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import type { Row } from "@olai/format"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { GLYPH_BOX } from "@olai/ui-primitives/touch.ts"
 
 import { useDragging } from "./dragging.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 export function Handle(props: {
   readonly row: Row
@@ -59,7 +60,7 @@ export function Handle(props: {
       // never appeared. `draggable` says no on the way in; the handler is what
       // catches the inner anchor, whose own draggability is not this span's to
       // set.
-      draggable={false}
+      draggable="false"
       onDragStart={(event) => event.preventDefault()}
       onPointerDown={(event) => dragging.grab(event, props.row)}
       // The platform's own long press, for the one that raises it as an event:
@@ -70,17 +71,13 @@ export function Handle(props: {
       // CAPTURE, so the link under it never sees the click at all: by the time
       // one bubbled, the browser would already be navigating to the node whose
       // bullet the reader used as a handle. Solid has no `onClickCapture`
-      // prop — the capture phase is `on:click` with the option, which is its
-      // own escape hatch to `addEventListener` and the only spelling that gets
-      // a listener on the way DOWN.
-      on:click={{
-        capture: true,
-        handleEvent: (event: MouseEvent) => {
-          if (!dragging.dragged()) return
-          event.preventDefault()
-          event.stopPropagation()
-        },
-      }}
+      // prop, so the listener is attached from the `ref` with the option: the
+      // only spelling that gets a listener on the way DOWN.
+      ref={listen("click", (event) => {
+        if (!dragging.dragged()) return
+        event.preventDefault()
+        event.stopPropagation()
+      }, { capture: true })}
     >
       {props.children}
     </span>

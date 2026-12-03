@@ -32,6 +32,7 @@ import { useRouter } from "olai-plugin-navigation/routing"
 import { Link } from "olai-plugin-navigation/routing"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import type { Pin } from "./pins.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /**
  * The row's own box, and the two faces it wears — the SAME shape and gap every
@@ -68,13 +69,12 @@ export function Pin(props: {
   const href = () => { const target = props.pin.target; return target.kind === "page" ? router.routes.href(target.route) : router.routes.layoutHref(target.workspace) }
   return (
     <li
-      class="group/pin relative mb-0.5"
+      class={["group/pin relative mb-0.5", { "opacity-40": props.lifted }]}
       data-testid={TESTID.pin}
       data-pin={props.pin.id}
       data-at={href()}
       data-kind={props.pin.target.kind}
       data-lifted={props.lifted ? "true" : undefined}
-      classList={{ "opacity-40": props.lifted }}
       // THE WHOLE ROW IS THE HANDLE, which is what a shelf of five doors wants
       // and what a tree of a thousand rows could not have (there the handle is
       // the bullet, because the row is text somebody selects). The press is
@@ -87,20 +87,17 @@ export function Pin(props: {
       // `../drag/Handle.tsx` turns it off on the bullet: this app measures its
       // own boxes, so the platform's drag has nothing to offer it and
       // everything to take.
-      draggable={false}
+      draggable="false"
       onDragStart={(event) => event.preventDefault()}
       // CAPTURE, so the link inside never sees the click at all: by the time
       // one bubbled the browser would already be navigating to the page whose
-      // row the reader used as a handle. The same escape hatch, for the same
-      // reason, as `../drag/Handle.tsx`'s.
-      on:click={{
-        capture: true,
-        handleEvent: (event: MouseEvent) => {
-          if (!props.dragged()) return
-          event.preventDefault()
-          event.stopPropagation()
-        },
-      }}
+      // row the reader used as a handle. Attached from the `ref` for the same
+      // reason as `../drag/Handle.tsx`'s.
+      ref={listen("click", (event) => {
+        if (!props.dragged()) return
+        event.preventDefault()
+        event.stopPropagation()
+      }, { capture: true })}
     >
       <Show when={page()} fallback={
         // THE ADDRESS THE PIN KEEPS, which the name a reader gave it does not

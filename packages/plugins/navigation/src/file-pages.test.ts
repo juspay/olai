@@ -31,7 +31,7 @@ const general: FilePage = { by: { holds: "text" }, edits: true, page: () => null
 
 test("a file of the plugin's own kind is drawn by its face, over the general drawing for text", () => {
   const drawn: Array<readonly [FilePageFace, string]> = []
-  const pages = pagesOf([hung("reader")], (one, file) => { drawn.push([one, file]); return null })
+  const pages = pagesOf([hung("reader")], (one, file) => { drawn.push([one, file()]); return null })
   const chosen = forFileClaim({ kind: "reader", holds: "text" }, [general, ...pages])
   expect(chosen?.by).toEqual({ kind: "reader" })
   // A plugin's face draws; it does not open the editor a text page offers.

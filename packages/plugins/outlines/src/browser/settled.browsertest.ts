@@ -4,22 +4,20 @@
  *
  * ## Why it is not `settled.test.ts`
  *
- * `bun test` resolves SolidJS's SERVER build, whose `createResource` throws
- * outright (`getNextContextId cannot be used under non-hydrating context`) and
- * whose effects never re-run. That is not a quirk to work around: it is the
- * same trap the tab's own frame bench named in its header before it was deleted
- * with the fold it timed, and it is why every other Solid
- * unit test in this client sticks to signals and memos. A primitive whose whole
- * subject is what a `createResource` does with a source that moved cannot be
- * asked under a build where there is no resource.
+ * The plain leg resolves Solid's SERVER build, where an effect never runs and
+ * a write shows at once. The subject here is neither of those: an answer to a
+ * question that has been overtaken must not land, and what makes that a rule
+ * rather than a sentence is an effect running a frame after the write that
+ * woke it. Under the server build every case below would pass having computed
+ * nothing.
  *
- * So this runs under `--conditions browser`, as a SECOND command of the same
- * `just test` leg — one recipe, one CI node, and it fails the leg like any
- * other test. The filename is what keeps the two apart: bun discovers `.test.`
- * / `_test_` / `.spec.` / `_spec_` and nothing else, so `.browsertest.` is
- * invisible to the default run and named as a path by the second. Trying the
- * whole suite under the browser condition is not the alternative — it fails 59
- * tests in packages that legitimately want the server resolution.
+ * So it runs in the BROWSER leg, under `--conditions browser --conditions
+ * development`: the DOM build, where an effect runs at a `flush()`, a write
+ * inside an owned scope throws, and `scripts/solid-diagnostics-preload.ts`
+ * fails the test on any diagnostic Solid raised. The filename is what keeps the
+ * two apart: bun discovers `.test.` / `_test_` / `.spec.` / `_spec_` and
+ * nothing else, so `.browsertest.` is invisible to the plain run and named as a
+ * path by the browser one.
  *
  * ## What it pins
  *
@@ -27,17 +25,17 @@
  * answer belongs to the SESSION it was asked in. Everything else here — the
  * settle, the failure slot, the fake server — is scaffolding for that sentence.
  *
- * The failing case came from opencode's review of PR #272, with a probe:
- * vendored solid-js 1.9.14 keeps the last resolved value when its source goes
- * falsy, so a door reading the resource straight through re-opened on the
- * previous popup's rows. For the tag completion that is not merely stale — the
- * rows are re-spelled with the trigger armed NOW, so a `#` session's names were
- * offered, and writable, under a later `@`.
+ * The failing case came from opencode's review of PR #272: a door that read the
+ * answer straight through kept the last resolved rows when its source went
+ * falsy, and re-opened on the previous popup's. For the tag completion that is
+ * not merely stale — the rows are re-spelled with the trigger armed NOW, so a
+ * `#` session's names were offered, and writable, under a later `@`. The asker
+ * is signals and an effect now; the rule it keeps is the same one.
  */
 
 import { expect, test } from "bun:test"
 import { Effect } from "effect"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
 import { createSettled, SETTLE_MS } from "@olai/web/client/settled.ts"
 
@@ -96,7 +94,20 @@ const over = async (
   const parts = createRoot((off) => {
     dispose = off
     const [question, ask] = createSignal<string | null>(null)
-    return { ask, settled: createSettled(question, fake.ask), server: fake }
+    // ONE GESTURE, ONE FLUSH. A caret move, an Escape, a keystroke: each is an
+    // event of its own, and on Solid 2 a write is visible to a read only once
+    // the frame it was made in has flushed. Writing them back to back without
+    // this would be one frame holding every gesture at once — a session that
+    // ended and the next one that opened coalesced into a single value, which
+    // is not a thing a reader can do.
+    return {
+      ask: (asking: string | null) => {
+        ask(asking)
+        flush()
+      },
+      settled: createSettled(question, fake.ask),
+      server: fake,
+    }
   })
   try {
     await body(parts)
@@ -117,9 +128,9 @@ test("a question that goes away answers with nothing, not with the last list", a
     expect(asker.answering()).toBe("ho")
 
     // The caret moves off the tag, Escape shuts the popup, the row is taken —
-    // every one of those is the question going away, and `createResource` keeps
-    // its value through all of them. This is the guard the framework does not
-    // give (`./settled.ts`).
+    // every one of those is the question going away, and an answer once held
+    // would stay held through all of them. This is the guard `./settled.ts`
+    // adds.
     ask(null)
     expect(asker.answer()).toBeUndefined()
     expect(asker.answering()).toBeNull()

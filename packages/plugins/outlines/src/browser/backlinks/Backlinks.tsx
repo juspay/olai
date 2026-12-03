@@ -85,11 +85,16 @@ function Section(props: {
   readonly found: () => ReadonlyArray<Reference>
   readonly reading: () => PageReading | undefined
 }) {
-  const pane = usePaneId()()
+  const paneId = usePaneId()
   // Stable pane id plus node: reorder and closing a neighbour preserve this
   // visit, while two panes reading the same node keep independent toggles.
-  const key = JSON.stringify([pane, `backlinks:${props.id}`])
-  const memory = backlinksMemory.read()
+  // A FUNCTION, read in the JSX below: which pane this is drawn in is an
+  // answer about the mounted workspace, and read in this body it could never
+  // update (Solid's STRICT_READ_UNTRACKED).
+  const key = () => JSON.stringify([paneId(), `backlinks:${props.id}`])
+  // The memory is read in the JSX below, which is where it is SPENT: it is a
+  // service this row holds, and a read in this body is one that could never
+  // hear the markdown row arrive or leave (Solid's STRICT_READ_UNTRACKED).
   // The "still shown" answer the shared section's own forget rule reads at the
   // leaving moment, untracked: the same node is still zoomed AND it still has
   // references (a rebuild in place keeps the reader's answer), or the answer
@@ -112,11 +117,11 @@ function Section(props: {
       })}
       row={(one) => referrerRowOf(one, { file: (path) => hrefOf(atFile(path)), node: (id) => hrefOf(atNode(id)) })}
       stillShown={stillShown}
-      memoryKey={key}
+      memoryKey={key()}
       testid={TESTID.backlinks}
       summaryTestid={TESTID.backlinksSummary}
       linkTestid={TESTID.nodeRef}
-      memory={memory}
+      memory={backlinksMemory.read()}
     />
   )
 }

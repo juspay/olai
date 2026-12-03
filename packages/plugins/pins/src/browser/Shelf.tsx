@@ -38,9 +38,9 @@
  * forced layout for an answer that cannot have changed.
  */
 import { TESTID } from "olai-plugin-pins/testids"
-import { Key } from "@solid-primitives/keyed"
 import type { Undo } from "@olai/edit-history/undoing.ts"
-import { createEffect,createMemo,createSelector,createSignal,Show } from "solid-js"
+import { createEffect,createMemo,createSignal,For,Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { createDrags,TRAVEL_PX } from "@olai/web/client/pointer.ts"
 import { selector } from "@olai/ui-primitives/testids.ts"
@@ -106,7 +106,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
 
   const [gesture, setCarrying] = createSignal<Carrying | undefined>(undefined)
   const carrying = createMemo(() => { const held = gesture(); return held?.order === order() ? held : undefined })
-  const isLifted = createSelector(() => carrying()?.from)
+  const isLifted = createMembership(() => [carrying()?.from])
   /**
    * Has the press that is still down TRAVELLED far enough to be a drag?
    *
@@ -179,12 +179,20 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
       // outline and the wrong one over a column that does not move with the
       // page. The pointer arrives in viewport coordinates and is converted
       // into the list's own by the one number that can have changed.
+      // A MOVE THAT CHANGED NO GAP IS NOT A CHANGE. A pointer emits dozens of
+      // events crossing one row, and all but one of them land on the gap the
+      // drag is already over: minting `{...held, gap}` for each handed every
+      // reader of the carried value a new-but-identical object, so the drop
+      // line's position, the lifted row's membership and this shelf's own
+      // `carrying` memo all re-ran per frame for a drag that had not moved
+      // between gaps (`UNSTABLE_MEMO_OUTPUT`). The value IS the gesture, so a
+      // frame that moved nothing is the same value.
       onMove: (event) =>
-        setCarrying((held) =>
-          held === undefined
-            ? undefined
-            : { ...held, gap: gapAt(held.rows.middles, event.clientY - listTop()) }
-        ),
+        setCarrying((held) => {
+          if (held === undefined) return undefined
+          const gap = gapAt(held.rows.middles, event.clientY - listTop())
+          return gap === held.gap ? held : { ...held, gap }
+        }),
       onEnd: (ended) => {
         const held = carrying()
         setCarrying(undefined)
@@ -208,13 +216,13 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
     void applying({ verb: "trash", id: pin.id }, props.record).then(sayPin)
   }
 
-  // `createSelector` rather than comparing in each row, which is the sidebar's
+  // A membership projection rather than comparing in each row, which is the sidebar's
   // own reason one line down (`../Sidebar.tsx`): that form subscribes every
   // pin to the open page, and this notifies exactly the row that lit and the
   // one that went out. Through the BIJECTION rather than `samePage`, because a
   // pinned filtered page and the same page unfiltered are two different doors.
   const currentLayout = createMemo(() => routes.layoutHref(router.workspace()))
-  const isHere = createSelector(() => routes.href(router.route()))
+  const isHere = createMembership(() => [routes.href(router.route())])
   const isCurrent = (pin: Pinned): boolean => pin.target.kind === "page"
     ? isHere(routes.href(pin.target.route))
     : routes.layoutHref(pin.target.workspace) === currentLayout()
@@ -229,7 +237,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
             looking at the whole column actually needs (human, 2026-08-19). */}
         <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Pinned</h2></div>
         <ul class="m-0 list-none p-0" ref={list}>
-          {/* `<Key>` BY THE PIN NODE'S OWN ID, not `<For>`, for the reason the
+          {/* KEYED BY THE PIN NODE'S OWN ID, not by reference, for the reason the
               tree uses it (`../Tree.tsx`): `pinsOf` mints a fresh `Pin` per row
               off every pins frame — one pin added, one reorder, one pinned node
               retitled anywhere in the vault — so drawn by reference the whole
@@ -237,7 +245,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
               flicker in the corner of the eye of somebody typing on a different
               page. The id is the PIN's, never the target's: two pins may name
               one node, and it is the row that is being kept. */}
-          <Key each={pins()} by="id">
+          <For each={pins()} keyed={(pin) => pin.id}>
             {(pin, at) => (
               <Pin
                 pin={pin()}
@@ -249,7 +257,7 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
                 onRename={() => askName({ kind: "rename", pin: pin() })}
               />
             )}
-          </Key>
+          </For>
           {/* Where it would land: drawn only while something is carried,
               positioned against the LIST rather than the page (so it does not
               have to know where in the column the shelf sits), and read off

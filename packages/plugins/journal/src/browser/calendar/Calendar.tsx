@@ -1,4 +1,3 @@
-import { Index } from "solid-js"
 /**
  * The month, in the sidebar — the way into the journal, folded under the
  * `Today` row until a reader opens it (`../sidebar.tsx`, `./fold.ts`).
@@ -49,7 +48,8 @@ import { Index } from "solid-js"
  */
 
 import { monthOfDay, shiftMonth } from "@olai/format"
-import { createMemo, createSelector, For, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { createDated, createNoted } from "../dates.ts"
 import { createStamped } from "@olai/web/client/stamped.ts"
@@ -93,7 +93,7 @@ export function Calendar(props: {
   // TODAY is deliberately not one. A selector earns its keep by making a
   // comparison cheap to CHANGE, and today changes once a day (../clock.ts) —
   // where the grid it redraws is the whole point.
-  const isOpen = createSelector(() => props.open)
+  const isOpen = createMembership(() => [props.open])
 
   return (
     <section
@@ -131,7 +131,7 @@ export function Calendar(props: {
             </div>
           )}
         </For>
-        <Index each={monthGrid(month())}>
+        <For each={monthGrid(month())} keyed={false}>
           {(date) => (
             <Show when={date()} fallback={<span aria-hidden="true" />}>
               {(day) => (
@@ -145,7 +145,7 @@ export function Calendar(props: {
               )}
             </Show>
           )}
-        </Index>
+        </For>
       </div>
     </section>
   )

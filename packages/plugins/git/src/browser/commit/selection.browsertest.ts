@@ -2,6 +2,12 @@
  * What a piecemeal commit is going to name — the one piece of the panel that is
  * an argument rather than a layout.
  *
+ * Under the browser condition, because every case is a tick followed by a read
+ * of what the panel would commit: the ticks are a signal and what is drawn is
+ * memos over it, and on a server-resolved Solid neither the write nor the
+ * recompute happens, so each case would read the untouched first answer
+ * (`justfile`'s `test` leg).
+ *
  * Three properties are worth holding here, and each is a way the panel could
  * lie about what pressing the button will do:
  *
@@ -15,13 +21,16 @@
  *     server composes with — so unticking a file rewrites the suggestion and
  *     the two faces cannot word one commit differently.
  */
-import { TEST_CLAIMS } from "@olai/format/testlib"
+// The claims alone, not the fixture barrel: that one reaches the Markdown
+// parser, whose browser build of the entity decoder wants a `document` this
+// leg has not got (`@olai/format`'s package.json says it).
+import { TEST_CLAIMS } from "@olai/format/testlib/claims"
 import type { Pending } from "@olai/format"
 import { NOTHING_PENDING } from "@olai/format"
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
-import { createSelection } from "./selection.ts"
+import { createSelection, type Selection } from "./selection.ts"
 
 const WAITING: Pending = {
   ...NOTHING_PENDING,
@@ -45,20 +54,25 @@ const WAITING: Pending = {
 
 /** One selection over a pending value a test can move. Rooted, because the
  *  memos inside are Solid's and a disposed root is what a component's lifetime
- *  is. */
+ *  is — and the ticking happens OUTSIDE the root, where a press comes from. */
 const over = <A>(
   value: Pending,
   use: (
-    selection: ReturnType<typeof createSelection>,
+    selection: Selection,
     set: (next: Pending) => void,
   ) => A,
-): A =>
-  createRoot((dispose) => {
-    const [pending, setPending] = createSignal(value)
-    const answer = use(createSelection(() => TEST_CLAIMS, pending), setPending)
+): A => {
+  const [pending, setPending] = createSignal(value)
+  const { selection, dispose } = createRoot((dispose) => ({
+    selection: createSelection(() => TEST_CLAIMS, pending),
+    dispose,
+  }))
+  try {
+    return use(selection, setPending)
+  } finally {
     dispose()
-    return answer
-  })
+  }
+}
 
 test("everything is ticked, and a full selection is no selection at all", () => {
   over(WAITING, (selection) => {
@@ -75,6 +89,7 @@ test("everything is ticked, and a full selection is no selection at all", () => 
 test("unticking a file drops it, its node changes, and its name from the message", () => {
   over(WAITING, (selection) => {
     selection.toggle("docs/roadmap.olai")
+    flush()
 
     expect(selection.paths()).toEqual(["README.md", "notes/todo.md"])
     // An outline's node changes travel WITH it: a partial `.olai` write is not
@@ -84,6 +99,7 @@ test("unticking a file drops it, its node changes, and its name from the message
     expect(selection.message()).toContain("README.md")
 
     selection.toggle("README.md")
+    flush()
     expect(selection.paths()).toEqual(["notes/todo.md"])
     expect(selection.message()).not.toContain("README.md")
     expect(selection.message()).toContain("notes/todo.md")
@@ -94,6 +110,7 @@ test("unticking everything is an empty selection, which is not the same as no se
   over(WAITING, (selection) => {
     for (const path of ["docs/roadmap.olai", "README.md", "notes/todo.md"]) {
       selection.toggle(path)
+      flush()
     }
     // Empty rather than `undefined`: the panel reads this as a button with
     // nothing to do, where `undefined` would commit everything.
@@ -117,6 +134,7 @@ test("a file that arrives while the panel is open is ticked", () => {
       ...WAITING,
       others: [...WAITING.others, { path: "later.md", how: "untracked", from: null }],
     })
+    flush()
 
     expect(selection.ticked("later.md")).toBe(true)
     // ... and the one somebody unticked STAYS unticked.

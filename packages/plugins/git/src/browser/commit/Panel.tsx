@@ -289,9 +289,10 @@ export function Panel(props: {
             verbatim one is what you paste into a search. */}
         <Tip text={verbatim(pending().repo) ?? ""} disabled={verbatim(pending().repo) === undefined}>
           <p
-            class={`text-label ${
-              pending().repo._tag === "Unusable" ? "text-alarm" : "text-doing"
-            }`}
+            class={[
+              "text-label",
+              pending().repo._tag === "Unusable" ? "text-alarm" : "text-doing",
+            ]}
             data-testid={TESTID.commitBlocked}
           >
             ⚠ {because(pending().repo)}

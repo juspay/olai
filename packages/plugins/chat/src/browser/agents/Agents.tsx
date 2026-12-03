@@ -1,8 +1,8 @@
 import { ChatName } from "./ChatName.tsx"
-import { agentReadings } from "./reading.ts"
+import { surfaceOf } from "./reading.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, createSelector, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
@@ -23,6 +23,7 @@ import { byActivity } from "./activity-order.ts"
 import { unfolded } from "./folding.ts"
 import { useChatBeside } from "./ChatBeside.tsx"
 import { itemOf } from "@olai/format"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /** THE DOOR A ROW IS, read for the pane this column is drawn in: the address
  *  a press opens (`./focus.ts` decides which, off the row's own switch) and
@@ -40,23 +41,26 @@ const createFocus = () => {
 
 export function NeedsYou() {
   const shown = useShown()
-  const readings = agentReadings()
   const agents = useAgents()
   const focus = createFocus()
   const rows = () => needing(agents.rows())
+  // A `ref` callback has no owner in Solid 2: the surface registers itself
+  // here, where its cleanup belongs, and the ref only keeps the element.
+  let surface: HTMLElement | undefined
+  surfaceOf("needs", () => surface, shown)
   return <Show when={rows().length > 0}>
-    <section ref={element => readings?.needsSurface(element, shown)} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabIndex={-1}>
+    <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabindex={-1}>
       <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
-      <ul class="m-0 list-none p-0"><Key each={rows()} by="id">{row => <li>
+      <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li>
         <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left text-doing`} data-testid={TESTID.agentNeedRow}
-          data-agent={row().id} data-standing={row().standing} on:olai-navigated={() => focus.visit(row())}>
+          data-agent={row().id} data-standing={row().standing} ref={listen("olai-navigated", () => focus.visit(row()))}>
           <span class={`${DOT} ${LOOK[row().standing].dot}`} aria-hidden="true" />
           <ChatName row={row()} />
           <Show when={row().standing === "gone"} fallback={<span class={CHIP_QUIET} data-testid={TESTID.agentWaiting}>{row().waiting}</span>}>
             <span class="shrink-0 text-label text-muted">Not running</span>
           </Show>
         </a>
-      </li>}</Key></ul>
+      </li>}</For></ul>
     </section>
   </Show>
 }
@@ -67,7 +71,6 @@ export function Chats() {
   const router = useRouter()
   const now = createNow()
   const shown = useShown()
-  const readings = agentReadings()
   /** THE CAP COMES AFTER THE ORDER, which is what makes it safe: the awake
    *  rows are already at the top (`./activity-order.ts`), so ten sleeping
    *  chats can never hide the agent that is waiting on an answer. */
@@ -80,17 +83,19 @@ export function Chats() {
   const currentIds = createMemo(() => {
     const route = router.route()
     return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
-  }, new Set<string>(), { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
-  const current = createSelector<ReadonlySet<string>, string>(currentIds, (id, ids) => ids.has(id))
-  // `tabIndex={-1}` so a door can put the caret here, which scrolls the list
+  }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
+  const current = createMembership(currentIds)
+  // `tabindex={-1}` so a door can put the caret here, which scrolls the list
   // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
-  return <section ref={element => readings?.rosterSurface(element, shown)} class={REGION} data-testid={TESTID.agentRoster} tabIndex={-1}>
+  let surface: HTMLElement | undefined
+  surfaceOf("roster", () => surface, shown)
+  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
       <NewChat />
     </div>
     <NewChatSaid />
-    <ul class="m-0 list-none p-0"><Key each={rows()} by="id">{row => <li class="group/chat relative">
+    <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li class="group/chat relative">
       {/* THE WHOLE TITLE under the pointer, because the row truncates it. It
           is a convenience and nothing more: the same words are the anchor's
           own text, so a reader who never hovers already has them. */}
@@ -98,7 +103,7 @@ export function Chats() {
       <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left`} data-testid={TESTID.agentRow}
         data-agent={row().id} data-engine={row().engine} data-standing={row().standing} aria-current={current(row().id) ? "page" : undefined}
         data-unread={row().unread ? "true" : undefined}
-        on:olai-navigated={() => focus.visit(row())}>
+        ref={listen("olai-navigated", () => focus.visit(row()))}>
         <AgentMark id={row().engine} /><span class="sr-only">{row().engine}</span>
         {/* THE DOT SAYS WHETHER THIS CHAT IS AWAKE, and nothing finer: the
             four awake standings wear their own colour from the one table
@@ -112,7 +117,7 @@ export function Chats() {
         <Show when={awake(row().standing)}>
           <span class={`${DOT} ${LOOK[row().standing].dot}`} role="img" aria-label={LOOK[row().standing].label} />
         </Show>
-        <ChatName row={row()} class={`min-w-0 flex-1 truncate${row().unread ? " font-semibold" : ""}`} />
+        <ChatName row={row()} class={["min-w-0 flex-1 truncate", { "font-semibold": row().unread }]} />
         <Show when={row().unread}><span class="sr-only"> Unread</span></Show>
         <Show when={row().said?.at ?? row().changed}>{at => <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), now())}</span>}</Show>
       </a>
@@ -130,7 +135,7 @@ export function Chats() {
         <BesideDoor id={row().id} name={agents.named(row()).name} />
         <ChatRowMenu row={row()} />
       </div>
-    </li>}</Key></ul>
+    </li>}</For></ul>
   </section>
 }
 

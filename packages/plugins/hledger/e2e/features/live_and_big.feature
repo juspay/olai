@@ -76,7 +76,7 @@ Feature: A ledger file that moves, and one bigger than a page
     And there should be no page errors
 
   # THE ROWS BEHIND A REVISION ARE POSITIONS, and a position keeps its DOM. The
-  # balances tree is an `<Index>`, so the rewrite reuses the row at the same
+  # balances tree is non-keyed, so the rewrite reuses the row at the same
   # index rather than re-making it — which is the whole of what makes the page
   # hold still, and also the whole of what a value snapshotted at build time
   # would get wrong. Four accounts before and four after, and index 3 is what
@@ -110,8 +110,8 @@ Feature: A ledger file that moves, and one bigger than a page
     Then the ledger balance for "expenses:food:snacks" sits at depth 2
     And there should be no page errors
 
-  # AND A ROW'S VALUE IS A POSITION TOO. The tags under transaction 1 are an
-  # `<Index>`, so the first tag's span is reused: with `trip: berlin` becoming
+  # AND A ROW'S VALUE IS A POSITION TOO. The tags under transaction 1 are
+  # non-keyed, so the first tag's span is reused: with `trip: berlin` becoming
   # `trip: munich` the key stays `trip` and only the value moves. A tag read
   # into a local when the span was built keeps `berlin` and fails; only a value
   # read where it is drawn follows the file. The rewrite adds a transaction, and

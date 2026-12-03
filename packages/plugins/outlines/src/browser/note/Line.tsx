@@ -33,7 +33,7 @@
  */
 import { TESTID as IDS_MARKDOWN_UI } from "@olai/markdown-ui/testids.ts"
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
-import { Index } from "solid-js"
+import { For, Show } from "solid-js"
 
 import { offsetAt, widthIn } from "../edit/point.ts"
 import { HIT_CLASS, type Run } from "@olai/markdown-ui/lit.ts"
@@ -95,17 +95,24 @@ export function NoteLine(props: {
           props.onOpen?.(at)
         }}
       >
-        {/* `Index` rather than `For`: the runs are a fresh array of fresh
-            objects on every keystroke, so reference keying would tear down and
-            rebuild every mark and text node where position keying patches the
-            text in place. */}
-        <Index each={props.runs}>
+        {/* An unkeyed `<For>` rather than the keyed default: the runs are a
+            fresh array of fresh objects on every keystroke, so reference keying
+            would tear down and rebuild every mark and text node where position
+            keying patches the text in place. */}
+        <For each={props.runs} keyed={false}>
           {(run) => (
-            run().lit
-              ? <mark class={HIT_CLASS} data-testid={IDS_MARKDOWN_UI.hit}>{run().text}</mark>
-              : <>{run().text}</>
+            // The branch is a `<Show>` rather than a ternary in the callback's
+            // body: a flow callback is an owner and not a tracking scope, so a
+            // run read there is read once and a run that stops being a hit
+            // would keep its mark. Read as a condition it follows the parse.
+            <Show
+              when={run().lit}
+              fallback={<>{run().text}</>}
+            >
+              <mark class={HIT_CLASS} data-testid={IDS_MARKDOWN_UI.hit}>{run().text}</mark>
+            </Show>
           )}
-        </Index>
+        </For>
       </button>
     </Tip>
   )

@@ -67,11 +67,9 @@
 import { servedDirectory } from "../vault.ts"
 import { crumbAsides } from "../faces.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
-import type { Signal } from "solid-js"
 import type { RegularNode } from "@olai/format"
 import type { Edit } from "@olai/surface"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, Show } from "solid-js"
+import { createMemo, For, Show, type Signal } from "solid-js"
 
 import { useNames } from "../reading.tsx"
 import { Shortlist, type ShortlistTestids } from "olai-plugin-search/ui/Shortlist.tsx"
@@ -150,14 +148,14 @@ export function EdgePanel(props: {
           class="m-0 mb-1 flex list-none flex-wrap gap-1 p-0"
           data-testid={TESTID.edgeHeld}
         >
-          {/* `<Key>` BY THE ID AS WRITTEN, which is the key the drawn row of
+          {/* KEYED BY THE ID AS WRITTEN, which is the key the drawn row of
               links is already keyed by and for the same reason word for word
               (`./named.ts`, and `../Tree.tsx` for the mechanism). What it
               costs here is a caret: drawn by reference, every chip was rebuilt
               on every frame of the page, and a reader who had tabbed onto an
               `×` lost it to the document body the moment somebody else
               wrote. */}
-          <Key each={held()} by="id">
+          <For each={held()} keyed={(one) => one.id}>
             {(one) => (
               <li class="flex items-center gap-1 rounded-control border border-rule/60 px-1.5 py-0.5 text-body text-ink">
                 <span
@@ -193,7 +191,7 @@ export function EdgePanel(props: {
                 />
               </li>
             )}
-          </Key>
+          </For>
         </ul>
       </Show>
 

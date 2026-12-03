@@ -37,7 +37,7 @@ import { useShown } from "olai-plugin-navigation/routing"
  * parent is folded — are places the tree draws no body under.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { createMemo, createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
 
 import { takingOfflineFocus } from "@olai/web/client/connection/focus.ts"
 import { createCompletion } from "../complete/completing.tsx"
@@ -135,9 +135,16 @@ export function TitleEditor(props: {
    *  draft is told in the same breath so the two cannot disagree about what the
    *  line says. */
   const editor = useEditor()
-  const draft = editor.draft()
   const completion = createCompletion({
-    dismissal: editor.completionDismissal(props.slot ?? (draft === null ? undefined : slotOf(draft))),
+    // WHICH SLOT this field's dismissal is about, as an accessor: the answer
+    // is the prop when it names one (a parked ghost names itself) and the
+    // draft's otherwise — both read where the dismissal is, which is inside a
+    // memo, rather than in this body where neither could ever update.
+    dismissal: editor.completionDismissal(() => {
+      if (props.slot !== undefined) return props.slot
+      const held = editor.draft()
+      return held === null ? undefined : slotOf(held)
+    }),
     text: () => props.text,
     caret,
     rewrite: (next) => {
@@ -153,6 +160,14 @@ export function TitleEditor(props: {
     mirrored: (target) => editor.mirrored(target),
     from: () => props.from ?? "",
   })
+  /** The two facts the boxes below are classed by, each behind its own
+   *  equality gate: both are read off props that are re-read on every frame
+   *  the row's store publishes, and a class list is an ARRAY — a fresh one per
+   *  run, which no equality can close over (Solid says so,
+   *  UNSTABLE_MEMO_OUTPUT). Gated here, the class lists are not notified at
+   *  all unless the answer actually moved. */
+  const titleClass = createMemo(() => props.section === true ? SECTION_TITLE : ROW_TITLE)
+  const fillsLine = createMemo(() => props.fillsLine === true)
 
   return (
     // `relative`, and the input keeps the cell it always had: the popup
@@ -190,8 +205,11 @@ export function TitleEditor(props: {
       // draws it in its title cell (the title's): the same `em` was two
       // heights, and a bullet aligned to a 27px cell's foot sat six pixels
       // under the one aligned to a 23px cell's baseline.
-      class={`relative inline-grid min-h-[1.5em] min-w-0 max-w-full overflow-hidden ${props.section === true ? SECTION_TITLE : ROW_TITLE}`}
-      classList={{ "flex-1": props.fillsLine === true }}
+      class={[
+        "relative inline-grid min-h-[1.5em] min-w-0 max-w-full overflow-hidden",
+        titleClass(),
+        { "flex-1": fillsLine() },
+      ]}
     >
       {/* The sizer: the SOURCE, which is exactly what the input shows while
           it is open (`./RowEditor.tsx`'s header — a title reads as its markdown
@@ -215,7 +233,10 @@ export function TitleEditor(props: {
         // input's own intrinsic width is `size`'s twenty characters, and an
         // in-flow item would make the box at least that wide whatever the
         // title said.
-        class={`absolute left-0 right-0 top-0 m-0 h-[1.5em] w-full min-h-0 appearance-none border-0 bg-transparent p-0 text-ink outline-none ${props.section === true ? SECTION_TITLE : ROW_TITLE}`}
+        class={[
+          "absolute left-0 right-0 top-0 m-0 h-[1.5em] w-full min-h-0 appearance-none border-0 bg-transparent p-0 text-ink outline-none",
+          titleClass(),
+        ]}
         data-testid={TESTID.titleEditor}
         value={props.text}
         placeholder={props.placeholder}
@@ -231,7 +252,7 @@ export function TitleEditor(props: {
         // the completion widget already underlines what it cares about.
         enterkeyhint="next"
         autocomplete="off"
-        spellcheck={false}
+        spellcheck="false"
         onInput={(event) => {
           readCaret()
           // Activation can wait on the previous row's write. Keep these
@@ -505,7 +526,11 @@ const takeCaret = (
   const armed = createMemo(() => said.armed?.() !== false)
   const editor = useEditor()
   let opening = true
-  const draft = editor.draft()
+  // THE DRAFT AS IT STANDS, which is what this box opened over: the handler
+  // that opened it wrote the draft in the same turn, so the signal still
+  // reads the frame before — and read here, in a body, it could never update
+  // either. `./editing.tsx` keeps the plain record for exactly this question.
+  const draft = editor.standing()
   const slot = said.slot ?? (draft === null ? undefined : slotOf(draft))
   // A LANDED LINE'S EDITOR IS A NEW BOX AT AN OLD ADDRESS. The ghost a person
   // was typing in is unmounting and this is the row it wrote, drawn for the
@@ -522,7 +547,7 @@ const takeCaret = (
     editor.rememberRange({ slot, start: field.selectionStart ?? 0,
       end: field.selectionEnd ?? 0, direction: field.selectionDirection ?? "none" })
   }
-  onMount(() => {
+  onSettled(() => {
     const field = element()
     // `select` covers explicit ranges, but typing and ordinary arrow movement
     // also change the caret that a rebuilt field must restore.
@@ -532,11 +557,11 @@ const takeCaret = (
       if (document.activeElement === field) remember()
     }
     document.addEventListener("selectionchange", selectionChanged)
-    onCleanup(() => {
+    return () => {
       field.removeEventListener("select", remember)
       field.removeEventListener("input", remember)
       document.removeEventListener("selectionchange", selectionChanged)
-    })
+    }
   })
   const takeCaret = () => {
     if (!shown()) return
@@ -556,12 +581,15 @@ const takeCaret = (
     said.then?.()
   }
   onCleanup(editor.onCaret(takeCaret))
-  createEffect(on(() => [editor.resuming(), armed(), shown()], () => {
-    // Keyed rows may move after effects in this update. Focus the final DOM.
-    let current = true
-    queueMicrotask(() => { if (current) takeCaret() })
-    onCleanup(() => { current = false })
-  }))
+  createEffect(
+    () => [editor.resuming(), armed(), shown()] as const,
+    () => {
+      // Keyed rows may move after effects in this update. Focus the final DOM.
+      let current = true
+      queueMicrotask(() => { if (current) takeCaret() })
+      return () => { current = false }
+    },
+  )
 }
 
 /**

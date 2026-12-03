@@ -166,6 +166,17 @@ export const watchPreference = (
 }
 
 /**
+ * A value a signal can hold AS A VALUE: every `T` except a function, which
+ * `createSignal` would take for a compute instead of for the value. Spelled
+ * once here, and applied where the fact enters the program — a codec's
+ * `parse`, the appearance provider's fallback — so that every signal built
+ * from one of those is a plain value-form signal with no cast at it. A
+ * preference whose `T` is a function type makes `parse` unimplementable
+ * (`never`), which is the error the caller should get.
+ */
+export type Valued<T> = Exclude<T, Function>
+
+/**
  * How one preference's VALUE relates to its stored string, which is the whole
  * of what distinguishes one preference from another: what the entry says —
  * where `null` is no entry at all, a browser never asked and storage refusing
@@ -179,7 +190,7 @@ export const watchPreference = (
  * whatever arrives goes through the same `parse` the first read did.
  */
 export interface PreferenceCodec<T> {
-  readonly parse: (raw: string | null) => T
+  readonly parse: (raw: string | null) => Valued<T>
   readonly print: (value: T) => string | null
 }
 
@@ -224,9 +235,9 @@ export const createPreference = <T>(
   key: string,
   codec: PreferenceCodec<T>,
 ): Preference<T> => {
-  const [value, setValue] = createSignal(codec.parse(readPreference(key)))
-  // Wrapped so a T that is itself a function could never be taken for Solid's
-  // updater form.
+  const [value, setValue] = createSignal<T>(codec.parse(readPreference(key)))
+  // Written through the updater form, which is Solid's rule for a setter:
+  // a function passed to it is the update, not the new value.
   const hold = (next: T): void => void setValue(() => next)
   return {
     value,

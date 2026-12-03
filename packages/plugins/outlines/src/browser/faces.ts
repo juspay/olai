@@ -10,7 +10,7 @@
  */
 import type {} from "../slots.ts"
 import { Effect } from "effect"
-import { createMemo, createRoot } from "solid-js"
+import { createMemo, createRoot, runWithOwner } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import { type Faces, heldFaces } from "@olai/plugin-api"
@@ -18,19 +18,22 @@ import { type Faces, heldFaces } from "@olai/plugin-api"
 const faces = heldFaces()
 export const { hung, dressed } = faces
 const createLists = () => ({
-  asides: createMemo(() => hung("outline.row.aside"), undefined, { equals: sameList }),
-  crumbs: createMemo(() => hung("outline.crumb.aside"), undefined, { equals: sameList }),
-  folds: createMemo(() => hung("outline.row.fold"), undefined, { equals: sameList }),
-  heads: createMemo(() => hung("outline.page.head"), undefined, { equals: sameList }),
-  feet: createMemo(() => hung("outline.page.foot"), undefined, { equals: sameList }),
+  asides: createMemo(() => hung("outline.row.aside"), { equals: sameList }),
+  crumbs: createMemo(() => hung("outline.crumb.aside"), { equals: sameList }),
+  folds: createMemo(() => hung("outline.row.fold"), { equals: sameList }),
+  heads: createMemo(() => hung("outline.page.head"), { equals: sameList }),
+  feet: createMemo(() => hung("outline.page.foot"), { equals: sameList }),
 })
 const lists = heldService<ReturnType<typeof createLists>>()
 export const holdFaces = (value: Faces) => Effect.gen(function*() {
   yield* faces.hold(value)
-  yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-    const release = lists.hold(createLists())
-    return () => { release(); dispose() }
-  })), stop => Effect.sync(stop))
+  // The memos are made in a root of their own; the hold is a write, so it is
+  // made outside that root.
+  yield* Effect.acquireRelease(Effect.sync(() => {
+    const made = runWithOwner(null, () => createRoot(dispose => ({ dispose, lists: createLists() })))
+    const release = lists.hold(made.lists)
+    return () => { release(); made.dispose() }
+  }), stop => Effect.sync(stop))
 })
 export const rowAsides = () => lists.read()?.asides() ?? []
 export const crumbAsides = () => lists.read()?.crumbs() ?? []

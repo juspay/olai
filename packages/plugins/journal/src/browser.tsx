@@ -78,10 +78,10 @@ export default definePlugin({
     yield* Effect.acquireRelease(Effect.sync(() => holdClocks(clock)), stop => Effect.sync(stop))
     const wired = yield* Wired
     yield* holdJournalWire(() => wired.client() as JournalClient)
-    const owed = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const owed = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const today = useToday()
       return { value: createOwed(() => today() || undefined), dispose }
-    })), state => Effect.sync(state.dispose))
+    }))), state => Effect.sync(state.dispose))
     yield* Effect.acquireRelease(Effect.sync(() => holdOwed(owed.value)), stop => Effect.sync(stop))
 
 
@@ -129,7 +129,7 @@ import { alertsChannel } from "olai-plugin-alerts/contract"
 import { navigation } from "olai-plugin-navigation/contract"
 import { deployment } from "olai-plugin-layout/contract"
 import { sections } from "olai-plugin-preferences/contract"
-import { Show, createEffect, createMemo, createRoot, untrack } from "solid-js"
+import { Show, createMemo, createRoot, runWithOwner } from "solid-js"
 import { createRemindersState } from "./browser/reminders/said.ts"
 import { reminderServices, reminderState } from "./browser/reminders/held.ts"
 import { createReminders } from "./browser/reminders/circuit.ts"
@@ -144,22 +144,27 @@ export const components = {
     yield* Effect.acquireRelease(Effect.sync(() => reminderServices.hold({ channel, navigation: route, deployment: named })), stop => Effect.sync(stop))
     const state = yield* createRemindersState
     yield* Effect.acquireRelease(Effect.sync(() => reminderState.hold(state)), stop => Effect.sync(stop))
-    yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-      const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute))
-      createEffect(() => {
-        // Registration finishes before navigation publishes the route face.
-        // Leave a cold press with alerts until go can name the agenda; an
-        // unknown plugin route otherwise prints as the home address.
-        if (!ready()) return
-        untrack(() => {
-          const services = reminderServices.read()!
-          const today = useToday()
-          createReminders({ today, owed: owedToday, state,
-            channel: services.channel, called: services.deployment.called, go: services.navigation.go })
-        })
-      })
-      return dispose
-    })), dispose => Effect.sync(dispose))
+    const circuit = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
+      // Registration finishes before navigation publishes the route face, so
+      // readiness is handed to the circuit rather than gating its creation:
+      // a press answered before go can name the agenda prints as the home
+      // address.
+      const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute), { name: "journalRemindersReady" })
+      // The services this activation was handed, as values: the hold above
+      // publishes them to the faces, and is not read back here, where its
+      // write has not been applied yet.
+      return { dispose, ...createReminders({ today: useToday(), owed: owedToday, state, ready,
+        channel, called: named.called, go: route.go }) }
+    }))), ({ dispose }) => Effect.sync(dispose))
+    // THE PRESS ON A DUE NOTICE IS THIS ACTIVATION'S CLAIM, held here rather
+    // than from inside the circuit's graph: the channel hands a press that
+    // arrived before anyone claimed the kind straight to the claimant, and a
+    // claim made in an effect's apply took that press — and the navigation it
+    // asks for — into the graph with it.
+    yield* Effect.acquireRelease(
+      Effect.sync(() => channel.onPress("due", function openAgenda() { circuit.openAgenda() })),
+      stop => Effect.sync(stop),
+    )
   }) }),
   "reminder-controls": definePlugin({ name: "reminder-controls", needs: [alertsChannel, rendererSlots], apply: Effect.gen(function*() {
     const channel = yield* alertsChannel

@@ -34,7 +34,8 @@
  * a refusal leaves the row exactly where it was with the reason under it.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { createContext, type JSX, Show, useContext } from "solid-js"
+import { createContext, Show, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { MovePicker } from "./MovePicker.tsx"
 import { createMoving as createGesture } from "./gesture.ts"
@@ -76,13 +77,9 @@ const MovingContext = createContext<Moving>()
 /** The page's move picker. A throw outside the provider, for the reason
  *  `useSelection` throws: a row drawn outside an editable page has no picker to
  *  open, rather than one that does nothing. */
-export const useMoving = (): Moving => {
-  const moving = useContext(MovingContext)
-  if (moving === undefined) throw new Error("a move picker outside <Editable>")
-  return moving
-}
+export const useMoving = (): Moving => useContext(MovingContext)
 
-export const MovingProvider = MovingContext.Provider
+export const MovingProvider = MovingContext
 
 /** The picker is a view of the page-owned gesture, not its lifetime owner. */
 export const createMoving = (...args: Parameters<typeof createGesture>): Moving => {

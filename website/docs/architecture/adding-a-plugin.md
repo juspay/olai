@@ -41,7 +41,7 @@ Copy another plugin's manifest: `main`, `types`, a `typecheck` script, and an `e
 
 - `./browser` is the one to get right: it is the subpath the generator writes the browser's dynamic `import()` against, so a manifest without it generates a row the browser cannot load.
 - A plugin with no browser code leaves out `./browser` and `./all.css`. You do not need empty modules for them, and the generator writes neither a chunk nor a stylesheet import.
-- Declare `@olai/plugin-api`, `effect`, the client for whatever outside program you talk to, `@olai/format` if you read the directory, `solid-js` if you draw anything, and everything else your own source files import. Bun gives a package exactly what its manifest names.
+- Declare `@olai/plugin-api`, `effect`, the client for whatever outside program you talk to, `@olai/format` if you read the directory, `solid-js` and `@solidjs/web` if you draw anything (Solid's compiler writes imports from `@solidjs/web`), and everything else your own source files import. Bun gives a package exactly what its manifest names.
 - Never declare `@olai/bundle`, which imports you, nor `@olai/effect-cordis` and `cordis`, which are the plugin engine's business.
 - A plugin with slow tests records how long they take in its own `test-weights.json` at the package root, a map of repo-relative path to seconds. The harness decides how to split the tests up, and only the tests know their own timings.
 
@@ -84,7 +84,7 @@ Only if the plugin draws something. Same shape: `name` and `surface` re-exported
 - A plugin that has a page of its own registers `app.route` here. A page made of rows uses `defineAppRoute` and `defineAppPage`; a page of any other sort uses `defineSelfDrawnRoute` and `defineSelfDrawnPage`. Both pairs are in `olai-plugin-navigation/routes`, and [navigation.md](../plugins/navigation.md) describes what they draw.
 - The slots you may put a component in, and what each one takes, are in [slot-ownership.md](slot-ownership.md).
 
-> An `onCleanup` registered after an `await` inside `onMount` runs with no owner, and Solid's production build compiles that to nothing. So register the cleanup before the load, over an empty slot, and check afterwards that the owner has not gone away.
+> Setup that loads something runs in `onSettled`, and the function you hand it returns its cleanup at once. A cleanup registered after an `await` has no owner, and Solid drops it. Load over an empty slot, and check afterwards that the owner has not gone away.
 
 </details>
 

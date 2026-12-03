@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { Effect } from "effect"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 import type { Directory } from "olai-plugin-vault/file-state"
 import { createOutlineDiff } from "./outline.ts"
 const turn = () => new Promise(resolve => setTimeout(resolve, 0))
@@ -46,6 +46,7 @@ test("a successful diff is cleared before a replacement request and stays cleare
     await turn()
     expect(view.read()?._tag).toBe("Changes")
     replace({ path: "a.olai", oldText: null, newText: "second" })
+    flush()
     expect(view.read()).toBeUndefined()
     await turn()
     expect(view.read()).toBeUndefined()

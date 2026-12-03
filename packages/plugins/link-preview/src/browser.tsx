@@ -1,7 +1,7 @@
 import { definePlugin } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createMemo, createSignal, createUniqueId, type JSX, on, onCleanup, Show } from "solid-js"
-import { Dynamic, Portal } from "solid-js/web"
+import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, Show } from "solid-js"
+import { Dynamic, Portal, type JSX } from "@solidjs/web"
 import { Popper } from "@kobalte/core/popper"
 import { navigation, linkPreviews, type Route, type LinkPreview } from "olai-plugin-navigation/contract"
 import { PaneProvider } from "olai-plugin-navigation/pane"
@@ -35,7 +35,9 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
   let opening: ReturnType<typeof setTimeout> | undefined
   let closing: ReturnType<typeof setTimeout> | undefined
   let pending: HTMLElement | undefined
-  const [anchor, setAnchor] = createSignal<HTMLElement>()
+  // The open card's link: the target's own element, until a live edit
+  // replaces that element and the card follows the replacement (below).
+  const [anchor, setAnchor] = createSignal<HTMLElement | undefined>(() => target()?.element)
   let insideCard = false
   const clearOpening = () => { clearTimeout(opening); opening = undefined; pending = undefined }
   const hold = () => { clearTimeout(closing); closing = undefined }
@@ -134,7 +136,7 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
       const copy = footnoteNote(marker)
       return copy === undefined ? [] : [...copy.childNodes]
     })
-    return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><div class="olai-md olai-md-compact" {...blockRoot}>{note()}</div></div>
+    return <div data-testid={TESTID.linkPreviewBody} class="min-h-0 overflow-auto p-3 [overflow-wrap:anywhere]"><div class="olai-md olai-md-compact" ref={blockRoot}>{note()}</div></div>
   }
   /** One open card, whatever it shows: its place beside the link, its name in
    *  the link's `aria-describedby`, and the watch that follows the link into a
@@ -143,17 +145,15 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
     const at = props.at
     const cardId = `link-preview-${createUniqueId()}`
     const [content, setContent] = createSignal<HTMLElement>()
-    setAnchor(at.element)
-    onCleanup(() => setAnchor(undefined))
-    createEffect(() => {
-      const element = anchor()!
+    createEffect(() => anchor(), (element) => {
+      if (element === undefined) return
       const tokens = () => (element.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)
       element.setAttribute("aria-describedby", [...new Set([...tokens(), cardId])].join(" "))
-      onCleanup(() => {
+      return () => {
         const remaining = tokens().filter(token => token !== cardId)
         if (remaining.length) element.setAttribute("aria-describedby", remaining.join(" "))
         else element.removeAttribute("aria-describedby")
-      })
+      }
     })
     // Live edits can remove an anchor without a pointerout event. Its card
     // must release immediately, rather than reading at a detached element.
@@ -191,7 +191,7 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
   }
   function Preview() {
     onCleanup(close)
-    createEffect(on(() => nav.workspace(), close, { defer: true }))
+    createEffect(() => nav.workspace(), () => { close() }, { defer: true })
     const matched = createMemo(() => { const at = target(); return at && "route" in at ? matchPreview(slots.read(linkPreviews), at.route) : undefined })
     return <RouterProvider router={nav}><Show when={target()} keyed>{at =>
       "footnote" in at

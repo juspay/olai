@@ -34,7 +34,7 @@
  * has since been started again, and forgetting for it would be answering an old
  * press with a live conversation's memory.
  */
-import { type Accessor, createEffect, createSignal } from "solid-js"
+import { type Accessor, createMemo } from "solid-js"
 
 import { closedHere } from "./closing.ts"
 import type { WasTied } from "./lost.ts"
@@ -54,18 +54,19 @@ export const createRemembered = (input: {
   /** The conversation the roster says this item has, while it has one. */
   readonly tied: Accessor<WasTied | null>
 }): Accessor<WasTied | null> => {
-  const [was, setWas] = createSignal<WasTied | null>(null)
-  createEffect<Seen>((seen) => {
+  // ONE DERIVED ANSWER, not a signal an effect keeps: what the page offers
+  // back is a function of the item, the closes on it and what the roster
+  // says, carried forward from the last run.
+  const seen = createMemo((previous: Seen | undefined): Seen => {
     const key = input.key()
     const closes = closedHere(key)
     const held = input.tied()
     // A PAGE THAT HAS BECOME ANOTHER ITEM'S starts again: the closes on the
     // item it is about now are somebody's older presses, and what the previous
     // item was reading is not this page's to offer back.
-    const first = seen === undefined || seen.key !== key
-    const next = first ? held : closes > seen.closes ? null : held ?? seen.was
-    setWas(next)
+    const first = previous === undefined || previous.key !== key
+    const next = first ? held : closes > previous.closes ? null : held ?? previous.was
     return { key, closes, was: next }
   })
-  return was
+  return () => seen().was
 }

@@ -18,8 +18,7 @@
  */
 
 import type { Agenda } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo } from "solid-js"
+import { createMemo, For } from "solid-js"
 
 import { TESTID } from "../../testids.ts"
 import { Day } from "./Day.tsx"
@@ -43,9 +42,9 @@ export function Spine(props: {
 
   return (
     <div data-testid={TESTID.agendaSpine}>
-      <Key each={rungs()} by={(rung) => rung.day.date}>
+      <For each={rungs()} keyed={(rung) => rung.day.date}>
         {(rung) => <Day rung={rung()} />}
-      </Key>
+      </For>
 
       {/* Past the last day the directory knows about, the line runs out. It is
           the same fade the page opens with, the other way round: time does not

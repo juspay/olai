@@ -37,9 +37,10 @@
 /** Whether two lists hold the same values in the same places.
  *
  *  BY VALUE AND IN ORDER, which is the conservative reading: two lists holding
- *  the same strings in a different order compare unequal. Both callers' lists
- *  have a stable order (one is sorted, the other is a map's insertion order), so
- *  the case does not arise — and an order-blind compare would be a set
+ *  the same strings in a different order compare unequal. Every caller compares
+ *  two readings of one list whose order means something (a sort, a map's
+ *  insertion order, the order rows are drawn in), so a different order is a
+ *  different answer — and an order-blind compare would be a set
  *  comparison with an allocation in it, in the one function whose whole job is
  *  to be cheaper than what it guards. */
 export const sameList = <A>(

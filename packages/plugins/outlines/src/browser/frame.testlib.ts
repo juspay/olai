@@ -18,7 +18,7 @@
  */
 
 import { writeWrappedValue } from "@kolu/surface/solid"
-import { createStore } from "solid-js/store"
+import { createStore } from "solid-js"
 
 import type { Door, Licence, Named, PageReading, Row } from "@olai/format"
 
@@ -80,7 +80,7 @@ export const page = (
  * member declares, and none, which is master's behaviour exactly.
  *
  * `blank` is what the framework does to a subscription the moment its input
- * moves — `setStore("v", undefined)`, before the new question's first frame.
+ * moves — `v` written `undefined`, before the new question's first frame.
  *
  * NO `createRoot` here: what each suite hangs off the store is its own subject
  * (a keyed map's per-row bindings; a names table's copy), so the root belongs
@@ -95,6 +95,6 @@ export const wired = (arrayKey?: string): {
   return {
     reading: () => store.v,
     write: (next) => writeWrappedValue(setStore, next, arrayKey),
-    blank: () => setStore("v", undefined),
+    blank: () => setStore((held) => { held.v = undefined }),
   }
 }

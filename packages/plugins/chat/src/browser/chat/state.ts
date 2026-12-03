@@ -52,10 +52,12 @@ import { Effect } from "effect"
 import { type Attached, CHAT_OFF, type ChatEntry, type ChatState, type Conversing, type PanelAddress, agentIn, transcriptRows, sayingRows, TRANSCRIPT_PAGE } from "olai-plugin-chat/wire"
 import { type OpFailure, UsageFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
-import { type Accessor, createEffect, createMemo, createSelector, createSignal, on, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { chatWire } from "../wire.ts"
 
 import { type Call, run, runAsync } from "@olai/web/client/run.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { attaching, type UploadProgress } from "./attach.ts"
 import { createRows, orderOf } from "./order.ts"
 import { createTail, grownText } from "./growing.ts"
@@ -278,7 +280,7 @@ export const createChatState = (conv: PanelAddress, expected?: Conversing | null
     if (expected !== undefined && next.session !== null
       && (expected === null || next.session.id !== expected.session || agentIn(next)?.id !== expected.agent)) return CHAT_OFF
     return next
-  })
+  }, { name: "chat.served" })
 }
 
 /**
@@ -346,7 +348,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     if (row === undefined || held === null) return row
     const text = grownText(row, held)
     return text === row.text ? row : { ...row, text }
-  })
+  }, { name: "chat.grown" })
 
   /**
    * One row's value — with whatever is still being said laid onto it, when it
@@ -363,7 +365,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * itself put every row on it, so every message that opened a paragraph in a
    * long conversation woke its whole transcript: quadratic over a turn.
    */
-  const growing = createSelector(said.of)
+  const growing = createMembership(() => [said.of()])
 
   // THE ORDER, FOLDED — the wire's own frames accumulated into a key list
   // instead of the whole transcript being re-read and re-sorted per frame.
@@ -372,63 +374,122 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   // rows a reconnect prunes out of it are kept below.
   const window = createRows(transcript.fold)
 
+  /** WHICH SESSION THIS TAB IS BEING SERVED — the one field of the state cell
+   *  that the map below is about, read APART from the rest of it so a frame
+   *  that moved the status or the upload scope does not re-mint what it holds. */
+  const sessionId = createMemo(() => served().session?.id ?? null, { name: "chat.sessionId" })
+
   /**
-   * EVERY ROW THIS TAB HOLDS, ACROSS RE-SEEDS.
+   * EVERY ROW THIS TAB HOLDS, ACROSS RE-SEEDS — one map, for one session.
    *
    * The collection store is the LIVE WINDOW: a reconnect re-ships the newest
    * `TRANSCRIPT_WINDOW` rows, and the framework's snapshot arm drops every key
    * outside it. That is right for the wire and wrong for the reader — a person
    * four hundred rows up, or one who had just pulled five pages, lost all of it
    * on a sub-second blink. Rows are immutable history with a dense `seq`, so
-   * this map keeps them: the fold below MERGES a snapshot into it rather than
+   * this map keeps them: the fold MERGES a snapshot into it rather than
    * replacing, and only a conversation that RESTARTED under the tab (a fresh
    * start or a replay, whose `seq` begins again) empties it.
+   *
+   * THE SESSION IS THE MAP'S LIFETIME, and that is what makes the restart rule
+   * total. A snapshot of a DIFFERENT session can be one that no rule over rows
+   * can recognise as a restart: an empty one (a session that has not said
+   * anything yet carries nothing to say the old rows are gone), or one whose
+   * keys COLLIDE with the held ones — a row id is only "stable within a
+   * session" (`../../wire/members.ts`), so a fresh transcript counting from
+   * `tool:1` hands back names this map already has. Asking which session a
+   * frame belongs to inside the fold is the thing that cannot be done
+   * honestly: `init` runs inside the frame's own draft, where a reactive read
+   * belongs to no scope and would never update. So the session is read HERE,
+   * in a tracked scope, and a new one mints a new map with a fold of its own —
+   * the registration the old map held goes with the scope that held it.
    *
    * A plain `Map` and not a store: rows that have left the window never change
    * again, and the live ones are read from the collection store for their
    * per-key reactivity ({@link entry}). {@link history} is the view of this map
    * outside the window.
    */
-  let held = new Map<string, ChatEntry>()
-  let heldSession: string | null | undefined
-  const [revision, setRevision] = createSignal(0)
-  transcript.fold<void>({
-    init: (entries) => {
-      const session = served().session?.id ?? null
-      const restarted = held.size === 0
-        || session !== heldSession
-        || restartedUnderneath(held, entries)
-      heldSession = session
-      if (restarted) {
-        held = new Map(entries.map(([key, row]) => [key, row]))
-        setRevision((count) => count + 1)
-      } else {
+  const holding = createMemo(() => {
+    sessionId()
+    const held = new Map<string, ChatEntry>()
+    /** The `fold` call below SEEDS FROM THE HELD STORE, which is still serving
+     *  whichever session was being served when this map was minted — the state
+     *  cell and the transcript are two subscriptions and either can land first.
+     *  A map adopts only the frames that arrive while it is the one being
+     *  served, so the registration call is the one `init` holds nothing from:
+     *  those rows are on screen through the live {@link window} either way, and
+     *  the next frame of this session fills this map from scratch. */
+    let registering = true
+    /** How many times the conversation has RESTARTED under this map. `init` is
+     *  handed no accumulator, so the count is carried here between frames; the
+     *  fold's own value IS it, which is what a reader follows. */
+    let restarts = 0
+    const folded = transcript.fold<number>({
+      init: (entries) => {
+        if (registering) return restarts
+        if (held.size === 0 || restartedUnderneath(held, entries)) {
+          held.clear()
+          restarts += 1
+        }
         for (const [key, row] of entries) held.set(key, row)
-      }
-    },
-    step: (_held, delta) => {
-      for (const key of delta.removes) held.delete(key)
-      for (const [key, row] of delta.upserts) held.set(key, row)
-    },
-  })
+        return restarts
+      },
+      step: (count, delta) => {
+        for (const key of delta.removes) held.delete(key)
+        for (const [key, row] of delta.upserts) held.set(key, row)
+        return count
+      },
+    })
+    registering = false
+    return { held, restarts: folded }
+  }, { name: "chat.holding" })
+
+  /**
+   * THE RE-SEEDS, COUNTED — the fold's own value, COMPARED.
+   *
+   * The framework declares a fold's accessor `equals: false` (it cannot know
+   * whether a consumer's accumulator is a value or a thing mutated in place),
+   * so every frame fires it. A memo is where that sameness is cashed — `===`
+   * on the count — so a reader rebuilds on a re-seed and on none of the frames
+   * that merely added a row. {@link ./order.ts} pairs its own fold with a memo
+   * for the same reason. `undefined` is the fold's one absent state (no
+   * snapshot yet), and no re-seed has happened then either.
+   */
+  const revision = createMemo(() => holding().restarts() ?? 0, { name: "chat.revision" })
 
   const [earlierLoading, setEarlierLoading] = createSignal(false)
+
+  /** A PAGE OF OLDER ROWS, LANDED — the one change to {@link holding}'s map
+   *  that no frame announces, published where it happens ({@link loadEarlier}). */
+  const [pulls, setPulls] = createSignal(0)
 
   /**
    * THE ROWS THIS TAB HOLDS THAT ARE NOT IN THE LIVE WINDOW — what a reconnect
    * pruned, plus every page pulled. Rebuilt when the window's key set moves (a
-   * re-seed, a new row, a clear) or when a page lands; the ordering is
-   * {@link ./order.ts}'s, one walk below, so this map stays unordered.
+   * re-seed, a new row, a clear), when a page lands, and when the session
+   * changes under the tab; the ordering is {@link ./order.ts}'s, one walk
+   * below, so this map stays unordered.
+   *
+   * THE WINDOW IS BOTH OF ITS LISTS, which is the whole of what "in the live
+   * window" means: a subagent's call is in the window and is deliberately NOT
+   * in its column ({@link ./order.ts}'s `cut` files it under the frame that
+   * spawned it). Measured against the column alone, every filed row read as
+   * history — and history is cut on its own, where the frame it is filed under
+   * is not, so the conversation drew the whole fan-out back in its column
+   * behind a rail. One row belongs to one list.
    */
   const history = createMemo(() => {
+    const { held } = holding()
     revision()
+    pulls()
     const inWindow = new Set(window.keys())
+    for (const lane of window.lanes().values()) for (const key of lane) inWindow.add(key)
     return new Map([...held].filter(([key]) => !inWindow.has(key)))
-  })
+  }, { name: "chat.history" })
 
   /** ... ordered and cut the way the fold cuts its own — one walk, rebuilt only
    *  when a page lands or the window re-seeds. */
-  const older = createMemo(() => orderOf([...history().values()]))
+  const older = createMemo(() => orderOf([...history().values()]), { name: "chat.older" })
 
   /**
    * One row's value — with whatever is still being said laid onto it, when it
@@ -457,8 +518,20 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
 
   /** THE COLUMN, whole: the pulled pages above the live window. Every history
    *  `seq` is below every window `seq` and nothing is in both, so the two lists
-   *  concatenate in conversation order with no merge. */
-  const rows = createMemo(() => [...older().keys, ...window.keys()])
+   *  concatenate in conversation order with no merge.
+   *
+   *  BY VALUE, because the halves it joins are minted rather than kept: the
+   *  window hands back the array it already had when a frame moved nothing,
+   *  but {@link history} is a fresh map and {@link older} a fresh pair on every
+   *  frame that re-reads them — a session arriving, a page landing, a row
+   *  being filed into a lane. Spreading two lists that did not move into a new
+   *  array is a list that is never equal to itself, and everything reading the
+   *  column (`<For>`, the row above each row, the reveal's `wholeYet`) re-runs
+   *  on it. The compare is the same walk the spread is. */
+  const rows = createMemo(() => [...older().keys, ...window.keys()], {
+    name: "chat.rows",
+    equals: sameList,
+  })
 
   /** ... and the LANES, the same way: an agent's calls are never split across
    *  the boundary (its calls are newer than the frame that sent it out), so the
@@ -469,7 +542,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     if (pulled.size === 0) return live
     if (live.size === 0) return pulled
     return new Map([...pulled, ...live])
-  })
+  }, { name: "chat.lanes" })
 
   /**
    * THE OLDEST `seq` THIS TAB KNOWS — read from the WINDOW's first key (the fold
@@ -499,12 +572,16 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * next page is fetched below ({@link loadEarlier}), so the door's number and
    * the fetch cannot name two different rows.
    */
-  const earlier = createMemo(() => oldest() ?? 0)
+  const earlier = createMemo(() => oldest() ?? 0, { name: "chat.earlier" })
 
   const loadEarlier = (): void => {
     if (earlierLoading() || earlier() === 0) return
     const before = oldest()
     if (before === undefined || before <= 0) return
+    // THE MAP THIS PAGE IS FOR, taken where the gesture is: a page that lands
+    // after the session moved belongs to the session that asked for it, and
+    // that map is already nobody's — so the rows go there and are never shown.
+    const { held } = holding()
     setEarlierLoading(true)
     run(
       chatWire().procedures.conversation.earlier({ conv, before, limit: TRANSCRIPT_PAGE }),
@@ -516,7 +593,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
         setEarlierLoading(false)
         if (page.length === 0) return
         for (const row of page) held.set(row.id, row)
-        setRevision((count) => count + 1)
+        setPulls((count) => count + 1)
       },
     )
   }
@@ -588,25 +665,41 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   // Before this keyed reading has opened, there is no upload lifetime to
   // address. Keep the gesture until its own conversation arrives; never send
   // the default cell's null scope or borrow another conversation's scope.
-  const [awaiting, setAwaiting] = createSignal<ReadonlySet<(scope: string | null) => void>>(new Set())
+  /**
+   * THE GESTURES WAITING FOR THIS READING TO OPEN, beside the graph rather
+   * than in it.
+   *
+   * They are callbacks nothing draws and nothing else reads, and holding them
+   * in a signal that the drain also wrote made the drain its own cause: the
+   * effect read the set, settled it, emptied it, and re-ran on its own write —
+   * two flushes for a queue with one reader. A gesture is only parked when
+   * this reading is NOT open, so the open itself is what wakes the drain.
+   */
+  let awaiting: Array<(scope: string | null) => void> = []
+  const drain = (scope: string | null): void => {
+    const held = awaiting
+    awaiting = []
+    for (const settle of held) settle(scope)
+  }
   let disposed = false
   onCleanup(() => {
     disposed = true
-    for (const settle of awaiting()) settle(null)
-    setAwaiting(new Set<(scope: string | null) => void>())
+    drain(null)
   })
   createEffect(() => {
     const current = served()
-    if (current.unopened === null && (("session" in conv ? current.session?.id !== conv.session : current.session === null) || current.uploadScope === null)) return
-    const scope = current.unopened === null ? current.uploadScope : null
-    for (const settle of awaiting()) settle(scope)
-    if (awaiting().size > 0) setAwaiting(new Set<(scope: string | null) => void>())
+    if (current.unopened === null && (("session" in conv ? current.session?.id !== conv.session : current.session === null) || current.uploadScope === null)) return null
+    return { scope: current.unopened === null ? current.uploadScope : null }
+  }, ready => {
+    if (ready !== null) drain(ready.scope)
   })
   const sendingScope = (): Promise<string | null> => {
     const current = served()
     if (disposed || current.unopened !== null) return Promise.resolve(null)
     if (("session" in conv ? current.session?.id === conv.session : current.session !== null) && current.uploadScope !== null) return Promise.resolve(current.uploadScope)
-    return new Promise(resolve => setAwaiting(before => new Set([...before, resolve])))
+    const { promise, resolve } = Promise.withResolvers<string | null>()
+    awaiting.push(resolve)
+    return promise
   }
 
   /**
@@ -620,11 +713,11 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    */
   const booting = createMemo(() => new Proxy(served(), {
     get: (target, key, receiver) => key === "status" ? "booting" : Reflect.get(target, key, receiver),
-  }))
+  }), { name: "chat.booting" })
   const state: Accessor<ChatState> = createMemo((): ChatState => {
     const now = served()
     return starting() > 0 && now.status === "idle" ? booting() : now
-  })
+  }, { name: "chat.state" })
 
   // ... and this tab's guess lives only until the SERVER has one. The moment
   // the served status is anything but `idle`, the server has taken the story
@@ -632,15 +725,16 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   // and a press still counted here would be a fiction outliving its cause. It
   // is also the bound on the one way the count could stick: a call that never
   // settles never runs its `done`.
-  createEffect(
-    on(() => served().status, (status) => {
-      if (status !== "idle") setStarting(0)
-    }, { defer: true }),
-  )
+  //
+  // SAID AS THE BOUNDARY RATHER THAN AS A WRITE: the count forgets itself off
+  // this reading (`./ui.tsx`'s `starting`), so the guess ends in the same
+  // frame the server takes the story rather than in an effect's write after
+  // it — which was `state` being handed one of its own inputs a frame late.
+  ui.taken.bind(() => served().status !== "idle")
 
   /** A verb that opens a conversation: the panel says so from the click, and
    *  stops saying it when the call comes back — however it went. `max(0, …)`
-   *  because the effect above can zero the count while a call is still in
+   *  because the count above can forget itself while a call is still in
    *  flight, and a negative one would report `booting` for every later press
    *  that ended. */
   const opens = (effect: Call<unknown>) => {
@@ -678,11 +772,9 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   //
   // The transcript preview closes on a session change. Attachment thumbnails
   // instead follow the live upload scope, so remounting does not discard them.
-  createEffect(
-    on(() => state().session?.id, () => {
-      closePreview()
-    }, { defer: true }),
-  )
+  createEffect(() => state().session?.id, () => {
+    closePreview()
+  }, { defer: true })
 
   ui.uploadScope.bind(() => state().uploadScope)
 

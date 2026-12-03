@@ -1,6 +1,6 @@
 /** Elements belong to their mounted rows; the outlines activation owns only
  * the index used by landings and references. Pane ids keep copies separate. */
-import { createEffect, onCleanup } from "solid-js"
+import { createEffect, createSignal, onCleanup } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { usePane } from "olai-plugin-navigation/pane"
 
@@ -41,11 +41,26 @@ export const createRowElements = () => {
 export const rowElements = heldService<ReturnType<typeof createRowElements>>()
 export const useRowElement = (record: () => string, shown: () => string) => {
   const pane = usePane()
-  return (element: HTMLElement) => {
-    if (pane === undefined) return
-    createEffect(() => {
-    const release = rowElements.read()?.register(pane.id, element, record(), shown())
-    if (release) onCleanup(release)
-    })
-  }
+  // The element arrives through a plain signal rather than registering from
+  // inside the ref: a ref callback runs with no owner, so the registration —
+  // which is held for exactly as long as this row is drawn — belongs to the
+  // row's own body, where the keys it is filed under are read.
+  const [element, setElement] = createSignal<HTMLElement>()
+  createEffect(
+    () => {
+      const held = element()
+      // The INDEX is read here too: it is this activation's service, and a
+      // read of it in the callback below is a read with nothing tracking —
+      // one that could never answer a row mounted before the index was held.
+      const index = rowElements.read()
+      if (held === undefined || pane === undefined || index === undefined) return undefined
+      return { held, index, pane: pane.id, record: record(), shown: shown() }
+    },
+    (filed) => {
+      if (filed === undefined) return
+      const release = filed.index.register(filed.pane, filed.held, filed.record, filed.shown)
+      return () => { release() }
+    },
+  )
+  return setElement
 }

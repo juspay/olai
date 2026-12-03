@@ -74,11 +74,22 @@ export const heldService = <T,>(): Held<T> => {
   // what makes this generic over any `T` rather than over the values that
   // happen not to be callable.
   const [held, setHeld] = createSignal<{ readonly value: T } | undefined>()
+  // WHICH HOLD IS IN, as a plain value beside the signal that publishes it.
+  // The release asks whether its own hold is still the one in, and a signal
+  // read answers that only after a flush: a hold and its release in one flush
+  // would read the value from before the hold and leave the departed value
+  // held. The guard is imperative, so it keeps its own record.
+  let current: { readonly value: T } | undefined
   return {
     hold: (value) => {
       const own = { value }
+      current = own
       setHeld(own)
-      return () => { if (held() === own) setHeld(undefined) }
+      return () => {
+        if (current !== own) return
+        current = undefined
+        setHeld(undefined)
+      }
     },
     read: () => held()?.value,
   }

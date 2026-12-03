@@ -34,7 +34,6 @@ import { Wake as WakeFace } from "./browser/Wake.tsx"
  * generated row rather than a static import in a hand-written registry, so
  * nothing pulls this graph until a serve says it is running.
  */
-import { createRoot } from "solid-js"
 import type {} from "olai-plugin-chat/slots"
 import type {} from "olai-plugin-layout/slots"
 import type {} from "olai-plugin-outlines/slots"
@@ -43,7 +42,7 @@ import type {} from "olai-plugin-outlines/slots"
 // opens exactly the one door over, and neither of them names `cordis`.
 import { Bar, Clocks, definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import type { Accessor } from "solid-js"
+import { type Accessor, createRoot, runWithOwner } from "solid-js"
 
 import type { CiRuns, OduLink } from "olai-plugin-odu/appliance/wire"
 import { ODU_UNDIALED } from "olai-plugin-odu/appliance/wire"
@@ -107,13 +106,13 @@ export default definePlugin({
     const slots = yield* Slots
     const wired = yield* Wired
     const client = wired.client() as CiClient
-    const owned = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const owned = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const value = client.cells.service.use().value
       return ({
       dispose,
       runs: createRuns(client.cells.ci.use().value),
       link: () => value() ?? ODU_UNDIALED,
-    })})), owned => Effect.sync(owned.dispose))
+    })}))), owned => Effect.sync(owned.dispose))
 
     // THE CHIP AND WHAT ITS PRESS OPENS — this plugin's one dressing.
     //

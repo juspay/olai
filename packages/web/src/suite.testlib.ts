@@ -100,6 +100,16 @@ export { customProperty } from "@olai/appearance/css.ts"
 
 export { BROWSER_MODULES_ID } from "@olai/plugin-api/mount"
 
+// ── HOW SOLID'S DIAGNOSTICS ARE JUDGED ─────────────────────────────────────
+//
+// The global the development client hands Solid's diagnostics channel to the
+// page on, and the allowance ledger every judge asks. The browser suite reads
+// the same ledger the unit tests' preload does, so the two judges cannot
+// disagree about what passes (`./solid-diagnostics.ts`, which imports
+// nothing).
+
+export { isAllowed, raisedFrom, SOLID_OBSERVE_GLOBAL } from "./solid-diagnostics.ts"
+
 // ── THE NAMES THAT LEFT WITH THEIR ROWS ────────────────────────────────────
 //
 // `NODE_REF`, `NEAR` and `completingIn` went first, when the panel became a

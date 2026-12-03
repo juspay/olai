@@ -1,5 +1,6 @@
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, For, Show } from "solid-js"
+import { createMemo, For, Show, untrack } from "solid-js"
+import { Schema } from "effect"
+import { SessionInfo } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { historySeat } from "./history.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -12,6 +13,13 @@ import { pastOf, successorIn } from "../../lineage.ts"
 import { isPast as onEarlierChat } from "./past.ts"
 import { TESTID } from "../../testids.ts"
 
+/** The wire's own equality for one stored conversation. `untrack`ed because a
+ *  comparison that reads the listing's proxies would subscribe the comparer to
+ *  every field of both rows (`./table.ts` keeps the same rule). */
+const sameSessionRow = Schema.toEquivalence(SessionInfo)
+const sameSession = (a: SessionInfo, b: SessionInfo | undefined): boolean =>
+  a === b || (b !== undefined && untrack(() => sameSessionRow(a, b)))
+
 /** The conversation's fold line owns its picker; selecting a past pair changes
  * the reader, never the node's current binding. */
 export function History(props: { readonly chat: Chat; readonly node: string }) {
@@ -23,12 +31,16 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
   // back with the list the reader opened still up.
   const picker = createInlinePicker<true>(
     { opening: () => { agents.askChats(); return true } },
-    historySeat(props.node),
+    historySeat(() => props.node),
   )
+  /** THE EARLIER CHATS OF THIS ONE, compared by what the list SAYS rather than
+   *  by the array the listing handed back: a re-ask answers with fresh objects
+   *  for the same records, and an identity gate that never closes re-renders
+   *  the whole list — and everything under it — on every answer. */
   const past = createMemo(() => {
     const row = agent()
     return row?.session == null ? [] : pastOf(agents.chats()?.sessions ?? [], row.engine, row.session)
-  })
+  }, { equals: (was, now) => was.length === now.length && was.every((one, at) => sameSession(one, now[at])) })
   const visiting = () => agentReadings()?.visiting(props.node)
   const isPast = () => onEarlierChat(visiting(), agent())
   const opened = () => agents.chats()?.sessions.find(one => one.agent === (visiting()?.agent ?? agent()?.engine) && one.id === (visiting()?.session ?? agent()?.session))
@@ -36,7 +48,7 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
   return <div class="relative flex flex-wrap items-center gap-2 border-b border-rule px-3 py-1.5 text-caption text-muted">
     <span class="font-semibold uppercase tracking-[0.08em]">Chat</span><span class="h-px min-w-2 flex-1 bg-rule" />
     <button type="button" ref={picker.setTrigger} class="hover:text-ink"
-      data-testid={TESTID.chatSessions} data-count={past().length + 1} aria-expanded={picker.open()} onClick={picker.toggle}>
+      data-testid={TESTID.chatSessions} data-count={past().length + 1} aria-expanded={picker.open() ? "true" : "false"} onClick={picker.toggle}>
       <Show when={isPast()} fallback={<>
         <Show when={whenOf(props.chat.state().session?.updatedAt ?? null)}>{date => <>Last {date()} · </>}</Show>
         <Show when={count() !== null} fallback={<>Earlier chats ↑</>}>{count()} earlier messages ↑</Show>
@@ -58,11 +70,11 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
           top rows. The rule layer.ts states, read straight: anything hanging
           off a row over the page takes a page layer. `page` is the rung: over
           the composer, still under the strip, the drawers and the app bar. */}
-      <ul ref={picker.setList} class={`absolute inset-x-3 top-full ${LAYER.page} mt-1 max-h-80 list-none overflow-x-hidden overflow-y-auto rounded-surface border border-rule/60 bg-panel p-1 shadow-raised`} data-testid={TESTID.chatSessionList}>
+      <ul ref={picker.listRef()} class={`absolute inset-x-3 top-full ${LAYER.page} mt-1 max-h-80 list-none overflow-x-hidden overflow-y-auto rounded-surface border border-rule/60 bg-panel p-1 shadow-raised`} data-testid={TESTID.chatSessionList}>
         <li class="px-2 py-1 text-label text-muted" data-testid={TESTID.chatPastSessions} data-count={past().length}>Earlier chats ({past().length})</li>
-        <Key each={past()} by={one => `${one.agent}\0${one.id}`}>{session => <li><Conversation session={session()}
+        <For each={past()} keyed={one => `${one.agent}\0${one.id}`}>{session => <li><Conversation session={session()}
           successor={successorIn(agents.chats()?.sessions ?? [], session())} current={(visiting()?.agent ?? agent()?.engine) === session().agent && (visiting()?.session ?? agent()?.session) === session().id}
-          testid={TESTID.chatPastSession} onPick={() => { picker.shut(); props.chat.loadSession(session().agent, session().id) }} /></li>}</Key>
+          testid={TESTID.chatPastSession} onPick={() => { picker.shut(); props.chat.loadSession(session().agent, session().id) }} /></li>}</For>
       </ul>
     </Show>
   </div>

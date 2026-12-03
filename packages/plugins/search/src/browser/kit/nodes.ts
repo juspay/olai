@@ -53,18 +53,22 @@ export function createSearch(
   const wanted = createMemo<Question | null>(() => {
     const query = text()?.trim() ?? ""
     return query.length >= MIN_LENGTH ? { query, kind: kind?.() } : null
-  }, null, { equals: (a, b) => a?.query === b?.query && a?.kind === b?.kind })
+  }, { equals: (a, b) => a?.query === b?.query && a?.kind === b?.kind })
   const [asked, setAsked] = createSignal<Question | null>(null)
   const settle = debounce(setAsked, SETTLE_MS)
   onCleanup(() => settle.clear())
-  createEffect(() => {
-    const query = wanted()
-    if (query !== null) settle(query)
-    else {
-      settle.clear()
-      setAsked(null)
-    }
-  })
+  // EVERY ANSWER TO "WHAT IS BEING ASKED" COMES OFF THE TIMER, the stop
+  // included. The cleared box used to be written here and now — a write made
+  // in the apply of the very effect the question feeds, so one keystroke ran
+  // `held` below twice: once against the new question with the old
+  // subscription, and again when the clear landed, which is a frame of this
+  // list disagreeing with itself (Solid's EFFECT_RELAY_TEAR). Through the
+  // debounce it is the TIMER that writes, from outside the graph, which is
+  // where this value's cause actually is — and nothing on screen waits for
+  // it: `held` is already empty for a box that asks nothing, so clearing the
+  // box empties the list on that frame and the subscription closes a settle
+  // later, the same settle every other question here waits out.
+  createEffect(wanted, (query) => { settle(query) })
   // A response belongs to the query that opened its subscription. The stream
   // hook resets a reactive input in an effect; a memo can otherwise observe
   // the new query alongside the old value before that effect runs, relabeling
@@ -82,7 +86,7 @@ export function createSearch(
     if (wanted() === null || question === null || answer.error() !== undefined) return undefined
     const value = answer()
     return value === undefined ? previous : { question, value }
-  }, undefined, { equals: (a, b) => a?.question === b?.question && a?.value === b?.value })
+  }, { equals: (a, b) => a?.question === b?.question && a?.value === b?.value })
   const answering = () => {
     const got = held()
     return got !== undefined && got.question.query === wanted()?.query && got.question.kind === wanted()?.kind ? got.question.query : null

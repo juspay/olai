@@ -344,3 +344,23 @@ Feature: A press in Chats opens the conversation the way its item says
     When I press Alt+Right
     Then this tab stands where it was left
     And there should be no page errors
+
+  # WHILE A TURN RUNS, THE PAGE STILL FITS THE PHONE. A running turn adds
+  # Cancel and Interrupt beside Send. In a row that did not wrap, that pushed
+  # Send past the screen's edge: the page grew wider than the phone, the phone
+  # zoomed out to fit it, and the window's height changed under a conversation
+  # following its newest line.
+  @phone
+  Scenario: While a turn runs on a phone, the page is no wider than the screen
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the outline "house.olai"
+    When I press the Chats row "plan-chat"
+    Then the chat page conversation is ready
+    When I ask the agent "hold"
+    Then the agent is working
+    And the composer offers an interruption
+    And the page is no wider than the screen
+    When the agent is released
+    Then the agent is idle
+    And there should be no page errors

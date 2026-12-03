@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE TERMINAL DOOR — kolu's own Dock row, drawn where the property is, and
  * the live pane it opens.
@@ -52,7 +51,7 @@ import { createMemo } from "solid-js"
  * terminals until somebody presses one.
  */
 
-import { createResource, createSignal, Match, Show, Switch } from "solid-js"
+import { createMemo, createSignal, Show } from "solid-js"
 
 import { DockRow, DockSection, type RowRecency } from "@kolu/solid-dockrow"
 import {
@@ -89,12 +88,12 @@ export function TerminalBlock(context: BlockContext) {
   const [openedFor, setOpenedFor] = createSignal<string>()
   const open = () => openedFor() === context.entry.value
   const setOpen = (value: boolean) => setOpenedFor(value ? context.entry.value : undefined)
-  const reading = createMemo(() => readingOf(context.entry.value, fleet.link(), fleet.terminals()), undefined,
+  const reading = createMemo(() => readingOf(context.entry.value, fleet.link(), fleet.terminals()),
     { equals: (a, b) => a?.row === b?.row && a?.says === b?.says })
-  const resolvedAt = createMemo<{ value: string; row: FleetTerminal | undefined }, undefined>(previous => ({
+  const resolvedAt = createMemo<{ value: string; row: FleetTerminal | undefined }>(previous => ({
     value: context.entry.value,
     row: reading().row ?? (previous?.value === context.entry.value ? previous.row : undefined),
-  }), undefined, { equals: (a, b) => a?.value === b?.value && a?.row === b?.row })
+  }), { equals: (a, b) => a?.value === b?.value && a?.row === b?.row })
   const resolved = () => resolvedAt().row
   return (
     <div class="mb-1" data-testid={TESTID.terminalBlock} data-terminal={context.entry.value}>

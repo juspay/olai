@@ -29,7 +29,7 @@ import { createMemo, For } from "solid-js"
 import { hung } from "./faces.ts"
 export function PluginSections(props: { readonly place: SectionPlace }) {
   const sections = createMemo(() =>
-    hung("sidebar.section").filter((one) => (one.face.place ?? "top") === props.place), undefined, { equals: sameList }
+    hung("sidebar.section").filter((one) => (one.face.place ?? "top") === props.place), { equals: sameList }
   )
   return (
     <For each={sections()}>
@@ -41,7 +41,7 @@ export function PluginSections(props: { readonly place: SectionPlace }) {
 /** Plugin-owned directory doors, in the shell's ruled placements. */
 export function PluginEntries(props: { readonly place: SidebarPlace }) {
   const entries = createMemo(() =>
-    hung("sidebar.entry").filter((one) => one.face.place === props.place), undefined, { equals: sameList }
+    hung("sidebar.entry").filter((one) => one.face.place === props.place), { equals: sameList }
   )
   return (
     <For each={entries()}>
@@ -53,7 +53,7 @@ export function PluginEntries(props: { readonly place: SidebarPlace }) {
 /** The collapsed drawing that travels with the same directory entry. */
 export function PluginRailEntries(props: { readonly place: SidebarPlace }) {
   const entries = createMemo(() =>
-    hung("sidebar.entry").filter((one) => one.face.place === props.place), undefined, { equals: sameList }
+    hung("sidebar.entry").filter((one) => one.face.place === props.place), { equals: sameList }
   )
   return (
     <For each={entries()}>

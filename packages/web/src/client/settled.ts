@@ -30,20 +30,20 @@
  *
  *   - **A keystroke may not be a request.** {@link SETTLE_MS} collapses a word
  *     into one question instead of six.
- *   - **An old answer may not land on a new question.** `createResource` drops
- *     the return value of a fetcher whose source has since moved — which is why
- *     there is no sequence counter here and never was. It cannot un-run the
- *     fetcher, so everything that is NOT the return value needs the guard the
- *     framework only gives to the answer: the failure slot is a signal every
- *     question shares, and a slow refusal of question A landing after B
- *     succeeded would paint B's rows with A's error.
+ *   - **An old answer may not land on a new question.** Each call belongs to
+ *     the question it was made for, and moving the question ends that claim:
+ *     the call is not un-run, but nothing it brings back — answer or refusal
+ *     — is written once the question it answers is no longer the one asked.
+ *     The failure slot is a signal every question shares, so a slow refusal
+ *     of question A landing after B succeeded would otherwise paint B's rows
+ *     with A's error.
  *   - **A question that goes away takes its answer with it, AT ONCE.** A list
  *     left standing behind a query the reader has already backspaced away from
  *     is a list that is lying for as long as it stands, and the settle would
- *     make it lie for 200ms longer. The framework does NOT do this half — a
- *     resource keeps what it last resolved through a falsy source and through
- *     the refetch after it — so the clear is four statements rather than three
- *     (`forget`, below).
+ *     make it lie for 200ms longer. So a SESSION is what the committed
+ *     question, the answer and the failure are all read through, and it ends
+ *     with the question (`session`, below); only the settle that has not fired
+ *     is stopped, because a timer is not a value.
  *   - **While the next answer is in flight, what is drawn is the LAST one's.**
  *     That is the right thing to draw and the wrong thing to leave unlabelled,
  *     so the answer CARRIES the question it answers ({@link Settled.answering})
@@ -85,9 +85,7 @@ import {
   type Accessor,
   createEffect,
   createMemo,
-  createResource,
   createSignal,
-  untrack,
 } from "solid-js"
 
 import { type Call, runAsync } from "@olai/web/client/run.ts"
@@ -190,8 +188,8 @@ export interface Settled<Q, A> {
    * takes its answer with it, so the next one opens empty rather than showing
    * what the last one found.
    *
-   * The second of those is a clear this file makes rather than one the
-   * framework gives — see `forget` in {@link createSettled}, and
+   * The second of those is a clear this file DERIVES rather than one the
+   * framework gives — see `session` in {@link createSettled}, and
    * `./settled.browsertest.ts`, which is the case that found it.
    */
   readonly answer: Accessor<A | undefined>
@@ -252,13 +250,6 @@ export const createSettled = <Q, A>(
   equals?: (was: Q | null, is: Q | null) => boolean,
 ): Settled<Q, A> => {
   const same = equals ?? Object.is
-  const [failure, setFailure] = createSignal<string | null>(null)
-  /** What has actually been asked for: the question, once it stopped moving. */
-  const [asked, setAsked] = createSignal<Q | null>(null, { equals: same })
-  /** The setter through its UPDATER form, which is the one spelling that means
-   *  "this value" for a `Q` the compiler cannot prove is not a function. */
-  const put = (next: Q | null) => setAsked(() => next)
-  const settle = debounce(put, SETTLE_MS)
 
   /** The question, COMPARED BEFORE IT IS AN EVENT. A door's question is a fresh
    *  value per keystroke and most keystrokes do not change it — a caret moved
@@ -266,80 +257,128 @@ export const createSettled = <Q, A>(
    *  this each of those restarts the settle, which under continuous unrelated
    *  typing defers the answer indefinitely. The signal below would absorb the
    *  duplicate; the timer would not. */
-  const wanted = createMemo<Q | null>(question, null, { equals: same })
-
-  /** Is this fetcher still answering the question that is being asked?
-   *  `untrack`, because this is read inside an async continuation: as a
-   *  dependency it would make a fetcher's own resolution a reason to re-run
-   *  it. */
-  const current = (one: Q) => same(untrack(asked), one)
-
-  // THE ANSWER CARRIES ITS QUESTION, which is what makes {@link answering} a
-  // fact of one value rather than an inference over three signals.
-  const [answer, { mutate }] = createResource(asked, async (one: Q) => {
-    const outcome = await runAsync(ask(one))
-    if (Result.isFailure(outcome)) {
-      if (current(one)) setFailure(outcome.failure.message)
-      return undefined
-    }
-    if (current(one)) setFailure(null)
-    return { question: one, answer: outcome.success }
-  })
+  const wanted = createMemo<Q | null>(question, { equals: same, name: "settled.wanted" })
 
   /**
-   * THROW THE ANSWER AWAY — the one thing a resource will not do for itself,
-   * and the reason this file touches `mutate` at all.
+   * WHICH SESSION IS OPEN — one identity per run of asking, minted where the
+   * question comes back from nothing and gone the moment it goes away.
    *
-   * Solid keeps the last resolved value when its source goes falsy (`load()`
-   * resolves with the value it already had rather than clearing it), and keeps
-   * it again through the refetch that follows. So a door reading the resource
-   * straight through re-opens on the PREVIOUS session's answer and goes on
-   * drawing it for a whole settle plus a flight — which for the tag completion
-   * is not merely stale but WRONG: `complete/completing.tsx` re-spells every
-   * row with the trigger armed NOW, so a `#` session's names would be offered,
-   * and written, under a later `@` (`@olai/format`'s `vocabulary.ts`: the two
-   * sigils are two lists, and offering one namespace's names under the other's
-   * is a widget inventing tags the set does not hold).
+   * DERIVED, because "the session ended" is a fact about the question and not
+   * a second piece of state: everything a session leaves behind — the
+   * committed question, the answer, the bad news — is read THROUGH this, so
+   * each of them goes at once when the question does, in the very flush the
+   * question moved. An effect that cleared them instead would write what it
+   * had just read, and every door drawn from this would run twice for one
+   * keystroke — once against the session from before, once after the clear
+   * landed (Solid says so: EFFECT_RELAY_TEAR).
    *
-   * Masking the read while `asked` is null is NOT the fix and was the first one
+   * Holding the last answer is right between two questions of ONE session and
+   * wrong across a clear: a door re-opening on the PREVIOUS session's answer
+   * would go on drawing it for a whole settle plus a flight — which for the
+   * tag completion is not merely stale but WRONG: `complete/completing.tsx`
+   * re-spells every row with the trigger armed NOW, so a `#` session's names
+   * would be offered, and written, under a later `@` (`@olai/format`'s
+   * `vocabulary.ts`: the two sigils are two lists, and offering one
+   * namespace's names under the other's is a widget inventing tags the set
+   * does not hold).
+   *
+   * Masking by the ASKED question is NOT the rule and was the first one
    * tried: it covers the settle and not the flight after it, because by then a
-   * new question is outstanding and the old answer is still what the resource
-   * holds. The value has to actually go.
+   * new question is outstanding and the old answer is still what is held. The
+   * session is what every one of them is masked by.
    *
-   * `filter/asking.ts` reaches the same rule from the other side, under the
-   * words "the guard the resource does not give" — holding still is honest
-   * between two questions of ONE session, and across a clear there is nothing
-   * to hold. Found by opencode's review of PR #272, with a probe.
+   * `filter/asking.ts` reaches the same rule from the other side — holding
+   * still is honest between two questions of ONE session, and across a clear
+   * there is nothing to hold. Found by opencode's review of PR #272, with a
+   * probe.
    */
-  const forget = () => mutate(() => undefined)
+  const session = createMemo<object | null>(
+    (previous?: object | null) => wanted() === null ? null : previous ?? {},
+    { name: "settled.session" },
+  )
 
-  createEffect(() => {
-    const asking = wanted()
-    if (asking !== null) {
-      settle(asking)
-      return
-    }
-    // Clearing takes effect AT ONCE rather than after the settle — see the
-    // header's third bullet — and it clears ALL FOUR things a session leaves
-    // behind: the settle that has not fired, the question, the bad news, and
-    // the answer.
-    settle.clear()
-    put(null)
-    setFailure(null)
-    forget()
-  })
+  /** WHAT THE TIMER COMMITTED, and which session it was committed in — the one
+   *  thing here that is a measurement rather than a derivation: a question is
+   *  sent once the typing has stood still for {@link SETTLE_MS}, and only the
+   *  clock knows when that is. It is never cleared from a scope; the session it
+   *  names is what says when it stops counting. */
+  const [committed, setCommitted] = createSignal<{ readonly open: object; readonly question: Q } | null>(null)
+  const settle = debounce((one: { readonly open: object; readonly question: Q }) => setCommitted(() => one), SETTLE_MS)
+
+  createEffect(
+    () => ({ asking: wanted(), open: session() }),
+    ({ asking, open }) => {
+      if (asking === null || open === null) {
+        // The settle that has not fired is a timer and not a value: stopping
+        // it takes the keystroke that armed it back, and everything else a
+        // session leaves behind is read through `session` above.
+        settle.clear()
+        return
+      }
+      settle({ open, question: asking })
+    },
+    { name: "settled.settle" },
+  )
+
+  /** THE QUESTION IN FORCE: the committed one, while it is still this
+   *  session's. */
+  const asked = createMemo<{ readonly open: object; readonly question: Q } | null>(
+    () => {
+      const open = session(), landed = committed()
+      return open !== null && landed !== null && landed.open === open ? landed : null
+    },
+    { equals: (a, b) => a === b || (a !== null && b !== null && a.open === b.open && same(a.question, b.question)), name: "settled.asked" },
+  )
+
+  // THE ANSWER CARRIES ITS QUESTION AND ITS SESSION, which is what makes
+  // {@link answering} a fact of one value rather than an inference over three
+  // signals. It holds still while the next call is out: the rows a reader is
+  // looking at stay until the next ones arrive.
+  const [answered, setAnswered] = createSignal<{ readonly open: object; readonly question: Q; readonly answer: A } | undefined>(undefined)
+  const [failed, setFailed] = createSignal<{ readonly open: object; readonly message: string } | null>(null)
+
+  // THE CALL, made when the asked question moves and written where it lands.
+  // The cleanup is what keeps an old answer off a new question: it runs when
+  // `asked` moves on (to another question or to none) and when this asker's
+  // owner goes, and after it the call's outcome is dropped, whatever it says.
+  createEffect(
+    () => asked(),
+    (one) => {
+      if (one === null) return
+      let live = true
+      void runAsync(ask(one.question)).then((outcome) => {
+        if (!live) return
+        if (Result.isFailure(outcome)) {
+          setFailed({ open: one.open, message: outcome.failure.message })
+          setAnswered(undefined)
+          return
+        }
+        setFailed(null)
+        setAnswered({ open: one.open, question: one.question, answer: outcome.success })
+      })
+      return () => { live = false }
+    },
+    { name: "settled.call" },
+  )
+
+  /** What this session has been answered, or nothing — the mask the session
+   *  above is the whole of. */
+  const held = (): { readonly question: Q; readonly answer: A } | undefined => {
+    const got = answered()
+    return got !== undefined && got.open === session() ? got : undefined
+  }
 
   /** WHICH QUESTION the answer on screen is about — `null` while it is not the
    *  one being asked. Named rather than spelled into the returned object,
    *  because the taker below is this predicate and would otherwise be a second
    *  copy of it. */
   const answering = (): Q | null => {
-    const got = answer()
+    const got = held()
     return got !== undefined && same(got.question, wanted()) ? got.question : null
   }
 
   return {
-    answer: () => answer()?.answer,
+    answer: () => held()?.answer,
     answering,
     // ONE LINE, and it is the whole of the rule — which is the point of it
     // being here rather than at five doors: what "the rows are the reader's
@@ -347,6 +386,9 @@ export const createSettled = <Q, A>(
     taking: (act) => {
       if (answering() !== null) act()
     },
-    failure,
+    failure: () => {
+      const bad = failed()
+      return bad !== null && bad.open === session() ? bad.message : null
+    },
   }
 }

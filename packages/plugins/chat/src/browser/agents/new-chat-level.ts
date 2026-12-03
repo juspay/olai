@@ -17,9 +17,10 @@
  * (`../../server/new-chat.ts`), and a list that can see the roster has no
  * business walking a person into it.
  */
-import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { runAsync } from "@olai/web/client/run.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { type AgentItem, itemKey, itemOf } from "@olai/format"
 import type { LevelScope, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
 import { nodePlace } from "olai-plugin-search/ui/place.ts"
@@ -66,7 +67,7 @@ export const hereItem = (): string | null => {
 /** The items of the chats heard from most recently; activity ticking without
  *  reordering asks nothing new. */
 const recentItems = (agents: Roster) => createMemo(
-  () => byActivity(agents.rows()).slice(0, 32).map(row => row.id), undefined,
+  () => byActivity(agents.rows()).slice(0, 32).map(row => row.id),
   { equals: (before, after) => before.length === after.length && before.every((id, index) => id === after[index]) },
 )
 
@@ -97,8 +98,8 @@ export const messageLevel = (
   submitLabel: "Start chat",
   // One memo per opening, in the level's scope: the radio group is drawn by
   // object, so an option keeps its object while its engine keeps its name.
-  options: () => createMemo<ReadonlyArray<PaletteOption>>(previous => agents.engines().map(engine =>
-    previous.find(option => option.id === engine.id && option.label === engine.name) ?? { id: engine.id, label: engine.name }), []),
+  options: () => createMemo<ReadonlyArray<PaletteOption>>((previous = []) => agents.engines().map(engine =>
+    previous.find(option => option.id === engine.id && option.label === engine.name) ?? { id: engine.id, label: engine.name })),
   validate: text => text.trim() === "" ? "Type a message first." : null,
   submit: async (text, engine, signal) => {
     if (engine === undefined) return { keepOpen: true, said: { tone: "alarm", text: "No agent is set up" } }
@@ -179,12 +180,16 @@ export const TYPING_PAUSE_MS = 120
  *  thing — and the level then asked its question about the empty box forever,
  *  since nothing was going to type again. */
 export const settled = (typed: Accessor<string>): Accessor<string> => {
-  const [value, setValue] = createSignal(untrack(typed))
-  createEffect(() => {
-    const now = typed()
-    if (now === untrack(value)) return
-    const timer = setTimeout(() => setValue(now), TYPING_PAUSE_MS)
-    onCleanup(() => clearTimeout(timer))
+  const opening = untrack(typed)
+  const [value, setValue] = createSignal(opening)
+  // WHAT HAS BEEN SETTLED, as a plain value beside the signal that publishes
+  // it: the guard asks what it last wrote, and a reading taken in an effect's
+  // apply belongs to no scope and would never move.
+  let held = opening
+  createEffect(() => typed(), now => {
+    if (now === held) return
+    const timer = setTimeout(() => { held = now; setValue(now) }, TYPING_PAUSE_MS)
+    return () => { clearTimeout(timer) }
   })
   return value
 }
@@ -205,6 +210,9 @@ export const settled = (typed: Accessor<string>): Accessor<string> => {
  *  by that prefix wherever they are read, and a refusal is not one of them. */
 export const REFUSED_ROW = "chat-locations-refused"
 const ASK_AGAIN = "Ask again"
+/** No rows, minted once, so a level that keeps answering "nothing refused"
+ *  hands its reader the same array rather than a fresh equivalent one. */
+const NO_ROWS: ReadonlyArray<PaletteItem> = []
 
 /** The item level's rows, for one opening: Here is read once, as it opens;
  *  the query follows the typed text once typing pauses, and an answer to a
@@ -219,6 +227,11 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     /** The sentence the last question came back with, or nothing. */
     readonly refusal: string | null
   }>({ items: [], refusal: null })
+  /** The sentence the last answer came back with, beside the signal that draws
+   *  it. The roster-frame effect below asks what the last answer was, and it
+   *  must not be WOKEN by one: a refusal landing is not a frame, and reading
+   *  the signal there would make every answer its own re-ask. */
+  let refusal: string | null = null
   /** A person pressing the refusal's row. A counter rather than a flag: two
    *  presses are two questions, and the second must not be swallowed because
    *  the first left the signal where it already was. */
@@ -237,8 +250,6 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     const keys = recent()
     const query = { filter: filter(), limit: ITEMS_LIMIT, keys: here === null ? keys : [here, ...keys] }
     pressed()
-    let current = true
-    onCleanup(() => { current = false })
     // NOTHING IS ASKED ACROSS A RECOMPOSE, and this is the whole of the fix
     // that used to be a timer. A plugin switched on or off makes the tab dial
     // a new wire, and every call in flight is interrupted at that moment
@@ -251,10 +262,7 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     // and asks the question again the moment the composition has settled.
     // That is the EVENT the refusal came from, rather than a guess at how
     // long it lasts.
-    if (pluginsChanging()) {
-      reconnected = true
-      return
-    }
+    const changing = pluginsChanging()
     // ...AND THE LIST FOLLOWS THE VAULT, which is the other half of asking at
     // the right moment. What `conversation.locations` answers is read off the
     // directory the serve holds, and that reading is remade — briefly empty —
@@ -263,7 +271,14 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     // refusal, nothing to press, and a level that sits there saying *there is
     // nothing here* about a vault full of rows. This read is TRACKED, so the
     // directory settling is itself the event that asks again.
-    servedDirectory()?.standing()
+    if (!changing) servedDirectory()?.standing()
+    return { query, changing }
+  }, ({ query, changing }) => {
+    if (changing) {
+      reconnected = true
+      return
+    }
+    let current = true
     // THE SETTLE AFTER A RECONNECT IS THE ONE EDGE WORTH A SECOND CHANCE: the
     // wire is new and the serve behind it may still be composing, which
     // refuses. That — and only that — arms the one re-ask below; the edge is
@@ -273,13 +288,17 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     reconnected = false
     void runAsync(chatWire().procedures.conversation.locations(query)).then(result => {
       if (!current || scope.signal.aborted) return
-      if (result._tag === "Success") setAnswer({ items: result.success.items, refusal: null })
+      if (result._tag === "Success") { refusal = null; setAnswer({ items: result.success.items, refusal: null }) }
       // ...AND A REFUSAL THAT IS NOT THAT IS SHOWN. Whatever the server said
       // is put on a row of its own, over the list this level last had: an
       // answer that did arrive is still the best thing to offer, and the
       // sentence above it says why there is nothing newer.
-      else setAnswer(before => ({ items: before.items, refusal: result.failure.message }))
+      else {
+        refusal = result.failure.message
+        setAnswer(before => ({ items: before.items, refusal: result.failure.message }))
+      }
     })
+    return () => { current = false }
   })
   // ...AND A QUESTION ASKED ON THAT EDGE, IF IT WAS REFUSED, GOES OUT ONCE
   // MORE — on the next frame of this plugin's own roster, and never again.
@@ -297,9 +316,8 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
   // which is a timer with another clock. So a frame is worth one question
   // only where a reconnect is what put the refusal there; everywhere else the
   // row says what the server said and *Ask again* is the whole of the retry.
-  createEffect(() => {
-    agents.rows()
-    if (spent || untrack(() => answer().refusal) === null) return
+  createEffect(() => agents.rows(), () => {
+    if (spent || refusal === null) return
     spent = true
     retrying = true
     setPressed(count => count + 1)
@@ -310,15 +328,21 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
   // typing filters the list and answers arrive. Whether the item already has a
   // chat is part of that drawing: it decides the hint AND what the press does.
   const toItem = rowOf(owner, agents)
-  const entries = createMemo<ReadonlyArray<{ readonly key: string; readonly item: PaletteItem }>>(previous => itemRows({
-    here, recent: recent(), items: answer().items, typed: scope.typed(),
-  }).map(row => {
-    const key = drawn(row, talking(agents.at(row.item.key)))
-    return previous.find(entry => entry.key === key) ?? { key, item: toItem(row) }
-  }), [])
+  const entries = createMemo<ReadonlyArray<{ readonly key: string; readonly item: PaletteItem }>>((previous = []) => {
+    const rows = itemRows({
+      here, recent: recent(), items: answer().items, typed: scope.typed(),
+    }).map(row => {
+      const key = drawn(row, talking(agents.at(row.item.key)))
+      return previous.find(entry => entry.key === key) ?? { key, item: toItem(row) }
+    })
+    // ...AND THE LIST ITSELF IS KEPT when every row of it was: a frame that
+    // redrew nothing hands back the array it handed back before, so the level
+    // below settles instead of rebuilding its rows for an equivalent list.
+    return sameList(rows, previous) ? previous : rows
+  })
   const refused = createMemo((): ReadonlyArray<PaletteItem> => {
     const said = answer().refusal
-    return said === null ? [] : [{
+    return said === null ? NO_ROWS : [{
       id: REFUSED_ROW, label: said, hint: ASK_AGAIN, search: "", taking: atOnce,
       action: { kind: "run", run: async () => {
         setPressed(count => count + 1)

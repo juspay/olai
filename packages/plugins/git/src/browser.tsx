@@ -13,7 +13,7 @@ import { definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { desktop, holdShell } from "./browser/shell.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
 import { Effect } from "effect"
-import { createRoot, createSignal, createMemo, createComputed, on, onCleanup, Show } from "solid-js"
+import { createRoot, createSignal, createMemo, createEffect, runWithOwner, Show } from "solid-js"
 
 import { Commit } from "./browser/commit/Commit.tsx"
 import { createGitStatus } from "./browser/commit/status.ts"
@@ -54,17 +54,30 @@ export default definePlugin({
      * unmounts rather than re-rendering into a half-torn-down row.
      */
     const [live, setLive] = createSignal(true)
-    const preparation = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const preparation = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const identity = gitWire().cells.repository.use()
       // A reconnect temporarily withdraws the cell, not the repository owner.
       const repository = createMemo<string | undefined>(previous => identity.value() ?? previous)
-      // Acquire before faces can mount; release the old claim before replacing it.
-      createComputed(on(repository, current => {
-        if (current !== undefined) onCleanup(prepareForRepository(current))
-      }))
-      const ready = createMemo(() => repository() !== undefined)
-      return { dispose, ready }
-    })), owned => Effect.sync(owned.dispose))
+      // The claim follows the repository: the old one is released before the
+      // new one is taken, and withdrawal releases it. The faces wait for the
+      // claim, so none draws before the previous repository's draft has been
+      // cleared — and THE CLAIM IS THE WHOLE GATE. A gate that also asked
+      // whether there is a repository would be a reader of both the cell and
+      // this effect's write: it would run once against the new repository
+      // with the old claim, and again once the claim landed, and the faces
+      // would draw that first frame (Solid's EFFECT_RELAY_TEAR). It says the
+      // same thing anyway — the claim is only ever taken FOR a repository,
+      // and `repository` keeps its previous answer rather than going back to
+      // none, so a claim taken is never a claim about nothing.
+      const [claimed, setClaimed] = createSignal(false)
+      createEffect(() => repository(), (current) => {
+        if (current === undefined) return
+        const release = prepareForRepository(current)
+        setClaimed(true)
+        return () => { release() }
+      })
+      return { dispose, ready: claimed }
+    }))), owned => Effect.sync(owned.dispose))
 
     // THE READOUT'S STATUS for the bar's health dot, read while the popover
     // that draws the row is shut (`./browser/commit/status.ts`). Its own root,
@@ -72,7 +85,7 @@ export default definePlugin({
     // registration is withdrawn first and the root is disposed after — the
     // bar never reads a status whose owner has gone.
     const status = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot(dispose => ({ dispose, read: createGitStatus() }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot(dispose => ({ dispose, read: createGitStatus() })))),
       owned => Effect.sync(owned.dispose),
     )
 

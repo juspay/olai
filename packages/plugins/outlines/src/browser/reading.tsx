@@ -1,4 +1,3 @@
-import { untrack } from "solid-js"
 /**
  * WHAT THE PAGE IN FRONT OF SOMEBODY SAYS — asked of the server, once per open
  * pane.
@@ -41,7 +40,7 @@ import { untrack } from "solid-js"
  * lookup the leaves do rather than building a second copy over the same
  * answer.
  *
- * {@link ReadingsProvider} is the WORKSPACE's, and it exists for the chrome
+ * `ReadingsContext` is the WORKSPACE's, and it exists for the chrome
  * that is about more than the pane it is drawn in — the sidebar entry that
  * lights up, the palette's write verbs, undo's idea of the open file. Those
  * have to agree with the FOCUSED pane, and a pane is where the subscription
@@ -57,11 +56,13 @@ import {
   createContext,
   createMemo,
   createSignal,
-  type JSX,
   onCleanup,
+  untrack,
   useContext,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
+import { createAncestry, type Ancestry } from "./ancestry.ts"
 import { createDoors, type Doors } from "./doors.ts"
 import type { NodePageRoute } from "olai-plugin-navigation/routes"
 import { createLicences, type Licences } from "./licences.ts"
@@ -188,6 +189,15 @@ export interface Reading {
    */
   readonly licences: Accessor<Licences>
   /**
+   * ...and WHAT IS ABOVE each node it draws — `./ancestry.ts`'s lookup, the
+   * fourth of these tables and the one with a consumer in another package: a
+   * chat asks which ancestor of a row has an agent on it, and used to walk
+   * this reading itself to find out, from whatever scope asked first. Derived
+   * here for its three siblings' reason and one of its own, which that walk
+   * is: a page's whole shape is nobody's to subscribe to by accident.
+   */
+  readonly ancestry: Accessor<Ancestry>
+  /**
    * WHICH QUESTION the page in hand is an answer TO — `null` before the first
    * one, and the PREVIOUS address for as long as {@link page} is holding one.
    *
@@ -293,7 +303,7 @@ export const createReading = (
   const held = createMemo<Answered | undefined>((was) => {
     if (holding?.() === true) return was
     return answered() ?? was
-  }, undefined)
+  })
   const page = createMemo(() => held()?.page)
   const pending = createMemo(() => {
     const wanted = request()
@@ -308,6 +318,7 @@ export const createReading = (
     names: createNames(page),
     doors: createDoors(page),
     licences: createLicences(page),
+    ancestry: createAncestry(page, at),
     about: () => held()?.about ?? null,
   }
 }
@@ -323,27 +334,23 @@ export function ReadingProvider(props: {
   readonly children: JSX.Element
 }) {
   return (
-    <ReadingContext.Provider value={props.reading.page}>
-      <FramesContext.Provider value={props.reading.at}>
-        <NamesContext.Provider value={props.reading.names}>
-          <DoorsContext.Provider value={props.reading.doors}>
-            <LicencesContext.Provider value={props.reading.licences}>
+    <ReadingContext value={props.reading.page}>
+      <FramesContext value={props.reading.at}>
+        <NamesContext value={props.reading.names}>
+          <DoorsContext value={props.reading.doors}>
+            <LicencesContext value={props.reading.licences}>
               {props.children}
-            </LicencesContext.Provider>
-          </DoorsContext.Provider>
-        </NamesContext.Provider>
-      </FramesContext.Provider>
-    </ReadingContext.Provider>
+            </LicencesContext>
+          </DoorsContext>
+        </NamesContext>
+      </FramesContext>
+    </ReadingContext>
   )
 }
 
 /** This pane's reading, or a throw when a consumer is drawn outside the
  *  provider — which is a bug in this app, not a state a reader can reach. */
-export const useReading = (): Accessor<PageReading | undefined> => {
-  const reading = useContext(ReadingContext)
-  if (reading === undefined) throw new Error("a page reading outside <ReadingProvider>")
-  return reading
-}
+export const useReading = (): Accessor<PageReading | undefined> => useContext(ReadingContext)
 
 /**
  * HOW MANY FRAMES this pane's reading has moved on — see {@link Reading.at}.
@@ -359,45 +366,30 @@ export const useReading = (): Accessor<PageReading | undefined> => {
  * identities survive one too, so there is nothing left down there for a reader
  * to mistake for news.
  */
-export const useFrames = (): Accessor<number> => {
-  const frames = useContext(FramesContext)
-  if (frames === undefined) throw new Error("a frame count outside <ReadingProvider>")
-  return frames
-}
+export const useFrames = (): Accessor<number> => useContext(FramesContext)
 
 /** What this page's ids name, for a leaf drawn inside a pane. A throw outside
  *  the provider, for {@link useReading}'s reason. The table itself is derived
  *  beside the reading ({@link Reading.names}); this hands that one lookup to
  *  the leaves. The rule about when it may move is `./names.ts`'s. */
-export const useNames = (): Accessor<Names> => {
-  const names = useContext(NamesContext)
-  if (names === undefined) throw new Error("a name lookup outside <ReadingProvider>")
-  return names
-}
+export const useNames = (): Accessor<Names> => useContext(NamesContext)
 
 /** ...and what this page's property values name, for the chips that draw them.
  *  Its sibling above's shape, its sibling above's throw, and the rule about
  *  when the table may move is `./doors.ts`'s. */
-export const useDoors = (): Accessor<Doors> => {
-  const doors = useContext(DoorsContext)
-  if (doors === undefined) throw new Error("a door lookup outside <ReadingProvider>")
-  return doors
-}
+export const useDoors = (): Accessor<Doors> => useContext(DoorsContext)
 
 /** ...and which of this page's property values a contributed kind claims, for
  *  the drawer that dresses them. Its two siblings' shape, its two siblings'
  *  throw, and the rule about when the table may move is `./licences.ts`'s. */
-export const useLicences = (): Accessor<Licences> => {
-  const licences = useContext(LicencesContext)
-  if (licences === undefined) throw new Error("a licence lookup outside <ReadingProvider>")
-  return licences
-}
+export const useLicences = (): Accessor<Licences> => useContext(LicencesContext)
 
 /** Every open pane's reading, for the chrome that has to agree with the focused
  *  one — see the header. */
 export interface Readings {
-  /** Draw this pane for as long as the component calling it lives. */
-  readonly join: (pane: () => string, reading: Reading) => void
+  /** Draw this pane until the answer is called. A page's setup: its
+   *  `onSettled` joins, and the answer is the cleanup it returns. */
+  readonly join: (pane: () => string, reading: Reading) => () => void
   /** What the pane at `index` is showing, or `undefined` for a pane that has
    *  not mounted or has not been answered yet. */
   readonly at: (index: string) => PageReading | undefined
@@ -405,11 +397,14 @@ export interface Readings {
    *  pane's leaves read. An empty lookup for a pane that has not mounted,
    *  which is what `createNames` hands back for an unanswered reading. */
   readonly names: (index: string) => Names
+  /** ...and what is above a node that pane draws ({@link Reading.ancestry}).
+   *  A pane that has not mounted holds nothing, so it answers for no id at
+   *  all — which is what lets a consumer ask every pane in turn and take the
+   *  first that says it has the node. */
+  readonly ancestry: (index: string) => Ancestry
 }
 
-const ReadingsContext = createContext<Readings>()
-
-export const ReadingsProvider = ReadingsContext.Provider
+const ReadingsContext = createContext<Readings | null>(null)
 
 /** The workspace's readings. A throw outside the provider, for
  *  `drag/fields.ts`'s reason: a pane mounted where nobody meant to mount one. */
@@ -421,6 +416,9 @@ export const useReadings = (): Readings => {
 
 /** No pane has joined yet — every id is unnamed. */
 const unnamed: Names = () => undefined
+/** ...and it holds no node either, which is not the same as holding it at the
+ *  top of its tree ({@link Ancestry}). */
+const elsewhere: Ancestry = () => undefined
 
 /**
  * The register, made once per app.
@@ -445,11 +443,13 @@ export const createReadings = (): Readings => {
     join: (pane, reading) => {
       const entry = { pane, reading }
       setJoined((were) => [...were, entry])
-      onCleanup(() => setJoined((were) => were.filter((one) => one !== entry)))
+      return () => setJoined((were) => were.filter((one) => one !== entry))
     },
     at: (index) => joined().find((one) => one.pane() === index)?.reading.page(),
     names: (index) =>
       joined().find((one) => one.pane() === index)?.reading.names() ?? unnamed,
+    ancestry: (index) =>
+      joined().find((one) => one.pane() === index)?.reading.ancestry() ?? elsewhere,
   }
 }
 
@@ -465,7 +465,7 @@ export function PropertyReading(props: { readonly page: Accessor<PageReading | u
   const names = createNames(props.page)
   const doors = createDoors(props.page)
   const licences = createLicences(props.page)
-  return <NamesContext.Provider value={names}><DoorsContext.Provider value={doors}><LicencesContext.Provider value={licences}>
+  return <NamesContext value={names}><DoorsContext value={doors}><LicencesContext value={licences}>
     {props.children}
-  </LicencesContext.Provider></DoorsContext.Provider></NamesContext.Provider>
+  </LicencesContext></DoorsContext></NamesContext>
 }

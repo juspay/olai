@@ -170,7 +170,7 @@ function Strip(props: { readonly chat: Chat }) {
                   // the shelf below: five agents out is five doors, one shelf,
                   // and a reader alternating between two of them has nothing
                   // else up here to tell them which they are reading.
-                  aria-pressed={isPreviewing(task.row)}
+                  aria-pressed={isPreviewing(task.row) ? "true" : "false"}
                   onClick={() => togglePreview(task.row)}
                 >
                   <Said />

@@ -3,30 +3,53 @@ import { heldService } from "@olai/ui-primitives/held.ts"
 import { rowElements } from "./row-elements.ts"
 /** Outlines owns the row registry and selection/scroll act. Navigation owns
  * whether a reference reveals here or needs a file landing elsewhere. */
-import { type Accessor, createSignal, createSelector, createContext, createComponent, useContext, type JSX } from "solid-js"
+import { type Accessor, createSignal, createContext, useContext } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
+import { createComponent, type JSX } from "@solidjs/web"
 
 import { useShown } from "olai-plugin-navigation/routing"
 
 
-export const createFocusState = () => {
+/** The node an address or a reference is pointing at, for this activation. */
+export interface FocusState {
+  readonly focused: Accessor<string | null>
+  readonly setFocused: (id: string | null) => void
+}
+
+export const createFocusState = (): FocusState => {
   const [focused, setFocused] = createSignal<string | null>(null)
   return { focused, setFocused }
 }
-const focusState = heldService<ReturnType<typeof createFocusState>>()
-export const holdFocusState = focusState.hold
+const focusState = heldService<FocusState>()
+/** WHICH STATE IS IN, as a plain value beside the signal that publishes it —
+ *  `@olai/ui-primitives/held.ts`'s own guard, kept here because the two reads
+ *  are different questions. {@link focused} is DRAWN, so it reads the signal
+ *  and follows the row arriving and leaving. The WRITE is imperative and is
+ *  made from places that are not tracking scopes — the landing act's effect
+ *  callback (`./OutlinePage.tsx`), a key handler — where a signal read could
+ *  never update anyway (Solid's STRICT_READ_UNTRACKED). */
+let standing: FocusState | undefined
+export const holdFocusState = (state: FocusState): (() => void) => {
+  const drop = focusState.hold(state)
+  standing = state
+  return () => {
+    if (standing === state) standing = undefined
+    drop()
+  }
+}
 const focused = () => focusState.read()?.focused() ?? null
-const setFocused = (id: string | null) => focusState.read()?.setFocused(id)
+const setFocused = (id: string | null) => standing?.setFocused(id)
 
 /** The node being pointed at, or `null`. Each page shares one selector over
  * this reading, so changing focus notifies only the old and new rows. */
 export const focusedNode: Accessor<string | null> = focused
-const FocusContext = createContext<(id: string) => boolean>()
+const FocusContext = createContext<((id: string) => boolean) | null>(null)
 export function FocusProvider(props: { readonly children: JSX.Element }) {
   const shown = useShown()
-  const matches = createSelector(() => shown() ? focused() : null)
-  return createComponent(FocusContext.Provider, { value: matches, get children() { return props.children } })
+  const matches = createMembership(() => [shown() ? focused() : null])
+  return createComponent(FocusContext, { value: matches, get children() { return props.children } })
 }
-export const useFocused = (): ((id: string) => boolean) => useContext(FocusContext) ?? createSelector(focused)
+export const useFocused = (): ((id: string) => boolean) => useContext(FocusContext) ?? createMembership(() => [focused()])
 
 /**
  * SELECT the row an address asked for — one accent for "this is the row",

@@ -560,7 +560,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
       onPointerEnter={() => light(true)}
       onPointerLeave={() => light(false)}
     >
-      <p lang="fr" class={lit() ? "bg-doing/10" : ""}>
+      <p lang="fr" class={{ "bg-doing/10": lit() }}>
         <For each={props.pair.french.split(" ")}>
           {(word) => (
             <>
@@ -571,7 +571,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
           )}
         </For>
       </p>
-      <p lang="en" class={lit() ? "bg-doing/10" : ""}>{props.pair.english}</p>
+      <p lang="en" class={{ "bg-doing/10": lit() }}>{props.pair.english}</p>
     </div>
   )
 }
@@ -582,7 +582,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
 ```tsx
 import { clientOf, definePlugin, Navigate, type OpFailure, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js"
 
 import { Columns } from "./columns.tsx"
 import { pairsIn, splitPair } from "./pairs.ts"
@@ -636,14 +636,14 @@ export default definePlugin({
 
     // A `reader-pair` property, drawn under its row as two columns.
     const Pair = (context: { readonly entry: { readonly value: string } }) => {
-      const pair = splitPair(context.entry.value)
+      const pair = () => splitPair(context.entry.value)
       const [refused, setRefused] = createSignal<string | null>(null)
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
-      return pair === null ? null : (
-        <>
-          <Columns pair={pair} onWord={add} />
-          <Refused said={refused()} />
-        </>
+      // Read in JSX: a body is not a tracking scope (STRICT_READ_UNTRACKED).
+      return (
+        <Show when={pair()}>{(found) => (
+          <><Columns pair={found()} onWord={add} /><Refused said={refused()} /></>
+        )}</Show>
       )
     }
 
@@ -653,7 +653,7 @@ export default definePlugin({
       const [refused, setRefused] = createSignal<string | null>(null)
       const load = () => ask(client()?.words.next({}), setCard, setRefused)
       const grade = (node: string, value: Grade) => ask(client()?.words.grade({ node, grade: value }), load, setRefused)
-      onMount(load)
+      onSettled(() => { load() })
       return (
         <>
           <Show when={card()}>
@@ -693,23 +693,29 @@ export default definePlugin({
     const Transcribed = (props: { readonly file: string; readonly revision: number | undefined }) => {
       const [text, setText] = createSignal("")
       const [refused, setRefused] = createSignal<string | null>(null)
-      createEffect(on(() => [props.file, props.revision], () => {
-        const call = client()?.pages.read({ file: props.file })
-        if (call === undefined) return
-        const controller = new AbortController()
-        onCleanup(() => controller.abort())
-        void Effect.runPromise(Effect.match(call, {
-          onFailure: (failure) => ({ refused: failure.message }),
-          onSuccess: (read) => ({ text: read.text }),
-        }), { signal: controller.signal }).then(
-          (answer) => {
-            if (controller.signal.aborted) return
-            if ("text" in answer) { setRefused(null); setText(answer.text) } else setRefused(answer.refused)
-          },
-          // Called off: a newer revision is being read.
-          () => {},
-        )
-      }))
+      // The first function reads everything the read depends on: this plugin's
+      // connection, the file and its revision. The second runs the read and
+      // returns what calls it off.
+      createEffect(
+        () => ({ procedures: client(), file: props.file, revision: props.revision }),
+        ({ procedures, file }) => {
+          const call = procedures?.pages.read({ file })
+          if (call === undefined) return
+          const controller = new AbortController()
+          void Effect.runPromise(Effect.match(call, {
+            onFailure: (failure) => ({ refused: failure.message }),
+            onSuccess: (read) => ({ text: read.text }),
+          }), { signal: controller.signal }).then(
+            (answer) => {
+              if (controller.signal.aborted) return
+              if ("text" in answer) { setRefused(null); setText(answer.text) } else setRefused(answer.refused)
+            },
+            // Called off: a newer revision is being read.
+            () => {},
+          )
+          return () => { controller.abort() }
+        },
+      )
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
       return (
         <section data-reader="file" data-file={props.file} class="flex flex-col p-4">

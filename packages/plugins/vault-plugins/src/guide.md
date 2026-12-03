@@ -34,7 +34,7 @@ import { Effect } from "effect"
 import { createSignal } from "solid-js"
 ```
 
-olai resolves all three itself, against the copies inside the running binary, so what a plugin draws uses the same Solid the app does. The directory has no `node_modules`, so any other import is refused when olai reads the plugin, not while it runs:
+olai resolves all three itself, against the copies inside the running binary, so a plugin draws with the app's own Solid 2, whose store functions such as `createStore` come from `solid-js` itself. The directory has no `node_modules`, so any other import is refused when olai reads the plugin, not while it runs:
 
 ```
 olai resolves @olai/plugin-api, effect and solid-js for a plugin it mounts from
@@ -42,7 +42,15 @@ a vault, and nothing else — so "left-pad" names nothing this serve can hand
 over. A vault has no node_modules.
 ```
 
-A subpath is also refused (`effect/Schema`, `solid-js/web`), and so is an `import()` whose path is computed while the plugin runs. A person approves the source they read, so every module a plugin imports must be visible in it.
+A subpath is also refused (`effect/Schema`, `solid-js/web`, `solid-js/store`), and so is an `import()` whose path is computed while the plugin runs. A person approves the source they read, so every module a plugin imports must be visible in it.
+
+So is a name the module does not export, such as Solid 1's `onMount`:
+
+```
+"onMount" is not a name solid-js has, so this plugin would fail where it uses
+it. It is Solid 1's: in Solid 2, write onSettled, which runs once the component
+is on the page and returns its cleanup.
+```
 
 A file imports another file of its own folder by a relative path with its suffix, such as `import { splitPair } from "./pairs.ts"`. Each of these is refused with a sentence naming the import:
 
@@ -100,7 +108,7 @@ export default definePlugin({
 
 Every edit changes the version, and every version costs a person a decision, so be sure the file is right before you ask for approval.
 
-Write each file with `vault-plugins_write`, which says in the same reply whether the plugin compiles with that file in it, so the loop is one call rather than a write and a guess. Or compile it yourself, with the call the server makes:
+Write each file with `vault-plugins_write`, which says in the same reply whether the plugin compiles with that file in it. Or compile it yourself, with the call the server makes:
 
 ```ts
 import { asDataUrl, buildPlugin } from "@olai/plugin-build"
@@ -109,7 +117,7 @@ console.log(await buildPlugin("browser", "browser.tsx", files, (_path, text) => 
 // { ok: true, text, modules } | { ok: false, why }
 ```
 
-Run that from a package that depends on `@olai/plugin-build`; `packages/server` does. It catches every way the folder can fail to become modules: a module olai does not provide, an import of a file the folder does not hold, a computed `import()`, a syntax error. Then typecheck the files with `bun x tsc --noEmit`.
+Run that from a package that depends on `@olai/plugin-build`; `packages/server` does. It catches every way the folder can fail to become modules: a module olai does not provide, an import of a file the folder does not hold, a computed `import()`, a syntax error. Only `vault-plugins_write` also checks each imported name. Then typecheck the files with `bun x tsc --noEmit`.
 
 > The typecheck has one trap. Both files import the bare `@olai/plugin-api`, and each gets different services, so typechecking a server file as written reports `has no exported member 'Kinds'`. Point that import at `@olai/plugin-api/services` for the check, then put it back.
 
@@ -820,7 +828,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
       onPointerEnter={() => light(true)}
       onPointerLeave={() => light(false)}
     >
-      <p lang="fr" class={lit() ? "bg-doing/10" : ""}>
+      <p lang="fr" class={{ "bg-doing/10": lit() }}>
         <For each={props.pair.french.split(" ")}>
           {(word) => (
             <>
@@ -831,7 +839,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
           )}
         </For>
       </p>
-      <p lang="en" class={lit() ? "bg-doing/10" : ""}>{props.pair.english}</p>
+      <p lang="en" class={{ "bg-doing/10": lit() }}>{props.pair.english}</p>
     </div>
   )
 }
@@ -842,7 +850,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
 ```tsx
 import { clientOf, definePlugin, Navigate, type OpFailure, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js"
 
 import { Columns } from "./columns.tsx"
 import { pairsIn, splitPair } from "./pairs.ts"
@@ -896,14 +904,14 @@ export default definePlugin({
 
     // A `reader-pair` property, drawn under its row as two columns.
     const Pair = (context: { readonly entry: { readonly value: string } }) => {
-      const pair = splitPair(context.entry.value)
+      const pair = () => splitPair(context.entry.value)
       const [refused, setRefused] = createSignal<string | null>(null)
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
-      return pair === null ? null : (
-        <>
-          <Columns pair={pair} onWord={add} />
-          <Refused said={refused()} />
-        </>
+      // Read in JSX: a body is not a tracking scope (STRICT_READ_UNTRACKED).
+      return (
+        <Show when={pair()}>{(found) => (
+          <><Columns pair={found()} onWord={add} /><Refused said={refused()} /></>
+        )}</Show>
       )
     }
 
@@ -913,7 +921,7 @@ export default definePlugin({
       const [refused, setRefused] = createSignal<string | null>(null)
       const load = () => ask(client()?.words.next({}), setCard, setRefused)
       const grade = (node: string, value: Grade) => ask(client()?.words.grade({ node, grade: value }), load, setRefused)
-      onMount(load)
+      onSettled(() => { load() })
       return (
         <>
           <Show when={card()}>
@@ -953,23 +961,29 @@ export default definePlugin({
     const Transcribed = (props: { readonly file: string; readonly revision: number | undefined }) => {
       const [text, setText] = createSignal("")
       const [refused, setRefused] = createSignal<string | null>(null)
-      createEffect(on(() => [props.file, props.revision], () => {
-        const call = client()?.pages.read({ file: props.file })
-        if (call === undefined) return
-        const controller = new AbortController()
-        onCleanup(() => controller.abort())
-        void Effect.runPromise(Effect.match(call, {
-          onFailure: (failure) => ({ refused: failure.message }),
-          onSuccess: (read) => ({ text: read.text }),
-        }), { signal: controller.signal }).then(
-          (answer) => {
-            if (controller.signal.aborted) return
-            if ("text" in answer) { setRefused(null); setText(answer.text) } else setRefused(answer.refused)
-          },
-          // Called off: a newer revision is being read.
-          () => {},
-        )
-      }))
+      // The first function reads everything the read depends on: this plugin's
+      // connection, the file and its revision. The second runs the read and
+      // returns what calls it off.
+      createEffect(
+        () => ({ procedures: client(), file: props.file, revision: props.revision }),
+        ({ procedures, file }) => {
+          const call = procedures?.pages.read({ file })
+          if (call === undefined) return
+          const controller = new AbortController()
+          void Effect.runPromise(Effect.match(call, {
+            onFailure: (failure) => ({ refused: failure.message }),
+            onSuccess: (read) => ({ text: read.text }),
+          }), { signal: controller.signal }).then(
+            (answer) => {
+              if (controller.signal.aborted) return
+              if ("text" in answer) { setRefused(null); setText(answer.text) } else setRefused(answer.refused)
+            },
+            // Called off: a newer revision is being read.
+            () => {},
+          )
+          return () => { controller.abort() }
+        },
+      )
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
       return (
         <section data-reader="file" data-file={props.file} class="flex flex-col p-4">

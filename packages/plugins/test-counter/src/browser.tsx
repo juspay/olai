@@ -2,7 +2,7 @@
  * Requests and presentation are cancelled with the root contribution. */
 import { clientOf, definePlugin, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createSignal, onCleanup, onMount } from "solid-js"
+import { createSignal, onCleanup, onSettled } from "solid-js"
 import { rendererSlots, root } from "olai-plugin-ui-renderer/contract"
 import { name, surface } from "./wire.ts"
 export { name, surface } from "./wire.ts"
@@ -34,7 +34,7 @@ export default definePlugin({ name, needs: [Wired, rendererSlots], apply: Effect
         error => { if (active) setFailure(String(error)) },
       ).finally(() => { tasks.delete(controller); if (active) setPending(false) })
     }
-    onMount(() => run("read"))
+    onSettled(() => { run("read") })
     return <main aria-label="Non-notebook fixture" class="p-8">
       <h1>A capability without a notebook</h1>
       <output aria-label="Counter value">{count()}</output>

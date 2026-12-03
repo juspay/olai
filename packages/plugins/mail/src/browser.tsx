@@ -29,10 +29,9 @@ import { MailWake } from "./browser/Wake.tsx"
  * by (`olai-plugin-odu`'s `./browser.tsx` argues the arrangement in full).
  */
 
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner, type Accessor } from "solid-js"
 import { Bar, definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { Effect } from "effect"
-import type { Accessor } from "solid-js"
 
 // THE DECLARATION ONLY — the slot NAME below is checked against the table this
 // module merges in, which is how a face looked up by a word and a slot declaring
@@ -75,12 +74,12 @@ export default definePlugin({
      *  signal read after the row left would be a face drawing a sibling that is
      *  gone. */
     const owned = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot(dispose => {
+      Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const value = client.cells.account.use().value
       return ({
         dispose,
         account: (): Account => value() ?? MAIL_UNCONNECTED,
-      })})),
+      })}))),
       (held) => Effect.sync(held.dispose),
     )
 

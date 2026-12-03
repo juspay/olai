@@ -142,7 +142,7 @@ import type { CollectionFold, CollectionFoldOptions } from "@kolu/surface/solid"
 import { type Accessor, createMemo } from "solid-js"
 
 import { sortByPath } from "@olai/web/client/paths.ts"
-import { sameMap } from "@olai/web/client/same.ts"
+import { sameList, sameMap } from "@olai/web/client/same.ts"
 
 /**
  * WHERE A TAB'S DIRECTORY STANDS — the three states of the header, as the three
@@ -506,8 +506,18 @@ export const createDirectory = (
       console.warn("olai: invalid file-kind claims frame; using no claims", error)
       return makeClaims([])
     }
+  }, { name: "vault.claims" })
+  // THE SET IS ITS PATHS, and the fold hands back a fresh array for frames
+  // that moved none of them — a head republished, a reconnect re-seeding the
+  // accumulator — so by identity the name index, the membership set and every
+  // reader of `paths` were rebuilt for a directory that had not changed
+  // (Solid's UNSTABLE_MEMO_OUTPUT). Compared entry by entry, which is what
+  // the readers below are functions of; the strings are the fold's own and
+  // are compared as the values they are.
+  const heldPaths = createMemo(() => held()?.paths ?? NO_PATHS, {
+    name: "vault.paths",
+    equals: sameList,
   })
-  const heldPaths = createMemo(() => held()?.paths ?? NO_PATHS)
   return {
     claims,
     outlineRow: () => fileKinds()?.outlineRow,
@@ -548,9 +558,9 @@ export const createDirectory = (
       // first frame, and the fold holding no accumulator (the header's fourth
       // state).
       return said !== undefined && holding !== undefined ? "loaded" : "reading"
-    }),
+    }, { name: "vault.standing" }),
     paths: heldPaths,
-    members: createMemo(() => new Set(heldPaths())),
+    members: createMemo(() => new Set(heldPaths()), { name: "vault.members" }),
     // THE NAME INDEX, OWNED HERE — the same two readings `members` is a
     // function of, read together: the paths this directory holds and the
     // claims that say which of them a name may find. A memo rather than a
@@ -562,17 +572,13 @@ export const createDirectory = (
     // membership snapshot — one index per snapshot, kept by whoever still held
     // the set, owned by nobody. The paths and the claims are this module's,
     // and so is the index of them now.
-    names: createMemo(() => namesOf(claims(), heldPaths())),
-    // SEEDED with the empty map, which the `equals` requires: a comparator is
-    // asked about the FIRST value too, and `sameMap` reads a size off both
-    // sides. The ERRORS are compared as well as the keys, and by IDENTITY —
+    names: createMemo(() => namesOf(claims(), heldPaths()), { name: "vault.names" }),
+    // The ERRORS are compared as well as the keys, and by IDENTITY —
     // `sameMap`'s default, and right here because a head's `broken` is replaced
     // exactly when the frame carrying it is. Comparing the key sets alone would
     // leave a pane showing the previous parse failure of a file that is still
     // broken for a new reason.
-    broken: createMemo(() => held()?.broken ?? NO_BROKEN, NO_BROKEN, {
-      equals: sameMap,
-    }),
+    broken: createMemo(() => held()?.broken ?? NO_BROKEN, { equals: sameMap, name: "vault.broken" }),
     // NOT IN THE FOLD, and that is the line: the fold accumulates the SET, and
     // this asks one key what revision it is at. A reader watching one file must
     // not be woken by a write three folders away, which is exactly what joining

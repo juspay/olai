@@ -37,14 +37,20 @@ export const createLayoutState = () => {
   const [width, setWidth] = createSignal(10_000)
   const [prefs, setPreferences] = createSignal<LayoutPreferences>()
   const [drawer, setDrawer] = createSignal(false)
-  const [strips, setStrips] = createSignal(0)
+  const [strips, setStrips] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
   return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips }
 }
 const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
 const state = held.read
 export const desktop: Accessor<boolean> = () => state()?.desktop() ?? false
-export const publishDesktop = (value: boolean): void => { state()?.setDesktop(value) }
+// A desktop has no drawer, so crossing to one shuts it here, where the
+// breakpoint is published, rather than in an effect that watches for it.
+export const publishDesktop = (value: boolean): void => {
+  const owner = state()
+  owner?.setDesktop(value)
+  if (value) owner?.setDrawer(false)
+}
 const viewportWidth = () => state()?.width() ?? 10_000
 
 // ── the phone's tab strip ─────────────────────────────────────────────────
@@ -53,18 +59,41 @@ const viewportWidth = () => state()?.width() ?? 10_000
 // front and is wanted by something outside every lane: what the document
 // reserves at its top for an in-page jump (`./css.ts`'s `scroll-padding-top`
 // — a `#heading` followed on a phone landed UNDER the strip, which is the
-// chrome the strip's own `sticky` keeps there). A COUNT rather than a flag,
-// because a lane holds this for as long as it draws one and lanes come and go
-// in either order; the last one to let go is what puts it back.
+// chrome the strip's own `sticky` keeps there).
+//
+// A LIST OF LANES RATHER THAN A COUNT, and the difference is the whole point:
+// a count was a number each lane WROTE as it began and stopped drawing one,
+// from the effect that watched the breakpoint — so crossing to a phone moved
+// the breakpoint, every reader of both ran against a strip that was not
+// claimed yet, and the lane's write made them all run a second time (Solid
+// says so: EFFECT_RELAY_TEAR). A lane registers WHETHER IT DRAWS ONE instead,
+// once, for as long as it is here; the question is then answered by reading
+// the lanes, in the same flush as the breakpoint that changed their answer.
 
 /** Is the phone's strip of tabs over the page? */
-export const phoneTabs: Accessor<boolean> = () => (state()?.strips() ?? 0) > 0
+export const phoneTabs: Accessor<boolean> = () => (state()?.strips() ?? []).some((draws) => draws())
 
-/** A lane saying it is drawing one, for as long as it does. */
-export const holdPhoneTabs = (): (() => void) => {
+/**
+ * A lane saying WHETHER it draws one, for as long as it is here.
+ *
+ * TWO CALLS, because there are two scopes: reading WHICH layout state is
+ * standing is reactive and belongs in a tracking scope (the lane's effect
+ * compute), and registering is the effect's own work. A single call read the
+ * service from the apply, which is untracked — the lane then held the strip
+ * against a layout state that had been withdrawn, and what the next one
+ * published never came back down.
+ */
+export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> = () => {
   const owner = state()
-  owner?.setStrips((count) => count + 1)
-  return () => { owner?.setStrips((count) => Math.max(0, count - 1)) }
+  return (draws) => {
+    owner?.setStrips((all) => [...all, draws])
+    return () => {
+      owner?.setStrips((all) => {
+        const at = all.indexOf(draws)
+        return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
+      })
+    }
+  }
 }
 
 // ── the two circuits, one factory ─────────────────────────────────────────
@@ -93,8 +122,9 @@ export const toggleSidebar = (): void => setSidebarOpen(!sidebarOpen())
 // ── the phone drawer (the sidebar below the breakpoint) ───────────────────
 //
 // Not a preference: a drawer is open for one errand and shut by the next tap,
-// so nothing stores it. Owned by the frame that draws it (`../Frame.tsx`),
-// which shuts it when it unmounts and whenever the viewport becomes a desktop.
+// so nothing stores it. It starts shut, the frame that draws it shuts it when
+// it unmounts (`../Frame.tsx`), and crossing to a desktop shuts it
+// ({@link publishDesktop}).
 
 /** Is the phone's sidebar drawer open? Always `false` on a desktop. */
 export const drawerOpen: Accessor<boolean> = () => state()?.drawer() ?? false

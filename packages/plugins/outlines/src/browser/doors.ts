@@ -1,10 +1,9 @@
-import { createStore, reconcile } from "solid-js/store"
 /** The page's lookup is stable for its lifetime. Frames reconcile individual
  * keys, so readers track the name/door/licence they actually use. The copied
  * wire values also avoid invalidating unchanged keys after navigation. */
 
 import type { Door, Meaning, PageReading } from "@olai/format"
-import { type Accessor, createMemo, createRenderEffect } from "solid-js"
+import { type Accessor, createMemo, createProjection } from "solid-js"
 
 /** What a property value on this page names — `undefined` for one that names
  *  nothing, which is nearly every value and is what makes a chip stay text. */
@@ -29,14 +28,15 @@ export const createDoors = (
         value: one.value,
         opens: { ...one.opens },
       })),
-    undefined,
     { equals: sameDoors },
   )
-  const [table, setTable] = createStore<Record<string, Meaning | undefined>>({})
-  createRenderEffect(() => {
-    const next = Object.fromEntries(held().map(one => [at(one.from, one.prop, one.value), one.opens]))
-    setTable(reconcile(next))
-  })
+  // DERIVED, not kept: the table IS the doors this page draws, so it is a
+  // projection of them rather than a store an effect writes. The projection
+  // reconciles key by key, which is what keeps a reader of one door asleep
+  // while another changes.
+  const table = createProjection<Record<string, Meaning | undefined>>(() =>
+    Object.fromEntries(held().map(one => [at(one.from, one.prop, one.value), one.opens])),
+  )
   const lookup: Doors = (from, key, value) => table[at(from, key, value)]
   return () => lookup
 }

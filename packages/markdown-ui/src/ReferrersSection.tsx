@@ -72,7 +72,6 @@
  * cleanup that re-rendered the pane on every frame would be the section
  * keeping itself alive by what it was closing.
  */
-import { Key } from "@solid-primitives/keyed"
 import { createSignal, For, onCleanup, Show } from "solid-js"
 
 import { type Claims, type Reference, type Way, WAYS } from "@olai/format"
@@ -269,15 +268,16 @@ export function ReferrersSection(props: ReferrersSectionProps) {
                 data-testid={way.refs}
               >
                 <span class="text-muted">{way.label}</span>
-                {/* `<Key>`, not `<For>`, for the reason the tree and the refs
-                    row use it (`../plugins/outlines`' Tree/NodeRefs, which
-                    say it in full): an element keyed by IDENTITY stands while
-                    the list around it moves, and what a live section owes its
-                    reader is that the anchors under a pointer are the ones
-                    they were. */}
-                <Key
+                {/* Keyed by the row's own `key`, not by position, for the
+                    reason the tree and the refs row use it
+                    (`../plugins/outlines`' Tree/NodeRefs, which say it in
+                    full): an element keyed by IDENTITY stands while the list
+                    around it moves, and what a live section owes its reader
+                    is that the anchors under a pointer are the ones they
+                    were. */}
+                <For
                   each={props.found.filter((one) => one.ways.includes(way.way)).map(props.row)}
-                  by="key"
+                  keyed={(row) => row.key}
                 >
                   {(row) => (
                     <>
@@ -321,7 +321,7 @@ export function ReferrersSection(props: ReferrersSectionProps) {
                       </Show>
                     </>
                   )}
-                </Key>
+                </For>
               </div>
             </Show>
           )}

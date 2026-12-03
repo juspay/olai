@@ -24,7 +24,8 @@
  * the whole of updating the logo.
  */
 
-import { createUniqueId, type JSX } from "solid-js"
+import { createUniqueId } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export interface BrandMarkProps {
   readonly viewBox: string

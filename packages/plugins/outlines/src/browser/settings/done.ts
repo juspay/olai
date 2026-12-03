@@ -1,4 +1,3 @@
-import { heldService } from "@olai/ui-primitives/held.ts"
 /**
  * Whether finished work is drawn: a browser-wide default, and the pages that
  * out-vote it.
@@ -37,21 +36,20 @@ import { heldService } from "@olai/ui-primitives/held.ts"
  *
  * A THIRD projection, and the one that is a READING rather than a fact: THE
  * LANDING'S REVEAL. A landing whose row EXISTS on the page but is hidden by
- * the pick is owed it anyway (`../fold/landing.ts`'s reveal arm — the same
- * courtesy the act pays a collapsed ancestor), so the places on the way to
- * it are kept out of the sweep FOR THE VISIT: one entry per FILE per PANE,
- * in this tab, NEVER STORED — per pane because the landing is itself the
- * pane's (the scroll, the accent, `../OutlinePage.tsx`'s own keying), and a
- * courtesy owed one arrival cannot flow to a neighbor's reading. The default
- * and the out-vote are the reader's two standing claims and a landing mints
- * neither — the `finished` box and its `reset` stand exactly as the reader left
- * them. A pane's reveal is replaced by its own next landing, taken down when
- * the page it was owed on leaves, and — the two gates it was MINTED under
- * are its law while it stands — taken down the moment either stops holding:
- * a filter typed over the page, or the reader's own hand on the flip. Never
- * on a timer, though: the row it draws back is the row somebody was SENT,
- * and a marker that expires while the reader is looking at it is
- * `../focus.ts`'s refused place-marker, one abstraction up.
+ * the pick is owed it anyway (`../fold/landing.ts`'s `revealChain` — the same
+ * courtesy the act pays a collapsed ancestor), so the places on the way to it
+ * are kept out of the sweep FOR THE VISIT. It is not kept HERE, and that is
+ * the point: the chain is a function of the address and the unpruned page, so
+ * the page view derives it beside the sweep it feeds (`../PageView.tsx`'s
+ * `spared`) and this module never hears about it. The default and the
+ * out-vote are the reader's two standing claims and a landing mints neither —
+ * the `finished` box and its `reset` stand exactly as the reader left them.
+ * The reveal stands while the address still names the row, dies with the page
+ * or the pane, and ends the moment either gate stops holding — a filter typed
+ * over the page, or the reader's own hand on the flip. Never on a timer,
+ * though: the row it draws back is the row somebody was SENT, and a marker
+ * that expires while the reader is looking at it is `../focus.ts`'s refused
+ * place-marker, one abstraction up.
  *
  * The talk page is the archive's `done-over-open-work.md` and the design
  * revision that made this two facts: the panel is still global; the page
@@ -158,93 +156,6 @@ export const letDoneFollow = (file: string): void => {
 }
 
 /**
- * THE REVEAL's table: the places a landing asked this page to keep drawn,
- * per file — `createDoneRows` reads it the way it reads the pick, so the one door
- * the page composition asks stays one door.
- */
-/**
- * THE REVEAL's table, OUTER-KEYED per pane: the places a landing asked THIS
- * pane's copy of THIS page to keep drawn.
- */
-type Reveals = ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>
-export const createDoneReveals = () => {
-  const [read, set] = createSignal<Reveals>(new Map())
-  return { read, set }
-}
-const heldReveals = heldService<ReturnType<typeof createDoneReveals>>()
-export const holdDoneReveals = heldReveals.hold
-const emptyReveals: Reveals = new Map()
-const revealed = (): Reveals => heldReveals.read()?.read() ?? emptyReveals
-const setRevealed = (next: (before: Reveals) => Reveals) => heldReveals.read()?.set(next)
-
-
-/** The pane's temporary landing reveal, consumed by the drawn-row sweep.
- *  The reveal registry owns its lifetime; readers never mutate its sets. */
-export const landingReveal = (
-  file: string,
-  pane: string,
-): ReadonlySet<string> | undefined => revealed().get(pane)?.get(file)
-
-/**
- * The landing's write: keep these places drawn for `pane` on `file` for the
- * visit — REPLACING the pane's last reveal for the file, one outstanding
- * arrival per page the way `../focus.ts` holds one pointed row per app.
- * Nothing is stored: both halves of the pick answer to the reader alone, so
- * this says nothing to them. Same keys, no write: a published revision
- * re-asks the landing, and the answer it already spent must not spend the
- * page's memos again.
- *
- * The answer handed back is THE SET THE TABLE NOW HOLDS — on a skipped write
- * that is the STANDING set, never the one the caller built: the release
- * below is keyed on the very set, so "the minted token IS the table's entry"
- * is a property of the write, never a convention the caller must remember.
- */
-export const revealDone = (
-  file: string,
-  pane: string,
-  keys: ReadonlySet<string>,
-): ReadonlySet<string> => {
-  const standing = revealed().get(pane)?.get(file)
-  if (
-    standing !== undefined && standing.size === keys.size &&
-    [...keys].every((key) => standing.has(key))
-  ) {
-    return standing
-  }
-  setRevealed((before) => {
-    const next = new Map(before)
-    const box = new Map(before.get(pane))
-    box.set(file, keys)
-    next.set(pane, box)
-    return next
-  })
-  return keys
-}
-
-/**
- * The reveal's release — the page it was owed on leaving its pane, or the
- * same pane's next landing re-asking, or the gate that minted it no longer
- * holding. KEYED ON THE VERY SET handed in: a fresher reveal by the same
- * pane for the same page is not this token's to take down (the folds' own
- * map keeps a fresher sibling's word).
- */
-export const concealDone = (
-  file: string,
-  pane: string,
-  keys: ReadonlySet<string>,
-): void => {
-  if (revealed().get(pane)?.get(file) !== keys) return
-  setRevealed((before) => {
-    const next = new Map(before)
-    const box = new Map(before.get(pane))
-    box.delete(file)
-    if (box.size === 0) next.delete(pane)
-    else next.set(pane, box)
-    return next
-  })
-}
-
-/**
  * WHICH PAGE is the pick about — the flip's label and the guard against the
  * done preference reaching a page it was never about.
  *
@@ -272,9 +183,16 @@ export const pageFileOf = (page: Shown | undefined): string | undefined => {
  *  preference belongs to the browser: the panel writes the default once, and
  *  every page holds the answers to what the default does not say. */
 export const followDonePrefs = (): (() => void) => {
-  setPref(makePref())
-  setOverrides(makeOverrides())
-  const stopDefault = pref().follow()
-  const stopOverrides = overrides().follow()
+  // THE ONES JUST MINTED, not what the signals answer with: a read after a
+  // write returns the committed value until the flush (Solid 2), so following
+  // through `pref()` here wired a sibling tab's write into the circuits this
+  // call had just replaced — the storage event landing in an object no page
+  // reads, which is a pick made in another tab that never arrives.
+  const nextPref = makePref()
+  const nextOverrides = makeOverrides()
+  setPref(nextPref)
+  setOverrides(nextOverrides)
+  const stopDefault = nextPref.follow()
+  const stopOverrides = nextOverrides.follow()
   return () => { stopDefault(); stopOverrides() }
 }

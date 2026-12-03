@@ -1,4 +1,3 @@
-import { useShown } from "olai-plugin-navigation/routing"
 /**
  * The completion over the message box — one list for both of the things the
  * composer completes.
@@ -20,22 +19,28 @@ import { useShown } from "olai-plugin-navigation/routing"
  * mid-sentence: ↑/↓ select and walk, Enter takes a selected row, Tab completes,
  * Escape closes. Spaced name queries start unselected so Enter sends prose.
  * A click takes the row under the pointer.
+ *
+ * THE KEYS ARE NOT HERE and the selection is not either, which is the one
+ * division worth naming: this list is mounted only while there are rows, so a
+ * handler of its own went off the page with the row that emptied it — and the
+ * next `Enter` in that same task reached the box and SENT the sentence
+ * somebody was completing. Which row the keyboard is on is a fact about the
+ * BOX, so the composer owns it and this draws what it decided
+ * ({@link ./Composer.tsx}'s `selection`). What is left here is the list: its
+ * rows, their blocks, the highlight and the click.
  */
 import { servedDirectory } from "../vault.ts"
 import type { Place } from "olai-plugin-search/ui/place.ts"
 import { PlaceLine } from "olai-plugin-search/ui/PlaceLine.tsx"
 import { crumbMarks } from "../faces.ts"
-import { createMemo, createSignal, Index, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
 
-import { listKey } from "@olai/web/client/keys.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { renderTitle, sameDrawing } from "@olai/markdown-ui/title.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { type Completing, requiresSelection } from "./completion.ts"
-import { createCompletionSelection } from "./selection.ts"
-import { spend, type Taking } from "@olai/web/client/settled.ts"
+import type { Taking } from "@olai/web/client/settled.ts"
 import { TESTID } from "../../testids.ts"
-import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 
 /**
  * One row. `value` is what taking it is ABOUT — a command's name, a file's
@@ -109,7 +114,6 @@ function RowLabel(props: { readonly row: MenuRow }) {
           // markdown link in a title is unwrapped the way a search row's is.
           links: false,
         }),
-    undefined,
     {
       equals: (was, now) =>
         was === undefined || now === undefined
@@ -144,127 +148,12 @@ export function CompletionMenu(props: {
    */
   readonly asked?: string
   /**
-   * The BOX this list is completing, which is what makes it caret-scoped.
-   *
-   * The listener below is capture-phase on the document — it has to be, so the
-   * composer's own Enter cannot send the message the reader was only
-   * completing — and that reach is the whole trouble: it saw every keystroke on
-   * the page, not only the ones aimed at the box. With a list up, pressing
-   * Enter on the preferences trigger was answered HERE: `listKey` read it as
-   * `take`, the completion was accepted, the key was stopped, and the panel the
-   * reader asked for never opened (reported by review, reproducible on `master`
-   * too). Being topmost does not answer that — a list is not the panel a
-   * keystroke is for merely by being the last thing opened; it is the panel for
-   * the keys aimed at the box it belongs to, which is what `../keys.ts` means
-   * by its LIST layer.
+   * WHICH ROW the keyboard is on, or `null` for a list nobody has selected a
+   * row of — the composer's own answer ({@link ./Composer.tsx}'s `selection`),
+   * drawn here as the highlight and said at the foot of the list.
    */
-  readonly within: () => HTMLElement | undefined
-  readonly onDismiss: () => void
+  readonly selected: number | null
 }) {
-  const shown = useShown()
-  const selection = createCompletionSelection(() => props.completing, () => props.rows)
-
-  /**
-   * This list on the client's one dismissal stack (`../topmost.ts`).
-   *
-   * The list stays mounted with its composer, but holds a dismissal ticket
-   * only while shown. A hidden completion must not outrank the visible page's
-   * menu or consume its keys.
-   *
-   * It matters because the listener below is capture-phase on the DOCUMENT and
-   * takes the key outright — which is the stack's rule inverted when something
-   * is over it. `../keys.ts`'s list layer says a shortlist is asked FIRST, and
-   * that stays true; what this adds is that "first" means first among the
-   * layers on screen, not first regardless of them.
-   */
-  // Several retained folds can offer completions at once. Only the menu
-  // whose composer owns focus participates in keyboard priority.
-  const [focused, setFocused] = createSignal(false)
-  onMount(() => {
-    const input = props.within()
-    if (!input) return
-    const focus = () => setFocused(true)
-    const blur = () => setFocused(false)
-    setFocused(document.activeElement === input)
-    input.addEventListener("focus", focus)
-    input.addEventListener("blur", blur)
-    onCleanup(() => {
-      input.removeEventListener("focus", focus)
-      input.removeEventListener("blur", blur)
-    })
-  })
-  const topmost = topmostWhileOpen(() => shown() && focused())
-
-  /**
-   * Bound on the document, in the CAPTURE phase, because the input owns Enter
-   * for sending: the menu has to see the key first and TAKE it when it is the
-   * one being answered.
-   *
-   * `stopPropagation` as well as `preventDefault`, and the difference matters:
-   * `preventDefault` only stops the browser's own behaviour, so the composer's
-   * own handler would still run — and by then the menu is closed, so it would
-   * read "no menu open" and send the message the reader was only completing.
-   */
-  const take = (event: KeyboardEvent) => {
-    event.preventDefault()
-    event.stopPropagation()
-  }
-
-  const accept = (event: KeyboardEvent, at: number | null) => {
-    const chosen = at === null ? undefined : props.rows[at]
-    if (chosen === undefined) return
-    // CLAIMED FIRST, and whether it spends anything is the next question: a
-    // list is on screen under the caret, and an `Enter` falling through to the
-    // composer's own handler would send the message the reader was only
-    // completing.
-    take(event)
-    // ...and a row of a word the reader has typed past spends nothing, in
-    // silence ({@link MenuRow.taking}). The rows catch up a moment later and
-    // the same press means what it says.
-    spend(chosen, (row) => row.take())
-  }
-
-  // WHICH key it is, is the registry's (`../keys.ts`'s list layer); what each
-  // answer MEANS is this menu's. TAB is this surface's own extra — it accepts
-  // here and means nothing to the other lists, so it stays a case of this
-  // handler rather than an arm of the shared matcher.
-  const onKey = (event: KeyboardEvent) => {
-    if (!shown()) return
-    // Aimed at the box this list completes, or it is not this list's (see
-    // `within`). First, because it is the older and stronger of the two
-    // questions: a key somewhere else is not this menu's however topmost the
-    // menu is.
-    if (event.target !== props.within()) return
-    // Not while something is over it: a key belongs to the panel that was
-    // opened last, and this handler is the one place on the page that could
-    // take it before that panel is even asked.
-    if (!topmost()) return
-    if (event.key === "Tab") {
-      accept(event, selection.suggested())
-      return
-    }
-    const action = listKey(event)
-    if (action === null) return
-    if (action === "next") {
-      take(event)
-      selection.step(1)
-    }
-    if (action === "prev") {
-      take(event)
-      selection.step(-1)
-    }
-    if (action === "take") accept(event, selection.selected())
-    if (action === "dismiss") {
-      take(event)
-      props.onDismiss()
-    }
-  }
-
-  onMount(() => {
-    document.addEventListener("keydown", onKey, true)
-    onCleanup(() => document.removeEventListener("keydown", onKey, true))
-  })
-
   return (
     // `WITHIN.pop`, and it STAYS in this panel. A chat page is already a
     // stacking context at {@link LAYER.page}, above every sticky section
@@ -278,15 +167,15 @@ export function CompletionMenu(props: {
       data-kind={props.completing?.kind}
       data-asked={props.asked}
     >
-      {/* `<Index>` rather than `<For>`, which is `../search/Shortlist.tsx`'s
-          rule over the identical rows: they are positional — the cursor above
-          walks them by index, and the section heading is a comparison with the
-          row ABOVE — and there are at most eight. What it costs here is the
-          list's own shape: the composer answers it TWICE, the paths at once and
-          the nodes a round trip later, so by reference the file rows a reader
-          was already looking at were rebuilt the moment the second half landed
-          beside them. */}
-      <Index each={props.rows}>
+      {/* NON-KEYED rather than keyed by identity, which is
+          `../search/Shortlist.tsx`'s rule over the identical rows: they are
+          positional — the cursor above walks them by index, and the section
+          heading is a comparison with the row ABOVE — and there are at most
+          eight. What it costs here is the list's own shape: the composer
+          answers it TWICE, the paths at once and the nodes a round trip later,
+          so by reference the file rows a reader was already looking at were
+          rebuilt the moment the second half landed beside them. */}
+      <For each={props.rows} keyed={false}>
         {(row, index) => (
           <>
             {/* The block's own word, over the row that opens it — which is
@@ -308,12 +197,11 @@ export function CompletionMenu(props: {
             <li>
               <button
                 type="button"
-                class={`block w-full truncate rounded-control px-2 py-1 text-left text-label ${
-                  index === selection.selected() ? "bg-rule" : ""
-                }`}
+                class={["block w-full truncate rounded-control px-2 py-1 text-left text-label",
+                  { "bg-rule": index === props.selected }]}
                 data-testid={TESTID.chatCompletionRow}
                 data-value={row().value}
-                data-active={index === selection.selected()}
+                data-active={String(index === props.selected)}
                 // THE ROW, not its position: see {@link MenuRow.take}.
                 onClick={() => row().take()}
               >
@@ -327,10 +215,10 @@ export function CompletionMenu(props: {
             </li>
           </>
         )}
-      </Index>
+      </For>
       <Show when={requiresSelection(props.completing)}>
         <li class="px-2 py-1 text-label text-muted">
-          {selection.selected() !== null ? "Enter completes" : "↑/↓ select · Tab completes · Enter sends"}
+          {props.selected !== null ? "Enter completes" : "↑/↓ select · Tab completes · Enter sends"}
         </li>
       </Show>
     </ul>

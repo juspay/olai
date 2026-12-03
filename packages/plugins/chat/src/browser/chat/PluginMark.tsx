@@ -39,8 +39,7 @@
  * is allowed to know about a tenant and the whole of it.
  */
 
-import type { JSX } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Dynamic, type JSX } from "@solidjs/web"
 
 import { markOf } from "../marks.ts"
 import { TESTID } from "../../testids.ts"

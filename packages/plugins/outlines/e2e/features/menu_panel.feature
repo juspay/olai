@@ -41,6 +41,9 @@ Feature: The ••• menu opens and shuts
     Then the node menu is closed
     And the caret is nowhere
 
+  # On the shipped binary too (`just e2e-shipped`): a dropdown menu opens and
+  # picks by keyboard.
+  @shipped-build
   Scenario: The keyboard opens it, reaches an entry, and chooses
     # What the primitive brought. The panel this replaced was a plain list of
     # buttons — "not role=menu: we do not implement roving focus / arrow keys",
@@ -103,6 +106,17 @@ Feature: The ••• menu opens and shuts
       | Cancelled |
       | Clear     |
     And the node menu is open
+    And there should be no page errors
+
+  Scenario: A press inside a submenu leaves the panel it hangs off standing
+    # By the DOM a press in the submenu is a press OUTSIDE the panel, because
+    # the submenu is portalled beside it. The menu keeps its own record of the
+    # submenus open under it (`menu/nested.ts`), and this is what holds it.
+    When I open the node menu of "kitchen"
+    And I open "Mark" in the node menu
+    And I press inside the node menu's "Mark"
+    Then the node menu is open
+    And the node menu's "Mark" is open
     And there should be no page errors
 
   Scenario: More holds the rarely reached, in its own order

@@ -2,7 +2,7 @@
  * acquisition has its release; preferences UI and theme are optional consumers. */
 import { definePlugin, Offers } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createRoot } from "solid-js"
+import { createEffect, createRoot, runWithOwner } from "solid-js"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { sections } from "olai-plugin-preferences/contract"
 import { appearance } from "olai-plugin-theme/contract"
@@ -21,13 +21,13 @@ export const components = {
   channel: definePlugin({ name: "channel", needs: [Offers], apply: Effect.gen(function*() {
     yield* Effect.acquireRelease(Effect.sync(followNotifications), stop => Effect.sync(stop))
     const seam = readNotifications()
-    const choices = yield* createAlerts
+    const { stored, ...choices } = yield* createAlerts
     const sound = yield* Effect.acquireRelease(Effect.sync(() => createChime()), sound => Effect.sync(sound.dispose))
-    const owned = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-      const devices = gateDevices(choices, { notify: seam.notify, chime: sound.chime, wear: createBadge(choices.setTabWaiting) })
+    const owned = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
+      const devices = gateDevices(choices, stored, { notify: seam.notify, chime: sound.chime, wear: createBadge(choices.setTabWaiting) })
       const channel: Channel = { ...choices, ...devices, consent: seam.consent, ask: seam.ask, onPress: seam.onPress }
       return { dispose, channel }
-    })), owned => Effect.sync(owned.dispose))
+    }))), owned => Effect.sync(owned.dispose))
     yield* (yield* Offers).own("channel", () => owned.channel)
   }) }),
   controls: definePlugin({ name: "controls", needs: [alertsChannel, rendererSlots], apply: Effect.gen(function*() {
@@ -37,9 +37,9 @@ export const components = {
   "tab-attention": definePlugin({ name: "tab-attention", needs: [alertsChannel, appearance], apply: Effect.gen(function*() {
     const channel = yield* alertsChannel
     const view = yield* appearance
-    yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
-      createEffect(() => view.chrome.waiting(channel.tabWaiting()))
+    yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
+      createEffect(() => channel.tabWaiting(), (waiting) => { view.chrome.waiting(waiting) })
       return dispose
-    })), dispose => Effect.sync(() => { view.chrome.waiting(false); dispose() }))
+    }))), dispose => Effect.sync(() => { view.chrome.waiting(false); dispose() }))
   }) }),
 }

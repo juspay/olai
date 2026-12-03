@@ -24,7 +24,8 @@
  * resource rather than creating a second ask for its own face.
  */
 
-import { Match, Show, Switch, type JSX } from "solid-js"
+import { Match, Show, Switch } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { LAYER } from "@olai/web/client/layer.ts"
 import { ICON_BUTTON } from "@olai/web/client/readout.ts"
@@ -88,9 +89,11 @@ function Icon(props: {
   return (
     <Tip text={props.label} layer={LAYER.over}>
       <span
-        class={`${ICON_BUTTON} ${DESKTOP_ROUND} ${
-          props.alarm === true ? "text-alarm" : ""
-        } ${props.dim === true ? "opacity-50" : ""}`}
+        class={[
+          ICON_BUTTON,
+          DESKTOP_ROUND,
+          { "text-alarm": props.alarm === true, "opacity-50": props.dim === true },
+        ]}
         aria-label={props.label}
       >
         {props.children}
@@ -116,7 +119,7 @@ function Chip(props: { readonly person: Person }) {
               alt=""
               width={20}
               height={20}
-              referrerPolicy="no-referrer"
+              referrerpolicy="no-referrer"
               /* NOT DEFERRED, and it is the chip's position that decides it:
                  this is chrome, drawn in the header the moment the app does,
                  so it is on screen before anything is scrolled and `lazy`

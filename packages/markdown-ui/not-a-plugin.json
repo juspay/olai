@@ -2,7 +2,7 @@
   "//markdown": "Markdown rendering helpers name the document language, not a runtime plugin lookup.",
   "//capture": "The DOM listener capture-phase option is not the capture plugin.",
   "capture": {
-    "src/rewrite/pictures.ts": 1
+    "src/root.ts": 1
   },
   "//image": "pipeline.ts sizes the parser's `image` and `imageReference` nodes with mdast-util-to-hast's own handlers for them, Markdown's words for a picture, not the image row.",
   "image": {

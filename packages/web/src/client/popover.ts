@@ -12,7 +12,7 @@
  *
  * WHICH GESTURES SHUT IT is `./dismiss.ts` — the pointer outside and Escape, in
  * the one spelling the panels this client draws itself now share (the `•••`
- * menu is a Kobalte primitive and shuts by the same library, one layer up). Both
+ * menu is a Kobalte primitive and shuts by that library's own layer). Both
  * roots are handed to it (see its `trigger`), which is the bug worth naming: a
  * panel here is PORTALLED out of whatever the trigger sits in, so a click-away
  * that knew only the panel shut on every press of the trigger — and since the
@@ -58,7 +58,7 @@
  * is there.
  */
 
-import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal } from "solid-js"
 
 import { type Anchor, anchoredTo } from "./anchor.ts"
 import { dismissOn } from "./dismiss.ts"
@@ -147,16 +147,56 @@ export const createPopover = (options: {
    *  fresh signal owned by the caller, which is what a popover has always
    *  been. */
   readonly held?: HeldOpen
+  /** WHAT THE PANEL HANGS OFF when it is not this door's own trigger: the
+   *  health dot, which stands whether the popover lending the seat is drawn or
+   *  not (`olai-plugin-layout`'s `BarDoor.tsx`). An ACCESSOR, read in the
+   *  reading below — a door that handed its element over in its body wrote it
+   *  where nothing could notice, and on a shell rebuilt around an ALREADY OPEN
+   *  door the box was measured once, before any ref had run, and never again. */
+  readonly anchor?: () => HTMLElement | undefined
 } = {}): Popover => {
   const { open, setOpen } = options.held ?? ownOpen()
-  // Compared by VALUE, because `measure` mints a fresh box every time it runs
-  // and it runs on every scroll event in the document: by identity, a scroll
-  // that moved the trigger nowhere would still rebuild the panel's five style
-  // strings for Solid to diff and discard.
-  const [at, setAt] = createSignal<Anchor | null>(null, { equals: sameBox })
+  // THE WINDOW OR A COLUMN MOVED UNDER AN OPEN PANEL — an event, so the tick
+  // is written where the event is. Equal values still notify: two scrolls are
+  // two moves, and what they move is outside the graph.
+  const [moved, move] = createSignal(0, { equals: false, name: "popover.moved" })
 
-  let trigger: HTMLElement | undefined
+  /** THE CONTROL THIS DOOR IS, as the page hands it over — a signal, because
+   *  the element ARRIVES: a ref runs after the scope that reads it was built,
+   *  and the reading below has to run again when it does. A plain variable
+   *  worked only for a door that was shut when it was drawn, where the press
+   *  that opened it was the second run; a panel held open across a shell
+   *  rebuild (the plugins panel) was measured before its trigger existed and
+   *  stayed unmeasured, so it never came back. */
+  const [own, setOwn] = createSignal<HTMLElement | undefined>(undefined, { name: "popover.trigger" })
+  const trigger = (): HTMLElement | undefined => options.anchor?.() ?? own()
   let panel: HTMLElement | undefined
+
+  /**
+   * WHERE IT GOES — a reading of whether it is UP, not a value written after
+   * one. Measuring is a read of the page, so it belongs in the same flush as
+   * the open it is about: written from an effect instead, the box landed a
+   * flush behind the open state and the door's own `<Show when={open() &&
+   * at() !== null}>` ran twice for one press — once with the panel up and no
+   * box (Solid says so: EFFECT_RELAY_TEAR). It is a derivation for the door
+   * nobody's trigger opens too (the plugins panel, put up by a verb of its
+   * own): there is no press to measure in.
+   *
+   * Compared by VALUE, because a fresh box is minted on every scroll event in
+   * the document: by identity, a scroll that moved the trigger nowhere would
+   * still rebuild the panel's five style strings for Solid to diff and
+   * discard. While the door is shut this reads `open` and the element and
+   * nothing else.
+   */
+  const at = createMemo(() => {
+    const control = trigger()
+    if (!open() || control === undefined) return null
+    moved()
+    return anchoredTo(control.getBoundingClientRect(), {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    })
+  }, { equals: sameBox, name: "popover.at" })
 
   /** Put it away. Only that — where the caret goes is the two callers', and
    *  they are the only two there can be: a dismissal (`./dismiss.ts` hands it
@@ -168,74 +208,73 @@ export const createPopover = (options: {
 
   /** The one tab cycle the trigger and its panel make between them, in the
    *  order a Tab walks it. */
-  const ring = (): ReadonlyArray<HTMLElement> => [
-    ...(trigger === undefined ? [] : [trigger]),
-    ...(panel === undefined
-      ? []
-      // Closed sections contain controls in the DOM, but not in the tab
-      // cycle. Their headings and definition source disclosures remain reachable.
-      : [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter(el => el.getClientRects().length > 0)),
-  ]
-
-  /** Re-read where the trigger is. Cheap, and it has to happen again whenever
-   *  the window or the column under it moves: an anchored popover that goes
-   *  stale on a scroll is worse than one that never moved at all. */
-  const measure = (): void => {
-    if (trigger === undefined) return
-    setAt(anchoredTo(trigger.getBoundingClientRect(), {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    }))
+  const ring = (): ReadonlyArray<HTMLElement> => {
+    const control = trigger()
+    return [
+      ...(control === undefined ? [] : [control]),
+      ...(panel === undefined
+        ? []
+        // Closed sections contain controls in the DOM, but not in the tab
+        // cycle. Their headings and definition source disclosures remain reachable.
+        : [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter(el => el.getClientRects().length > 0)),
+    ]
   }
+
+
 
   // A pointer outside it and Escape, in this client's one spelling of them.
   // The caret's way back to the trigger is that call's too, since `trigger` is
   // what it needs to know either way (`./dismiss.ts`) — what is left here is
   // the press of the trigger itself, which no dismissal can see.
-  dismissOn({ open, root: () => panel, trigger: () => trigger, dismiss: close })
+  dismissOn({ open, root: () => panel, trigger, dismiss: close })
 
   // Scoped to the open state, so a shut panel is not three document listeners
   // for nothing; disposed with the effect when it closes or the owner unmounts.
-  createEffect(() => {
-    if (!open()) return
-    measure()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return
-      // The cycle, in tab order: the control that opened it, then what is
-      // inside it. Read fresh on every press, because a panel's controls come
-      // and go — the Commit panel grows a message box and a button the moment
-      // there is anything to record.
-      const cycle = ring()
-      if (cycle.length === 0) return
-      const active = document.activeElement
-      // The panel's own box is where opening leaves the caret, and it stands
-      // between the trigger and the first control: Tab goes on in, Shift+Tab
-      // goes back out to the control that opened it.
-      if (active === panel) {
+  createEffect(
+    () => open(),
+    (up) => {
+      if (!up) return
+      // The listeners live for as long as the door is up, and each of them is
+      // an event: what they write is the tick `at` re-measures on.
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key !== "Tab") return
+        // The cycle, in tab order: the control that opened it, then what is
+        // inside it. Read fresh on every press, because a panel's controls come
+        // and go — the Commit panel grows a message box and a button the moment
+        // there is anything to record.
+        const cycle = ring()
+        if (cycle.length === 0) return
+        const active = document.activeElement
+        // The panel's own box is where opening leaves the caret, and it stands
+        // between the trigger and the first control: Tab goes on in, Shift+Tab
+        // goes back out to the control that opened it.
+        if (active === panel) {
+          event.preventDefault()
+          ;(event.shiftKey ? cycle[0] : cycle[1] ?? cycle[0])?.focus()
+          return
+        }
+        const at = cycle.indexOf(active as HTMLElement)
+        // Focus somewhere else entirely is left alone: the pointer can put it
+        // there, and taking it back would be this panel deciding where somebody
+        // else's click landed.
+        if (at === -1) return
         event.preventDefault()
-        ;(event.shiftKey ? cycle[0] : cycle[1] ?? cycle[0])?.focus()
-        return
+        const step = event.shiftKey ? -1 : 1
+        cycle[(at + step + cycle.length) % cycle.length]?.focus()
       }
-      const at = cycle.indexOf(active as HTMLElement)
-      // Focus somewhere else entirely is left alone: the pointer can put it
-      // there, and taking it back would be this panel deciding where somebody
-      // else's click landed.
-      if (at === -1) return
-      event.preventDefault()
-      const step = event.shiftKey ? -1 : 1
-      cycle[(at + step + cycle.length) % cycle.length]?.focus()
-    }
-    document.addEventListener("keydown", onKey)
-    window.addEventListener("resize", measure)
-    // Capture for `scroll`: what moves under a panel may be a column rather
-    // than the document, and a scroll event does not bubble.
-    document.addEventListener("scroll", measure, true)
-    onCleanup(() => {
-      document.removeEventListener("keydown", onKey)
-      window.removeEventListener("resize", measure)
-      document.removeEventListener("scroll", measure, true)
-    })
-  })
+      document.addEventListener("keydown", onKey)
+      const moving = () => { move(value => value + 1) }
+      window.addEventListener("resize", moving)
+      // Capture for `scroll`: what moves under a panel may be a column rather
+      // than the document, and a scroll event does not bubble.
+      document.addEventListener("scroll", moving, true)
+      return () => {
+        document.removeEventListener("keydown", onKey)
+        window.removeEventListener("resize", moving)
+        document.removeEventListener("scroll", moving, true)
+      }
+    },
+  )
 
   return {
     open,
@@ -249,10 +288,10 @@ export const createPopover = (options: {
       // ...and the caret goes back, spelled out here because no dismissal can
       // see this press: it lands on the trigger, which is INSIDE as far as
       // `./dismiss.ts` is concerned.
-      trigger?.focus()
+      trigger()?.focus()
     },
     setTrigger: (el) => {
-      trigger = el
+      setOwn(el)
     },
     setPanel: (el) => {
       panel = el

@@ -19,7 +19,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
       onPointerEnter={() => light(true)}
       onPointerLeave={() => light(false)}
     >
-      <p lang="fr" class={lit() ? "bg-doing/10" : ""}>
+      <p lang="fr" class={{ "bg-doing/10": lit() }}>
         <For each={props.pair.french.split(" ")}>
           {(word) => (
             <>
@@ -30,7 +30,7 @@ export const Columns = (props: { readonly pair: Pair; readonly onWord: (word: st
           )}
         </For>
       </p>
-      <p lang="en" class={lit() ? "bg-doing/10" : ""}>{props.pair.english}</p>
+      <p lang="en" class={{ "bg-doing/10": lit() }}>{props.pair.english}</p>
     </div>
   )
 }

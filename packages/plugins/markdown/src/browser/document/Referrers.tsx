@@ -49,9 +49,8 @@ import { usePaneId } from "olai-plugin-navigation/routing"
  * that way round).
  */
 import type { Claims, PageReading, Reference } from "@olai/format"
-import type { Accessor } from "solid-js"
+import { createMemo, Show, untrack, type Accessor } from "solid-js"
 import { TESTID } from "olai-plugin-markdown/testids"
-import { createMemo, Show, untrack } from "solid-js"
 
 import { makeReferrerWays, referrerRowOf, ReferrersSection, type ReferrerRow } from "@olai/markdown-ui/ReferrersSection.tsx"
 import { only } from "@olai/web/client/narrow.ts"
@@ -99,8 +98,12 @@ function Section(props: {
   readonly reading: Accessor<PageReading | undefined>
   readonly memory: ReferrerMemory | undefined
 }) {
-  const pane = usePaneId()()
-  const key = JSON.stringify([pane, `referrers:${props.file}`])
+  // THE KEY IS READ WHERE IT IS USED (the prop below). Which pane this
+  // section is drawn in is a reading like any other: taken once in this body
+  // it would key the memory to whichever pane happened to be focused as the
+  // section mounted, and never follow.
+  const here = usePaneId()
+  const key = () => JSON.stringify([here(), `referrers:${props.file}`])
   const stillShown = () => {
     const shows = untrack(props.reading)?.shows
     const doc = shows === undefined ? undefined : only(shows, "document")
@@ -118,7 +121,7 @@ function Section(props: {
       })}
       row={(one) => referrerRowOf(one, { file: (path) => props.href(atFile(path)), node: (id) => props.href(atNode(id)) })}
       stillShown={stillShown}
-      memoryKey={key}
+      memoryKey={key()}
       testid={TESTID.documentReferrers}
       summaryTestid={TESTID.documentReferrersSummary}
       linkTestid={TESTID.documentReferrer}

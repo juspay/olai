@@ -33,7 +33,8 @@ import { useShown } from "olai-plugin-navigation/routing"
  */
 
 import type { ChatEntry } from "olai-plugin-chat/wire"
-import { createContext, type JSX, useContext } from "solid-js"
+import { createContext, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { createNow, elapsedOf } from "./elapsed.ts"
 
@@ -53,16 +54,12 @@ export function ElapsedProvider(props: {
   const shown = useShown()
   const now = createNow(() => shown() && props.live)
   return (
-    <ElapsedContext.Provider value={(entry) => elapsedOf(entry, now)}>
+    <ElapsedContext value={(entry) => elapsedOf(entry, now)}>
       {props.children}
-    </ElapsedContext.Provider>
+    </ElapsedContext>
   )
 }
 
 /** How long a row has been running, for a component under the provider — or a
  *  throw, which is a bug in this app rather than a state a reader can reach. */
-export const useElapsed = (): Elapsed => {
-  const elapsed = useContext(ElapsedContext)
-  if (elapsed === undefined) throw new Error("an elapsed lookup outside <ElapsedProvider>")
-  return elapsed
-}
+export const useElapsed = (): Elapsed => useContext(ElapsedContext)

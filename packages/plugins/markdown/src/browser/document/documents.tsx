@@ -45,10 +45,9 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  type JSX,
-  onCleanup,
   useContext,
 } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { sameList } from "@olai/web/client/same.ts"
 import { client } from "../../client.ts"
@@ -82,7 +81,11 @@ export { isServed } from "./ready.ts"
 
 export interface Documents {
   readonly retainEditors: (active: ReadonlyMap<string, string | undefined>) => void
-  readonly editor: (pane: string, file: string) => DocumentEditor
+  /** This pane's editor for this file, minted on first ask. `minted` is the
+   *  one-shot note from a creation affordance (`./minted.ts`) and decides the
+   *  BIRTH of an editor that does not exist yet; an editor already held keeps
+   *  the state it has. */
+  readonly editor: (pane: string, file: string, minted?: boolean) => DocumentEditor
   /** One document's body, for as long as the calling owner lives — and for as
    *  long as `file()` names one: `undefined` is a caller that has nothing it
    *  would do with a body (a page whose face cannot be written — see
@@ -122,7 +125,7 @@ export const createDocuments = (): Documents => {
    * every open document for a reference that changed nothing
    * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §3.7).
    */
-  const wanted = createMemo(() => [...askers().keys()], [], { equals: sameList })
+  const wanted = createMemo(() => [...askers().keys()], { equals: sameList })
   const held = (file: string, by: number): void => {
     setAskers((before) => {
       const after = new Map(before)
@@ -148,11 +151,10 @@ export const createDocuments = (): Documents => {
       // component that wanted it goes away — the cleanup runs on both. A caller
       // that names no file wants no body, so nothing is held for it: that is
       // the whole of how a preview costs the wire nothing.
-      createEffect(() => {
-        const path = file()
+      createEffect(file, (path) => {
         if (path === undefined) return
         held(path, 1)
-        onCleanup(() => held(path, -1))
+        return () => held(path, -1)
       })
       return () => {
         const path = file()
@@ -167,7 +169,7 @@ export const createDocuments = (): Documents => {
 /** THE READER ITSELF. One context for one question, and the module next door
  *  answers the other one (`../directory.ts`: which files there are, and which
  *  revision each is at). */
-const DocumentsContext = createContext<Documents>()
+const DocumentsContext = createContext<Documents | null>(null)
 
 export function DocumentsProvider(props: {
   /** The app's one reader of the documents collection. Handed in rather than
@@ -177,9 +179,9 @@ export function DocumentsProvider(props: {
   readonly children: JSX.Element
 }) {
   return (
-    <DocumentsContext.Provider value={props.documents}>
+    <DocumentsContext value={props.documents}>
       {props.children}
-    </DocumentsContext.Provider>
+    </DocumentsContext>
   )
 }
 
@@ -204,4 +206,5 @@ export const holdDocuments = (value: Documents): (() => void) => {
  return () => { if (ownedDocuments === value) ownedDocuments = undefined }
 }
 
-export const useDocumentEditor = (pane: string, file: string): DocumentEditor => reader().editor(pane, file)
+export const useDocumentEditor = (pane: string, file: string, minted = false): DocumentEditor =>
+  reader().editor(pane, file, minted)

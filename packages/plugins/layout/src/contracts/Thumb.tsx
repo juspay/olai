@@ -8,8 +8,9 @@
  * one that opens something in place is a button. A `badge` is the one fact a
  * door may carry beside its icon: a count of what needs a person.
  */
-import { type JSX, Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Show } from "solid-js"
+import { Dynamic, type JSX } from "@solidjs/web"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 export function Thumb(props: {
   readonly label: string
@@ -35,7 +36,7 @@ export function Thumb(props: {
       aria-label={props.label}
       aria-current={props.current === true ? "page" : undefined}
       onClick={() => props.onClick?.()}
-      on:olai-navigated={() => props.onNavigate?.()}
+      ref={listen("olai-navigated", () => props.onNavigate?.())}
     >
       <span class="relative inline-flex size-6 items-center justify-center" aria-hidden="true">
         {props.children}

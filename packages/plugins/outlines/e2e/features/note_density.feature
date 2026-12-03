@@ -127,6 +127,34 @@ Feature: A row is its title, and the pilcrow opens the rest
     When I tap the note of "order"
     Then the note of "order" is being typed
 
+  # ── a finger outside the open row ─────────────────────────────────────
+  #
+  # A touch is answered on the `click` that follows it, not on the press
+  # (`client/dismiss.ts`): a finger that lands outside and then scrolls is a
+  # reader moving down the page, not a reader putting the row away.
+
+  @phone
+  Scenario: On a phone, a tap away folds the open row, and a tap inside leaves it open
+    When I tap the pilcrow of "order"
+    Then the row "order" is open
+    When I tap the note of "order"
+    Then the note of "order" is being typed
+    And the row "order" is open
+    When I tap away from the open row
+    Then the row "order" is folded
+
+  @phone
+  Scenario: On a phone, a finger that scrolls the page leaves the row open, and so does the next tap inside it
+    When I tap the pilcrow of "order"
+    Then the row "order" is open
+    When I flick the node "kitchen" up the screen
+    Then the row "order" is open
+    # The scroll was a press that never became a click. Its answer must not be
+    # left waiting for the next click, which is this tap INSIDE the row.
+    When I tap the note of "order"
+    Then the note of "order" is being typed
+    And the row "order" is open
+
   Scenario: A zoomed page always shows the subject's note in full
     When I open the node "order"
     Then the zoomed node is "order"

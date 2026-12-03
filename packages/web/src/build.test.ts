@@ -75,7 +75,11 @@ const parserIn = (assets: string, file: string): ReadonlyArray<string> =>
 test("the first load holds no Markdown parser, and the deferred chunk still does", async () => {
   const dist = mkdtempSync(join(tmpdir(), "olai-first-load-"))
   try {
-    await buildClient(dist)
+    // The runtime this process RESOLVES: `bun test` runs with NODE_ENV=test,
+    // and Bun picks a package's development build for anything but
+    // `production` (`./build.ts`). The bundle's shape is the same either way;
+    // naming the wrong one would only fail the runtime check at the end.
+    await buildClient(dist, process.env.NODE_ENV === "production" ? "production" : "development")
     const shell = readFileSync(join(dist, "index.html"), "utf8")
     const entry = shell.match(/<script type="module" src="([^"]+)"/)?.[1]
     expect(entry, "the shell names no module entry").toBeString()
@@ -108,3 +112,60 @@ test("the first load holds no Markdown parser, and the deferred chunk still does
     rmSync(dist, { recursive: true, force: true })
   }
 }, 180_000)
+
+/**
+ * THE BUILD CHECKS ITS OWN RUNTIME, and refuses a client that carries the
+ * other one.
+ *
+ * Nothing else would notice if `./build.ts` stopped calling the check: the Nix
+ * builds pass, the client loads, and a production client carrying Solid's
+ * development runtime (or, from step 15, the attribution engine) ships. So the
+ * build is asked for the runtime this process does NOT resolve: under `bun
+ * test` it resolves the development runtime, so a client asked for as
+ * `production` is built with development Solid in it, and must be refused,
+ * naming what it carries.
+ */
+test("a client asked for as the other runtime than the one it resolved is refused", async () => {
+  const dist = mkdtempSync(join(tmpdir(), "olai-wrong-runtime-"))
+  try {
+    const resolvesProduction = process.env.NODE_ENV === "production"
+    await expect(buildClient(dist, resolvesProduction ? "development" : "production")).rejects.toThrow(
+      resolvesProduction ? "carries no development runtime" : "carries Solid's development runtime",
+    )
+  } finally {
+    rmSync(dist, { recursive: true, force: true })
+  }
+}, 180_000)
+
+/**
+ * ONLY THE DEVELOPMENT CLIENT HANDS SOLID'S DIAGNOSTICS OVER — asked of the
+ * real client, both ways.
+ *
+ * The hand-over and the attribution engine reach a client through one import,
+ * `#solid-diagnostics`, which resolves to the hand-over under the
+ * `development` condition and to an empty module otherwise
+ * (`../package.json`'s `imports`). Each build's own check then holds what it
+ * emitted: the development client must carry the engine and the hand-over,
+ * the production client neither (`./solid-runtime.ts`). So this builds the
+ * client in this process, which resolves development, and again in a `bun`
+ * started with `NODE_ENV=production`, the way the Nix build makes the shipped
+ * client, and both builds must pass their checks.
+ */
+test("the development client carries the diagnostics hand-over and the engine, and the production client neither", async () => {
+  const dev = mkdtempSync(join(tmpdir(), "olai-dev-client-"))
+  const shipped = mkdtempSync(join(tmpdir(), "olai-shipped-client-"))
+  try {
+    expect(process.env.NODE_ENV).not.toBe("production")
+    await buildClient(dev, "development")
+    const built = Bun.spawnSync(
+      [process.execPath, join(import.meta.dir, "build.ts"), shipped, "production"],
+      { env: { ...process.env, NODE_ENV: "production" }, stdout: "pipe", stderr: "pipe" },
+    )
+    const said = `${built.stdout.toString()}${built.stderr.toString()}`
+    expect(said).toContain("solid runtime: production — none of")
+    expect(built.exitCode).toBe(0)
+  } finally {
+    rmSync(dev, { recursive: true, force: true })
+    rmSync(shipped, { recursive: true, force: true })
+  }
+}, 300_000)

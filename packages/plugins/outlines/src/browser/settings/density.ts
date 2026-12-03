@@ -1,4 +1,3 @@
-import { createSignal } from "solid-js"
 /**
  * How much of a row this browser wants to see by default.
  *
@@ -22,7 +21,7 @@ import { createSignal } from "solid-js"
  * started once from `main.tsx`.
  */
 
-import type { Accessor } from "solid-js"
+import { type Accessor, createSignal } from "solid-js"
 
 import { createPreference, type PreferenceCodec } from "@olai/web/client/preference.ts"
 
@@ -73,6 +72,12 @@ export const startsOpen = (value: Density): boolean => value === "open"
  *  preference has, started once from `main.tsx`, because a preference belongs
  *  to the browser and a browser is more than one tab. */
 export const followDensity = (): (() => void) => {
-  setPref(makePref())
-  return pref().follow()
+  // FOLLOW THE ONE JUST MINTED, not the signal it was published on: a read
+  // after a write answers with what was committed before it until the flush
+  // (Solid 2), so `pref().follow()` here would have wired the storage event to
+  // the circuit this call replaced — a sibling tab's pick landing in an object
+  // nothing reads any more.
+  const next = makePref()
+  setPref(next)
+  return next.follow()
 }

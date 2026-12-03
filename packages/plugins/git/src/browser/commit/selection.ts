@@ -1,4 +1,3 @@
-import { createSelector } from "solid-js"
 /**
  * WHICH of the waiting files this commit is going to record.
  *
@@ -27,6 +26,7 @@ import { createSelector } from "solid-js"
 
 import { type Claims, composed, type NodeChange, type Other, type Pending } from "@olai/format"
 import { type Accessor, createSignal, type Signal } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 export interface Selection {
   /** Whether this path is going in. */
@@ -69,7 +69,8 @@ export const createSelection = (
   excluded: Signal<ReadonlySet<string>> = createSignal<ReadonlySet<string>>(new Set()),
 ): Selection => {
   const [dropped, setDropped] = excluded
-  const ticked = createSelector(dropped, (path: string, keys) => !keys.has(path))
+  const isDropped = createMembership(dropped)
+  const ticked = (path: string): boolean => !isDropped(path)
 
   const toggle = (path: string) => {
     setDropped((was) => {

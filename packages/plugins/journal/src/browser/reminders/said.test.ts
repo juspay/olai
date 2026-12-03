@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { Effect, Exit, Scope } from "effect"
 import { createRemindersState } from "./said.ts"
 
-test("reminder choices and said follow other tabs, retain the day and release their listeners and setters", async () => {
+test("reminder choices follow other tabs, the spent day is the entry as it stands, and the owner releases its listener and setters", async () => {
   const stored = new Map<string, string>()
   const listeners = new Set<(event: StorageEvent) => void>()
   const globals = {
@@ -14,12 +14,16 @@ test("reminder choices and said follow other tabs, retain the day and release th
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, value })
   try {
     const state = await Effect.runPromise(Scope.provide(createRemindersState, first))
-    expect(state.on()).toBe(true); expect(state.said()).toBeNull(); expect(listeners.size).toBe(2)
+    // One listener: the choice. The spent day is read where it is asked, so
+    // nothing has to listen to keep it fresh.
+    expect(state.on()).toBe(true); expect(state.spent()).toBeNull(); expect(listeners.size).toBe(1)
     state.say("2026-09-11"); state.setOn(false)
     expect(stored.get("olai.reminders.said")).toBe("2026-09-11")
+    expect(state.spent()).toBe("2026-09-11")
     expect(stored.get("olai.reminders")).toBe("false")
-    for (const listener of listeners) listener({ key: "olai.reminders.said", newValue: "2026-09-12" } as StorageEvent)
-    expect(state.said()).toBe("2026-09-12")
+    // Another tab spending the next day is seen at the next asking.
+    stored.set("olai.reminders.said", "2026-09-12")
+    expect(state.spent()).toBe("2026-09-12")
     for (const listener of listeners) listener({ key: "olai.reminders", newValue: "true" } as StorageEvent)
     expect(state.on()).toBe(true)
     await Effect.runPromise(Scope.close(first, Exit.void))
@@ -27,11 +31,11 @@ test("reminder choices and said follow other tabs, retain the day and release th
     expect(() => state.say("2026-09-13")).toThrow("no longer active")
     expect(() => state.setOn(true)).toThrow("no longer active")
     const next = await Effect.runPromise(Scope.provide(createRemindersState, second))
-    expect(next.said()).toBe("2026-09-11"); expect(next.on()).toBe(false)
-    for (const listener of listeners) listener({ key: "olai.reminders.said", newValue: "invalid" } as StorageEvent)
-    expect(next.said()).toBeNull()
+    expect(next.spent()).toBe("2026-09-12"); expect(next.on()).toBe(false)
+    stored.set("olai.reminders.said", "invalid")
+    expect(next.spent()).toBeNull()
     for (const listener of listeners) listener({ key: null, newValue: null } as StorageEvent)
-    expect(next.on()).toBe(true); expect(next.said()).toBeNull()
+    expect(next.on()).toBe(true)
   } finally {
     await Effect.runPromise(Scope.close(first, Exit.void)); await Effect.runPromise(Scope.close(second, Exit.void))
     for (const [key, descriptor] of before) {

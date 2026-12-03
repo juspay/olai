@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { useRouter } from "olai-plugin-navigation/routing"
 import { atNode } from "olai-plugin-navigation/routes"
@@ -11,7 +11,7 @@ export function Reference(props: {
    *  the caller's decision, because the two callers know different amounts
    *  about the node. */
   readonly children: JSX.Element
-  readonly class?: string
+  readonly class?: JSX.ClassValue
 }) {
   const router = useRouter()
 
@@ -19,9 +19,7 @@ export function Reference(props: {
     <Tip text="Show this row">
       <a
         href={router.routes.href(atNode(props.id))}
-        class={`cursor-pointer border-0 bg-transparent p-0 text-left text-accent hover:underline ${
-          props.class ?? ""
-        }`}
+        class={["cursor-pointer border-0 bg-transparent p-0 text-left text-accent hover:underline", props.class]}
         data-testid={TESTID.chatNodeRef}
         aria-label={`Show ${props.id}`}
       >

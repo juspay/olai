@@ -24,7 +24,7 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { onMount } from "solid-js"
+import { onSettled } from "solid-js"
 
 import type { MenuAction } from "./action.ts"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
@@ -36,14 +36,14 @@ export function Confirm(props: {
   readonly onCancel: (action: MenuAction) => void
 }) {
   let go: HTMLElement | undefined
-  // A MICROTASK, and it is load-bearing rather than superstitious: `onMount`
-  // runs while this subtree is still being built into the open panel, so the
+  // A MICROTASK, and it is load-bearing rather than superstitious: the caret is
+  // taken while this subtree is still being built into the open panel, so the
   // element the ref just handed over is not in the document yet and focusing
   // it does nothing at all. One tick later it is attached, the caret lands,
   // and the list this replaced has finished going away. (Without it the
   // question comes up with the caret on `<body>` — the keyboard is left
   // nowhere, which is the exact thing focusing it here is for.)
-  onMount(() => queueMicrotask(() => go?.focus()))
+  onSettled(() => { queueMicrotask(() => go?.focus()) })
 
   return (
     // A WIDTH rather than a maximum: the panel is as wide as its longest verb

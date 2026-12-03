@@ -21,12 +21,12 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TipFloor } from "@olai/web/client/Tip.tsx"
 import { TESTID as LAYOUT_TESTID } from "./testids.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
-import { For } from "solid-js"
 import { contentStatus,overlays,sidebar,thumbs } from "./index.ts"
 import {
-createEffect,
 createMemo,
+For,
 onCleanup,
+onSettled,
 Show
 } from "solid-js"
 
@@ -58,13 +58,9 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
 
   // The phone drawer is this frame's for as long as it is drawn — a signal in
   // `./layout/live.ts` so `layout.shell`'s `revealSidebar` can open it from a
-  // control outside the sidebar — and it starts shut and leaves shut.
-  setMenuOpen(false)
+  // control outside the sidebar. It starts shut, and it leaves shut: the
+  // frame's cleanup shuts it.
   onCleanup(() => setMenuOpen(false))
-
-  createEffect(() => {
-    if (desktop()) setMenuOpen(false)
-  })
 
   const split = router.split
   /** WHEN A SPLIT IS COLUMNS: on a desktop. The same list below `md` is one
@@ -72,12 +68,17 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
    *  (`./pane/Panes.tsx` draws the strip and says why the box must grow). */
   const columns = createMemo(() => split() && desktop())
   const ready = createMemo(() => props.slots.read(contentStatus).every(({ value }) => value.ready()))
-  onCleanup(router.drawContent(ready))
-  const started = createMemo((was: boolean) => was || ready(), false)
+  // The frame's content registers as drawn once it is on the page, and
+  // withdraws with the frame.
+  onSettled(() => {
+    const withdraw = router.drawContent(ready)
+    return withdraw
+  })
+  const started = createMemo((was = false) => was || ready())
 
   return (
       <RouterProvider router={router}>
-      <TipFloor.Provider value={() => header?.getBoundingClientRect().bottom ?? 0}>
+      <TipFloor value={() => header?.getBoundingClientRect().bottom ?? 0}>
       <PluginsMounted>
       {/* THE FREEZE, over everything — the app takes no gesture at all while
           the wire cannot carry a question (`./connection/Offline.tsx`, the
@@ -119,14 +120,10 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
             page's own head — stopped sticking at the first screen's end,
             which is why the way back to a note scrolled away. */}
         <div
-          class="flex-1"
-          classList={{
-            "min-h-0": columns(),
-          }}
+          class={["flex-1", { "min-h-0": columns() }]}
         >
                   <div
-                    class="relative md:grid"
-                    classList={{
+                    class={["relative md:grid", {
                       [SHELL_SPLIT]: columns(),
                       // Split columns own scrolling. In particular, sticky
                       // children after a resize must not extend document overflow.
@@ -136,7 +133,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
                       // the column it holds read one number.
                       "md:grid-cols-[var(--width-sidebar)_1fr]": props.slots.read(sidebar).length > 0,
                       [SHELL_LONE]: !columns(),
-                    }}
+                    }]}
                   >
                     <For each={props.slots.read(sidebar)}>{({ value: parts }) => <>
                     <Show when={desktop() && !sidebarOpen()}>
@@ -189,7 +186,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
         </Show>
       </div>
       </PluginsMounted>
-      </TipFloor.Provider>
+      </TipFloor>
       </RouterProvider>
   )
 }

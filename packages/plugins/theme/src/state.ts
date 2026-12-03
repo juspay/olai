@@ -3,7 +3,7 @@
 import { Effect } from "effect"
 import { createSignal } from "solid-js"
 import { DEFAULT_TYPEFACE, FONT_ATTRIBUTE, FONT_STORAGE_KEY, typefaceNamed } from "@olai/fonts"
-import { readPreference, watchPreference, writePreference } from "@olai/web/client/preference.ts"
+import { readPreference, type Valued, watchPreference, writePreference } from "@olai/web/client/preference.ts"
 import { createChrome } from "./chrome.ts"
 import { defaultPaletteFor, SCHEME_STORAGE_KEY, THEME_ATTRIBUTE, THEME_STORAGE_KEY, paletteNamed } from "@olai/appearance/palettes.ts"
 import { DEFAULT_TYPE_SIZE, SIZE_ATTRIBUTE, SIZE_STORAGE_KEY, sizeNamed } from "@olai/appearance/sizes.ts"
@@ -17,7 +17,7 @@ const choice = <T extends { readonly name: string }>(config: {
   readonly key: string
   /** What the page is in when nothing is picked — an accessor, because for
    *  the theme that answer is the OS's and moves. */
-  readonly fallback: () => T
+  readonly fallback: () => Valued<T>
   readonly named: (name: string) => T | undefined
   /** Called with the value IN FORCE and, separately, with the pick behind it
    *  — `undefined` when that value is the fallback. Two arguments because one
@@ -30,7 +30,7 @@ const choice = <T extends { readonly name: string }>(config: {
     if (previous === null) root.removeAttribute(config.attribute)
     else root.setAttribute(config.attribute, previous)
   }))
-  const [current, setCurrent] = createSignal(config.fallback())
+  const [current, setCurrent] = createSignal<T>(config.fallback())
   const [picked, setPicked] = createSignal<T | undefined>(undefined)
   const show = (selected: T | undefined) => {
     if (selected === undefined) root.removeAttribute(config.attribute)
@@ -80,19 +80,25 @@ const choice = <T extends { readonly name: string }>(config: {
   }
 })
 
-/** The OS's polarity, as a signal this activation owns. A runtime with no
+/** The OS's polarity, as a MEASUREMENT this activation owns: a plain value
+ *  beside the media query, not a signal. It is read from outside the graph
+ *  and asked only imperatively — by the fallback, as a theme is shown — and
+ *  a signal answers the value it was written with only after a flush, so the
+ *  listeners below (which run in the same frame as the write) resolved the
+ *  palette the page had just left: an unpicked page flipped to dark went on
+ *  naming Chalk, and painted the browser chrome in it. A runtime with no
  *  `matchMedia` (a unit test's doubles) is read as light and never moves. */
 const osScheme = Effect.acquireRelease(Effect.sync(() => {
   const query = typeof matchMedia === "function" ? matchMedia(DARK_SCHEME) : undefined
-  const [dark, setDark] = createSignal(query?.matches ?? false)
+  let dark = query?.matches ?? false
   const listeners = new Set<() => void>()
   const onChange = (event: MediaQueryListEvent) => {
-    setDark(event.matches)
+    dark = event.matches
     for (const listener of listeners) listener()
   }
   query?.addEventListener("change", onChange)
   return {
-    dark,
+    dark: () => dark,
     onChange: (listener: () => void) => { listeners.add(listener) },
     stop: () => { query?.removeEventListener("change", onChange); listeners.clear() },
   }

@@ -21,7 +21,8 @@ import { connectSurfaces } from "@kolu/surface-app/solid"
 import type { Surface, SurfaceSpec } from "@kolu/surface/define"
 import type { BrowserHalf, BrowserRow } from "@olai/bundle"
 import { surface } from "@olai/surface"
-import { createEffect, createRoot, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapArray, onCleanup, runWithOwner } from "solid-js"
+import { sameList } from "./same.ts"
 
 import { browserReports, browserRequiresReload, composeTo } from "../host/runtime.ts"
 
@@ -48,7 +49,9 @@ const CORE = "olai"
  * this tab. The diary says entries into an outbox (`./connection/outbox.ts`)
  * and the relay (`./connection/relay.ts`) posts them to the server's log; this
  * root owns all three, and the `pagehide` listener that says every standing
- * socket and sends what is left before the page goes.
+ * socket and sends what is left before the page goes. It is the module's and
+ * nobody else's — detached, so importing this file under a drawing's owner
+ * does not hand that drawing the connection's life.
  */
 const timers: Timers = {
   set: (run, ms) => {
@@ -68,7 +71,7 @@ const diary = createDiary({
   outbox,
   print: printToConsole,
 })
-createRoot(() => {
+runWithOwner(null, () => createRoot(() => {
   const relay = relayDiary({
     outbox,
     tab,
@@ -99,7 +102,7 @@ createRoot(() => {
   })
   onCleanup(relay.dispose)
   onCleanup(diary.dispose)
-})
+}))
 
 /**
  * THE FIRST DIAL — the root, and no siblings.
@@ -163,11 +166,46 @@ let composedRows: ReadonlyArray<Named> | undefined
  * the roster next changes. Loading a module is not proof of activation: the
  * browser runtime reports initialization and dependency failures separately.
  */
-/** A switch can publish its new state before the browser finishes replacing
- * its socket. Keep controls that change the roster frozen through the entire
- * queue, so a second press cannot be sent on a connection about to be closed. */
-const [rosterChanges, setRosterChanges] = createSignal(0)
-export const rosterChanging = (): boolean => rosterChanges() > 0
+/**
+ * WHETHER A ROSTER CHANGE THIS PAGE MADE IS STILL IN FLIGHT — a switch can
+ * publish its new state before the browser finishes replacing its socket, and
+ * controls that change the roster stay frozen through the entire queue so a
+ * second press cannot be sent on a connection about to be closed.
+ *
+ * TWO HALVES, because there are two causes, and only one of them is a
+ * published fact. A roster the serve PUBLISHED that this page has not composed
+ * yet is DERIVED — the signature wanted against the one the queue last
+ * finished with — so the frame that brings the new roster in is the frame that
+ * freezes the controls. Relayed instead (an effect that saw the frame and
+ * wrote a flag), everything reading both the roster and the freeze painted the
+ * new roster unfrozen first and the freeze a flush later. An explicit retry
+ * and the first bootstrap have no published frame behind them: they are
+ * imperative entries, and they say so by holding the count below for as long
+ * as they run.
+ */
+const [rosterRuns, setRosterRuns] = createSignal(0)
+/** The signature the redial queue last FINISHED with, whatever it said — a
+ *  failed redial leaves the tab on the roster it had, and nothing more is
+ *  pending for that frame. */
+const [rosterSettled, setRosterSettled] = createSignal<string | undefined>(undefined)
+/** The roster the serve wants, as a signature. Assigned by the root below,
+ *  which is where the cell this page follows is subscribed. */
+let wantedSignature: Accessor<string | undefined> = () => undefined
+export const rosterChanging = (): boolean => {
+  if (rosterRuns() > 0) return true
+  const want = wantedSignature()
+  return want !== undefined && want !== rosterSettled()
+}
+
+/** Hold the freeze for an imperative redial — a retry, or the bootstrap. */
+const whileRosting = async (run: () => Promise<void>): Promise<void> => {
+  setRosterRuns((count) => count + 1)
+  try {
+    await run()
+  } finally {
+    setRosterRuns((count) => count - 1)
+  }
+}
 
 const rerost = async (want: ReadonlyArray<Named>): Promise<void> => {
   const signature = signatureOf(want)
@@ -186,13 +224,12 @@ const rerost = async (want: ReadonlyArray<Named>): Promise<void> => {
   // roster the server has already moved off — silently, since nothing would
   // republish to correct it. Chaining costs one more redial in a window that
   // is one round trip wide.
-  setRosterChanges((count) => count + 1)
   const mine = inFlight.then(() => rerostNow(want, signature), () => rerostNow(want, signature))
   inFlight = mine.then(() => {}, () => {})
   try {
     await mine
   } finally {
-    setRosterChanges((count) => count - 1)
+    setRosterSettled(signature)
   }
 }
 
@@ -238,14 +275,14 @@ export const useBootStatus = (status: ReturnType<typeof bootStatus>): void => { 
 export const retryBrowser = async (): Promise<void> => {
   composedRows = undefined
   if (!receivedRoster) return bootstrapBrowser()
-  await rerost(selectedRows)
+  await whileRosting(() => rerost(selectedRows))
 }
 export const bootstrapBrowser = async (): Promise<void> => {
   try {
     await bootstrapSelected({
       authoritative: () => receivedRoster,
       request: () => fetch(BROWSER_BOOT_PATH, { cache: "no-store", signal: AbortSignal.timeout(5000) }),
-      apply: (selected) => rerost(selected.map((id) => ({ id, chunk: null }))),
+      apply: (selected) => whileRosting(() => rerost(selected.map((id) => ({ id, chunk: null })))),
     })
   } catch (error) {
     if (receivedRoster) return
@@ -413,42 +450,86 @@ export const firstRoster: Promise<void> = new Promise<void>((resolve) => {
   setTimeout(resolve, FIRST_ROSTER_MS)
 })
 
-createRoot(() => {
+// The roster this page draws from, for the life of the page: the module's
+// root, detached like the diary's above.
+runWithOwner(null, () => createRoot(() => {
   const roster = live.core.cells.plugins.use()
-  createEffect(() => {
-    const value = roster.value()
-    // PENDING is not the empty roster. A cell that has not answered says
-    // nothing about which plugins are running, and dialling none of them
-    // because of it would be this page inventing a policy.
-    if (value === undefined) return
-    receivedRoster = true
-    // WHAT TO LOAD, per running row — the word, the URL a vault-defined half
-    // is served from, and WHICH MOUNT the serve is describing. A built row has
-    // no `source`, so `chunk` is `null` and the compiled-in table below is what
-    // answers for it; a definition has no entry in that table and could not,
-    // because its source did not exist when this bundle was built.
-    //
-    // `generation` is the field that turns a REAPPLY into a redial: the row's
-    // name, state and even its config can come back identical after the server
-    // restarted its fiber, and only the mount count says the sibling on the
-    // wire is not the one this tab subscribed to.
-    const want = value.built
-      .filter((row) => row.running)
-      .map((row) => ({
-        id: row.name,
-        chunk: row.source?.chunk ?? null,
-        generation: row.generation ?? 0,
-      }))
-    selectedRows = want
-    if (composedRows !== undefined && signatureOf(want) === signatureOf(composedRows)) {
-      // A config value moved in a row that handles its own updates, or a
-      // republish that says nothing new. Keeping the wire is the point: every
-      // standing subscription on the page survives.
-      settle()
-      return
-    }
-    void rerost(want).then(settle)
-  })
+  // PENDING is not the empty roster. A cell that has not answered says
+  // nothing about which plugins are running, and dialling none of them
+  // because of it would be this page inventing a policy.
+  const built = createMemo(() => roster.value()?.built, { name: "roster-rows" })
+  /**
+   * WHAT TO LOAD, per running row — the word, the URL a vault-defined half
+   * is served from, and WHICH MOUNT the serve is describing. A built row has
+   * no `source`, so `chunk` is `null` and the compiled-in table below is what
+   * answers for it; a definition has no entry in that table and could not,
+   * because its source did not exist when this bundle was built.
+   *
+   * `generation` is the field that turns a REAPPLY into a redial: the row's
+   * name, state and even its config can come back identical after the server
+   * restarted its fiber, and only the mount count says the sibling on the
+   * wire is not the one this tab subscribed to.
+   *
+   * ONE MEMO PER ROW, keyed by the row's word. Read in a single scope, these
+   * four fields over some fifty rows are three hundred sources on ONE
+   * computation: every value a row publishes — a config field a plugin owns
+   * and handles itself — re-runs the whole derivation and hands the half
+   * below a freshly built roster to compare. Per row, a published field only
+   * re-runs its own row's memo, and the equality gate below it stops there
+   * unless one of the four actually moved.
+   */
+  const perRow = createMemo(mapArray(
+    built,
+    (row) => createMemo(
+      () => {
+        const one = row()
+        return one.running
+          ? { id: one.name, chunk: one.source?.chunk ?? null, generation: one.generation ?? 0 }
+          : undefined
+      },
+      {
+        name: "roster-row",
+        equals: (was, is) =>
+          was?.id === is?.id && was?.chunk === is?.chunk && was?.generation === is?.generation,
+      },
+    ),
+    { keyed: (row) => row.name, name: "roster-per-row" },
+  ))
+  /** The running rows, in the serve's order — held still while they say what
+   *  they said, since each row above hands back the very same object. */
+  const wanted = createMemo<ReadonlyArray<Named> | undefined>(
+    () => {
+      if (built() === undefined) return undefined
+      return perRow().flatMap((read) => {
+        const one = read()
+        return one === undefined ? [] : [one]
+      })
+    },
+    { name: "roster-wanted", equals: (was, is) => was !== undefined && is !== undefined && sameList(was, is) },
+  )
+  wantedSignature = createMemo(() => {
+    const want = wanted()
+    return want === undefined ? undefined : signatureOf(want)
+  }, { name: "roster-signature" })
+  createEffect(
+    () => wanted(),
+    (want) => {
+      if (want === undefined) return
+      receivedRoster = true
+      selectedRows = want
+      if (composedRows !== undefined && signatureOf(want) === signatureOf(composedRows)) {
+        // A config value moved in a row that handles its own updates, or a
+        // republish that says nothing new. Keeping the wire is the point: every
+        // standing subscription on the page survives.
+        settle()
+        return
+      }
+      void rerost(want).then(settle)
+    },
+    // NAMED, because this one has no component above it: a diagnostic about a
+    // detached scope says "effect" and nothing else without it.
+    { name: "roster" },
+  )
   /**
    * THE READOUT'S EDGES, every one: `debug` as a rule, `warn` on the way into
    * `degraded` with the stopped streams (raw ids here, plugin rows in the
@@ -456,19 +537,24 @@ createRoot(() => {
    * with no drop beside it is the readout's own news — health, not the wire.
    */
   let was: string | undefined
-  createEffect(() => {
-    const readout = live.readout()
-    const status = readout.status
-    if (status === was) return
-    diary.say({
-      _tag: "Readout",
-      from: was ?? "none",
-      to: status,
-      stopped: (readout.stopped ?? []).slice(0, STARVED_LIMIT).map((label) => clip(label, 200)),
-    })
-    was = status
-  })
-})
+  createEffect(
+    () => {
+      const readout = live.readout()
+      return { status: readout.status, stopped: readout.stopped ?? [] }
+    },
+    ({ status, stopped }) => {
+      if (status === was) return
+      diary.say({
+        _tag: "Readout",
+        from: was ?? "none",
+        to: status,
+        stopped: stopped.slice(0, STARVED_LIMIT).map((label) => clip(label, 200)),
+      })
+      was = status
+    },
+    { name: "readout-diary" },
+  )
+}))
 
 /** Core and its standing subscriptions retain their identity across rosters. */
 export const olai = live.core

@@ -5,14 +5,16 @@ olai's browser suite starts a real server and a real Chromium and drives them th
 ## Run the suite
 
 ```bash
-just e2e                # every feature, against the nix-built binary
+just e2e                # every feature, against the development build
+just e2e-shipped        # the @shipped-build features, against the shipped build
 just e2e-fast-remote    # the same job on the remote Linux machines
 ```
 
-`just e2e` builds `.#olai` and runs the features against that executable, which is the one a user runs.[^e2e] `just e2e-fast-remote` runs the same job on the remote Linux machines, through the copy of Odu this tree pins, on `x86_64-linux`.[^remote] To run one feature or one scenario yourself:[^vars]
+`just e2e` builds `.#olai-solid-dev`, the same binary with Solid's development build in its browser code, and runs every feature against it. A scenario in which Solid reports a problem fails, unless the allowance list names it.[^e2e][^judge] `just e2e-shipped` builds `.#olai`, the binary a user runs, and runs the features tagged `@shipped-build` against it.[^shipped] `just e2e-fast-remote` runs the job on the remote Linux machines, through the copy of Odu this tree pins, on `x86_64-linux`.[^remote] To run one feature or one scenario yourself:[^vars]
 
 ```bash
-export OLAI_BIN="$(nix build .#olai --no-link --print-out-paths)/bin/olai"
+export OLAI_BIN="$(nix build .#olai-solid-dev --no-link --print-out-paths)/bin/olai"
+export OLAI_E2E_SOLID=development
 nix develop .#e2e -c bash
 cd packages/tests
 
@@ -33,11 +35,15 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
-[^e2e]: `just e2e` is one of the jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
+[^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
+
+[^judge]: Solid's problem reports are judged per scenario: one the allowance list in `packages/web/src/solid-diagnostics.ts` does not name fails the scenario, with each report's place, owner and stack. The list names a few reports from inside Kobalte's own components, each with its upstream issue. Each scenario first checks that the page's code is the Solid build `OLAI_E2E_SOLID` names, and fails if it is not.
+
+[^shipped]: The `@shipped-build` features cover one path each through the outline, a document, editing, the row menu, a plugin the directory defines and a conversation. They run with no retry, so the minified production build is shown working end to end.
 
 [^remote]: On the remote machines, Odu takes up to nine free run slots and tells Cucumber how many it got, and Cucumber splits the list of scenarios into that many pieces. The watching stops after ten minutes, which ends the watching and not the remote work. `nix run .#odu -- ci cancel --run <id>` stops the run itself.
 
-[^vars]: The environment variables a run reads are in the closed block at the foot of this page: `OLAI_BIN`, `OLAI_URL`, `HEADLESS`, `CUCUMBER_PARALLEL`, `CUCUMBER_TAGS`, `CUCUMBER_RETRY`, `OLAI_TEST_SLOW` and `OLAI_TEST_VERBOSE`.
+[^vars]: The environment variables a run reads are in the closed block at the foot of this page: `OLAI_BIN`, `OLAI_URL`, `HEADLESS`, `CUCUMBER_PARALLEL`, `CUCUMBER_TAGS`, `CUCUMBER_RETRY`, `OLAI_TEST_SLOW`, `OLAI_TEST_VERBOSE`, `OLAI_E2E_SOLID` and `OLAI_E2E_SOLID_FINDINGS`.
 
 [^evidence]: Evidence lands in `$XDG_STATE_HOME/olai/e2e-evidence/<attempt>`, which `OLAI_E2E_EVIDENCE` overrides. Each file is named for the worker, a counter, the feature, the scenario and the case, with the suffix `.txt`, `.server.log` or `.png`. The directory sits outside the run's own tree, so a second attempt on one commit keeps the first attempt's evidence.
 
@@ -66,6 +72,8 @@ Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group 
 | `CUCUMBER_RETRY` | Retry budget, 0 by default. |
 | `OLAI_TEST_SLOW` | How much Chromium slows the drawing down, to reproduce a race a busy machine loses. |
 | `OLAI_TEST_VERBOSE` | Sends the server's own output into the test output. |
+| `OLAI_E2E_SOLID` | `development` or `production`: which Solid build the page must carry, checked before each scenario. Unset, that check is skipped. Solid's reports are judged either way. |
+| `OLAI_E2E_SOLID_FINDINGS` | A file every Solid report of the run is appended to, one JSON line each, with its scenario. |
 
 </details>
 

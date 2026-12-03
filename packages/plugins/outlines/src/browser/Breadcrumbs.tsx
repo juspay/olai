@@ -17,8 +17,7 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import type { LocatedRegular } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
-import { Show } from "solid-js"
+import { For, Show } from "solid-js"
 
 import { NodeTitle } from "./NodeTitle.tsx"
 import { CrumbAside } from "./CrumbAside.tsx"
@@ -61,12 +60,12 @@ export function Breadcrumbs(props: {
           </Link>
         )}
       </Show>
-      {/* `<Key>`, not `<For>`, for the reason the tree uses it (./Tree.tsx):
-          the trail comes off the wire, so drawn by reference the whole thing
-          was rebuilt on every frame of the page. Keyed by the node's id, which
-          is what a crumb IS — a canonical ancestry names each ancestor once,
-          so the key is honest. */}
-      <Key each={props.trail} by={(crumb) => crumb.node.id}>
+      {/* A KEYED `<For>`, not the default one, for the reason the tree uses it
+          (./Tree.tsx): the trail comes off the wire, so drawn by reference the
+          whole thing was rebuilt on every frame of the page. Keyed by the
+          node's id, which is what a crumb IS — a canonical ancestry names each
+          ancestor once, so the key is honest. */}
+      <For each={props.trail} keyed={(crumb) => crumb.node.id}>
         {(crumb, index) => (
           <>
             {/* Between crumbs only: with no file crumb above it, the first
@@ -92,7 +91,7 @@ export function Breadcrumbs(props: {
             </span>
           </>
         )}
-      </Key>
+      </For>
     </nav>
   )
 }

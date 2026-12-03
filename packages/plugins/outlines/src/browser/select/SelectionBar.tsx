@@ -46,7 +46,8 @@
  * rule is about.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { createMemo, type JSX, Match, Show, Switch } from "solid-js"
+import { createMemo, Match, Show, Switch } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import { createConfirming } from "@olai/web/client/confirming.ts"
 

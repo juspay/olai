@@ -13,9 +13,9 @@
  * component's first element child, which is the box the tip measures, so the
  * caller's wrapper is about exactly the button it looks like it is about.
  */
-import { Dynamic } from "solid-js/web"
-import type { JSX } from "solid-js"
+import { Dynamic, type JSX } from "@solidjs/web"
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 export function RailButton(props: {
   readonly testid: string
@@ -43,7 +43,7 @@ export function RailButton(props: {
       data-testid={props.testid}
       aria-label={props.label}
       onClick={() => props.onClick?.()}
-      on:olai-navigated={() => props.onNavigate?.()}
+      ref={listen("olai-navigated", () => props.onNavigate?.())}
     >
       {props.children}
     </Dynamic>

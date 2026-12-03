@@ -1,4 +1,4 @@
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { OFFER_REVEAL } from "@olai/ui-primitives/touch.ts"
 import { QUIET_PILL } from "@olai/web/client/pill.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -69,8 +69,12 @@ export function Standing(props: { readonly node: string; readonly record?: strin
           }}><AgentMark id={roster.engines()[0]?.id ?? ""} />Start an agent</button>
       </Show>
     }>{agent => <AgentStanding row={agent()} fold={props.record ?? props.node} />}</Show>
-    <Show when={menu()}>{anchor => <EngineMenu anchor={anchor()} engines={roster.standings()}
-      close={() => setMenu(null)} pick={agent => void start(agent)} />}</Show>
+    {/* THE BOUNDARY IS DRAWN WITH THE ROW, not with the menu: one made the
+        moment a press lands has never revealed, so it shows its fallback for
+        the few milliseconds the chunk takes — a flicker under the pointer.
+        Revealed once, it holds the change instead. */}
+    <Loading><Show when={menu()}>{anchor => <EngineMenu anchor={anchor()} engines={roster.standings()}
+      close={() => setMenu(null)} pick={agent => void start(agent)} />}</Show></Loading>
     <Show when={waiting()}>{wait =>
       <FetchingLine name={wait().name} fetching={wait().fetching} agent={props.node} />}</Show>
     {/* WHY NOTHING STARTED, and it STAYS. Not `SaidLine`: that line clears
@@ -121,11 +125,11 @@ export function StandingWords(props: { readonly row: Row }) {
 export function AgentStanding(props: { readonly row: Row; readonly fold: string }) {
   const look = () => LOOK[props.row.standing]
   return <Tip text={look().detail}>
-    <button type="button" class="inline-flex items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-caption text-muted enabled:hover:bg-ink/5 enabled:hover:text-ink"
-      classList={{ "text-doing": props.row.standing === "needs-you" }}
+    <button type="button" class={["inline-flex items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-caption text-muted enabled:hover:bg-ink/5 enabled:hover:text-ink",
+      { "text-doing": props.row.standing === "needs-you" }]}
       disabled={!talking(props.row)}
       data-testid={TESTID.agentStanding} data-agent={props.row.id} data-standing={props.row.standing}
-      aria-expanded={talking(props.row) ? unfolded(props.fold) : undefined}
+      aria-expanded={talking(props.row) ? (unfolded(props.fold) ? "true" : "false") : undefined}
       onClick={event => { event.stopPropagation(); unfolded(props.fold) ? fold(props.fold) : unfold(props.fold) }}>
       <StandingWords row={props.row} />
     </button>

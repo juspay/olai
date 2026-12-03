@@ -16,11 +16,11 @@ export function Tools(props: {
     .filter((entry) => props.where === "closet" || props.mobileWithoutSidebar === true ||
       (entry.value.desktop ?? "header") === props.where)
     .sort((a, b) => props.where === "closet"
-      ? a.value.closetOrder - b.value.closetOrder : a.value.headerOrder - b.value.headerOrder), undefined, { equals: sameList })
+      ? a.value.closetOrder - b.value.closetOrder : a.value.headerOrder - b.value.headerOrder), { equals: sameList })
   // In the health seat each door portals its own row into the popover's foot,
   // so each is told its place there (`./contracts/BarDoor.tsx`'s `HealthSeat`).
-  const seat = props.where === "health" ? useContext(HealthSeat) : undefined
+  const seat = props.where === "health" ? useContext(HealthSeat) ?? undefined : undefined
   return <For each={entries()}>{({ value: tool }) => seat === undefined
     ? <tool.body where={props.where} />
-    : <HealthSeat.Provider value={{ ...seat, order: tool.headerOrder }}><tool.body where={props.where} /></HealthSeat.Provider>}</For>
+    : <HealthSeat value={{ ...seat, order: tool.headerOrder }}><tool.body where={props.where} /></HealthSeat>}</For>
 }

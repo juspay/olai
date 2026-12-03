@@ -36,11 +36,11 @@
  *
  * ## And the subpaths
  *
- * The three are named WHOLE. `effect/Schema` and `solid-js/web` are refused —
- * the second one deliberately, and it is worth the sentence: `solid-js/web` IS
- * bound in the built module, because that is what the Solid transform emits, and
- * an author who writes it by hand is reaching for the transform's plumbing rather
- * than for Solid. `./shared.ts` binds it; this refuses it.
+ * The three are named WHOLE. `effect/Schema` and `@solidjs/web` are refused —
+ * the second one deliberately, and it is worth the sentence: `@solidjs/web` IS
+ * bound in the built module, because Solid's compiler emits its imports from
+ * it, and an author who writes it by hand is reaching for the compiler's
+ * plumbing rather than for Solid. `./shared.ts` binds it; this refuses it.
  */
 
 import { BROWSER_MODULES, SERVER_MODULES, WRITABLE_MODULES } from "./shared.ts"

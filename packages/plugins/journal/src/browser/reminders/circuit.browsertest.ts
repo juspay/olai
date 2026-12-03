@@ -1,14 +1,26 @@
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 import type { Owed } from "@olai/format"
 import type { Channel } from "olai-plugin-alerts/contract"
 import { createReminders } from "./circuit.ts"
 import { agendaRoute } from "../routes.ts"
 
-const stage = (boot?: Owed) => createRoot(dispose => {
+/** EVERY WRITE IS ITS OWN FRAME. What these claims are about is what ONE
+ *  change wakes, so each write is applied before the next is made. */
+const settle = <A>(made: A): A => { flush(); return made }
+const wrote = <A>(write: (value: A) => void) => (value: A): void => { write(value); flush() }
+
+/** `stored` is the entry as this tab finds it when the circuit starts: a day
+ *  spent before a reload. */
+const stage = (boot?: Owed, stored: string | null = null) => settle(createRoot(dispose => {
   const [day, setDay] = createSignal("2026-09-11")
+  // The day the writers below have put in, kept as a plain value: `notify` is
+  // called from an effect's apply, where a reactive read would be a stale one.
+  let onTheClock = "2026-09-11"
   const [owed, setOwed] = createSignal<Owed | undefined>(boot)
-  const [said, setSaid] = createSignal<string | null>(null)
+  // THE ENTRY, as the stored day's own read answers it: a plain value, written
+  // where the day is spent. A reload or another tab would arrive here too.
+  let spent: string | null = stored
   const [on, setOn] = createSignal(true)
   const [alertsOn, setAlerts] = createSignal(true)
   const [called, setCalled] = createSignal("olai [box]")
@@ -17,7 +29,7 @@ const stage = (boot?: Owed) => createRoot(dispose => {
   let released = 0
   const channel: Pick<Channel, "alertsOn" | "notify" | "chime" | "onPress"> = {
     alertsOn,
-    notify: async notice => { expect(said()).toBe(day()); calls.push(`notify:${notice.body}`) },
+    notify: async notice => { expect(calls.at(-1)).toBe(`said:${onTheClock}`); calls.push(`notify:${notice.body}`) },
     chime: () => { calls.push("chime") }, // No oscillator: skipped sounds still spend the day.
     onPress: (kind, action) => {
       expect(String(kind)).toBe("due")
@@ -25,12 +37,26 @@ const stage = (boot?: Owed) => createRoot(dispose => {
       return () => { released++; press = undefined }
     },
   }
-  createReminders({ today: day, owed, channel, called,
-    state: { on, setOn, said, say: day => { calls.push(`said:${day}`); setSaid(day) } },
+  const circuit = createReminders({ today: day, owed, channel, called, ready: () => true,
+    state: { on, setOn, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day } },
     go: route => { expect(route).toBe(agendaRoute); calls.push("agenda") },
   })
-  return { dispose, calls, day: setDay, owed: setOwed, said, on: setOn, alerts: setAlerts, called: setCalled, press: () => press?.(), released: () => released }
-})
+  // THE CLAIM IS THE ACTIVATION'S, as it is in the app (`../../browser.tsx`):
+  // the channel hands a press that was waiting for a claimant straight to it,
+  // so claiming from inside the circuit's graph would take that press into an
+  // effect's apply. Released with the circuit, which is what the activation's
+  // `acquireRelease` does.
+  const release = channel.onPress("due", function openAgenda() { circuit.openAgenda() })
+  return {
+    dispose: () => { release(); dispose() },
+    calls, day: (value: string) => { onTheClock = value; setDay(value); flush() }, owed: wrote(setOwed),
+    spent: () => spent,
+    // Another tab spending a day: the entry moves, and nothing in this tab's
+    // graph is told — which is exactly how a storage write arrives.
+    otherTab: (value: string) => { spent = value },
+    on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released,
+  }
+}))
 
 test("the claim precedes notification and chime; frames, reconnects and naming never replay a skipped chime", () => {
   const s = stage({ overdue: 2, today: 3 })
@@ -45,7 +71,7 @@ test("the claim precedes notification and chime; frames, reconnects and naming n
 test("a day switched off is not spent; the first later frame and the next day can each announce", () => {
   const s = stage()
   s.on(false); s.owed({ overdue: 0, today: 1 })
-  expect(s.calls).toEqual([]); expect(s.said()).toBeNull()
+  expect(s.calls).toEqual([]); expect(s.spent()).toBeNull()
   s.alerts(false); s.on(true)
   expect(s.calls).toEqual([])
   s.alerts(true)
@@ -65,6 +91,33 @@ test("no clock, no frame and an empty agenda say nothing", () => {
   s.dispose()
 })
 
+test("a day already spent when the circuit starts is not announced again; the next day is", () => {
+  // A reload, or a tab opened after another one announced: the entry already
+  // holds today, so the first frame that would announce finds it spent.
+  const s = stage({ overdue: 2, today: 3 }, "2026-09-11")
+  expect(s.calls).toEqual([])
+  s.owed({ overdue: 2, today: 4 }); s.called("olai [other]")
+  expect(s.calls).toEqual([])
+  expect(s.spent()).toBe("2026-09-11")
+  s.day("2026-09-12")
+  expect(s.calls).toEqual(["said:2026-09-12", "notify:Agenda: 2 overdue, 4 due today", "chime"])
+  s.dispose()
+})
+
+test("a day another tab spends before this one announces is not announced here", () => {
+  // Nothing in this tab's graph hears the other tab's write: the guard asks
+  // the entry at the moment it would announce, and finds the day spent.
+  const s = stage()
+  expect(s.calls).toEqual([])
+  s.otherTab("2026-09-11")
+  s.owed({ overdue: 1, today: 0 })
+  expect(s.calls).toEqual([])
+  s.owed({ overdue: 1, today: 2 })
+  expect(s.calls).toEqual([])
+  expect(s.spent()).toBe("2026-09-11")
+  s.dispose()
+})
+
 import { createReactiveSubscription } from "@kolu/surface/solid"
 import { Effect, Exit, Scope, Stream } from "effect"
 import { holdJournalWire, type JournalClient } from "../wire.ts"
@@ -75,18 +128,27 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
   const requested: string[] = []
   const use = (input: () => { today: string } | null) => createReactiveSubscription(input, request => {
     requested.push(request.today)
-    return Stream.make({ overdue: request.today === "2026-09-11" ? 1 : 0, today: 0, rows: [] })
+    // ANSWERED IN A LATER TASK, as the wire answers: a frame handed back
+    // inside the flush that asked for it would land on the subscription's
+    // state while the readers of that flush are still running, which is a tear
+    // no socket can produce.
+    return Stream.fromEffect(Effect.map(Effect.yieldNow, () =>
+      ({ overdue: request.today === "2026-09-11" ? 1 : 0, today: 0, rows: [] })))
   })
   await Effect.runPromise(Scope.provide(holdJournalWire(() => ({ streams: { owed: { use } } }) as unknown as JournalClient), scope))
   const s = createRoot(dispose => {
     const [day, setDay] = createSignal("")
-    const [said, say] = createSignal<string | null>(null)
+    // As above: the day as a plain value, for the device the apply calls.
+    let onTheClock = ""
+    // As above: the entry, written where the day is spent.
+    let spent: string | null = null
     const calls: string[] = []
-    createReminders({ today: day, owed: createOwed(() => day() || undefined),
-      state: { on: () => true, setOn: () => {}, said, say }, called: () => undefined, go: () => {},
-      channel: { alertsOn: () => true, notify: async () => { calls.push(day()) }, chime: () => {}, onPress: () => () => {} },
+    createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
+      state: { on: () => true, setOn: () => {}, spent: () => spent, say: day => { spent = day } },
+      called: () => undefined, go: () => {},
+      channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {} },
     })
-    return { dispose, day: setDay, said, calls }
+    return { dispose, day: (value: string) => { onTheClock = value; setDay(value) }, spent: () => spent, calls }
   })
   try {
     await Bun.sleep(0)
@@ -94,7 +156,7 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     s.day("2026-09-11"); await Bun.sleep(0)
     expect(s.calls).toEqual(["2026-09-11"])
     s.day("2026-09-12")
-    expect(s.said()).toBe("2026-09-11")
+    expect(s.spent()).toBe("2026-09-11")
     await Bun.sleep(0)
     expect(requested).toEqual(["2026-09-11", "2026-09-12"])
     expect(s.calls).toEqual(["2026-09-11"])

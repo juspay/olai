@@ -70,7 +70,7 @@ import { hung } from "./faces.ts"
  * rather than an ordering a plugin could write for itself.
  */
 export function PluginHeaders(props: { readonly place: "lead" | "cluster" }) {
-  const headers = createMemo(() => hung("app.header").filter((one) => one.face.place === props.place), undefined, { equals: sameList })
+  const headers = createMemo(() => hung("app.header").filter((one) => one.face.place === props.place), { equals: sameList })
   return (
     <For each={headers()}>
       {(one) => <one.face.body />}
@@ -80,6 +80,6 @@ export function PluginHeaders(props: { readonly place: "lead" | "cluster" }) {
 
 /** Notices occupy their own space below the header rather than covering content. */
 export function PluginBanners() {
-  const banners = createMemo(() => hung("app.banner"), undefined, { equals: sameList })
+  const banners = createMemo(() => hung("app.banner"), { equals: sameList })
   return <For each={banners()}>{(one) => <one.face />}</For>
 }

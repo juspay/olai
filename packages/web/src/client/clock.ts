@@ -44,7 +44,7 @@
  * every tab that was not.
  */
 
-import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onSettled } from "solid-js"
 
 import { isoDate } from "@olai/format"
 
@@ -58,6 +58,18 @@ export const isoDayOf = (at: Date): string =>
 export const untilMidnight = (at: Date): number => {
   const midnight = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1)
   return midnight.getTime() - at.getTime() + 1
+}
+
+/** Read again on the way BACK to the page, which is the moment the answer is
+ *  looked at. Only on the way in: a tab being hidden is nobody reading it,
+ *  and a value that went stale for nobody can wait until there is somebody.
+ *  Hands back the stop. */
+const onReturn = (read: () => void): (() => void) => {
+  const woke = (): void => {
+    if (document.visibilityState === "visible") read()
+  }
+  document.addEventListener("visibilitychange", woke)
+  return () => { document.removeEventListener("visibilitychange", woke) }
 }
 
 /** Today, as a signal that re-reads itself when the day changes. */
@@ -78,21 +90,17 @@ export const createToday = (): Accessor<string> => {
     timer = setTimeout(reread, untilMidnight(now))
   }
 
+  // Aimed and listened for once the first settle is past — the read and the
+  // listener are this hook's setup, and the teardown rides back with them.
   // The first aim is the same call: there is no timer to clear yet, and
   // `clearTimeout(undefined)` is a no-op.
-  reread()
-
-  // Coming BACK to the page, which is the moment the answer is looked at. Only
-  // on the way in: a tab being hidden is nobody reading it, and a day changed
-  // for nobody can wait until there is somebody.
-  const woke = (): void => {
-    if (document.visibilityState === "visible") reread()
-  }
-  document.addEventListener("visibilitychange", woke)
-
-  onCleanup(() => {
-    clearTimeout(timer)
-    document.removeEventListener("visibilitychange", woke)
+  onSettled(() => {
+    reread()
+    const stop = onReturn(reread)
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
   })
 
   return today
@@ -143,27 +151,40 @@ export const createTicking = (
   every: number,
   when: Accessor<boolean> = ALWAYS,
 ): Accessor<number> => {
-  const [now, setNow] = createSignal(Date.now())
-  createEffect(() => {
-    if (!when()) return
-    const read = (): void => {
-      setNow(Date.now())
-    }
-    read()
-    const timer = setInterval(read, every)
-    // Only on the way IN, like the day's: a tab being hidden is nobody reading
-    // it, and a number that went stale for nobody can wait until there is
-    // somebody. Inside the gate, so a shut conversation listens for nothing.
-    const woke = (): void => {
-      if (document.visibilityState === "visible") read()
-    }
-    document.addEventListener("visibilitychange", woke)
-    onCleanup(() => {
-      clearInterval(timer)
-      document.removeEventListener("visibilitychange", woke)
-    })
+  // THE BEAT IS A COUNT, and the clock is DERIVED from it. The signal a
+  // reader follows is not written by the effect below at all: the effect owns
+  // the timer and the listener and writes nothing, the TIMER writes the beat
+  // (from outside the graph, which is where a measurement's cause is), and
+  // the memo reads the wall clock. A seconds-count rather than the instant
+  // itself, so two beats inside one millisecond are still two beats.
+  const [beat, setBeat] = createSignal(0)
+  const tick = (): void => { setBeat((count) => count + 1) }
+  createEffect(
+    () => when(),
+    (open) => {
+      if (!open) return
+      const timer = setInterval(tick, every)
+      // Inside the gate, so a shut conversation listens for nothing.
+      const stop = onReturn(tick)
+      return () => {
+        clearInterval(timer)
+        stop()
+      }
+    },
+    // NAMED: the roots these clocks make are the caller's, so a diagnostic
+    // about one says which clock rather than "effect".
+    { name: "clock.ticking" },
+  )
+  // The GATE is read here as well as by the effect, which is what re-reads the
+  // clock on the way in — in the very flush the gate opens, rather than a
+  // flush later. An effect that wrote the instant instead handed every reader
+  // of both the gate and this clock two frames for one change, the first of
+  // them dated to whenever the last gate closed (`EFFECT_RELAY_TEAR`).
+  return createMemo(() => {
+    beat()
+    when()
+    return Date.now()
   })
-  return now
 }
 
 /**
@@ -171,41 +192,52 @@ export const createTicking = (
  * the second the uptime chip and the took chip grew one each, the
  * seconds-clock-until-a-border-then-a-minutes-one machinery existed twice —
  * one constant between them, twenty-five lines around it. What those lines
- * are is a LIFETIME again: a `setTimeout` aimed at the band's edge, aimed
- * and torn down with the component owning it.
+ * are is a LIFETIME again: a timer aimed from the stamp, aimed and torn down
+ * with the component owning it.
  *
  * The shape both readouts need: a stamp that crossed the wire once
  * (`started`), a fine register under `coarsenAfter` of elapsed time and a
- * coarse one past it — `createTicking` takes a fixed interval, so the border
- * is a signal: when the span crosses it the seconds clock's gate closes and
- * the minute clock's opens. A stamp that is missing or not a time keeps
- * NEITHER — the same refusal {@link instantOf} hands every readout, which is
- * the half of the machinery that is not about pace at all.
+ * coarse one past it. The border is not a state anything keeps — it is the
+ * NEXT WAIT, decided at each beat from the span as it stands, so the second
+ * the span crosses `coarsenAfter` is the last second drawn and the beat after
+ * it is a minute away. A stamp that is missing or not a time keeps NEITHER —
+ * the same refusal {@link instantOf} hands every readout, which is the half
+ * of the machinery that is not about pace at all.
  */
 export const createTwoSpeed = (
   started: Accessor<string | number | undefined | null>,
   coarsenAfter: number,
 ): Accessor<number> => {
-  const [coarse, setCoarse] = createSignal(false)
-  const armed = (): boolean => instantOf(started()) !== null
-  createEffect(() => {
-    const then = instantOf(started())
-    if (then === null) {
-      setCoarse(false)
-      return
-    }
-    const wait = coarsenAfter - Math.max(0, Date.now() - then)
-    if (wait <= 0) {
-      setCoarse(true)
-      return
-    }
-    setCoarse(false)
-    const handoff = setTimeout(() => setCoarse(true), wait)
-    onCleanup(() => clearTimeout(handoff))
+  const [beat, setBeat] = createSignal(0)
+  const tick = (): void => { setBeat((count) => count + 1) }
+  createEffect(
+    () => instantOf(started()),
+    (then) => {
+      if (then === null) return
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const again = (): void => {
+        timer = setTimeout(() => {
+          tick()
+          again()
+        }, Date.now() - then < coarsenAfter ? SECOND : MINUTE)
+      }
+      again()
+      const stop = onReturn(tick)
+      return () => {
+        clearTimeout(timer)
+        stop()
+      }
+    },
+    { name: "clock.twoSpeed" },
+  )
+  // The STAMP is read here too: the flush that lands it is the flush this
+  // clock is read in, so a readout of both is drawn once and correctly rather
+  // than twice, the first time against whatever instant this was created at.
+  return createMemo(() => {
+    beat()
+    started()
+    return Date.now()
   })
-  const fast = createTicking(SECOND, () => armed() && !coarse())
-  const slow = createTicking(MINUTE, () => armed() && coarse())
-  return () => (coarse() ? slow() : fast())
 }
 
 /**

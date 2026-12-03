@@ -19,7 +19,8 @@ SOURCE_LINE,
 writtenAddress,
 } from "@olai/format"
 
-import { type Accessor,type JSX } from "solid-js"
+import { type Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { Drawn } from "olai-plugin-outlines/page"
 
@@ -514,6 +515,35 @@ export const hrefOfIn = (table: Claims | undefined, pages: MountedPages, route: 
   return (routeFaceIn(pages, route)?.route.href(route.value) ?? HOME) + narrowing(filterOfIn(table, pages, route))
 }
 
+/**
+ * ...AND THE ADDRESS A ROUTE THE APP IS HOLDING SPELLS OF ITSELF — the same
+ * string, asked of the route's OWN grammar rather than of the roster.
+ *
+ * WHAT IT IS FOR IS A PANE, which keeps its address and reads a route back out
+ * of it (`./pane/state.ts`), and the bar that address is written to
+ * (`./workspace.ts`). A print that goes through the mounted table is lossy in
+ * exactly one case, and it is not the one {@link hrefOfIn} is written for: a
+ * tenant that has not mounted YET. A tab reloaded onto a plugin's page docks
+ * a conversation the moment chat's door is there, and chat's own page face
+ * settles a flush or two later — so `/chat/notes/plan.md` printed through the
+ * roster is `/`, and the pane that keeps that string has lost the page rather
+ * than shown it a frame late. The grammar rides on the route (`source`), so
+ * the route can always say where it is.
+ *
+ * THE FRONT-PAGE FALLBACK STAYS WHERE IT BELONGS: a LINK offered to a reader
+ * for a page nobody serves must land somewhere that exists ({@link hrefOfIn}).
+ * An address a pane holds must instead stay readable, because what it means is
+ * read again under every claim table that comes — which is the whole of why a
+ * pane keeps the address and not the route.
+ *
+ * The filter is the route's own declaration for the same reason: an unmounted
+ * tenant cannot be asked, and dropping `?q=` would lose half the address.
+ */
+export const hrefHeld = (route: Route): string => {
+  if (route.kind !== "plugin") return hrefOfPlain(route)
+  return route.source.href(route.value) + narrowing(route.source.narrowable ? route.filter : undefined)
+}
+
 /** The `?q=…` a filtered page wears — and nothing at all for an unfiltered
  *  one, so the ordinary address is exactly the address it always was. Whitespace
  *  becomes `+` through `URLSearchParams`, which reads better in the bar than
@@ -734,6 +764,24 @@ export const samePageIn = (table: Claims | undefined, pages: MountedPages, a: Ro
   && hrefOfIn(table, pages, narrowedToIn(table, pages, a, "")) === hrefOfIn(table, pages, narrowedToIn(table, pages, b, ""))
 
 /**
+ * THE SAME READING — the same page, narrowed the same way, read off the same
+ * tenant. {@link samePageIn} without the one thing that one forgives.
+ *
+ * What asks it is a pane, which keeps its ADDRESS and reads a route back out
+ * of it (`./pane/state.ts`): the question "has this address come to mean
+ * something else" has to notice a filter the way it notices a plugin arriving,
+ * because `?q=` is part of what a page IS to the page drawing it. Two routes
+ * of DEPARTED tenants both spell the front page, so the tenant is compared by
+ * identity beside the address — the same third case `samePageIn` keeps, and
+ * for the same reason.
+ */
+export const sameReading = (routes: Routing, a: Route, b: Route): boolean =>
+  a === b
+  || (a.kind === b.kind
+    && (a.kind !== "plugin" || b.kind !== "plugin" || a.source === b.source)
+    && routes.href(a) === routes.href(b))
+
+/**
  * THE FOUR OPERATIONS THAT READ THE ROSTER, BOUND — what `Navigation` carries
  * and what a consumer that prints or parses a plugin URL is handed.
  *
@@ -824,7 +872,12 @@ export const routingOver = (claims: () => Claims | undefined, pages: () => Mount
   narrowable: (route) => narrowableIn(claims(), pages(), route),
   narrowedTo: (route, filter) => narrowedToIn(claims(), pages(), route, filter),
   filterOf: (route) => filterOfIn(claims(), pages(), route),
-  href: (route) => hrefOfIn(claims(), pages(), route),
+  // THE ADDRESS OF A PLAIN ROUTE IS PRINTED WITHOUT THE TABLE AT ALL — which
+  // is what {@link hrefOfPlain} is, and what {@link hrefOfIn} answers for one
+  // anyway. Asked of the accessors regardless, every `<Link>` to `/notes.md`
+  // and every address this router writes would be a subscriber to the claim
+  // table and the roster, waking on a mounting that cannot change its answer.
+  href: (route) => route.kind === "plugin" ? hrefOfIn(claims(), pages(), route) : hrefOfPlain(route),
   routeIn: (href) => routeInIn(claims(), pages(), href),
   routeOf: (address) => routeOfIn(claims(), pages(), address),
   samePage: (a, b) => samePageIn(claims(), pages(), a, b),

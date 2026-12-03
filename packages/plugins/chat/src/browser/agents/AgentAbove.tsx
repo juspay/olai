@@ -22,7 +22,7 @@
  * through the router and announces `olai-navigated` itself, which is what shuts
  * the palette after a press that was not the row's own.
  *
- * It is not a tab stop (`tabIndex={-1}`): the row it sits in — a search result,
+ * It is not a tab stop (`tabindex={-1}`): the row it sits in — a search result,
  * a completion row, a breadcrumb link — stays the single stop, and the door for
  * a keyboard is the palette's **Open the agent above**. Nested interactive
  * content is one press for a pointer and two stops for assistive tech; this is
@@ -47,6 +47,7 @@ import { agentAbove, trailOf } from "./above.ts"
 import { type Row } from "./roster.ts"
 import { useAgents } from "./answered.tsx"
 import { focusAgent, visitAgent } from "./focus.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /** One bound ancestor as a press: its engine's mark, its title, and the name of
  *  the engine beside it. */
@@ -60,7 +61,7 @@ function Pill(props: { readonly row: Row; readonly engine: string }) {
         data-testid={TESTID.agentAbove}
         data-agent={props.row.id}
         data-engine={props.row.engine}
-        on:olai-navigated={() => visitAgent(props.row)}
+        ref={listen("olai-navigated", () => visitAgent(props.row))}
       >
         <span aria-hidden="true">↑</span>
         <AgentMark id={props.row.engine} />
@@ -121,7 +122,7 @@ export function CrumbMark(props: { readonly node: string }) {
         <Tip text={`Open the conversation with ${agents.named(row()).name}`}>
           <button
             type="button"
-            tabIndex={-1}
+            tabindex={-1}
             class="inline-flex shrink-0 items-center rounded-control p-0.5 text-muted hover:bg-rule hover:text-ink"
             data-testid={TESTID.crumbMark}
             data-agent={row().id}

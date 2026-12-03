@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE MAIL READOUT — whether this serve holds a Gmail account, and who for.
  *
@@ -11,7 +10,7 @@ import { createMemo } from "solid-js"
  * a designer may reword (`../testids.ts`).
  */
 
-import { Show, type Accessor } from "solid-js"
+import { createMemo, Show, type Accessor } from "solid-js"
 
 import { TESTID } from "../testids.ts"
 import type { Account } from "../wire.ts"

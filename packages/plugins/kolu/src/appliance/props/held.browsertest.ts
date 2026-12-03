@@ -21,7 +21,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { createMemo, createRoot, createSignal } from "solid-js"
+import { createMemo, createRoot, createSignal, flush } from "solid-js"
 
 import type { FleetTerminal } from "olai-plugin-kolu/appliance/wire"
 
@@ -84,29 +84,34 @@ test("the counter moves on every frame, so a reader has something to depend on",
 })
 
 test("a chip re-reads when its terminal moves, and not when another one does", () => {
-  createRoot((dispose) => {
-    const [held, setHeld] = createSignal<Held>(seeded(entries(row("t1"), row("t2"))))
-    let reads = 0
-    // What a chip is: a memo over the map, keyed by ITS id. One per property
-    // chip on the page, all of them over one fold.
-    const bucket = createMemo(() => {
+  // The signal and the frames live OUTSIDE the root: a frame arrives from the
+  // wire, which is nobody's owned scope, and a write inside one is refused.
+  const [held, setHeld] = createSignal<Held>(seeded(entries(row("t1"), row("t2"))))
+  let reads = 0
+  // What a chip is: a memo over the map, keyed by ITS id. One per property
+  // chip on the page, all of them over one fold.
+  const { bucket, dispose } = createRoot((dispose) => ({
+    bucket: createMemo(() => {
       reads += 1
       return held().rows.get("t1")?.bucket
-    })
-    expect(bucket()).toBe("working")
-    expect(reads).toBe(1)
+    }),
+    dispose,
+  }))
+  expect(bucket()).toBe("working")
+  expect(reads).toBe(1)
 
-    // t1 moves — the chip re-reads.
-    setHeld((previous) => after(previous, entries(row("t1", "awaiting")), []))
-    expect(bucket()).toBe("awaiting")
-    expect(reads).toBe(2)
+  // t1 moves — the chip re-reads.
+  setHeld((previous) => after(previous, entries(row("t1", "awaiting")), []))
+  flush()
+  expect(bucket()).toBe("awaiting")
+  expect(reads).toBe(2)
 
-    // t2 moves. The memo re-runs (the counter moved, which is the whole of
-    // what it depends on) and the ANSWER does not — so what a chip actually
-    // costs a busy fleet is one map lookup, not a rebuild.
-    setHeld((previous) => after(previous, entries(row("t2", "parked")), []))
-    expect(bucket()).toBe("awaiting")
-    expect(reads).toBe(3)
-    dispose()
-  })
+  // t2 moves. The memo re-runs (the counter moved, which is the whole of
+  // what it depends on) and the ANSWER does not — so what a chip actually
+  // costs a busy fleet is one map lookup, not a rebuild.
+  setHeld((previous) => after(previous, entries(row("t2", "parked")), []))
+  flush()
+  expect(bucket()).toBe("awaiting")
+  expect(reads).toBe(3)
+  dispose()
 })

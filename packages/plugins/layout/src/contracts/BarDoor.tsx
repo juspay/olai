@@ -62,8 +62,8 @@
  * standing when the shell is rebuilt.
  */
 
-import { createContext, type JSX, Show, useContext } from "solid-js"
-import { Portal } from "solid-js/web"
+import { createContext, onCleanup, Show, useContext } from "solid-js"
+import { Portal, type JSX } from "@solidjs/web"
 
 import { LAYER } from "@olai/web/client/layer.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -80,24 +80,28 @@ import { ICON_BUTTON, STATUS_ROW } from "@olai/web/client/readout.ts"
  *  rows. Layout's own wiring between two of its files — the dot provides it, a
  *  door in that seat reads it.
  *
- *  `order` IS WHAT KEEPS THE FOOT IN THE DECLARED ORDER: each door portals its
- *  row in on its own, and a portal appends — so rows would land in the order
- *  their doors were first mounted, which is the order the plugins happened to
- *  start in, not the one `headerOrder` names. Each row's box is put before the
- *  first row with a higher `order` ({@link placeInFoot}), in the DOM and not
- *  only on screen, so the keyboard walks the rows in the order they are drawn. */
+ *  `order` IS WHAT KEEPS THE FOOT IN THE DECLARED ORDER: each door draws its
+ *  row in on its own, so rows would land in the order their doors were first
+ *  mounted, which is the order the plugins happened to start in, not the one
+ *  `headerOrder` names. Each row's box is put before the first row with a
+ *  higher `order` ({@link placeInFoot}), in the DOM and not only on screen, so
+ *  the keyboard walks the rows in the order they are drawn. */
+// OPTIONAL: a door drawn in the bar itself has no seat in the health popover.
 export const HealthSeat = createContext<{
   readonly dot: () => HTMLElement | undefined
   readonly foot: () => HTMLElement | undefined
   readonly shut: () => void
   readonly order?: number
-}>()
+} | null>(null)
 
-/** Move a row's portal box to its place among the foot's rows, by `order`. */
+/** Put a row's box in its place among the foot's rows, by `order`. The box is
+ *  the row's own element and the row's portal mounts inside it: a portal adds
+ *  no element of its own, and moving the nodes it inserted would break its
+ *  removal, so the box is what is placed. */
 const placeInFoot = (foot: HTMLElement, box: HTMLElement, order: number): void => {
   box.dataset.order = String(order)
   const after = [...foot.children].find((row) => row !== box && Number((row as HTMLElement).dataset.order) > order)
-  if (after !== undefined) foot.insertBefore(box, after)
+  foot.insertBefore(box, after ?? null)
 }
 
 export function BarDoor(props: {
@@ -138,14 +142,21 @@ export function BarDoor(props: {
   // `held` READ ONCE rather than reactively: a door does not change which
   // state it is holding halfway through its life, and a popover rebuilt around
   // a new one would be the open state this prop exists to preserve, lost.
-  const popover = createPopover(props.held === undefined ? {} : { held: props.held })
-  const open = popover.open
+  //
+  // ...AND THE SEAT'S DOT IS HANDED OVER AS AN ACCESSOR, not written here. In
+  // the health seat the panel hangs off the DOT, which is always standing,
+  // rather than off a row that is only drawn while the popover is — and the
+  // dot is read where the box is measured, so a shell rebuilt around a door
+  // that is ALREADY OPEN measures it once its own ref has run rather than
+  // never (`popover.ts`'s `anchor`).
   const closet = () => props.where === "closet"
   const health = () => props.where === "health"
-  // In the health seat the panel hangs off the DOT, which is always standing,
-  // rather than off a row that is only drawn while the popover is.
-  const seat = health() ? useContext(HealthSeat) : undefined
-  if (seat !== undefined) popover.setTrigger(seat.dot())
+  const seat = health() ? useContext(HealthSeat) ?? undefined : undefined
+  const popover = createPopover({
+    ...(props.held === undefined ? {} : { held: props.held }),
+    ...(seat === undefined ? {} : { anchor: seat.dot }),
+  })
+  const open = popover.open
 
   const trigger = (
     // OVER the bar, not under it: this chip sits IN the header, so its tip has
@@ -158,23 +169,24 @@ export function BarDoor(props: {
         ref={(el) => {
           if (seat === undefined) popover.setTrigger(el)
         }}
-        class={
+        class={[
           closet()
             ? `${ENTRY_SHAPE} ${ROW_GAP} w-full`
             : health()
-            ? `${STATUS_ROW} ${open() ? "bg-pill/60" : ""}`
-            : `${ICON_BUTTON} !px-0 md:!w-7`
-        }
+            ? STATUS_ROW
+            : `${ICON_BUTTON} !px-0 md:!w-7`,
+          { "bg-pill/60": !closet() && health() && open() },
+        ]}
         data-testid={props.testid}
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
         aria-haspopup="true"
         onClick={() => {
           seat?.shut()
           popover.toggle()
         }}
       >
-        <span aria-hidden="true" class={health() ? "inline-block w-2 text-center text-muted" : undefined}>{props.glyph}</span>
-        <span class={closet() || health() ? undefined : "sr-only"}>
+        <span aria-hidden="true" class={{ "inline-block w-2 text-center text-muted": health() }}>{props.glyph}</span>
+        <span class={{ "sr-only": !closet() && !health() }}>
           {props.name}
         </span>
       </button>
@@ -186,7 +198,12 @@ export function BarDoor(props: {
       {seat === undefined
         ? trigger
         // KEYED: each opening draws a fresh foot, and the row follows it there.
-        : <Show when={seat.foot()} keyed>{(foot) => <Portal mount={foot} ref={(box: HTMLDivElement) => placeInFoot(foot, box, seat.order ?? 0)}>{trigger}</Portal>}</Show>}
+        : <Show when={seat.foot()} keyed>{(foot) => {
+            const box = document.createElement("div")
+            placeInFoot(foot, box, seat.order ?? 0)
+            onCleanup(() => box.remove())
+            return <Portal mount={box}>{trigger}</Portal>
+          }}</Show>}
       {/* Out of the bar entirely — see this file's header.
           ONE PORTAL FOR THE WHOLE OPENING, keyed by whether it is up rather than
           by where it goes: the condition is a BOOLEAN, so a re-measure that

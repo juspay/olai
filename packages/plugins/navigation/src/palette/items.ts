@@ -13,7 +13,7 @@ import { atOnce,type Taking } from "@olai/web/client/settled.ts"
 import { HOME_ROUTE,type Route } from "olai-plugin-navigation/routes"
 import type { Asking } from "./asking.ts"
 import type { PaletteLevel, PaletteRunResult } from "./levels.ts"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export type PaletteAction =
   | { readonly kind: "route"; readonly route: Route }

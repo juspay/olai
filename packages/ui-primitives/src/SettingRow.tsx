@@ -16,7 +16,8 @@
  * source and still be pressable. `aria-describedby` is keyed on the WORDS.
  */
 import { TESTID } from "@olai/ui-primitives/testids.ts"
-import { type JSX, Show } from "solid-js"
+import { Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export function Row(props: {
   /** What this preference is called, and the accessible name of the group of
@@ -71,13 +72,17 @@ export function Row(props: {
       data-pinned={props.frozen ? "true" : undefined}
     >
       <div
-        class={props.stacked
-          ? "flex flex-col gap-1.5 md:gap-2.5"
-          : "flex min-h-11 items-center justify-between gap-4 md:min-h-8"}
+        class={["flex", {
+          "flex-col gap-1.5 md:gap-2.5": props.stacked,
+          "min-h-11 items-center justify-between gap-4 md:min-h-8": !props.stacked,
+        }]}
       >
         {label}
         <div
-          class={`flex min-w-0 flex-wrap items-center gap-1 ${props.stacked ? "md:gap-1.5" : "shrink-0 justify-end"}`}
+          class={["flex min-w-0 flex-wrap items-center gap-1", {
+            "md:gap-1.5": props.stacked,
+            "shrink-0 justify-end": !props.stacked,
+          }]}
           role="group"
           aria-label={props.label}
           aria-describedby={props.setBy ? saidId() : undefined}

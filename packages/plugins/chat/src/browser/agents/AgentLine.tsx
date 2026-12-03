@@ -39,8 +39,8 @@ export function AgentLine(props: { readonly chat: Chat; readonly node: string; r
     return kind === "working" ? "Working…" : kind === "waiting" ? "Waiting on you" : kind === "starting" && props.foot ? "Starting…" : null
   }
   return <div
-    class={`relative flex flex-wrap items-center gap-2 border-rule bg-desk/50 px-3 py-1.5 text-label text-muted ${props.foot ? "border-t" : "border-b"}`}
-    classList={{ "rounded-t-surface": !props.page }}
+    class={["relative flex flex-wrap items-center gap-2 border-rule bg-desk/50 px-3 py-1.5 text-label text-muted",
+      { "border-t": props.foot === true, "border-b": props.foot !== true, "rounded-t-surface": props.page !== true }]}
     data-testid={props.foot ? TESTID.chatStatusBar : undefined}
   >
     <Show when={agentIn(state())}>{agent => <span class="inline-flex items-center gap-1" data-testid={TESTID.chatAgent} data-agent={agent().id}>

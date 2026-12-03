@@ -39,8 +39,7 @@
  * receptacle).
  */
 import { TESTID } from "olai-plugin-vault/testids"
-import { Key } from "@solid-primitives/keyed"
-import { Show } from "solid-js"
+import { For, Show } from "solid-js"
 
 import { Link } from "olai-plugin-navigation/routing"
 import { atFile } from "olai-plugin-navigation/routes"
@@ -81,7 +80,7 @@ export function Banner(props: { readonly trouble: Trouble }) {
         </Lede>
       </Show>
       <ul class="m-0 mt-2 list-none p-0">
-        <Key each={face().files} by="file">
+        <For each={face().files} keyed={(one) => one.file}>
           {(one) => (
             <li
               class="mb-1 border-l-[3px] border-alarm py-0.5 pl-3"
@@ -116,7 +115,7 @@ export function Banner(props: { readonly trouble: Trouble }) {
               </span>
             </li>
           )}
-        </Key>
+        </For>
       </ul>
       <Show when={face().more > 0}>
         <Lede testid={TESTID.brokenFileMore}>

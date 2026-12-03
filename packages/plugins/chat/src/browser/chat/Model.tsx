@@ -1,5 +1,6 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
-import { createEffect, createMemo, createSignal, createSelector, onCleanup, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { agentIn } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -18,16 +19,20 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
   const state = () => props.chat.state()
   const [pending, setPending] = createSignal(false)
   const [hang, setHang] = createSignal<Hang>()
+  /**
+   * THE LIST GOES WHEN WHAT IT WOULD WRITE TO IS GONE, as a predicate over
+   * the opening rather than an effect: the pick's address is the agent and
+   * the session it was opened against, and a turn starting, a send in flight
+   * or a different conversation underneath makes it an address this menu
+   * cannot spend. Latched per opening by `inlinePicker.ts` — the agent going
+   * idle again does not bring back a menu nobody is looking at.
+   */
   const picker = createInlinePicker({
     opening: () => ({ agent: agentIn(state())?.id, session: state().session?.id }),
+    stale: (at) => props.chat.pendingSends() > 0 || state().status !== "idle"
+      || at.agent !== agentIn(state())?.id || at.session !== state().session?.id,
   })
   const disabled = () => pending() || props.chat.pendingSends() > 0 || state().status !== "idle" || state().session === null
-  createEffect(() => {
-    const at = picker.showing()
-    if (at !== undefined && (props.chat.pendingSends() > 0 || state().status !== "idle" || at.agent !== agentIn(state())?.id || at.session !== state().session?.id)) {
-      picker.shut()
-    }
-  })
 
   // THE FILTER IS THE OPENING'S OWN: created inside the `<Show>` that draws
   // the list, so shutting throws it away with the DOM and the next opening
@@ -42,10 +47,15 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
   /** What the open list is narrowed BY, and the cursor over what it offers. */
   const ModelFilter = () => {
     const [query, setQuery] = createSignal("")
-    const visible = createMemo(() => visibleModels(state().models, query()))
+    // BY WHAT IT OFFERS, not by the array: the agent's config arrives as a
+    // store frame and a frame that moved nothing still hands back a fresh
+    // list, so an identity gate here never closes and the whole menu — every
+    // row, its cursor and its scroll — is rebuilt on each one.
+    const visible = createMemo(() => visibleModels(state().models, query()),
+      { equals: (was, now) => was.length === now.length && was.every((one, at) => one.value === now[at]?.value && one.name === now[at]?.name) })
     const cursor = createCursor(() => visible().length)
 
-    const selected = createSelector(cursor.at)
+    const selected = createMembership(() => [cursor.at()])
 
     const key = (event: KeyboardEvent): void => {
       switch (listKey(event)) {
@@ -89,7 +99,14 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       setPending(true)
       props.chat.setModel(at.agent, at.session, model.value, () => {
         setPending(false)
-        if (opts?.back) picker.focusTrigger()
+        if (!opts?.back) return
+        // ...AFTER THE FLUSH THAT ENABLES THE TRIGGER. `disabled` is written
+        // from `pending` one line up and a write is on screen only once a
+        // flush lands, so a focus placed before it goes to a button that is
+        // still disabled and is simply dropped. This is the send's answer
+        // arriving, not an effect, so it may flush there and then.
+        flush()
+        picker.focusTrigger()
       })
     }
 
@@ -108,7 +125,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
             enterkeyhint="done"
             autocorrect="off"
             autocapitalize="none"
-            spellcheck={false}
+            spellcheck="false"
             // The caret goes here as the list attaches — it was opened to be
             // typed in. `queueMicrotask` for the reason every panel in this
             // client uses one: the element is not in the document when the
@@ -131,12 +148,11 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
         }>
           {(model, index) => {
             let button: HTMLButtonElement | undefined
-            createEffect(() => { if (selected(index())) button?.scrollIntoView({ block: "nearest" }) })
+            createEffect(() => selected(index()), here => { if (here) button?.scrollIntoView({ block: "nearest" }) })
             return <li>
               <button type="button" ref={button}
-                class="block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule"
-                classList={{ "bg-rule": selected(index()) }}
-                aria-selected={selected(index())}
+                class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", { "bg-rule": selected(index()) }]}
+                aria-selected={selected(index()) ? "true" : "false"}
                 onPointerEnter={() => cursor.to(index())}
                 onClick={() => pick(model)}>
                 {model.name}
@@ -160,7 +176,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       fallback={<span data-testid={TESTID.chatModel}>{props.name}</span>}>
       <button type="button" ref={picker.setTrigger} disabled={disabled()}
         class="truncate text-left hover:text-accent disabled:cursor-default"
-        aria-label="Change model" aria-expanded={picker.open()} onClick={(event) => {
+        aria-label="Change model" aria-expanded={picker.open() ? "true" : "false"} onClick={(event) => {
           if (props.foot && !picker.open()) setHang(hangFrom(event.currentTarget.offsetParent ?? event.currentTarget))
           picker.toggle()
         }}>
@@ -168,8 +184,9 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
         <span aria-hidden="true"> ▾</span>
       </button>
       <Show when={picker.open()}>
-        <ul ref={picker.setList} aria-label="Models"
-          class={`absolute inset-x-3 ${hang()?.up === true ? "bottom-full mb-1" : "top-full mt-1"} ${LAYER.page} max-h-80 list-none overflow-y-auto rounded-surface border border-rule bg-panel p-1 shadow-raised`}
+        <ul ref={picker.listRef()} aria-label="Models"
+          class={["absolute inset-x-3", { "bottom-full mb-1": hang()?.up === true, "top-full mt-1": hang()?.up !== true },
+            LAYER.page, "max-h-80 list-none overflow-y-auto rounded-surface border border-rule bg-panel p-1 shadow-raised"]}
           style={hang() === undefined ? undefined : { "max-height": `min(20rem, ${hang()?.room}px)` }}>
           <Show when={state().models.length > 0}>
             <ModelFilter />

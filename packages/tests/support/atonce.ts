@@ -17,7 +17,7 @@
  * fast box for the wrong reason.
  *
  * Both events are dispatched at the FIELD and bubble, which is how Solid hears
- * them: it delegates `input` and `keydown` at the document (`solid-js/web`'s
+ * them: it delegates `input` and `keydown` at the document (`@solidjs/web`'s
  * `DelegatedEvents`), so the door's own handlers run exactly as they do for a
  * person's hands — and the chat composer's list, whose listener is
  * capture-phase on the document, is asked first exactly as it is for them.

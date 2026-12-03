@@ -18,7 +18,7 @@
  * `vault-plugins_inspect` reads to tell an author the seats exist.
  */
 import type { FenceFace } from "@olai/markdown-ui/Markdown.tsx"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 /** A face about one note, handed its path. */

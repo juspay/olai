@@ -4,16 +4,17 @@
  *
  * `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md`'s 2.11 is the one finding of
  * that whole audit with no client-side fix. `./Tree.tsx` already draws its rows
- * with `<Key each={props.rows} by="key">`, so the DOM survives a frame — that
- * part was never the complaint. What did not survive was the ROW OBJECT: the
- * store merged every frame with `reconcile(next, { key: null })` and no `merge`,
- * so nothing off the wire was `===` what came before it, `keyArray` called
- * `setItem(newProxy)` for every row on every frame, and every `Branch` binding
- * that reads `props.row` — some twenty-five of them, plus `Glyph`, `NodeLine`,
- * `NodeTitle`, `Aside`, `customEntries`, `NodeBody`'s `previewLine` and
- * `doneUnder` — re-ran for EVERY row for a one-character change in ONE row.
- * `Tree.tsx`'s own `<Key>` comment said as much in its own words from the flip
- * until this PR, where it was rewritten to the law that replaced it.
+ * with `<For each={props.rows} keyed={(row) => row.key}>`, so the DOM survives a
+ * frame — that part was never the complaint. What did not survive was the ROW
+ * OBJECT: the store merged every frame with `reconcile(next, { key: null })` and
+ * no `merge`, so nothing off the wire was `===` what came before it, the keyed
+ * `mapArray` called `setItem(newProxy)` for every row on every frame, and every
+ * `Branch` binding that reads `props.row` — some twenty-five of them, plus
+ * `Glyph`, `NodeLine`, `NodeTitle`, `Aside`, `customEntries`, `NodeBody`'s
+ * `previewLine` and `doneUnder` — re-ran for EVERY row for a one-character
+ * change in ONE row. `Tree.tsx`'s own keyed-`<For>` comment said as much in its
+ * own words from the flip until this PR, where it was rewritten to the law that
+ * replaced it.
  *
  * It is measured here rather than argued because the fix was upstream and this
  * is the side that has to show it landed: outlines' `page` stream
@@ -22,9 +23,9 @@
  *
  * ## What stands in for what
  *
- *   - `keyArray` IS what `<Key>` is built on, imported rather than imitated, so
- *     "the row object was replaced" is asked of the primitive the tree actually
- *     uses;
+ *   - `mapArray` under a `keyed` key IS what a keyed `<For>` is built on,
+ *     imported rather than imitated, so "the row object was replaced" is asked
+ *     of the primitive the tree actually uses;
  *   - ONE per-row memo reading `row()` stands for the twenty-five bindings a
  *     `Branch` has. It is a lower bound on purpose — the real number is this
  *     one times the bindings per row — and it is the honest unit, because they
@@ -56,9 +57,8 @@
  * names this path.
  */
 
-import { keyArray } from "@solid-primitives/keyed"
 import { expect, test } from "bun:test"
-import { $TRACK, createEffect, createMemo, createRoot } from "solid-js"
+import { $TRACK, createEffect, createMemo, createRoot, flush, mapArray } from "solid-js"
 
 import type { PageReading, Row } from "@olai/format"
 import { surface } from "../surface.ts"
@@ -127,14 +127,13 @@ const driving = (arrayKey: string | undefined, prune = false): Drive =>
     // PageView's two row transformations, in their actual order. Both used to
     // clone every row even though the wire preserved all unrelated records.
     const done = createDoneRows(raw, () => true, () => undefined)
-    const matched = createMatchedRows(done, () => ({ has: () => true }))
+    const matched = createMatchedRows(done, () => null)
     const rows = prune ? matched : raw
 
     let bindings = 0
     let tracks = 0
-    const mapped = keyArray(
+    const mapped = mapArray(
       rows,
-      (one) => one.key,
       (one) =>
         createMemo(() => {
           bindings += 1
@@ -145,24 +144,31 @@ const driving = (arrayKey: string | undefined, prune = false): Drive =>
             ? held.shows.node.title
             : held.key
         }),
+      { keyed: (one) => one.key },
     )
     // A SUBSCRIBER, because a memo nobody reads is one Solid is free to leave
     // cold — and every binding this stands for is drawn.
     const titles: Array<string> = []
-    createEffect(() => {
-      titles.length = 0
-      for (const one of mapped()) titles.push(one())
-    })
+    createEffect(
+      () => mapped().map((one) => one()),
+      (drawn) => {
+        titles.length = 0
+        for (const title of drawn) titles.push(title)
+      },
+    )
     // `[$TRACK]` on the array is what a keyed list's own diff wakes on: it fires
     // when an element was REPLACED, which under an undeclared merge is every
     // element on every frame.
-    createEffect(() => {
-      void (rows() as unknown as Record<symbol, unknown>)[$TRACK]
-      tracks += 1
-    })
+    createEffect(
+      () => (rows() as unknown as Record<symbol, unknown>)[$TRACK],
+      () => {
+        tracks += 1
+      },
+    )
 
     return {
-      write: store.write,
+      // Drained at once, so a case reads what the frame it wrote cost.
+      write: (next: PageReading) => { store.write(next); flush() },
       bindings: () => bindings,
       tracks: () => tracks,
       titles: () => [...titles],
@@ -239,9 +245,10 @@ test("a reorder MOVES the rows rather than rewriting them", () => {
 
 test("a row's CHILDREN are keyed by the same field, at every depth", () => {
   // One key per member, reaching every array at every depth — so the subtree
-  // `<Key each={props.row.children} by="key">` draws is keyed too. Undeclared,
-  // a child's title replaced its parent's row object and every sibling's with
-  // it; declared, it reaches the one binding that draws it and no other.
+  // `<For each={props.row.children} keyed={(child) => child.key}>` draws is
+  // keyed too. Undeclared, a child's title replaced its parent's row object and
+  // every sibling's with it; declared, it reaches the one binding that draws it
+  // and no other.
   const child = { child: "choose the handles today" }
   expect(cost(undefined, THREE(child)).bindings).toBe(3)
   expect(cost(DECLARED, THREE(child)).bindings).toBe(0)

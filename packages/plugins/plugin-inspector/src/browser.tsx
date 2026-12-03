@@ -15,7 +15,7 @@ import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { tools } from "olai-plugin-layout/contract"
 import { sections, preferencesPanel } from "olai-plugin-preferences/contract"
 import { NO_ROSTER } from "@olai/surface"
-import { createEffect, createRoot } from "solid-js"
+import { createEffect, createMemo, createRoot, mapArray, runWithOwner } from "solid-js"
 import { Cause, Effect, Queue, Stream } from "effect"
 import { name, type ConfigurationPanel } from "./index.ts"
 import { createInspectorState, type InspectorState } from "./state.ts"
@@ -28,7 +28,7 @@ import { heldHeadings } from "./promoted.ts"
 import { holdPreferencesPanel } from "./preferences-door.ts"
 import { PromotedRows } from "./PromotedRows.tsx"
 import { pluginsRow } from "./slots.ts"
-import { promotingPlugins } from "./rows.ts"
+import { pluginRows, promotesSettings } from "./rows.ts"
 
 const inspectorState = serviceTag<InspectorState>("plugin-inspector.state")
 export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*() {
@@ -109,15 +109,27 @@ export const components = {
     yield* Effect.addFinalizer(() => headings.close)
     const found = yield* Queue.unbounded<ReadonlyArray<string>>()
     yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => {
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         const roster = management.roster()
-        createEffect(() => {
-          // Retry reconciliation when promotion inputs change. The wire
-          // reconciles identical frames, so an unchanged frame is not a retry.
-          Queue.offerUnsafe(found, promotingPlugins(roster() ?? NO_ROSTER))
-        })
+        // Retry reconciliation when promotion inputs change. The wire
+        // reconciles identical frames, so an unchanged frame is not a retry.
+        //
+        // ONE READING PER ROW. Asked of the roster whole, this watch subscribes
+        // to every leaf of every plugin a serve carries — three hundred sources
+        // for an answer that is a handful of names — and reconciles the
+        // headings again whenever any of them moves. Per row
+        // (`./rows.ts`'s `promotesSettings`), a plugin whose leaves move wakes
+        // its own reading, and the watch only when that reading's answer
+        // changes.
+        const rows = createMemo(() => pluginRows(roster() ?? NO_ROSTER))
+        const promoting = createMemo(mapArray(rows, (plugin) =>
+          createMemo(() => promotesSettings(plugin) ? plugin.name : undefined)))
+        createEffect(
+          () => promoting().flatMap((one) => { const name = one(); return name === undefined ? [] : [name] }),
+          (names) => { Queue.offerUnsafe(found, names) },
+        )
         return dispose
-      })),
+      }))),
       (dispose) => Effect.sync(dispose),
     )
     // THE LABEL IS A READER, not a snapshot: the words are the build's

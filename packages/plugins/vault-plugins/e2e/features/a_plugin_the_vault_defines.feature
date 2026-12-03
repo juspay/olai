@@ -87,7 +87,8 @@ Feature: A plugin the vault defines
     And the plugin page's README says "Says hello on the server's own log"
     And there should be no page errors
 
-  @scratch:plugins
+  # On the shipped binary too (`just e2e-shipped`): a vault plugin mounts.
+  @scratch:plugins @shipped-build
   Scenario: Turn on, from the page, and the face draws with no reload
     Given I open the outline "colours.olai"
     And I mark the page
@@ -361,6 +362,49 @@ Feature: A plugin the vault defines
     # so there is nothing to navigate to and the row does not pretend otherwise.
     And the Plugins row "Mixed" is not a link
     And there should be no page errors
+
+  @scratch:plugins
+  Scenario: A face written with a Solid 1 name is refused in words, and the page keeps working
+    # A plugin somebody wrote from the older docs imports `onMount`, which the
+    # Solid this build binds does not have. Bound as written, the name would be
+    # `undefined`: the plugin would turn on, and its face would throw where it
+    # draws, taking down the outline a person was reading. So it is refused when
+    # olai builds it, by name, which is before anybody is asked to approve it,
+    # and nothing of it reaches the page.
+    Given I open the outline "colours.olai"
+    When I go to the plugin "swatch"
+    And I rewrite "plugins/swatch/browser.tsx" as:
+      """
+      import { definePlugin, Slots } from "@olai/plugin-api"
+      import { Effect } from "effect"
+      import { onMount } from "solid-js"
+
+      const Swatch = (context: { readonly entry: { readonly value: string } }) => {
+        onMount(() => {})
+        return <span data-swatch={context.entry.value} style={{ background: context.entry.value }} />
+      }
+
+      export default definePlugin({
+        name: "swatch",
+        needs: [Slots],
+        apply: Effect.gen(function*() {
+          const slots = yield* Slots
+          yield* slots.register("outline.row.chip", "hex", Swatch)
+        }),
+      })
+      """
+    Then the plugin page is "broken"
+    And the plugin page says '"onMount" is not a name solid-js has'
+    And the plugin page says "onSettled"
+    And the Plugins row "swatch" is marked "problem"
+
+    # ...AND THE REST OF THE PAGE GOES ON: the outline draws its rows, no face
+    # of the refused plugin is on them, and nothing on the page went quiet.
+    When I click sidebar file "colours.olai"
+    Then the node "amber" has the title "amber"
+    And no row wears a swatch
+    And there should be no page errors
+    And no member of this page has gone silent
 
   @scratch:good
   Scenario: A folder copied in from another vault arrives off and unapproved

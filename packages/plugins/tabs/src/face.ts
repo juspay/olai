@@ -4,8 +4,7 @@
  * so a restored tab that has not been visited can draw its face before its
  * page is mounted. Live background lanes also update their reported titles.
  */
-import { keyArray } from "@solid-primitives/keyed"
-import { createMemo, type Accessor } from "solid-js"
+import { createMemo, mapArray, type Accessor } from "solid-js"
 import type { Routing } from "olai-plugin-navigation/routes"
 import { panesOf, type WorkspaceRouting, workspaceOf } from "olai-plugin-navigation/workspace"
 
@@ -82,10 +81,10 @@ const combineFaces = (read: ReadonlyArray<ReturnType<typeof readFace>>): Readonl
 /** Each tab owns its parse; replacing a sibling or changing the front tab
  * does not reinterpret this address. Collision labels remain a set reading. */
 export const createFaces = (routes: WorkspaceRouting, tabs: Accessor<ReadonlyArray<Tab>>) => {
-  const rows = keyArray(tabs, tab => tab.id, tab => {
+  const rows = mapArray(tabs, tab => {
     const href = createMemo(() => tab().href)
     const title = createMemo(() => tab().title)
     return createMemo(() => readFace(routes, { id: tab().id, href: href(), title: title() }))
-  })
+  }, { keyed: tab => tab.id })
   return createMemo(() => combineFaces(rows().map(row => row())))
 }

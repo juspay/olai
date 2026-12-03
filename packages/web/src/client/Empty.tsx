@@ -13,7 +13,7 @@
  * service.
  */
 
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 import { Show } from "solid-js"
 
 import { TESTID } from "@olai/ui-primitives/testids.ts"

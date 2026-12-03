@@ -1,7 +1,7 @@
 import { location } from "@olai/plugin-api/contracts"
 import type { BrokenFile } from "@olai/format"
 import type { InboxHeld } from "@olai/format"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export const name = "layout"
 /** Transitional notebook inputs, removed as content readings become services.

@@ -93,7 +93,6 @@ export function NodeTitle(props: {
         ...(names === undefined ? {} : { names }),
       })
     },
-    undefined,
     { equals: sameDrawing },
   )
   return (

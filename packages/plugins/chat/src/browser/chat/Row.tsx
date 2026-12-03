@@ -72,14 +72,14 @@ export function Row(props: {
   const work = createMemo(() => doorOf(props.entry, calls()))
   return (
     <div
-      class="group/row relative ml-4" onPointerDown={carry.touch} onContextMenu={carry.heldMenu}
-      classList={{
+      class={["group/row relative ml-4", {
         [RAIL]: props.lane !== null,
         // ... unless the rail below is carrying it instead, so that one line
         // crosses the gap rather than stopping at the edge of this box and
         // starting again inside it.
         "pb-2": props.rail === null && work() === null,
-      }}
+      }]}
+      onPointerDown={carry.touch} onContextMenu={carry.heldMenu}
       data-testid={props.lane === null ? undefined : TESTID.chatLane}
       data-lane={props.lane?.parent}
     >
@@ -124,7 +124,7 @@ export function Row(props: {
           learn. */}
       <Show when={props.rail}>
         {(rail) => (
-          <div class={`${RAIL} ${work() === null ? "pb-2" : ""} pt-1`}>
+          <div class={[RAIL, { "pb-2": work() === null }, "pt-1"]}>
             {/* The NAME is on the words rather than on the rail around them, so
                 that what a scenario measures is what a reader sees inset — the
                 rail's own box starts at the row's left edge, and asserting on
@@ -154,7 +154,7 @@ export function Row(props: {
             class="flex items-center gap-1 rounded-control text-caption text-muted hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent"
             data-testid={TESTID.chatLaneDoor}
             data-lane={props.entry.id}
-            aria-expanded={isPreviewing(props.entry.id)}
+            aria-expanded={isPreviewing(props.entry.id) ? "true" : "false"}
             onClick={() => togglePreview(props.entry.id)}
           >
             <span aria-hidden="true">↳</span>

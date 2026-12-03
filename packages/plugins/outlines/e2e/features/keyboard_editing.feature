@@ -19,6 +19,8 @@ Feature: Keyboard editing
     And I show the done nodes
     And I mark the page
 
+  # On the shipped binary too (`just e2e-shipped`): an outline edit is saved.
+  @shipped-build
   Scenario: Typing a title writes it, and the page follows the file
     When I click the title of "handles"
     And I select all and type "choose the brass handles"

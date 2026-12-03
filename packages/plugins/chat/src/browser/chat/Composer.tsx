@@ -1,4 +1,3 @@
-import { onCleanup } from "solid-js"
 import { insertAt, type Insertion } from "./insertion.ts"
 /**
  * The input row: type, send, cancel.
@@ -120,7 +119,7 @@ import { insertAt, type Insertion } from "./insertion.ts"
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface"
 import { agentIn } from "olai-plugin-chat/wire"
-import { batch, createEffect, createMemo, createSignal, on, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show } from "solid-js"
 
 import type { Written } from "@olai/markdown-ui/insert.ts"
 import { camera } from "./camera.ts"
@@ -130,7 +129,9 @@ import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { sameIds } from "@olai/web/client/ids.ts"
 import { createSearch } from "../search.ts"
-import { atOnce } from "@olai/web/client/settled.ts"
+// `spend` under another name: this row has a `spend` of its own one screen
+// down, which is the BOX being spent (a sent line) rather than a ROW.
+import { atOnce, spend as spendRow } from "@olai/web/client/settled.ts"
 import { useServed } from "../vault.ts"
 import { TESTID } from "../../testids.ts"
 import { useConversationUI } from "./ui.tsx"
@@ -144,6 +145,10 @@ import {
   unnamed,
 } from "./completion.ts"
 import { CompletionMenu, type MenuRow } from "./CompletionMenu.tsx"
+import { createCompletionSelection } from "./selection.ts"
+import { listKey } from "@olai/web/client/keys.ts"
+import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
+import { useShown } from "olai-plugin-navigation/routing"
 import { type Chip, ContextChips } from "./ContextChips.tsx"
 import type { Holding } from "./holding.ts"
 import { offers } from "./naming.ts"
@@ -221,7 +226,7 @@ export function Composer(props: {
   const { armedNodes, disarmNode, releaseArmed, restoreArmed } = useConversationUI().armed
   // Keep words, caret, chosen @ handles and the dismissed token together across remounts.
   // `taken` grants node context only while its word remains in the draft.
-  const { draft, setDraft, taken, setTaken, caret, setCaret, dismissed, setDismissed, recover, retry, setRetry } = createMessageDraft(() => {
+  const { draft, setDraft, taken, setTaken, caret, setCaret, dismissed, setDismissed, recover, retry, setRetry, into } = createMessageDraft(() => {
     const state = props.chat.state()
     const agent = agentIn(state)
     return agent === null || state.session === null
@@ -246,14 +251,12 @@ export function Composer(props: {
    *  this one is created before the JSX that binds `value`, so measuring here
    *  would read the previous message on every keystroke. One turn later the
    *  binding has run and the field holds what the draft says. */
-  createEffect(
-    on(draft, () => {
-      queueMicrotask(() => {
-        const field = input
-        if (field !== undefined) fit(field)
-      })
-    }),
-  )
+  createEffect(() => draft(), () => {
+    queueMicrotask(() => {
+      const field = input
+      if (field !== undefined) fit(field)
+    })
+  })
 
   /**
    * What either file DOOR does with what it was handed.
@@ -306,17 +309,29 @@ export function Composer(props: {
    * ... AND THE WORDS COME BACK TO THE BOX when the reason they did not go is
    * that nobody is signed in.
    *
-   * READ ONLY WHEN THE BOX IS EMPTY, and only once per row
-   * ({@link Chat.takeBack}, which is where the once lives): reading it on every
-   * keystroke is what makes a hand-back rather than a fight, and reading it at
-   * all is what keeps somebody's own words from being stranded in a transcript
-   * that is about to be replayed away.
+   * ONCE PER ROW ({@link Chat.takeBack}, which is where the once lives), and
+   * the compute READS THE REFUSAL ALONE. It used to read the draft too — "only
+   * while the box is empty" — which made this an effect that wrote a value its
+   * own inputs are a function of: the hand-back landed, `draft` moved, the
+   * effect ran again, and the panel painted the empty box before the words
+   * arrived in it. The rule the draft read was there for is kept where it
+   * belongs, INSIDE the write, which is handed what the box holds: an empty
+   * box takes the words, and a box somebody has typed in since keeps theirs
+   * with the refused ones put above them — the same way a page hands an
+   * opening gesture to the conversation it opened (`../agents/Page.tsx`'s
+   * `keepMessage`). Nothing is dropped either way, which is the whole promise.
    */
-  createEffect(() => {
-    if (draft() !== "") return
-    const words = props.chat.takeBack()
-    if (words !== null) setDraft(words)
-  })
+  createEffect(
+    // WHICH BIN THE WORDS GO BACK INTO is read HERE, in the compute, and
+    // handed to the setter below: an effect's apply is not a tracking scope,
+    // so a read taken there is one nothing can follow
+    // (`./message-draft.ts`'s `into`).
+    () => ({ words: props.chat.takeBack(), bin: into() }),
+    ({ words, bin }) => {
+      if (words === null) return
+      setDraft(before => before === "" ? words : `${words}\n${before}`, bin)
+    },
+  )
 
 
   /**
@@ -331,12 +346,11 @@ export function Composer(props: {
    * Deduped with the armed door winning its place: a node armed from a row and
    * then also named in the sentence is one node, and one chip.
    */
-  const subjects = createMemo<ReadonlyArray<string>, undefined>(
+  const subjects = createMemo<ReadonlyArray<string>>(
     // A `Set` keeps insertion order and the FIRST occurrence wins, which is the
     // dedupe rule stated above without a filter to spell it (`../edges/named.ts`
     // leans on the same guarantee).
     () => [...new Set([...armedNodes(), ...namedIn(draft(), taken())])],
-    undefined,
     // BY VALUE, because this list is a QUESTION and not a rendering: what reads
     // it asks the server what these ids are called ({@link ./chips.ts}), and
     // what feeds it is the DRAFT — so every keystroke of a sentence with one
@@ -354,8 +368,13 @@ export function Composer(props: {
    *  a dangling `see` does and for the same reason: the strip says what is
    *  armed rather than going blank about it. */
   const titles = createChipTitles(subjects)
-  const armed = createMemo<ReadonlyArray<Chip>>(() =>
-    subjects().map((id) => ({ id, title: titles().get(id) ?? id }))
+  const armed = createMemo<ReadonlyArray<Chip>>(
+    () => subjects().map((id) => ({ id, title: titles().get(id) ?? id })),
+    // BY VALUE, for `subjects`' own reason one line up: the ids are gated, but
+    // the titles arrive a round trip later and this list mints a fresh object
+    // per chip on every answer — so the strip, and every chip in it, was
+    // rebuilt whenever anything the set knows about moved.
+    { equals: (was, now) => was.length === now.length && was.every((one, at) => one.id === now[at]?.id && one.title === now[at]?.title) },
   )
 
   /**
@@ -370,29 +389,52 @@ export function Composer(props: {
    */
   const trigger = createMemo<Completing | null>(() => completingIn(draft(), caret()))
 
-  /** ...and what is OFFERED, which is that minus a dismissal and plus the
-   *  button: the button asks for the whole command list whatever the line
-   *  says, which is the point of it. Two memos rather than one because the
-   *  effect below needs the answer BEFORE the dismissal is applied — a rule
-   *  that read the dismissed value would clear its own reason. */
+  /**
+   * WHICH STRETCH OF ARMING THE BOX IS IN — a number that moves every time it
+   * stops naming anything (a newline or tab, the query cap exceeded, the `@`
+   * removed, the caret moved outside the span).
+   *
+   * A DISMISSAL LASTS AS LONG AS THE THING IT WAS ABOUT, and this is what says
+   * which thing that was. Escape shuts the list over the word being typed and
+   * keeps it shut while that word goes on being typed; a second `@` typed
+   * where the first one was is a new stretch, so it comes up offered — the
+   * token alone is only the KIND and the OFFSET and could not tell them apart.
+   *
+   * IT USED TO BE AN EFFECT clearing the dismissal when nothing was armed, and
+   * the dismissal is what the list below reads: an effect writing a value its
+   * own inputs are a function of, so the list ran once against the stale
+   * dismissal and again after the clear landed. Stamped, the answer is a
+   * derivation and there is nothing to clear.
+   *
+   * IT RESUMES FROM THE DISMISSAL ITSELF, because the dismissal outlives this
+   * composer and a counter that started again at zero did not: the unsent
+   * words belong to the CONVERSATION (`./message-draft.ts`), so the same
+   * sentence — and the Escape somebody pressed over it — comes back in a
+   * fold, on the chat's own page, and in the next composer opened on it.
+   * Starting from nothing stamped the same word a different number and the
+   * list came back up over a sentence the reader had already put it away on
+   * (`chat_completion_dismissal_lifecycle.feature`'s third scenario). The
+   * dismissal carries the number it was made with, so reading it back is the
+   * whole of the resumption — a MAXIMUM rather than an assignment, since two
+   * composers on one conversation must not walk each other backwards.
+   */
+  const stretch = createMemo<number>((was) => {
+    const kept = Number(dismissed()?.split("\u0000")[0] ?? 0)
+    const base = Math.max(was ?? 0, Number.isFinite(kept) ? kept : 0)
+    return trigger() === null ? base + 1 : base
+  })
+  /** A dismissal, written down with the stretch it was made in. */
+  const stamped = (completing: Completing): string => `${stretch()}\u0000${tokenOf(completing)}`
+
+  /** ...and what is OFFERED, which is the trigger minus a dismissal and plus
+   *  the button: the button asks for the whole command list whatever the line
+   *  says, which is the point of it. */
   const found = createMemo<Completing | null>(() => {
     const now = trigger()
     if (asked()) {
       return now?.kind === "command" ? now : { kind: "command", from: 0, query: "" }
     }
-    return now === null || tokenOf(now) === dismissed() ? null : now
-  })
-
-  // A DISMISSAL LASTS AS LONG AS THE THING IT WAS ABOUT. Escape shuts the list
-  // over the word being typed and keeps it shut while that word goes on being
-  // typed — but the moment nothing is armed (a newline or tab, the query cap
-  // exceeded, the `@` removed, or the caret moved outside the span), it clears.
-  // Without this the token is only the KIND and the OFFSET, so a second `@`
-  // typed where the first one was would come up already dismissed — a list
-  // that never returns for the rest of the message, for a key pressed about
-  // one word.
-  createEffect(() => {
-    if (trigger() === null) setDismissed(null)
+    return now === null || stamped(now) === dismissed() ? null : now
   })
 
   /** The served directory's paths — the two key sets this tab already holds
@@ -507,12 +549,25 @@ export function Composer(props: {
             if (offer.kind === "node") {
               setTaken((already) => new Set(already).add(offer.value))
             }
-            setDismissed(tokenOf(completing))
+            setDismissed(stamped(completing))
             rewrite(completed(draft(), completing, offer.value, caret()))
           },
         }))
     }
-  })
+  },
+  // BY WHAT A ROW SAYS, because the two lists under this are minted: a frame
+  // of the agent's commands or an answer that named the same nodes hands back
+  // the same rows in fresh objects, and an identity gate that never closes
+  // rebuilt the whole menu — its cursor, its bindings and the row under the
+  // keyboard — on every one of them (Solid's UNSTABLE_MEMO_OUTPUT). The takes
+  // are closures over the draft and the caret READ WHEN THE ROW IS TAKEN, so
+  // two rows that say the same thing do the same thing.
+  { equals: (was, now) => was.length === now.length && was.every((one, at) => {
+    const other = now[at]
+    return other !== undefined && one.value === other.value && one.label === other.label
+      && one.hint === other.hint && one.from === other.from && one.place === other.place
+      && one.section === other.section && one.taking === other.taking
+  }) })
 
   const open = () => rows().length > 0
 
@@ -523,14 +578,9 @@ export function Composer(props: {
   // thing to do with either is ask about it. One effect over the whole strip,
   // because "the caret goes to the box" is one rule and two of them would be
   // two chances to focus twice on a drop that also armed something.
-  createEffect(
-    on(
-      () => props.holding.pending().length + armedNodes().length,
-      (now, before) => {
-        if (before !== undefined && now > before) input?.focus()
-      },
-    ),
-  )
+  createEffect(() => props.holding.pending().length + armedNodes().length, (now, before) => {
+    if (before !== undefined && now > before) input?.focus()
+  })
 
   /**
    * THE BOX IS SPENT — one gesture has consumed the line, so the words go, the
@@ -671,18 +721,16 @@ export function Composer(props: {
    * what the chip is read from anyway.
    */
   const rewrite = (next: Written) => {
-    // Focus reads the caret into the shared draft too. Keep it in this batch:
-    // otherwise that notification can reapply the OLD text between the DOM
-    // rewrite and setDraft, moving a mid-sentence caret to the end.
-    batch(() => {
-      if (input !== undefined) {
-        input.value = next.text
-        input.setSelectionRange(next.caret, next.caret)
-        input.focus()
-      }
-      setDraft(next.text)
-      setCaret(next.caret)
-    })
+    // Focus reads the caret into the shared draft too, and what it reads is the
+    // OLD text — so the draft is written AFTER the focus and never before it.
+    // Solid applies both writes at the flush, in the order they were made.
+    if (input !== undefined) {
+      input.value = next.text
+      input.setSelectionRange(next.caret, next.caret)
+      input.focus()
+    }
+    setDraft(next.text)
+    setCaret(next.caret)
   }
 
   const insertCarried = (text: Insertion) => rewrite(insertAt(draft(), caret(), text))
@@ -723,7 +771,7 @@ export function Composer(props: {
    *  and the next Enter is the send it was meant to be. */
   const dismiss = () => {
     const completing = found()
-    if (completing !== null) setDismissed(tokenOf(completing))
+    if (completing !== null) setDismissed(stamped(completing))
     setAsked(false)
   }
 
@@ -738,7 +786,132 @@ export function Composer(props: {
     input?.focus()
   }
 
+  /**
+   * WHICH ROW THE KEYBOARD IS ON — this row's, and not the list's.
+   *
+   * It lived in {@link ./CompletionMenu.tsx} while that component was also
+   * where the keys were answered, and the two had to move together: a menu is
+   * mounted only while there are rows, so taking a row — which empties the
+   * list — took the ANSWERER off the page with it. A retype and an `Enter` in
+   * one task then found no handler at all and the box sent the sentence the
+   * reader was only completing (`a_stale_enter_spends_nothing.feature`'s last
+   * two steps). "Enter belongs to the list when the box names something with
+   * rows" is a fact about the BOX, which outlives every list it opens, so it
+   * is decided here and the menu draws what this decided.
+   */
+  const selection = createCompletionSelection(found, rows)
+
+  /** Is the caret in THIS box, and is the page it is on the one in front —
+   *  one of several retained folds can offer a completion at once, and only
+   *  the one somebody is typing in takes keys. */
+  const shown = useShown()
+  const [focused, setFocused] = createSignal(false)
+  const topmost = topmostWhileOpen(() => shown() && focused() && open())
+
+  /** The key is the list's, and nothing else on the page gets to see it: the
+   *  box's own `onKey` below sends on `Enter`, and a key that reached it after
+   *  a row had been taken would send the message the reader was completing. */
+  const claim = (event: KeyboardEvent): void => {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  /** Take the row at `at`, if the list has one there — the keyboard's half of
+   *  a click on it. */
+  const takeRow = (event: KeyboardEvent, at: number | null): void => {
+    const chosen = at === null ? undefined : rows()[at]
+    if (chosen === undefined) return
+    // CLAIMED FIRST, and whether it spends anything is the next question: a
+    // list is on screen under the caret, and an `Enter` falling through to the
+    // send would spend the sentence rather than the row.
+    claim(event)
+    // ...and a row of a word the reader has typed past spends nothing, in
+    // silence ({@link ./CompletionMenu.tsx}'s `MenuRow.taking`). The rows catch
+    // up a moment later and the same press means what it says.
+    spendRow(chosen, (row) => row.take())
+  }
+
+  /**
+   * THE LIST'S KEYS, bound on the DOCUMENT in the capture phase and for as
+   * long as this composer stands.
+   *
+   * CAPTURE, because the box owns `Enter` for sending and the list has to be
+   * asked first; the ROW's own handler would be too late, and a key answered
+   * after the list had been read as closed is the send this whole arrangement
+   * exists against.
+   *
+   * FOR THE COMPOSER'S LIFETIME rather than the list's, which is the half that
+   * was wrong: see {@link selection}.
+   */
+  const onListKey = (event: KeyboardEvent): void => {
+    // THE KEY DECIDES AGAINST THE BOX AS IT STANDS. A keystroke and the key
+    // that answers it can land in ONE task — the browser dispatches `input`
+    // and `keydown` back to back for a paste-and-Enter, and
+    // `../../../../../tests/support/atonce.ts` opens that window on purpose —
+    // and a write is only READ after the microtask that drains it. Without
+    // this, `Tab` and `Enter` would be answered against the word the reader
+    // has already typed past: the list, the row under the cursor and the
+    // freshness gate ({@link ./CompletionMenu.tsx}'s `MenuRow.taking`) would
+    // all be the previous keystroke's. Drained here rather than inside the
+    // gate, because WHETHER THERE IS A LIST is read here too.
+    flush()
+    if (!open() || !shown()) return
+    // Aimed at the box this list completes, or it is not this list's: a key
+    // somewhere else on the page is not the completion's however topmost it
+    // is. With a list up, `Enter` on the preferences trigger used to be
+    // answered here.
+    if (event.target !== input) return
+    // Not while something is over it: a key belongs to the panel that was
+    // opened last, and this handler is the one place on the page that could
+    // take it before that panel is even asked.
+    if (!topmost()) return
+    if (event.key === "Tab") {
+      takeRow(event, selection.suggested())
+      return
+    }
+    const action = listKey(event)
+    if (action === null) return
+    if (action === "next") {
+      claim(event)
+      selection.step(1)
+    }
+    if (action === "prev") {
+      claim(event)
+      selection.step(-1)
+    }
+    if (action === "take") takeRow(event, selection.selected())
+    if (action === "dismiss") {
+      claim(event)
+      dismiss()
+    }
+  }
+
+  onSettled(() => {
+    const box = input
+    if (box === undefined) return
+    const gained = () => setFocused(true)
+    const lost = () => setFocused(false)
+    setFocused(document.activeElement === box)
+    box.addEventListener("focus", gained)
+    box.addEventListener("blur", lost)
+    document.addEventListener("keydown", onListKey, true)
+    return () => {
+      box.removeEventListener("focus", gained)
+      box.removeEventListener("blur", lost)
+      document.removeEventListener("keydown", onListKey, true)
+    }
+  })
+
   const onKey = (event: KeyboardEvent) => {
+    // THE KEY DECIDES AGAINST THE BOX AS IT STANDS, which is the list's rule
+    // one layer down ({@link ./CompletionMenu.tsx}'s `onKey`) and is this
+    // handler's for the same reason: a keystroke and the key that answers it
+    // can land in ONE task — the browser dispatches `input` and `keydown` back
+    // to back for a paste-and-Enter — and a write is only READ after the
+    // microtask that drains it. The list drains it when there is a list; when
+    // the box is naming nothing there is no list on screen and no capture
+    // handler, and Enter sent the words the reader had already typed over.
+    flush()
     if (event.key === "Escape") {
       // NOTHING ON SCREEN TAKES NOTHING (`../complete/completing.tsx`'s rule,
       // kept). A visible list answers Escape itself, in the capture phase, so
@@ -799,8 +972,7 @@ export function Composer(props: {
           completing={found()}
           rows={rows()}
           asked={nodesNamed.answering() ?? undefined}
-          within={() => input}
-          onDismiss={dismiss}
+          selected={selection.selected()}
         />
       </Show>
 
@@ -898,28 +1070,34 @@ export function Composer(props: {
         rows={2}
         placeholder={working() ? "…or say the next thing" : "Ask the agent…"}
         value={draft()}
-        // ONE KEYSTROKE IS ONE QUESTION, which is what `batch` buys and it is
-        // not a micro-optimisation: the list is a memo of the draft AND the
-        // caret, both of which every character moves, and Solid does not batch
-        // an event handler — so two writes ran the whole of `offers()` twice
-        // for one key, the second time to the same answer.
+        // ONE KEYSTROKE IS ONE QUESTION, and the writes below are what it costs:
+        // the list is a memo of the draft AND the caret, both of which every
+        // character moves, and Solid lands the writes of one handler together —
+        // so `offers()` is recomputed once per key rather than once per write.
         //
-        // What is claimed here is the COUNT — one recompute where there were
-        // two — because that is what this can be held to; what a recompute
-        // costs is the matcher's, and `@olai/format`'s `filter.bench.ts` is
-        // where that number lives (about 10ms per keystroke over 20k nodes, so
-        // the pair was around a 16ms frame). An earlier version of this comment
-        // quoted a before-and-after in milliseconds for the `batch` itself,
-        // which no bench in this repo measured: that bench runs the matcher and
-        // never Solid, so the two figures were two runs of the same arm.
+        // What is claimed here is the COUNT — one recompute per keystroke —
+        // because that is what this can be held to; what a recompute costs is
+        // the matcher's, and `@olai/format`'s `filter.bench.ts` is where that
+        // number lives (about 10ms per keystroke over 20k nodes).
         onInput={(event) => {
-          batch(() => {
-            setDraft(event.currentTarget.value)
-            readCaret()
-            // Typing takes the popover back off the button: what is on screen
-            // should be what the line says, not what a click said a moment ago.
-            setAsked(false)
-          })
+          setDraft(event.currentTarget.value)
+          readCaret()
+          // Typing takes the popover back off the button: what is on screen
+          // should be what the line says, not what a click said a moment ago.
+          setAsked(false)
+          // ...AND THE BOX IS WHAT IT SAYS BEFORE THE NEXT KEY IS DISPATCHED.
+          // A keystroke and the key that answers it can land in ONE task (a
+          // paste-and-Enter, `../../../../../tests/support/atonce.ts`), and
+          // the dismissal stack takes its reading of who is on top at the
+          // START of that key's gesture (`@olai/web/client/topmost.ts`'s
+          // `gestureBegins`, a window-capture listener that nothing on the
+          // document can get in front of). Drained in the handler that
+          // answers the key, the list exists but its TICKET does not — the
+          // gesture found this composer holding none — so the key fell
+          // through and sent the sentence the reader was completing. Drained
+          // here, what the box says and what it holds are both true by the
+          // time the next event is dispatched.
+          flush()
         }}
         // The caret is the element's own answer, so everything that could have
         // moved it re-reads it — a click into the middle of a sentence arms the
@@ -1005,7 +1183,13 @@ export function Composer(props: {
         </div>
       </Show>
 
-      <div class="mt-2 flex items-center gap-2">
+      {/* THE ROW WRAPS. On a phone a running turn adds Cancel and Interrupt
+          beside Send, and four buttons and a spacer are wider than the screen:
+          unwrapped, Send was pushed past its right edge, so the page grew
+          wider than the phone, the browser zoomed out to fit it, and the
+          window's height (and with it the scroll's floor) changed under the
+          conversation following its newest line. */}
+      <div class="mt-2 flex flex-wrap items-center gap-2">
         {/* One tap to the library, on every device — and on a phone one of
             THREE doors, beside photo and video capture. There is deliberately
             no `capture` on THIS input: a file is often already in the library,

@@ -1,4 +1,3 @@
-import { Dynamic } from "solid-js/web"
 /**
  * A node's properties, as a RUN OF CHIPS: `key value` pairs on one wrapping
  * line, the key small and muted, the value first-class — a compact byline under
@@ -154,8 +153,7 @@ import { Dynamic } from "solid-js/web"
  */
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
 import { TESTID as IDS_UI_PRIMITIVES } from "@olai/ui-primitives/testids.ts"
-import { Key } from "@solid-primitives/keyed"
-import { createMemo, createSignal, For, Index, Show } from "solid-js"
+import { createMemo, createSignal, For, Show } from "solid-js"
 
 import type { Entry } from "olai-plugin-outlines/property-values"
 import { type Door, doorFor } from "./door.ts"
@@ -173,6 +171,7 @@ import { type ClosedBy, type Editing, leavingCommits, openedOn, sending, writes 
 import { Link } from "olai-plugin-navigation/routing"
 import { useDoors, useLicences, useNames } from "../reading.tsx"
 import { composing } from "@olai/web/client/composition.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import type { Said } from "@olai/web/client/saying.ts"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
@@ -311,7 +310,32 @@ export function PropsDrawer(props: {
    * scope the answer has. It used to be a signal on the ROW, held there because
    * the panel it opened was the row's — and the panel is gone.
    */
-  const [editing, setEditing] = createSignal<Editing | null | undefined>(undefined)
+  const [opened, setEditing] = createSignal<Editing | null | undefined>(undefined, {
+    name: "drawer.opened",
+  })
+  /**
+   * ...AND WHICH CHIP IS OPEN ON SCREEN, which is that answer against the run
+   * the node actually has: an editor open on a key the node no longer carries
+   * is closed, DERIVED rather than written.
+   *
+   * The case is the agent's write dropping the key under an open, typed box
+   * (`../../e2e/features/properties.feature`). The chip is disposed with the
+   * key, its disposal blurs the `<input>`, and the blur commits at the gate
+   * and shuts the editor — a write landing one flush AFTER the frame that
+   * took the key, so the run was laid out once against an editor on a key
+   * that had gone and again after the shutting (Solid says so,
+   * EFFECT_RELAY_TEAR). Read as a question about the entries, the editor is
+   * shut by the very frame that took its key, and the blur's own commit has
+   * nothing left to shut — it makes no write at all ({@link commit} asks this
+   * answer before closing), so the run is laid out once. The COMMIT is
+   * untouched: it rides the blur with the snapshot the box opened on, and the
+   * op's own gate is what refuses it.
+   */
+  const editing = createMemo(() => {
+    const held = opened()
+    if (held === undefined || held === null) return held
+    return props.entries.some((entry) => entry.key === held.key) ? held : undefined
+  }, { name: "drawer.editing" })
   /**
    * WHICH LIVE PANE IS OPEN, by the property's key — one per RUN, exactly as
    * the editor above is one per run and for the same reason: opening a second
@@ -322,7 +346,7 @@ export function PropsDrawer(props: {
    * makes about why `opened` is handed in rather than owned. `undefined` is
    * closed.
    */
-  const [paned, setPaned] = createSignal<string | undefined>(undefined)
+  const [paned, setPaned] = createSignal<string | undefined>(undefined, { name: "drawer.paned" })
   /** Is the ADD chip open — this run's own answer, or the caller asking for one
    *  ({@link PropsDrawer.adding}). One reading, so the two doors cannot end up
    *  drawing two boxes. */
@@ -355,8 +379,7 @@ export function PropsDrawer(props: {
       editing()?.key,
       (key, value) => licences()(props.from, key, value),
       DRESSINGS,
-    )
-  )
+    ), { name: "drawer.laid" })
 
   /** Shut whichever editor is open, from either door. */
   const close = (): void => {
@@ -365,7 +388,27 @@ export function PropsDrawer(props: {
   }
 
   const commit = async (was: Editing | null, key: string, value: string): Promise<void> => {
-    close()
+    /**
+     * THE WRITE IS THE GESTURE'S, and only a gesture that left this run's own
+     * editor open has one to make.
+     *
+     * A chip whose key was dropped under an open box is disposed by the frame
+     * that took the key, its disposal blurs the `<input>`, and this is the
+     * commit that blur makes — which still sends, because the refusal is the
+     * expected answer to that gesture (the said line below outlives the run
+     * for it). What it must NOT do is shut an editor {@link editing} has
+     * already shut: that write lands one flush after the frame that took the
+     * key, so the run is laid out once against the dropped key and again after
+     * the shutting (Solid says so, EFFECT_RELAY_TEAR). Asked of the derived
+     * answer rather than of the signal behind it, because the derivation is
+     * what the screen is drawn from.
+     *
+     * The CALLER's ask is answered either way ({@link PropsDrawer.adding} is
+     * the one door that opens an editor this signal never names), which is
+     * what {@link close} does in one line for the gestures that abandon.
+     */
+    if (editing() !== undefined) setEditing(undefined)
+    props.onAddingEnd?.()
     if (!writes(was, key, value)) {
       // Nothing to send, and nothing to say about it: this is a chip somebody
       // opened and left alone, which happens several times a minute.
@@ -386,13 +429,13 @@ export function PropsDrawer(props: {
           class="mt-0.5 mb-1 flex flex-wrap items-baseline gap-1 text-body leading-snug"
           data-testid={IDS_UI_PRIMITIVES.props}
         >
-        {/* `<Key>`, not `<For>`, for the reason the tree uses it
-            (`../Tree.tsx`): `customEntries` mints fresh entries from a node
+        {/* A KEYED `<For>`, not the default one, for the reason the tree uses
+            it (`../Tree.tsx`): `customEntries` mints fresh entries from a node
             that is itself a fresh object per frame on a ROW, so drawn by
             reference every chip of every row would be rebuilt on every frame
             of the page. Keyed by {@link keyOf}, which is where the one thing
             that could collide is answered. */}
-        <Key each={laid().run} by={keyOf}>
+        <For each={laid().run} keyed={keyOf}>
           {(laid) => (
             <>
               <Chip
@@ -418,20 +461,32 @@ export function PropsDrawer(props: {
                   line at all (`./live.ts`). It gets the `opened` answer and
                   the toggle rather than holding either, so pressing a second
                   one closes the first; the toggle is withheld from a dressing
-                  that registered no pane, and then the face is a readout. */}
-              <Dynamic component={laid().chip}
-                entry={laid().entry}
-                onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: laid().entry.key, value: laid().entry.value })}
-                chrome={BLOCK_CHROME}
-                opened={paned() === laid().entry.key}
-                onToggle={laid().pane === undefined ? undefined : () => {
-                  const key = laid().entry.key
-                  setPaned(was => was === key ? undefined : key)
-                }}
-              />
+                  that registered no pane, and then the face is a readout.
+
+                  CALLED AS A COMPONENT, not through `<Dynamic>`, and that is
+                  what makes a plugin's face answerable for itself: Solid calls
+                  a dynamic component inside a plain `untrack` (`dynamicCore`),
+                  which has no owner of its own and no strict-read window — so
+                  a face that reads a signal in its body neither follows it nor
+                  is reported, and the finding this app's judge exists to hear
+                  (`packages/tests/features/solid_diagnostics.feature`) was
+                  never raised. Keyed, because a face replaced is a different
+                  face: the plugin that hung it was rebuilt. */}
+              <Show when={laid().chip} keyed>{(Face) => (
+                <Face
+                  entry={laid().entry}
+                  onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: laid().entry.key, value: laid().entry.value })}
+                  chrome={BLOCK_CHROME}
+                  opened={paned() === laid().entry.key}
+                  onToggle={laid().pane === undefined ? undefined : () => {
+                    const key = laid().entry.key
+                    setPaned(was => was === key ? undefined : key)
+                  }}
+                />
+              )}</Show>
             </>
           )}
-        </Key>
+        </For>
         <Show when={naming()}>
           <NewChip
             onCommit={(key, value) => void commit(null, key, value)}
@@ -471,10 +526,15 @@ export function PropsDrawer(props: {
           belongs to the block, because a block already owns the width a chip
           never had. Outside the run's `<Show>` for the said line's reason
           below: a run can be empty of chips and still have blocks in it. */}
-      <Key each={laid().blocks} by={one => one.entry.key}>{one =>
-        <Dynamic component={one().block} entry={one().entry} chrome={BLOCK_CHROME}
-          onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: one().entry.key, value: one().entry.value })} />
-      }</Key>
+      <For each={laid().blocks} keyed={one => one.entry.key}>{one =>
+        // CALLED AS A COMPONENT, for the chip's reason above: a face reached
+        // through `<Dynamic>` runs inside a plain `untrack` with no owner and
+        // no strict-read window, so nothing it does is named or judged.
+        <Show when={one().block} keyed>{(Face) => (
+          <Face entry={one().entry} chrome={BLOCK_CHROME}
+            onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: one().entry.key, value: one().entry.value })} />
+        )}</Show>
+      }</For>
       {/* THE OPEN LIVE PANE — what a chip's press opened, drawn HERE rather
           than beside the chip for the reason a block is a block: a chip is an
           inline box in a wrapping line and cannot carry a grid, so the pane
@@ -484,10 +544,12 @@ export function PropsDrawer(props: {
           matrix's own clock cost a person looking at it (`../ci/RunMatrix.tsx`).
           Placed after the blocks so a node with both keeps the door-and-row
           reading order the file's own key order gives it. */}
-      <Key each={laid().run.filter(one => one.pane !== undefined && paned() === one.entry.key)} by={one => one.entry.key}>{one =>
-        <Dynamic component={one().pane} entry={one().entry} chrome={BLOCK_CHROME}
-          onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: one().entry.key, value: one().entry.value })} />
-      }</Key>
+      <For each={laid().run.filter(one => one.pane !== undefined && paned() === one.entry.key)} keyed={one => one.entry.key}>{one =>
+        <Show when={one().pane} keyed>{(Face) => (
+          <Face entry={one().entry} chrome={BLOCK_CHROME}
+            onOpen={props.onSet === undefined ? undefined : () => setEditing({ key: one().entry.key, value: one().entry.value })} />
+        )}</Show>
+      }</For>
       {/* THE ANSWER OUTLIVES THE RUN. The line hangs off the drawer's own
           component rather than beside the chips, because one answer needs
           exactly that: a chip whose key was dropped under its open, typed
@@ -513,6 +575,17 @@ export function PropsDrawer(props: {
  *  the same pair the real lookup does so the two are one type at the call
  *  site, and reads neither. */
 const NO_DOOR = (_key: string, _value: string): null => null
+
+/** WHEN TWO READINGS OF ONE CHIP'S DOORS ARE THE SAME ANSWER: member by
+ *  member, by identity. A door is minted per lookup, so two readings that
+ *  found one agree only by chance — but the commonest chip of all has NO door
+ *  behind any of its members, and that answer is a list of `null`s the memo
+ *  below would otherwise re-publish, new and equal, on every frame the node's
+ *  store moves (Solid says so, UNSTABLE_MEMO_OUTPUT). */
+const sameDoors = (
+  was: ReadonlyArray<Door | null>,
+  is: ReadonlyArray<Door | null>,
+): boolean => sameList(was, is)
 
 /** The box one fact sits in. A pill for the ordinary chip; the corners are
  *  eased off when it has a fold in it, because a disclosure opening inside a
@@ -556,7 +629,7 @@ function Chip(props: {
   const doors = createMemo(() => {
     const ask = props.entry.system ? NO_DOOR : props.doorOf
     return props.entry.values.map((one) => ask(props.entry.key, one))
-  })
+  }, { name: "chip.doors", equals: sameDoors })
   /**
    * Does this value fold?
    *
@@ -573,8 +646,13 @@ function Chip(props: {
    * door's own tip to a pointer, and by the text itself to everybody else
    * ({@link Clamped}). That is the display folded and the link kept.
    */
-  const folds = () =>
-    props.entry.value.length > FOLDS_PAST && doors().every((one) => one === null)
+  // A MEMO, not a plain accessor: it is read by a class list and by two
+  // `<Show>`s, and a class list is a fresh ARRAY per run that no equality can
+  // close over (Solid says so, UNSTABLE_MEMO_OUTPUT). Its inputs are re-read
+  // on every frame the node's store publishes; gated here, the three readers
+  // hear only an answer that moved.
+  const folds = createMemo(() =>
+    props.entry.value.length > FOLDS_PAST && doors().every((one) => one === null))
   /**
    * WHICH CHIPS OPEN FOR EDITING: every custom one, lists included.
    *
@@ -597,11 +675,13 @@ function Chip(props: {
   const opens = () => (props.entry.system ? undefined : props.onOpen)
   return (
     <span
-      class={CHIP}
-      classList={{
-        "items-baseline rounded-full": !folds(),
-        "items-start rounded-control": folds(),
-      }}
+      class={[
+        CHIP,
+        {
+          "items-baseline rounded-full": !folds(),
+          "items-start rounded-control": folds(),
+        },
+      ]}
       data-testid={IDS_UI_PRIMITIVES.prop}
       data-key={props.entry.key}
       data-system={props.entry.system ? "true" : undefined}
@@ -609,6 +689,7 @@ function Chip(props: {
       <Handle label={props.entry.key} onOpen={opens()} />
       <Show
         when={props.open}
+        keyed
         fallback={
           <Show
             when={folds()}
@@ -634,13 +715,16 @@ function Chip(props: {
         }
       >
         {(was) => {
-          // READ ONCE, AT THE DRAW, and held — never called back from the
-          // commit. It is the right value either way (an open editor's snapshot
-          // does not move), and reading the `<Show>` accessor from a handler
-          // that fires as the box goes is reading it after this branch has
-          // unmounted, which Solid reports as a stale-value error — a blur IS
-          // that moment, since committing is what closes the editor.
-          const snapshot = was()
+          // KEYED, so the snapshot arrives as the value it is and is held —
+          // never called back from the commit. It is the right value either
+          // way (an open editor's snapshot does not move), and calling a
+          // `<Show>` accessor from a handler that fires as the box goes is
+          // reading it after this branch has unmounted, which Solid reports
+          // as a stale-value error — a blur IS that moment, since committing
+          // is what closes the editor. Calling it at the top of this callback
+          // was the same read one turn earlier, in a scope that tracks
+          // nothing.
+          const snapshot = was
           /** ONE OPEN'S ANSWER — minted beside the box, recorded at the two
            *  gestures that CLOSE it (and by the one that then commits, BEFORE
            *  the close: the close is what fires the blur this answers). Never
@@ -688,11 +772,11 @@ function Chip(props: {
  * The comma rides BETWEEN members rather than after each: unlike the run's old
  * dot it sits inside one chip and cannot start a line.
  *
- * `<Index>` rather than `<Key>` because these are STRINGS and a list may hold
- * the same one twice (`{"reviewer":["pi","pi"]}` is a badly written record, not
- * an impossible one) — one value handed to a keyed helper twice is a crash
- * rather than a wrong draw. Position is the honest identity for a list whose
- * members are its content.
+ * An UNKEYED `<For>` (`keyed={false}`) rather than a keyed one because these
+ * are STRINGS and a list may hold the same one twice (`{"reviewer":["pi","pi"]}`
+ * is a badly written record, not an impossible one) — one value handed to a
+ * keyed list twice is a crash rather than a wrong draw. Position is the honest
+ * identity for a list whose members are its content.
  */
 function Values(props: {
   readonly values: ReadonlyArray<string>
@@ -702,7 +786,7 @@ function Values(props: {
   readonly onOpen?: () => void
 }) {
   return (
-    <Index each={props.values}>
+    <For each={props.values} keyed={false}>
       {(value, index) => (
         <>
           <Show when={index > 0}>
@@ -715,7 +799,7 @@ function Values(props: {
           />
         </>
       )}
-    </Index>
+    </For>
   )
 }
 
@@ -1029,17 +1113,20 @@ function Box(props: {
   return (
     <input
       type="text"
-      class={`${TARGET} md:min-h-0 min-w-0 rounded-control border border-rule bg-paper px-1 py-0 text-ink`}
-      classList={{
-        "font-mono text-caption w-16": props.mono === true,
-        // `min-w-*` beside the `flex-1`, and it is load-bearing rather than
-        // taste: `flex: 1 1 0%` in a SHRINK-TO-FIT box (the chip is an
-        // `inline-flex`) resolves to no width at all when the box is empty,
-        // because there is no content for the chip to size itself around. An
-        // add chip on a 390pt screen drew a key box and a value box nobody
-        // could see or type in.
-        "flex-1 min-w-28 text-body": props.wide === true,
-      }}
+      class={[
+        TARGET,
+        "md:min-h-0 min-w-0 rounded-control border border-rule bg-paper px-1 py-0 text-ink",
+        {
+          "font-mono text-caption w-16": props.mono === true,
+          // `min-w-*` beside the `flex-1`, and it is load-bearing rather than
+          // taste: `flex: 1 1 0%` in a SHRINK-TO-FIT box (the chip is an
+          // `inline-flex`) resolves to no width at all when the box is empty,
+          // because there is no content for the chip to size itself around. An
+          // add chip on a 390pt screen drew a key box and a value box nobody
+          // could see or type in.
+          "flex-1 min-w-28 text-body": props.wide === true,
+        },
+      ]}
       data-testid={props.testid}
       data-key={props.about}
       placeholder={props.placeholder}
@@ -1060,8 +1147,16 @@ function Box(props: {
       autocomplete="off"
       autocorrect="off"
       autocapitalize="none"
-      spellcheck={false}
-      value={props.value}
+      spellcheck="false"
+      // THE DRAFT, not the value it opened on: this box is the one place the
+      // text lives while it is being typed, and the binding shares the
+      // template's grouped effect — so every other dynamic attribute here (the
+      // class list, the key, the placeholder) re-runs it, and bound to the
+      // OPENED value it wrote that back over what the person had typed
+      // (Solid says so, UNCOMMITTED_INPUT_OVERWRITTEN; the chip's own refusal
+      // scenario is where an agent's write mid-edit moved one of them). What
+      // the box opened on stays `props.value`, which is what a reopen re-reads.
+      value={held()}
       ref={(element) => {
         props.ref?.(element)
         // A MACROTASK, and not the `queueMicrotask` every other mount-focus in

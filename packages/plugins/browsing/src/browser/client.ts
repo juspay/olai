@@ -7,6 +7,7 @@ import { unenrolledStreamCall } from "@kolu/surface/client"
 import type { Effect, Stream } from "effect"
 import { type Accessor, createMemo } from "solid-js"
 import { DOWN, type Frame, type InputEvent, type ScreencastAsk, type Standing, type Tab } from "../wire.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 type Call<I, O = void> = (input: I) => Effect.Effect<O, unknown>
 
@@ -61,7 +62,16 @@ export const createBrowsing = (client: BrowsingClient): Browsing => {
       return next
     },
   })
-  const tabs = createMemo(() => [...(folded()?.values() ?? [])])
+  // THE FOLD HANDS BACK A FRESH MAP PER FRAME and the same `Tab` object for
+  // every row that did not move, so spreading it mints a new-but-identical
+  // array on every frame — an equality gate that never closes, waking every
+  // reader of the list for a frame that moved nothing (Solid's
+  // UNSTABLE_MEMO_OUTPUT). The list IS its rows, so that is what it is
+  // compared by.
+  const tabs = createMemo(() => [...(folded()?.values() ?? [])], {
+    equals: sameList,
+    name: "browsing.tabs",
+  })
   return {
     standing: () => standing() ?? DOWN,
     tabs,

@@ -9,7 +9,7 @@
  * the rows with the same cursor, and both send one write per take. Before this
  * file they were that TWICE — the same input with the same focus-on-attach
  * ritual, the same four-key switch, the same failure line, the same
- * `<Index>`-over-`Result` list at the same height, and the same `data-asked`
+ * non-keyed `<For>`-over-`Result` list at the same height, and the same `data-asked`
  * convention — differing only in a testid and in what a take sends. That is the
  * confession `../edit/RowPanel.tsx` was extracted on, one panel-kind over: a
  * rule held by two copies and a comment holds in one of them the day it
@@ -49,9 +49,9 @@
  * refused in the other direction.
  */
 import type { Claims } from "@olai/format"
-import type { Signal } from "solid-js"
 import type { NodeHit } from "@olai/format"
-import { type Accessor, createMemo, createSelector, createSignal, Index, onMount, Show } from "solid-js"
+import { type Accessor, createMemo, createSignal, flush, For, onSettled, Show, type Signal } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { listKey } from "@olai/web/client/keys.ts"
@@ -164,7 +164,7 @@ export function Shortlist(props: {
   const found = props.nodes(() => query(), "node")
   const hits = found.hits
   const cursor = createCursor(() => hits().length)
-  const isCurrent = createSelector(cursor.at)
+  const isCurrent = createMembership(() => [cursor.at()])
 
   /**
    * The verdict on every hit, in the order they are drawn — all `null` where
@@ -181,19 +181,19 @@ export function Shortlist(props: {
    * where a hit becomes a row for all four doors that draw this list.
    *
    * A MEMO rather than a call per binding, for {@link verdicts}' reason one
-   * block down: the four lines of a row each want it, and `<Index>` re-runs a
-   * binding rather than the row around it.
+   * block down: the four lines of a row each want it, and a non-keyed `<For>`
+   * re-runs a binding rather than the row around it.
    */
   const rows = createMemo(() => hits().map(hit => hitRow(hit)))
 
-  /** The row at `index`. `<Index>` walks the same list this is built from, so
+  /** The row at `index`. The list walks the same hits this is built from, so
    *  there is always one; the `!` is that, said. */
   const row = (index: number): HitRow => rows()[index]!
 
   // WHAT IS BEING JUDGED, handed to the door once — the accessor, not the
-  // answer. `onMount` rather than the component body so the hand-off is outside
-  // the render pass, and once rather than per answer because what the door
-  // needs is the list itself: it derives its question from this, and the
+  // answer. `onSettled` rather than the component body so the hand-off is
+  // outside the render pass, and once rather than per answer because what the
+  // door needs is the list itself: it derives its question from this, and the
   // verdicts it sends back arrive as `refusing.why`.
   //
   // NOT HANDED BACK when this list goes, which was tried and is worse: the
@@ -202,7 +202,7 @@ export function Shortlist(props: {
   // all — a round trip spent saying the gesture is over. A door reads this only
   // while it has something to ask about (`../move/moving.tsx` asks nothing with
   // no row standing), so a spent accessor is simply never read.
-  onMount(() => {
+  onSettled(() => {
     props.refusing?.asked?.(hits)
   })
 
@@ -267,7 +267,7 @@ export function Shortlist(props: {
         // somebody's query between the key and the match.
         autocorrect="off"
         autocapitalize="none"
-        spellcheck={false}
+        spellcheck="false"
         value={query()}
         // The caret goes here as the panel attaches — it was opened to be typed
         // in. `queueMicrotask` for the reason every other panel in this client
@@ -280,6 +280,18 @@ export function Shortlist(props: {
           cursor.top()
         }}
         onKeyDown={(event) => {
+          // THE KEY DECIDES AGAINST THE BOX AS IT STANDS. A keystroke and the
+          // key that answers it can land in ONE task — the browser dispatches
+          // `input` and `keydown` back to back for a paste-and-Enter, and
+          // `../../../../../tests/support/atonce.ts` opens that window on
+          // purpose — and a write is only READ after the microtask that
+          // drains it. Without this, `Enter` would be answered against the
+          // question the reader had already typed past: the freshness gate
+          // below ({@link Reading.taking}) would compare the rows on screen
+          // to the PREVIOUS query, find them current, and spend a row of a
+          // search nobody is making. Draining here rather than inside the
+          // gate, because the row the cursor is on is read here too.
+          flush()
           switch (listKey(event)) {
             // ESCAPE IS THE PANEL'S, and this arm exists to say so: it is
             // deliberately not answered here, so the key bubbles to whatever
@@ -345,9 +357,9 @@ export function Shortlist(props: {
       </Show>
 
       <ul class="m-0 max-h-56 list-none overflow-x-hidden overflow-y-auto p-0">
-        {/* `<Index>` rather than `<For>`: the rows are positional, there are at
-            most eight, and every keystroke mints fresh hits. */}
-        <Index each={hits()}>
+        {/* `keyed={false}` rather than a keyed list: the rows are positional,
+            there are at most eight, and every keystroke mints fresh hits. */}
+        <For each={hits()} keyed={false}>
           {(hit, index) => (
             // The verdict is a fact about the ROW rather than a tone: a hit
             // that cannot be taken is dimmed so a reader scanning the list can
@@ -355,7 +367,7 @@ export function Shortlist(props: {
             // the one under the cursor cannot.
             <li
               data-refused={verdicts()[index] === null ? undefined : "true"}
-              classList={{ "opacity-60": verdicts()[index] !== null }}
+              class={{ "opacity-60": verdicts()[index] !== null }}
             >
               <Result
                 claims={props.claims}
@@ -372,7 +384,7 @@ export function Shortlist(props: {
               />
             </li>
           )}
-        </Index>
+        </For>
       </ul>
 
       {/* `../Refused.tsx`, which is the component that exists so a refusal is

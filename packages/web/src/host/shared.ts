@@ -30,9 +30,9 @@
  * compiled and one the build compiled are meant to be the same kind of thing,
  * and this is what makes that true rather than nearly true.
  *
- * `solid-js/web` is in the table and is not a name an author may write
- * (`@olai/plugin-build`'s `imports.ts` refuses it): it is what the Solid
- * transform emits, so it has to be bound and must not be reachable.
+ * `@solidjs/web` is in the table and is not a name an author may write
+ * (`@olai/plugin-build`'s `imports.ts` refuses it): it is what Solid's
+ * compiler emits, so it has to be bound and must not be reachable.
  *
  * ## Written by the ENTRY, before anything mounts
  *
@@ -46,7 +46,7 @@ import { REGISTRY } from "@olai/plugin-build/shared"
 import * as api from "@olai/plugin-api"
 import * as effect from "effect"
 import * as solid from "solid-js"
-import * as solidWeb from "solid-js/web"
+import * as solidWeb from "@solidjs/web"
 
 ;(globalThis as Record<string, unknown>)[REGISTRY] = {
   // The BROWSER door of the plugin interface — the slots, the app's furniture
@@ -57,5 +57,5 @@ import * as solidWeb from "solid-js/web"
   "@olai/plugin-api": api,
   effect,
   "solid-js": solid,
-  "solid-js/web": solidWeb,
+  "@solidjs/web": solidWeb,
 }

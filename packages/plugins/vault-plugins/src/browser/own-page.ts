@@ -13,7 +13,8 @@
  * (`Cannot find module 'react/jsx-dev-runtime'`). The test asks it with faces
  * that answer words.
  */
-import { type Accessor, type Component, createComponent, type JSX, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { type Accessor, type Component, createComponent, Show } from "solid-js"
 
 import type { PluginPageFace } from "../slots.ts"
 

@@ -24,7 +24,7 @@
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { createEffect, createSignal, onCleanup, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { Portal } from "@solidjs/web"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import type { Said } from "@olai/web/client/saying.ts"
@@ -60,28 +60,32 @@ export function MenuSaid(props: { readonly said: Said | null }) {
     setAt({ left: box.left, top: box.bottom + 2 })
   }
 
-  createEffect(() => {
-    if (props.said === null) {
-      setAt(null)
-      return
-    }
-    measure()
-    window.addEventListener("resize", measure)
-    // Capture: the pane that moves under a line is not the window.
-    document.addEventListener("scroll", measure, true)
-    onCleanup(() => {
-      window.removeEventListener("resize", measure)
-      document.removeEventListener("scroll", measure, true)
-    })
-  })
+  createEffect(
+    () => props.said,
+    (said) => {
+      if (said === null) {
+        setAt(null)
+        return
+      }
+      measure()
+      window.addEventListener("resize", measure)
+      // Capture: the pane that moves under a line is not the window.
+      document.addEventListener("scroll", measure, true)
+      return () => {
+        window.removeEventListener("resize", measure)
+        document.removeEventListener("scroll", measure, true)
+      }
+    },
+  )
 
+  const mount = overlayRoot()
   return (
     <span ref={host} class="contents">
       <Show when={props.said}>
         {(message) => (
           <Show when={at()}>
             {(spot) => (
-              <Portal mount={overlayRoot()}>
+              <Portal mount={mount}>
                 {/* Out of flow, like the panel, so a word that widened the
                     gutter would move the whole outline sideways. It WRAPS,
                     because a refusal is a sentence rather than a word — the

@@ -1,7 +1,8 @@
 /** Static navigation contracts. Providers own browser history; route content
  * registers independently of any particular layout. */
 import { location, serviceTag } from "@olai/plugin-api/contracts"
-import type { Accessor, JSX } from "solid-js"
+import type { Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Route } from "./routes.ts"
 import type { Router, NavigationRouter } from "./routing.tsx"
 export const name = "navigation"
@@ -22,7 +23,9 @@ export interface Navigation extends NavigationRouter {
   /** Live report of an open pane; withdrawn when its owner leaves. */
   readonly info: (index: number) => PageInfo | undefined
   readonly focused: Accessor<PageInfo | undefined>
-  readonly report: (index: Accessor<number>, info: Accessor<PageInfo>) => void
+  /** Called in the page's body; the answer is the page's setup, for its
+   *  `onSettled`, and the report is withdrawn with the page. */
+  readonly report: (index: Accessor<number>, info: Accessor<PageInfo>) => () => () => void
   /**
    * THE FOUR ROUTE OPERATIONS THAT READ THE MOUNTED ROSTER — printing a URL,
    * parsing one, finding the mounted tenant behind one, and telling two pages

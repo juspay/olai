@@ -48,7 +48,7 @@ default:
 [parallel]
 [metadata("ci")]
 [doc("Run all checks in the CI pipeline")]
-check: typecheck test e2e kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold website
+check: typecheck test e2e e2e-shipped kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold website
 
 # Install deps (bun) and hydrate the @kolu/* sources from the npins kolu pin.
 # Each plugin's `npmTrees` leg is its own — the pi engine's MCP bridge tests
@@ -125,20 +125,33 @@ typecheck: install
 
 # Unit tests. THREE commands, one leg — and the second and third are not more suites.
 #
-# `bun test` resolves SolidJS's SERVER build, where a memo never re-runs,
-# `createResource` throws outright, an EFFECT never runs at all and `isServer`
-# is true (which is what `@solid-primitives/scheduled` reads to turn `debounce`
-# into a function that does nothing). That is fine for nearly everything (the
-# packages that are not the browser want that resolution, and most of the
-# client's own Solid tests stick to signals and memos), and it is why the tab's
-# bench asks for `--conditions browser` explicitly. But a rule whose whole
-# subject is reactive cannot be asked under it — and worse than failing, it
-# PASSES, having run none of the code it names. Two are: `settled.ts`, the asker
-# every shortlist door in the client is built on, and `fold/refiling.ts`, which
-# decides when this browser asks where its folded ids now live and how many
-# times an answer may be applied. So their cases run under the browser
-# condition, here, where they fail this leg like any other test rather than
-# living in a lane nobody runs.
+# `bun test` resolves SolidJS's SERVER build, where a memo never re-runs, an
+# EFFECT never runs at all, a write shows at once and `isServer` is true (which
+# is what `@solid-primitives/scheduled` reads to turn `debounce` into a
+# function that does nothing). That is fine for nearly everything (the
+# packages that are not the browser want that resolution), and it is why the
+# tab's bench asks for the browser build explicitly. But a rule whose whole
+# subject is reactive — a write followed by a read, a memo re-running, an
+# effect — cannot be asked under it, and worse than failing, it PASSES, having
+# run none of the code it names. So every such test is a `.browsertest.ts` and
+# runs in the SECOND command, here, where it fails this leg like any other
+# test rather than living in a lane nobody runs.
+#
+# THE SECOND COMMAND IS SOLID'S DEVELOPMENT BUILD (`--conditions browser
+# --conditions development`): the only build that both runs effects and names
+# a mistake. A write inside an owned scope throws there and is silent in
+# production; a read that will never update is reported there and nowhere
+# else. `scripts/solid-diagnostics-preload.ts` fails a test on ANY diagnostic
+# Solid raises, with the attribution engine on, and refuses a second command
+# that resolved the production build.
+#
+# WHICH BUILD RESOLVES IS ALSO WHAT COMPILES THE JSX. Bun's own JSX emits an
+# import Solid 2 does not publish, so a test that reaches a `.tsx` would not
+# load at all; `bunfig.toml` preloads `scripts/solid-jsx-preload.ts`, which
+# puts Solid's compiler in front of it and asks the resolver which build this
+# process got — server output for the first command, DOM output with
+# development names for the second. One compiler, the client build's own
+# (`packages/web/src/solid-jsx.ts`).
 #
 # The FILENAME is what keeps the two runs apart: bun discovers `.test.` /
 # `_test_` / `.spec.` / `_spec_` and nothing else, so a `.browsertest.ts` is
@@ -175,13 +188,20 @@ typecheck: install
 # is the server's now (`@olai/ops`' `loop.ts`), so what used to need a browser
 # resolution is an ordinary unit test one package down.
 #
+# Under Solid 2 the list is a rule rather than a list: every plain test whose
+# subject was a write read back, a memo re-running or an effect moved here
+# (undo, drafts, the commit selection, the clock's wake, the inline picker and
+# the rest), and one that mixed both kinds was split, its pure half staying in
+# the first command.
+#
 # The THIRD runs the parser's and the page pipeline's own tests again
 # (`packages/prose`, `packages/markdown-ui`) under the `development`
-# condition. That is micromark's build the client ships: it checks that every
+# condition. That is micromark's build the DEVELOPMENT client carries (the edit
+# loop's, and `olai-solid-dev`'s, built for the browser suite): it checks that every
 # construct consumes only inside a token it opened, and throws where the
-# production build `bun test` loads goes quietly on — so a construct that
-# breaks the rule passes the first command and refuses ordinary texts on the
-# page. Under this condition it fails here.
+# production build — the one `bun test` loads and `.#olai` ships — goes quietly
+# on. So a construct that breaks the rule passes the first command and refuses
+# ordinary texts on every development page. Under this condition it fails here.
 #
 # Odu may split this leaf across SIX Linux slots. Bun has no native shard flag,
 # so the script balances tracked files using estimates for the slowest files.
@@ -263,12 +283,18 @@ plugin-checks:
 cordis-deps:
     {{ nix_shell }} sh -c 'sh scripts/check-hydrated-deps.sh cordis "$OLAI_CORDIS_MANIFEST"'
 
-# Build the browser bundle into packages/web/dist. The nix build runs this
-# same script in its own sandbox (default.nix), so there is one bundler and not
-# two that could drift.
-[doc("Build the browser bundle into packages/web/dist")]
+# Build the browser bundle into packages/web/dist, on Solid's DEVELOPMENT
+# runtime: this is the edit loop's client (`serve`, `run`, `dev-bin`), where a
+# Solid mistake should be named in the console. The nix build runs this same
+# script in its own sandbox (default.nix) for the production client `.#olai`
+# ships, and for the development one beside it, so there is one bundler and not
+# two that could drift. `NODE_ENV` is the only switch Bun has for which build
+# of a package it resolves, so it is set with the runtime the script is told;
+# the script refuses the two disagreeing, and fails unless what it built
+# carries the runtime it was asked for.
+[doc("Build the browser bundle into packages/web/dist (Solid's development runtime)")]
 build-client: install
-    {{ nix_shell }} bun packages/web/src/build.ts {{ dist }}
+    NODE_ENV=development {{ nix_shell }} bun packages/web/src/build.ts {{ dist }} development
 
 # Serve a directory from the working tree — the edit loop, and it WATCHES.
 # Two `bun --watch` processes in one shell: the bundler re-runs when anything
@@ -306,7 +332,7 @@ serve dir="website/docs" *args: build-client
     # `kill 0` takes the whole process group down together: a stray bundler
     # watching a tree nobody is serving is a confusing thing to leave behind.
     trap 'kill 0' EXIT INT TERM
-    {{ nix_shell }} bun --watch packages/web/src/build.ts {{ dist }} &
+    NODE_ENV=development {{ nix_shell }} bun --watch packages/web/src/build.ts {{ dist }} development &
     OLAI_DIST_DIR={{ dist }} \
       {{ nix_shell }} bun --watch packages/server/src/main.ts web {{ dir }} {{ args }}
 
@@ -794,13 +820,20 @@ dev-bin:
     chmod +x "$dir/bin"
     echo "$dir/bin"
 
-# The browser tests: Cucumber features driven through Playwright against the
-# nix-built binary, which is what a user actually runs. The `nix` leg is NOT a
-# dependency of this one: the edge guarded nothing (`nix-out.sh` realises the
-# same derivation for `$bin` below, and Nix's per-derivation build lock makes
-# the two wait on one build rather than race), and it ran that leg again in
-# front of every borrowed box's slice start — 17–43s each in the first fleet
-# run (`a4349b4`, odu run `0mvb54d8z-fi3dxwg5`, its `e2e[k]::nix` nodes).
+# The browser tests: Cucumber features driven through Playwright against a
+# nix-built binary. The FULL suite runs on `olai-solid-dev`, the same server
+# serving its client on Solid's DEVELOPMENT runtime, and judges what Solid
+# raises: any diagnostic the allowance ledger does not name fails the scenario
+# (`packages/tests/support/solid_diagnostics.ts`). `OLAI_E2E_SOLID` is the
+# lane's own assertion of which client it was handed, so a lane given the wrong
+# binary fails at the first scenario rather than passing for having heard
+# nothing. `e2e-shipped` below runs the short `@shipped-build` set on `.#olai`,
+# the binary a user runs. The `nix` leg is NOT a dependency of this one: the
+# edge guarded nothing (`nix-out.sh` realises the same derivation for `$bin`
+# below, and Nix's per-derivation build lock makes the two wait on one build
+# rather than race), and it ran that leg again in front of every borrowed box's
+# slice start — 17–43s each in the first fleet run (`a4349b4`, odu run
+# `0mvb54d8z-fi3dxwg5`, its `e2e[k]::nix` nodes).
 #
 # Odu may borrow up to NINE free execution slots for this leaf — one per fleet
 # host. Nine is a ceiling, not a reservation: Odu tells every slice the total it
@@ -809,48 +842,19 @@ dev-bin:
 # numbers them from one. The conditional keeps `just e2e` the ordinary unsharded
 # local command.
 [metadata("odu:shard=9")]
-[doc("Run browser tests against the Nix-packaged binary")]
+[doc("Run the browser tests against the development binary, judging Solid's diagnostics")]
 e2e: install
-    #!/usr/bin/env bash
-    # NOT `-e`: a failing suite is this recipe's whole subject, and the evidence
-    # below has to be printed BEFORE the status is handed on.
-    set -uo pipefail
-    bin="$(sh scripts/nix-out.sh .#olai)/bin/olai"
-    #
-    # WHERE A FAILURE'S EVIDENCE GOES, and why the recipe chooses the name.
-    #
-    # Odu runs this leg in a COPY of the worktree and exports exactly one thing
-    # from it: this recipe's stdout, to `.ci/<sha>/<platform>/<leg>.log`. There
-    # is no artifact interface (`odu logs <node>` is the whole of it), and the
-    # path is keyed by SHA alone — so a second attempt on one commit overwrites
-    # the first. A CI failure on this branch was lost exactly that way.
-    #
-    # So the suite writes its evidence OUTSIDE the sandbox, under a directory
-    # this recipe names with the commit AND a token no second attempt repeats,
-    # and the recipe prints the notes afterwards so the pointer rides out on the
-    # one stream that is exported. Printing from inside Cucumber does not work:
-    # it replaces the streams for the length of a test case to file their output
-    # as attachments, and this suite's formatter prints none.
-    export OLAI_E2E_ATTEMPT="${OLAI_E2E_ATTEMPT:-$(git rev-parse --short HEAD 2>/dev/null || echo nosha)-$(date -u +%Y%m%dT%H%M%SZ)-$$${ODU_SHARD_INDEX:+-shard$ODU_SHARD_INDEX}}"
-    export OLAI_E2E_EVIDENCE="${OLAI_E2E_EVIDENCE:-${XDG_STATE_HOME:-$HOME/.local/state}/olai/e2e-evidence}"
-    cd packages/tests
-    # `cd` rather than `bun --cwd`: with --cwd, bun swallows the script name and
-    # prints its own help with status 0, which reads as a passing leg that ran
-    # no tests at all.
-    if [[ -n "${ODU_SHARD_TOTAL:-}" ]]; then
-      export CUCUMBER_SHARD="$((ODU_SHARD_INDEX + 1))/$ODU_SHARD_TOTAL"
-    fi
-    OLAI_BIN="$bin" {{ nix_shell_e2e }} bun run test
-    status=$?
-    kept="$OLAI_E2E_EVIDENCE/$OLAI_E2E_ATTEMPT"
-    if [[ -d "$kept" ]]; then
-      echo "olai-e2e-evidence: kept in $kept"
-      # `|| true` on every line of this block: evidence that cannot be printed
-      # must not turn a red leg green or a green one red.
-      for note in "$kept"/*.txt; do [[ -e "$note" ]] && cat "$note" || true; done
-      ls -1 "$kept" | sed 's/^/olai-e2e-evidence: file /' || true
-    fi
-    exit $status
+    OLAI_E2E_SHELL='{{ nix_shell_e2e }}' bash scripts/e2e.sh .#olai-solid-dev development ""
+
+# THE SHIPPED BINARY'S OWN LEG: the scenarios tagged `@shipped-build` — the app
+# boots and connects, a page of markdown draws, an outline edit is saved, a
+# dropdown menu opens and picks by keyboard, a vault plugin mounts, a chat turn
+# with the scripted agent runs — on `.#olai`, whose client is Solid's
+# production runtime, with no retry. The full suite proves the app on the
+# development runtime; this proves the build a user runs is the same app.
+[doc("Run the @shipped-build browser tests against the shipped binary, with no retry")]
+e2e-shipped: install
+    OLAI_E2E_SHELL='{{ nix_shell_e2e }}' bash scripts/e2e.sh .#olai production 0 --tags @shipped-build
 
 # The browser-only spelling of the same Odu pipeline. This is a thin convenience
 # target, not another scheduler: it builds this tree's pinned Odu and selects

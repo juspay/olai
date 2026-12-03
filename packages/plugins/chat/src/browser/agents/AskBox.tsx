@@ -9,7 +9,8 @@
  * row's own engine missing or switched off — so a press is only ever offered
  * when it can work.
  */
-import { type Accessor, createSignal, For, type JSX, Show } from "solid-js"
+import { type Accessor, createSignal, For, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { composing } from "@olai/web/client/composition.ts"
 import { TESTID } from "../../testids.ts"
 import { NoAgent } from "../chat/NoAgent.tsx"

@@ -1,8 +1,7 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
-import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
-import { createEffect, splitProps } from "solid-js"
-import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
-import { useShown, useHere } from "olai-plugin-navigation/routing"
+import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
+import { createEffect, createSignal, flush, omit } from "solid-js"
+import { useShown } from "olai-plugin-navigation/routing"
 import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 /**
  * The PRIMITIVE and its wiring — everything about the `•••` menu that is
@@ -103,10 +102,11 @@ import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { DropdownMenu, type DropdownMenuContentProps } from "@kobalte/core/dropdown-menu"
-import { useMenuContext } from "@kobalte/core/menu"
+import { usePopperContext } from "@kobalte/core/popper"
 import type { PolymorphicProps } from "@kobalte/core/polymorphic"
 
 import type { MenuAction, MenuEntry } from "./action.ts"
+import { nestedMenus, type NestedMenus } from "./nested.ts"
 import type { MenuDoor } from "./door.ts"
 import { DOTS } from "./Dots.tsx"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
@@ -159,21 +159,43 @@ export function Dropdown(props: {
   readonly onPick: (action: MenuAction) => void | Promise<void>
 }) {
   const shown = useShown()
-  const here = useHere()
   const afterGesture = createAfterGesture()
   let lastFocused: HTMLElement | undefined
+  const focusAfterMount = focusMenuAfterMount(shown)
+  const mount = overlayRoot()
+  /** The open panel's own element, taken from its ref. */
+  const [panel, setPanel] = createSignal<HTMLElement>()
+  markPageSubject(panel)
   const rememberFocus = (event: FocusEvent) => {
+    // FIRST, PENDING WRITES LAND. An item focused from outside its list (a
+    // submenu closing back onto its trigger, an entry focused after the list
+    // was redrawn) records itself as the list's focused item, and the list's
+    // own handler, which runs after this one, reads that record before Solid
+    // has applied it — and moves the caret to the first or last item instead
+    // (kobaltedev/kobalte#826). Applying it here is what that handler needs.
+    // A NAMED EXCEPTION, kept until a Kobalte release carries
+    // kobaltedev/kobalte#827, which fixes this in the list's own handlers; the
+    // line goes then. Its cost: when Kobalte moves focus from one of its own
+    // effects, this call runs inside that effect, does nothing, and the page
+    // prints FLUSH_IN_EFFECT_CALLBACK. The proof it is still needed:
+    // `menu_panel.feature:58` and `:131` fail without it and its twin in
+    // `./Panel.tsx`. The allowance ledger names that finding by this
+    // function's name (`@olai/web/solid-diagnostics`), so keep the name.
+    flush()
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the
     // entry remembered across suspension.
     if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
   }
-  createEffect(() => {
-    if (!shown() || !props.door.open()) return
-    queueMicrotask(() => {
-      if (shown() && props.door.open() && lastFocused?.isConnected) lastFocused.focus({ preventScroll: true })
-    })
-  })
+  createEffect(
+    () => shown() && props.door.open(),
+    (up) => {
+      if (!up) return
+      queueMicrotask(() => {
+        if (shown() && props.door.open() && lastFocused?.isConnected) lastFocused.focus({ preventScroll: true })
+      })
+    },
+  )
   /** The `•••` once this row is armed — where the caret goes back to. */
   let trigger: HTMLElement | undefined
   /** What last touched this menu: the two gestures leave the caret in
@@ -184,6 +206,8 @@ export function Dropdown(props: {
    *  still up, across everything this client can put on screen
    *  (`../topmost.ts`)? Kobalte's own stack does not include every kind of panel. */
   const topmost = topmostWhileOpen(() => shown() && props.door.open())
+  /** The submenus open under this panel, at any depth (`./nested.ts`). */
+  const nested = nestedMenus()
 
   /**
    * THE CARET COMES BACK when the panel that had it goes.
@@ -231,8 +255,7 @@ export function Dropdown(props: {
       // may not act on any of them. Everything that legitimately shuts it
       // happens while it IS the topmost: choosing an entry is a press inside,
       // and a press outside shuts what is over it first (`../topmost.ts`
-      // settles inside that same write, so this reads the stack as it is by
-      // then).
+      // says why the stack is the panels' order of opening at every turn).
       onOpenChange={(open: boolean) => {
         if (!shown() || (!open && !topmost())) return
         if (open) props.door.setOpen(true)
@@ -279,10 +302,11 @@ export function Dropdown(props: {
           •••
         </DropdownMenu.Trigger>
       </Tip>
-      <DropdownMenu.Portal mount={overlayRoot()}>
+      <DropdownMenu.Portal mount={mount}>
       <ViewportContent
-        {...{ [PAGE_SUBJECT]: String(here()) }}
+        nested={nested}
         ref={(el: HTMLElement) => {
+          setPanel(el)
           // AND THE CARET GOES IN. Kobalte's own mount focus
           // (`onOpenAutoFocus`) is the same job, and a portal makes it
           // fire on every open — the content unmounts when the menu shuts.
@@ -299,7 +323,7 @@ export function Dropdown(props: {
           // has placed it, and a focus that scrolled to that first box
           // jumped the page out from under the row the menu belongs to.
           const remembered = lastFocused
-          focusMenuAfterMount(el, shown, () => {
+          focusAfterMount(el, () => {
             if (remembered?.isConnected) return remembered
             // Reopening with the keyboard lets Kobalte focus its first item.
             // Moving back to the panel would leave that item selected in its
@@ -373,7 +397,7 @@ export function Dropdown(props: {
         {/* A SUBMENU is portalled beside this panel rather than inside it, so
             the gestures above are handed to it too: a key there is the
             keyboard driving this menu, and a tap there leaves the same ghost. */}
-        <Panel actions={props.actions} onPick={props.onPick} onGone={handBack} gestures={{
+        <Panel actions={props.actions} onPick={props.onPick} onGone={handBack} nested={nested} gestures={{
           onFocusIn: rememberFocus,
           onKeyDown: () => { lastGesture = "key" },
           onPointerDown: () => { lastGesture = "pointer" },
@@ -385,26 +409,25 @@ export function Dropdown(props: {
   )
 }
 
-/** The placement belongs to the menu context inside the dropdown provider. */
-function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps<"div">>) {
-  const menu = useMenuContext()
-  const [local, rest] = splitProps(props, ["children"])
+/** The placement belongs to the popper context inside the dropdown provider. */
+function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps<"div">> & { readonly nested: NestedMenus }) {
+  const popper = usePopperContext()
+  const rest = omit(props, "children", "nested")
   return <RetainedContent draw={content => <DropdownMenu.Content
     {...rest}
-    // Retained item owners sit outside this replaceable layer. Kobalte's menu
-    // context still owns the nested menu registry across every suspension.
+    // Retained item owners sit outside this replaceable layer. The menu's own
+    // record of its submenus (`./nested.ts`) outlives every suspension.
     onPointerDownOutside={event => {
       rest.onPointerDownOutside?.(event)
-      const target = event.detail.originalEvent.target
-      if (target instanceof Node && menu.nestedMenus().some(element => element.contains(target))) event.preventDefault()
+      if (props.nested.holds(event.detail.originalEvent.target)) event.preventDefault()
     }}
     // The primitive measures from the viewport edge. An upward menu must
     // reserve the header and strip as well, or its first entries sit behind it.
     // Portal mount={overlayRoot()} is on document.body, so this inherits the
     // root reserve even when the trigger lives in a pane with a zero offset.
     // Downward menus reserve any bottom chrome reported by the phone strip.
-    style={{ "max-height": menu.currentPlacement().startsWith("top")
+    style={{ "max-height": popper.currentPlacement().startsWith("top")
       ? "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-chrome)))"
       : "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-bottom-chrome, 0px)))" }}
-  >{content()}</DropdownMenu.Content>}>{local.children}</RetainedContent>
+  >{content()}</DropdownMenu.Content>}>{props.children}</RetainedContent>
 }

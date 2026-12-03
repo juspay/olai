@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE EVENTS FEED — what recently wanted attention, as a log.
  *
@@ -29,7 +28,8 @@ import { createMemo } from "solid-js"
  * skipped rows, never as odd paint.
  */
 
-import { For, type JSX, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createMemo, For, Show } from "solid-js"
 
 import { StatePip } from "@kolu/solid-statepip"
 import { RowLabel } from "@kolu/solid-dockrow"
@@ -69,7 +69,7 @@ export function EventRow(props: {
     <li
       data-testid={TESTID.eventsRow}
       data-kind={props.event.kind}
-      data-asking={line().asking}
+      data-asking={String(line().asking)}
     >
       {/* WHAT THE EVENT WAS ABOUT, for a pointer — and, because a tip exposes
           nothing to a screen reader, in the hidden line that closes the row.

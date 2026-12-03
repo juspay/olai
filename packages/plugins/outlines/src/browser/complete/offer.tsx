@@ -16,7 +16,7 @@
  * reminder shown before anything was typed, and an Enter in an empty filter
  * must go on meaning nothing rather than filling the box with the first form.
  */
-import { type Accessor, createEffect, createSignal, on } from "solid-js"
+import { type Accessor, createEffect, createSignal } from "solid-js"
 
 import { createCursor } from "@olai/ui-primitives/cursor.ts"
 import { listKey } from "@olai/web/client/keys.ts"
@@ -44,10 +44,10 @@ export const createOffer = (field: {
   const cursor = createCursor(() => choices.length)
   /** Whether an arrow has put the cursor on a row since the list came up. */
   const [walked, setWalked] = createSignal(false)
-  createEffect(on(field.showing, () => {
+  createEffect(() => field.showing(), () => {
     setWalked(false)
     cursor.top()
-  }))
+  })
 
   const listing: Listing = {
     showing: field.showing,

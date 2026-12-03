@@ -21,8 +21,8 @@
  */
 
 import type { DayGroup } from "@olai/format"
-import { Key } from "@solid-primitives/keyed"
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
+import { For } from "solid-js"
 
 import { CRUMB } from "olai-plugin-outlines/chrome"
 import { Link } from "olai-plugin-navigation/routing"
@@ -43,9 +43,9 @@ export function DayGroups(props: {
     // publishes mints these afresh, and a group that is the same one as last
     // frame keeps its DOM — and its rendered notes — rather than being rebuilt.
     // A group IS its outline, so that is its key.
-    <Key each={props.groups} by="file">
+    <For each={props.groups} keyed={(group) => group.file}>
       {(group) => <Group group={group()} heading={props.heading} />}
-    </Key>
+    </For>
   )
 }
 
@@ -66,14 +66,14 @@ function Group(props: {
       <ul class="m-0 list-none p-0">
         {/* An entry is one record of the set, which `file/id` names the same
             way `Row.key` names a place in a tree. */}
-        <Key each={props.group.nodes} by={placeOf}>
+        <For each={props.group.nodes} keyed={placeOf}>
           {/* The date, printed verbatim, and the trail above the row: a day
               page has said which outline this is in the heading over it, so
               the ancestry goes between the two. */}
           {(dated) => (
             <DayNode dated={dated()} trail="over" pill={dated().date} />
           )}
-        </Key>
+        </For>
       </ul>
     </section>
   )

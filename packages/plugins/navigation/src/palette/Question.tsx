@@ -70,7 +70,7 @@ export function Question(props: {
               element.focus()
             })
           }}
-          class={`${props.asking.kind === "confirm" ? ALARM_PILL : QUIET_PILL} cursor-pointer`}
+          class={[props.asking.kind === "confirm" ? ALARM_PILL : QUIET_PILL, "cursor-pointer"]}
           data-testid={TESTID.paletteItem}
           data-id="go"
           onClick={() => props.onGo()}

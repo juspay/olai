@@ -152,9 +152,13 @@ export function FilterBar(props: {
             // `focus:ring-2 focus:ring-accent/20` glow beside it was a second,
             // redundant `box-shadow`, and a box-shadow is the first thing
             // forced colours removes.
-            class={`min-h-11 w-full min-w-0 rounded-control border py-1 pl-2.5 pr-11 text-body md:pr-9 text-ink placeholder:text-muted ${
-              props.narrowing.text() === "" ? "border-transparent bg-transparent hover:border-rule hover:bg-desk/60" : "border-rule bg-desk/60"
-            } focus:border-accent focus:bg-paper md:min-h-0 md:h-8`}
+            class={[
+              "min-h-11 w-full min-w-0 rounded-control border py-1 pl-2.5 pr-11 text-body md:pr-9 text-ink placeholder:text-muted",
+              props.narrowing.text() === ""
+                ? "border-transparent bg-transparent hover:border-rule hover:bg-desk/60"
+                : "border-rule bg-desk/60",
+              "focus:border-accent focus:bg-paper md:min-h-0 md:h-8",
+            ]}
             data-testid={TESTID.filterInput}
             placeholder={PLACEHOLDER}
             aria-label="Filter"
@@ -176,9 +180,9 @@ export function FilterBar(props: {
             enterkeyhint="search"
             autocorrect="off"
             autocapitalize="none"
-            spellcheck={false}
+            spellcheck="false"
             aria-autocomplete="list"
-            aria-expanded={focused() && !shut() && props.narrowing.text() === ""}
+            aria-expanded={focused() && !shut() && props.narrowing.text() === "" ? "true" : "false"}
             value={props.narrowing.text()}
             onFocus={() => {
               setShut(false)

@@ -186,9 +186,15 @@ Then("the plugins panel does not list {string}", async function (this: OlaiWorld
  * it, so one pass reaches one level. Three passes reach `plugins/<word>/`,
  * which is as deep as this tree goes, and a tree that is already open costs
  * one count.
+ *
+ * THE TREE IS WAITED FOR FIRST. A count taken before the list has arrived is
+ * zero shut folders, which read as "already open" and opened nothing — so a
+ * file inside `plugins/` then never showed, and an absence passed for the
+ * wrong reason. Every scenario here has a file at the root of its vault.
  */
 const openedTree = async (world: OlaiWorld): Promise<void> => {
   await world.showSidebar()
+  await world.page.locator(`${SIDEBAR} a[data-file]`).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   for (let pass = 0; pass < 3; pass += 1) {
     const shut = world.page.locator(`${FILE_DIR_TOGGLE}[aria-expanded="false"]`)
     const count = await shut.count()

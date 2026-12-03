@@ -5,11 +5,11 @@
  * as read. Withdrawal releases the claims and listeners together. */
 
 import type { Router } from "olai-plugin-navigation/routing"
+import type { Channel } from "olai-plugin-alerts/contract"
 import { grumble } from "@olai/web/client/grumble.ts"
 import { run } from "@olai/web/client/run.ts"
 import { createEffect, createMemo, mapArray, onCleanup } from "solid-js"
 import { agentReadings } from "../../agents/reading.ts"
-import { useChannel } from "../../channel.ts"
 import { chatWire } from "../../wire.ts"
 import { createReveal } from "./reveal.ts"
 import { noticeOf } from "./notice.ts"
@@ -17,10 +17,10 @@ import { createWatchings } from "./watching.ts"
 import { alarmFor, type Awaiting } from "./alarm.ts"
 import type { Row } from "../../agents/roster.ts"
 
-/** One circuit per node, all owned by the attention activation. */
-export const createAttention = (router: Router): void => {
+/** One circuit per node, all owned by the attention activation. The channel is
+ *  the activation's own, handed in as the value it was given. */
+export const createAttention = (router: Router, alerts: Channel): void => {
   const createWatching = createWatchings()
-  const alerts = useChannel()
   const reveal = createReveal(router)
   onCleanup(alerts.onPress("ask", reveal))
   const badges = new Map<string, number>()
@@ -33,19 +33,31 @@ export const createAttention = (router: Router): void => {
         /** SOMEBODY is looking (the alerts' question) and THIS document is (the
          *  acknowledgement's) — `watching.ts` argues why those are two. */
         const watching = createWatching(() => currentChat() !== undefined, id)
-        createEffect<Awaiting | undefined>(before => {
+        // THE QUESTION THE NOTICE WOULD CARRY is read HERE, with the count it
+        // is about: the apply is untracked, so a `shownChat` asked for in
+        // there is the roster, the views and the panel's own question as they
+        // stood whenever this effect last tracked them — and the one thing the
+        // notice must not do is say a question that has moved. It costs this
+        // effect the readership and the question as inputs; nothing it does is
+        // spurious when they move, because an alarm is a count that GREW.
+        createEffect(() => {
           const now: Row | undefined = reading()
-          const next = { count: now?.waiting ?? 0, watched: watching.watched() }
+          return {
+            row: now,
+            count: now?.waiting ?? 0,
+            watched: watching.watched(),
+            asked: currentChat()?.ui.question.value(),
+          }
+        }, (next, before) => {
           const alarm = alarmFor(before, next)
           badges.set(id, alarm.badge)
           wear()
+          const now = next.row
           if (alarm.alert && now !== undefined) {
             alerts.chime()
-            const chat = currentChat()
-            void alerts.notify({ ...noticeOf({ session: null, asking: now.waiting }, chat?.ui.question.value(), now.title),
+            void alerts.notify({ ...noticeOf({ session: null, asking: now.waiting }, next.asked, now.title),
               tag: `olai:awaiting:${now.id}`, title: now.title })
           }
-          return next
         })
         /**
          * ONE LINE TO ACKNOWLEDGE, AND NOTHING ELSE: which conversation, and the
@@ -67,7 +79,7 @@ export const createAttention = (router: Router): void => {
           return now === undefined || said === null || now.session === null || !now.unread
             ? null
             : { agent: now.engine, session: now.session, at: said.at }
-        }, null, {
+        }, {
           equals: (was, now) => was?.agent === now?.agent && was?.session === now?.session && was?.at === now?.at,
         })
         /**
@@ -96,14 +108,19 @@ export const createAttention = (router: Router): void => {
          * would not do something — an app that silently failed to remember what
          * you read would go on doing it with nothing anywhere saying why.
          */
+        // The wire is read in the compute so a redial that mints a new client
+        // sends the mark again.
         createEffect(() => {
-          const line = unreadLine()
-          if (line === null || !watching.here()) return
+          const line = watching.here() ? unreadLine() : null
+          return line === null ? null : { line, wire: chatWire() }
+        }, seen => {
+          if (seen === null) return
           run(
-            chatWire().procedures.conversation.seen(line),
+            seen.wire.procedures.conversation.seen(seen.line),
             failure => grumble(`chat.seen:${id}`, "olai: this conversation could not be marked as read", failure),
           )
         })
   })
-  createEffect(() => { circuits() })
+  // Reading the map is what gives each agent its circuit; nothing else reads it.
+  createEffect(circuits, () => {})
 }

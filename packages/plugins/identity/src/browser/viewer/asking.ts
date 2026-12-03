@@ -6,7 +6,7 @@
  */
 
 import type { Who } from "@olai/surface"
-import { type Accessor, createResource } from "solid-js"
+import { type Accessor, createEffect, createSignal } from "solid-js"
 
 import { runAsync } from "@olai/web/client/run.ts"
 import { olai, connectionEpoch } from "@olai/web/client/wire.ts"
@@ -29,14 +29,45 @@ export interface Asking {
 }
 
 export const createWho = (): Asking => {
-  const [who] = createResource(() => connectionEpoch() || false, async (): Promise<Who | null> =>
-    fromAsk(await runAsync(olai.procedures.who.get())),
+  /** The last person the server named — held through the next ask, so a
+   *  reconnect does not blank the chip while it is answered again. */
+  const [latest, setLatest] = createSignal<Who | null | undefined>(undefined)
+  /**
+   * WHICH CONNECTION THE DOOR FAILED ON, rather than a flag reset at the next
+   * ask. The reset was a write made in this effect's apply off the very
+   * reading the chip is drawn from, so one reconnect drew the chip twice: once
+   * with the new connection beside the previous one's failure, and again when
+   * the reset landed (Solid's EFFECT_RELAY_TEAR). Stamped, the failure stops
+   * describing the connection the moment that connection is replaced — which
+   * is what the reset was for — with nothing to write.
+   */
+  const [failedOn, setFailedOn] = createSignal<number | null>(null)
+  const [answered, setAnswered] = createSignal(false)
+  const failed = (): boolean => { const at = failedOn(); return at !== null && at === connectionEpoch() }
+  // ONE ASK PER USABLE CONNECTION, written where its answer lands. The
+  // cleanup drops an answer that arrives after the connection it was asked
+  // on has been replaced, or after this asker's owner has gone.
+  createEffect(
+    () => connectionEpoch(),
+    (epoch) => {
+      if (epoch === 0) return
+      let live = true
+      void runAsync(olai.procedures.who.get()).then((outcome) => {
+        if (!live) return
+        try {
+          setLatest(fromAsk(outcome))
+        } catch {
+          setFailedOn(epoch)
+        }
+        setAnswered(true)
+      })
+      return () => { live = false }
+    },
   )
   return {
-    // `createResource()` rethrows on error; the chip must not. A failed
-    // door is `failed`, not a thrown render (which is a fault card).
-    who: () => (who.error != null ? undefined : who.latest),
-    heard: () => connectionEpoch() > 0 && who.state !== "unresolved" && who.state !== "pending",
-    failed: () => who.error != null,
+    // A failed door is `failed`, not a thrown render (which is a fault card).
+    who: () => (failed() ? undefined : latest()),
+    heard: () => connectionEpoch() > 0 && answered(),
+    failed,
   }
 }

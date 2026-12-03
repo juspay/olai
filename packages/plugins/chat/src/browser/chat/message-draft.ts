@@ -1,7 +1,7 @@
 /** Unsent words belong to a conversation in this tab. All its mounted
  * composers share the same draft; closing the last reader keeps the draft
  * without keeping a subscription. The chat activation owns this memory. */
-import { createMemo, createSignal, type Accessor } from "solid-js"
+import { createMemo, createSignal, type Accessor, type Signal } from "solid-js"
 
 interface Draft {
   readonly retry: boolean
@@ -11,8 +11,12 @@ interface Draft {
   readonly dismissed: string | null
 }
 const empty = (): Draft => ({ retry: false, text: "", taken: new Set(), caret: 0, dismissed: null })
-const bin = () => createSignal<Draft>(empty())
-export const createMessageMemory = () => new Map<string, ReturnType<typeof bin>>()
+/** One conversation's unsent words. A WRITE NAMES ONE: a setter is handed the
+ *  bin a caller inside an effect read in that effect's compute, and reads the
+ *  current one itself where it is called at an event. */
+export type MessageBin = Signal<Draft>
+const bin = (): MessageBin => createSignal<Draft>(empty())
+export const createMessageMemory = () => new Map<string, MessageBin>()
 
 /** A plain page's opening gesture can outlive its plain composer. Transfer
  * those words into the resulting conversation without mounting another Chat. */
@@ -50,14 +54,22 @@ export const createMessageDraft = (conversation: Accessor<string | null>, memory
     previous = value
     return value
   })
-  const field = <K extends keyof Draft>(key: K) => (next: Draft[K] | ((before: Draft[K]) => Draft[K])) => {
-    let answer!: Draft[K]
-    current()[1](before => {
-      answer = typeof next === "function" ? next(before[key]) : next
-      return { ...before, [key]: answer }
-    })
-    return answer
-  }
+  /** WHICH BIN A WRITE LANDS IN is {@link current}, read where the write comes
+   *  from. A listener, a handler and a timer read it at the event, which is a
+   *  read nothing can follow and nothing needs to. The one write made from
+   *  inside an effect is HANDED the bin that effect's own compute read
+   *  (`./Composer.tsx`'s hand-back of a refused message), because an effect's
+   *  second function is not a place to read from. No copy is kept: a copy
+   *  written by an effect is a flush behind the memo that publishes it. */
+  const field = <K extends keyof Draft>(key: K) =>
+    (next: Draft[K] | ((before: Draft[K]) => Draft[K]), into: MessageBin = current()) => {
+      let answer!: Draft[K]
+      into[1](before => {
+        answer = typeof next === "function" ? next(before[key]) : next
+        return { ...before, [key]: answer }
+      })
+      return answer
+    }
   const recover = () => {
     const owner = current()
     const failed = owner[0]()
@@ -69,6 +81,9 @@ export const createMessageDraft = (conversation: Accessor<string | null>, memory
     taken: createMemo(() => current()[0]().taken), setTaken: field("taken"),
     caret: createMemo(() => current()[0]().caret), setCaret: field("caret"),
     dismissed: createMemo(() => current()[0]().dismissed), setDismissed: field("dismissed"),
+    /** The bin a write would land in, for a caller that must read it in an
+     *  effect's compute and hand it to a setter. */
+    into: current,
     recover,
   }
 }

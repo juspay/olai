@@ -16,7 +16,7 @@ import { Effect, Fiber, Stream } from "effect"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { useGo, useShown } from "olai-plugin-navigation/routing"
 import type { Route } from "olai-plugin-navigation/routes"
-import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { TESTID } from "../testids.ts"
 import { clampViewport, type FrameMeta, type InputEvent, type Standing } from "../wire.ts"
 import type { Browsing } from "./client.ts"
@@ -24,6 +24,16 @@ import { addressOf, keptByPane, keyOf, mouseOf, pagePoint } from "./gestures.ts"
 
 export interface Shown {
   readonly targetId: string | null
+}
+
+/** WHAT A PANE ASKED THE PAGE TO BE: the tab, the browser it is running in,
+ *  and the box. One value, because a resize is about all three — the same
+ *  size asked of another tab, or of another browser, is a different ask. */
+interface Ask {
+  readonly targetId: string
+  readonly pid: number
+  readonly width: number
+  readonly height: number
 }
 
 /** A quality that keeps a busy 1280-wide page near 300 KB a frame. The
@@ -81,13 +91,21 @@ export function BrowserPage(props: {
   // and, on purpose, not `data:`. A frame's URL is revoked as soon as the
   // next one replaces it, and the last one with the pane.
   const [frame, setFrame] = createSignal<{ readonly src: string; readonly meta: FrameMeta } | null>(null)
+  // THE URL ON SCREEN, as a plain value beside the signal that publishes it.
+  // Revoking is bookkeeping about the picture that is LEAVING, and `show` is
+  // called from a stream callback, from an effect's apply and from a cleanup —
+  // none of them a tracking scope, so a read of the signal there is a value
+  // nothing can follow. The guard keeps its own record, the way
+  // `@olai/ui-primitives`' `held.ts` keeps which hold is in.
+  let showing: string | null = null
   const show = (next: { readonly src: string; readonly meta: FrameMeta } | null) => {
-    const before = frame()
+    const before = showing
+    showing = next === null ? null : next.src
     setFrame(next)
-    if (before !== null) URL.revokeObjectURL(before.src)
+    if (before !== null) URL.revokeObjectURL(before)
   }
   onCleanup(() => show(null))
-  createEffect(on([shown, up, present, visible] as const, ([targetId, pid, open, seen], before) => {
+  createEffect(() => [shown(), up(), present(), visible()] as const, ([targetId, pid, open, seen], before) => {
     if (before === undefined || before[0] !== targetId || before[1] !== pid || before[2] !== open) show(null)
     if (!seen || targetId === null || pid === null || !open) return
     const fiber = Effect.runFork(Stream.runForEach(props.browsing.watch({ targetId, ...ASK }), (got) => Effect.sync(() => {
@@ -96,12 +114,16 @@ export function BrowserPage(props: {
         // The first frame AT THE SIZE ASKED, once the row has answered, is the
         // new layout. Not merely the first one after the answer: frames the
         // pane had not yet taken can still be on their way at the old size.
-        if (answered && fits(got.meta)) { answered = false; settle(false) }
+        const want = awaiting
+        if (want !== null && got.meta.deviceWidth === want.width && got.meta.deviceHeight === want.height) {
+          awaiting = null
+          setSettled(want)
+        }
       }
       else say(got.says)
     })).pipe(Effect.catchCause(() => Effect.void)))
-    onCleanup(() => { void Effect.runPromise(Fiber.interrupt(fiber)) })
-  }))
+    return () => { void Effect.runPromise(Fiber.interrupt(fiber)) }
+  })
 
   // THE INPUT QUEUE: one chain per pane, in the order the gestures happened.
   let chain: Promise<unknown> = Promise.resolve()
@@ -152,60 +174,89 @@ export function BrowserPage(props: {
   // for, so it can say when its picture is the size it wanted (`data-sized`).
   // Two panes on one tab: the one asked last wins, and the other's frames
   // never fit it, so it settles on the clock instead.
-  const [settling, settle] = createSignal(false)
-  const [asked, setAsked] = createSignal<{ readonly width: number; readonly height: number } | null>(null)
-  const fits = (meta: FrameMeta) => {
-    const want = asked()
-    return want !== null && meta.deviceWidth === want.width && meta.deviceHeight === want.height
-  }
-  let answered = false
-  createEffect(on([shown, up, box] as const, ([targetId, pid, size]) => {
-    if (targetId === null || pid === null || size === null) return
-    settle(true)
-    answered = false
-    setAsked(size)
-    const done = window.setTimeout(() => settle(false), 2_000)
-    onCleanup(() => clearTimeout(done))
-    void Effect.runPromise(calls.tab.resize({ targetId, ...size })).then(
-      () => { answered = true },
-      (failure) => { settle(false); say(sayOf(failure)) },
+  //
+  // THE ASK IS DERIVED FROM THE BOX, never written beside it. It was a signal
+  // the effect below filled in, so one change of the box ran everything
+  // reading both twice — once against the new box with the ask from before,
+  // and again when the write landed, which put the pane's own `data-sized`
+  // through a frame that disagreed with itself (Solid's EFFECT_RELAY_TEAR).
+  // It HOLDS its last answer while there is nothing to ask about: a tab
+  // closing is not a reason to forget the size the picture was taken at.
+  const sameAsk = (a: Ask | null, b: Ask | null) =>
+    a === b || (a !== null && b !== null && a.targetId === b.targetId && a.pid === b.pid
+      && a.width === b.width && a.height === b.height)
+  const asked = createMemo<Ask | null>((previous) => {
+    const targetId = shown(), pid = up(), size = box()
+    if (targetId === null || pid === null || size === null) return previous ?? null
+    return { targetId, pid, width: size.width, height: size.height }
+  }, { equals: sameAsk })
+  // ...and SETTLED is written where the answer lands: the row's reply, the
+  // first frame at the asked size, or the clock. Each of those is outside the
+  // graph, which is what makes this a measurement rather than a copy.
+  const [settled, setSettled] = createSignal<Ask | null>(null)
+  const settling = () => { const ask = asked(); return ask !== null && settled() !== ask }
+  /** The ask whose first fitting frame is still owed — a plain value, because
+   *  the frames arrive outside the graph and must not read one. */
+  let awaiting: Ask | null = null
+  createEffect(() => asked(), (ask) => {
+    if (ask === null) return
+    awaiting = null
+    const done = window.setTimeout(() => setSettled(ask), 2_000)
+    void Effect.runPromise(calls.tab.resize({ targetId: ask.targetId, width: ask.width, height: ask.height })).then(
+      () => { awaiting = ask },
+      (failure) => { setSettled(ask); say(sayOf(failure)) },
     )
-  }))
-  const sized = () => {
-    const want = asked()
-    const now = box()
-    return !settling() && !reshaping() && want !== null && now !== null && want.width === now.width && want.height === now.height
-  }
+    return () => { clearTimeout(done); awaiting = null }
+  })
+  const sized = () => asked() !== null && !settling() && !reshaping()
   // A hidden pane's box is no size anyone sees (a `display: none` one reads
   // 0×0, which would clamp to the smallest viewport and, asked last, win the
   // tab from a pane on screen), so only a shown pane's box counts, and it is
   // read again as the pane comes back.
-  const measure = (element: HTMLElement) => {
+  //
+  // A ref hands over an element and nothing else: it runs with no owner, so
+  // the observer, the effect and the wheel listener are set up HERE, in the
+  // owner that draws the viewer, and go when that branch does.
+  const watchViewer = () => {
+    let element: HTMLDivElement | undefined
     let quiet = 0
     let latest: { readonly width: number; readonly height: number } | undefined
-    const consider = () => {
+    // WHAT IT IS ABOUT IS HANDED IN: whether the pane is on screen and the box
+    // the tab is at. Both are readings, and the two callers below are the two
+    // kinds of caller there can be — an observer, which is outside the graph,
+    // and an effect, whose compute is where a reading is read.
+    const consider = (seen: boolean, held: { readonly width: number; readonly height: number } | null) => {
       clearTimeout(quiet)
-      if (latest === undefined || !visible()) return reshape(false)
+      if (latest === undefined || !seen) return reshape(false)
       const next = clampViewport(latest)
-      const held = box()
       const changed = held === null || held.width !== next.width || held.height !== next.height
       reshape(changed)
       if (!changed) return
-      // One batch, so the resize's own settling begins as the move ends.
-      quiet = window.setTimeout(() => batch(() => { reshape(false); setBox(next) }), SETTLE_MS)
+      // One frame's worth of writes, so the resize's own settling begins as
+      // the move ends.
+      quiet = window.setTimeout(() => { reshape(false); setBox(next) }, SETTLE_MS)
     }
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       latest = entry.contentRect
-      consider()
+      consider(visible(), box())
     })
-    observer.observe(element)
-    createEffect(on(visible, (seen) => {
+    createEffect(() => [visible(), box()] as const, ([seen, held]) => {
       // The content box, as the observer reports it: inside the border.
-      if (seen) latest = { width: element.clientWidth, height: element.clientHeight }
-      consider()
-    }, { defer: true }))
-    onCleanup(() => { clearTimeout(quiet); observer.disconnect() })
+      if (seen && element !== undefined) latest = { width: element.clientWidth, height: element.clientHeight }
+      consider(seen, held)
+    }, { defer: true })
+    onCleanup(() => {
+      clearTimeout(quiet)
+      observer.disconnect()
+      element?.removeEventListener("wheel", onWheel)
+    })
+    return (next: HTMLDivElement) => {
+      element = next
+      viewer = next
+      observer.observe(next)
+      next.addEventListener("wheel", onWheel, { passive: false })
+    }
   }
 
   const [holding, hold] = createSignal(false)
@@ -226,9 +277,13 @@ export function BrowserPage(props: {
     if (text !== "") send({ kind: "text", text })
   }
 
-  // THE ADDRESS BAR shows the live URL until somebody types in it.
-  const [typing, type] = createSignal<string | null>(null)
-  createEffect(on(shown, () => type(null)))
+  // THE ADDRESS BAR shows the live URL until somebody types in it — and a new
+  // tab is a new box, so what was typed is derived from which tab is shown:
+  // moving to another one puts the live URL back.
+  const [typing, type] = createSignal<string | null>(() => {
+    shown()
+    return null
+  })
   const navigate = () => {
     const targetId = shown()
     const url = typing()
@@ -297,7 +352,7 @@ export function BrowserPage(props: {
                   were missing, which on a phone is the one that bites —
                   iOS capitalises the first letter of an empty box. */}
               <input class="w-full rounded border border-rule bg-paper px-2 py-1 font-mono text-caption" aria-label="Address"
-                data-testid={TESTID.browserAddress} spellcheck={false} autocorrect="off" autocapitalize="none"
+                data-testid={TESTID.browserAddress} spellcheck="false" autocorrect="off" autocapitalize="none"
                 inputmode="url" enterkeyhint="go"
                 value={typing() ?? open().url}
                 onFocus={(event) => { type(open().url); event.currentTarget.select() }}
@@ -322,12 +377,7 @@ export function BrowserPage(props: {
                   if (event.key === "Enter") { event.preventDefault(); navigate(); event.currentTarget.blur() }
                   if (event.key === "Escape") { type(null); event.currentTarget.blur() }
                 }} />
-              <div ref={(element) => {
-                viewer = element
-                measure(element)
-                element.addEventListener("wheel", onWheel, { passive: false })
-                onCleanup(() => element.removeEventListener("wheel", onWheel))
-              }}
+              <div ref={watchViewer()}
                 class="relative min-h-0 flex-1 overflow-hidden rounded border border-rule outline-none focus:border-ink"
                 tabindex={0} aria-label="Page" data-testid={TESTID.browserViewer} data-keys={holding() ? "page" : "app"} data-sized={sized() ? "true" : "false"}
                 onFocus={() => hold(true)} onBlur={() => hold(false)}
@@ -335,7 +385,7 @@ export function BrowserPage(props: {
                 onContextMenu={(event) => event.preventDefault()}>
                 <Show when={frame()} fallback={<p class="p-3 text-caption text-muted">Waiting for the page…</p>}>
                   {(held) => (
-                    <img ref={picture} src={held().src} alt={open().title || "The page"} draggable={false}
+                    <img ref={picture} src={held().src} alt={open().title || "The page"} draggable="false"
                       class="mx-auto block h-auto max-h-full max-w-full select-none"
                       /* The frame IS the page, and it is a NEW one several
                          times a second: an object URL over the JPEG the

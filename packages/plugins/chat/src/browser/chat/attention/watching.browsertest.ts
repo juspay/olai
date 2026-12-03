@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
-import { createWatchings } from "./watching.ts"
+import { createRoot, flush } from "solid-js"
+import { createWatchings, type Watching } from "./watching.ts"
 
 /**
  * THE TWO ANSWERS, and the difference between them is the whole of what an
@@ -26,22 +26,27 @@ test("a roster shares one channel and three visibility listeners, all released",
     for (const [key, value] of Object.entries({ window: new Target(), document: Object.assign(new Target(), { visibilityState: "hidden", hasFocus: () => false }), BroadcastChannel: Channel })) {
       Object.defineProperty(globalThis, key, { value, configurable: true })
     }
-    createRoot(dispose => {
+    const watched = createRoot(dispose => {
       stop = dispose
       const watch = createWatchings()
       const first = watch(() => true, "node-0")
-      for (let i = 1; i < 200; i++) expect(watch(() => false, `node-${i}`).watched()).toBe(false)
-      // THIS DOCUMENT is hidden, so it is not the one looking — however loudly
-      // another window says that it is. `watched` takes a sibling's word for it
-      // (the chime it exists to stop is the point), and `here` does not: an
-      // acknowledgement gated on that would write a line down as read on the
-      // strength of a beat from a window that may have looked away a moment
-      // ago, which is exactly the window `WATCHED_LAPSE` covers.
-      expect(first.here()).toBe(false)
-      made!.dispatchEvent(new MessageEvent("message", { data: "node-0" }))
-      expect(first.watched()).toBe(true)
-      expect(first.here()).toBe(false)
+      const rest: Array<Watching> = []
+      for (let i = 1; i < 200; i++) rest.push(watch(() => false, `node-${i}`))
+      return { first, rest }
     })
+    flush()
+    for (const other of watched.rest) expect(other.watched()).toBe(false)
+    // THIS DOCUMENT is hidden, so it is not the one looking — however loudly
+    // another window says that it is. `watched` takes a sibling's word for it
+    // (the chime it exists to stop is the point), and `here` does not: an
+    // acknowledgement gated on that would write a line down as read on the
+    // strength of a beat from a window that may have looked away a moment
+    // ago, which is exactly the window `WATCHED_LAPSE` covers.
+    expect(watched.first.here()).toBe(false)
+    made!.dispatchEvent(new MessageEvent("message", { data: "node-0" }))
+    flush()
+    expect(watched.first.watched()).toBe(true)
+    expect(watched.first.here()).toBe(false)
     expect(channels).toBe(1)
     expect(listeners).toBe(3)
     stop?.()

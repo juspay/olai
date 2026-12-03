@@ -2,7 +2,7 @@ import { createDoneRows } from "./pruning.ts"
 import { FocusProvider } from "./focus.ts"
 import { usePaneId } from "olai-plugin-navigation/routing"
 import { EditorMemoryProvider, editorMemory, resetEditorMemory } from "./edit/memory.ts"
-import { Dynamic } from "solid-js/web"
+import { Dynamic, type JSX } from "@solidjs/web"
 import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
 /**
  * ONE pane's page: the same chrome a lone view has always drawn.
@@ -20,7 +20,7 @@ import { TESTID as IDS_UI_PRIMITIVES } from "@olai/ui-primitives/testids.ts"
 import { shownIn } from "olai-plugin-navigation/address/address.ts"
 import { nameOf } from "./routing.ts"
 import { useUndo } from "./edit/undoing.ts"
-import { batch, createEffect, on, createMemo, Match, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js"
 
 import { parseFilter, samePageRequest } from "@olai/format"
 
@@ -37,36 +37,54 @@ import { only } from "@olai/web/client/narrow.ts"
 import { useToday } from "./clock.ts"
 import { NodePage } from "./NodePage.tsx"
 import { Nothing } from "./Nothing.tsx"
-import { drawnBy, requestFor, fileOf } from "./page.ts"
+import { drawnBy, requestFor, fileOf, sameDrawn } from "./page.ts"
 import { createReading, ReadingProvider, useReadings } from "./reading.tsx"
 import { OutlinePage } from "./OutlinePage.tsx"
-import { useHere, useRouter } from "olai-plugin-navigation/routing"
+import { useHere, useHereRoute, useLanding, useRouter } from "olai-plugin-navigation/routing"
 import type { MountedNodePage } from "olai-plugin-navigation/routes"
 import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import { TESTID } from "../testids.ts"
 import { filterOf, hrefOf, narrowable, narrowedTo, routeFace, samePage } from "./routing.ts"
 import { panesOf } from "olai-plugin-navigation/workspace"
-import { pageFileOf, doneHiddenOn, landingReveal } from "./settings/done.ts"
+import { pageFileOf, doneHiddenOn } from "./settings/done.ts"
+import { createDeclared } from "./declared.ts"
+import { revealChain } from "./fold/landing.ts"
 
+/** Nobody's ask has been lost — one value, because a fresh empty set per pane
+ *  would be a new answer for every page that never lost one. */
+const NO_LOST: ReadonlySet<string> = new Set()
 
-export function OutlinePageView(props: {readonly render?: (props: import("../index.ts").PageBodyProps) => import("solid-js").JSX.Element} = {}) {
-  const router = useRouter()
-  const here = useHere()
-  const route = createMemo(() => router.panes()[here()]!.route())
+/** Are these the same places to spare? The reveal is rebuilt from the page on
+ *  every revision, and a fresh set of the same keys would wake the sweep — and
+ *  every row under it — for a frame that spared exactly what it spared before
+ *  (Solid says so, UNSTABLE_MEMO_OUTPUT). */
+const sameKeys = (
+  before: ReadonlySet<string> | undefined,
+  after: ReadonlySet<string> | undefined,
+): boolean => {
+  if (before === after) return true
+  if (before === undefined || after === undefined) return false
+  if (before.size !== after.size) return false
+  for (const key of before) if (!after.has(key)) return false
+  return true
+}
+
+export function OutlinePageView(props: {readonly render?: (props: import("../index.ts").PageBodyProps) => JSX.Element} = {}) {
+  const route = useHereRoute()
   const source = createMemo(() => routeFace(route()))
   return (
     <FocusProvider><PageAt source={source() ?? null} render={props.render} /></FocusProvider>
   )
 }
 
-function PageAt(props: { readonly source: MountedNodePage | null; readonly render?: (props: import("../index.ts").PageBodyProps) => import("solid-js").JSX.Element }) {
+function PageAt(props: { readonly source: MountedNodePage | null; readonly render?: (props: import("../index.ts").PageBodyProps) => JSX.Element }) {
   const router = useRouter()
   const here = useHere()
   const today = useToday()
-  const route = createMemo(() => router.panes()[here()]!.route())
-  const opened = createMemo(route, undefined, { equals: samePage })
+  const route = useHereRoute()
+  const opened = createMemo(route, { equals: samePage, name: "page.opened" })
   const memory = editorMemory()
-  const missing = createMemo(() => props.source === null && opened().kind === "plugin")
+  const missing = createMemo(() => props.source === null && opened().kind === "plugin", { name: "page.missing" })
 
   /**
    * THIS PANE'S OWN QUESTION, and its own subscription to the answer
@@ -94,7 +112,8 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
       return props.source.route.request(open.value, today())
     }
     return requestFor(open)
-  }, undefined, {
+  }, {
+    name: "page.request",
     equals: (before, after) =>
       before === null || after === null ? before === after : samePageRequest(before, after),
   })
@@ -121,8 +140,8 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
    * front of the reader. Reading a ticking clock to mint a bound no one uses
    * would buy nothing and cost the tab its one answer about what time it is.
    */
-  const filter = createMemo(() => filterOf(route()))
-  const query = createMemo(() => parseFilter(filter(), today()))
+  const filter = createMemo(() => filterOf(route()), { name: "page.filter" })
+  const query = createMemo(() => parseFilter(filter(), today()), { name: "page.query" })
 
   /**
    * WHICH NODES the query selects on this page — a second subscription beside
@@ -171,36 +190,132 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
    */
   const reading = createReading(request, asked.awaiting, () => props.source?.route.stream)
   // The old page and its editor stand until the requested subject arrives.
-  const answered = createMemo(previous => reading.pending() ? previous : opened(), opened(), { equals: samePage })
-  createEffect(on(answered, () => batch(() => resetEditorMemory(memory)), { defer: true }))
+  const answered = createMemo((previous = opened()) => reading.pending() ? previous : opened(), { equals: samePage, name: "page.answered" })
+  createEffect(() => answered(), () => { resetEditorMemory(memory) }, { defer: true })
   // …and the pane joins the workspace's register with it, so the chrome outside
   // the panes can read whichever one is focused — the page AND the names table
   // derived beside it (`../App.tsx`).
-  useReadings().join(usePaneId(), reading)
+  const readings = useReadings()
+  const pane = usePaneId()
+  onSettled(() => {
+    const leave = readings.join(pane, reading)
+    return leave
+  })
   const navigation = useRouter() as import("olai-plugin-navigation/contract").Navigation
   // History owns explicit inverse edits. Pending readings block subject actions,
   // while history keeps its existing file boundary and empty-stack feedback.
   const undo = useUndo()
-  navigation.report(here, () => ({ pending: reading.pending(), failure: reading.failure()?.message, history: undo, title: nameOf(route(), shownIn(reading.names(), route())), file: reading.page() === undefined ? undefined : fileOf(reading.page()!.shows) }))
+  onSettled(navigation.report(here, () => ({ pending: reading.pending(), failure: reading.failure()?.message, history: undo, title: nameOf(route(), shownIn(reading.names(), route())), file: reading.page() === undefined ? undefined : fileOf(reading.page()!.shows) })))
 
-  const page = createMemo(() => reading.page()?.shows)
+  const page = createMemo(() => reading.page()?.shows, { name: "page.shows" })
 
-  const allDrawn = createMemo(() => drawnBy(page()))
+  const allDrawn = createMemo(() => drawnBy(page()), { equals: sameDrawn, name: "page.drawn" })
 
   // Done-visibility is the PAGE's own pick, so the pruning needs to know which
   // page these rows are — the outline's file; a zoom's canonical file, since a
-  // zoomed view is the same page (../settings/done.ts) — and WHICH PANE: the
-  // landing's reveal is one pane's courtesy, so a pane the address never
-  // reached must sweep the row what the flip said.
-  const paneId = usePaneId()
-  const treeRows = createMemo(() => { const drawn = allDrawn(); return drawn.kind === "tree" ? drawn.rows : [] })
+  // zoomed view is the same page (../settings/done.ts).
+  const pageFile = createMemo(() => pageFileOf(page()), { name: "page.file" })
+  const treeRows = createMemo(() => { const drawn = allDrawn(); return drawn.kind === "tree" ? drawn.rows : [] }, { name: "page.rows" })
+  /**
+   * THE LANDING'S REVEAL, DERIVED — the places this pane's address asks the
+   * pick to spare, as a function of the address and the page it opened.
+   *
+   * A row the pick hides is as present as one a fold hides, so an address that
+   * names it is owed it (`./fold/landing.ts`'s header argues the courtesy).
+   * What makes it a MEMO rather than the act's own write is that it is
+   * derivable: the fragment is the route's, the chain is the UNPRUNED page's,
+   * and the two gates are the pick and the box — nothing here is measured and
+   * nothing is remembered. The act used to write it into a table the sweep
+   * read, which drew the page once against the old table and again after the
+   * write landed (Solid says so, EFFECT_RELAY_TEAR); derived here, one frame
+   * answers.
+   *
+   * ...and the LIFETIME comes with the shape: the reveal stands while the
+   * address still names the row — a PAID landing's reveal belongs to the page
+   * being read, so it is `at` rather than `owed` — and goes when the page, the
+   * pane or either gate does, with nothing to take down. A query typed over it
+   * ends it because the reader's question is then the page itself, which is
+   * the same discipline the fold half keeps (`./fold/reading.ts`).
+   *
+   * THE SET is asked by the act, not here: this reads the answer it got
+   * (`./declared.ts`'s `told`, through the one asker this pane owns), so a
+   * placement the page does not draw is revealed on the frame its answer
+   * lands and never asked about twice.
+   */
+  const landing = useLanding(() => pageFile() ?? "")
+  /** The ids whose ASK the wire lost — the landing's own word for a call that
+   *  said the socket was up and then did not arrive, kept beside the asker it
+   *  belongs to so the act can SAY it (`./OutlinePage.tsx`'s `failedSays`)
+   *  instead of hiding it behind a connected pill. */
+  const [lost, setLost] = createSignal<ReadonlySet<string>>(NO_LOST)
+  /**
+   * THIS PANE'S ONE DOOR for "what does the set say this id names" — made
+   * here, spent twice: by the reveal below, which is upstream of the pick's
+   * sweep, and by the act itself (`./OutlinePage.tsx`), which asks through it.
+   * One asker rather than two, because a second would be the same question
+   * asked twice about one landing and remembered in two places
+   * (`./declared.ts` rules the batching, the remembering and the dead wire).
+   */
+  const declared = createDeclared((message, ids) => {
+    console.warn(
+      "olai: could not ask the set what the landing names, so the arrival is still owed —",
+      message,
+    )
+    setLost((before) => {
+      const next = new Set(before)
+      for (const id of ids) next.add(id)
+      return next
+    })
+  })
+  /** DO THE COURTESY'S GATES HOLD — the pick is what hides the row, and a
+   *  typed query is the reader's own question over the page, which the act
+   *  never writes over (`./fold/reading.ts`). */
+  const gates = createMemo(() => {
+    const file = pageFile()
+    return file !== undefined && doneHiddenOn(file) && query().kind === "nothing"
+  }, { name: "page.gates" })
+  /**
+   * ...AND IS THE COURTESY STILL STANDING: its gates are its law while it
+   * stands, not only at the arrival. The moment either stops holding the row
+   * answers its own words again — and it does NOT come back when the gate
+   * does: the courtesy's moment was the arrival's, and only the NEXT arrival
+   * stands it up again (`zoom_and_navigate.feature`'s "The reveal dies with
+   * its gates").
+   *
+   * A memo over its own last value, which is how this file's doors keep a
+   * fact about a stretch without an effect writing one (`filter/asking.ts`'s
+   * session is the same shape): a FRESH arrival — another fragment, or this
+   * one owed again by a navigation that re-asked for it — arms it, and every
+   * frame after that can only take it down.
+   */
+  const standing = createMemo<{
+    readonly at: string | undefined
+    readonly owed: boolean
+    readonly alive: boolean
+  }>((was = { at: undefined, owed: false, alive: false }) => {
+    const at = landing.at()
+    const owed = landing.owed() !== undefined
+    if (at === undefined) return { at, owed, alive: false }
+    const arrived = at !== was.at || (owed && !was.owed)
+    return { at, owed, alive: (arrived || was.alive) && gates() }
+  }, {
+    name: "page.standing",
+    equals: (before, after) =>
+      before.at === after.at && before.owed === after.owed && before.alive === after.alive,
+  })
+  const spared = createMemo(() => {
+    const now = standing()
+    if (!now.alive || now.at === undefined) return undefined
+    const chain = revealChain(treeRows(), now.at, declared.told)
+    return chain === undefined ? undefined : new Set(chain.map((row) => row.key))
+  }, { equals: sameKeys, name: "page.spared" })
   const doneRows = createDoneRows(treeRows,
-    () => { const file = pageFileOf(page()); return file !== undefined && doneHiddenOn(file) },
-    () => { const file = pageFileOf(page()); return file === undefined ? undefined : landingReveal(file, paneId()) })
+    () => { const file = pageFile(); return file !== undefined && doneHiddenOn(file) },
+    spared)
   const shownDrawn = createMemo(() => {
     const drawn = allDrawn()
     return drawn.kind === "tree" ? { ...drawn, rows: doneRows() } : drawn
-  })
+  }, { equals: sameDrawn, name: "page.shown" })
 
   /**
    * ARE THE TWO READINGS ABOUT THE SAME PAGE?
@@ -249,9 +364,13 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
 
   return (
     <main
-      class={`relative flex min-w-0 flex-1 flex-col overflow-x-clip ${PAGE_INSET} ${CLEARANCE} md:pb-6 ${
-        !desktop() ? "pb-16" : ""
-      }`}
+      class={[
+        "relative flex min-w-0 flex-1 flex-col overflow-x-clip",
+        PAGE_INSET,
+        CLEARANCE,
+        "md:pb-6",
+        { "pb-16": !desktop() },
+      ]}
       data-testid={IDS_NAVIGATION.pane}
       data-pane={String(here())}
       data-pane-focused={here() === router.focusIndex() ? "true" : undefined}
@@ -313,7 +432,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
             {reading.failure() === undefined ? "Loading…" : `Could not load page: ${reading.failure()!.message}`}
           </p>
         </Show>
-        <div class="contents" {...{ [PAGE_SUBJECT]: String(here()) }} aria-busy={reading.pending()}>
+        <div class="contents" {...{ [PAGE_SUBJECT]: String(here()) }} aria-busy={reading.pending() ? "true" : "false"}>
         {/* NOTHING YET, AND ONLY EVER ONCE PER PANE: navigation asks the server
             (the design's §5a ruling — round-tripping is acceptable and nothing
             is cached), so there is one honest beat between an address and the
@@ -345,7 +464,13 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
         >
           {(open) => (
             <Switch>
-              <Match when={props.render}>{render => render()({get page() { return open() }, get drawn() { return narrowing.drawn() }, get held() { return allDrawn() }, get today() { return today() }})}</Match>
+              {/* The body is read INSIDE the JSX, which is where a flow
+                  callback's argument is a tracked read at all: the callback
+                  body is an owner and not a tracking scope, so a plugin's face
+                  called at the top of it would be the face this pane was built
+                  on for the rest of the pane's life (Solid says so,
+                  STRICT_READ_UNTRACKED). */}
+              <Match when={props.render}>{render => <>{render()({get page() { return open() }, get drawn() { return narrowing.drawn() }, get held() { return allDrawn() }, get today() { return today() }})}</>}</Match>
               <Match when={props.source}>
                 {(source) => <Dynamic component={source().face} page={open()} drawn={narrowing.drawn()} today={today()} />}
               </Match>
@@ -361,6 +486,8 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
                     file={outline().file}
                     rows={rows()}
                     held={only(allDrawn(), "tree")?.rows ?? []}
+                    declared={declared}
+                    lost={lost()}
                   />
                 )}
               </Match>

@@ -1,5 +1,4 @@
 import { useShown } from "olai-plugin-navigation/routing"
-import { createEffect } from "solid-js"
 /**
  * The date picker: a day, and optionally a time of day, chosen on a row that
  * already exists.
@@ -58,7 +57,7 @@ import type { Said } from "@olai/web/client/saying.ts"
 
 import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { PANEL_OUT } from "@olai/web/client/pill.ts"
-import { createSignal, Show } from "solid-js"
+import { createEffect, createSignal, Show } from "solid-js"
 import { browserInstantAt, type Chosen, noticeOf, pressOf, valueOf } from "./pick.ts"
 
 /** The one button that empties the time box — named once, because the sentence
@@ -119,10 +118,13 @@ export function DatePicker(props: {
   let dayBox: HTMLInputElement | undefined
   let lastFocused: HTMLElement | undefined
   const shown = useShown()
-  createEffect(() => {
-    if (!shown()) return
-    queueMicrotask(() => { if (shown()) (lastFocused ?? dayBox)?.focus({ preventScroll: true }) })
-  })
+  createEffect(
+    () => shown(),
+    (here) => {
+      if (!here) return
+      queueMicrotask(() => { if (shown()) (lastFocused ?? dayBox)?.focus({ preventScroll: true }) })
+    },
+  )
   let timeBox: HTMLInputElement | undefined
   /** A half-typed box leaves the DRAFT where it was. Its value reads as
    *  nothing, and a draft set to nothing is pushed back into the box by its

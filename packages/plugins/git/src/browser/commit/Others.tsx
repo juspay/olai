@@ -32,9 +32,10 @@ export function Others(props: {
       <For each={props.others}>
         {(other) => (
           <li
-            class={`flex items-baseline gap-2 py-0.5 ${
-              props.selection.ticked(other.path) ? "" : "opacity-40"
-            }`}
+            class={[
+              "flex items-baseline gap-2 py-0.5",
+              { "opacity-40": !props.selection.ticked(other.path) },
+            ]}
             data-testid={TESTID.commitOther}
             data-path={other.path}
             data-how={other.how}

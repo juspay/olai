@@ -82,7 +82,7 @@ import { createLifting } from "@olai/web/client/lifting.ts"
 import { applyingAll } from "../writes.ts"
 import { chainOf } from "../select/range.ts"
 import { useAir } from "./air.ts"
-import { type Aim, type Aimed, aimAt } from "./aim.ts"
+import { type Aim, type Aimed, aimAt, sameAim } from "./aim.ts"
 import { useFields } from "./fields.ts"
 import { measureBox, paneOf } from "./lines.ts"
 import type { Landing } from "./plan.ts"
@@ -162,13 +162,9 @@ const DraggingContext = createContext<Dragging>()
 /** The page's drag. A throw outside the provider, for the reason `useEditor`
  *  throws: a row drawn outside an editable page is not one anybody can pick up.
  */
-export const useDragging = (): Dragging => {
-  const dragging = useContext(DraggingContext)
-  if (dragging === undefined) throw new Error("a drag consumer outside <Editable>")
-  return dragging
-}
+export const useDragging = (): Dragging => useContext(DraggingContext)
 
-export const DraggingProvider = DraggingContext.Provider
+export const DraggingProvider = DraggingContext
 
 export const createDragging = (
   page: {
@@ -192,7 +188,11 @@ export const createDragging = (
    *  faded on one side while standing solid on the other would be the
    *  affordance disagreeing with itself about what is moving (`./air.ts`). */
   const air = useAir()
-  const [aim, setAim] = createSignal<Aim | null>(null)
+  // COMPARED BY WHAT IT SAYS, not by the object a pointermove mints: a move
+  // inside one gap re-measures the same landing sixty times a second, and a
+  // signal publishing each of them redraws the indicator for nothing
+  // ({@link sameAim}).
+  const [aim, setAim] = createSignal<Aim | null>(null, { equals: sameAim })
   const fields = useFields()
   const undo = useUndo()
 

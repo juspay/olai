@@ -98,10 +98,10 @@ export const createWatchings = () => {
   // would be this tab claiming to be watched before anybody looked.
   const beat = createTicking(WATCHED_BEAT, here)
   createEffect(() => {
-    if (!here()) return
+    if (!here()) return false
     beat()
-    elsewhere.beat()
-  })
+    return true
+  }, ticking => { if (ticking) elsewhere.beat() })
 
   return {
     here,

@@ -1,6 +1,6 @@
 import { MARK_BOX } from "@olai/ui-primitives/mark.ts"
 import { Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { Dynamic, type JSX } from "@solidjs/web"
 import { useAgents } from "./answered.tsx"
 import type { Row } from "./roster.ts"
 import { TESTID } from "../../testids.ts"
@@ -12,7 +12,7 @@ import { TESTID } from "../../testids.ts"
  *  and takes the box its caller gives it (`olai-plugin-files`' `Glyph` says
  *  the same thing from the other side). Left unsized it grew to the row's
  *  whole width and squeezed the name to nothing. */
-export function ChatName(props: { readonly row: Row; readonly class?: string }) {
+export function ChatName(props: { readonly row: Row; readonly class?: JSX.ClassValue }) {
   const agents = useAgents()
   const named = () => agents.named(props.row)
   return <>

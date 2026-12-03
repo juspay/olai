@@ -19,11 +19,11 @@
  * what it draws. Navigation has no reading of its own to wait on, so there is
  * no `pending` prop on the face to report back through.
  */
-import { createMemo, Show } from "solid-js"
-import { Dynamic } from "solid-js/web"
+import { createMemo, onSettled, Show } from "solid-js"
+import { Dynamic } from "@solidjs/web"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { TESTID as UI } from "@olai/ui-primitives/testids.ts"
-import { useHere, useRouter } from "./routing.tsx"
+import { useHere, useHereRoute, useRouter } from "./routing.tsx"
 import { HOME_ROUTE, type Route } from "./routes.ts"
 import { TESTID } from "./testids.ts"
 import { PAGE_INSET } from "olai-plugin-layout/clearance"
@@ -34,16 +34,16 @@ export const selfDrawn = (route: Route): boolean =>
 
 export function SelfDrawnPage() {
   const router = useRouter(), here = useHere()
-  const route = createMemo(() => router.panes()[here()]!.route())
+  const route = useHereRoute()
   // The same PAGE across a `?q=` keystroke, so the face is not handed a fresh
   // value for a change that was only the filter.
-  const opened = createMemo(route, undefined, { equals: router.routes.samePage })
+  const opened = createMemo(route, { equals: router.routes.samePage })
   const face = createMemo(() => {
     const mounted = router.routes.face(opened())
     return mounted?.kind === "self-drawn" ? mounted : null
   })
   const value = (): unknown => { const at = opened(); return at.kind === "plugin" ? at.value : undefined }
-  router.report(here, () => ({ pending: false, title: router.routes.label(route()) }))
+  onSettled(router.report(here, () => ({ pending: false, title: router.routes.label(route()) })))
   // A REPLACE, as outlines' filter box does: narrowing is the same page at
   // another address, not a place to go Back to.
   const narrow = (filter: string): void => router.replaceIn(here(), router.routes.narrowedTo(route(), filter))

@@ -63,8 +63,7 @@ function Shelf(props: {
   }
   return (
     <section
-      class="flex min-h-0 flex-col border-b border-rule/60 bg-panel"
-      classList={{ "max-h-96 shrink": !props.page }}
+      class={["flex min-h-0 flex-col border-b border-rule/60 bg-panel", { "max-h-96 shrink": !props.page }]}
       data-testid={TESTID.chatPreview}
       data-row={props.open.row}
       aria-label="Agent's work"
@@ -86,7 +85,7 @@ function Shelf(props: {
             // back. Pressing through to the same ask rather than scrolling from
             // here is what keeps one answer to "show me what is waiting".
             closePreview()
-            props.chat.ui.reveal[1](true)
+            props.chat.ui.reveal[1](asked => asked + 1)
           }}
         >
           <span aria-hidden="true">◆</span>
@@ -117,8 +116,8 @@ function Shelf(props: {
             of one fan-out would give four shelves with one heading. */}
         <span class="min-w-0 truncate">{sentOf(props.open.entry)}</span>
       </p>
-      <div class="min-h-0 px-3 pb-2 text-ink"
-        classList={{ "olai-scroll flex-1 overflow-x-hidden overflow-y-auto": !props.page }}>
+      <div class={["min-h-0 px-3 pb-2 text-ink",
+        { "olai-scroll flex-1 overflow-x-hidden overflow-y-auto": !props.page }]}>
         <Show
           when={calls().length > 0}
           fallback={

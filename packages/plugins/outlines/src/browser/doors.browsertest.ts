@@ -21,7 +21,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
 import type { Door, PageReading } from "@olai/format"
 
@@ -52,15 +52,19 @@ const agent = (titled: boolean): Door => ({
   opens: { kind: "node", id: "grok", titled },
 })
 
+/** Every case here is a write the table is read after, so the write and the
+ *  flush that lands it are the same step; the root is built and torn down
+ *  around the body, so no write of a case happens inside it. */
 const driving = <A>(
-  first: PageReading,
-  body: (write: (next: PageReading) => void, table: () => Doors) => A,
+  first: PageReading | undefined,
+  body: (write: (next: PageReading | undefined) => void, table: () => Doors) => A,
 ): A => {
   const state = createRoot((dispose) => {
-    const [reading, write] = createSignal<PageReading>(first)
+    const [reading, write] = createSignal<PageReading | undefined>(first)
     return { dispose, write, table: createDoors(reading) }
   })
-  try { return body(state.write, state.table) } finally { state.dispose() }
+  const wrote = (next: PageReading | undefined): void => { state.write(next); flush() }
+  try { return body(wrote, state.table) } finally { state.dispose() }
 }
 
 const asked = (table: Doors, prop: string, value: string) =>
@@ -118,14 +122,11 @@ test("a value the page says nothing about is undefined — which is what keeps i
   }))
 
 test("a reading that has not arrived is an empty table, and holds", () =>
-  createRoot((dispose) => {
-    const [reading, setReading] = createSignal<PageReading | undefined>(undefined)
-    const doors = createDoors(reading)
-    const held = doors()
+  driving(undefined, (write, table) => {
+    const held = table()
     expect(asked(held, "brief", "briefs/tp.md")).toBeUndefined()
     // Still nothing, said a second time: a pane waiting for its first answer
     // must not re-run every chip of the page it is about to draw.
-    setReading(undefined)
-    expect(doors()).toBe(held)
-    dispose()
+    write(undefined)
+    expect(table()).toBe(held)
   }))

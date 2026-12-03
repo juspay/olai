@@ -54,7 +54,7 @@ import { chatBeside as besideDoor } from "olai-plugin-chat/beside"
 import { navigation as appRouter, paletteAdapters, paletteControl } from "olai-plugin-navigation/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { Effect } from "effect"
-import { createRoot, Show } from "solid-js"
+import { createRoot, runWithOwner, Show } from "solid-js"
 
 import { type Approvals, name, type NewPlugin } from "./index.ts"
 import { client, holdClient, type Client } from "./client.ts"
@@ -140,7 +140,7 @@ export const components = {
     // component, so the cell subscription the words are judged against is not
     // the palette's and not a page's.
     const taken = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => ({ dispose, read: management.roster() }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => ({ dispose, read: management.roster() })))),
       (owner) => Effect.sync(owner.dispose),
     )
     yield* (yield* rendererSlots).contribute(paletteAdapters, {
@@ -196,7 +196,7 @@ export const components = {
     const management = yield* browserManagement
     const lane = yield* appRouter
     yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => { createPluginAlerts(channel, management, (word) => lane.go(pluginPage.to({ word }))); return dispose })),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => { createPluginAlerts(channel, management, (word) => lane.go(pluginPage.to({ word }))); return dispose }))),
       (dispose) => Effect.sync(dispose),
     )
   }) }),

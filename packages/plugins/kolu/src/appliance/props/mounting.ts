@@ -4,15 +4,16 @@
  *
  * ## The bug this is the name of
  *
- * `onMount(async () => { await import(…); …; onCleanup(…) })` reads exactly
- * right and installs nothing. Solid restores `Owner` in the `finally` of the
+ * `onSettled(async () => { await import(…); …; onCleanup(…) })` reads exactly
+ * right and installs nothing. Solid restores the owner in the `finally` of the
  * computation it ran the body in, and an `async` body RETURNS at its first
- * `await` — so everything after it runs on a later microtask with `Owner ===
- * null`, where `onCleanup` is this:
+ * `await` — so everything after it runs on a later microtask with no owner,
+ * where registering a cleanup is this:
  *
  * ```js
- * function onCleanup(fn) {
- *   if (Owner === null) ; else if (…) …
+ * function cleanup(fn, owner = context) {
+ *   if (!owner) return fn
+ *   …
  * }
  * ```
  *
@@ -39,7 +40,7 @@
  * fast a chunk arrives.
  */
 
-import { onCleanup, onMount } from "solid-js"
+import { onSettled } from "solid-js"
 
 /**
  * Mount something that has to be loaded first.
@@ -49,7 +50,7 @@ import { onCleanup, onMount } from "solid-js"
  * drift apart, which is the same pairing `Effect.acquireRelease` is on the
  * other side of this tree.
  *
- * `failed` is the arm a bare `await` in an `onMount` does not have at all: a
+ * `failed` is the arm a bare `await` in an `onSettled` does not have at all: a
  * chunk that will not fetch is an ordinary thing on a flaky connection, and
  * without this the rejection lands on the console as an unhandled promise and
  * the reader is left looking at an empty box that never says why.
@@ -70,17 +71,12 @@ export const mountLater = <A>(
   made: (loaded: A) => () => void,
   failed: (reason: unknown) => void,
 ): void => {
-  onMount(() => {
+  onSettled(() => {
     let release: (() => void) | undefined
     let closed = false
-    // THE WHOLE OF THE REPAIR IS THIS LINE'S POSITION: before any await, inside
-    // the owned frame, over a slot that is still empty.
-    onCleanup(() => {
-      closed = true
-      const releasing = release
-      release = undefined
-      releasing?.()
-    })
+    // THE WHOLE OF THE REPAIR IS THIS CLEANUP'S SHAPE: it is the settle's own
+    // return value, registered while the frame is still owned, over a slot
+    // that is still empty.
     void load().then(
       (loaded) => {
         if (closed) return
@@ -95,5 +91,11 @@ export const mountLater = <A>(
       },
       (reason) => { if (!closed) failed(reason) },
     )
+    return () => {
+      closed = true
+      const releasing = release
+      release = undefined
+      releasing?.()
+    }
   })
 }

@@ -38,7 +38,8 @@ Feature: The markdown pipeline arrives before it is needed
     And the shell asked for the markdown pipeline
     And there should be no page errors
 
-  @corpus:good
+  # On the shipped binary too (`just e2e-shipped`): a page of markdown draws.
+  @corpus:good @shipped-build
   Scenario: A document fetches it, once, and renders
     When I open the document "finishes.md"
     Then the document renders bold text "matte"

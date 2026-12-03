@@ -22,7 +22,8 @@
  * setting is not this browser's to change while the plugin that would read it
  * is not running; the plugins panel keeps it editable from there.
  */
-import { For, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
+import { sameList } from "@olai/web/client/same.ts"
 import { NO_ROSTER } from "@olai/surface"
 import type { BrowserManagement } from "@olai/surface/management"
 import { Row } from "@olai/ui-primitives/SettingRow.tsx"
@@ -34,11 +35,15 @@ export function PromotedRows(props: {
   readonly management: BrowserManagement
 }) {
   const roster = props.management.roster()
-  const plugin = () => (roster() ?? NO_ROSTER).built.find((one) => one.name === props.plugin)
-  const values = () => {
+  // MEMOS, not getters. Each of these walks a live roster — the whole built
+  // list for the row, the row's whole leaf list for the values — and a getter
+  // spends that walk once per field every control draws, subscribing each one
+  // to every plugin's name on the serve.
+  const plugin = createMemo(() => (roster() ?? NO_ROSTER).built.find((one) => one.name === props.plugin))
+  const values = createMemo(() => {
     const row = plugin()
     return row === undefined ? [] : promotedValues(rowValues(row))
-  }
+  }, { equals: sameList })
   const frozen = () => configurationFrozen(roster() ?? NO_ROSTER, props.management.changing())
   return (
     <Show when={plugin()?.running === true}>
@@ -48,7 +53,8 @@ export function PromotedRows(props: {
           make two of them collide (`watch.held-for` and `watch-held.for` are
           one row's key change away from each other, and one name). */}
       <For each={values().map((one) => one.key)}>{key => {
-        const value = () => values().find((one) => one.key === key)!
+        const value = createMemo(() => values().find((one) => one.key === key)!,
+          { equals: (a, b) => a === b || (a.key === b.key && a.value === b.value && a.setBy === b.setBy && a.says === b.says) })
         return (
           <Row label={labelOf(key)} pref={`plugin-${props.plugin}-${key}`} frozen={frozen() !== undefined}>
             <Control name={props.plugin} value={value()} configure={props.management.configure} frozen={frozen()} label={false} />

@@ -1,13 +1,13 @@
 /** Fold state is local to this browser plugin activation, never persisted. */
-import { createStore } from "solid-js/store"
+import { createStore } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 
 export const createFolding = () => {
   const [opened, setOpened] = createStore<Record<string, boolean | undefined>>({})
   return {
     unfolded: (node: string) => opened[node] === true,
-    unfold: (node: string) => setOpened(node, true),
-    fold: (node: string) => setOpened(node, undefined),
+    unfold: (node: string) => setOpened((all) => { all[node] = true }),
+    fold: (node: string) => setOpened((all) => { delete all[node] }),
   }
 }
 const held = heldService<ReturnType<typeof createFolding>>()

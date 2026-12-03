@@ -274,12 +274,14 @@ test("every dynamic import() this tree spells takes a literal the bundler can re
 // `features/dismiss_stack.feature` exists about — invisible to core's sweep, and
 // the one thing a scenario about the other panels would never catch.
 //
-// ONE JOINER, and its reason is written at the join: the composer's completion
-// list binds the document in the CAPTURE phase and takes the key outright, which
-// is the stack's rule inverted when something is over it, so it holds a ticket
-// to say what "first" means among the layers actually on screen. Its own
-// existence is its open state — the composer mounts it only while there is a
-// list — which is why the ticket is `() => true`.
+// ONE JOINER, and its reason is written at the join: the composer binds the
+// document in the CAPTURE phase and takes the key outright while its completion
+// list has rows, which is the stack's rule inverted when something is over it,
+// so it holds a ticket to say what "first" means among the layers actually on
+// screen. It is the COMPOSER and not the list: the list is drawn only while
+// there are rows, so a ticket and a handler of its own went off the page with
+// the row that emptied it, and the next key in that task reached the box
+// (`chat/Composer.tsx`'s `selection`).
 test("the stack is joined directly only where the gestures are not dismissOn's", () => {
   expect(filesSpelling(/topmostWhileOpen/)).toEqual([
     // The two Kobalte menus this package draws: the engine picker and the
@@ -288,7 +290,7 @@ test("the stack is joined directly only where the gestures are not dismissOn's",
     // says whether this menu is the one that ask was for.
     path.join("agents", "ChatRowPanel.tsx"),
     path.join("agents", "EngineMenu.tsx"),
-    path.join("chat", "CompletionMenu.tsx"),
+    path.join("chat", "Composer.tsx"),
   ])
 })
 

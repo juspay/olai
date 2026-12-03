@@ -26,11 +26,12 @@
  * copied onto one somebody is (`./app.ts`'s header argues this in full).
  */
 
-import { createContext, type JSX, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createContext, useContext } from "solid-js"
 
 import type { OduClocks } from "./app.ts"
 
-const ClocksContext = createContext<OduClocks>()
+const ClocksContext = createContext<OduClocks | null>(null)
 
 /** A second, in the units the ladders below are written in — declared here so
  *  the still clock's own arithmetic and the app's constant cannot be two
@@ -63,8 +64,8 @@ export function ClocksProvider(props: {
   readonly children: JSX.Element
 }): JSX.Element {
   return (
-    <ClocksContext.Provider value={props.clocks}>
+    <ClocksContext value={props.clocks}>
       {props.children}
-    </ClocksContext.Provider>
+    </ClocksContext>
   )
 }

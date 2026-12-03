@@ -1,7 +1,8 @@
 import { localLink, type Intent } from "@olai/surface"
 /** Stateless route consumers. They receive the navigation provider through
  * context; importing this contract starts no history, observer or timer. */
-import { type Accessor,createContext,createMemo,type JSX,useContext } from "solid-js"
+import { type Accessor,createContext,createMemo,useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { elsewhereOf, ELSEWHERE_SELECTOR } from "./elsewhere.ts"
 import type { Landing } from "./landing.ts"
@@ -15,6 +16,9 @@ export interface LivePane {
   readonly id: string
   readonly index: Accessor<number>
   readonly route: Accessor<Route>
+  /** What a pane whose address names a NODE is waiting on, while its route is
+   *  still that address (`./reveal.ts`). */
+  readonly revealState: Accessor<RevealState | undefined>
   readonly width: Accessor<number | undefined>
 }
 export interface Lane extends Router {}
@@ -26,7 +30,10 @@ export interface Router {
   readonly shown: Accessor<boolean>
   readonly info: (index: number) => import("./index.ts").PageInfo | undefined
   readonly focused: Accessor<import("./index.ts").PageInfo | undefined>
-  readonly report: (index: Accessor<number>, info: Accessor<import("./index.ts").PageInfo>) => void
+  /** Say what the page at `index` shows, for as long as the page is drawn.
+   *  Called in the page's body; the answer is the page's setup, for its
+   *  `onSettled`. */
+  readonly report: (index: Accessor<number>, info: Accessor<import("./index.ts").PageInfo>) => () => () => void
 
   /**
    * THE ROUTE OPERATIONS THAT READ THE MOUNTED ROSTER — printing a URL,
@@ -139,22 +146,24 @@ export interface NavigationRouter extends Router {
   readonly forgetLane: (lane: string) => void
 }
 
-const RouterContext = createContext<Router>()
+// OPTIONAL: a face drawn outside a router (the sidebar, a test) asks for it
+// and gets `null`; `useRouter` is the reader that requires one.
+const RouterContext = createContext<Router | null>(null)
 
 export function RouterProvider(
   props: { readonly router: Router; readonly children: JSX.Element },
 ) {
   return (
-    <RouterContext.Provider value={props.router}>
+    <RouterContext value={props.router}>
       {props.children}
-    </RouterContext.Provider>
+    </RouterContext>
   )
 }
 
-export const useMaybeRouter = (): Router | undefined => useContext(RouterContext)
-const ShownContext = createContext<Accessor<boolean>>()
+export const useMaybeRouter = (): Router | undefined => useContext(RouterContext) ?? undefined
+const ShownContext = createContext<Accessor<boolean> | null>(null)
 export function ShownProvider(props: { readonly shown: Accessor<boolean>; readonly children: JSX.Element }) {
-  return <ShownContext.Provider value={props.shown}>{props.children}</ShownContext.Provider>
+  return <ShownContext value={props.shown}>{props.children}</ShownContext>
 }
 export const useShown = (): Accessor<boolean> => {
   const shown = useContext(ShownContext)
@@ -165,7 +174,7 @@ export const useShown = (): Accessor<boolean> => {
 
 export const useRouter = (): Router => {
   const router = useContext(RouterContext)
-  if (router === undefined) {
+  if (router === null) {
     throw new Error("a navigator outside the router — wrap the page in <RouterProvider>")
   }
   return router
@@ -182,6 +191,17 @@ export const useHere = (): (() => number) => {
   const router = useMaybeRouter()
   const pane = usePane()
   return () => pane?.index ?? router?.focusIndex() ?? 0
+}
+
+/** WHAT THE PANE AT {@link useHere} SHOWS — and what it goes on showing for
+ *  the moment between its slot leaving the list and this drawing being
+ *  disposed. Closing a pane publishes the shorter list first and takes the
+ *  drawing down with the same flush, so this is asked once about an index
+ *  that is no longer there; a page on its way out keeps the last page it had
+ *  rather than reading `undefined.route()`. */
+export const useHereRoute = (): Accessor<Route> => {
+  const router = useRouter(), here = useHere()
+  return createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!, { name: "page.route" })
 }
 
 /**
@@ -274,7 +294,7 @@ export const useGo = (): ((route: Route) => void) => {
 export const useMaybeGo = (): ((route: Route) => void) | null => {
   const router = useContext(RouterContext)
   const here = useHere()
-  if (router === undefined) return null
+  if (router === null) return null
   return (route) => router.goIn(here(), route)
 }
 
@@ -370,8 +390,6 @@ export const targetOf = (here: Router, anchor: HTMLAnchorElement, tabs?: Navigat
   const index = id ? router.panes().findIndex(pane => pane.id === id) : router.focusIndex()
   return index < 0 ? undefined : { destination, router, index, anchor, tabs }
 }
-/** What `follow` tells the anchor it followed, for the anchor's own after-step. */
-declare module "solid-js" { namespace JSX { interface CustomEvents { "olai-navigated": Event } } }
 export const follow = (target: LinkTarget, intent: Intent): void => {
   const { destination, router, index, anchor, tabs } = target
   const workspace = workspaceFor(destination)
@@ -396,5 +414,7 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
     else router.openRight(elsewhere.from, destination.route)
   }
   else router.openRight(index, destination.route, intent === "new-pane")
+  // What the anchor is told it followed, for its own after-step: the doors
+  // that have one listen for it from their `ref`.
   anchor.dispatchEvent(new CustomEvent("olai-navigated"))
 }

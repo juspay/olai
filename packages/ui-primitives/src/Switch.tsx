@@ -22,7 +22,7 @@
  * control in `<Tip>` and says the same words in {@link label}, which is the
  * copy a screen reader gets (`plugin-inspector/src/Switch.tsx`).
  */
-import { splitProps } from "solid-js"
+import { omit } from "solid-js"
 import type { AnyTestId } from "@olai/ui-primitives/testids.ts"
 
 export function Switch(props: {
@@ -36,7 +36,7 @@ export function Switch(props: {
   /** The caller's own markings, passed through for its own styling. */
   readonly [data: `data-${string}`]: string | undefined
 }) {
-  const [, data] = splitProps(props, ["label", "on", "frozen", "onPick", "testid"])
+  const data = omit(props, "label", "on", "frozen", "onPick", "testid")
   const frozen = (): boolean => props.frozen === true
   return (
     <button
@@ -44,8 +44,8 @@ export function Switch(props: {
       type="button"
       role="switch"
       aria-label={props.label}
-      aria-checked={props.on}
-      aria-disabled={frozen() ? true : undefined}
+      aria-checked={props.on ? "true" : "false"}
+      aria-disabled={frozen() ? "true" : undefined}
       data-testid={props.testid}
       // `[--olai-ring-radius:9999px]` and nothing else about focus. The app's
       // one ring is an `outline` drawn from `@olai/appearance/chrome.css`
@@ -61,9 +61,11 @@ export function Switch(props: {
       // colours takes — both tracks flatten to `Canvas` and so does the knob.
       // `../all.css` repaints all three from the system palette there; the
       // knob's travel is geometry and needs no help.
-      class={`prototype-switch relative h-[1.15rem] w-[2.05rem] shrink-0 rounded-full inset-ring inset-ring-ink/10 after:absolute after:-inset-x-[0.4rem] after:-inset-y-[0.8rem] after:content-[''] [--olai-ring-radius:9999px] md:after:hidden ${
-        frozen() ? "opacity-60" : "cursor-pointer"
-      } ${props.on ? "bg-done" : "bg-rule"}`}
+      class={[
+        "prototype-switch relative h-[1.15rem] w-[2.05rem] shrink-0 rounded-full inset-ring inset-ring-ink/10 after:absolute after:-inset-x-[0.4rem] after:-inset-y-[0.8rem] after:content-[''] [--olai-ring-radius:9999px] md:after:hidden",
+        { "opacity-60": frozen(), "cursor-pointer": !frozen() },
+        { "bg-done": props.on, "bg-rule": !props.on },
+      ]}
       onClick={() => {
         if (!frozen()) props.onPick(props.on ? "off" : "on")
       }}
@@ -76,9 +78,10 @@ export function Switch(props: {
           says once rather than here (`@olai/appearance/chrome.css`): the
           transition survives for colours, the travel does not. */}
       <span
-        class={`absolute left-[0.12rem] top-[0.12rem] size-[0.9rem] rounded-full bg-panel shadow-raised transition-transform duration-150 ${
-          props.on ? "translate-x-[0.9rem]" : "translate-x-0"
-        }`}
+        class={[
+          "absolute left-[0.12rem] top-[0.12rem] size-[0.9rem] rounded-full bg-panel shadow-raised transition-transform duration-150",
+          { "translate-x-[0.9rem]": props.on, "translate-x-0": !props.on },
+        ]}
       />
     </button>
   )

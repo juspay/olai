@@ -47,7 +47,7 @@ export function FetchingLine(props: {
   readonly agent?: string
   readonly class?: string
 }) {
-  return <p class={`${QUIET_LINE} ${props.class ?? ""}`}
+  return <p class={[QUIET_LINE, props.class]}
     data-testid={TESTID.chatFetching} data-step={props.fetching.step} data-agent={props.agent}>
     <Show when={props.fetching.step === "downloading"}
       fallback={`Checking that ${props.name} answers…`}>

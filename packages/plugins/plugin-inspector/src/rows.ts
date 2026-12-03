@@ -13,6 +13,7 @@ import { pluginState } from "@olai/surface"
 import type { PluginLook } from "@olai/surface/management"
 import type { PreferencesPanel } from "olai-plugin-preferences/contract"
 import { rowValues, type PolicyReading } from "./contracts/knobs.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 /** The rows to draw, in the order the build lists its plugins. A build with no
  *  plugins, and a page that has not heard from the server yet, both draw none —
@@ -128,6 +129,22 @@ export const rowCondition = (
     default:
       return null
   }
+}
+
+/** Whether two readings say the same thing about a row. {@link rowCondition}
+ *  mints a fresh little object on every run, so a reader holding one still
+ *  needs to be told when the WORDS have not moved. */
+export const sameCondition = (a: RowCondition | null, b: RowCondition | null): boolean => {
+  if (a === null || b === null) return a === b
+  if (a.kind !== b.kind) return false
+  if (a.kind === "failed") return a.fault === (b as typeof a).fault
+  if (a.kind === "blocked") return sameList(a.missing, (b as typeof a).missing)
+  if (a.kind === "tabFailed" || a.kind === "tabStarting") {
+    const other = (b as typeof a).parts
+    return a.parts.length === other.length
+      && a.parts.every((part, at) => part.component === other[at]!.component && part.report === other[at]!.report)
+  }
+  return true
 }
 
 type ConditionKind = RowCondition["kind"]
@@ -278,19 +295,45 @@ export const pluginFolder = (plugin: BuiltPlugin): string | undefined => plugin.
  *  the row read out. */
 export const pluginPageLabel = "Open its page"
 
-/** A group whose every row is off by the BUILD's own default — maintained test
- *  fixtures nobody asked for — is not listed at all. It reappears the moment
- *  one of its rows is switched on (a test serve selecting it), so nothing a
- *  scenario turns on is hidden from it. */
-const unasked = (members: ReadonlyArray<BuiltPlugin>, look: (name: string) => PluginLook): boolean =>
-  members.every((plugin) => look(plugin.name).optIn === true && !plugin.running)
-
 export type PluginGroup = {
   readonly label: string
   readonly needs: boolean
   readonly collapsed: boolean
   readonly rows: ReadonlyArray<BuiltPlugin>
 }
+
+/**
+ * WHERE ONE ROW GOES, as four readings and the row itself.
+ *
+ * The walk below is a function of these and of nothing else, which is what
+ * lets the panel ask them ONE ROW AT A TIME: a memo per row, so the panel's
+ * grouping follows forty-odd small answers rather than subscribing itself to
+ * every field of every plugin on the serve ({@link groupPlaces},
+ * `./Panel.tsx`). A row whose state moves wakes its own reading and the walk;
+ * the other rows' readings are not re-asked.
+ */
+export interface RowPlace {
+  readonly plugin: BuiltPlugin
+  readonly name: string
+  /** Filed under *Needs attention*, which is a group of its own and open. */
+  readonly needs: boolean
+  /** …or the heading it sits under otherwise. */
+  readonly section: string
+  /** The app's own machinery: its group sorts after the rest. */
+  readonly quiet: boolean
+  /** Off by the BUILD's own default — a maintained test fixture nobody asked
+   *  for. A group whose every row is one is not listed at all; it reappears
+   *  the moment one of its rows is switched on (a test serve selecting it),
+   *  so nothing a scenario turns on is hidden from it. */
+  readonly unasked: boolean
+}
+
+/** Whether two places put their row in the same place. The row itself is
+ *  compared by identity: the roster keeps a record's identity across the
+ *  frames that did not move it. */
+export const samePlace = (a: RowPlace, b: RowPlace): boolean =>
+  a.plugin === b.plugin && a.name === b.name && a.needs === b.needs
+  && a.section === b.section && a.quiet === b.quiet && a.unasked === b.unasked
 
 /**
  * DOES THIS ROW STOP WITHOUT A PERSON?
@@ -326,6 +369,32 @@ const needsYou = (
 const sectionOf = (plugin: BuiltPlugin, look: PluginLook): string =>
   plugin.source !== undefined ? THIS_VAULT : look.section ?? plugin.name
 
+/** WHERE THIS ROW GOES — the four readings {@link groupPlaces} walks, asked of
+ *  one row. The panel asks it per row and under a memo of its own; the whole
+ *  roster at once is {@link pluginGroups}. */
+export const rowPlace = (
+  plugin: BuiltPlugin,
+  look: (name: string) => PluginLook,
+  reports: ReadonlyMap<string, RowReport> = new Map(),
+  needs: (plugin: string) => boolean = () => false,
+): RowPlace => {
+  const seen = look(plugin.name)
+  return {
+    plugin,
+    name: plugin.name,
+    // ONE READING, so each row is asked once whether it needs a person. Two
+    // filters asking the same question took two answers from `needs`, which is
+    // LIVE state the row's own plugin holds
+    // (`olai-plugin-plugin-inspector`'s `plugins.row`): a face that answered
+    // differently between the passes would put its row in both groups, or in
+    // neither.
+    needs: needsYou(plugin, reports, needs),
+    section: sectionOf(plugin, seen),
+    quiet: seen.quiet === true,
+    unasked: seen.optIn === true && plugin.running !== true,
+  }
+}
+
 /**
  * THE PANEL'S WALK, grouped.
  *
@@ -339,41 +408,30 @@ const sectionOf = (plugin: BuiltPlugin, look: PluginLook): string =>
  * nobody asked for. Every ordinary group starts collapsed, and a group of only
  * quiet rows sorts after the others.
  *
- * `needs` is the panel's reader over the faces its rows hung
- * (`olai-plugin-plugin-inspector`'s `plugins.row`), passed in rather than
- * reached for: this file is a function of the roster, the look and the reports,
- * a build with no faces is the default answer below, and nothing here has ever
- * heard of a renderer.
+ * It is a function of the PLACES and of nothing else — no roster, no look, no
+ * face — which is the whole of why the panel can keep one small reading per
+ * row rather than one enormous one for the walk ({@link RowPlace}).
  */
-export const pluginGroups = (
-  roster: PluginRoster,
-  look: (name: string) => PluginLook,
-  reports: ReadonlyMap<string, RowReport> = new Map(),
-  needs: (plugin: string) => boolean = () => false,
-): ReadonlyArray<PluginGroup> => {
-  const rows = pluginRows(roster)
-  // ONE PASS, so each row is asked once whether it needs a person. Two filters
-  // asking the same question took two answers from `needs`, which is LIVE state
-  // the row's own plugin holds (`olai-plugin-plugin-inspector`'s `plugins.row`):
-  // a face that answered differently between the passes would put its row in
-  // both groups, or in neither.
+export const groupPlaces = (places: ReadonlyArray<RowPlace>): ReadonlyArray<PluginGroup> => {
   const attention: BuiltPlugin[] = []
-  const rest: BuiltPlugin[] = []
-  for (const plugin of rows) (needsYou(plugin, reports, needs) ? attention : rest).push(plugin)
+  const rest: RowPlace[] = []
+  for (const place of places) {
+    if (place.needs) attention.push(place.plugin)
+    else rest.push(place)
+  }
   const groups: PluginGroup[] = []
   if (attention.length > 0) {
     groups.push({ label: NEEDS_YOU, needs: true, collapsed: false, rows: attention })
   }
   const order: string[] = []
-  const buckets = new Map<string, BuiltPlugin[]>()
-  for (const plugin of rest) {
-    const label = sectionOf(plugin, look(plugin.name))
-    const bucket = buckets.get(label)
+  const buckets = new Map<string, RowPlace[]>()
+  for (const place of rest) {
+    const bucket = buckets.get(place.section)
     if (bucket === undefined) {
-      order.push(label)
-      buckets.set(label, [plugin])
+      order.push(place.section)
+      buckets.set(place.section, [place])
     } else {
-      bucket.push(plugin)
+      bucket.push(place)
     }
   }
   // Every ordinary group starts shut: at rest the panel is its headings and
@@ -383,12 +441,23 @@ export const pluginGroups = (
   const quietGroups: PluginGroup[] = []
   for (const label of order) {
     const members = buckets.get(label)!
-    if (unasked(members, look)) continue
-    const quiet = members.every((plugin) => look(plugin.name).quiet === true)
-    ;(quiet ? quietGroups : loud).push({ label, needs: false, collapsed: true, rows: members })
+    if (members.every((one) => one.unasked)) continue
+    const quiet = members.every((one) => one.quiet)
+    ;(quiet ? quietGroups : loud).push({ label, needs: false, collapsed: true, rows: members.map((one) => one.plugin) })
   }
   return [...groups, ...loud, ...quietGroups]
 }
+
+/** …and the same walk over a whole roster, for a caller with no reason to
+ *  split it (this file's own tests, and anything drawing a roster it was
+ *  handed rather than one it follows). */
+export const pluginGroups = (
+  roster: PluginRoster,
+  look: (name: string) => PluginLook,
+  reports: ReadonlyMap<string, RowReport> = new Map(),
+  needs: (plugin: string) => boolean = () => false,
+): ReadonlyArray<PluginGroup> =>
+  groupPlaces(pluginRows(roster).map((plugin) => rowPlace(plugin, look, reports, needs)))
 
 export const groupCount = (rows: ReadonlyArray<BuiltPlugin>): string => {
   const on = rows.filter((plugin) => plugin.running).length
@@ -442,13 +511,20 @@ export const environmentValue = (one: EnvironmentReading): string =>
 export const promotedValues = (values: ReadonlyArray<PolicyReading>): ReadonlyArray<PolicyReading> =>
   values.filter((one) => one.preference === true)
 
+/** DOES THIS ROW PROMOTE ANYTHING, and is it running — one row's half of
+ *  {@link promotingPlugins}, so the component that follows the roster can ask
+ *  it per row and under a memo of its own (`./browser.tsx`) rather than
+ *  subscribing one scope to every leaf of every plugin on the serve. */
+export const promotesSettings = (plugin: BuiltPlugin): boolean =>
+  plugin.running && promotedValues(rowValues(plugin)).length > 0
+
 /** THE PLUGINS THAT PROMOTED ANYTHING AND ARE RUNNING NOW, in build order —
  *  the headings the preferences panel needs, discovered from the roster rather
  *  than by naming any plugin's package. A plugin that is off contributes no
  *  heading: its rows would draw nothing, and a heading drawn over nothing is
  *  the one thing this panel refuses. */
 export const promotingPlugins = (roster: PluginRoster): ReadonlyArray<string> =>
-  pluginRows(roster).filter((plugin) => plugin.running && promotedValues(rowValues(plugin)).length > 0).map((plugin) => plugin.name)
+  pluginRows(roster).filter(promotesSettings).map((plugin) => plugin.name)
 
 /** WHAT THIS ROW DRAWS, as ONE reading — because two places ask it and they
  *  may not disagree: the row itself (which control, or the link) and the

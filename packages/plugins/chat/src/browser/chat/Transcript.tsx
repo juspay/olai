@@ -86,11 +86,12 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, For, on, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createMemo, For, onCleanup, onSettled, Show } from "solid-js"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
 import { TESTID } from "../../testids.ts"
+import { agentReadings } from "../agents/reading.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
@@ -109,9 +110,19 @@ import type { Chat } from "./state.ts"
  *  flag still on. The one thing a press of the attention banner is looking
  *  for, spelled off the panel's own declared handles rather than off a class. */
 
-export function Transcript(props: { readonly chat: Chat; readonly page?: boolean }) {
-  const [revealing, setRevealing] = props.chat.ui.reveal
-  const revealed = () => setRevealing(false)
+export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
+  /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
+   *  already honoured — a plain mark beside the count, so answering a request
+   *  is not a write back into what the request was read from.
+   *
+   *  TWO PRESSES RAISE ONE, which is why the count is a sum. The banner's is
+   *  the NODE's and is kept by the activation (`../agents/reading.ts`), since
+   *  it outlives every panel and is made before this one exists; the shelf's
+   *  *Show me* is this panel's own (`./Preview.tsx`). Either moving is a
+   *  request this pane has not answered yet. */
+  const [asked] = props.chat.ui.reveal
+  const ticketNow = () => asked() + (agentReadings()?.revealsAsked(props.node) ?? 0)
+  let honoured = 0
   const { previewing } = useConversationUI().previewing
   const shown = useShown()
   const router = useMaybeRouter()
@@ -162,8 +173,11 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     return host !== undefined && host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
   }
 
-  const jump = (): void => {
-    if (!shown()) return
+  /** `on` is whether this pane is on screen, read by the caller where it
+   *  stands: at the event for a listener, an observer or a frame, and in the
+   *  first function of an effect that calls this from its second. */
+  const jump = (on: boolean): void => {
+    if (!on) return
     const host = scrollPane()
     if (host === undefined) return
     host.scrollTop = host.scrollHeight
@@ -188,7 +202,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // TO THE FOOT EXACTLY, not merely "near enough": a follower left within
       // `NEAR` of the bottom by an anchoring move has the last line of the
       // answer under the pinned composer, where a press cannot reach it.
-      if (following && host.scrollTop !== assignedTop) jump()
+      if (following && host.scrollTop !== assignedTop) jump(true)
       return
     }
     following = atBottom()
@@ -196,8 +210,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
 
   let listening: Window | HTMLElement | undefined
   let scrollMode: string | undefined
-  const bindScroll = () => {
-    if (!props.page || !pane || !shown()) return
+  const bindScroll = (on: boolean) => {
+    if (!props.page || !pane || !on) return
     const mode = `${router?.split() === true}:${window.matchMedia("(min-width: 48rem)").matches}`
     if (outer !== undefined && scrollMode === mode) return
     scrollMode = mode
@@ -217,21 +231,26 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     target.addEventListener("scroll", scrolled, { passive: true })
   }
   onCleanup(() => listening?.removeEventListener("scroll", scrolled))
-  createEffect(on([shown, () => router?.split()], ([visible]) => {
+  createEffect(() => [shown(), router?.split()] as const, ([on]) => {
     restoringVisibility = true
-    if (!visible) return
-    const frame = requestAnimationFrame(() => { bindScroll(); if (following) jump(); restoringVisibility = false })
-    onCleanup(() => cancelAnimationFrame(frame))
-  }))
-  onMount(() => {
+    if (!on) return
+    const frame = requestAnimationFrame(() => {
+      const now = shown()
+      bindScroll(now)
+      if (following) jump(now)
+      restoringVisibility = false
+    })
+    return () => { cancelAnimationFrame(frame) }
+  })
+  onSettled(() => {
     if (content === undefined || pane === undefined) return
-    bindScroll()
-    if (props.page) jump()
+    bindScroll(shown())
+    if (props.page) jump(shown())
     // Content growing does NOT move `scrollTop`, so the browser fires no scroll
     // event for it. New text is followed from here. The jump's own `scroll`
     // arrives later and is recognised by `assignedTop`, not by a flag.
     grown = new ResizeObserver(() => {
-      if (following) jump()
+      if (following) jump(shown())
     })
     grown.observe(content)
     // ... AND THE PANE ITSELF, which is the same fact from the other end and was
@@ -247,28 +266,33 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     // that is owed is honoured whenever the geometry moves — and it was only
     // ever watching half the geometry.
     grown.observe(pane)
+    let stopResizing: (() => void) | undefined
     if (props.page) {
       if (outer !== undefined) grown.observe(outer)
-      const resized = () => { bindScroll(); if (following) jump() }
+      const resized = () => { const on = shown(); bindScroll(on); if (following) jump(on) }
       window.addEventListener("resize", resized)
-      onCleanup(() => window.removeEventListener("resize", resized))
+      stopResizing = () => window.removeEventListener("resize", resized)
     }
-    onCleanup(() => grown?.disconnect())
+    return () => {
+      stopResizing?.()
+      grown?.disconnect()
+    }
   })
 
   // Opening a conversation is not "new text arrived while reading". The
   // session id is the conversation's identity; when it changes, the newest
   // line is where the reader starts — even if they had scrolled away in the
   // conversation they just left.
-  createEffect(
-    on(
-      () => props.chat.state().session?.id,
-      () => {
-        following = true
-        jump()
-      },
-    ),
-  )
+  // What this pane last opened is the effect's own memory of what it handled;
+  // whether the pane is on screen comes from the first function, so the
+  // effect wakes for it too and opens nothing new when only that moved.
+  let opened: string | undefined | null = null
+  createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id, on }) => {
+    if (id === opened) return
+    opened = id
+    following = true
+    jump(on)
+  })
 
   /**
    * SOMEBODY PRESSED THE BANNER, and this is the half of that press the
@@ -295,25 +319,40 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    * ({@link ./attention/reveal.ts}'s `wholeYet`) — and reading the values is
    * what wakes this again as they land.
    *
-   * Cleared once one of those two is true, so a request nobody could answer
+   * Spent once one of those two is true, so a request nobody could answer
    * cannot sit there and hijack a row that lands ten minutes later. Following
    * is restored either way — a press is a person arriving at the conversation,
    * like opening it.
+   *
+   * SPENDING IT IS A MARK, not a write: the request is a ticket number, and
+   * the number this pane has answered is kept beside it. Writing the request
+   * back to nothing made this an effect that wrote one of its own inputs — two
+   * flushes to settle, with the pre-write frame drawn in between.
+   *
+   * AND THE FORM IS MEASURED, not tracked. Which row is on screen and whether
+   * its flag is still on is a fact about the PAGE — `isConnected`,
+   * `data-asking`, document order — so the compute decides what this press is
+   * owed (the ticket, and whether the conversation has arrived whole) and the
+   * apply asks the page for the form. A list of forms kept as state ran this
+   * effect a second time for every row that arrived, since drawing a form
+   * wrote the list the effect read ({@link ./waiting-forms.ts}).
    */
   const waitingForms = createWaitingForms()
   createEffect(() => {
-    if (!shown() || !revealing()) return
-    const waiting = waitingForms.first() ?? null
-    // Nothing to show and the conversation is still arriving: stay asked. The
-    // `wholeYet` read subscribes this to the first row it is waiting on, so
-    // that row landing is what brings it back.
-    if (waiting === null && !wholeYet(props.chat.rows(), (key) => props.chat.entry(key)())) {
-      return
-    }
+    const ticket = ticketNow()
+    if (!shown() || ticket === honoured) return null
+    // The `wholeYet` read subscribes this to the first row it is still waiting
+    // on, so that row landing is what brings it back.
+    return { ticket, whole: wholeYet(props.chat.rows(), (key) => props.chat.entry(key)()) }
+  }, found => {
+    if (found === null) return
+    const waiting = waitingForms.first()
+    // Nothing to show and the conversation is still arriving: stay asked.
+    if (waiting === undefined && !found.whole) return
+    honoured = found.ticket
     following = true
-    if (waiting === null) jump()
+    if (waiting === undefined) jump(true)
     else waiting.scrollIntoView({ block: "center" })
-    revealed()
   })
 
   /**
@@ -390,7 +429,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    */
   const agent = createMemo(
     () => agentIn(props.chat.state()) ?? undefined,
-    undefined,
     { equals: (one, other) => one?.id === other?.id && one?.name === other?.name },
   )
 
@@ -407,12 +445,11 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // push the rest of the outline off the screen; a chat PAGE is the pane,
       // so its transcript takes whatever is left under the bar.
       style={{ "max-height": props.page ? undefined : "24rem" }}
-      class="min-w-0 px-3 py-2 text-ink"
-      classList={{
+      class={["min-w-0 px-3 py-2 text-ink", {
         "olai-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-contain": !props.page,
         "min-h-0": previewing() === null,
         "min-h-[7rem]": previewing() !== null,
-      }}
+      }]}
       data-testid={TESTID.chatTranscript}
       ref={pane}
       onScroll={props.page ? undefined : scrolled}
@@ -466,7 +503,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
                 ? undefined
                 : props.chat.entry(previous)()
             })
-            const lane = createMemo(() => laneOf(entry(), above(), titleOf), undefined, { equals: (a, b) => a?.parent === b?.parent && a?.label === b?.label })
+            const lane = createMemo(() => laneOf(entry(), above(), titleOf), { equals: (a, b) => a?.parent === b?.parent && a?.label === b?.label })
             /** ... and the live RAIL under this row, whichever of the two it
              *  is: a spawned agent still out, or a background task still
              *  running ({@link ./rail.ts}, which owns the precedence and
@@ -476,7 +513,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
              *  memo over one stops nothing by default: a row that recomputes
              *  an identical rail would notify the attributes and the words
              *  under it on every frame of that row. */
-            const working = createMemo(() => railOf(entry()), null, { equals: sameRail })
+            const working = createMemo(() => railOf(entry()), { equals: sameRail })
             /** WHOSE FACE GOES OVER THIS ROW, or `null` for one inside a run
              *  ({@link ./speakers.ts}) — the same shape `lane` has, off the
              *  same two entries, and for the same reason: whether a row is the
@@ -493,7 +530,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             const speaker = createMemo((): Faced | null => {
               const party = facedAt(entry(), above())
               return party === null ? null : { party, agent: agent() }
-            }, null, { equals: (a, b) => a?.party.of === b?.party.of &&
+            }, { equals: (a, b) => a?.party.of === b?.party.of &&
               (a?.party.of !== "plugin" || b?.party.of === "plugin" && a.party.name === b.party.name) &&
               a?.agent?.id === b?.agent?.id && a?.agent?.name === b?.agent?.name })
             return (

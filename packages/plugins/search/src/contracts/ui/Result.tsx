@@ -1,5 +1,3 @@
-import { Dynamic } from "solid-js/web"
-import { Index } from "solid-js"
 /**
  * One result row, wherever search is drawn.
  *
@@ -79,7 +77,8 @@ import { Index } from "solid-js"
  * in height to say something nobody asked to see.
  */
 import type { Claims } from "@olai/format"
-import { createMemo, For, type JSX, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
+import { Dynamic, type JSX } from "@solidjs/web"
 
 import { renderTitle, sameDrawing } from "@olai/markdown-ui/title.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
@@ -88,6 +87,7 @@ import { MARK_BOX } from "@olai/ui-primitives/mark.ts"
 import type { Place } from "./place.ts"
 import { PlaceLine, type CrumbFaces } from "./PlaceLine.tsx"
 import type { NodeProp } from "olai-plugin-search/ui/props.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 
 /**
  * The handles ONE door gives this row's three lines.
@@ -166,7 +166,6 @@ export function Result(props: {
         links: false,
       })
     },
-    undefined,
     {
       equals: (was, now) =>
         was === undefined || now === undefined
@@ -178,9 +177,8 @@ export function Result(props: {
     <Dynamic component={props.href === undefined ? "button" : "a"}
       href={props.href}
       type={props.href === undefined ? "button" : undefined}
-      class={`flex w-full min-w-0 flex-col rounded-control px-3 py-1.5 text-left text-body ${
-        props.active ? "bg-ink/8 text-ink" : "text-ink hover:bg-ink/5"
-      }`}
+      class={["flex w-full min-w-0 flex-col rounded-control px-3 py-1.5 text-left text-body",
+        { "bg-ink/8 text-ink": props.active, "text-ink hover:bg-ink/5": !props.active }]}
       data-testid={props.testids.row}
       data-id={props.id}
       data-active={props.active ? "true" : "false"}
@@ -190,7 +188,7 @@ export function Result(props: {
       // list and land the click on nothing. Preventing the default on
       // mousedown keeps focus where it is and still lets `click` fire.
       onMouseDown={(event: MouseEvent) => event.preventDefault()}
-      on:olai-navigated={() => props.onNavigate?.()}
+      ref={listen("olai-navigated", () => props.onNavigate?.())}
       onClick={() => { if (props.href === undefined) props.onSelect() }}
     >
       <span class="flex w-full min-w-0 items-center gap-3">
@@ -229,7 +227,7 @@ export function Result(props: {
         {/* One line, truncated like the two above it, so six properties cost
             what one does and neither this nor the panel ever widens. */}
         <span class="flex w-full min-w-0 gap-4 truncate text-caption">
-          <Index each={props.props}>
+          <For each={props.props} keyed={false}>
             {(prop) => (
               <span
                 class="min-w-0 truncate"
@@ -249,14 +247,14 @@ export function Result(props: {
                     survives everything, including a line ellipsized down to its
                     first pair (`./props.ts` puts the matched keys in front). */}
                 <span
-                  class={`font-mono ${prop().matched ? "text-ink" : "text-muted"}`}
+                  class={["font-mono", { "text-ink": prop().matched, "text-muted": !prop().matched }]}
                 >
                   {prop().key}
                 </span>{" "}
                 <span class="text-muted">{prop().value}</span>
               </span>
             )}
-          </Index>
+          </For>
         </span>
       </Show>
     </Dynamic>

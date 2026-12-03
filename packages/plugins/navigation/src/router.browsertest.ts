@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 import { TEST_CLAIMS } from "@olai/format/testlib/claims"
 import type { Claims } from "@olai/format"
 import { holdFiles } from "./pages.ts"
@@ -33,6 +33,7 @@ test("late claims land every pane once, without reviving a spent landing on anot
     expect(router.landing(1)).toEqual({ file: "notes/deep.html", at: "beds", spent: false })
     router.landed(0, "house.olai", "handles")
     publish({ ...TEST_CLAIMS })
+    flush()
     expect(router.landing(0)?.spent).toBe(true)
     expect(router.landing(1)?.spent).toBe(false)
   } finally {
@@ -68,6 +69,7 @@ test("lanes adopt, retain their panes, navigate independently and release", asyn
     const { atFile } = await import("./routes.ts")
     const { lone } = await import("./workspace.ts")
     router.switchLane("second", { workspace: lone(atFile("second.olai")) })
+    flush()
     expect(router.lanes()).toHaveLength(2)
     expect(first.shown()).toBe(false)
     const before = writes.length
@@ -75,16 +77,21 @@ test("lanes adopt, retain their panes, navigate independently and release", asyn
     expect(writes).toHaveLength(before)
     expect(first.panes()[0]).toBe(pane)
     router.switchLane("first", { workspace: lone(atFile("stale.olai")) })
+    flush()
     expect(router.routes.href(router.route())).toBe("/background.olai")
     expect(first.shown()).toBe(true)
     router.openRight(0, atFile("third.olai"), true)
+    flush()
     const secondPane = router.panes()[1]!
     router.reorder(0, 1)
+    flush()
     expect(router.panes()).toEqual([secondPane, pane])
     expect(pane.index()).toBe(1)
     router.close(0)
+    flush()
     expect(router.panes()).toEqual([pane])
     router.switchLane(null)
+    flush()
     expect(router.lanes()).toEqual([first])
     expect(first.lane()).toBeNull()
   } finally {

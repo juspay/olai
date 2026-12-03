@@ -1,5 +1,4 @@
 import { useWaitingForms } from "./waiting-forms.ts"
-import { Key } from "@solid-primitives/keyed"
 /**
  * A question the agent asked, as a form in the conversation.
  *
@@ -54,6 +53,13 @@ export function AskForm(props: {
   const forms = useWaitingForms()
   const ask = () => props.entry.ask
   const waiting = () => ask().outcome === null
+  // A `ref` callback has no owner in Solid 2, so the form registers itself
+  // here — where its cleanup belongs — and the ref only keeps the element.
+  // WHETHER IT IS STILL WAITING is not registered with it: the row says so on
+  // itself (`data-asking` below), which is what the reveal measures rather
+  // than a second copy of the same fact kept in this tab's graph.
+  let element: HTMLElement | undefined
+  forms?.register(() => element)
   /** WHERE THIS QUESTION SENDS THEM, for the one elicitation that asks for no
    *  fields at all (ACP's URL mode): the row draws a card instead of a form,
    *  and the only move a person has is to dismiss it. */
@@ -119,17 +125,16 @@ export function AskForm(props: {
    * Reading the row rather than the reply also covers the endings that are
    * nobody's click — the agent withdrawing it, another tab answering it.
    */
-  createEffect(() => {
-    if (ask().outcome != null) forgetDraft(props.entry.id)
+  createEffect(() => ({ over: ask().outcome != null, id: props.entry.id }), seen => {
+    if (seen.over) forgetDraft(seen.id)
   })
 
   return (
-    <div ref={element => forms?.register(element, waiting)}
-      class={`rounded-control border-l-[3px] py-1.5 pl-3 pr-2 ${
-        waiting() ? "border-doing bg-doing/10" : "border-rule"
-      }`}
+    <div ref={el => { element = el }}
+      class={["rounded-control border-l-[3px] py-1.5 pl-3 pr-2",
+        { "border-doing bg-doing/10": waiting(), "border-rule": !waiting() }]}
       data-testid={TESTID.chatAsk}
-      data-asking={waiting()}
+      data-asking={String(waiting())}
       data-how={ask().outcome?.how ?? ""}
     >
       <Show
@@ -162,7 +167,7 @@ export function AskForm(props: {
       </Show>
 
       <div class="mt-2 flex flex-col gap-3">
-        <Key each={blocks()} by="key">
+        <For each={blocks()} keyed={field => field.key}>
           {(field) => (
             <div data-testid={TESTID.chatAskField} data-field={field().key}>
               <Show when={field().label}>
@@ -206,7 +211,7 @@ export function AskForm(props: {
               </Show>
             </div>
           )}
-        </Key>
+        </For>
       </div>
 
       <Show

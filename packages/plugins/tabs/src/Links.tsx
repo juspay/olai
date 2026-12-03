@@ -1,7 +1,7 @@
 /** Link menus read the same anchor href as navigation and hover preview.
  * The overlay owns this document listener. Row menus yield only their links;
  * Shift-right-click and the tab strip retain their own handling. */
-import { createSignal, onCleanup, Show } from "solid-js"
+import { createSignal, Loading, onCleanup, Show } from "solid-js"
 
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { targetOf } from "olai-plugin-navigation/routing"
@@ -29,17 +29,23 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
     const target = targetOf(props.router, anchor, props.router)
     if (!target) return
     event.preventDefault()
-    setOpen({ x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination) })
+    // THE CHUNK FIRST, THEN THE MENU (`./chunk.ts`). Put up before its module
+    // was in hand, this panel's boundary drew its fallback for the length of
+    // one fetch and took it away again — a flicker, which Solid counts
+    // (FALLBACK_FLASH). The press asks for the chunk; the panel goes up when
+    // there is something to draw in it.
+    const at = { x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination) }
+    void PointMenu.preload().then(() => setOpen(at))
   }
   document.addEventListener("contextmenu", onContextMenu)
   onCleanup(() => document.removeEventListener("contextmenu", onContextMenu))
 
   return (
     <Show when={open()} keyed>{(at) =>
-      <PointMenu x={at.x} y={at.y} label="Link menu" close={() => setOpen(null)} entries={[
+      <Loading><PointMenu x={at.x} y={at.y} label="Link menu" close={() => setOpen(null)} entries={[
         { label: "Open", run: () => at.anchor.isConnected ? at.anchor.click() : props.router.open(at.workspace) },
         { label: "Open in new tab", run: () => props.tabs.open(at.workspace, { behind: true }) },
-      ]} />
+      ]} /></Loading>
     }</Show>
   )
 }

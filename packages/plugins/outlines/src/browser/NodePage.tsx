@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 import { sameList } from "@olai/web/client/same.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 /**
@@ -22,7 +21,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { RowForms, useRowForms } from "./date/memory.tsx"
 import { isOverdue, type Row, type Zoomed } from "@olai/format"
-import { Show } from "solid-js"
+import { createMemo, Show } from "solid-js"
 
 import { Backlinks } from "./backlinks/Backlinks.tsx"
 import { blockedIds } from "./blocked.ts"
@@ -63,13 +62,26 @@ export function NodePage(props: {
       when={only(props.zoomed, "node")}
       fallback={<NotFound zoomed={props.zoomed} />}
     >
-      {(zoomed) => <RowForms namespace="zoom"><Zoom zoomed={zoomed()} rows={props.rows} /></RowForms>}
+      {(zoomed) => (
+        <RowForms namespace="zoom">
+          {/* The node's id, settled in a tracking scope and handed on as a
+              plain value: the page below leases its forms under it
+              (`./date/memory.tsx`), which is a lease taken in a body — and a
+              zoom onto another node is another page, which is what `keyed`
+              says. */}
+          <Show when={zoomed().shows.node.id} keyed>
+            {(id) => <Zoom zoomed={zoomed()} nodeId={id} rows={props.rows} />}
+          </Show>
+        </RowForms>
+      )}
     </Show>
   )
 }
 
 function Zoom(props: {
   readonly zoomed: Extract<Zoomed, { readonly kind: "node" }>
+  /** The id of the node this page is OF, as the keyed boundary settled it. */
+  readonly nodeId: string
   readonly rows: ReadonlyArray<Row>
 }) {
   const today = useToday()
@@ -77,12 +89,12 @@ function Zoom(props: {
    *  to know, because "nothing under this node" and "nothing here matches" are
    *  two different pieces of news (./filter/narrowed.tsx). */
   const narrowed = useNarrowed()
-  const within = createMemo(() => [...props.zoomed.trail.map(crumb => crumb.node.id), props.zoomed.shows.node.id], [], { equals: sameList })
+  const within = createMemo(() => [...props.zoomed.trail.map(crumb => crumb.node.id), props.zoomed.shows.node.id], { equals: sameList })
   /** This page's edge editing — the panel, both doors' writes, and the line
    *  that says what came of them (./edges/editing.tsx). A zoom always lands on
    *  a regular node however it was addressed, so the node is never absent
    *  here. */
-  const forms = useRowForms(`heading:${props.zoomed.shows.node.id}`)
+  const forms = useRowForms(`heading:${props.nodeId}`)
   const edges = createEdgeEditing(() => props.zoomed.shows.node, forms.edges)
   /**
    * ⌘Z is one stack for this page, whichever hand wrote: the run of chips files

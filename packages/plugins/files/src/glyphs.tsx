@@ -1,5 +1,5 @@
 /** File glyph presentation; contribution lifetime belongs to drawings.ts. */
-import { Dynamic } from "solid-js/web"
+import { Dynamic } from "@solidjs/web"
 import { drawingOf } from "./drawings.ts"
 import { TESTID } from "./testids.ts"
 import { FolderGlyph } from "./FolderGlyph.tsx"

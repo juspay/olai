@@ -22,7 +22,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
 import type { Licence, PageReading } from "@olai/format"
 
@@ -53,15 +53,19 @@ const checkout: Licence = {
   word: "worktree",
 }
 
+/** Every case here is a write the table is read after, so the write and the
+ *  flush that lands it are the same step; the root is built and torn down
+ *  around the body, so no write of a case happens inside it. */
 const driving = <A>(
-  first: PageReading,
-  body: (write: (next: PageReading) => void, table: () => Licences) => A,
+  first: PageReading | undefined,
+  body: (write: (next: PageReading | undefined) => void, table: () => Licences) => A,
 ): A => {
   const state = createRoot((dispose) => {
-    const [reading, write] = createSignal<PageReading>(first)
+    const [reading, write] = createSignal<PageReading | undefined>(first)
     return { dispose, write, table: createLicences(reading) }
   })
-  try { return body(state.write, state.table) } finally { state.dispose() }
+  const wrote = (next: PageReading | undefined): void => { state.write(next); flush() }
+  try { return body(wrote, state.table) } finally { state.dispose() }
 }
 
 const asked = (table: Licences, prop: string, value: string) =>
@@ -118,14 +122,11 @@ test("a value the page says nothing about is undefined — which is what keeps i
   }))
 
 test("a reading that has not arrived is an empty table, and holds", () =>
-  createRoot((dispose) => {
-    const [reading, setReading] = createSignal<PageReading | undefined>(undefined)
-    const licences = createLicences(reading)
-    const held = licences()
+  driving(undefined, (write, table) => {
+    const held = table()
     expect(asked(held, "pty", "c56b6183")).toBeUndefined()
     // Still nothing, said a second time: a pane waiting for its first answer
     // must not re-run every face of the page it is about to draw.
-    setReading(undefined)
-    expect(licences()).toBe(held)
-    dispose()
+    write(undefined)
+    expect(table()).toBe(held)
   }))

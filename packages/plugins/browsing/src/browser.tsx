@@ -15,7 +15,7 @@ import { Effect } from "effect"
 import { defineSelfDrawnPage, defineSelfDrawnRoute } from "olai-plugin-navigation/routes"
 import type {} from "olai-plugin-layout/slots"
 import type {} from "olai-plugin-navigation/slots"
-import { createRoot } from "solid-js"
+import { createRoot, runWithOwner } from "solid-js"
 import { type BrowsingClient, createBrowsing } from "./browser/client.ts"
 import { BrowserHeader } from "./browser/Header.tsx"
 import { BrowserPage, type Shown } from "./browser/Page.tsx"
@@ -34,7 +34,7 @@ export default definePlugin({
     const slots = yield* Slots
     const wired = yield* Wired
     const owned = yield* Effect.acquireRelease(
-      Effect.sync(() => createRoot((dispose) => ({ dispose, browsing: createBrowsing(wired.client() as BrowsingClient) }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => ({ dispose, browsing: createBrowsing(wired.client() as BrowsingClient) })))),
       (held) => Effect.sync(held.dispose),
     )
     const browsing = owned.browsing

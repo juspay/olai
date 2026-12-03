@@ -16,8 +16,8 @@
  *
  * It draws the list and nothing else: every verb is `tabs.state`'s.
  */
-import { Key } from "@solid-primitives/keyed"
-import { createEffect, createMemo, createSelector, createSignal, on, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Loading, Show } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { DOT } from "@olai/web/client/readout.ts"
 import { createDrags } from "@olai/web/client/pointer.ts"
@@ -84,17 +84,19 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
   // row scrolls, sideways: `scrollIntoView` could also move ancestor scroll
   // containers despite the strip being pinned, and the front id is compared so a
   // navigation inside the tab (which rewrites its record) moves nothing.
-  const isFront = createSelector(tabs.front)
-  const lifting = createSelector(lifted)
+  const isFront = createMembership(() => [tabs.front()])
+  const lifting = createMembership(() => [lifted()])
   const front = createMemo(() => tabs.front())
-  createEffect(on(front, (id) => queueMicrotask(() => {
-    if (row === undefined || !row.isConnected) return
-    const face = row.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)
-    if (face === null) return
-    const left = face.offsetLeft - row.offsetLeft
-    if (left < row.scrollLeft) row.scrollLeft = left
-    else if (left + face.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + face.offsetWidth - row.clientWidth
-  })))
+  createEffect(front, (id) => {
+    queueMicrotask(() => {
+      if (row === undefined || !row.isConnected) return
+      const face = row.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)
+      if (face === null) return
+      const left = face.offsetLeft - row.offsetLeft
+      if (left < row.scrollLeft) row.scrollLeft = left
+      else if (left + face.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + face.offsetWidth - row.clientWidth
+    })
+  }, { name: "strip.follow" })
 
   // A PRESS THAT DOES NOT TRAVEL brings the tab forward when it is let go, not
   // when it goes down: the page coming back asks for its old scroll position,
@@ -131,11 +133,11 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
     <div data-testid={TESTID.tabsStrip} class="flex h-full items-end gap-1 pl-1.5 pr-1">
       <div ref={row} role="tablist" aria-label="Open tabs"
         class="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
-        <Key each={tabs.tabs()} by="id">{(tab, index) => {
+        <For each={tabs.tabs()} keyed={(tab) => tab.id}>{(tab, index) => {
           const front = () => isFront(tab().id)
           const href = createMemo(() => tab().href)
           const glyph = createMemo(() => glyphOf(props.router.routes, href()))
-          const face = createMemo(() => faces().get(tab().id), undefined, { equals: (a, b) => a?.title === b?.title && a?.tip === b?.tip })
+          const face = createMemo(() => faces().get(tab().id), { equals: (a, b) => a?.title === b?.title && a?.tip === b?.tip })
           const title = () => face()?.title ?? tab().title
           const dot = () => tabs.dotted().get(tab().id)
           const isLifted = () => lifting(tab().id)
@@ -155,9 +157,9 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
             <Tip text={face()?.tip ?? tab().href} layer={LAYER.over}>
               <div
                 role="tab"
-                aria-selected={front()}
+                aria-selected={front() ? "true" : "false"}
                 aria-label={said()}
-                tabIndex={front() ? 0 : -1}
+                tabindex={front() ? 0 : -1}
                 data-testid={TESTID.tabsTab}
                 data-tab={String(index())}
                 data-tab-id={tab().id}
@@ -171,13 +173,12 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                 // standing on its foot, so the front tab's paper meets the page.
                 // The shape is the frame's one tab (`olai-plugin-layout/tab`);
                 // a tab behind here also takes a wash on hover.
-                class={`${TAB} group/tab relative flex h-[2.125rem] min-w-[5rem] flex-1 basis-0 cursor-default select-none items-center gap-1.5 whitespace-nowrap pl-3 pr-1`}
-                classList={{
+                class={[`${TAB} group/tab relative flex h-[2.125rem] min-w-[5rem] flex-1 basis-0 cursor-default select-none items-center gap-1.5 whitespace-nowrap pl-3 pr-1`, {
                   [TAB_FRONT]: front(),
                   [`${TAB_BEHIND} hover:bg-ink/5`]: !front(),
                   "opacity-40": isLifted(),
-                }}
-                draggable={false}
+                }]}
+                draggable="false"
                 onPointerDown={(event) => press(event, tab())}
                 onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
                 onAuxClick={(event) => {
@@ -187,7 +188,14 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                 }}
                 onContextMenu={(event) => {
                   event.preventDefault()
-                  setMenu({ id: tab().id, x: event.clientX, y: event.clientY })
+                  // THE CHUNK FIRST, THEN THE MENU (`./chunk.ts`). Put up
+                  // before its module was in hand, the panel's boundary drew
+                  // its fallback for the length of one fetch and took it away
+                  // again — a flicker, which Solid counts (FALLBACK_FLASH).
+                  // The press asks for the chunk; the panel goes up when there
+                  // is something to draw in it.
+                  const at = { id: tab().id, x: event.clientX, y: event.clientY }
+                  void PointMenu.preload().then(() => setMenu(at))
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -198,8 +206,8 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
               >
                 {/* WHERE THE CARRIED TAB WOULD LAND, drawn on the tab it is over. */}
                 <Show when={drop()}>{(side) =>
-                  <span aria-hidden="true" class="pointer-events-none absolute inset-y-1.5 w-0.5 rounded-full bg-accent"
-                    classList={{ "-left-0.5": side() === "before", "-right-0.5": side() === "after" }} />
+                  <span aria-hidden="true" class={["pointer-events-none absolute inset-y-1.5 w-0.5 rounded-full bg-accent",
+                    { "-left-0.5": side() === "before", "-right-0.5": side() === "after" }]} />
                 }</Show>
                 <span aria-hidden="true" class="shrink-0 text-caption opacity-70">{glyph()}</span>
                 <span data-testid={TESTID.tabsTitle} class="min-w-0 flex-1 truncate">{title()}</span>
@@ -220,8 +228,8 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                     type="button"
                     data-testid={TESTID.tabsClose}
                     aria-label={`Close ${title()}`}
-                    class={`flex size-5 shrink-0 items-center justify-center rounded-control text-body leading-none text-muted hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 group-hover/tab:opacity-100 ${SHOWN_WITHOUT_HOVER}`}
-                    classList={{ "opacity-0": !front() }}
+                    class={[`flex size-5 shrink-0 items-center justify-center rounded-control text-body leading-none text-muted hover:bg-ink/10 hover:text-ink focus-visible:opacity-100 group-hover/tab:opacity-100 ${SHOWN_WITHOUT_HOVER}`,
+                      { "opacity-0": !front() }]}
                     onClick={(event) => {
                       event.stopPropagation()
                       tabs.close(tab().id)
@@ -231,7 +239,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
               </div>
             </Tip>
           )
-        }}</Key>
+        }}</For>
       </div>
       <Tip text="New tab" layer={LAYER.over}>
         <button
@@ -243,13 +251,13 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
         >+</button>
       </Tip>
       <Show when={menu()} keyed>{(open) =>
-        <PointMenu x={open.x} y={open.y} label="Tab menu" close={() => setMenu(null)} entries={[
+        <Loading><PointMenu x={open.x} y={open.y} label="Tab menu" close={() => setMenu(null)} entries={[
           { label: "Duplicate tab", run: () => tabs.duplicate(open.id) },
           { label: "Close other tabs", run: () => tabs.closeOthers(open.id) },
           { label: "Copy address", run: () => copyAddress(open.id) },
           { rule: true },
           { label: "Close", run: () => tabs.close(open.id) },
-        ]} />
+        ]} /></Loading>
       }</Show>
     </div>
   )

@@ -164,3 +164,34 @@ export const aimAt = (
   const landing = planDrop(field.placed, x, y)
   return landing === null ? null : { kind: "drop", landing }
 }
+
+/**
+ * ARE THESE TWO AIMS THE SAME ANSWER — the equality the aim's own signal is
+ * held to, and the one thing that keeps a pointermove that changed nothing
+ * from redrawing the indicator.
+ *
+ * A pointer fires a move per pixel and every one of them mints a fresh
+ * `Landing` (a parent, a sibling and the three numbers the line is drawn at),
+ * so a signal comparing by reference publishes a new-but-identical answer
+ * sixty times a second: the `<Match>` that narrows the union re-runs, the line
+ * is rebuilt, and Solid says so (UNSTABLE_MEMO_OUTPUT). The answer is the
+ * FIELDS, so that is what is compared — the gate closes while the pointer
+ * moves inside one gap, which is most of a drag.
+ */
+export const sameAim = (before: Aim | null, after: Aim | null): boolean => {
+  if (before === after) return true
+  if (before === null || after === null) return false
+  if (before.kind === "drop" && after.kind === "drop") {
+    const one = before.landing
+    const two = after.landing
+    return one.parent === two.parent && one.after === two.after && one.top === two.top &&
+      one.left === two.left && one.width === two.width && one.depth === two.depth
+  }
+  if (before.kind === "refused" && after.kind === "refused") {
+    const one = before.refusal
+    const two = after.refusal
+    return one.file === two.file && one.why === two.why && one.top === two.top &&
+      one.left === two.left && one.width === two.width && one.height === two.height
+  }
+  return false
+}

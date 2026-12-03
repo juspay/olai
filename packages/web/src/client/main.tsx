@@ -1,6 +1,10 @@
 /** Permanent browser host: discover bundle rows, attach the mount capability
  * and coordinate the selected plugin graph. Feature state and observers are
  * acquired by their owning browser plugins. */
+// FIRST: on the development client, Solid's diagnostics channel and its
+// attribution engine, before any module of the app evaluates. Empty on the
+// production client (`@olai/web`'s `#solid-diagnostics`).
+import "#solid-diagnostics"
 import { registerOrRetireServiceWorker } from "@kolu/surface-app/lifecycle"
 import { BROWSER_ROWS, bundleRank } from "@olai/bundle"
 import { bootstrapBrowser, firstRoster, useBrowserRows, useBootStatus } from "./wire.ts"

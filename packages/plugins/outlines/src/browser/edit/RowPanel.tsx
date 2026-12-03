@@ -60,7 +60,8 @@
  * refuse, one direction over.
  */
 
-import { type JSX, Show } from "solid-js"
+import { Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { PanelIds, Press } from "./panel.ts"
 import type { Submission } from "./submission.ts"

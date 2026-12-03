@@ -30,8 +30,8 @@
  * is a fact about the text and the window rather than one we can be told.
  */
 import { TESTID } from "@olai/ui-primitives/testids.ts"
-import { createContext, useContext, createEffect, createSignal, type JSX, onCleanup, onMount, Show } from "solid-js"
-import { Portal } from "solid-js/web"
+import { createContext, useContext, createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
+import { Portal, type JSX } from "@solidjs/web"
 
 import { LAYER } from "./layer.ts"
 
@@ -54,7 +54,7 @@ interface At {
 
 const Tips = createContext<ReturnType<typeof createTips>>()
 export function TipScope(props: { readonly children: JSX.Element }) {
-  return <Tips.Provider value={createTips()}>{props.children}</Tips.Provider>
+  return <Tips value={createTips()}>{props.children}</Tips>
 }
 
 export const TipFloor = createContext<() => number>(() => 0)
@@ -91,9 +91,7 @@ export function Tip(props: {
    */
   readonly layer?: typeof LAYER.page | typeof LAYER.over
 }) {
-  const tips = useContext(Tips)
-  if (tips === undefined) throw new Error("a tooltip outside <TipScope>")
-  const { takeTip, showTip, hideTip, tipShowing } = tips
+  const { takeTip, showTip, hideTip, tipShowing } = useContext(Tips)
   const tipFloor = useContext(TipFloor)
   let anchor: HTMLSpanElement | undefined
 
@@ -125,9 +123,10 @@ export function Tip(props: {
       hideTip(me)
     }
 
-    const place = (tip: HTMLDivElement): void => {
-      const want = at()
-      if (want === undefined) return
+    // WHERE IT GOES is handed in rather than read here: this runs from an
+    // effect's apply and from `onSettled`, neither of which tracks, so a read
+    // of the signal here is the spot from whenever the tip was created.
+    const place = (tip: HTMLDivElement, want: At): void => {
       // Read the TRUE box by parking it at the window's edge for the read:
       // where the tip first draws — under a control that hugs the window's
       // right edge — the box's own room is only what was left of the window
@@ -147,31 +146,33 @@ export function Tip(props: {
     }
 
     /** The tip itself, in a portal at the end of the document. Its own component
-     *  so that `onMount` belongs to IT — the measurement has to happen once the
-     *  tip is in the page, and the row that owns the hover mounted long ago. */
+     *  so that the measurement belongs to IT — it has to happen once the tip is
+     *  in the page, and the row that owns the hover settled long ago. */
     const Drawn = (drawn: { readonly at: At }) => {
       let tip: HTMLDivElement | undefined
-      // `onMount`, not the `ref` callback: a ref fires while the element is still
-      // detached, where its rectangle is all zeros — which read as "this tip
-      // starts at the left edge of the window" and pinned every one to the
+      // `onSettled`, not the `ref` callback: a ref fires while the element is
+      // still detached, where its rectangle is all zeros — which read as "this
+      // tip starts at the left edge of the window" and pinned every one to the
       // margin.
-      onMount(() => {
-        if (tip !== undefined) place(tip)
+      onSettled(() => {
+        if (tip !== undefined) place(tip, drawn.at)
         // A fixed tip does not scroll with what it is about, so the pane moving
         // under it is the same news as the pointer leaving. Captured, because it
         // is the pane that scrolls rather than the window.
         window.addEventListener("scroll", hide, { capture: true, passive: true })
-        onCleanup(() => window.removeEventListener("scroll", hide, true))
+        return () => window.removeEventListener("scroll", hide, true)
       })
       // The clamp was measured for the text AS DRAWN. A tip that MOVES — the
       // ⏱ chip's story ticks — can widen past the edge it was measured
       // against, so a change in the words asks the clamp again; the run's own
       // effect wrote the new text ahead of this one (creation order), so the
       // rectangle read here is already the widened one.
-      createEffect(() => {
-        props.text
-        if (tip !== undefined) place(tip)
-      })
+      createEffect(
+        () => { void props.text; return drawn.at },
+        (want) => {
+          if (tip !== undefined) place(tip, want)
+        },
+      )
 
       return (
         <div
@@ -179,7 +180,11 @@ export function Tip(props: {
           // `whitespace-pre-line` rather than plain wrapping: a story told in
           // LINES (the ⏱ chip's rounds, one per line) must not collapse into
           // one run — and a text without newlines is drawn exactly as before.
-          class={`pointer-events-none fixed ${props.layer ?? LAYER.page} max-w-[min(24rem,calc(100vw-1rem))] rounded-control border border-rule/60 bg-panel px-2 py-1 text-label whitespace-pre-line text-ink shadow-raised`}
+          class={[
+            "pointer-events-none fixed",
+            props.layer ?? LAYER.page,
+            "max-w-[min(24rem,calc(100vw-1rem))] rounded-control border border-rule/60 bg-panel px-2 py-1 text-label whitespace-pre-line text-ink shadow-raised",
+          ]}
           style={{ left: `${drawn.at.left}px`, top: `${drawn.at.top}px` }}
           data-testid={TESTID.tip}
           role="presentation"
@@ -189,7 +194,7 @@ export function Tip(props: {
       )
     }
 
-    onMount(() => {
+    onSettled(() => {
       const element = anchor
       if (!element) return
       const keydown = (event: KeyboardEvent) => {
@@ -200,13 +205,13 @@ export function Tip(props: {
       element.addEventListener("focusin", show)
       element.addEventListener("focusout", hide)
       element.addEventListener("keydown", keydown)
-      onCleanup(() => {
+      return () => {
         element.removeEventListener("mouseenter", show)
         element.removeEventListener("mouseleave", hide)
         element.removeEventListener("focusin", show)
         element.removeEventListener("focusout", hide)
         element.removeEventListener("keydown", keydown)
-      })
+      }
     })
 
     /**

@@ -109,7 +109,10 @@ export function DistroRow(props: {
               <Show when={one.look}>
                 {(look) => (
                   <p
-                    class={`text-label leading-relaxed ${ASKS[look().kind] ? "text-alarm" : "text-muted"}`}
+                    class={[
+                      "text-label leading-relaxed",
+                      { "text-alarm": ASKS[look().kind], "text-muted": !ASKS[look().kind] },
+                    ]}
                     data-testid={TESTID.distroLookOutcome}
                     data-outcome={look().kind}
                   >

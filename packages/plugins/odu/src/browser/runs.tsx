@@ -29,7 +29,8 @@
  * weather.
  */
 
-import { type Accessor, createContext, createMemo, type JSX, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { type Accessor, createContext, createMemo, useContext } from "solid-js"
 
 import { type CiRun, type CiRuns, NO_RUNS } from "olai-plugin-odu/appliance/wire"
 
@@ -40,7 +41,7 @@ export interface Runs {
   readonly runOf: (runId: string) => CiRun | undefined
 }
 
-const RunsContext = createContext<Runs>()
+const RunsContext = createContext<Runs | null>(null)
 
 /** The context's answer where nothing mounted one — a page with no CI half at
  *  all, which is every unit test and every face that is not the app. Minted
@@ -67,10 +68,10 @@ export function createRuns(runs: Accessor<CiRuns | undefined>): Runs {
     const held = new Map<string, CiRun>()
     for (const run of (runs() ?? NO_RUNS).runs) held.set(run.id, run)
     return held
-  })
+  }, { name: "ci.byId" })
   return { runOf: (runId) => byId().get(runId) }
 }
 
 export function RunsProvider(props: {readonly value: Runs;readonly children: JSX.Element}): JSX.Element {
-  return <RunsContext.Provider value={props.value}>{props.children}</RunsContext.Provider>
+  return <RunsContext value={props.value}>{props.children}</RunsContext>
 }

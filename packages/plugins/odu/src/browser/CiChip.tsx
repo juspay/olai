@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE CI CHIP — an `odu-run` property's living face, drawn beside the id it
  * is about.
@@ -48,7 +47,7 @@ import { createMemo } from "solid-js"
  * nothing to shut it, and the next run in that checkout would open itself.
  */
 
-import { createEffect, Show } from "solid-js"
+import { createEffect, createMemo, Show } from "solid-js"
 
 import { type CiRun, liveOf } from "olai-plugin-odu/appliance/wire"
 
@@ -107,7 +106,7 @@ export function CiChip(context: ChipContext) {
         // about a run this server watched (`./words.ts` argues why it stopped
         // declining); "nothing to draw" is a checkout with no reading at all,
         // which is the ordinary state and is this `Show`.
-        const said = createMemo(() => wordsFor(held(), now(), clocks.tickingOf))
+        const said = createMemo(() => wordsFor(held(), now(), clocks.tickingOf), { name: "ci.said" })
         return (
         <Show
           when={context.onToggle}
@@ -174,7 +173,9 @@ const closeWithTheRow = (
   run: () => CiRun | undefined,
   context: ChipContext,
 ): void => {
-  createEffect(() => {
-    if (run() === undefined && context.opened) context.onToggle?.()
-  })
+  createEffect(
+    () => run() === undefined && context.opened,
+    (gone) => { if (gone) context.onToggle?.() },
+    { name: "ci.closeWithTheRow" },
+  )
 }

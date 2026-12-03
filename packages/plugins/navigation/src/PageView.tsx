@@ -2,16 +2,18 @@
 
 import { type Address, fileKind } from "@olai/format"
 import { content, pages } from "./index.ts"
-import { useHere, useRouter } from "./routing.tsx"
+import { useHere, useHereRoute, useRouter } from "./routing.tsx"
 import { HOME_ROUTE } from "./routes.ts"
 import { readLocation } from "./locations.ts"
 import { directory, pluginFilePages } from "./pages.ts"
 import type { FilePageFace } from "./slots.ts"
 import { forFileClaim } from "@olai/plugin-api/file-kinds"
-import { createMemo, Show, type JSX } from "solid-js"
+import { createMemo, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { TESTID } from "./testids.ts"
 import { TESTID as UI } from "@olai/ui-primitives/testids.ts"
 import { Empty } from "@olai/web/client/Empty.tsx"
+import { sameList } from "@olai/web/client/same.ts"
 import { PAGE_INSET } from "olai-plugin-layout/clearance"
 
 const REVEALING = {
@@ -20,32 +22,62 @@ const REVEALING = {
   unavailable: { line: "This page can't be opened", detail: "The outline could not say where this node lives." },
 } as const
 
+/**
+ * TWO ADDRESSES NAMING THE SAME PLACE — compared by their halves, because
+ * what a reader of one wants to know is which document (and which row or
+ * heading in it) a page is about, and a reading of the same URL printed twice
+ * is two objects.
+ *
+ * `kind` is asked first and the halves by name: the three kinds this page can
+ * hold carry different halves, and a struct with every half optional is the
+ * shape the address grammar deliberately does not have (`@olai/format`'s
+ * `Address`).
+ */
+const sameAddress = (a: Address | undefined, b: Address | undefined): boolean =>
+  a === b
+  || (a !== undefined && b !== undefined && a.kind === b.kind
+    && ("path" in a && "path" in b ? a.path === b.path : true)
+    && ("id" in a && "id" in b ? a.id === b.id : true)
+    && ("slug" in a && "slug" in b ? a.slug === b.slug : true))
+
 export function PageView() {
   const router = useRouter(), here = useHere()
-  const route = createMemo(() => router.panes()[here()]!.route())
-  const revealing = createMemo(() => { const at = route(); return at.kind === "at" && at.reveal })
+  const route = useHereRoute()
+  const revealing = createMemo(() => { const at = route(); return at.kind === "at" && at.reveal }, { name: "page.revealing" })
+  // Compared by WHAT IT NAMES. The route is a fresh reading whenever its URL
+  // changes — a filter typed into the page is part of the URL — and the
+  // address inside it is a fresh object with it. Everything below asks only
+  // which document this page is, so without this gate a keystroke in the
+  // filter box rebuilt the page's claim, its dispatch and the page itself
+  // (Solid says so: UNSTABLE_MEMO_OUTPUT).
   const address = createMemo(() => {
     const at = route()
     return at.kind === "at" && at.address !== null && at.address.kind !== "node" ? at.address : undefined
-  })
+  }, { equals: sameAddress, name: "page.address" })
   const claim = createMemo(() => {
     const path = address()?.path, files = directory()
     return path === undefined ? undefined : files?.claims().byKind.get(fileKind(files.claims(), path) ?? "")
-  })
+  }, { name: "page.claim" })
   // The location's pages, then each plugin's `file.page` face as the page for
   // the kind that plugin claimed: settled and held by the `renderer`
   // component, one page per registration (`./file-pages.ts`), and read here
   // through that tracked holder.
+  //
+  // THE LIST IS MINTED AFRESH on every run of either holder, so it is compared
+  // by its CONTENTS: without that, each publication of either side is a new
+  // array, the dispatch below re-runs, and the page component on screen is
+  // rebuilt for a list that holds exactly what it held before.
   const contributions = createMemo(() => [
     ...readLocation(pages).map(entry => entry.value),
     ...pluginFilePages(),
-  ])
-  const page = createMemo(() => forFileClaim(claim(), contributions()))
-  const handler = createMemo(() => readLocation(content).find(({ value }) => value.matches(route()))?.value)
+  ], { equals: sameList, name: "page.contributions" })
+  const page = createMemo(() => forFileClaim(claim(), contributions()), { name: "page.forClaim" })
+  const handler = createMemo(() => readLocation(content).find(({ value }) => value.matches(route()))?.value, { name: "page.handler" })
   // Both locations dispatch through one component identity. A file-to-node
   // zoom owned by the same renderer must keep that renderer's undo scope.
   type Props = Address & { readonly route: ReturnType<typeof route>; readonly index: number }
-  const draw = createMemo<((props: Props) => JSX.Element) | undefined>(() => revealing() ? undefined : address() ? page()?.page : handler()?.Page)
+  const draw = createMemo<((props: Props) => JSX.Element) | undefined>(() => revealing() ? undefined : address() ? page()?.page : handler()?.Page,
+    { name: "page.draw" })
   /** What went wrong, as a heading and one plain line under it. */
   const said = (): { readonly line: string; readonly detail?: string } => {
     if (revealing()) return REVEALING[router.revealState(here()) ?? "finding"]

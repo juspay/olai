@@ -42,14 +42,14 @@
  * rest are the frozen DOM contract a scenario reads without scraping a sentence
  * the markup is free to change.
  *
- * THE ROWS ARE `<Index>` AND NOT `<For>`, for the reason `../Csv.tsx` argues
- * about its own table: a revision re-parses the file into fresh objects, so a
- * keyed list would unmount and remount every row on every write, throwing away
- * the DOM a reader was looking at — and `<Index>`'s child function runs once
- * per POSITION, so every derived value below is a function called where it is
- * drawn rather than a snapshot taken when the row was built.
+ * THE ROWS ARE NON-KEYED (`<For keyed={false}>`), for the reason `../Csv.tsx`
+ * argues about its own table: a revision re-parses the file into fresh objects,
+ * so a keyed list would unmount and remount every row on every write, throwing
+ * away the DOM a reader was looking at — and a non-keyed list's child function
+ * runs once per POSITION, so every derived value below is a function called
+ * where it is drawn rather than a snapshot taken when the row was built.
  */
-import { Index, Show, createEffect, createMemo } from "solid-js"
+import { For, Show, createEffect, createMemo } from "solid-js"
 
 import {
   HLEDGER_CELL,
@@ -188,23 +188,24 @@ export function LedgerHeader(props: {
   const unreadable = createMemo(() => props.ledger.entries.filter((entry) => entry.kind === "unknown").length)
   return (
     <header class="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body text-muted" data-testid={TESTID.hledgerHeader}>
-      <Index each={facts()}>
+      <For each={facts()} keyed={false}>
         {(fact, at) => (
           // THE SEPARATOR BELONGS TO THE ITEM BEFORE IT (`after`), so a line
           // that wraps never BEGINS with a `·` — the mark travels with the fact
           // it follows. The last fact carries one only when the button below
           // follows it.
           <span
-            class={`whitespace-nowrap ${
-              at < facts().length - 1 || unreadable() > 0 ? "after:ml-2 after:content-['·']" : ""
-            }`}
+            class={[
+              "whitespace-nowrap",
+              { "after:ml-2 after:content-['·']": at < facts().length - 1 || unreadable() > 0 },
+            ]}
             data-testid={TESTID.hledgerFact}
             data-fact={fact().kind}
           >
             {fact().text}
           </span>
         )}
-      </Index>
+      </For>
       <Show when={unreadable() > 0}>
         <button
           type="button"
@@ -256,7 +257,7 @@ export function TabStrip(props: {
       role="tablist"
       onKeyDown={onKey}
     >
-      <Index each={VIEWS}>
+      <For each={VIEWS} keyed={false}>
         {(choice) => (
           <button
             type="button"
@@ -279,11 +280,13 @@ export function TabStrip(props: {
             // was a `box-shadow` — removed outright under forced colours —
             // and the `outline-none` beside it never stood the app's real
             // ring down, because `@olai/appearance/chrome.css` is unlayered.
-            class={`olai-tab -mb-px border-b-2 px-3 py-1.5 text-label transition-colors ${
-              props.view === choice().value
-                ? "border-accent text-ink"
-                : "border-transparent text-muted hover:text-ink"
-            }`}
+            class={[
+              "olai-tab -mb-px border-b-2 px-3 py-1.5 text-label transition-colors",
+              {
+                "border-accent text-ink": props.view === choice().value,
+                "border-transparent text-muted hover:text-ink": props.view !== choice().value,
+              },
+            ]}
             data-testid={TESTID.hledgerTab}
             data-view={choice().value}
             onClick={() => props.onPick(choice().value)}
@@ -291,7 +294,7 @@ export function TabStrip(props: {
             {choice().label}
           </button>
         )}
-      </Index>
+      </For>
     </div>
   )
 }
@@ -341,7 +344,7 @@ function TransactionHead(props: { readonly transaction: Transaction }) {
       {/* The tags span the number and its tail on a laptop, so they end at the
           same right edge the amounts do. */}
       <span class="col-span-full flex flex-wrap justify-end gap-x-2 md:col-span-2">
-        <Index each={one().tags}>{(tag) => <TagPill tag={tag()} />}</Index>
+        <For each={one().tags} keyed={false}>{(tag) => <TagPill tag={tag()} />}</For>
       </span>
       {/* The marker column — a placeholder on a laptop, gone on a phone where
           the postings carry their own. */}
@@ -375,7 +378,7 @@ function TransactionRow(props: { readonly transaction: Transaction }) {
           <div class="col-span-full pl-1 text-label italic text-muted" data-testid={TESTID.hledgerTxnComment}>{prose()}</div>
         )}
       </Show>
-      <Index each={one().postings}>{(posting) => <PostingRow posting={posting()} />}</Index>
+      <For each={one().postings} keyed={false}>{(posting) => <PostingRow posting={posting()} />}</For>
     </div>
   )
 }
@@ -400,13 +403,14 @@ function StatusDot(props: { readonly status: Transaction["status"] }) {
       aria-label={label()}
       data-testid={TESTID.hledgerStatus}
       data-status={props.status}
-      class={`inline-block size-1.5 shrink-0 self-center rounded-full ${
-        props.status === "cleared"
-          ? "olai-tone-dot bg-done"
-          : props.status === "pending"
-            ? "olai-tone-dot-quiet bg-doing"
-            : "border border-muted"
-      }`}
+      class={[
+        "inline-block size-1.5 shrink-0 self-center rounded-full",
+        {
+          "olai-tone-dot bg-done": props.status === "cleared",
+          "olai-tone-dot-quiet bg-doing": props.status === "pending",
+          "border border-muted": props.status !== "cleared" && props.status !== "pending",
+        },
+      ]}
     />
   )
 }
@@ -445,7 +449,7 @@ function PostingRow(props: { readonly posting: Posting }) {
             <span class="truncate text-label italic text-muted" data-testid={TESTID.hledgerPostingComment}>{prose()}</span>
           )}
         </Show>
-        <Index each={props.posting.tags}>{(tag) => <TagPill tag={tag()} />}</Index>
+        <For each={props.posting.tags} keyed={false}>{(tag) => <TagPill tag={tag()} />}</For>
       </span>
       {/* The number: the prefix symbol is glued to its digits and the cell is
           right-aligned, so every amount's last digit lands in one column. */}
@@ -474,7 +478,10 @@ function PostingRow(props: { readonly posting: Posting }) {
       {/* The tail: a suffix commodity, then whatever was written beside the
           amount. Left-aligned, so the commodities line up under each other. */}
       <span
-        class={`flex items-baseline gap-1.5 text-left font-mono text-label tabular-nums ${hasTail() ? "pl-1.5" : ""}`}
+        class={[
+          "flex items-baseline gap-1.5 text-left font-mono text-label tabular-nums",
+          { "pl-1.5": hasTail() },
+        ]}
         data-testid={TESTID.hledgerAmountTail}
       >
         <Show when={props.posting.amount}>{(held) => <AmountSuffix amount={held()} muted={props.posting.inferred} />}</Show>
@@ -550,9 +557,10 @@ function AccountName(props: { readonly account: string; readonly virtual: Postin
  *  inferred it. */
 function AmountNumber(props: { readonly amount: Amount; readonly muted: boolean }) {
   const parts = () => amountParts(props.amount)
-  const ink = () => (props.muted ? "text-muted" : "text-ink")
   return (
-    <span class={`whitespace-nowrap ${ink()}`}>{`${parts().prefix}${parts().number}`}</span>
+    <span class={["whitespace-nowrap", { "text-muted": props.muted, "text-ink": !props.muted }]}>
+      {`${parts().prefix}${parts().number}`}
+    </span>
   )
 }
 
@@ -562,7 +570,11 @@ function AmountSuffix(props: { readonly amount: Amount; readonly muted: boolean 
   const parts = () => amountParts(props.amount)
   return (
     <Show when={parts().suffix}>
-      {(suffix) => <span class={`whitespace-nowrap ${props.muted ? "text-muted" : "text-ink"}`}>{suffix()}</span>}
+      {(suffix) => (
+        <span class={["whitespace-nowrap", { "text-muted": props.muted, "text-ink": !props.muted }]}>
+          {suffix()}
+        </span>
+      )}
     </Show>
   )
 }
@@ -641,16 +653,16 @@ export function TransactionsPanel(props: {
       class="grid grid-cols-[minmax(0,1fr)_max-content_max-content] gap-x-3 md:grid-cols-[5.5rem_minmax(0,1fr)_max-content_max-content_1rem] md:gap-x-0"
       data-testid={TESTID.hledgerTransactions}
     >
-      <Index each={months()}>
+      <For each={months()} keyed={false}>
         {(group) => (
           <>
             <MonthBand month={group().month} count={group().transactions.length} />
-            <Index each={group().transactions}>
+            <For each={group().transactions} keyed={false}>
               {(transaction) => <TransactionRow transaction={transaction()} />}
-            </Index>
+            </For>
           </>
         )}
-      </Index>
+      </For>
     </div>
   )
 }
@@ -666,13 +678,17 @@ export function TransactionsPanel(props: {
 function DepthControl(props: { readonly value: Depth; readonly onPick: (depth: Depth) => void }) {
   return (
     <div class={SEGMENT_STRIP} data-testid={TESTID.hledgerDepth}>
-      <Index each={DEPTHS}>
+      <For each={DEPTHS} keyed={false}>
         {(choice) => (
           <button
             type="button"
-            class={`${SEGMENT} ${
-              props.value === choice().value ? SEGMENT_IN_FORCE : "text-muted hover:text-ink"
-            }`}
+            class={[
+              SEGMENT,
+              {
+                [SEGMENT_IN_FORCE]: props.value === choice().value,
+                "text-muted hover:text-ink": props.value !== choice().value,
+              },
+            ]}
             data-depth={choice().value}
             aria-pressed={props.value === choice().value ? "true" : "false"}
             onClick={() => props.onPick(choice().value)}
@@ -680,7 +696,7 @@ function DepthControl(props: { readonly value: Depth; readonly onPick: (depth: D
             {choice().label}
           </button>
         )}
-      </Index>
+      </For>
     </div>
   )
 }
@@ -688,9 +704,9 @@ function DepthControl(props: { readonly value: Depth; readonly onPick: (depth: D
 /** One account's vertical guides, one rule per level in. */
 function DepthGuides(props: { readonly depth: number }) {
   return (
-    <Index each={Array.from({ length: props.depth }, (_, at) => at)}>
+    <For each={Array.from({ length: props.depth }, (_, at) => at)} keyed={false}>
       {() => <span aria-hidden="true" class="mr-1.5 inline-block h-4 w-px shrink-0 self-center border-l border-rule" />}
-    </Index>
+    </For>
   )
 }
 
@@ -801,25 +817,25 @@ export function BalancesPanel(props: {
             <Show
               when={stacked()}
               fallback={
-                <Index each={commodities()}>
+                <For each={commodities()} keyed={false}>
                   {(commodity) => (
                     <span class="px-2 text-right tabular-nums" data-testid={TESTID.hledgerBalanceCommodity} data-commodity={commodity()}>
                       {commodity()}
                     </span>
                   )}
-                </Index>
+                </For>
               }
             >
               <span class="flex flex-col px-2 text-right tabular-nums">
-                <Index each={commodities()}>
+                <For each={commodities()} keyed={false}>
                   {(commodity) => (
                     <span data-testid={TESTID.hledgerBalanceCommodity} data-commodity={commodity()}>{commodity()}</span>
                   )}
-                </Index>
+                </For>
               </span>
             </Show>
           </div>
-          <Index each={rows()}>
+          <For each={rows()} keyed={false}>
             {(account) => {
               const depth = (): number => account().split(":").length - 1
               const hasChildren = (): boolean => parents().has(account())
@@ -830,9 +846,10 @@ export function BalancesPanel(props: {
                   // numbers': a top-level total in bold mono reads as smeared
                   // at this size, so the row gets a faint band and the account
                   // carries the weight.
-                  class={`col-span-full grid grid-cols-subgrid border-b border-rule py-0.5 ${
-                    depth() === 0 ? "bg-rule/20 text-ink" : "text-body text-ink"
-                  }`}
+                  class={[
+                    "col-span-full grid grid-cols-subgrid border-b border-rule py-0.5",
+                    { "bg-rule/20 text-ink": depth() === 0, "text-body text-ink": depth() !== 0 },
+                  ]}
                   data-testid={TESTID.hledgerBalance}
                   data-account={account()}
                   data-depth={depth()}
@@ -856,7 +873,7 @@ export function BalancesPanel(props: {
                       </button>
                     </Show>
                     <span
-                      class={`truncate text-ink ${depth() === 0 ? "font-semibold" : ""}`}
+                      class={["truncate text-ink", { "font-semibold": depth() === 0 }]}
                       data-testid={TESTID.hledgerBalanceAccount}
                     >
                       {account().slice(account().lastIndexOf(":") + 1)}
@@ -867,9 +884,9 @@ export function BalancesPanel(props: {
                     fallback={
                       <>
                         <span class="px-2 text-right text-muted" data-testid={TESTID.hledgerBalanceEmpty}>—</span>
-                        <Index each={Array.from({ length: Math.max(0, columns() - 1) }, (_, at) => at)}>
+                        <For each={Array.from({ length: Math.max(0, columns() - 1) }, (_, at) => at)} keyed={false}>
                           {() => <span />}
-                        </Index>
+                        </For>
                       </>
                     }
                   >
@@ -879,7 +896,7 @@ export function BalancesPanel(props: {
                         // THE COMMODITY IS THE COLUMN'S, so the cell does not
                         // repeat it: `813.80` under `EUR`, `19,031.05` under
                         // `$`. The sign stays, because it is the amount's.
-                        <Index each={commodities()}>
+                        <For each={commodities()} keyed={false}>
                           {(commodity) => (
                             <Show when={amountFor(account(), commodity())} fallback={<span />}>
                               {(amount) => (
@@ -893,27 +910,27 @@ export function BalancesPanel(props: {
                               )}
                             </Show>
                           )}
-                        </Index>
+                        </For>
                       }
                     >
                       {/* Above four commodities the columns are stacked in
                           one cell, so the cell has to name each amount: there
                           is no column header to read it against. */}
                       <span class="flex flex-col px-2 text-right font-mono text-label tabular-nums">
-                        <Index each={amountsOf(account())}>
+                        <For each={amountsOf(account())} keyed={false}>
                           {(amount) => (
                             <span data-testid={TESTID.hledgerBalanceAmount} data-commodity={amount().commodity}>
                               {amountText(amount())}
                             </span>
                           )}
-                        </Index>
+                        </For>
                       </span>
                     </Show>
                   </Show>
                 </div>
               )
             }}
-          </Index>
+          </For>
         </div>
       </div>
       {/* The commodity columns run off the side on a phone, and a hard cut at
@@ -953,8 +970,7 @@ export function SourcePanel(props: {
     return held
   })
   let scroller: HTMLDivElement | undefined
-  createEffect(() => {
-    const count = props.reveal
+  createEffect(() => props.reveal, (count) => {
     if (count === 0) return
     scroller?.querySelector<HTMLElement>('[data-entry="unknown"]')?.scrollIntoView({ block: "center", inline: "nearest" })
   })
@@ -974,28 +990,41 @@ export function SourcePanel(props: {
     >
       <div class="overflow-x-auto" ref={scroller}>
         <pre class="m-0 w-max min-w-full font-mono text-label leading-relaxed">
-          <Index each={lines()}>
-            {(line, at) => (
-              <>
-                <Show when={at > 0}>{"\n"}</Show>
-                <span
-                  class="inline-block w-10 select-none pr-3 text-right text-muted"
-                  data-testid={TESTID.hledgerSourceNumber}
-                  aria-hidden="true"
-                >
-                  {at + 1}
-                </span>
-                <span
-                  data-testid={TESTID.hledgerSourceLine}
-                  data-line={at + 1}
-                  data-entry={kinds().get(at + 1)}
-                  class={lineClass(kinds().get(at + 1))}
-                >
-                  {line().slice(0, HLEDGER_CELL)}
-                </span>
-              </>
-            )}
-          </Index>
+          {/* EVERY PART OF A ROW THAT CAN BE A CONSTANT IS ONE. `at` is a
+              plain number here (a non-keyed `<For>` hands the index, not an
+              accessor), so the leading newline and the line number are decided
+              once, in the callback, and handed to the template as values. Read
+              as expressions in the JSX they compiled to a computation per row,
+              and a file of ten thousand lines made the pass that resolves this
+              `<pre>`'s children a scope with twenty thousand sources — which
+              is what Solid's HUGE_FAN_IN was about. What stays reactive is the
+              one thing that is: the line's own text. */}
+          <For each={lines()} keyed={false}>
+            {(line, at) => {
+              const lead = at > 0 ? "\n" : ""
+              const number = at + 1
+              return (
+                <>
+                  {lead}
+                  <span
+                    class="inline-block w-10 select-none pr-3 text-right text-muted"
+                    data-testid={TESTID.hledgerSourceNumber}
+                    aria-hidden="true"
+                  >
+                    {number}
+                  </span>
+                  <span
+                    data-testid={TESTID.hledgerSourceLine}
+                    data-line={number}
+                    data-entry={kinds().get(number)}
+                    class={lineClass(kinds().get(number))}
+                  >
+                    {line().slice(0, HLEDGER_CELL)}
+                  </span>
+                </>
+              )
+            }}
+          </For>
         </pre>
       </div>
       {/* On a phone the source scrolls sideways, and a hard cut at the edge

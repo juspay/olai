@@ -5,7 +5,7 @@
  * scale fits it into core's 16-unit agent-mark box. `currentColor` is the
  * source asset's own fill, so it follows olai's line colour in either theme.
  */
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 export const CodexMark = (): JSX.Element => (
   <g transform="scale(0.05)">

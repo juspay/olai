@@ -41,10 +41,15 @@ export const createStamped = <S, V>(
   stamp: Accessor<S>,
   fresh: (stamp: S) => V,
 ): Stamped<V> => {
-  const start = stamp()
-  const [held, setHeld] = createSignal<{ readonly stamp: S; readonly value: V }>({
-    stamp: start,
-    value: fresh(start),
+  // SEEDED FROM THE STAMP ITSELF, in the writable-derived form: a read of the
+  // stamp in this factory's body is untracked — the first stamp would be the
+  // only one this ever held, and a caller that mounted before its anchor
+  // arrived would keep the value it was given then. Written this way the seed
+  // follows the stamp, which is exactly what "starts over when the thing it
+  // belongs to changes" means, and a `set` still stands until it does.
+  const [held, setHeld] = createSignal<{ readonly stamp: S; readonly value: V }>(() => {
+    const now = stamp()
+    return { stamp: now, value: fresh(now) }
   })
 
   const value = createMemo(() => {

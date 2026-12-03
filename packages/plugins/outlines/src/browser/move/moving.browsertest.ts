@@ -23,7 +23,7 @@ const bench = async (use: (at: {
   const reply = new Promise<Applied>(resolve => { release = () => resolve({ id: "child", title: "child", file: "house.olai", nudge: "Reopened destination" }) })
   const requests: Array<MovingRequest | null> = []
   const releaseClient = holdClient(() => ({ streams: { moving: { use: (request: Accessor<MovingRequest | null>) => {
-    createEffect(() => requests.push(request()))
+    createEffect(() => request(), (value) => { requests.push(value) })
     return () => undefined
   } } } } as unknown as Client))
   const releaseWrites = holdEdits({ ...NO_EDITS, write: () => Effect.promise(() => reply) })

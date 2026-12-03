@@ -106,7 +106,7 @@ export const chatTarget = (row: Row, here: Workspace): AddressTarget => {
 /** The address of {@link chatTarget}, for a row that is a link. */
 export const chatHref = (routes: WorkspaceRouting, row: Row, here: Workspace): string => {
   const target = chatTarget(row, here)
-  return target.kind === "page" ? routes.href(target.route) : hrefOfWorkspace(routes, target.workspace)
+  return target.kind === "page" ? routes.href(target.route) : hrefOfWorkspace(target.workspace)
 }
 export const focusAgent = (
   nav: {

@@ -26,7 +26,7 @@ import { fileKind, inOlaiDir, isTrashed, nameOf } from "@olai/format"
 export type FileRow =
   | {
       readonly kind: "dir"
-      /** Stable place id for `<Key by="key">` — `dir:<path>`. */
+      /** Stable place id for `<For keyed>` — `dir:<path>`. */
       readonly key: string
       readonly name: string
       /** Root-relative path of this directory (`notes`, `Daily/2026`). */
@@ -35,7 +35,7 @@ export type FileRow =
     }
   | {
       readonly kind: "file"
-      /** Stable place id for `<Key by="key">` — `file:<path>`. */
+      /** Stable place id for `<For keyed>` — `file:<path>`. */
       readonly key: string
       /** The name the row draws, the tab's too (`nameOf`): a document drops
        *  its suffix, so `AGENTS.md` is `AGENTS`; `report.pdf` keeps it. */

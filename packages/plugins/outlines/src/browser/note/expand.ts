@@ -37,7 +37,7 @@ import { useShown } from "olai-plugin-navigation/routing"
  * leaves.
  */
 
-import { type Accessor, createEffect, createSignal, untrack } from "solid-js"
+import { type Accessor, createSignal } from "solid-js"
 
 import { dismissOn } from "@olai/web/client/dismiss.ts"
 
@@ -77,15 +77,12 @@ export const createNoteExpand = (
   // it — see `setTrigger` for the bug that costs. Open only counts as a row
   // this reader OPENED: see the header for why the preference's own rows are
   // not on the dismissal stack.
-  createEffect(() => {
-    if (touched() !== true) return
-    const afterGesture = createAfterGesture()
-    untrack(() => dismissOn({
+  const afterGesture = createAfterGesture()
+  dismissOn({
     open: () => shown() && touched() === true,
     root: () => root,
     trigger: () => trigger,
     dismiss: () => afterGesture(() => { if (shown()) setTouched(false) }),
-  }))
   })
 
   return {

@@ -72,7 +72,8 @@
  * by carrying a list somebody typed.
  */
 
-import { type Accessor, createComponent, createContext, createMemo, type JSX, useContext } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { type Accessor, createComponent, createContext, createMemo, useContext } from "solid-js"
 import type { CollectionDelta } from "@kolu/surface/define"
 import type { CollectionFold } from "@kolu/surface/solid"
 import { Effect, Result, type Stream } from "effect"
@@ -148,7 +149,7 @@ export interface Fleet {
   readonly now: Accessor<number>
 }
 
-const FleetContext = createContext<Fleet>()
+const FleetContext = createContext<Fleet | null>(null)
 
 /**
  * The things this provider is handed — narrowed at the parameter for the
@@ -219,7 +220,7 @@ export function createFleet(props: {readonly sources: FleetSources; readonly now
 
 export function FleetProvider(props: ({readonly value: Fleet} | {readonly sources: FleetSources; readonly now: Accessor<number>}) & {readonly children: JSX.Element}) {
   const fleet = "value" in props ? props.value : createFleet(props)
-  return createComponent(FleetContext.Provider, {value: fleet, get children() {return props.children}})
+  return createComponent(FleetContext, {value: fleet, get children() {return props.children}})
 }
 
 /**
@@ -274,8 +275,8 @@ export const readingScreen = <E,>(
 ): ReadScreen =>
 (terminal) =>
   // THIS PROMISE NEVER REJECTS, and that is the whole contract rather than a
-  // nicety. Its caller is a `createResource` read during RENDER, and a
-  // resource whose fetcher rejected THROWS when it is read — which took the
+  // nicety. Its answer is read during RENDER, and an async read whose
+  // promise rejected THROWS when it is read — which took the
   // whole page down ("This page broke", nothing updates again) the first time
   // a chip sent a value the wire would not encode. A click may not break a
   // page, so every outcome below is a value.

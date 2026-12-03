@@ -40,8 +40,8 @@
  * door — which is the whole of what "olai resolves them itself" buys, and the
  * reason the two lists below differ rather than one list being a subset.
  *
- * `solid-js/web` is on the browser list and is NOT a name an agent may write: it
- * is what the Solid transform EMITS (`template`, `insert`, `createComponent`),
+ * `@solidjs/web` is on the browser list and is NOT a name an agent may write: it
+ * is what Solid's compiler EMITS (`template`, `insert`, `createComponent`),
  * so it has to be bound, and it is refused as an import for the same reason
  * every other specifier is — see `./imports.ts`.
  */
@@ -67,14 +67,14 @@ export const REGISTRY = "__olai_plugin_modules"
  *  namespace and there is nothing to narrow. */
 export const SERVER_MODULES: ReadonlyArray<string> = ["@olai/plugin-api", "effect"]
 
-/** ...and a BROWSER half's. `solid-js/web` is the transform's, never the
+/** ...and a BROWSER half's. `@solidjs/web` is the compiler's, never the
  *  author's ({@link ./imports.ts} refuses it as an import while binding it
  *  here). */
 export const BROWSER_MODULES: ReadonlyArray<string> = [
   "@olai/plugin-api",
   "effect",
   "solid-js",
-  "solid-js/web",
+  "@solidjs/web",
 ]
 
 /** THE THREE AN AUTHOR MAY WRITE, in both halves — the vocabulary the ruling

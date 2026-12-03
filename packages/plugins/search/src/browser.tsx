@@ -2,7 +2,7 @@
  * door. Other features consume its scoped reading location; they retain their
  * own editing and navigation when the provider is absent. */
 import { fileAccess } from "olai-plugin-vault/contract"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, runWithOwner } from "solid-js"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { boxBelow, searchKind, type Kind } from "./contracts/box.ts"
 import { KindSelector, cycleKind } from "./browser/KindSelector.tsx"
@@ -47,10 +47,10 @@ export default definePlugin({
  *  (`./browser/palette.ts`). */
 export const components = {
   kind: definePlugin({ name: "kind", needs: [Offers], apply: Effect.gen(function*() {
-    const owned = yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+    const owned = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const [pick, set] = createSignal<Kind>(undefined)
       return { pick, set, dispose }
-    })), owned => Effect.sync(owned.dispose))
+    }))), owned => Effect.sync(owned.dispose))
     yield* (yield* Offers).own("kind", () => ({ pick: owned.pick, set: owned.set }))
   }) }),
   selector: definePlugin({ name: "selector", needs: [searchKind, Slots, fileAccess], apply: Effect.gen(function*() {

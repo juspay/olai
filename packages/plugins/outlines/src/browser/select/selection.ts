@@ -40,12 +40,13 @@ import {
   createContext,
   createMemo,
   useContext,
-  createSelector, batch,
 } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { flatten, neighbour } from "../edit/order.ts"
 import { selectionMemory } from "./memory.ts"
 import type { Said } from "@olai/web/client/saying.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { useUndo } from "../edit/undoing.ts"
 import { applyingAll } from "../writes.ts"
 import { type Bulk, bulkEdits } from "./bulk.ts"
@@ -75,6 +76,16 @@ export interface Selection {
   readonly across: (keys: Iterable<string>, from: string, to: string) => void
   /** Shift+arrow: one row further, in the direction pressed. */
   readonly grow: (by: 1 | -1) => void
+  /** Shift+arrow FROM A CARET: this row and the next one along, as one pick.
+   *
+   *  {@link start} followed by {@link grow} is the same gesture spelled as two
+   *  writes, and the second would read the ends the first has not published
+   *  yet — a setter's value is readable after the flush, so the grow found no
+   *  focus to measure from and the pick stayed one row (Solid 2's rule; the
+   *  scenario is `dragdrop_multiselect.feature`'s "Shift+arrow leaves the
+   *  caret and starts picking rows"). One verb, one write, both ends known
+   *  here. */
+  readonly pull: (from: string, by: 1 | -1) => void
   /** The ⌘A ladder: this row's siblings first, then every row on the page.
    *  `from` seeds it when there is nothing picked yet (the caret's row). */
   readonly widen: (from?: string) => void
@@ -97,13 +108,9 @@ const SelectionContext = createContext<Selection>()
 /** The page's selection. A throw outside the provider, for the reason
  *  `useEditor` throws: a row drawn outside an editable page has no selection to
  *  join, rather than an empty one. */
-export const useSelection = (): Selection => {
-  const selection = useContext(SelectionContext)
-  if (selection === undefined) throw new Error("a selection consumer outside <Editable>")
-  return selection
-}
+export const useSelection = (): Selection => useContext(SelectionContext)
 
-export const SelectionProvider = SelectionContext.Provider
+export const SelectionProvider = SelectionContext
 
 export const createSelection = (
   page: {
@@ -129,13 +136,13 @@ export const createSelection = (
 
   const drawn = (): ReadonlyArray<Row> => flatten(page.rows(), page.collapsed())
 
-  const pick = (chosen: Iterable<string>, at: string | null, end: string | null) => batch(() => {
+  const pick = (chosen: Iterable<string>, at: string | null, end: string | null) => {
     memory.widened = 0
     setKeys(new Set(chosen))
     setAnchor(at)
     setFocus(end)
     setSaid(null)
-  })
+  }
 
   /**
    * The picked places, found again wherever their records are drawn now.
@@ -165,7 +172,7 @@ export const createSelection = (
     return { pick, keys: new Set([...held].flatMap(key => { const found = find(key); return found === null ? [] : [found] })),
       anchor: find(at), focus: find(end), rows }
   })
-  const keys = createMemo(() => located().keys, new Set<string>(), {
+  const keys = createMemo(() => located().keys, {
     equals: (a, b) => a.size === b.size && [...a].every(key => b.has(key)),
   })
   const anchor = () => located().anchor
@@ -185,7 +192,16 @@ export const createSelection = (
    *  the bar and the key listener for nothing. */
   const rows = createMemo<ReadonlyArray<Row>>(() =>
     keys().size === 0 ? NOTHING_PICKED : topmost(located().rows, keys())
-  )
+  , {
+    // ...AND BY WHAT IS IN IT: the walk above is over the rows as this frame
+    // draws them, so a revision that moved nothing a pick holds still hands
+    // back a fresh array of the very same rows — and the bar, the verbs and
+    // the window key listener would all re-run for it (Solid says so,
+    // UNSTABLE_MEMO_OUTPUT). The rows are the subscription's own objects, so
+    // identity is what compares them.
+    equals: sameList,
+    name: "pick.rows",
+  })
 
   const run = async (verb: Bulk): Promise<void> => {
     const chosen = rows()
@@ -195,7 +211,7 @@ export const createSelection = (
   }
 
   return {
-    has: createSelector(keys, (key: string, set) => set.has(key)),
+    has: createMembership(keys),
     keys,
     rows,
     start: (key) => pick([key], key, key),
@@ -223,6 +239,17 @@ export const createSelection = (
       if (next === undefined) return
       const at = anchor() ?? end
       pick(spanning(rows, at, next.key), at, next.key)
+    },
+    pull: (from, by) => {
+      const rows = drawn()
+      const next = neighbour(rows, from, by)
+      // The row the caret was in is picked either way: a pull off the last row
+      // of the page takes that row and finds nothing beyond it.
+      if (next === undefined) {
+        pick([from], from, from)
+        return
+      }
+      pick(spanning(rows, from, next.key), from, next.key)
     },
     widen: (from) => {
       const step = memory.widened

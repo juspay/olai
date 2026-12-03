@@ -32,7 +32,7 @@
  */
 import type { Location, LocationOwner } from "@olai/plugin-api/contracts"
 import type { PluginHeading, Section } from "olai-plugin-preferences/contract"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { Effect, Exit, Scope } from "effect"
 
 /** ONE HEADING'S WORDS AND ROWS, as the caller knows them. Both are functions

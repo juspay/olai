@@ -22,12 +22,13 @@ import { holdClocks } from "./palette/clock.ts"
 import { Effect } from "effect"
 import { overlays } from "olai-plugin-layout/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
-import { createMemo,createRoot,createRenderEffect } from "solid-js"
+import { createMemo,createRoot,createRenderEffect,runWithOwner } from "solid-js"
 import { name,navigation,content,pages,type PaletteControl } from "./index.ts"
 import { askInPalette,closePalette,dropQuestion,openPalette,openPaletteAt,paletteAsking } from "./palette/state.ts"
 import { paletteOpen } from "./palette/state.ts"
 import { PageView, PluginFilePage } from "./PageView.tsx"
 import { filePagesOver } from "./file-pages.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { SelfDrawnPage, selfDrawn } from "./SelfDrawnPage.tsx"
 import { followPaletteShortcut } from "./palette/shortcut.ts"
 import { scopePaletteState } from "./palette/open-owner.ts"
@@ -42,16 +43,16 @@ import { guardPageInput } from "./page-input.ts"
 const File: FileLink = (props) => <Link route={props.at === undefined || fileClaims() === undefined ? atFile(props.file) : atElement(fileClaims()!, props.file, props.at)} class={props.class}
   testid={props.testid} label={props.label} tip={props.tip}>{props.children}</Link>
 export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*() {
-  yield* Effect.acquireRelease(Effect.sync(() => createRoot(dispose => {
+  yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
     const root = document.documentElement
     const previous = root.getAttribute(KEYS_SETTLING)
-    createRenderEffect(() => root.setAttribute(KEYS_SETTLING, String(quiescence.count())))
+    createRenderEffect(() => quiescence.count(), (count) => { root.setAttribute(KEYS_SETTLING, String(count)) })
     return () => {
       dispose()
       if (previous === null) root.removeAttribute(KEYS_SETTLING)
       else root.setAttribute(KEYS_SETTLING, previous)
     }
-  })), stop => Effect.sync(stop))
+  }))), stop => Effect.sync(stop))
   for(const start of [followKeys, protectComposition]) yield* Effect.acquireRelease(Effect.sync(start),stop=>Effect.sync(stop))
   // THE PAGE'S GESTURE ARBITER, minted here and OFFERED — one per activation,
   // rather than a module variable in `@olai/web`'s own door that another row
@@ -66,9 +67,9 @@ export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*
   }))
   yield* Effect.acquireRelease(Effect.sync(resetPaletteMemory),()=>Effect.sync(resetPaletteMemory))
   yield* Effect.acquireRelease(Effect.sync(followPaletteShortcut),stop=>Effect.sync(stop))
-  const state = yield* Effect.acquireRelease(Effect.sync(() => createRoot((dispose) => ({
+  const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => ({
     value: createNavigation(), dispose,
-  }))), ({ dispose }) => Effect.sync(dispose))
+  })))), ({ dispose }) => Effect.sync(dispose))
   yield* Effect.acquireRelease(Effect.sync(() => guardPageInput(state.value)), stop => Effect.sync(stop))
   yield* Effect.acquireRelease(Effect.sync(() => followLinks(state.value)), stop => Effect.sync(stop))
   const offers = yield* Offers
@@ -122,15 +123,26 @@ export const components = {
  // together. Node pages are outlines' to host (`./SelfDrawnPage.tsx`).
  yield* slots.contribute(content,{matches:selfDrawn,Page:SelfDrawnPage},{children:[pages]})
  yield* Effect.acquireRelease(Effect.sync(()=>holdLocations(slots.read)),stop=>Effect.sync(stop))
- yield* Effect.acquireRelease(Effect.sync(()=>createRoot(dispose=>{
-   const stop=holdRoutePages(createMemo(()=>settleRoutePages(routeFaces("app.route"))))
+ // The two memos are made in a root of their own and held outside it: a hold
+ // is a write, and a root's body is an owned scope.
+ yield* Effect.acquireRelease(Effect.sync(()=>{
+   const made=runWithOwner(null,()=>createRoot(dispose=>({dispose,
+   routePages:createMemo(()=>settleRoutePages(routeFaces("app.route")),{name:"renderer.routePages"}),
    // ...AND THE `file.page` FACES, settled into one page per registration in
    // this same root and held for PageView, so a plugin's file page exists
    // exactly while this component holds the faces it is read from
-   // (`./file-pages.ts`). A memo, as the claim table above is.
-   const stopFiles=holdPluginFilePages(createMemo(filePagesOver(()=>routeFaces("file.page"),(face,file)=><PluginFilePage face={face} file={file}/>)))
-   return ()=>{dispose();stopFiles();stop()}
- })),stop=>Effect.sync(stop))
+   // (`./file-pages.ts`). A memo, as the claim table above is — and one that
+   // hands the SAME list back when every registration's page is the one it
+   // had: `mapArray` keeps the pages and mints the array around them, which
+   // without this gate is a fresh list for every face hung anywhere in the tab
+   // (Solid says so: UNSTABLE_MEMO_OUTPUT).
+   filePages:createMemo(filePagesOver(()=>routeFaces("file.page"),(face,file)=><PluginFilePage face={face} file={file()}/>),
+     {equals:sameList,name:"renderer.filePages"}),
+   })))
+   const stop=holdRoutePages(made.routePages)
+   const stopFiles=holdPluginFilePages(made.filePages)
+   return ()=>{stopFiles();stop();made.dispose()}
+ }),stop=>Effect.sync(stop))
 })}), files:definePlugin({name:"files",needs:[fileAccess],apply:Effect.gen(function*(){
  const files=yield* fileAccess
  yield* Effect.acquireRelease(Effect.sync(()=>holdFiles(files)),stop=>Effect.sync(stop))

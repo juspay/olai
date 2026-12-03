@@ -6,7 +6,7 @@ import { Wired } from "@olai/plugin-api"
 import { holdClient, type Client } from "./client.ts"
 import {definePlugin,Offers} from "@olai/plugin-api"
 import {Effect} from "effect"
-import {createRoot} from "solid-js"
+import {createRoot, runWithOwner} from "solid-js"
 import {rendererSlots} from "olai-plugin-ui-renderer/contract"
 import {contentStatus} from "olai-plugin-layout/contract"
 import {createDirectory} from "./browser/directory.ts"
@@ -17,7 +17,7 @@ export default definePlugin({name:"vault",needs:[Wired, Offers],apply:Effect.gen
   const ownWire = yield* Wired
   yield* Effect.acquireRelease(Effect.sync(() => holdClient(() => ownWire.client() as Client)), stop => Effect.sync(stop))
 
- const state=yield* Effect.acquireRelease(Effect.sync(()=>createRoot(dispose=>{
+ const state=yield* Effect.acquireRelease(Effect.sync(()=>runWithOwner(null,()=>createRoot(dispose=>{
   const directory=createDirectory(client().collections.heads.use(),client().cells.manifest.use().value,client().cells["file-kinds"].use().value)
   const value: Directory = {
     ...directory,
@@ -26,7 +26,7 @@ export default definePlugin({name:"vault",needs:[Wired, Offers],apply:Effect.gen
     outlineDiff: (path, oldText, newText) => client().procedures.files.outlineDiff({path: DocumentPath.make(path), oldText, newText}),
   }
   return {value,dispose}
- })),state=>Effect.sync(state.dispose))
+ }))),state=>Effect.sync(state.dispose))
  yield* (yield* Offers).own("files",()=>state.value)
 })})
 export const components={status:definePlugin({name:"status",needs:[fileAccess,rendererSlots],apply:Effect.gen(function*(){

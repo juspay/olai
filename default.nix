@@ -320,7 +320,11 @@ let
     bun packages/bundle/generate.ts
 
     # The BROWSER gets a real bundle, built by the same script the dev loop
-    # runs, so there is one build and not two that could drift.
+    # runs, so there is one build and not two that could drift — on Solid's
+    # PRODUCTION runtime, which is what ships. `NODE_ENV` is the only switch
+    # Bun has for which build of a package it resolves, so it is set with the
+    # runtime the script is told, and the script fails the build unless what
+    # it emitted carries that runtime (`packages/web/src/solid-runtime.ts`).
     #
     # @tailwindcss/cli transitively dlopen()s @parcel/watcher's native binding
     # at startup — even without --watch — and that binding wants libstdc++,
@@ -328,7 +332,7 @@ let
     export LD_LIBRARY_PATH="${pkgs.stdenv.cc.cc.lib}/lib:''${LD_LIBRARY_PATH:-}"
     export OLAI_FONTS_DIR="${olai-fonts}"
     ${stamp.exportLine rev}
-    bun packages/web/src/build.ts packages/web/dist
+    NODE_ENV=production bun packages/web/src/build.ts packages/web/dist production
 
     # The wrappers below hard-code these two paths. Fail the BUILD, not a
     # user's first run, if either moves.
@@ -348,6 +352,27 @@ let
   olai-client = pkgs.runCommand "olai-client"
     { meta.description = "olai browser bundle (static assets)"; }
     "cp -r ${base}/packages/web/dist $out";
+
+  # THE SAME CLIENT ON SOLID'S DEVELOPMENT RUNTIME, compiled with source names:
+  # the runtime that names a Solid mistake in the console, for the browser
+  # suite to judge. A TEST ARTIFACT, never shipped, so the flake keeps it out
+  # of `packages` (`legacyPackages.<system>.olai-solid-dev`). Built by the
+  # same script over the same tree `base` holds, read-only — the script writes
+  # only the dist it is handed — and the script's own check fails the build
+  # unless the development runtime is in what it emitted.
+  olai-client-solid-dev = pkgs.runCommand "olai-client-solid-dev"
+    {
+      nativeBuildInputs = [ pkgs.bun ];
+      dontFixup = true;
+      meta.description = "olai browser bundle on Solid's development runtime (a test artifact)";
+    } ''
+    cd ${base}
+    export HOME="$TMPDIR"
+    export LD_LIBRARY_PATH="${pkgs.stdenv.cc.cc.lib}/lib:''${LD_LIBRARY_PATH:-}"
+    export OLAI_FONTS_DIR="${olai-fonts}"
+    ${stamp.exportLine rev}
+    NODE_ENV=development bun packages/web/src/build.ts $out development
+  '';
   # THE WRAPPER'S PLUGIN KNOBS, folded once. `bundle.wrapperArgs` is the
   # makeWrapper text the fold's knob-shell renders for every declared knob —
   # one `--run` recording which knobs the wrapper defaulted (the settings
@@ -363,13 +388,16 @@ let
   # merges each plugin's `packages.*` (mail's `himalaya-bin` among them), and
   # the flake reads `bundle.packages // { inherit (olai) … }`, so no plugin
   # needs a root line to reach the flake.
-  olai = pkgs.runCommand "olai"
+  #
+  # ONE WRAPPER, TWO CLIENTS: the binary is the same server over the same tree,
+  # and only the client it serves differs.
+  wrapped = { name, client, description }: pkgs.runCommand name
     {
       nativeBuildInputs = [ pkgs.makeWrapper ];
       passthru.knobs = bundle.knobs;
       passthru.knobsTable = bundle.knobsTable;
       meta = {
-        description = "olai — outliner over flat-record JSONL";
+        inherit description;
         mainProgram = "olai";
       };
     } ''
@@ -380,10 +408,20 @@ let
     # (juspay/kolu#2146's shape).
     makeWrapper ${pkgs.bun}/bin/bun $out/bin/olai \
       --add-flags "${base}/packages/server/src/main.ts" \
-      --set OLAI_DIST_DIR "${olai-client}" \
+      --set OLAI_DIST_DIR "${client}" \
       ${bundle.wrapperArgs}
   '';
+  olai = wrapped {
+    name = "olai";
+    client = olai-client;
+    description = "olai — outliner over flat-record JSONL";
+  };
+  olai-solid-dev = wrapped {
+    name = "olai-solid-dev";
+    client = olai-client-solid-dev;
+    description = "olai serving its client on Solid's development runtime (a test artifact)";
+  };
 in
 {
-  inherit olai olai-client olai-fonts base olai-deps bundle;
+  inherit olai olai-client olai-fonts base olai-deps bundle olai-solid-dev olai-client-solid-dev;
 }

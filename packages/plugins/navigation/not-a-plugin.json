@@ -9,8 +9,8 @@
   "layout": {
     "src/address/Face.tsx": 3,
     "src/address/address.ts": 2,
-    "src/live.ts": 8,
-    "src/pane/state.ts": 12,
+    "src/live.ts": 9,
+    "src/pane/state.ts": 17,
     "src/routing.tsx": 1,
     "src/workspace.ts": 179
   },

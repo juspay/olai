@@ -11,7 +11,7 @@ import { forFileClaim } from "@olai/plugin-api/file-kinds"
 import type { Locations } from "@olai/plugin-api/contracts"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { fileKinds } from "olai-plugin-files/contract"
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { servedDirectory } from "./vault.ts"
 
 const reader = heldService<Locations["read"]>()

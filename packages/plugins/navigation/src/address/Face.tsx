@@ -89,7 +89,7 @@ export function Face(props: {
   // inside. Printing a plugin's URL and asking whether its page takes a filter
   // are questions about the MOUNTED ROSTER, and this face used to ask them of
   // a module-scope table nobody had declared (`../routes.ts`'s header).
-  const labelClass = () => props.wrap ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate"
+  const labelClass = () => ({ "whitespace-normal [overflow-wrap:anywhere]": props.wrap === true, "truncate": props.wrap !== true })
   const router = useRouter()
   const routes = router.routes
   const href = () => {
@@ -112,7 +112,7 @@ export function Face(props: {
       <Show
         when={props.pressable === true}
         fallback={
-          <span class={`min-w-0 flex-1 ${labelClass()}`} data-testid={TESTID.addressName}>
+          <span class={["min-w-0 flex-1", labelClass()]} data-testid={TESTID.addressName}>
             {props.name}
           </span>
         }
@@ -120,7 +120,7 @@ export function Face(props: {
         {/* Navigation’s owned listener follows the real href. */}
         <a
           href={href()}
-          class={`min-w-0 flex-1 ${labelClass()} underline decoration-rule underline-offset-2 hover:decoration-accent`}
+          class={["min-w-0 flex-1", labelClass(), "underline decoration-rule underline-offset-2 hover:decoration-accent"]}
           data-testid={TESTID.addressName}
         >
           {props.name}
@@ -137,7 +137,7 @@ export function Face(props: {
             the words in the box. */}
         <Tip text={filter()}>
           <span
-            class={`min-w-0 max-w-[55%] ${labelClass()} rounded-control bg-current/10 px-1 font-mono text-caption`}
+            class={["min-w-0 max-w-[55%]", labelClass(), "rounded-control bg-current/10 px-1 font-mono text-caption"]}
             data-testid={TESTID.addressFilter}
           >
             {filter()}

@@ -28,8 +28,7 @@
  * `./attention.browsertest.ts` counts, and the thing that keeps a tab's badge
  * from costing a workspace walk per frame.
  */
-import { keyArray } from "@solid-primitives/keyed"
-import { type Accessor, createMemo } from "solid-js"
+import { type Accessor, createMemo, mapArray } from "solid-js"
 
 import { type Attention, type AttentionRow, NEEDS_YOU_DOT, UNREAD_DOT } from "olai-plugin-chat/attention"
 import type { Routing } from "olai-plugin-navigation/routes"
@@ -65,12 +64,12 @@ export const marksOver = (
    *  is gated HERE rather than in each mark, which is why the guards below only
    *  have to answer *is this tab showing one of MY rows*. */
   const active = createMemo(() => rows().some(row => marks.some(({ about }) => about(row))))
-  const parsed = keyArray(tabs, tab => tab.id, tab => {
+  const parsed = mapArray(tabs, tab => {
     const id = tab().id
     const href = createMemo(() => tab().href)
     const panes = createMemo(() => active() ? panesOf(workspaceOf(routes, href())) : [])
     return { id, panes }
-  })
+  }, { keyed: tab => tab.id })
 
   /** One mark, wired to the walk: the tabs showing one of the rows it is about. */
   const wearing = (about: (row: AttentionRow) => boolean, mark: Mark): Dots => ({

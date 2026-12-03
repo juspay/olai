@@ -10,7 +10,7 @@
  *
  *  Paint only, as {@link ./entry.ts}'s shapes are: which tab is in front is
  *  the caller's to say, by putting {@link TAB_FRONT} or {@link TAB_BEHIND} in
- *  its `classList` — never both, so no class has to win over another. */
+ *  its `class` — never both, so no class has to win over another. */
 export const TAB = "olai-tab-filled max-w-[14rem] rounded-t-control border border-b-0 text-label"
 
 /** The tab in front. */

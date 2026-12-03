@@ -70,7 +70,8 @@
  * import direction a lie.
  */
 
-import { createComponent, type Accessor, type JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createComponent, type Accessor } from "solid-js"
 
 import { unenrolledStreamCall } from "@kolu/surface/client"
 import type { Effect, Stream } from "effect"

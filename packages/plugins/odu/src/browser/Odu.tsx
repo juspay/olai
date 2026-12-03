@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js"
 /**
  * THE ODU READOUT — whether this olai can see the per-user service.
  *
@@ -6,7 +5,7 @@ import { createMemo } from "solid-js"
  * pills it sits with.
  */
 
-import { Show, type Accessor } from "solid-js"
+import { createMemo, Show, type Accessor } from "solid-js"
 
 
 import type { OduLink } from "olai-plugin-odu/appliance/wire"

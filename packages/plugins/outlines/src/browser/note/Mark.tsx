@@ -63,16 +63,15 @@ export function NoteMark(props: {
         // one, and it survives a forced palette. The `rounded-control` went
         // with the ring it was shaping — the sheet gives the ring its own
         // radius.
-        class="inline-flex w-3 shrink-0 cursor-pointer select-none justify-center border-0 bg-transparent p-0 align-baseline text-body leading-none transition-colors duration-100 hover:text-accent"
-        classList={{
-          "text-accent": props.open,
-          "text-muted/60": !props.open,
-        }}
+        class={[
+          "inline-flex w-3 shrink-0 cursor-pointer select-none justify-center border-0 bg-transparent p-0 align-baseline text-body leading-none transition-colors duration-100 hover:text-accent",
+          { "text-accent": props.open, "text-muted/60": !props.open },
+        ]}
         data-testid={TESTID.noteMark}
         // The FACT, never the ink it is drawn in — the treatment every other
         // machine-read thing on a row gets.
         data-open={props.open ? "true" : "false"}
-        aria-expanded={props.open}
+        aria-expanded={props.open ? "true" : "false"}
         aria-label={said()}
         onClick={(event) => {
           event.stopPropagation()

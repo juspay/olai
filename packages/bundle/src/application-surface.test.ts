@@ -299,13 +299,14 @@ test("the page stream is keyed by the field a Row carries, on every arm", () => 
   expect(outlines.spec.streams.page.arrayKey).toBe("key")
   const found = keyingsOf("outlines.streams.page")
   // The tree, and the tree under the tree: a row's `children` is the same
-  // shape, so `<Key each={props.row.children} by="key">` is keyed too.
+  // shape, so `<For each={props.row.children} keyed={(row) => row.key}>` is
+  // keyed too.
   expect(found.get("shows.rows")).toBe("keyed")
   expect(found.get("shows.rows[].children")).toBe("keyed")
   expect(found.get("shows.zoomed.children")).toBe("keyed")
   expect(found.get("shows.groups[].rows")).toBe("keyed")
   // ...and the lists that carry no `key` merge BY POSITION, which is what the
-  // declaration's docstring says they do and what their `<Key by=…>` consumers
+  // declaration's docstring says they do and what their keyed-`<For>` consumers
   // read them as. `names` is the one the audit's 2.10 is about.
   //
   // EVERY ONE OF THEM IS NAMED, and the two that are easy to leave out are the

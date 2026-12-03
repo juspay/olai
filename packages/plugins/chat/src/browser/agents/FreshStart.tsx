@@ -1,4 +1,4 @@
-import { createSignal, lazy, Show } from "solid-js"
+import { createSignal, lazy, Loading, Show } from "solid-js"
 import { memoryOf } from "@olai/format"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
 import { LINE_VERB } from "./verb.ts"
@@ -139,7 +139,7 @@ export function FreshStart(props: {
         own name, after the visible words, as well as under the pointer. */}
     <Tip text={`Start over, ${keeping()}`}>
       <button ref={trigger} type="button" class={LINE_VERB} data-testid={TESTID.chatFreshSession}
-        data-agent={props.agent.id} disabled={starting() && alone()} aria-busy={starting()}
+        data-agent={props.agent.id} disabled={starting() && alone()} aria-busy={starting() ? "true" : "false"}
         onClick={pressed}>Fresh start<span class="sr-only"> — start over, {keeping()}</span></button>
     </Tip>
     <Show when={confirm.where() === "asking"}>
@@ -155,9 +155,13 @@ export function FreshStart(props: {
       </span>
     </Show>
     <Show when={saying.said()}>{said => <SaidLine said={said()} testid={TESTID.chatFreshSaid} class="mt-1 text-label" />}</Show>
-    <Show when={menu()}>
+    {/* THE BOUNDARY IS DRAWN WITH THE LINE, not with the menu: one made the
+        moment a press lands has never revealed, so it shows its fallback for
+        the few milliseconds the chunk takes — a flicker under the pointer.
+        Revealed once, it holds the change instead. */}
+    <Loading><Show when={menu()}>
       {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
         engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} />}
-    </Show>
+    </Show></Loading>
   </span>
 }

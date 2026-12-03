@@ -1,5 +1,5 @@
 /** Static extension contracts owned by the navigation capability. */
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 export type AppRouteClaim =

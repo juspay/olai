@@ -35,7 +35,7 @@
  * `BlockChrome`'s argument, and it is this file.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 /** The chrome pill's look — classes rather than a component, because what the
  *  readout draws INSIDE the pill (a dot, a word, a warning word beside it) is

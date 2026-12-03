@@ -342,6 +342,28 @@ const compactionReport = (label: string): string => {
   return `compaction ${label}: ${told}; overrides seen: ${seen.length === 0 ? "none" : seen.join(", ")}; ` +
     `opened by ${opened?.method ?? "nothing"}`
 }
+
+/**
+ * The input for the `carried <label>` verb: EVERY setting the last session
+ * open carried, not only the two {@link compactionReport} reads. The session's
+ * settings replace the ones Claude Code was launched with, so a key olai adds
+ * here beside the compaction pair would outrank a person's own setting for it;
+ * this report is what lets a scenario see one. Keys sorted, each value as
+ * JSON, so the line differs whenever the object does:
+ *
+ *   carried <label>: autoCompactEnabled=true, autoCompactWindow=233000; opened by session/new
+ *   carried <label>: none; opened by session/load
+ */
+const carriedReport = (label: string): string => {
+  const settings = opened?.settings
+  const told = typeof settings === "object" && settings !== null && Object.keys(settings).length > 0
+    ? Object.entries(settings)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join(", ")
+    : settings === undefined ? "none" : JSON.stringify(settings)
+  return `carried ${label}: ${told}; opened by ${opened?.method ?? "nothing"}`
+}
 let isCodex = false
 
 /** The wire, and what an agent puts on it — the transport this file shares with
@@ -2016,6 +2038,15 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // settings that ride the open rather than the environment.
   if (verb === "compaction") {
     say(compactionReport(argument))
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+
+  // EVERY SETTING THE OPEN CARRIED ({@link carriedReport}): the `compaction`
+  // verb's source, read whole rather than for two keys. Not `settings`, which
+  // is the session-settings verb below.
+  if (verb === "carried") {
+    say(carriedReport(argument))
     reply(id, { stopReason: "end_turn" })
     return
   }

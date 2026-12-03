@@ -32,7 +32,7 @@
  * argument, applied to the one thing a live face is actually made of.
  */
 
-import type { JSX } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 /** The app's clocks and duration words — see the header on why they cross.
  *  Only the six this package spends: the chip's two-speed `now`, the pane's

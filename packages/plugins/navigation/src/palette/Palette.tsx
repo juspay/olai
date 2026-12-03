@@ -57,21 +57,20 @@ import { paletteCrumbs, paletteOnly } from "../faces.ts"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { type Navigation,paletteAdapters } from "../index.ts"
 import { readLocation } from "../locations.ts"
-import { Key } from "@solid-primitives/keyed"
 import {
 createEffect,
 createMemo,
-createSelector,
 createSignal,
+flush,
 For,
 Match,
-on,
 onCleanup,
-onMount,
+onSettled,
 Show,
 Switch,
 untrack,
 } from "solid-js"
+import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { needlesFrom } from "@olai/format"
 
@@ -86,6 +85,7 @@ import { paletteFaces } from "../faces.ts"
 import { Refusals } from "@olai/web/client/refusals.tsx"
 import { ALARM_BAND,SaidLine } from "@olai/web/client/SaidLine.tsx"
 import type { Said } from "@olai/web/client/saying.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { SearchCount } from "olai-plugin-search/ui/Count.tsx"
 import { createCursor } from "@olai/ui-primitives/cursor.ts"
 import { createSearch } from "./reading.ts"
@@ -118,8 +118,10 @@ closePalette,
 dropQuestion,
 type OpenAt,
 paletteAsking,
-paletteAt,
+holdPaletteBox,
 paletteOpen,
+paletteStanding,
+paletteStandingAt,
 } from "./state.ts"
 import { Question } from "./Question.tsx"
 import { createLevelOwner, resetLevelMemory } from "./level-owner.ts"
@@ -135,14 +137,19 @@ import { Shortcuts } from "./Shortcuts.tsx"
  *  fell over, a token the grammar cannot read — and one band. */
 const ALERT_ROW = `${ALARM_BAND} px-4`
 
+/** What the box SAYS while the palette is shut: nothing, in the one shape a
+ *  reader of it can take. A value rather than a reading, so a line let go as
+ *  the box shuts wakes nobody. */
+const SHUT_BOX = boxOf("", null)
+
 
 // The open/question state already outlives a plugin provider change. Keep its input
 // and pending responses with it; subscriptions, focus and cursors are rebuilt.
 const memory = {
-  query: createSignal(""),
-  askError: createSignal<string | null>(null),
-  said: createSignal<Said | null>(null),
-  sending: createSignal(false),
+  query: createSignal("", { name: "palette.query" }),
+  askError: createSignal<string | null>(null, { name: "palette.askError" }),
+  said: createSignal<Said | null>(null, { name: "palette.said" }),
+  sending: createSignal(false, { name: "palette.sending" }),
 }
 /** The last `showAt` request a drawing acted on, so a redraw does not act on
  *  it twice. */
@@ -162,7 +169,11 @@ export function Palette(props: {
   const router = useRouter()
   const [keys, setKeys] = createSignal(false)
   const [query, writeQuery] = memory.query
-  const resuming = paletteOpen()
+  /** WAS THE BOX ALREADY OPEN when this drawing began — a fact about this
+   *  instant, taken from the state's own plain reading (`./state.ts`) rather
+   *  than from the signal, which a component body cannot read without
+   *  pretending to follow it. */
+  const resuming = paletteStanding()
   const setQuery = (value: string) => {
     queryRevision++
     writeQuery(value)
@@ -179,46 +190,13 @@ export function Palette(props: {
     return () => paletteRevision === opened && queryRevision === submitted
   }
   const today = useToday()
-  const needles = createMemo(() => needlesFrom(query(), today()))
+  // Compared by CONTENTS: an empty line and a clock that ticks mint the same
+  // empty list over and over, and a fresh one of those means "this changed"
+  // to everything downstream.
+  const needles = createMemo(() => needlesFrom(query(), today()), { equals: sameList, name: "palette.needles" })
   // WHICH row Enter takes, and the arrows that walk it — the one cursor every
   // shortlist in this client shares (`../search/cursor.ts`).
   const cursor = createCursor(() => items().length)
-  /**
-   * WHETHER THE HIGHLIGHT IS A CHOICE, and the reason the op rows are allowed
-   * to be first.
-   *
-   * The cursor answers "which row is the walk on"; this answers a different
-   * question it deliberately does not — "has anybody chosen anything yet?" An
-   * untouched palette has not: nothing is lit, and Enter does nothing at all,
-   * so the list can LEAD with the rows that write the directory without a
-   * stray ⌘K-then-Enter meaning `Mark todo`. The first character typed is the
-   * choice, and so is the first arrow or hover.
-   *
-   * It is the palette's own rather than a state on the shared cursor because
-   * the other two surfaces that walk a list want the opposite: a completion
-   * popup and the header's results open with their best match already lit,
-   * which is what a type-ahead is. This modal opens with an EMPTY box, which
-   * is what makes it the one list nobody has asked a question of yet.
-   */
-  const [chosen, setChosen] = createSignal(false)
-  /**
-   * WHICH ROW IS LIT, asked per row — Solid's own primitive for exactly this
-   * shape, the way the sidebar already asks which entry is the open one.
-   *
-   * Read as `chosen() && index() === cursor.at()` it was O(rows) work per
-   * change: `cursor.at()` reads `items().length`, so every row of the list
-   * re-evaluated its `active` binding whenever the list moved OR the cursor
-   * did, where at most two rows can have changed
-   * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.6). `createSelector`
-   * keeps one signal per subscribed key and wakes only the row that was lit
-   * and the row that now is.
-   *
-   * The UNCHOSEN state is folded in as `-1` rather than left as a second
-   * condition per row, because it is the same question: an untouched palette
-   * has no row lit ({@link chosen}), and a row asking twice is a row that can
-   * be woken twice.
-   */
-  const lit = createSelector(() => (chosen() ? cursor.at() : -1))
   /**
    * WHAT A LEVEL'S OWN VERB HAD TO SAY WHEN IT WOULD NOT GO — the refusal a
    * level's submit answers with, in its adapter's words, drawn in a row that
@@ -262,6 +240,11 @@ export function Palette(props: {
    *  covers the page, what the caret may reach, where it goes back to — is
    *  this element's, because it is opened with `showModal` (see the markup). */
   let modal: HTMLDialogElement | undefined
+  // The listeners behind the two directives are made here, in the owner that
+  // drops them; the refs below only bind the element
+  // (`../../../../web/src/client/dismiss.ts`).
+  const dismissOnBackdrop = lightDismiss()
+  const claim = claimCloseRequest()
   // ...AND WITHDRAWAL PUTS IT DOWN. A modal removed from the document leaves
   // the top layer with no `close` event behind it: nothing tells the app the
   // palette is gone and nobody is handed the keyboard back. Navigation going
@@ -284,11 +267,11 @@ export function Palette(props: {
    * the location rather than once per keystroke per reader.
    */
   const prefixes = createMemo(() => prefixesIn(readLocation(paletteAdapters).flatMap(entry =>
-    entry.value.prefix ? [{ owner: entry.owner, value: entry.value.prefix }] : [])))
+    entry.value.prefix ? [{ owner: entry.owner, value: entry.value.prefix }] : [])), { equals: sameList, name: "palette.prefixes" })
   /** ...and the chords plugins registered, answered after the core table by
    *  the same rule and refused where that table already answers (`./items.ts`'s
    *  `chordsIn`) — those in `app.keys`, then the chords of `app.command`. */
-  const chords = createMemo(() => chordsIn([...paletteFaces("app.keys"), ...commandChords(paletteFaces("app.command"))], CHORDS))
+  const chords = createMemo(() => chordsIn([...paletteFaces("app.keys"), ...commandChords(paletteFaces("app.command"))], CHORDS), { equals: sameList, name: "palette.chords" })
 
   // ── LEVELS ───────────────────────────────────────────────────────────────
   //
@@ -300,10 +283,9 @@ export function Palette(props: {
     adapters,
     touched: () => { queryRevision++ },
     leaveRoot: () => writeQuery(""),
-    relist: (lit) => {
-      cursor.top()
-      setChosen(lit)
-    },
+    // THE LIST STARTS OVER AT THE TOP. Whether anything is lit is not said
+    // here: it is a reading of how deep the levels stand ({@link chosen}).
+    relist: () => { cursor.top() },
     hush: () => {
       setAskError(null)
       setSaid(null)
@@ -317,10 +299,88 @@ export function Palette(props: {
   /** WHICH OPTION OF A VALUE LEVEL IS CHOSEN, asked per option — the lit row's
    *  rule for the radio: moving the choice wakes the two options it moves
    *  between, and typing wakes none. */
-  const chosenOption = createSelector(() => levels.chosenId())
+  const chosenOption = createMembership(() => [levels.chosenId()], "palette.chosenOption")
   const depth = levels.depth
+  /**
+   * WHETHER THE HIGHLIGHT IS A CHOICE, and the reason the op rows are allowed
+   * to be first.
+   *
+   * The cursor answers "which row is the walk on"; this answers a different
+   * question it deliberately does not — "has anybody chosen anything yet?" An
+   * untouched palette has not: nothing is lit, and Enter does nothing at all,
+   * so the list can LEAD with the rows that write the directory without a
+   * stray ⌘K-then-Enter meaning `Mark todo`. The first character typed is the
+   * choice, and so is the first arrow or hover.
+   *
+   * It is the palette's own rather than a state on the shared cursor because
+   * the other two surfaces that walk a list want the opposite: a completion
+   * popup and the header's results open with their best match already lit,
+   * which is what a type-ahead is. This modal opens with an EMPTY box, which
+   * is what makes it the one list nobody has asked a question of yet.
+   *
+   * A LEVEL IS ITSELF A CHOICE, and that is why this is DERIVED from the open
+   * depth rather than written whenever the levels move: opening one, going
+   * back and being left standing by a contribution that went away all change
+   * the list, and all of them answer the same way — a list with a level over
+   * it was asked for, a root list that nobody has typed at was not. Written
+   * from the effect that takes a withdrawn level down, the answer landed a
+   * flush after the levels it is about, and every row re-asked which one was
+   * lit against a depth that had already changed (Solid says so:
+   * EFFECT_RELAY_TEAR). Typing, the arrows and a hover still write it: their
+   * cause is the person, not the path.
+   *
+   * SHUTTING THE BOX IS WHAT PUTS THE CHOICE DOWN, and it is read here rather
+   * than written by the release: a write made over a derived value stands
+   * until the derivation runs again, so the open flag IS the reset — a line
+   * typed at the root list (depth 0 throughout) left `true` standing behind
+   * it and lit a row of the next opening, and a release that wrote `false`
+   * instead put derived state down a flush late (EFFECT_RELAY_TEAR again).
+   */
+  const [chosen, setChosen] = createSignal(() => paletteOpen() && depth() > 0, { name: "palette.chosen" })
+  /**
+   * WHICH ROW IS LIT, asked per row — Solid's own primitive for exactly this
+   * shape, the way the sidebar already asks which entry is the open one.
+   *
+   * Read as `chosen() && index() === cursor.at()` it was O(rows) work per
+   * change: `cursor.at()` reads `items().length`, so every row of the list
+   * re-evaluated its `active` binding whenever the list moved OR the cursor
+   * did, where at most two rows can have changed
+   * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.6). A membership
+   * projection keeps one entry per lit key and wakes only the row that was
+   * lit and the row that now is.
+   *
+   * The UNCHOSEN state is folded in as no key at all rather than left as a
+   * second condition per row, because it is the same question: an untouched
+   * palette has no row lit ({@link chosen}), and a row asking twice is a row
+   * that can be woken twice.
+   *
+   * A SHUT BOX LIGHTS NOTHING, and it is asked FIRST so that a shut one does
+   * not depend on {@link chosen} at all. Solid re-tracks per run: with the
+   * question the other way round, the release that follows a pick — the box
+   * shuts, and the closing effect puts the choice down after it — woke this
+   * reading a second time inside the flush that shut it, so whatever was
+   * still drawn read the new shut box beside the old choice.
+   */
+  const lit = createMembership(() => [paletteOpen() && chosen() ? cursor.at() : null], "palette.lit")
 
-  const box = createMemo(() => boxOf(query(), paletteAsking(), prefixes(), depth() > 0))
+  // Compared by what it SAYS. The reading is a fresh little object on every
+  // keystroke, and a line with no prefix in it says `filter` over and over —
+  // a new one of those means "the box changed its job" to everything that
+  // reads it, on every character typed.
+  //
+  // A SHUT BOX IS NOT A QUESTION, and it is asked FIRST — the same guard
+  // `palette.opRows` and `palette.items` below are built on. The line is let
+  // go when the box shuts (the release above), and without this that release
+  // would be a second run of this memo in the flush the box shut in, against
+  // the line the reader had already left (Solid says so: EFFECT_RELAY_TEAR).
+  // Solid re-tracks per run, so while the palette is shut this depends on
+  // `paletteOpen()` and nothing else.
+  const box = createMemo(() => paletteOpen() ? boxOf(query(), paletteAsking(), prefixes(), depth() > 0) : SHUT_BOX, {
+    equals: (a, b) => a.kind === b.kind
+      && (a.kind !== "prefix" || ((b as typeof a).prefix === a.prefix && (b as typeof a).text === a.text))
+      && (a.kind !== "answering" || (b as typeof a).question === a.question),
+    name: "palette.box",
+  })
   /** A level owns the box — unless a question has borrowed it. */
   const inLevel = () => box().kind === "level"
   /** The text in the box, wherever it is kept. */
@@ -390,7 +450,9 @@ export function Palette(props: {
    * per run, so while the palette is closed this depends on `paletteOpen()` and
    * nothing else.
    */
-  const opRows = createMemo(() => paletteOpen() ? adapters().flatMap(adapter=>adapter.available?.() === false ? [] : adapter.items?.()??[]) : [])
+  // ...and compared by CONTENTS, because a shut palette's answer is an empty
+  // list minted afresh on every run.
+  const opRows = createMemo(() => paletteOpen() ? adapters().flatMap(adapter=>adapter.available?.() === false ? [] : adapter.items?.()??[]) : [], { equals: sameList, name: "palette.opRows" })
 
   const items = createMemo(() => {
     // NOTHING FOR A MODAL NOBODY CAN SEE, and it is the first line for the
@@ -454,18 +516,23 @@ export function Palette(props: {
       ...filterItems(query(), commands),
       ...hitItems(nodes),
     ]
-  })
+  }, { equals: sameList, name: "palette.items" })
 
   /** Everything this modal is holding, put down — one spelling, because the
    *  two moments that need it (opening, and closing) are the same list, and a
    *  list kept at two sites is a signal somebody forgets to add to one of
-   *  them. `text` is what the box starts with: empty, or a primed prefix. */
+   *  them. `text` is what the box starts with: empty, or a primed prefix.
+   *
+   *  WHETHER ANYTHING IS CHOSEN IS NOT HERE: it is a reading of the open box
+   *  and how deep the levels stand ({@link chosen}), and both halves of it
+   *  move under this call. Put down here as well, the release effect wrote
+   *  its own compute output into derived state (Solid says so:
+   *  EFFECT_RELAY_TEAR). */
   const blank = (text = "") => {
     paletteRevision++
     levels.pop(0, false)
     setQuery(text)
     cursor.top()
-    setChosen(false)
     setAskError(null)
     setSaid(null)
   }
@@ -523,11 +590,18 @@ export function Palette(props: {
   const navigated = () => { moved = true; close() }
   // Navigation can close the palette through its activation-owned shortcut.
   // Every closing door releases this renderer's query identically.
-  createEffect(on(paletteOpen, (opened) => {
+  //
+  // THE BOX IS EMPTIED WHERE IT IS SHUT, and nowhere else. Emptying it as it
+  // OPENS is the same statement made a flush too late: the list and the lit
+  // row read the open signal in the flush it flips, and the blank that
+  // followed made both of them run a second time, against the box as it was
+  // left (Solid says so: EFFECT_RELAY_TEAR). Shutting is the act that ends a
+  // line of typing, so it is where the line goes — and what opens then finds
+  // an empty box already, with nothing to write.
+  createEffect(paletteOpen, (opened) => {
     if (opened) return
     blank()
-  }, {defer:true}))
-
+  }, { defer: true, name: "palette.release" })
   /** The box, primed with a prefix and the caret after it — what the capture
    *  row does, and what a capture that landed leaves behind for the next line.
    *  Whatever was said stays: a prime is not an answer to it. */
@@ -543,9 +617,24 @@ export function Palette(props: {
    *  which is how a door primes a prefix (the phone's capture thumb puts
    *  `+ ` there, exactly as the capture row does). */
   const openAt = (at: OpenAt) => {
+    handledAt = at
     blank(at.path.length === 0 ? at.text : undefined)
     levels.openAt(at)
   }
+  /**
+   * …AND THE VERBS DO IT, in the frame they flip the flag (`./state.ts`'s
+   * `PaletteBox`). Resolving a path of row ids reads the rows each level
+   * lists, which is this drawing's; the verb borrows the two acts and the
+   * box opens at its path in one frame instead of two.
+   *
+   * A question that OWNS the box arrives the same way, with the words it
+   * starts with — and only a LINE question, because a CONFIRM raised over a
+   * typed filter has never wiped the filter it is drawn over.
+   */
+  onCleanup(holdPaletteBox({
+    showAt: openAt,
+    asked: (question) => { if (question.kind === "line") blank(question.initial) },
+  }))
 
   /**
    * Opening is an EFFECT of the signal rather than something a door does, so
@@ -555,25 +644,32 @@ export function Palette(props: {
    * caret is in it.
    */
   let firstOpening = true
-  createEffect(() => {
-    if (!paletteOpen()) {
+  createEffect(paletteOpen, (open) => {
+    if (!open) {
       // CLOSED IS A CALL TOO, and it is the only one: `close()` is what takes
       // the element out of the top layer, lifts the inertness off the page,
       // gives the keyboard back and fires the `close` the markup listens to.
       if (modal?.open === true) modal.close()
       return
     }
-    // A drawing rebuilt over an open palette restores what was open; an
-    // opening that came with a path (`showAt`) goes there; any other opening
-    // is a blank box at the root. Whichever of this and the request effect
-    // below runs first acts on a request, and the other leaves it alone.
-    const at = untrack(paletteAt)
-    if (firstOpening && resuming) untrack(levels.restore)
-    else if (at === null) blank()
-    else if (at !== handledAt) {
-      handledAt = at
-      untrack(() => openAt(at))
-    }
+    // A REQUEST NOBODY WAS HERE FOR, first: `showAt` is carried by the verb
+    // now (above), so the only request this can still find is one made while
+    // nothing was drawn — layout off, the palette gone, and a door asking for
+    // a path. A drawing rebuilt over an open palette puts back what was open;
+    // any other opening is a blank box at the root.
+    //
+    // THE REQUEST IS THE STATE'S PLAIN ONE (`./state.ts`), because this is the
+    // apply: this effect follows the OPEN signal, and a reactive read made
+    // here would be one nothing tracks.
+    const at = paletteStandingAt()
+    // NOTHING IS WRITTEN FOR AN ORDINARY OPENING: the box was emptied when it
+    // was shut (the release above), so an opening with no request has nothing
+    // to say about the box and leaves the list and the lit row to read the
+    // open signal once. Neither arm below can run in the flush the flag
+    // flipped — a request made while this drawing stands was answered by the
+    // verb, and a rebuilt drawing's first run is not a relay of anything.
+    if (at !== null && at !== handledAt) openAt(at)
+    else if (firstOpening && resuming) levels.restore()
     firstOpening = false
     // The element is not attached at the instant the signal flips — and the
     // body of the modal is drawn by the `<Show>` inside it, so there is
@@ -581,7 +677,10 @@ export function Palette(props: {
     // `enterTopLayer` because the surfaces that take the whole app are a list
     // (`../../../../web/src/client/layer.ts`).
     queueMicrotask(() => {
-      if (!paletteOpen() || modal === undefined) return
+      // The state's plain reading (`./state.ts`): this runs after the flush,
+      // where a reactive read is one nothing tracks — the guard asks whether
+      // the box still stands, not for a value to follow.
+      if (!paletteStanding() || modal === undefined) return
       if (modal.open !== true) {
         // REMEMBERED AND RELEASED IN THE SAME BREATH, before the layer is
         // entered: the platform decides its hand-back from whatever has focus
@@ -603,37 +702,18 @@ export function Palette(props: {
       // answering.
       if (paletteAsking() === null) input?.focus()
     })
-  })
+  }, { name: "palette.opening" })
 
   /**
-   * …and a question that OWNS the box arrives with the words it starts with.
+   * …and a question that OWNS the box arrives with the words it starts with —
+   * in the verb (`./state.ts`'s `PaletteBox`), for the same reason `showAt`
+   * is there: a question raised as the palette opens would otherwise put its
+   * words in a flush after the flag, and everything drawn from the box would
+   * read the new flag beside the old line.
    *
-   * Its own effect, on its own dependency, which is what keeps the two apart:
-   * opening is about the modal (blank the box, take the caret, remember where
-   * the reader came from) and this is about one question. Folded into the one
-   * above, a question raised over an ALREADY-OPEN palette would re-run the
-   * open — re-blanking the box it is about to fill and forgetting the focus to
-   * go back to — and a CONFIRM raised over a typed filter would wipe the
-   * filter it is drawn over, which is not what backing out of one has ever
-   * done.
+   * A drawing rebuilt over a question standing already does nothing, which is
+   * what it did before: the words are the box's, and the box is retained.
    */
-  /** …and a request to open AT a path (`PaletteControl.showAt`), acted on
-   *  once — after the opening above, which is what blanks the box first. */
-  createEffect(on(paletteAt, (at) => {
-    if (at === null || at === handledAt || !untrack(paletteOpen)) return
-    handledAt = at
-    untrack(() => openAt(at))
-  }))
-
-  let firstQuestion = true
-  createEffect(
-    on(paletteAsking, (question) => {
-      const retained = firstQuestion && resuming
-      firstQuestion = false
-      if (retained || question?.kind !== "line") return
-      blank(question.initial)
-    }),
-  )
 
   const runItem = (item: PaletteItem) => {
     const action = item.action
@@ -893,7 +973,7 @@ export function Palette(props: {
     input?.focus()
   }
 
-  onMount(() => {
+  onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       const pane = paneKey(event, isEditingTarget(event.target))
       if (pane !== null && !isLone(router.workspace())) {
@@ -923,7 +1003,7 @@ export function Palette(props: {
       if (match.action === "done") flipDone()
     }
     window.addEventListener("keydown", onKey)
-    onCleanup(() => window.removeEventListener("keydown", onKey))
+    return () => window.removeEventListener("keydown", onKey)
   })
 
   return (
@@ -962,8 +1042,8 @@ export function Palette(props: {
       // pointer's own position (`../../../../web/src/client/dismiss.ts`).
       ref={(element) => {
         modal = element
-        lightDismiss(element)
-        claimCloseRequest(element)
+        dismissOnBackdrop(element)
+        claim(element)
         // AND OPENED FROM HERE TOO, for the one case the effect below cannot
         // see: a REDRAW. A plugin arriving or leaving rebuilds this component
         // with the open signal already true, so the effect — which tracks that
@@ -1089,8 +1169,19 @@ export function Palette(props: {
             // to topmost inside the same keystroke, which is how one Escape
             // took the palette AND the popover it was opened over. Escape is
             // answered once, on the window, where every layer has already been
-            // asked (`onMount` above, and `../topmost.ts`).
+            // asked (`onSettled` above, and `../topmost.ts`).
             onKeyDown={(e) => {
+              // THE KEY DECIDES AGAINST THE BOX AS IT STANDS. A keystroke and
+              // the key that answers it can land in ONE task — the browser
+              // dispatches `input` and `keydown` back to back for a
+              // paste-and-Enter, and `@olai/tests`' `support/atonce.ts` opens
+              // that window on purpose — and a write is only READ after the
+              // microtask that drains it. Without this, Enter is answered
+              // against the question the reader had already typed past: the
+              // row under the cursor, the level's own text and the freshness
+              // gate are all the ones from before the keystroke, so a stale
+              // hit is spent and a fresh command row never runs.
+              flush()
               // BACKSPACE ON AN EMPTY BOX GOES BACK one level. Never mid-IME:
               // a composition's own Backspace is not ours.
               if (e.key === "Backspace" && !composing(e) && inLevel() && e.currentTarget.value === "") {
@@ -1143,7 +1234,11 @@ export function Palette(props: {
               not take. Without this a typo in `is:` looks exactly like an empty
               directory (`../search/nodes.ts`). Drawn by `../refusals.tsx`,
               which is where that sentence and the ear it is read to live. */}
-          <Show when={listing() ? below() : undefined}>{face => face().body({ search: nodes })}</Show>
+          {/* The face is read INSIDE the drawing rather than at the top of the
+              callback: a flow callback's body is an owner and not a tracking
+              scope, so a face read there is the first one forever — the row
+              whose plugin arrived after the palette drew would never draw. */}
+          <Show when={listing() ? below() : undefined}>{face => <>{face().body({ search: nodes })}</>}</Show>
         <Refusals
             of={nodes.refusals()}
             class={ALERT_ROW}
@@ -1183,18 +1278,18 @@ export function Palette(props: {
                   // for THIS search rather than for any rows at all.
                   data-asked={nodes.answering() ?? undefined}
                 >
-                  {/* `<Key>` rather than `<For>`, for the reason the tree uses it
-                      (`../Tree.tsx`): the rows are minted fresh on every read, so
-                      every keystroke during the 200 ms settle rebuilt a list whose
+                  {/* Keyed by id rather than by identity, for the reason the tree
+                      keys (`../Tree.tsx`): the rows are minted fresh on every read,
+                      so every keystroke during the 200 ms settle rebuilt a list whose
                       hits had not changed, under a cursor somebody was walking
-                      down. `<Key>` and not `<Index>`, unlike the shortlists, for
+                      down. Keyed and not `keyed={false}`, unlike the shortlists, for
                       the same reason the tree is keyed: these rows MOVE — the
                       hits arrive under the commands and rank against each other —
                       and {@link PaletteItem.id} already promises the id is unique
                       in this list, which is what makes it a key. */}
-                  <Key
+                  <For
                     each={items()}
-                    by="id"
+                    keyed={(item) => item.id}
                     fallback={
                       <li class="px-3 py-2 text-label text-muted">
                         No matches
@@ -1227,7 +1322,7 @@ export function Palette(props: {
                         />
                       </li>
                     )}
-                  </Key>
+                  </For>
                 </ul>
                 {/* WHAT IS BEHIND THE HITS, and only ever about them: the rows
                     above the hits are this tab's own (the zoomed node's verbs,
@@ -1267,9 +1362,9 @@ export function Palette(props: {
                   onNavigate={navigated}
                   onOption={(option) => {
                     levels.choose(option)
-                    levels.submit()
+                    levels.submit(option)
                   }}
-                  onSubmit={levels.submit}
+                  onSubmit={() => levels.submit()}
                 />
               )}
             </Match>

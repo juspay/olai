@@ -104,28 +104,48 @@ export const createPluginAlerts = (
   // nothing draws it, it is the effect's own memory of the frame before.
   const before = new Map<string, Stage>()
   let seeded = false
-  createEffect(() => {
-    const now = roster()
-    // A ROSTER THAT HAS NOT ARRIVED IS NOT AN EMPTY ONE. The wire's reading is
-    // `undefined` until the first snapshot lands, and seeding off that marked
-    // the memory as seeded over a table with nothing in it — so the FIRST real
-    // roster read as *every waiting plugin just arrived* and rang for each of
-    // them, which is exactly the ping this whole module exists not to send.
-    if (now === undefined) return
-    const rows = definedPlugins(now)
-    const names = new Set<string>()
-    for (const plugin of rows) {
-      names.add(plugin.name)
-      const stage = stageOf(plugin)
-      const was = before.get(plugin.name)
-      before.set(plugin.name, stage)
-      if (!seeded || was === stage || !wakes(stage)) continue
-      void channel.notify(noticeOf(plugin, stage))
-      channel.chime()
-    }
-    // A plugin whose folder was deleted is forgotten, so putting the same
-    // folder back is a fresh event rather than a silence.
-    for (const name of [...before.keys()]) if (!names.has(name)) before.delete(name)
-    seeded = true
-  })
+  // THE COMPUTE READS THE ROSTER WHOLE — every row's `source`, its state, and
+  // the sentence a waking row would be announced with. The roster is a STORE,
+  // and a store read made in the apply is a read nothing tracks: this watch
+  // would then follow the roster's arrival and nothing a plugin did
+  // afterwards. So the frame is settled here, where tracking is on, and the
+  // apply is left with what it alone can answer — what each row was doing
+  // last time.
+  //
+  // THE NOTICE IS COMPOSED FOR EVERY WAKING ROW, not only the ones that just
+  // woke, because composing it is where the row's words are read and only the
+  // apply knows which rows moved. It is two template strings per waiting
+  // plugin, spent once per roster frame.
+  createEffect(
+    () => {
+      // A ROSTER THAT HAS NOT ARRIVED IS NOT AN EMPTY ONE. The wire's reading
+      // is `undefined` until the first snapshot lands, and seeding off that
+      // marked the memory as seeded over a table with nothing in it — so the
+      // FIRST real roster read as *every waiting plugin just arrived* and rang
+      // for each of them, which is exactly the ping this whole module exists
+      // not to send.
+      const now = roster()
+      if (now === undefined) return undefined
+      return definedPlugins(now).map((plugin) => {
+        const stage = stageOf(plugin)
+        return { name: plugin.name, stage, notice: wakes(stage) ? noticeOf(plugin, stage) : undefined }
+      })
+    },
+    (rows) => {
+      if (rows === undefined) return
+      const names = new Set<string>()
+      for (const row of rows) {
+        names.add(row.name)
+        const was = before.get(row.name)
+        before.set(row.name, row.stage)
+        if (!seeded || was === row.stage || row.notice === undefined) continue
+        void channel.notify(row.notice)
+        channel.chime()
+      }
+      // A plugin whose folder was deleted is forgotten, so putting the same
+      // folder back is a fresh event rather than a silence.
+      for (const name of [...before.keys()]) if (!names.has(name)) before.delete(name)
+      seeded = true
+    },
+  )
 }
