@@ -885,8 +885,8 @@ export const Agents = serviceTag<Agents>("agents")
 /**
  * THE CODING AGENTS THIS MACHINE FETCHES WHEN THEY ARE FIRST WANTED — one
  * agent-distro harness at a time, by the harness's own name (`codex`, `pi`,
- * `opencode`, `omp`, `agy`), from agent-distro's published index and binary
- * cache.
+ * `opencode`, `omp`, `agy`, `claude`), from agent-distro's published index and
+ * binary cache.
  *
  * The `agent-distro` plugin builds it and hands it to chat through
  * {@link AgentFetching}. With that plugin off, chat holds none and answers for
@@ -2200,9 +2200,9 @@ export interface Registering extends ProtocolRegistering {
   readonly compacting?: Compacting
   /**
    * WHICH AGENT-DISTRO HARNESS THIS ENGINE RUNS, by agent-distro's own name
-   * for it (`opencode`, `omp`, `pi`, `agy`, `codex`), when the engine's
-   * program is fetched rather than shipped. Absent for an engine that ships
-   * everything it starts.
+   * for it (`opencode`, `omp`, `pi`, `agy`, `codex`, `claude`), when the
+   * engine's program is fetched rather than shipped. Absent for an engine that
+   * ships everything it starts.
    *
    * What it means for the probe: the {@link ProtocolRegistering.at} this
    * engine registers asks `where.found(harness)` for its program, which
