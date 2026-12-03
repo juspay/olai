@@ -23,12 +23,12 @@ test("the browser build of solid-js, read as text, names exactly what the page's
   expect([...browserReadings().solid].sort()).toEqual(Object.keys(solid).sort())
 })
 
-test("the browser door of @olai/plugin-api, read as text, names at least what the page's copy exports", () => {
-  // AT LEAST, not exactly: the reading also lists the door's type exports,
-  // which a build erases before any name is checked, so they can only ever be
-  // names nobody's emitted code asks for.
-  const read = browserReadings().api
-  expect(Object.keys(api).filter((name) => !read.has(name))).toEqual([])
+test("the browser door of @olai/plugin-api, read as text, names exactly what the page's copy exports", () => {
+  // EXACTLY: Bun's scan lists value exports only, so a type the door exports
+  // is not on the list, and a plugin importing one as a value
+  // (`import { Plugin } from "@olai/plugin-api"`) is refused, as it would be
+  // `undefined` in the tab.
+  expect([...browserReadings().api].sort()).toEqual(Object.keys(api).sort())
 })
 
 test("every Solid 1 name the refusal explains is a name Solid 2 does not export", () => {
