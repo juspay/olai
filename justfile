@@ -843,7 +843,8 @@ dev-bin:
 # local command.
 [metadata("odu:shard=9")]
 [doc("Run the browser tests against the development binary, judging Solid's diagnostics")]
-e2e: install (_e2e ".#olai-solid-dev" "development" "")
+e2e: install
+    OLAI_E2E_SHELL='{{ nix_shell_e2e }}' bash scripts/e2e.sh .#olai-solid-dev development ""
 
 # THE SHIPPED BINARY'S OWN LEG: the scenarios tagged `@shipped-build` — the app
 # boots and connects, a page of markdown draws, an outline edit is saved, a
@@ -852,55 +853,8 @@ e2e: install (_e2e ".#olai-solid-dev" "development" "")
 # production runtime, with no retry. The full suite proves the app on the
 # development runtime; this proves the build a user runs is the same app.
 [doc("Run the @shipped-build browser tests against the shipped binary, with no retry")]
-e2e-shipped: install (_e2e ".#olai" "production" "0" "--tags" "@shipped-build")
-
-# What `e2e` and `e2e-shipped` share: build `attr`, assert its client is
-# `solid`'s, run the suite with `args`, and print where a failure's evidence is.
-# `retry`, when given, is the retry budget the leg fixes whatever the
-# environment says; empty leaves `CUCUMBER_RETRY` to the caller.
-_e2e attr solid retry *args:
-    #!/usr/bin/env bash
-    # NOT `-e`: a failing suite is this recipe's whole subject, and the evidence
-    # below has to be printed BEFORE the status is handed on.
-    set -uo pipefail
-    bin="$(sh scripts/nix-out.sh {{ attr }})/bin/olai"
-    export OLAI_E2E_SOLID={{ solid }}
-    if [[ -n "{{ retry }}" ]]; then export CUCUMBER_RETRY="{{ retry }}"; fi
-    #
-    # WHERE A FAILURE'S EVIDENCE GOES, and why the recipe chooses the name.
-    #
-    # Odu runs this leg in a COPY of the worktree and exports exactly one thing
-    # from it: this recipe's stdout, to `.ci/<sha>/<platform>/<leg>.log`. There
-    # is no artifact interface (`odu logs <node>` is the whole of it), and the
-    # path is keyed by SHA alone — so a second attempt on one commit overwrites
-    # the first. A CI failure on this branch was lost exactly that way.
-    #
-    # So the suite writes its evidence OUTSIDE the sandbox, under a directory
-    # this recipe names with the commit AND a token no second attempt repeats,
-    # and the recipe prints the notes afterwards so the pointer rides out on the
-    # one stream that is exported. Printing from inside Cucumber does not work:
-    # it replaces the streams for the length of a test case to file their output
-    # as attachments, and this suite's formatter prints none.
-    export OLAI_E2E_ATTEMPT="${OLAI_E2E_ATTEMPT:-$(git rev-parse --short HEAD 2>/dev/null || echo nosha)-$(date -u +%Y%m%dT%H%M%SZ)-$$${ODU_SHARD_INDEX:+-shard$ODU_SHARD_INDEX}}"
-    export OLAI_E2E_EVIDENCE="${OLAI_E2E_EVIDENCE:-${XDG_STATE_HOME:-$HOME/.local/state}/olai/e2e-evidence}"
-    cd packages/tests
-    # `cd` rather than `bun --cwd`: with --cwd, bun swallows the script name and
-    # prints its own help with status 0, which reads as a passing leg that ran
-    # no tests at all.
-    if [[ -n "${ODU_SHARD_TOTAL:-}" ]]; then
-      export CUCUMBER_SHARD="$((ODU_SHARD_INDEX + 1))/$ODU_SHARD_TOTAL"
-    fi
-    OLAI_BIN="$bin" {{ nix_shell_e2e }} bun run test {{ args }}
-    status=$?
-    kept="$OLAI_E2E_EVIDENCE/$OLAI_E2E_ATTEMPT"
-    if [[ -d "$kept" ]]; then
-      echo "olai-e2e-evidence: kept in $kept"
-      # `|| true` on every line of this block: evidence that cannot be printed
-      # must not turn a red leg green or a green one red.
-      for note in "$kept"/*.txt; do [[ -e "$note" ]] && cat "$note" || true; done
-      ls -1 "$kept" | sed 's/^/olai-e2e-evidence: file /' || true
-    fi
-    exit $status
+e2e-shipped: install
+    OLAI_E2E_SHELL='{{ nix_shell_e2e }}' bash scripts/e2e.sh .#olai production 0 --tags @shipped-build
 
 # The browser-only spelling of the same Odu pipeline. This is a thin convenience
 # target, not another scheduler: it builds this tree's pinned Odu and selects
