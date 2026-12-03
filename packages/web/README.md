@@ -71,11 +71,19 @@ imports, and the bundle's boundary checks enforce the production direction.
 
 ## Building and checking
 
-`bun packages/web/src/build.ts <dist>` uses the Surface client build helper with
-Solid's JSX transform, Tailwind, and bundle assets. The helper owns content-hashed
-asset URLs, the uncached entry document, code splitting, and precompressed
-siblings. Feature CSS and assets are selected through the bundle, not initialized
-by the browser entry point.
+`NODE_ENV=<runtime> bun packages/web/src/build.ts <dist> <runtime>` uses the
+Surface client build helper with Solid's JSX transform, Tailwind, and bundle
+assets. The helper owns content-hashed asset URLs, the uncached entry document,
+code splitting, and precompressed siblings. Feature CSS and assets are selected
+through the bundle, not initialized by the browser entry point.
+
+The runtime is `production` (what `.#olai` ships) or `development` (Solid's
+development runtime, compiled with source names: `just build-client`, and the
+`olai-solid-dev` binary built for the browser suite). Bun resolves a package's
+development build unless the process started with `NODE_ENV=production`, so the
+script refuses a `NODE_ENV` that disagrees with the runtime it is told, and after
+building it fails unless the Solid runtime in its output is the one asked for
+(`src/solid-runtime.ts`, whose strings are read from the installed Solid).
 
 Use `just ci` for the integrated checks. Browser acceptance covers independent
 content selections, alternate layout and non-notebook fixtures, plugin

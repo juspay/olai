@@ -196,11 +196,12 @@ typecheck: install
 #
 # The THIRD runs the parser's and the page pipeline's own tests again
 # (`packages/prose`, `packages/markdown-ui`) under the `development`
-# condition. That is micromark's build the client ships: it checks that every
+# condition. That is micromark's build the DEVELOPMENT client carries (the edit
+# loop's, and `olai-solid-dev`'s, built for the browser suite): it checks that every
 # construct consumes only inside a token it opened, and throws where the
-# production build `bun test` loads goes quietly on — so a construct that
-# breaks the rule passes the first command and refuses ordinary texts on the
-# page. Under this condition it fails here.
+# production build — the one `bun test` loads and `.#olai` ships — goes quietly
+# on. So a construct that breaks the rule passes the first command and refuses
+# ordinary texts on every development page. Under this condition it fails here.
 #
 # Odu may split this leaf across SIX Linux slots. Bun has no native shard flag,
 # so the script balances tracked files using estimates for the slowest files.
@@ -282,12 +283,18 @@ plugin-checks:
 cordis-deps:
     {{ nix_shell }} sh -c 'sh scripts/check-hydrated-deps.sh cordis "$OLAI_CORDIS_MANIFEST"'
 
-# Build the browser bundle into packages/web/dist. The nix build runs this
-# same script in its own sandbox (default.nix), so there is one bundler and not
-# two that could drift.
-[doc("Build the browser bundle into packages/web/dist")]
+# Build the browser bundle into packages/web/dist, on Solid's DEVELOPMENT
+# runtime: this is the edit loop's client (`serve`, `run`, `dev-bin`), where a
+# Solid mistake should be named in the console. The nix build runs this same
+# script in its own sandbox (default.nix) for the production client `.#olai`
+# ships, and for the development one beside it, so there is one bundler and not
+# two that could drift. `NODE_ENV` is the only switch Bun has for which build
+# of a package it resolves, so it is set with the runtime the script is told;
+# the script refuses the two disagreeing, and fails unless what it built
+# carries the runtime it was asked for.
+[doc("Build the browser bundle into packages/web/dist (Solid's development runtime)")]
 build-client: install
-    {{ nix_shell }} bun packages/web/src/build.ts {{ dist }}
+    NODE_ENV=development {{ nix_shell }} bun packages/web/src/build.ts {{ dist }} development
 
 # Serve a directory from the working tree — the edit loop, and it WATCHES.
 # Two `bun --watch` processes in one shell: the bundler re-runs when anything
@@ -325,7 +332,7 @@ serve dir="website/docs" *args: build-client
     # `kill 0` takes the whole process group down together: a stray bundler
     # watching a tree nobody is serving is a confusing thing to leave behind.
     trap 'kill 0' EXIT INT TERM
-    {{ nix_shell }} bun --watch packages/web/src/build.ts {{ dist }} &
+    NODE_ENV=development {{ nix_shell }} bun --watch packages/web/src/build.ts {{ dist }} development &
     OLAI_DIST_DIR={{ dist }} \
       {{ nix_shell }} bun --watch packages/server/src/main.ts web {{ dir }} {{ args }}
 

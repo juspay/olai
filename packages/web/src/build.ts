@@ -1,6 +1,15 @@
 /** Generic browser build: Solid compilation, Tailwind utilities and immutable
  * asset publication. Static head/CSS/public-file/preload policy comes from
- * bundle row asset exports, on a graph never loaded by either runtime. */
+ * bundle row asset exports, on a graph never loaded by either runtime.
+ *
+ * ONE BUILD, TWO RUNTIMES. `production` is what ships (`.#olai`);
+ * `development` is Solid's development runtime, compiled with source names,
+ * for the edit loop and the browser suite. Bun picks a package's development
+ * build unless the process was STARTED with `NODE_ENV=production`, so the
+ * caller starts `bun` with the `NODE_ENV` that matches the runtime it names,
+ * this script refuses a mismatch, and after building it reads its own output
+ * and fails unless the runtime in it is the one asked for
+ * (`./solid-runtime.ts`). */
 
 import { start } from "@kolu/child"
 import { mkdtempSync, rmSync } from "node:fs"
@@ -15,6 +24,7 @@ import type { BunPlugin } from "bun"
 import { BROWSER_ROWS } from "@olai/bundle"
 import { BROWSER_MODULES_ID } from "@olai/plugin-api/mount"
 import { solidJsx } from "./solid-jsx.ts"
+import { checkRuntime, isSolidRuntime, type SolidRuntime } from "./solid-runtime.ts"
 
 import { BUILD_ASSETS } from "@olai/bundle/assets"
 
@@ -92,8 +102,13 @@ const preloadAssets = async (distDir: string, assets: readonly { readonly file: 
 
 /** The one browser build. Exported so `./build.test.ts` can run it into a
  *  temporary dist and read what it emitted: what the first load carries is a
- *  property of the BUNDLE, and only a real build can be asked. */
-export const buildClient = async (distDir: string): Promise<void> => {
+ *  property of the BUNDLE, and only a real build can be asked.
+ *
+ *  `runtime` is the Solid runtime the build must have produced: it decides
+ *  whether Solid's compiler writes source names (`dev`), and the build fails
+ *  afterwards unless the emitted scripts carry that runtime. Which runtime the
+ *  bundler RESOLVES is the process's `NODE_ENV`, which the caller set. */
+export const buildClient = async (distDir: string, runtime: SolidRuntime): Promise<void> => {
   const resolver = createRequire(import.meta.resolve("@olai/bundle"))
   const entries = new Map(BROWSER_ROWS.map((row) => [resolver.resolve(row.specifier), row.id]))
   const browserModules: Record<string, string> = {}
@@ -138,7 +153,7 @@ export const buildClient = async (distDir: string): Promise<void> => {
         htmlPlaceholder: `href="./styles.css"`,
       },
     ],
-    plugins: [solidJsx(), moduleManifest],
+    plugins: [solidJsx({ dev: runtime === "development" }), moduleManifest],
   }).finally(() => rmSync(templateDir, { recursive: true, force: true }))
   // What the helper emitted, reported rather than re-walked: one row per
   // compressible file in the hashed dir — the entry, the markdown chunk the
@@ -161,13 +176,23 @@ export const buildClient = async (distDir: string): Promise<void> => {
   await Bun.write(shell, html.replace("</head>", `<script id="${BROWSER_MODULES_ID}" type="application/json">${JSON.stringify(browserModules).replaceAll("<", "\\u003c")}</script></head>`))
   // Install stable public assets after the helper finishes replacing dist.
   for (const asset of BUILD_ASSETS) await asset.install?.(distDir)
+  // ...AND WHAT IT CARRIES IS THE RUNTIME ASKED FOR, or the build fails here.
+  console.log(checkRuntime(distDir, runtime))
 }
 
 if (import.meta.main) {
-  const distDir = process.argv[2]
-  if (distDir === undefined) {
-    console.error("usage: bun packages/web/src/build.ts <distDir>")
+  const [distDir, runtime] = process.argv.slice(2)
+  if (distDir === undefined || !isSolidRuntime(runtime)) {
+    console.error("usage: NODE_ENV=<runtime> bun packages/web/src/build.ts <distDir> <production|development>")
     process.exit(1)
   }
-  await buildClient(resolve(distDir))
+  // THE ONE SWITCH BUN HAS is the environment the process started with: it
+  // picks every package's build from it, and setting it here would change
+  // nothing. A runtime that disagrees with it would build one runtime and
+  // check for the other, so the two must be said together.
+  if (process.env.NODE_ENV !== runtime) {
+    console.error(`build.ts: asked for the ${runtime} runtime with NODE_ENV=${process.env.NODE_ENV ?? "(unset)"}. Start bun with NODE_ENV=${runtime}.`)
+    process.exit(1)
+  }
+  await buildClient(resolve(distDir), runtime)
 }

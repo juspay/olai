@@ -320,7 +320,11 @@ let
     bun packages/bundle/generate.ts
 
     # The BROWSER gets a real bundle, built by the same script the dev loop
-    # runs, so there is one build and not two that could drift.
+    # runs, so there is one build and not two that could drift — on Solid's
+    # PRODUCTION runtime, which is what ships. `NODE_ENV` is the only switch
+    # Bun has for which build of a package it resolves, so it is set with the
+    # runtime the script is told, and the script fails the build unless what
+    # it emitted carries that runtime (`packages/web/src/solid-runtime.ts`).
     #
     # @tailwindcss/cli transitively dlopen()s @parcel/watcher's native binding
     # at startup — even without --watch — and that binding wants libstdc++,
@@ -328,7 +332,7 @@ let
     export LD_LIBRARY_PATH="${pkgs.stdenv.cc.cc.lib}/lib:''${LD_LIBRARY_PATH:-}"
     export OLAI_FONTS_DIR="${olai-fonts}"
     ${stamp.exportLine rev}
-    bun packages/web/src/build.ts packages/web/dist
+    NODE_ENV=production bun packages/web/src/build.ts packages/web/dist production
 
     # The wrappers below hard-code these two paths. Fail the BUILD, not a
     # user's first run, if either moves.

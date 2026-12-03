@@ -75,7 +75,11 @@ const parserIn = (assets: string, file: string): ReadonlyArray<string> =>
 test("the first load holds no Markdown parser, and the deferred chunk still does", async () => {
   const dist = mkdtempSync(join(tmpdir(), "olai-first-load-"))
   try {
-    await buildClient(dist)
+    // The runtime this process RESOLVES: `bun test` runs with NODE_ENV=test,
+    // and Bun picks a package's development build for anything but
+    // `production` (`./build.ts`). The bundle's shape is the same either way;
+    // naming the wrong one would only fail the runtime check at the end.
+    await buildClient(dist, process.env.NODE_ENV === "production" ? "production" : "development")
     const shell = readFileSync(join(dist, "index.html"), "utf8")
     const entry = shell.match(/<script type="module" src="([^"]+)"/)?.[1]
     expect(entry, "the shell names no module entry").toBeString()

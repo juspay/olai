@@ -11,7 +11,7 @@ if [[ -z "${ODU_SHARD_INDEX+x}" && -z "${ODU_SHARD_TOTAL+x}" ]]; then
     bun test --conditions browser --conditions development "${browser_files[@]}"
   fi
   # The parser and the page's pipeline again under micromark's development
-  # build, which is the one the client ships (see the justfile's `test`).
+  # build, which the development client carries (see the justfile's `test`).
   bun test --conditions development ./packages/prose ./packages/markdown-ui
   exit
 fi
@@ -75,7 +75,7 @@ function partition(files, total, cost) {
 const shard = partition(files, total, file => seconds[file]?.seconds ?? 0.1)[index]
 console.log(`test shard ${index + 1}/${total}: ${shard.files.length} files, estimated ${shard.seconds.toFixed(1)}s`)
 // The third leg: the parser's and the page's pipeline's own tests again, under
-// the `development` condition the client is built with.
+// the `development` condition the development client is built with.
 const shipped = file => /^packages\/(prose|markdown-ui)\//.test(file) && !browser(file)
 const legs = [
   { conditions: [], selected: shard.files.filter(file => !browser(file)) },
