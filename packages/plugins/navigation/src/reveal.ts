@@ -15,8 +15,12 @@ const revealed = (route: Route): string | undefined =>
  *  home per node and provider, landing once the claim table names the file.
  *  A followed link is ASKED while the pane keeps its page and lands as a push;
  *  a reveal route already in the pane (first paint, a split) resolves in place
- *  of its own entry. Nothing is retried here; the provider re-asks on its wire. */
-export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (index: number, route: Route | undefined, how: How) => void) {
+ *  of its own entry. Nothing is retried here; the provider re-asks on its wire.
+ *
+ *  The landing names its pane by ID rather than by position: which pane that
+ *  is cannot be read where the landing is applied, and the lane turns the
+ *  identity into a position against the panes as they stand. */
+export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (pane: string, route: Route | undefined, how: How) => void) {
   const [status, setStatus] = createStore<Record<string, RevealState | undefined>>({})
   const [asked, setAsked] = createStore<Record<string, { readonly id: string; readonly at: Route } | undefined>>({})
   const ready = createMemo(() => !!fileClaims() && directory()?.standing() !== "reading")
@@ -61,7 +65,7 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
           return
         }
         const route = file === undefined || !claims ? undefined : atElement(claims, file, id)
-        if (route && fileNamed(route) !== undefined) arrive(pane.index(), route, how)
+        if (route && fileNamed(route) !== undefined) arrive(pane.id, route, how)
       },
     )
     onCleanup(() => {
@@ -74,7 +78,7 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (inde
   const visible = (index: number, route: Route): boolean => {
     const pane = panes()[index], id = revealed(route)
     if (!pane || id === undefined || !nodeTargets.read()?.reveal(pane.id, id)) return false
-    arrive(index, undefined, "replace")
+    arrive(pane.id, undefined, "replace")
     return true
   }
   return {

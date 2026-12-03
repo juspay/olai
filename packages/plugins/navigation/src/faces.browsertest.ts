@@ -32,7 +32,7 @@
  */
 import { expect, test } from "bun:test"
 import { Effect, Exit, Scope } from "effect"
-import { createMemo, createRoot, createSignal } from "solid-js"
+import { createMemo, createRoot, createSignal, flush } from "solid-js"
 
 import type { Faces } from "@olai/plugin-api"
 
@@ -81,23 +81,26 @@ test("the journal's URL is still the journal's after the palette withdraws", () 
     const palette = yield* Scope.make()
     // The renderer's half, spelled as `./browser.tsx` spells it.
     yield* Scope.provide(holdRouteFaces(rendererTable), renderer)
-    const settling = createRoot((dispose) => {
-      const stop = holdRoutePages(createMemo(() => settleRoutePages(routeFaces("app.route"))))
-      return () => { dispose(); stop() }
-    })
+    // The reading is made in a root that owns it; the HOLD is a write, so it
+    // is made from outside that root, as the renderer's `onSettled` makes it.
+    const settling = createRoot((dispose) => ({ claims: createMemo(() => settleRoutePages(routeFaces("app.route"))), dispose }))
+    const stop = holdRoutePages(settling.claims)
     // ...and the palette's, over the same table and a scope of its own.
     yield* Scope.provide(holdPaletteFaces(rendererTable), palette)
+    flush()
 
     expect(routing.routeIn("/d/2026-09-07")?.kind).toBe("plugin")
 
     // THE WITHDRAWAL THIS IS ABOUT: layout leaves, so the palette stops. The
     // renderer has not moved and the journal has not moved.
     yield* Scope.close(palette, Exit.void)
+    flush()
     expect(routeFaces("app.route")).toHaveLength(1)
     // ...and the same after the slot store moves under it, which is what the
     // palette's own registrations leaving does: the memo re-reads, and what it
     // re-reads is the renderer's hold, still standing.
     moved((at) => at + 1)
+    flush()
     expect(routing.routeIn("/d/2026-09-07")?.kind).toBe("plugin")
 
     // ...AND THE PALETTE COMES BACK, which is the other half of the reviewers'
@@ -107,16 +110,20 @@ test("the journal's URL is still the journal's after the palette withdraws", () 
     const again = yield* Scope.make()
     yield* Scope.provide(holdPaletteFaces(rendererTable), again)
     moved((at) => at + 1)
+    flush()
     expect(routing.routeIn("/d/2026-09-07")?.kind).toBe("plugin")
     yield* Scope.close(again, Exit.void)
     moved((at) => at + 1)
+    flush()
     expect(routing.routeIn("/d/2026-09-07")?.kind).toBe("plugin")
 
     // ...and when the renderer does stop, the claim goes with it, which is the
     // empty reading this row has always had before its renderer settled.
     yield* Scope.close(renderer, Exit.void)
     moved((at) => at + 1)
+    flush()
     expect(routeFaces("app.route")).toHaveLength(0)
     expect(routing.routeIn("/d/2026-09-07")?.kind).not.toBe("plugin")
-    settling()
+    stop()
+    settling.dispose()
   })))

@@ -825,7 +825,12 @@ export const routingOver = (claims: () => Claims | undefined, pages: () => Mount
   narrowable: (route) => narrowableIn(claims(), pages(), route),
   narrowedTo: (route, filter) => narrowedToIn(claims(), pages(), route, filter),
   filterOf: (route) => filterOfIn(claims(), pages(), route),
-  href: (route) => hrefOfIn(claims(), pages(), route),
+  // THE ADDRESS OF A PLAIN ROUTE IS PRINTED WITHOUT THE TABLE AT ALL — which
+  // is what {@link hrefOfPlain} is, and what {@link hrefOfIn} answers for one
+  // anyway. Asked of the accessors regardless, every `<Link>` to `/notes.md`
+  // and every address this router writes would be a subscriber to the claim
+  // table and the roster, waking on a mounting that cannot change its answer.
+  href: (route) => route.kind === "plugin" ? hrefOfIn(claims(), pages(), route) : hrefOfPlain(route),
   routeIn: (href) => routeInIn(claims(), pages(), href),
   routeOf: (address) => routeOfIn(claims(), pages(), address),
   samePage: (a, b) => samePageIn(claims(), pages(), a, b),

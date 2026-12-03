@@ -56,8 +56,14 @@ export interface Live {
   readonly dispose: () => void
 }
 
-/** THE OPEN LEVELS, root first. */
+/** THE OPEN LEVELS, root first — and the same levels as a plain value beside
+ *  the signal that publishes them. Every verb below decides from what the verb
+ *  before it in the same frame wrote (a chord opens a level inside another; a
+ *  submit raises the busy flag and lowers it again), and a read of the signal
+ *  answers with the frame before. Every write goes through {@link putPath}. */
 const memory = createSignal<ReadonlyArray<Step>>([])
+let openNow: ReadonlyArray<Step> = []
+const putPath = (next: ReadonlyArray<Step>): void => { openNow = next; memory[1](next) }
 
 /** End these levels' lifetimes: whatever they started is told to stop, and
  *  any answer they get from here on is dropped. */
@@ -65,8 +71,8 @@ const abortSteps = (steps: ReadonlyArray<Step>) => { for (const step of steps) s
 
 /** Navigation's activation starting or stopping: every level ends. */
 export const resetLevelMemory = (): void => {
-  abortSteps(memory[0]())
-  memory[1]([])
+  abortSteps(openNow)
+  putPath([])
 }
 
 /** What the box around the levels does when they move — the palette's own
@@ -132,9 +138,13 @@ export interface LevelOwner {
 
 /** Call inside the drawing's owner: the rows' roots are disposed with it. */
 export function createLevelOwner(host: LevelHost): LevelOwner {
-  const [path, setPath] = memory
-  const [lives, setLives] = createSignal<ReadonlyArray<Live>>([])
-  onCleanup(() => { for (const live of untrack(lives)) live.dispose() })
+  const [path] = memory
+  // ...and the rows' scopes the same way, for the same reason: they are opened
+  // and taken down by the verbs, which read them back in the frame they wrote.
+  const [lives, publishLives] = createSignal<ReadonlyArray<Live>>([])
+  let liveNow: ReadonlyArray<Live> = []
+  const putLives = (next: ReadonlyArray<Live>): void => { liveNow = next; publishLives(next) }
+  onCleanup(() => { for (const live of liveNow) live.dispose() })
   // A LEVEL OPENS FROM A KEYSTROKE, A CHORD OR AN EFFECT — none of which is
   // this drawing's owner at the moment it runs. Its rows' scope is parented
   // here by hand, so the level reads the palette's context and dies with the
@@ -174,9 +184,14 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * `rootStands` says why a send that takes its own row away does not end the
    * level); a deeper step stands while its adapter is contributed — its
    * parent's rows may move under it without anything being withdrawn.
+   *
+   * A STEP THAT HAS BEEN ABORTED IS DEAD whatever the table says: its work was
+   * told to stop and its rows' scope disposed, so a contribution that comes
+   * back does not reopen the level it took away. That is the rule the trim
+   * used to stand in for, said where the question is asked.
    */
   const stands = (live: ReadonlyArray<PaletteAdapter>) => (depth: number, step: Step) =>
-    depth === 0
+    !step.controller.signal.aborted && (depth === 0
       ? rootStands(
         live.includes(step.source),
         step.source.available?.() !== false,
@@ -184,7 +199,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
         step.id,
         step.busy,
       )
-      : live.includes(step.source)
+      : live.includes(step.source))
   /** The levels still standing: cut at the first that does not, so nothing is
    *  drawn from a dead or withdrawn contribution even for the moment before
    *  the effect below takes it down. */
@@ -241,6 +256,26 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     const options = at.live.options()
     return { ...at, level, options, chosen: chosenOption(options, at.step.option, level.chosen) }
   }
+  /**
+   * THE TOP LEVEL AS IT STANDS, for the verbs: the deepest level open now,
+   * read off the plain records rather than through the memos, which answer
+   * with the frame before the write that opened it. The standing cut is not
+   * asked here — a level whose contribution has gone is taken down by the
+   * effect below, in the flush it went in.
+   */
+  const topNow = (): TopLevel | undefined => {
+    const live = liveNow.at(-1)
+    if (live === undefined) return undefined
+    const step = openNow.find((one) => one.serial === live.serial)
+    return step === undefined ? undefined : { live, step }
+  }
+  const valueTopNow = (): ValueTop | undefined => {
+    const at = topNow()
+    if (at === undefined || at.live.level.kind !== "value") return undefined
+    const level = at.live.level
+    const options = at.live.options()
+    return { ...at, level, options, chosen: chosenOption(options, at.step.option, level.chosen) }
+  }
   /** The top level's own few facts, each its own memo so a keystroke — which
    *  replaces the step — wakes only what reads the text. */
   const busy = createMemo(() => top()?.step.busy ?? false)
@@ -262,40 +297,51 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
       adapter.available?.() === false ? [] : (adapter.items?.() ?? []).map((item) => ({ item, adapter })))
 
   /**
-   * GO BACK to `to` levels open — Backspace on an empty box, a crumb, a
-   * close. What is popped is aborted and its rows' scope disposed, so no work
-   * a level started outlives it.
+   * TAKE DOWN everything past `to`: what is dropped is aborted and its rows'
+   * scope disposed, so no work a level started outlives it.
+   *
+   * `publish` is whether the signals are told. A VERB tells them: going back
+   * is the act a person made, and the levels are shorter because of it. The
+   * effect that takes down a WITHDRAWN level does not: the cut is already on
+   * screen — `standingLives` stops at the first level that does not stand —
+   * so publishing a shorter path there would be the effect correcting the
+   * state its own reading is derived from. The plain record is the memory
+   * either way, and the next verb publishes the trim with its own write.
    */
-  const pop = (to: number, focus = true) => {
-    const { kept, dropped } = popTo(untrack(path), to)
+  const takeDown = (to: number, how: { readonly focus: boolean; readonly publish: boolean }) => {
+    const { kept, dropped } = popTo(openNow, to)
     if (dropped.length === 0) return
     abortSteps(dropped)
-    const gone = untrack(lives).slice(kept.length)
+    const gone = liveNow.slice(kept.length)
+    const remaining = liveNow.slice(0, kept.length)
     host.touched()
-    setPath(kept)
-    setLives((all) => all.slice(0, kept.length))
+    openNow = kept
+    liveNow = remaining
+    if (how.publish) { memory[1](kept); publishLives(remaining) }
     host.relist(kept.length > 0)
     host.hush()
     announce(kept)
     for (const live of gone) live.dispose()
-    if (focus) host.focus()
+    if (how.focus) host.focus()
   }
+
+  /** GO BACK to `to` levels open — Backspace on an empty box, a crumb, a
+   *  close. */
+  const pop = (to: number, focus = true) => takeDown(to, { focus, publish: true })
 
   /** Open the level a row names, on top of the path. */
   const drillInto = (item: PaletteItem, level: PaletteLevel) => {
-    const below = untrack(top)
+    const below = topNow()
     const adapter = below?.step.source
       ?? untrack(levelRoots).find((one) => one.item.id === item.id && one.item.action.kind === "level")?.adapter
     if (adapter === undefined) return
     const step = openStep(item.id, item.label, level, adapter)
     const live = openLive(step)
-    // The path these levels make is carried rather than read back: a write
-    // does not land until the flush.
-    const steps = drill(untrack(path), step)
+    const steps = drill(openNow, step)
     host.touched()
     if (below === undefined) host.leaveRoot()
-    setPath(steps)
-    setLives((all) => [...all, live])
+    putPath(steps)
+    putLives([...liveNow, live])
     host.relist(true)
     host.hush()
     announce(steps)
@@ -330,10 +376,10 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
 
   /** Put a resolved path in place of whatever was open. */
   const install = (opened: ReadonlyArray<TopLevel>) => {
-    const gone = untrack(lives)
+    const gone = liveNow
     host.touched()
-    setPath(opened.map((one) => one.step))
-    setLives(opened.map((one) => one.live))
+    putPath(opened.map((one) => one.step))
+    putLives(opened.map((one) => one.live))
     host.relist(opened.length > 0)
     announce(opened.map((one) => one.step))
     for (const live of gone) live.dispose()
@@ -348,7 +394,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * falls back and says so; its return will not reopen it.
    */
   const restore = () => {
-    const remembered = untrack(path)
+    const remembered = openNow
     if (remembered.length === 0) return
     const kept = untrack(() => standing(remembered, stands(host.adapters())))
     abortSteps(remembered.slice(kept))
@@ -370,29 +416,44 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     queueMicrotask(host.focus)
   }
 
-  /** THE CONTRIBUTION BEHIND AN OPEN LEVEL STOPPED STANDING: take down what
-   *  it opened (its scopes, its submits) and stand at the deepest level that
-   *  is still there. `standingLives` already stopped drawing it. */
-  createEffect(standingLives, (standingNow) => {
-    if (standingNow.length === lives().length) return
-    const lost = path()[standingNow.length]
-    pop(standingNow.length, false)
-    if (lost !== undefined) fellBack(lost)
-  })
+  /**
+   * THE CONTRIBUTION BEHIND AN OPEN LEVEL STOPPED STANDING: take down what it
+   * opened (its scopes, its submits) and stand at the deepest level that is
+   * still there. `standingLives` already stopped drawing it.
+   *
+   * The compute does the reading — which levels are open (their SHAPE, so
+   * typing at one is not a frame in which anything could have fallen), what
+   * is contributed, and what those contributions offer now. It measures the
+   * cut against the levels as they STAND, so once the apply has taken them
+   * down there is nothing left to answer, and the apply ends lifetimes
+   * instead of correcting the state the compute reads.
+   */
+  createEffect(
+    () => {
+      const open = shape()
+      const cut = standing(open, stands(host.adapters()))
+      return cut < liveNow.length ? { to: cut, lost: open[cut] } : null
+    },
+    (fall) => {
+      if (fall === null) return
+      takeDown(fall.to, { focus: false, publish: false })
+      if (fall.lost !== undefined) fellBack(fall.lost)
+    },
+  )
 
   const type = (text: string) => {
-    const at = untrack(top)
+    const at = topNow()
     if (at === undefined) return
     host.touched()
-    setPath((steps) => updateStep(steps, at.step.serial, (step) => ({ ...step, text })))
+    putPath(updateStep(openNow, at.step.serial, (step) => ({ ...step, text })))
   }
   const choose = (option: PaletteOption | undefined) => {
-    const at = untrack(top)
+    const at = topNow()
     if (at === undefined || option === undefined) return
-    setPath((steps) => updateStep(steps, at.step.serial, (step) => ({ ...step, option: option.id })))
+    putPath(updateStep(openNow, at.step.serial, (step) => ({ ...step, option: option.id })))
   }
   const move = (by: 1 | -1) => {
-    const value = untrack(valueTop)
+    const value = valueTopNow()
     if (value !== undefined) choose(stepOption(value.options, value.chosen, by))
   }
 
@@ -408,7 +469,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * above); lowering it hands the level back to the ordinary rule.
    */
   const submit = (option?: PaletteOption) => {
-    const at = untrack(valueTop)
+    const at = valueTopNow()
     if (at === undefined) return
     const step = option === undefined ? at.step : { ...at.step, option: option.id }
     const verdict = submitting(at.level, step, at.options)
@@ -418,8 +479,8 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
       return
     }
     const { serial, controller } = at.step
-    const settle = () => setPath((steps) => updateStep(steps, serial, (step) => ({ ...step, busy: false })))
-    setPath((steps) => updateStep(steps, serial, (step) => ({ ...step, busy: true })))
+    const settle = () => putPath(updateStep(openNow, serial, (step) => ({ ...step, busy: false })))
+    putPath(updateStep(openNow, serial, (step) => ({ ...step, busy: true })))
     host.hush()
     void Promise.resolve()
       .then(() => at.level.submit(verdict.text, verdict.option, controller.signal))

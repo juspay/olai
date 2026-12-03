@@ -9,7 +9,7 @@
  * live rows, which the drawing is keyed on.
  */
 import { expect, test } from "bun:test"
-import { createRoot, createSignal, onCleanup } from "solid-js"
+import { createRoot, createSignal, flush, onCleanup } from "solid-js"
 import { atOnce } from "@olai/web/client/settled.ts"
 import type { PaletteAdapter } from "../index.ts"
 import type { PaletteItem } from "./items.ts"
@@ -45,59 +45,63 @@ const bench = () => {
 test("typing at a level asks the root adapter nothing, and keeps the crumbs and the top level", () => {
   resetLevelMemory()
   const { host, asked } = bench()
-  createRoot((dispose) => {
+  const { owner, dispose } = createRoot((dispose) => {
     const owner = createLevelOwner(host)
     // Read what the drawing reads, so each is a live subscription.
     owner.crumbs(); owner.topLive(); owner.depth(); owner.busy(); owner.chosenId()
-    owner.drill(row("root", NESTED), NESTED)
-    owner.drill(row("note", NOTE), NOTE)
-    expect(owner.depth()).toBe(2)
-    const crumbs = owner.crumbs()
-    const live = owner.topLive()
-    const before = asked()
-
-    for (const text of ["h", "he", "hel", "hello"]) owner.type(text)
-    owner.crumbs(); owner.topLive(); owner.depth()
-
-    expect(owner.top()?.step.text).toBe("hello")
-    expect(asked()).toBe(before)
-    expect(owner.crumbs()).toBe(crumbs)
-    expect(owner.topLive()).toBe(live)
-    dispose()
+    return { owner, dispose }
   })
+  owner.drill(row("root", NESTED), NESTED)
+  owner.drill(row("note", NOTE), NOTE)
+  flush()
+  expect(owner.depth()).toBe(2)
+  const crumbs = owner.crumbs()
+  const live = owner.topLive()
+  const before = asked()
+
+  for (const text of ["h", "he", "hel", "hello"]) owner.type(text)
+  flush()
+  owner.crumbs(); owner.topLive(); owner.depth()
+
+  expect(owner.top()?.step.text).toBe("hello")
+  expect(asked()).toBe(before)
+  expect(owner.crumbs()).toBe(crumbs)
+  expect(owner.topLive()).toBe(live)
+  dispose()
 })
 
 test("a crumb is one object for as long as its level stands", () => {
   resetLevelMemory()
   const { host } = bench()
-  createRoot((dispose) => {
-    const owner = createLevelOwner(host)
-    owner.drill(row("root", NESTED), NESTED)
-    const first = owner.crumbs()[0]
-    owner.drill(row("note", NOTE), NOTE)
-    expect(owner.crumbs()).toHaveLength(2)
-    expect(owner.crumbs()[0]).toBe(first)
-    owner.pop(1, false)
-    expect(owner.crumbs()).toHaveLength(1)
-    expect(owner.crumbs()[0]).toBe(first)
-    dispose()
-  })
+  const { owner, dispose } = createRoot((dispose) => ({ owner: createLevelOwner(host), dispose }))
+  owner.drill(row("root", NESTED), NESTED)
+  flush()
+  const first = owner.crumbs()[0]
+  owner.drill(row("note", NOTE), NOTE)
+  flush()
+  expect(owner.crumbs()).toHaveLength(2)
+  expect(owner.crumbs()[0]).toBe(first)
+  owner.pop(1, false)
+  flush()
+  expect(owner.crumbs()).toHaveLength(1)
+  expect(owner.crumbs()[0]).toBe(first)
+  dispose()
 })
 
 test("moving the option changes the chosen id and not the top level", () => {
   resetLevelMemory()
   const { host } = bench()
-  createRoot((dispose) => {
-    const owner = createLevelOwner(host)
-    owner.drill(row("root", NESTED), NESTED)
-    owner.drill(row("note", NOTE), NOTE)
-    const live = owner.topLive()
-    expect(owner.chosenId()).toBe("plain")
-    owner.move(1)
-    expect(owner.chosenId()).toBe("loud")
-    expect(owner.topLive()).toBe(live)
-    dispose()
-  })
+  const { owner, dispose } = createRoot((dispose) => ({ owner: createLevelOwner(host), dispose }))
+  owner.drill(row("root", NESTED), NESTED)
+  owner.drill(row("note", NOTE), NOTE)
+  flush()
+  const live = owner.topLive()
+  expect(owner.chosenId()).toBe("plain")
+  owner.move(1)
+  flush()
+  expect(owner.chosenId()).toBe("loud")
+  expect(owner.topLive()).toBe(live)
+  dispose()
 })
 
 test("a level's own work ends when it is popped and when the drawing goes, and its signal aborts only on the pop", () => {
@@ -113,21 +117,22 @@ test("a level's own work ends when it is popped and when the drawing goes, and i
       return () => []
     },
   }
-  createRoot((dispose) => {
-    const owner = createLevelOwner(host)
-    owner.drill(row("root", counted), counted)
-    expect(cleaned).toBe(0)
-    owner.pop(0, false)
-    expect(cleaned).toBe(1)
-    expect(signal?.aborted).toBe(true)
+  const { owner, dispose } = createRoot((dispose) => ({ owner: createLevelOwner(host), dispose }))
+  owner.drill(row("root", counted), counted)
+  flush()
+  expect(cleaned).toBe(0)
+  owner.pop(0, false)
+  flush()
+  expect(cleaned).toBe(1)
+  expect(signal?.aborted).toBe(true)
 
-    owner.drill(row("root", counted), counted)
-    // The drawing going disposes the rows' scope; the level itself (its
-    // step, its signal) belongs to navigation's memory and outlives a redraw.
-    dispose()
-    expect(cleaned).toBe(2)
-    expect(signal?.aborted).toBe(false)
-  })
+  owner.drill(row("root", counted), counted)
+  flush()
+  // The drawing going disposes the rows' scope; the level itself (its
+  // step, its signal) belongs to navigation's memory and outlives a redraw.
+  dispose()
+  expect(cleaned).toBe(2)
+  expect(signal?.aborted).toBe(false)
   resetLevelMemory()
   expect(signal?.aborted).toBe(true)
 })
@@ -153,30 +158,34 @@ test("a level whose submit takes its own row away stays open until the submit se
     adapters, touched: () => {}, leaveRoot: () => {}, relist: () => {}, hush: () => {},
     say: () => {}, refuse: () => {}, close: () => { closed++ }, focus: () => {},
   }
-  const flush = (): Promise<void> => {
-    const tick = Promise.withResolvers<void>()
-    setTimeout(tick.resolve, 0)
-    return tick.promise
+  const tick = (): Promise<void> => {
+    const turn = Promise.withResolvers<void>()
+    setTimeout(turn.resolve, 0)
+    return turn.promise
   }
   const { owner, dispose } = createRoot((dispose) => {
     const owner = createLevelOwner(host)
     owner.depth(); owner.busy()
-    owner.drill(row("start", START), START)
     return { owner, dispose }
   })
+  owner.drill(row("start", START), START)
+  flush()
   expect(owner.depth()).toBe(1)
   owner.type("about this page")
   owner.submit()
+  flush()
   expect(owner.busy()).toBe(true)
 
-  await flush()
+  await tick()
+  flush()
   // The row is gone and the level it was sent from is still standing.
   expect(adapter.items?.()).toEqual([])
   expect(owner.depth()).toBe(1)
   expect(closed).toBe(0)
 
   sent.resolve({})
-  await flush()
+  await tick()
+  flush()
   // Settled: the ordinary rule resumes, and the answer that closes the
   // palette was not dropped.
   expect(closed).toBe(1)

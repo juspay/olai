@@ -71,13 +71,20 @@ const here = (): string => {
 
 export const createRouter = (): NavigationRouter => {
   const owner = getOwner()
-  type Live = ReturnType<typeof createLane> & { dispose: () => void; name: ReturnType<typeof createSignal<string | null>> }
+  // `named` is the name as it stands, beside the signal that publishes it: the
+  // verbs below look a lane up by name in the same frame one was renamed in
+  // (the tab store adopts a lane and forgets another in one press), and a
+  // signal read there would answer with the name from before the adoption.
+  type Live = ReturnType<typeof createLane> & { dispose: () => void; name: ReturnType<typeof createSignal<string | null>>; named: string | null }
   const [contentVisibility, setContentVisibility] = createSignal<readonly { shown: () => boolean }[]>([])
   const drawn = createMemo(() => contentVisibility().length === 0 || contentVisibility().some(row => row.shown()))
   const retiring = new Set<Live>()
   const workspace = () => front().value.workspace()
-  const setWorkspace = (next: Workspace) => front().setWorkspace(next, here())
-  const setLandings = (next: Landings) => front().setLandings(next)
+  // ...and the two writes, which are a popstate's: they put the page on the
+  // lane in front AS IT STANDS, because a switch and an arrival can land in
+  // one frame and the signal would hand this one the lane before the switch.
+  const setWorkspace = (next: Workspace) => frontNow.setWorkspace(next, here())
+  const setLandings = (next: Landings) => frontNow.setLandings(next)
 
   // THE NAME OF THE ENTRY UNDER THE READER, kept turn and turn about — the
   // one question a popstate cannot answer from its payload alone: did the
@@ -270,7 +277,7 @@ export const createRouter = (): NavigationRouter => {
       // position you left" belongs to entries, and none was traversed to.
       const next = workspaceOf(routing, here())
       currentKey = nameHere()
-      if (isLone(next) && front().revealVisible(focusedRoute(next))) return
+      if (isLone(next) && frontNow.revealVisible(focusedRoute(next))) return
       setLandings(landingsOf(next))
       setWorkspace(next)
       return
@@ -322,22 +329,23 @@ export const createRouter = (): NavigationRouter => {
     scroll.leave()
     const previous = frontNow
     const adopting = laneNow === null && next !== null
-    let target = next === null || adopting ? previous : liveNow.find(one => one.name[0]() === next)
+    let target = next === null || adopting ? previous : liveNow.find(one => one.named === next)
     // THE LIST AS IT WILL BE, carried through the passes below, each of which
     // filters what the one before it left.
     let standing = liveNow
     if (!target) {
-      target = makeLane(next, to?.workspace ?? previous.value.workspace())
+      target = makeLane(next, to?.workspace ?? previous.standing())
       standing = [...standing, target]
       putLive(standing)
     }
+    target.named = next
     target.name[1](next)
     const name = to === undefined ? currentKey : (to.key ?? mintKey())
     const owned = adopting ? adopted(rows, next!) : rows
     putLane(next)
     currentKey = name
     rows = new Map(owned).set(currentAt, next)
-    const href = to === undefined ? undefined : hrefOfWorkspace(routing, target.value.workspace())
+    const href = to === undefined ? undefined : hrefOfWorkspace(routing, target.standing())
     const write = () => history.replaceState(stamp(name), "", href)
     if (seeking !== undefined) seeking.pending = write
     else write()
@@ -361,7 +369,7 @@ export const createRouter = (): NavigationRouter => {
 
   const forgetLane = (gone: string) => {
     rows = forgotten(rows, gone)
-    const target = liveNow.find(one => one.name[0]() === gone)
+    const target = liveNow.find(one => one.named === gone)
     // The tab store may forget the front immediately before switching it.
     // Keep that view until the replacement is installed in the same transaction.
     if (target === frontNow) {
@@ -386,7 +394,7 @@ export const createRouter = (): NavigationRouter => {
           if (frontNow === result) commit(next, how, apply)
           else apply()
         }, name === null ? here() : undefined)
-      const result: Live = { ...state, dispose, name: nameSignal }
+      const result: Live = { ...state, dispose, name: nameSignal, named: name }
       return result
     }))
   }
@@ -404,8 +412,13 @@ export const createRouter = (): NavigationRouter => {
   const lanes = createMemo(() => live().map(one => one.value))
   onCleanup(() => { for (const one of liveNow) one.dispose() })
   let tabOpener: ((workspace: Workspace) => void) | undefined
-  // Service readers follow the front; lane readers retain their own view.
+  // Service READERS follow the front and wake when it moves; lane readers
+  // retain their own view. A VERB acts on the front as it stands, because two
+  // in one frame (a tab brought forward and then navigated) is the second one
+  // acting on what the first did, which the signal publishes only after the
+  // flush — the navigation would be written into the lane left behind.
   const current = (): Lane => front().value
+  const now = (): Lane => frontNow.value
   return {
     offerTabs(open) {
       if (tabOpener) throw new Error("navigation already has a tab owner")
@@ -427,24 +440,24 @@ export const createRouter = (): NavigationRouter => {
     route: createMemo(() => current().route()),
     info: index => current().info(index),
     focused: createMemo(() => current().focused()),
-    report: (index, info) => current().report(index, info),
+    report: (index, info) => now().report(index, info),
     shown: () => true,
     landing: index => current().landing(index),
-    landed: (...args) => current().landed(...args),
-    go: (...args) => current().go(...args),
+    landed: (...args) => now().landed(...args),
+    go: (...args) => now().go(...args),
     revealState: index => current().revealState(index),
-    goIn: (...args) => current().goIn(...args),
-    replace: (...args) => current().replace(...args),
-    replaceIn: (...args) => current().replaceIn(...args),
-    open: (...args) => current().open(...args),
-    openWorkspaceRight: (...args) => current().openWorkspaceRight(...args),
-    openRight: (...args) => current().openRight(...args),
-    close: (...args) => current().close(...args),
-    focus: (...args) => current().focus(...args),
-    stepFocus: (...args) => current().stepFocus(...args),
-    collapse: (...args) => current().collapse(...args),
-    expand: (...args) => current().expand(...args),
-    resize: (...args) => current().resize(...args),
-    reorder: (...args) => current().reorder(...args),
+    goIn: (...args) => now().goIn(...args),
+    replace: (...args) => now().replace(...args),
+    replaceIn: (...args) => now().replaceIn(...args),
+    open: (...args) => now().open(...args),
+    openWorkspaceRight: (...args) => now().openWorkspaceRight(...args),
+    openRight: (...args) => now().openRight(...args),
+    close: (...args) => now().close(...args),
+    focus: (...args) => now().focus(...args),
+    stepFocus: (...args) => now().stepFocus(...args),
+    collapse: (...args) => now().collapse(...args),
+    expand: (...args) => now().expand(...args),
+    resize: (...args) => now().resize(...args),
+    reorder: (...args) => now().reorder(...args),
   }
 }
