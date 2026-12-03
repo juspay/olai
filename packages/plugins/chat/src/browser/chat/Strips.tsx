@@ -145,7 +145,7 @@ export function StripChips(props: { readonly chat: Chat }) {
         are a few lines each, and the plan scrolls its own steps. */}
     <div
       id={panel}
-      ref={picker.setList}
+      ref={picker.listRef()}
       hidden={!picker.open()}
       data-testid={TESTID.chatBarPanel}
       class={["absolute inset-x-3", { "bottom-full mb-1": up(), "top-full mt-1": !up() },

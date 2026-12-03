@@ -57,7 +57,7 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
           top rows. The rule layer.ts states, read straight: anything hanging
           off a row over the page takes a page layer. `page` is the rung: over
           the composer, still under the strip, the drawers and the app bar. */}
-      <ul ref={picker.setList} class={`absolute inset-x-3 top-full ${LAYER.page} mt-1 max-h-80 list-none overflow-x-hidden overflow-y-auto rounded-surface border border-rule/60 bg-panel p-1 shadow-raised`} data-testid={TESTID.chatSessionList}>
+      <ul ref={picker.listRef()} class={`absolute inset-x-3 top-full ${LAYER.page} mt-1 max-h-80 list-none overflow-x-hidden overflow-y-auto rounded-surface border border-rule/60 bg-panel p-1 shadow-raised`} data-testid={TESTID.chatSessionList}>
         <li class="px-2 py-1 text-label text-muted" data-testid={TESTID.chatPastSessions} data-count={past().length}>Earlier chats ({past().length})</li>
         <For each={past()} keyed={one => `${one.agent}\0${one.id}`}>{session => <li><Conversation session={session()}
           successor={successorIn(agents.chats()?.sessions ?? [], session())} current={(visiting()?.agent ?? agent()?.engine) === session().agent && (visiting()?.session ?? agent()?.session) === session().id}

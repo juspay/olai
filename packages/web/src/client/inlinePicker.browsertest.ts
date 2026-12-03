@@ -34,7 +34,7 @@
  */
 
 import { expect, mock, test } from "bun:test"
-import { createRoot, flush } from "solid-js"
+import { createRoot, flush, getOwner, type Owner, runWithOwner } from "solid-js"
 
 import type { Dismissable } from "./dismiss.ts"
 import type { InlinePicker, PickerSeat, PickerState } from "./inlinePicker.ts"
@@ -54,6 +54,15 @@ mock.module("./dismiss.ts", () => ({
 // module first.
 const { createInlinePicker } = await import("./inlinePicker.ts")
 
+/** A drawing of the list, the way the `<Show>` inside a component makes one:
+ *  under the picker's owner, so it goes with the picker, and droppable on its
+ *  own, which is the `<Show>` letting the list go. `bind` is what the list's
+ *  `ref` is handed. */
+interface Drawing {
+  readonly bind: (el: HTMLElement) => void
+  readonly drop: () => void
+}
+
 /** An owner, because the state behind the list is a signal and Solid wants one.
  *  It is disposed at the end of every case, which is also what runs the
  *  cleanups the disposal case is about — and the case's own body runs OUTSIDE
@@ -65,20 +74,24 @@ const withPicker = <T>(
     picker: InlinePicker<T>,
     dismissal: Dismissable,
     dispose: () => void,
+    draw: () => Drawing,
   ) => void,
   seat?: PickerSeat<T>,
 ): void => {
   // Cleared first, so a case reads the dismissal THIS picker wired and never
   // the one before it.
   wired = undefined
-  const { picker, dispose } = createRoot((dispose) => ({
+  const { picker, owner, dispose } = createRoot((dispose) => ({
     picker: createInlinePicker({ opening }, seat),
+    owner: getOwner() as Owner,
     dispose,
   }))
   const dismissal = wired
   if (dismissal === undefined) throw new Error("the picker wired no dismissal")
+  const draw = (): Drawing =>
+    runWithOwner(owner, () => createRoot((drop) => ({ bind: picker.listRef(), drop })))
   try {
-    run(picker, dismissal, dispose)
+    run(picker, dismissal, dispose, draw)
   } finally {
     dispose()
   }
@@ -232,12 +245,38 @@ test("the list's element is the picker's own to hand out, while it is on the pag
   // back on view — reads the element through the picker: the picker's is the
   // only keeping of it, which it needs for its THE dismissal's root in the
   // first place.
-  withPicker(() => "", (picker) => {
+  withPicker(() => "", (picker, _dismissal, _dispose, draw) => {
     expect(picker.list()).toBeUndefined()
     const el = box()
-    picker.setList(el)
+    draw().bind(el)
     flush()
     expect(picker.list()).toBe(el)
+  })
+})
+
+test("a list the <Show> lets go of is undefined again while the picker is shut", () => {
+  // The contract's "undefined while shut": the drawing is what knows the list
+  // left the page, so the shut picker holds no detached box and answers a
+  // gesture with nothing rather than with an element that is gone.
+  withPicker(() => "", (picker, dismissal, _dispose, draw) => {
+    picker.toggle()
+    const drawing = draw()
+    const el = box()
+    drawing.bind(el)
+    flush()
+    expect(picker.list()).toBe(el)
+    picker.toggle()
+    drawing.drop()
+    flush()
+    expect(picker.open()).toBe(false)
+    expect(picker.list()).toBeUndefined()
+    expect(dismissal.root()).toBeUndefined()
+    // ...and the next opening's drawing hands over its own element.
+    picker.toggle()
+    const again = box()
+    draw().bind(again)
+    flush()
+    expect(picker.list()).toBe(again)
   })
 })
 
@@ -246,11 +285,11 @@ test("BOTH ROOTS go to the dismissal: the list, and the trigger that is not in i
   // than a child of it, so a click-away told only about the list reads a press
   // of the trigger as a press outside — shutting on the pointerdown and reopened
   // by that same press's click.
-  withPicker(() => "", (picker, dismissal) => {
+  withPicker(() => "", (picker, dismissal, _dispose, draw) => {
     const trigger = control()
     const list = box()
     picker.setTrigger(trigger.el)
-    picker.setList(list)
+    draw().bind(list)
     flush()
     expect(dismissal.root()).toBe(list)
     expect(dismissal.trigger?.()).toBe(trigger.el)
@@ -273,12 +312,14 @@ test("the dismissal listens only while the list is up, and its shutting is the p
 })
 
 test("a list that has gone is one the dismissal is no longer told about", () => {
-  // The disposal, and why the picker's own owner carries the forgetting: Solid
-  // never calls a ref with `undefined`, so what says the list is gone is the
-  // lifetime ending. Without it a disposed picker keeps its detached box and
-  // answers a gesture with an element that is no longer on the page.
-  withPicker(() => "", (picker, dismissal, dispose) => {
-    picker.setList(box())
+  // The disposal: the drawing is owned under the picker's owner, as the
+  // `<Show>` is in a component, so the picker going takes the drawing and its
+  // forgetting with it. Solid never calls a ref with `undefined`, so what says
+  // the list is gone is that lifetime ending. Without it a disposed picker
+  // keeps its detached box and answers a gesture with an element that is no
+  // longer on the page.
+  withPicker(() => "", (picker, dismissal, dispose, draw) => {
+    draw().bind(box())
     flush()
     expect(dismissal.root()).toBeDefined()
     dispose()

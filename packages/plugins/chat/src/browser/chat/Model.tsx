@@ -166,7 +166,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
         <span aria-hidden="true"> ▾</span>
       </button>
       <Show when={picker.open()}>
-        <ul ref={picker.setList} aria-label="Models"
+        <ul ref={picker.listRef()} aria-label="Models"
           class={["absolute inset-x-3", { "bottom-full mb-1": hang()?.up === true, "top-full mt-1": hang()?.up !== true },
             LAYER.page, "max-h-80 list-none overflow-y-auto rounded-surface border border-rule bg-panel p-1 shadow-raised"]}
           style={hang() === undefined ? undefined : { "max-height": `min(20rem, ${hang()?.room}px)` }}>

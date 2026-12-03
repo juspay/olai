@@ -147,16 +147,20 @@ export interface InlinePicker<T> {
   /** The trigger's press: up over {@link Opening.opening}'s value, or away and
    *  the caret back where it came from. */
   readonly toggle: () => void
-  /** The list's own ELEMENT — for a caller that must act on the list itself
-   *  (scrolling a row back on view) rather than on its rows, which stay the
-   *  caller's. The last element the list's ref was handed, until the picker
-   *  itself goes: read it while the picker is {@link open}. */
+  /** The list's own ELEMENT, exactly while it is on the page — for a caller
+   *  that must act on the list itself (scrolling a row back on view) rather
+   *  than on its rows, which stay the caller's. `undefined` while shut, for a
+   *  list drawn inside the `<Show>` of {@link open}: {@link listRef} clears it
+   *  with the DOM. A list kept on the page and only hidden stays on the page,
+   *  and so stays here. */
   readonly list: Accessor<HTMLElement | undefined>
   /** `ref` on the control that opens it — what a dismissal counts as inside as
    *  well as where the caret goes back to. */
   readonly setTrigger: (el: HTMLElement | undefined) => void
-  /** `ref` on the list. It disposes itself: see the call. */
-  readonly setList: (el: HTMLElement | undefined) => void
+  /** The list's `ref`, made where the list is drawn: `ref={picker.listRef()}`
+   *  inside the `<Show>` that draws it. Called there, it ties the element to
+   *  that drawing's lifetime and returns the binder the `ref` is handed. */
+  readonly listRef: () => (el: HTMLElement) => void
 }
 
 export interface Opening<T> {
@@ -199,16 +203,14 @@ export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): Inl
   /** Two roots, because the list is a sibling of the button rather than a child
    *  of it — the header paragraph on the gestures has what that costs. */
   let trigger: HTMLElement | undefined
-  // The last element {@link setList} was handed. Solid refuses `onCleanup` in a
-  // ref callback, so the `<Show>` dropping the list cannot clear this; the next
-  // drawing's ref replaces it, and the dismissal listens only while the picker
-  // is open. It is cleared with the picker itself, whose body is the ref's
-  // factory and so the owner a ref's cleanup belongs to: a disposed picker
-  // answers nothing with an element no longer on the page.
+  // The list's element while a drawing of it stands. Solid never calls a ref
+  // with `undefined` and refuses `onCleanup` inside a ref callback, so what
+  // says the list is gone is the scope that drew it ending — which is where
+  // {@link listRef} is called, and so where it registers the forgetting.
+  // Without it a shut picker keeps its detached box and everything that was in
+  // it, and `root()` answers a dismissal with an element that is no longer on
+  // the page.
   const [list, setBox] = createSignal<HTMLElement | undefined>(undefined)
-  onCleanup(() => {
-    setBox(undefined)
-  })
 
   dismissOn({ open, root: () => list(), trigger: () => trigger, dismiss: shut })
 
@@ -230,8 +232,13 @@ export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): Inl
     setTrigger: (el) => {
       trigger = el
     },
-    setList: (el) => {
-      setBox(el)
+    listRef: () => {
+      onCleanup(() => {
+        setBox(undefined)
+      })
+      return (el) => {
+        setBox(el)
+      }
     },
   }
 }
