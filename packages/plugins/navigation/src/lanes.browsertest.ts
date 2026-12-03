@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 
 import { createRouter } from "./router.tsx"
 import { atFile, HOME_ROUTE } from "./routes.ts"
-import { lone } from "./workspace.ts"
+import { lone, panesOf } from "./workspace.ts"
 
 /**
  * THE REAL ROUTER over a history that behaves like a browser's where it
@@ -408,5 +408,65 @@ test("reordering leaves across a nested sibling subtree keeps the actual permuta
     router.reorder(0, 3)
     flush()
     expect(router.panes().map(pane => pane.id)).toEqual([before[1]!.id, before[2]!.id, before[3]!.id, before[0]!.id])
+  })
+})
+
+test("a lane made hidden is drawn without being shown, and a switch to it finds it there", async () => {
+  await withRouter(async (router, page) => {
+    router.switchLane("a")
+    flush()
+    const address = page.address()
+    router.warmLane("b", lone(atFile("garden.olai")))
+    flush()
+    expect(router.lanes()).toHaveLength(2)
+    const warmed = router.lanes()[1]!
+    // NOTHING ON SCREEN MOVED: the front, its page and the address are as
+    // they were, and the new lane is not shown.
+    expect(warmed.shown()).toBe(false)
+    expect(router.lane()).toBe("a")
+    expect(page.address()).toBe(address)
+    expect(router.routes.href(warmed.route())).toBe("/garden.olai")
+    // A LANE THAT EXISTS IS LEFT AS IT IS.
+    router.warmLane("b", lone(atFile("other.olai")))
+    flush()
+    expect(router.lanes()).toHaveLength(2)
+    expect(router.routes.href(warmed.route())).toBe("/garden.olai")
+    // THE SWITCH FINDS IT rather than building another.
+    router.switchLane("b", { workspace: lone(atFile("garden.olai")) })
+    flush()
+    expect(router.lanes()[1]).toBe(warmed)
+    expect(warmed.shown()).toBe(true)
+    expect(drawn(router)).toBe("/garden.olai")
+    // ...AND IT GOES AS ANY LANE GOES: with the window's history back, the
+    // lanes behind are disposed.
+    router.switchLane(null)
+    flush()
+    expect(router.lanes()).toHaveLength(1)
+  })
+})
+
+test("with no lane in force nothing is drawn ahead", async () => {
+  await withRouter(async router => {
+    router.warmLane("b", lone(atFile("garden.olai")))
+    flush()
+    expect(router.lanes()).toHaveLength(1)
+  })
+})
+
+test("the tab doors answer false with no owner, pass an owner's answer through, and take one owner", async () => {
+  await withRouter(async router => {
+    expect(router.openTab(lone(atFile("garden.olai")))).toBe(false)
+    expect(router.bringForward(atFile("garden.olai"))).toBe(false)
+    const asked: Array<string> = []
+    const release = router.offerTabs({
+      open: (workspace) => { asked.push(`open ${router.routes.href(panesOf(workspace)[0]!.route)}`); return true },
+      bringForward: (route) => { asked.push(`forward ${router.routes.href(route)}`); return false },
+    })
+    expect(router.openTab(lone(atFile("garden.olai")))).toBe(true)
+    expect(router.bringForward(atFile("yard.olai"))).toBe(false)
+    expect(asked).toEqual(["open /garden.olai", "forward /yard.olai"])
+    expect(() => router.offerTabs({ open: () => true, bringForward: () => true })).toThrow()
+    release()
+    expect(router.openTab(lone(atFile("garden.olai")))).toBe(false)
   })
 })

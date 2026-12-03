@@ -21,11 +21,20 @@ const fakeRouter = (first: string) => {
   let lane: string | null = null
   let minted = 0
   const said: Array<string> = []
+  const laneOf = (name: () => string | null, shown: () => Workspace) =>
+    ({ workspace: shown, panes: () => panesOf(shown()).map(pane => ({ route: () => pane.route })), info: () => undefined, lane: name, routes })
+  // THE LANES BUILT HIDDEN, after the one in front: what `warmLane` made.
+  const [warmed, setWarmed] = createSignal<ReadonlyArray<ReturnType<typeof laneOf>>>([])
+  const front = laneOf(() => lane, workspace)
   const router = {
     routes,
     workspace,
-    lanes: () => [{ workspace, panes: () => panesOf(workspace()).map(pane => ({ route: () => pane.route })), info: () => undefined, lane: () => lane, routes }],
-    info: () => undefined,
+    lanes: () => [front, ...warmed()],
+    warmLane: (name: string, seed: Workspace) => {
+      said.push(`warm ${name} ${routes.href(panesOf(seed)[0]!.route)}`)
+      setWarmed(all => [...all, laneOf(() => name, () => seed)])
+    },
+    focus: (index: number) => said.push(`focus ${index}`),
     entryKey: () => key,
     lane: () => lane,
     switchLane: (next: string | null, to?: { readonly workspace: Workspace; readonly key?: string }) => {
@@ -284,5 +293,93 @@ test("mirroring one lane never rereads another lane's workspace or labels", () =
     expect(state.tabs.tabs().find(tab => tab.id === "t2")?.href).toBe("/changed.olai")
     expect(state.tabs.tabs().find(tab => tab.id === "t1")?.href).toBe("/house.olai")
     stopFollow()
+  } finally { dispose(); saved.restore() }
+})
+
+/** A split of `left` and `right`, the right one focused. */
+const pair = (left: string, right: string): Workspace => ({
+  layout: { kind: "split", axis: "row", children: [{ layout: { kind: "leaf", route: atFile(left) } }, { layout: { kind: "leaf", route: atFile(right) } }] },
+  focus: 1,
+})
+
+test("the tab already showing a page is brought forward with that pane focused, and nothing opens", () => {
+  withStore("/house.olai", ({ tabs, said, desk }) => {
+    desk(true)
+    tabs.open(pair("notes/plan.md", "garden.olai"), { behind: true })
+    flush()
+    said.length = 0
+    expect(tabs.owner.bringForward(atFile("notes/plan.md"))).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(tabs.tabs().length).toBe(2)
+    expect(said.at(-1)).toBe("focus 0")
+    // A PAGE THE TAB IN FRONT SHOWS needs only its pane focused.
+    said.length = 0
+    expect(tabs.owner.bringForward(atFile("garden.olai"))).toBe(true)
+    expect(said).toEqual(["focus 1"])
+    // ...AND A PAGE NO TAB SHOWS is not opened by this door.
+    expect(tabs.owner.bringForward(atFile("yard.olai"))).toBe(false)
+    expect(tabs.tabs().length).toBe(2)
+  })
+})
+
+test("with no strip drawing the tabs, both doors answer false and the set is untouched", () => {
+  withStore("/house.olai", ({ tabs, said }) => {
+    tabs.open(lone(atFile("garden.olai")), { behind: true })
+    flush()
+    said.length = 0
+    expect(tabs.owner.bringForward(atFile("garden.olai"))).toBe(false)
+    expect(tabs.owner.open(lone(atFile("yard.olai")))).toBe(false)
+    flush()
+    expect(said).toEqual([])
+    expect(hrefs(tabs)).toEqual(["/house.olai", "/garden.olai"])
+  })
+})
+
+test("a strip on a desk opens a new tab through the door, in front", () => {
+  withStore("/house.olai", ({ tabs, desk }) => {
+    desk(true)
+    expect(tabs.owner.open(lone(atFile("yard.olai")))).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(hrefs(tabs)).toEqual(["/house.olai", "/yard.olai"])
+  })
+})
+
+test("named tabs are drawn hidden one at a time while a strip draws on a desk, and others are not", async () => {
+  const idle = async () => { for (let turn = 0; turn < 4; turn++) { await new Promise(resolve => setTimeout(resolve, 0)); flush() } }
+  const saved = storage()
+  let dispose = () => {}
+  try {
+    const made = createRoot((stop) => {
+      dispose = stop
+      const fake = fakeRouter("/house.olai")
+      const [desktop, setDesktop] = createSignal(false)
+      return { ...fake, tabs: createTabs(fake.router), desktop, setDesktop }
+    })
+    const { tabs, said } = made
+    const stops = [tabs.draw(made.desktop), tabs.takeLane(), tabs.follow()]
+    const release = tabs.warm(() => new Set(["t1", "t2", "t4"]))
+    flush()
+    // NO STRIP, NO LANE: nothing is drawn ahead.
+    tabs.open(lone(atFile("garden.olai")))
+    flush()
+    await idle()
+    expect(said.filter(line => line.startsWith("warm"))).toEqual([])
+    tabs.close("t2")
+    made.setDesktop(true)
+    flush()
+    for (const file of ["garden.olai", "yard.olai", "finishes.md"]) {
+      tabs.open(lone(atFile(file)), { behind: true })
+      flush()
+    }
+    flush()
+    await idle()
+    // THE FRONT TAB IS NOT DRAWN AGAIN, THE TAB NOBODY NAMED IS NOT DRAWN, AND
+    // THE REST ARE DRAWN IN STRIP ORDER (each was opened right after the front).
+    expect(tabs.front()).toBe("t1")
+    expect(said.filter(line => line.startsWith("warm"))).toEqual(["warm t4 /finishes.md", "warm t2 /garden.olai"])
+    release()
+    for (const stop of stops.reverse()) stop()
   } finally { dispose(); saved.restore() }
 })

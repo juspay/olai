@@ -15,8 +15,13 @@ import { agoOf, createNow } from "@olai/web/client/ago.ts"
 import { TESTID } from "../../testids.ts"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
-import { chatHref, visitAgent } from "./focus.ts"
-import { awake, LOOK, type Row } from "./roster.ts"
+import { focusAgent, visitAgent } from "./focus.ts"
+import { drawnIn } from "./beside.ts"
+import { chatRouteOf } from "./route.ts"
+import { navigation } from "../navigation.ts"
+import { intentOf } from "@olai/surface"
+import { LOOK, type Row } from "./roster.ts"
+import { awake } from "../../attention.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
 import { needing } from "./attention-order.ts"
 import { byActivity } from "./activity-order.ts"
@@ -25,16 +30,19 @@ import { useChatBeside } from "./ChatBeside.tsx"
 import { itemOf } from "@olai/format"
 import { listen } from "@olai/ui-primitives/listen.ts"
 
-/** THE DOOR A ROW IS, read for the pane this column is drawn in: the address
- *  a press opens (`./focus.ts` decides which, off the row's own switch) and
- *  what opening it marks. A hook rather than a value, because the router is
- *  the thing it closes over — and the href of a *beside* row is composed
- *  against the LAYOUT that is open, so pressing one keeps the panes a reader
- *  has arranged instead of replacing them. */
+/** THE DOOR A ROW IS: the chat's own page as the link's address, and a plain
+ *  press that goes to the chat's desk (`./focus.ts`). Any other press — `Alt`,
+ *  a middle button, a modifier the browser keeps — is the link's own. */
 const createFocus = () => {
   const router = useRouter()
   return {
-    href: (row: Row) => chatHref(router.routes, row, router.workspace()),
+    href: (row: Row) => router.routes.href(chatRouteOf(itemOf(row.id))),
+    press: (event: MouseEvent, row: Row) => {
+      const nav = navigation()
+      if (nav === undefined || intentOf(event) !== "go") return
+      event.preventDefault()
+      focusAgent(nav, row)
+    },
     visit: visitAgent,
   }
 }
@@ -53,7 +61,8 @@ export function NeedsYou() {
       <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
       <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li>
         <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left text-doing`} data-testid={TESTID.agentNeedRow}
-          data-agent={row().id} data-standing={row().standing} ref={listen("olai-navigated", () => focus.visit(row()))}>
+          data-agent={row().id} data-standing={row().standing} onClick={event => focus.press(event, row())}
+          ref={listen("olai-navigated", () => focus.visit(row()))}>
           <span class={`${DOT} ${LOOK[row().standing].dot}`} aria-hidden="true" />
           <ChatName row={row()} />
           <Show when={row().standing === "gone"} fallback={<span class={CHIP_QUIET} data-testid={TESTID.agentWaiting}>{row().waiting}</span>}>
@@ -85,11 +94,19 @@ export function Chats() {
     return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
   }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
   const current = createMembership(currentIds)
+  /** HOW MANY AWAKE CHATS HAVE THEIR PAGE DRAWN in some lane, in front or
+   *  kept hidden — the count a scenario waits on for restored tabs to finish
+   *  being drawn ahead of time (`data-drawn-chats`). */
+  const drawnChats = createMemo(() => {
+    const pages = (navigation()?.lanes() ?? []).flatMap((lane) => lane.panes().map((pane) => pane.route()))
+    return agents.rows().filter((row) => awake(row.standing) && drawnIn(pages, row.id) !== null).length
+  }, { name: "chats.drawn" })
   // `tabindex={-1}` so a door can put the caret here, which scrolls the list
   // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
   let surface: HTMLElement | undefined
   surfaceOf("roster", () => surface, shown)
-  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
+  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}
+    data-drawn-chats={drawnChats()}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
       <NewChat />
@@ -103,6 +120,7 @@ export function Chats() {
       <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left`} data-testid={TESTID.agentRow}
         data-agent={row().id} data-engine={row().engine} data-standing={row().standing} aria-current={current(row().id) ? "page" : undefined}
         data-unread={row().unread ? "true" : undefined}
+        onClick={event => focus.press(event, row())}
         ref={listen("olai-navigated", () => focus.visit(row()))}>
         <AgentMark id={row().engine} /><span class="sr-only">{row().engine}</span>
         {/* THE DOT SAYS WHETHER THIS CHAT IS AWAKE, and nothing finer: the

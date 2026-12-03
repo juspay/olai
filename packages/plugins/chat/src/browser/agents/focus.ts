@@ -1,39 +1,40 @@
 /**
- * WHERE A CHAT OPENS when somebody presses it — its own page, alone, or that
- * page with the note it is about beside it.
+ * WHERE A CHAT GOES WHEN SOMEBODY PRESSES IT — its desk.
  *
- * ## The switch is the address
+ * A DESK is a tab whose workspace holds a chat's page. It is not a new kind of
+ * thing: it is a tab, found by what it shows. A press goes to the chat's desk,
+ * and the four cases are, in order:
  *
- * A note carries `chat-opens` (`./Opens.tsx` writes it, the roster reads it as
- * `beside`), and a press obeys it: `beside` opens the WORKSPACE *[note |
- * chat]* — the note on the left, the conversation on the right, focus on the
- * conversation — and everything else opens the chat page alone. A layout IS an
- * address in olai (`olai-plugin-navigation`'s `workspace.ts`), so this is one
- * href either way: the row is a plain link, `Alt`-press still means *to the
- * right*, a reload restores the split, and the address a person copies out of
- * the bar opens what they were looking at.
+ * 1. a pane of the tab in front already shows the chat: that pane is focused
+ *    (`./beside.ts`'s `drawnIn`, the drawn-once rule);
+ * 2. another tab shows it: that tab comes to the front, through navigation's
+ *    `bringForward` — nothing is mounted, fetched or drawn again;
+ * 3. no tab does: a new tab opens in front holding the chat's subject on the
+ *    left and the chat on the right, the chat focused ({@link pairOf});
+ * 4. no strip draws tabs (a phone, the tabs plugin off, no layout): that same
+ *    pair opens in place, in the window's own history.
  *
- * A NODE ALWAYS OPENS ALONE. The switch lives in a note's front matter and a
- * row has nowhere to keep one, so `beside` is always `false` for a node
- * (`@olai/format`'s `NodeAgent`).
+ * CHAT DOES NOT IMPORT THE TABS PLUGIN. The second and third cases are
+ * navigation's doors (`bringForward`, `openTab`), which the tab owner lends
+ * and which answer `false` without one — so the fourth case is simply what is
+ * left when both said no.
  *
  * ## One door for every press
  *
- * The sidebar's **Chats** and **Needs you** rows, the palette's agent rows,
- * the pill above a node and a crumb's mark all spend this, so none of them can
- * come to a different answer about where a conversation lives — and the person
- * who set a note's chat to open beside gets that wherever they press it.
+ * The sidebar's **Chats** rows, the palette's agent rows, a crumb's mark, a
+ * row verb and the palette's new chat all spend {@link focusAgent}, so none of
+ * them can come to a different answer about where a conversation lives.
  *
  * NO FACE AND NO HOOK IN HERE, deliberately: the palette's levels are plain
  * values a bun test loads directly (`./new-chat-level.browsertest.ts`), and a
  * module of theirs that reached navigation's `routing.tsx` would drag a
- * renderer in with it. The row that needs a router reads one itself
- * (`./Agents.tsx`).
+ * renderer in with it.
  */
 import { type AgentItem, itemOf } from "@olai/format"
-import { focusAt, hrefOfWorkspace, navigateIn, openRight, panesOf, type AddressTarget, type Workspace, type WorkspaceRouting } from "olai-plugin-navigation/workspace"
+import type { NavigationRouter } from "olai-plugin-navigation/routing"
 import type { Route } from "olai-plugin-navigation/routes"
-import { drawnIn, shownIn } from "./beside.ts"
+import { lone, navigateIn, openRight, type Workspace } from "olai-plugin-navigation/workspace"
+import { drawnIn } from "./beside.ts"
 import { talking, type Row } from "./roster.ts"
 import { unfold } from "./folding.ts"
 import { agentReadings } from "./reading.ts"
@@ -46,78 +47,44 @@ export const visitAgent = (row: Row): void => {
   agentReadings()?.visit(row.id)
   if (talking(row)) unfold(row.id)
 }
-/** This chat's page, `/chat/<item>` (`./route.ts`) — the address of the
- *  conversation itself, whatever else opens with it. */
-export const chatRoute = (row: Row): Route => chatRouteOf(itemOf(row.id))
 /**
  * THE ITEM AND ITS CHAT, SIDE BY SIDE — the pane a press lands in becomes the
  * ITEM, and the conversation opens in a NEW pane to its right.
  *
- * ONE SPELLING for the two gestures that end there: a *beside* row's press
- * ({@link chatTarget}) and *Open <name> beside* on the chat's own page
- * (`./OpenBeside.tsx`), which arrive from opposite halves and must land on
- * the same two columns.
- *
- * COMPOSED AGAINST THE LAYOUT THAT IS OPEN, not out of thin air: a workspace
- * built from `lone(note)` names TWO panes, so pressing it with three open
- * replaced all three. And `forceNew`, rather than `openRight`'s ordinary
- * reuse of the column already there — the column to the right is a page
- * somebody put there, and opening a conversation closes nothing.
+ * COMPOSED AGAINST THE LAYOUT THAT IS OPEN, not out of thin air, and with
+ * `forceNew` rather than `openRight`'s ordinary reuse of the column already
+ * there — the column to the right is a page somebody put there, and opening a
+ * conversation closes nothing.
  */
 export const asideOf = (workspace: Workspace, index: number, item: AgentItem): Workspace =>
   openRight(navigateIn(workspace, index, routeOfItem(item)), index, chatRouteOf(item), true)
+/** THE PAIR A NEW DESK HOLDS: the chat's subject on the left, the chat on the
+ *  right with the caret. */
+export const pairOf = (item: AgentItem): Workspace => asideOf(lone(routeOfItem(item)), 0, item)
 /**
- * ...AND THE WHOLE OF WHAT A PRESS OPENS: the page alone, or the item and the
- * chat side by side with the chat focused.
- *
- * COMPOSED AGAINST THE LAYOUT THAT IS OPEN and never overwriting a column to
- * make room — {@link asideOf} is that rule, and this is where a row spends
- * it.
- *
- * A PRESS OPENS NEITHER HALF TWICE. A conversation is drawn once, so a chat
- * already in a pane is where the press goes (`./beside.ts`'s `drawnIn`, the
- * reading every *Shown beside* spends) — and the ITEM is opened once for the
- * same reason (`shownIn`): pressed a second time, a note already on screen is
- * the column the conversation belongs beside, not something to put another
- * copy of next to the chat that is already there. Pressed twice, the layout
- * a person is looking at is the layout they keep.
- *
- * WITH THE ITEM NOWHERE the pane the press landed in becomes it, which is the
- * one case that moves a page: the reader asked for this pair, and the chat
- * still goes in as a new column beside it.
+ * WHAT A PRESS DOES WITH THE PANES IN FRONT: focus the one already showing
+ * the chat, or go to the chat's desk — its page, to bring forward where it is
+ * kept, and the pair to open where it is not. A table over the pane routes
+ * (`./focus.test.ts`).
  */
-export const chatTarget = (row: Row, here: Workspace): AddressTarget => {
+export type Press =
+  | { readonly kind: "focus"; readonly index: number }
+  | { readonly kind: "desk"; readonly page: Route; readonly pair: Workspace }
+export const pressOf = (row: Row, routes: ReadonlyArray<Route>): Press => {
+  const at = drawnIn(routes, row.id)
+  if (at !== null) return { kind: "focus", index: at }
   const item = itemOf(row.id)
-  const chat = chatRouteOf(item)
-  if (!row.beside) return { kind: "page", route: chat }
-  const routes = panesOf(here).map((pane) => pane.route)
-  const shown = shownIn(routes, item)
-  // WITH THE ITEM NOWHERE the pane the press landed in becomes it, and the
-  // chat is looked for over THAT layout: pressed from the chat's own page,
-  // the pane that just became the note was the pane holding the
-  // conversation, and the answer is wherever it moved to.
-  const open = shown === null ? navigateIn(here, here.focus, routeOfItem(item)) : here
-  const drawn = drawnIn(panesOf(open).map((pane) => pane.route), row.id)
-  const workspace = drawn !== null ? focusAt(open, drawn)
-    : shown !== null ? openRight(here, shown, chat, true)
-      : asideOf(here, here.focus, item)
-  return { kind: "layout", workspace }
+  return { kind: "desk", page: chatRouteOf(item), pair: pairOf(item) }
 }
-/** The address of {@link chatTarget}, for a row that is a link. */
-export const chatHref = (routes: WorkspaceRouting, row: Row, here: Workspace): string => {
-  const target = chatTarget(row, here)
-  return target.kind === "page" ? routes.href(target.route) : hrefOfWorkspace(target.workspace)
-}
-export const focusAgent = (
-  nav: {
-    readonly go: (route: Route) => void
-    readonly open: (workspace: Workspace) => void
-    readonly workspace: () => Workspace
-  },
-  row: Row,
-): void => {
-  const target = chatTarget(row, nav.workspace())
-  if (target.kind === "page") nav.go(target.route)
-  else nav.open(target.workspace)
-  visitAgent(row)
+/** The window-wide doors a press spends: the panes in front and the four ways
+ *  a press can end ({@link pressOf}). */
+export type PressDoors = Pick<NavigationRouter, "panes" | "focus" | "bringForward" | "openTab" | "open">
+/** THE PRESS, and the visit it marks. It unfolds nothing under the chat's
+ *  row: the conversation is on its own page in its own tab, and a fold left
+ *  open in the subject's outline would draw it a second time there. */
+export const focusAgent = (nav: PressDoors, row: Row): void => {
+  const press = pressOf(row, nav.panes().map((pane) => pane.route()))
+  if (press.kind === "focus") nav.focus(press.index)
+  else if (!nav.bringForward(press.page) && !nav.openTab(press.pair)) nav.open(press.pair)
+  agentReadings()?.visit(row.id)
 }

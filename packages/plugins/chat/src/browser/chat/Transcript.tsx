@@ -87,6 +87,7 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
 
 import { agentIn } from "olai-plugin-chat/wire"
 import { createEffect, createMemo, For, onCleanup, onSettled, Show } from "solid-js"
+import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
@@ -480,6 +481,15 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             </button>
           </div>
         </Show>
+        {/* THE ROWS WAIT FOR THE RENDERER, once, here. Drawn before the
+            markdown chunk has landed, every row is drawn as source, subscribes
+            to the arrival, and is drawn again when it lands: a conversation of
+            three hundred rows, on screen after a reload or kept in a tab drawn
+            ahead of time, is hundreds of subscribers to one signal. The chunk
+            is preloaded with the shell (`@olai/markdown-ui`'s `chunk.ts`), so
+            the wait is about a frame; a renderer that never comes stops being
+            waited for, and the rows are drawn as source. */}
+        <Show when={!markdownWaiting()}>
         <For each={props.chat.rows()}>
           {(key) => {
             const entry = props.chat.entry(key)
@@ -548,6 +558,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             )
           }}
         </For>
+        </Show>
 
         <Show when={props.chat.refused()}>
           {(failure) => (

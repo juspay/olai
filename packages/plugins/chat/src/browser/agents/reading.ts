@@ -10,7 +10,7 @@ import { createAsked } from "../chat/attention/asked.ts"
 import type { Roster } from "./answered.tsx"
 import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
-import { awake } from "./roster.ts"
+import { awake } from "../../attention.ts"
 
 /** WHO UNSENT WORDS ARE FOR: a chat (its page's plain composer, and the chat
  *  a door's start left waiting at sign-in), or one door's box on an item —

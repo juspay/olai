@@ -37,8 +37,15 @@ Feature: Switching between chats does not wait
     And I ask the agent "benchmark-transcript"
     And the agent is idle
 
-  Scenario: A press on a Chats row changes the chat in one pane
-    Given I have pressed each of the Chats rows "kitchen, order, install, hinges, chase-supplier" once
-    Then there are 1 panes
-    And I time 3 rounds of 20 presses going round the Chats rows "kitchen, order, install, hinges, chase-supplier" as "one pane, before"
+  Scenario: A press on a Chats row goes to that chat's own tab
+    When I time one press on each of the Chats rows "kitchen, order, install, hinges, chase-supplier" as "first press, no tab yet"
+    Then there are 2 panes
+    And I time 3 rounds of 20 presses going round the Chats rows "kitchen, order, install, hinges, chase-supplier" as "between chats with tabs"
+    And there should be no page errors
+
+  Scenario: After a reload the tabs of awake chats are drawn ahead, and the first press on each is a switch
+    When I time one press on each of the Chats rows "kitchen, order, install, hinges, chase-supplier" as "first press, no tab yet"
+    And I reload the page
+    Then the Chats list has 5 awake chats drawn
+    And I time one press on each of the Chats rows "kitchen, order, install, hinges" as "first press after a reload, drawn ahead"
     And there should be no page errors

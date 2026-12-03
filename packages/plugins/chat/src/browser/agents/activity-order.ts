@@ -1,4 +1,5 @@
-import { AWAKE, awake, type Row } from "./roster.ts"
+import { AWAKE, awake } from "../../attention.ts"
+import type { Row } from "./roster.ts"
 
 const instant = (value: string | undefined): number => {
   const parsed = Date.parse(value ?? "")

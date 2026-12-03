@@ -114,11 +114,37 @@ export interface Router {
 
 }
 
+/**
+ * WHAT A TAB OWNER LENDS NAVIGATION — the two doors a page may ask of the set
+ * of tabs without naming the plugin that keeps them. Supplied through
+ * {@link NavigationRouter.offerTabs} and withdrawn with its answer.
+ */
+export interface TabOwner {
+  /** Open `workspace` in a new tab in front; answers whether a tab was
+   *  opened. An owner whose tabs are not being drawn answers `false`, and the
+   *  caller opens the workspace in place. */
+  readonly open: (workspace: Workspace) => boolean
+  /** Bring forward the tab that already shows `route`, with that page's pane
+   *  focused; answers whether there was one. */
+  readonly bringForward: (route: Route) => boolean
+}
+
 /** Window-wide controls belong to the declared navigation service, never to
  * the lane router handed to a page. */
 export interface NavigationRouter extends Router {
-  readonly offerTabs: (open: (workspace: Workspace) => void) => () => void
+  /** The tab owner's doors, lent for as long as the answer is not called. One
+   *  owner at a time: a second offer throws. */
+  readonly offerTabs: (owner: TabOwner) => () => void
+  /** Open `workspace` in a new tab, through the tab owner. `false` with no
+   *  owner, or one that is not drawing its tabs: the caller opens in place. */
   readonly openTab: (workspace: Workspace) => boolean
+  /**
+   * BRING FORWARD THE TAB THAT SHOWS THIS PAGE — a tab kept open elsewhere
+   * with `route` in one of its panes comes to the front with that pane
+   * focused, and nothing is opened. Answers whether there was one: `false`
+   * with no tab owner, or one that is not drawing its tabs.
+   */
+  readonly bringForward: (route: Route) => boolean
   readonly lanes: Accessor<readonly Lane[]>
   /** Layouts register content visibility independently. Any shown registration draws
    * the front lane; with no registrations the front lane is shown. */
@@ -144,6 +170,14 @@ export interface NavigationRouter extends Router {
   readonly switchLane: (lane: string | null, to?: { readonly workspace: Workspace; readonly key?: string }) => string
   /** Entries of this lane are dead from now on: a traversal passes over them. */
   readonly forgetLane: (lane: string) => void
+  /**
+   * MAKE A LANE WITHOUT SHOWING IT: the lane named `lane` is built holding
+   * `workspace` and drawn hidden, so a later {@link switchLane} to it finds its
+   * pages already there. Nothing on screen moves and history is not touched.
+   * A lane that already exists is left as it is. It goes as any lane goes:
+   * {@link forgetLane}, or a switch to `null`.
+   */
+  readonly warmLane: (lane: string, workspace: Workspace) => void
 }
 
 // OPTIONAL: a face drawn outside a router (the sidebar, a test) asks for it

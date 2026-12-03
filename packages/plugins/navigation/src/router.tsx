@@ -18,7 +18,7 @@ import { createLane } from "./live.ts"
  * a tree of a thousand rows does not thread a navigate callback through every
  * one of them.
  */
-import type { Lane, NavigationRouter } from "./routing.tsx"
+import type { Lane, NavigationRouter, TabOwner } from "./routing.tsx"
 import {
 createEffect,
 createSignal,
@@ -412,6 +412,13 @@ export const createRouter = (): NavigationRouter => {
       return result
     }))
   }
+  /** A lane made hidden, for {@link NavigationRouter.warmLane}. Only while a
+   *  lane is in force: with the window's own history there is one lane, and a
+   *  switch to `null` would dispose this one again. */
+  const warmLane = (name: string, seed: Workspace): void => {
+    if (laneNow === null || liveNow.some(one => one.named === name)) return
+    putLive([...liveNow, makeLane(name, seed)])
+  }
   // THE FIRST LANE is made before the two signals that name it, so each starts
   // from it rather than being written after it. Nothing reads either signal
   // while the lane is built: its front memo is lazy, and its writer runs on a
@@ -425,7 +432,7 @@ export const createRouter = (): NavigationRouter => {
   const putFront = (next: Live): void => { frontNow = next; setFront(next) }
   const lanes = createMemo(() => live().map(one => one.value))
   onCleanup(() => { for (const one of liveNow) one.dispose() })
-  let tabOpener: ((workspace: Workspace) => void) | undefined
+  let tabOwner: TabOwner | undefined
   // Service READERS follow the front and wake when it moves; lane readers
   // retain their own view. A VERB acts on the front as it stands, because two
   // in one frame (a tab brought forward and then navigated) is the second one
@@ -434,12 +441,14 @@ export const createRouter = (): NavigationRouter => {
   const current = (): Lane => front().value
   const now = (): Lane => frontNow.value
   return {
-    offerTabs(open) {
-      if (tabOpener) throw new Error("navigation already has a tab owner")
-      tabOpener = open
-      return () => { if (tabOpener === open) tabOpener = undefined }
+    offerTabs(owner) {
+      if (tabOwner) throw new Error("navigation already has a tab owner")
+      tabOwner = owner
+      return () => { if (tabOwner === owner) tabOwner = undefined }
     },
-    openTab(workspace) { if (!tabOpener) return false; tabOpener(workspace); return true },
+    openTab: workspace => tabOwner?.open(workspace) ?? false,
+    bringForward: route => tabOwner?.bringForward(route) ?? false,
+    warmLane,
     drawContent(shown) {
       const row = { shown }
       setContentVisibility(rows => [...rows, row])

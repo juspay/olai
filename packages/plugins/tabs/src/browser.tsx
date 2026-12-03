@@ -26,6 +26,7 @@ import type {} from "olai-plugin-navigation/slots"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 
 import { marksOver } from "./attention.ts"
+import { desksOver } from "./desks.ts"
 import { chordsOf } from "./chords.ts"
 import type { TabsState } from "./contract.ts"
 import { name, tabsState } from "./index.ts"
@@ -45,7 +46,10 @@ export default definePlugin({
     yield* (yield* Offers).own("state", (): TabsState => state.value)
     yield* Effect.acquireRelease(Effect.sync(() => state.value.takeLane()), (release) => Effect.sync(release))
     yield* Effect.acquireRelease(Effect.sync(() => state.value.follow()), (stop) => Effect.sync(stop))
-    yield* Effect.acquireRelease(Effect.sync(() => router.offerTabs(workspace => state.value.open(workspace))), release => Effect.sync(release))
+    // THE DOORS A PAGE MAY ASK OF THE SET without naming this row: a new tab,
+    // and the tab already showing a page brought forward. Lent after the lane
+    // is taken and withdrawn before it is given back.
+    yield* Effect.acquireRelease(Effect.sync(() => router.offerTabs(state.value.owner)), release => Effect.sync(release))
     const slots = yield* Slots
     for (const chord of chordsOf(state.value)) yield* slots.register("app.keys", chord)
   }),
@@ -92,6 +96,31 @@ export const components = {
             // Released in reverse, like every other list of acquisitions here:
             // the second reading's row goes before the first's.
             for (const release of releases.reverse()) release()
+            made.dispose()
+          }
+        }),
+        (stop) => Effect.sync(stop),
+      )
+    }),
+  }),
+  /** Which tabs to draw before they are shown (`./desks.ts`): those showing a
+   *  chat whose agent is awake. Without the chat row nothing is drawn ahead,
+   *  and a restored tab is an address until it is pressed. */
+  desks: definePlugin({
+    name: "desks",
+    needs: [tabsState, chatState, navigation],
+    apply: Effect.gen(function* () {
+      const tabs = yield* tabsState
+      const chat = yield* chatState
+      const router = yield* navigation
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const made = runWithOwner(null, () => createRoot((dispose) => ({
+            dispose, ids: desksOver(chat, router.routes, tabs.tabs),
+          })))
+          const release = tabs.warm(made.ids)
+          return () => {
+            release()
             made.dispose()
           }
         }),

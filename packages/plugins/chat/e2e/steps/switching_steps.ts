@@ -19,7 +19,7 @@
  * solid_diagnostics.ts`), and says so on every line it prints.
  */
 import assert from "node:assert/strict";
-import { Given, Then } from "@olai/tests/harness/runner.ts";
+import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
@@ -71,7 +71,12 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
     key,
   });
   await world.page.mouse.click(point.x + point.width / 3, point.y + point.height / 2);
-  return await world.page.evaluate(() => Reflect.get(window, "switchClock") as Promise<number>);
+  const elapsed = await world.page.evaluate(() => Reflect.get(window, "switchClock") as Promise<number>);
+  // THE POINTER LEAVES THE ROW, as a hand does after a press: a pointer left
+  // resting on a Chats row opens that chat's link card over the rows below
+  // it, and the next press would land on the card.
+  await world.page.mouse.move(1, 1);
+  return elapsed;
 };
 
 /** The summary of one round: its samples in order, the median, and the 19th
@@ -82,9 +87,22 @@ const summary = (samples: ReadonlyArray<number>) => {
   return { samples: sorted, medianMs: at(0.5), p95Ms: at(0.95) };
 };
 
-Given("I have pressed each of the Chats rows {string} once", async function (this: OlaiWorld, list: string) {
+/** ONE PRESS ON EACH, timed and printed as one case: for a chat with no tab
+ *  of its own yet, this is the press that opens it. */
+When("I time one press on each of the Chats rows {string} as {string}", { timeout: 600_000 }, async function (this: OlaiWorld, list: string, label: string) {
   await this.showSidebar();
-  for (const name of names(list)) await timePress(this, name);
+  const samples: number[] = [];
+  for (const name of names(list)) samples.push(await timePress(this, name));
+  console.log(`chat-switch-benchmark ${JSON.stringify({ case: label, build: expectedClient() ?? "unset", rows: 300, samples })}`);
+});
+
+/** THE MARK THE LIST WEARS for how many awake chats have their page drawn in
+ *  some tab, in front or hidden: what a reload waits on before restored tabs
+ *  count as drawn ahead of time. */
+Then("the Chats list has {int} awake chats drawn", async function (this: OlaiWorld, count: number) {
+  await this.showSidebar();
+  await this.waitUntil(async () => await this.page.locator(ROSTER).getAttribute("data-drawn-chats") === String(count),
+    `the Chats list to have ${count} awake chats drawn`, 60_000);
 });
 
 /**

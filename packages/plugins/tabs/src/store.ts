@@ -24,7 +24,8 @@ import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapA
 
 import { readPreference, writePreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
-import { HOME_ROUTE } from "olai-plugin-navigation/routes"
+import { HOME_ROUTE, type Route } from "olai-plugin-navigation/routes"
+import type { TabOwner } from "olai-plugin-navigation/routing"
 import { hrefOfWorkspace, lone, panesOf, type Workspace, workspaceOf } from "olai-plugin-navigation/workspace"
 
 import type { Dots, Mark, Tab, TabsState } from "./contract.ts"
@@ -50,6 +51,10 @@ export interface TabsStore extends TabsState {
   /** Mirror the router into the front tab, and keep the stored set written.
    *  The answer stops both. */
   readonly follow: () => () => void
+  /** The doors this set lends navigation (`offerTabs`): a new tab, and the tab
+   *  that already shows a page brought forward. Both answer `false` while no
+   *  strip draws the tabs on a desktop, so the asker opens in place. */
+  readonly owner: TabOwner
 }
 
 /** What a workspace is called before its page says: a page's label, or a
@@ -78,6 +83,7 @@ export const createTabs = (router: Navigation): TabsStore => {
   // would take the survivor's row with its own.
   const [draws, setDraws] = createSignal<ReadonlyArray<{ readonly desktop: Accessor<boolean> }>>([])
   const [dots, setDots] = createSignal<ReadonlyArray<{ readonly dots: Dots }>>([])
+  const [warms, setWarms] = createSignal<ReadonlyArray<{ readonly ids: Accessor<ReadonlySet<string>> }>>([])
   const drawn = createMemo(() => draws().some((row) => row.desktop()), { name: "tabs.drawn" })
   const dotted = createMemo<ReadonlyMap<string, Mark>>(() => {
     // ONE MARK PER TAB, and WHICH one is decided by `rank` rather than by the
@@ -132,16 +138,58 @@ export const createTabs = (router: Navigation): TabsStore => {
 
   const home = (from: TabList) => (): Tab => tabFor(nextId(from), lone(HOME_ROUTE))
 
+  const open: TabsState["open"] = (workspace, options) => {
+    const from = untrack(list)
+    const tab = tabFor(nextId(from), workspace)
+    commit(openTab(from, tab, options?.behind === true && untrack(drawn)))
+    return tab.id
+  }
+
+  /**
+   * THE TAB THAT ALREADY SHOWS A PAGE, brought forward with that page's pane
+   * focused — navigation's `bringForward`, lent through `offerTabs`.
+   *
+   * A PAGE IS ITS ADDRESS: two routes are the same page when they print the
+   * same href. Each tab's address is parsed the way the dots parse it
+   * (`./attention.ts`), at the press rather than kept; the tab in front is
+   * asked first, and from the router itself, whose panes are newer than the
+   * address the list last mirrored.
+   */
+  const bringForward = (route: Route): boolean => {
+    if (!untrack(drawn)) return false
+    const page = router.routes.href(route)
+    const from = untrack(list)
+    const shows = (workspace: Workspace) =>
+      panesOf(workspace).findIndex((pane) => router.routes.href(pane.route) === page)
+    const here = shows(untrack(router.workspace))
+    if (here >= 0) {
+      router.focus(here)
+      return true
+    }
+    for (const tab of from.tabs) {
+      if (tab.id === from.front) continue
+      const at = shows(workspaceOf(router.routes, tab.href))
+      if (at < 0) continue
+      commit(showTab(from, tab.id))
+      router.focus(at)
+      return true
+    }
+    return false
+  }
+
   return {
     tabs: () => list().tabs,
     front: () => list().front,
     drawn,
     dotted,
-    open: (workspace, options) => {
-      const from = untrack(list)
-      const tab = tabFor(nextId(from), workspace)
-      commit(openTab(from, tab, options?.behind === true && untrack(drawn)))
-      return tab.id
+    open,
+    owner: {
+      open: (workspace) => {
+        if (!untrack(drawn)) return false
+        open(workspace)
+        return true
+      },
+      bringForward,
     },
     show: (id) => commit(showTab(untrack(list), id)),
     step: (delta) => commit(stepFront(untrack(list), delta)),
@@ -165,6 +213,11 @@ export const createTabs = (router: Navigation): TabsStore => {
       setDots((all) => [...all, row])
       return () => setDots((all) => all.filter((one) => one !== row))
     },
+    warm: (ids) => {
+      const row = { ids }
+      setWarms((all) => [...all, row])
+      return () => setWarms((all) => all.filter((one) => one !== row))
+    },
     takeLane: () => runWithOwner(null, () => createRoot((dispose) => {
       // THE LANE FOLLOWS THE STRIP. Below the breakpoint the tabs are kept but
       // not driven, so Back there is the window's — across a reload too — and
@@ -181,6 +234,37 @@ export const createTabs = (router: Navigation): TabsStore => {
           router.switchLane(desk ? front : null)
         },
         { name: "tabs.takeLane" },
+      )
+      /**
+       * TABS DRAWN BEFORE THEY ARE SHOWN, one at a time when the browser is
+       * idle. The compute names the next tab to draw: one a reading asked
+       * for, not the tab in front, with no lane yet — and only while a lane
+       * is in force, which is while a strip draws the tabs on a desktop. The
+       * apply waits for an idle moment and has navigation build that tab's
+       * lane hidden (`warmLane`); the lane arriving is what names the next.
+       * A frame that moves the answer cancels the wait it no longer wants.
+       */
+      createEffect(
+        () => {
+          const wanted = new Set(warms().flatMap((row) => [...row.ids()]))
+          if (wanted.size === 0) return undefined
+          const { tabs, front } = list()
+          if (router.lane() === null) return undefined
+          const live = new Set(router.lanes().map((lane) => lane.lane()))
+          const next = tabs.find((tab) => tab.id !== front && wanted.has(tab.id) && !live.has(tab.id))
+          return next === undefined ? undefined : { id: next.id, href: next.href }
+        },
+        (next) => {
+          if (next === undefined) return
+          const warm = () => router.warmLane(next.id, workspaceOf(router.routes, next.href))
+          if (typeof requestIdleCallback === "function") {
+            const handle = requestIdleCallback(warm)
+            return () => cancelIdleCallback(handle)
+          }
+          const handle = setTimeout(warm, 0)
+          return () => clearTimeout(handle)
+        },
+        { name: "tabs.warm" },
       )
       return () => {
         dispose()

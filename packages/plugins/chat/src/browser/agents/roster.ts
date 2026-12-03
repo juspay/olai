@@ -3,7 +3,7 @@
  * chat cell; it only decides how the wire's answer looks. */
 
 import type { AgentStanding, NodeAgentRow } from "olai-plugin-chat/wire"
-import { NEEDS_YOU_DOT } from "../../attention.ts"
+import { awake, NEEDS_YOU_DOT } from "../../attention.ts"
 
 export type Standing = AgentStanding
 
@@ -24,17 +24,6 @@ export type Row = NodeAgentRow & { readonly unread: boolean }
  *  its start was refused, and the next send starts on it. */
 export const talking = (row: Pick<NodeAgentRow, "session" | "unopened"> | undefined): boolean =>
   row !== undefined && (row.session !== null || row.unopened === true)
-
-/**
- * IS THIS AGENT AWAKE — doing something, with a process behind it?
- *
- * FOUR STANDINGS, in the order a person cares about them: it wants you, it is
- * busy, it is starting, it is ready. This is the LIST's question
- * (`./activity-order.ts`) and the DOT's (`./Agents.tsx`): what leads the
- * column, and what the colour on a row means.
- */
-export const AWAKE: ReadonlyArray<Standing> = ["needs-you", "working", "waking", "idle"]
-export const awake = (standing: Standing): boolean => AWAKE.includes(standing)
 
 /**
  * ...AND IS IT HOLDING A SEAT — which is a different question, by exactly one
