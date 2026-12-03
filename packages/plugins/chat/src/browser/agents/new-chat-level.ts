@@ -152,10 +152,7 @@ const rowOf = (owner: NewChatOwner, agents: Roster) => (row: ItemRow): PaletteIt
     // are looking at.
     //
     // BY THE ITEM AND NOT BY THE ROSTER ROW, because the row may be one frame
-    // behind the start that made it: a chat just started opens ALONE, because
-    // a start writes no `chat-opens` switch at all (`../../server/binding.ts`
-    // writes the session key and nothing else) and an absent switch reads as
-    // alone, and every later press reads the row and obeys it (`./focus.ts`).
+    // behind the start that made it (`./focus.ts`).
     opened: started => {
       const nav = navigation()
       if (nav === undefined) return

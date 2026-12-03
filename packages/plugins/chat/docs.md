@@ -14,14 +14,13 @@ Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the docum
 
 ## Give a row or a document a chat
 
-A row with its own agent is called a node agent: a property whose kind is `chat-agent-session`, with the rows under it as its memory.[^declare] A document keeps that key in its frontmatter and is its own memory.[^notekeys][^outside][^opens]
+A row with its own agent is called a node agent: a property whose kind is `chat-agent-session`, with the rows under it as its memory.[^declare] A document keeps that key in its frontmatter and is its own memory.[^notekeys][^outside]
 
 | Kind | What a value means |
 | --- | --- |
 | `chat-agent-session` | The engine, and after a colon the conversation: `claude`, or `claude:0f3c8d21-…`. |
 | `chat-agent-slept` | When olai last shortened that memory. Only olai's own pass writes it. |
 | `chat-agent-sleep` | `on` lets olai shorten that memory on a schedule; absent or `off` does not. |
-| `chat-opens` | On a document: `beside` opens its chat with the document beside it. |
 
 The `+` beside **Chats** and the palette's **New chat** ask which node or document a chat is for.[^newchat][^named][^listed]
 
@@ -63,11 +62,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     The closed block below shows how to use column names of your own.
 
-[^notekeys]: A document's chat lives in the `---` block at the top of the file. `chat-agent-session` says which conversation the document is having. `chat-opens` says where that chat opens. olai refuses a write by an agent that changes or drops either of them, so an agent rewriting the file through olai keeps that block as it is.
+[^notekeys]: A document's chat lives in the `---` block at the top of the file. `chat-agent-session` says which conversation the document is having. olai refuses a write by an agent that changes or drops it, so an agent rewriting the file through olai keeps that block as it is. An older olai kept a `chat-opens` key beside it; this one neither reads nor rewrites that line.
 
 [^outside]: A program editing the file outside olai is outside that fence. A `git pull` can restore the `---` block without the key. The chat page then says `plan no longer names this conversation`, that the conversation is untouched, and offers **Tie it to plan again**, which writes the key back. That offer stands while the pane stays open: a reload takes it away, and so does **Close the chat** in this tab. A second tab holding that page keeps it.
-
-[^opens]: The chat page of a document carries **Opens**, with a switch reading `alone` or `with plan beside`, which writes `chat-opens`. Opening that chat from **Chats** obeys it: `beside` draws the document and the conversation side by side, as one address, so a reload brings both back. A node's chat always opens alone, because a row has nowhere to keep the switch.
 
 [^newchat]: The first step lists **Here**, the chats you were last in under **Recent**, and every matching node and document under **Nodes** and **Notes** once you type. Nothing is created but the chat itself: it belongs to the node or the document you choose. An item that already has a chat reads `has a chat`, and choosing it opens that conversation. The second step takes your first message, and the agent to start where more than one can.
 
@@ -143,7 +140,7 @@ Say which column holds which kind with one row in `_olai/Properties.olai`:
 {"title":"agent-session","custom":{"type":"chat-agent-session"}}
 ```
 
-A plugin may only declare a key carrying its own name, so switching a plugin on cannot take over a column you have been using for something else. You can name a column `last-consolidated` for `chat-agent-slept`, `agent-sleep` for `chat-agent-sleep` and `opens` for `chat-opens` the same way.
+A plugin may only declare a key carrying its own name, so switching a plugin on cannot take over a column you have been using for something else. You can name a column `last-consolidated` for `chat-agent-slept` and `agent-sleep` for `chat-agent-sleep` the same way.
 
 </details>
 

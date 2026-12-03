@@ -1,0 +1,67 @@
+/**
+ * THE CHAT'S NAME IS THE DOOR TO WHAT IT IS ABOUT — the item into the pane on
+ * the LEFT, this chat into the pane on its right.
+ *
+ * A conversation is about something, and reading the two together is the
+ * whole point of a chat being a pane: the note on the left, the agent talking
+ * about it on the right, in the order a person reads. So the press is the
+ * pair a press on a chat with no tab of its own opens (`./focus.ts`'s
+ * `asideOf`), composed against the layout that is open: this pane becomes the
+ * ITEM and the chat moves to a new pane on its right, as one history entry.
+ *
+ * WHERE A PANE ALREADY SHOWS THE ITEM nothing is opened: the press focuses
+ * that pane, and the name says so to a reader who cannot see the other column
+ * (`data-beside`, and the tip). Two panes on one note is a thing a person can
+ * ask for by hand, never a thing a press should do by surprise.
+ *
+ * ## On a phone it puts the item in the next tab
+ *
+ * Below `md` the panes are a strip of tabs, one at a time
+ * (`olai-plugin-layout`'s `Panes.tsx`), so there is no left and no right. The
+ * press adds the item as another TAB and goes there (`openRight`, which on a
+ * strip is "the next one along"). The chat stays a tab away.
+ */
+
+import { createMemo } from "solid-js"
+import type { AgentItem } from "@olai/format"
+import { useRouter } from "olai-plugin-navigation/routing"
+import { usePane } from "olai-plugin-navigation/pane"
+import { Tip } from "@olai/web/client/Tip.tsx"
+
+import { TESTID } from "../../testids.ts"
+import { desktop } from "../shell.ts"
+import { showPane } from "./ChatBeside.tsx"
+import { routeOfItem } from "./here.ts"
+import { asideOf } from "./focus.ts"
+
+export function SubjectDoor(props: { readonly item: AgentItem; readonly name: string }) {
+  const router = useRouter()
+  const pane = usePane()
+  const target = createMemo(() => routeOfItem(props.item))
+  /** The pane the item is already in, if any — asked of the router's own
+   *  "same page" reading, so a pane narrowed by a filter still counts as
+   *  showing it. */
+  const shown = createMemo(() => router.panes().find((one) => router.routes.samePage(one.route(), target())))
+  const press = () => {
+    const already = shown()
+    if (already !== undefined) { showPane(router, already.index()); return }
+    const here = pane?.index ?? router.focusIndex()
+    if (!desktop()) { router.openRight(here, target(), true); return }
+    router.open(asideOf(router.workspace(), here, props.item))
+  }
+  const said = () => desktop()
+    ? shown() === undefined ? `Open ${props.name} beside` : `${props.name} is shown beside`
+    : `Open ${props.name}`
+  return (
+    <Tip text={said()}>
+      <button
+        type="button"
+        class="cursor-pointer rounded-control border-0 bg-transparent p-0 text-left text-inherit [font:inherit] hover:underline focus-visible:underline"
+        data-testid={TESTID.chatSubjectDoor}
+        data-beside={String(desktop() && shown() !== undefined)}
+        aria-label={said()}
+        onClick={press}
+      >{props.name}</button>
+    </Tip>
+  )
+}

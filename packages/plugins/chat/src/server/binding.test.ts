@@ -23,9 +23,9 @@ import { expect, test } from "bun:test"
 import { Effect } from "effect"
 
 import { CHAT_OFF } from "../wire/members.ts"
-import { OPENS_TYPE, SESSION_TYPE } from "../kinds.ts"
+import { SESSION_TYPE } from "../kinds.ts"
 import type { Chat } from "../scoped.ts"
-import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setOpens, setSleeping, startAgentSession } from "./binding.ts"
+import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setSleeping, startAgentSession } from "./binding.ts"
 
 /** Every member no gesture here reaches. A DEATH rather than a refusal: a case
  *  that called one would be asking about something this module does not own,
@@ -115,7 +115,6 @@ const binding = (
     // the word this kind claims (`../kinds.ts`). It is spent by the refusal
     // below, by the note writer, and by nothing else.
     key: () => SESSION_TYPE,
-    opensKey: () => OPENS_TYPE,
     exclusive: work => work,
     write: (node, value) => Effect.sync(() => void wrote.push({ node, value })),
     remove: (node) => Effect.sync(() => void removed.push(node)),
@@ -274,7 +273,7 @@ test("marking a node that is not an agent refuses, and writes nothing", async ()
 
 // ── a note's tie, which is its front matter ────────────────────────────
 
-test("closing a NOTE's chat takes both of its keys off and leaves the prose alone", async () => {
+test("closing a NOTE's chat takes its tie off and leaves every other line alone", async () => {
   const at = binding({ engine: "claude", session: "sess-1", title: "plan" }, {
     "notes/plan.md": "---\nchat-agent-session: claude:sess-1\nchat-opens: beside\ntopic: kitchen\n---\n\n# Plan\n",
   })
@@ -282,7 +281,9 @@ test("closing a NOTE's chat takes both of its keys off and leaves the prose alon
   expect(at.removed).toEqual([])
   expect(at.docs).toHaveLength(1)
   expect(at.docs[0]?.path).toBe("notes/plan.md")
-  expect(at.docs[0]?.text).toBe("---\ntopic: kitchen\n---\n\n# Plan\n")
+  // The `chat-opens:` line an older olai wrote is a key this one has no
+  // meaning for, and a key it has no meaning for is a key it does not touch.
+  expect(at.docs[0]?.text).toBe("---\nchat-opens: beside\ntopic: kitchen\n---\n\n# Plan\n")
   // The write is CONDITIONAL on the text it was derived from.
   expect(at.docs[0]?.was).toContain("chat-agent-session: claude:sess-1")
 })
@@ -310,44 +311,6 @@ test("sleep is never offered on a note, whatever its tie says", async () => {
   expect(at.docs).toEqual([])
 })
 
-// ── and where that note's chat opens, beside the tie ───────────────────
-
-test("the switch writes `beside` into the front matter and leaves everything else alone", async () => {
-  const at = binding({ engine: "claude", session: "sess-1", title: "plan" }, {
-    "notes/plan.md": "---\nchat-agent-session: claude:sess-1\ntopic: kitchen\n---\n\n# Plan\n",
-  })
-  await Effect.runPromise(setOpens(at, { path: "notes/plan.md", beside: true }))
-  expect(at.docs).toHaveLength(1)
-  expect(at.docs[0]?.text).toBe("---\nchat-agent-session: claude:sess-1\ntopic: kitchen\nchat-opens: beside\n---\n\n# Plan\n")
-})
-
-/** ...AND `alone` IS WRITTEN OUT, rather than the key being removed: a reader
- *  of the file can then tell an answer somebody gave from one nobody has. */
-test("the switch back writes `alone` in place", async () => {
-  const at = binding({ engine: "claude", session: "sess-1", title: "plan" }, {
-    "notes/plan.md": "---\nchat-agent-session: claude:sess-1\nchat-opens: beside\n---\n\n# Plan\n",
-  })
-  await Effect.runPromise(setOpens(at, { path: "notes/plan.md", beside: false }))
-  expect(at.docs[0]?.text).toBe("---\nchat-agent-session: claude:sess-1\nchat-opens: alone\n---\n\n# Plan\n")
-})
-
-test("a note that already says it is not written again", async () => {
-  const at = binding({ engine: "claude", session: "sess-1", title: "plan" }, {
-    "notes/plan.md": "---\nchat-agent-session: claude:sess-1\nchat-opens: beside\n---\n\n# Plan\n",
-  })
-  await Effect.runPromise(setOpens(at, { path: "notes/plan.md", beside: true }))
-  expect(at.docs).toEqual([])
-})
-
-/** A SWITCH IS ABOUT A CHAT, so a note with none is refused in words and its
- *  file is left exactly as it was. */
-test("a note with no chat on it refuses, and writes nothing", async () => {
-  const at = binding(null, { "notes/plan.md": "# Plan\n" })
-  const said = await Effect.runPromise(Effect.flip(setOpens(at, { path: "notes/plan.md", beside: true })))
-  expect(said.reason).toContain("notes/plan.md")
-  expect(at.docs).toEqual([])
-})
-
 // ── and the tie, written back onto a note that stopped naming it ───────
 
 /** THE ROSTER'S TWO READINGS, as a gesture is handed them: what can be seated,
@@ -362,8 +325,19 @@ test("a retie writes the conversation back into the note's front matter", async 
   await Effect.runPromise(retie(at, roster(true), { node: "/notes/plan.md", agent: "claude", session: "sess-1" }))
   expect(at.docs).toHaveLength(1)
   expect(at.docs[0]?.text).toBe("---\ntopic: kitchen\nchat-agent-session: claude:sess-1\n---\n\n# Plan\n")
-  // THE SWITCH IS NOT PART OF IT: restoring a tie restores the tie.
+  // NO OTHER KEY IS TOUCHED: restoring a tie restores the tie.
   expect(at.docs[0]?.text).not.toContain("chat-opens")
+})
+
+/** AN OLDER OLAI'S `chat-opens:` LINE IS NOT OLAI'S ANY MORE — it is read by
+ *  nothing and rewritten by nothing, so a retie onto the note it sits in
+ *  leaves it byte for byte where the person's file has it. */
+test("a retie leaves a note's existing `chat-opens:` line exactly as it was", async () => {
+  const was = "---\nchat-opens: beside\ntopic: kitchen\n---\n\n# Plan\n"
+  const at = binding(null, { "notes/plan.md": was })
+  await Effect.runPromise(retie(at, roster(true), { node: "/notes/plan.md", agent: "claude", session: "sess-1" }))
+  expect(at.docs[0]?.text).toBe("---\nchat-opens: beside\ntopic: kitchen\nchat-agent-session: claude:sess-1\n---\n\n# Plan\n")
+  expect(at.docs[0]?.was).toBe(was)
 })
 
 test("a retie onto something that is not there refuses in words and writes nothing", async () => {

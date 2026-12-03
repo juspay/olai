@@ -136,9 +136,9 @@ import { kinds } from "./kinds.ts"
 // below carries, and the one the STANDING reservation on that key spends
 // (`./policy.ts`, enforced at every agent face whether or not this row is
 // composed). One word, one answer.
-import { OPENS, SEATS } from "./policy.ts"
+import { SEATS } from "./policy.ts"
 import { roster as agentsRoster, type RosterReading } from "./server/agents.ts"
-import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setOpens, setSleeping, startAgentSession } from "./server/binding.ts"
+import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setSleeping, startAgentSession } from "./server/binding.ts"
 import { scopeThrough } from "./server/doorbell.ts"
 import { inBundleOrder } from "./server/order.ts"
 import { contextFor } from "./server/context.ts"
@@ -745,7 +745,6 @@ export default definePlugin({
       changed: Effect.sync(() => void mine?.cells.sessionsRevision.set(++sessionsRevision)),
       boundAt: (item) => nodeAgents.nodeAt(item),
       key: () => nodeAgents.key(),
-      opensKey: () => nodeAgents.opensKey(),
       write: (node, value) =>
         Effect.mapError(ops.prop({ node, key: nodeAgents.key(), value }), asFailure),
       remove: (node) =>
@@ -918,14 +917,6 @@ export default definePlugin({
             Effect.tap(() => published),
           )
           : Effect.fail(new UsageFailure({ reason: SLEEP_OFF })),
-      // WHERE A NOTE'S CHAT OPENS — the same permit the tie's writes take,
-      // because it is the same block of the same file: a switch flipped while
-      // a start is writing the tie would otherwise race it through the gate
-      // and lose one of the two keys (`./server/binding.ts`).
-      setOpens: ({ input }: { input: { path: string; beside: boolean } }) =>
-        bindingPermit.withPermit(setOpens(binding, input)).pipe(
-          Effect.tap(() => published),
-        ),
       closeAgent: ({ input }: { input: { node: string } }) =>
         bindingPermit.withPermit(closeAgent(binding, input)).pipe(
           // Publish after the tie is gone: the seat closes and the roster
@@ -1228,7 +1219,6 @@ export default definePlugin({
         doc: (path, text, was) => Effect.asVoid(gate.run({ op: "doc", file: path, text, was }, "move")),
         remove: (node) => Effect.asVoid(gate.run({ op: "prop", id: node, key: nodeAgents.key(), value: "" }, "move")),
         key: nodeAgents.key,
-        opensKey: nodeAgents.opensKey,
         log: (line) => Effect.logInfo(line),
       })).pipe(
         Effect.tap((ran) => Effect.sync(() => { moved = ran })),
@@ -1424,16 +1414,15 @@ export default definePlugin({
             // package owns — invisible while there was one forbidden key and
             // untrue of half its subjects the moment there were two.
             //
-            // FOUR KINDS, FOUR CLAUSES: the binding, the sleep memo, the
-            // sleep mark and the note's *opens* switch are forbidden for
-            // different reasons, and a table (a MAP on the rule) rather than
-            // a set is what lets each carry the reason it is one
+            // THREE KINDS, THREE CLAUSES: the binding, the sleep memo and the
+            // sleep mark are forbidden for different reasons, and a table (a
+            // MAP on the rule) rather than a set is what lets each carry the
+            // reason it is one
             // (`@olai/ops`' `door.ts` argues the shape).
             () => [
               ...nodeAgents.keys().map((key) => ({ key, says: SEATS })),
               ...nodeAgents.sleptKeys().map((key) => ({ key, says: MEMO })),
               ...nodeAgents.sleepKeys().map((key) => ({ key, says: SLEEPING_MARK })),
-              ...nodeAgents.opensKeys().map((key) => ({ key, says: OPENS })),
             ],
             "chat-agent",
             // ...AND WHERE IT MAY WRITE WHILE A PASS IS TIDYING THIS NODE. The

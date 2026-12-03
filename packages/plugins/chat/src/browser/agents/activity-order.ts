@@ -27,21 +27,15 @@ const byLatest = (a: Row, b: Row): number =>
 const band = (row: Row): number => awake(row.standing) ? AWAKE.indexOf(row.standing) : AWAKE.length
 
 /**
- * WHAT IS AWAKE, FIRST — then everything else by when it was last heard.
+ * WHAT IS AWAKE, FIRST — then everything else by when it was last heard: the
+ * palette's order, where a person searches every chat rather than moving
+ * between the few that are awake (the sidebar's order is `./chats-order.ts`).
  *
- * The list used to be sorted by speech alone, and that is a list that cannot
- * answer the question a person asks it: eight agents may be awake at once, and
- * when a ninth is refused for want of a seat the only thing worth knowing is
- * WHICH EIGHT. A chat that spoke ten minutes ago and is now asleep sorted
- * above an agent waiting on an answer, and ten sleeping ones could push every
- * awake row off the end of a ten-row column.
- *
- * The order inside each band is still the old one — newest speech, then vault
- * edit for agents nobody has heard from — so this is the same list with the
- * live chats lifted out of it, rather than a different list. SORTING NEVER
- * FILTERS: every row the roster holds comes back, and the sidebar's cap is
- * applied to the ANSWER (`./Agents.tsx`), which is what keeps an awake row
- * from being hidden by ten sleeping ones. The palette uses the uncapped answer.
+ * Eight agents may be awake at once, and when a ninth is refused for want of
+ * a seat the only thing worth knowing is WHICH EIGHT, so the live chats are
+ * lifted out of the list rather than sorted among it. The order inside each
+ * band is newest speech, then vault edit for agents nobody has heard from.
+ * SORTING NEVER FILTERS: every row the roster holds comes back.
  */
 export const byActivity = (rows: ReadonlyArray<Row>): ReadonlyArray<Row> =>
   rows.toSorted((a, b) => band(a) - band(b) || byLatest(a, b))

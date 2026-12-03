@@ -40,6 +40,7 @@ import { unfold } from "./folding.ts"
 import { agentReadings } from "./reading.ts"
 import { routeOfItem } from "./here.ts"
 import { chatRouteOf } from "./route.ts"
+import { nextNeeding } from "./chats-order.ts"
 /** Opening a conversation marks it visited and unfolds it — under its row, so
  *  the outline it came from still holds the conversation when the reader goes
  *  back. A chat with no conversation yet has nothing to unfold. */
@@ -87,4 +88,28 @@ export const focusAgent = (nav: PressDoors, row: Row): void => {
   if (press.kind === "focus") nav.focus(press.index)
   else if (!nav.bringForward(press.page) && !nav.openTab(press.pair)) nav.open(press.pair)
   agentReadings()?.visit(row.id)
+}
+/**
+ * ...AND THE OTHER PRESS: `Alt` + click on a row, or *Open beside* in its
+ * `•••`. The conversation goes in the pane to the right of the one with the
+ * caret, in the tab in front, reusing a pane already there — and where a pane
+ * of this tab already shows it, that pane is focused instead, the drawn-once
+ * rule (`./beside.ts`).
+ */
+export type BesideDoors = Pick<NavigationRouter, "panes" | "focus" | "focusIndex" | "openRight">
+export const besideAgent = (nav: BesideDoors, row: Row): void => {
+  const at = drawnIn(nav.panes().map((pane) => pane.route()), row.id)
+  if (at !== null) nav.focus(at)
+  else nav.openRight(nav.focusIndex(), chatRouteOf(itemOf(row.id)))
+  agentReadings()?.visit(row.id)
+}
+/**
+ * THE NEXT CHAT THAT NEEDS YOU, pressed: after the one in front, in the
+ * Chats list's order, wrapping (`./chats-order.ts`'s `nextNeeding`). With none
+ * waiting it does nothing. The count beside the list's heading and
+ * `Cmd`/`Ctrl` + `J` are both this.
+ */
+export const focusNextNeeding = (nav: PressDoors, seated: ReadonlyArray<Row>, inFront: (row: Row) => boolean): void => {
+  const next = nextNeeding(seated, seated.find(inFront)?.id)
+  if (next !== undefined) focusAgent(nav, next)
 }

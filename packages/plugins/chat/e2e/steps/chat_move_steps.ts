@@ -48,16 +48,10 @@ const rowOf = (world: OlaiWorld, id: string): Record<string, unknown> => {
 const agentOf = (row: Record<string, unknown>): unknown =>
   ((row.custom ?? {}) as Record<string, unknown>)["chat-agent-session"];
 
-Then("the note {string} carries the tie {string} and opens alone", async function (this: OlaiWorld, note: string, tie: string) {
-  await this.waitUntil(async () => matterOf(this, note)["chat-agent-session"] === tie,
-    `${note} to carry the tie ${tie}`, HYDRATION_TIMEOUT);
-  assert.equal(matterOf(this, note)["chat-opens"], "alone", `${note} does not say how its chat opens`);
-});
-
 Then("the note {string} carries the tie {string} and nothing else", function (this: OlaiWorld, note: string, tie: string) {
   const matter = matterOf(this, note);
   assert.equal(matter["chat-agent-session"], tie, `${note}'s tie was rewritten`);
-  assert.equal(matter["chat-opens"], undefined, `${note} was given a chat-opens it never had`);
+  assert.deepEqual(Object.keys(matter), ["chat-agent-session"], `${note} was given a key it never had`);
 });
 
 /** The row the move untied: still there, still titled, still holding what was

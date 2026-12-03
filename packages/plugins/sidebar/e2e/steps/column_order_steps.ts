@@ -27,7 +27,6 @@ const PART: Readonly<Record<string, string>> = {
   Agenda: selector(PLUGIN_TESTID.agendaLink),
   Today: selector(PLUGIN_TESTID.calendarToday),
   Inbox: selector(PLUGIN_TESTID.inboxLink),
-  "Needs you": selector(PLUGIN_TESTID.agentNeedsYou),
   Pinned: selector(PLUGIN_TESTID.pinShelf),
   Files: selector(PLUGIN_TESTID.sidebarFiles),
   Chats: selector(PLUGIN_TESTID.agentRoster),

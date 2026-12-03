@@ -93,11 +93,11 @@ export const createAgentReadings = (agents: Roster) => {
   const [visits, setVisits] = createStore<Record<string, Visited | undefined>>({})
   const [resumed, setResumed] = createStore<Record<string, Visited | undefined>>({})
   type Surface = { readonly element: () => HTMLElement | undefined; readonly shown: () => boolean }
-  /** Where a door lands: Needs you, and the Chats list, drawn below the files
-   *  — where the phone's Chats thumb lands when nothing needs anybody. */
-  const surfaces = { needs: new Set<Surface>(), roster: new Set<Surface>() }
-  const drawnIn = (rows: ReadonlySet<Surface>) =>
-    [...rows].find(row => row.shown() && row.element()?.isConnected === true)
+  /** Where a door lands: the Chats list — where the phone's Chats thumb puts
+   *  the caret. */
+  const surfaces = new Set<Surface>()
+  const drawnSurface = () =>
+    [...surfaces].find(row => row.shown() && row.element()?.isConnected === true)
   let alive = true
   onCleanup(() => { alive = false; for (const entry of conversations.values()) entry.dispose(); conversations.clear(); for (const stop of [...awaitingEmpty.values()]) stop(); for (const entry of cache.values()) entry.dispose(); cache.clear() })
   const ui = (to: PanelAddress) => {
@@ -257,16 +257,14 @@ export const createAgentReadings = (agents: Roster) => {
     // compute ({@link surfaceOf}), so a withdrawn activation's registration
     // leaves with the effect's own cleanup and the replacement's is made
     // against the reading that replaced it.
-    surface: (which: "needs" | "roster", element: () => HTMLElement | undefined, shown: () => boolean) => {
+    surface: (element: () => HTMLElement | undefined, shown: () => boolean) => {
       const row = { element, shown }
-      surfaces[which].add(row)
-      return () => { surfaces[which].delete(row) }
+      surfaces.add(row)
+      return () => { surfaces.delete(row) }
     },
-    focusNeeds: () => { drawnIn(surfaces.needs)?.element()?.focus() },
-    /** The conversations, as a door lands on them: Needs you when anything is
-     *  waiting on a person, else the Chats list — focused, so the column
-     *  scrolls it into view wherever it stands. */
-    focusConversations: () => { (drawnIn(surfaces.needs) ?? drawnIn(surfaces.roster))?.element()?.focus() },
+    /** The Chats list, as a door lands on it — focused, so the column scrolls
+     *  it into view wherever it stands. */
+    focusConversations: () => { drawnSurface()?.element()?.focus() },
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
       setVisits((all) => { if (to === undefined) delete all[node]; else said(all, node, to) })
@@ -302,24 +300,23 @@ export const holdAgentReadings = held.hold
 export const agentReadings = held.read
 
 /**
- * ONE SURFACE REGISTERED WITH WHICHEVER READINGS ARE HELD — the chat column's
- * two landing places (`./Agents.tsx`), as a tracked read rather than a value
- * taken once in a component body.
+ * THE CHATS LIST REGISTERED WITH WHICHEVER READINGS ARE HELD — the chat
+ * column's landing place (`./Agents.tsx`), as a tracked read rather than a
+ * value taken once in a component body.
  *
  * The compute is the whole of the reactive read, so an activation that leaves
  * takes its registration with it and one that arrives gets the surface the
  * component is still drawing.
  */
 export const surfaceOf = (
-  which: "needs" | "roster",
   element: () => HTMLElement | undefined,
   shown: () => boolean,
 ): void => {
   createEffect(() => held.read(), readings => {
     if (readings === undefined) return
-    const withdraw = readings.surface(which, element, shown)
+    const withdraw = readings.surface(element, shown)
     return withdraw
-  })
+  }, { name: "chats.surface" })
 }
 
 /**

@@ -41,9 +41,9 @@ export const talking = (row: Pick<NodeAgentRow, "session" | "unopened"> | undefi
 export const seated = (standing: Standing): boolean => awake(standing) || standing === "gone"
 
 /** What each standing is called, how it is painted, and what it means. One table
- *  is read by every face that says HOW AN AGENT STANDS — the Needs you region's
- *  dot, the aside on the outline row, the palette row's hint, and the Chats
- *  row's dot, which is drawn for an awake agent and for no other
+ *  is read by every face that says HOW AN AGENT STANDS — the Chats row's dot
+ *  and its mark on the folded strip, the aside on the outline row, the palette
+ *  row's hint. The dot is drawn for a chat holding a seat and for no other
  *  (`./Agents.tsx`: a sleeping chat is a thing that is there, not a thing that
  *  is doing something). A row carries its standing as `data-standing` whatever
  *  it draws.
@@ -55,9 +55,9 @@ export const seated = (standing: Standing): boolean => awake(standing) || standi
  *  a preference can delete is a cue that stops being told to the reader who
  *  needed it most, so the fact is drawn twice: a ring that is there whatever
  *  the reader asked for, and a pulse on top of it for whoever is happy to
- *  watch things move. `doing` is not available to say it with — the Chats
- *  column paints a row that NEEDS YOU in that colour, and two standings one
- *  colour apart from nothing is the bug this paragraph is about.
+ *  watch things move. `doing` is not available to say it with — it is the
+ *  needs-you dot, and two standings one colour apart from nothing is the bug
+ *  this paragraph is about.
  *
  *  AND THE HALO IS AN `outline`, NOT A `ring`, WHICH IS THE SAME ARGUMENT ONE
  *  PREFERENCE FURTHER ON. Tailwind's `ring-*` compiles to a `box-shadow`, and

@@ -13,7 +13,7 @@ export const createReveal = (router: Router) => {
     const held = agentReadings()
     const first = needing(held?.agents.rows() ?? []).find(row => row.standing === "needs-you")
     if (first === undefined) {
-      held?.focusNeeds()
+      held?.focusConversations()
       return
     }
     held?.visit(first.id)

@@ -81,8 +81,8 @@ afterEach(() => {
 test("two node scopes work together, then an idle one is reaped and woken in place", async () => {
   const { run, fork, said } = logging()
   let nodes: ReadonlyArray<NodeAgent> = [
-    { kind: "node", beside: false, id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2 },
-    { kind: "node", beside: false, id: "two", file: "Work.olai", title: "two", engine: "beta", session: null, memory: 3 },
+    { kind: "node", id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2 },
+    { kind: "node", id: "two", file: "Work.olai", title: "two", engine: "beta", session: null, memory: 3 },
   ]
   const released: Array<string> = []
   const alphaTab = Scope.makeUnsafe()
@@ -277,7 +277,6 @@ const NODE_ONE: NodeAgent = {
   session: "remembered",
   memory: 2,
   kind: "node",
-  beside: false,
 }
 
 const opened = (said: ReadonlyArray<{ message: string }>): number =>
@@ -592,8 +591,8 @@ test("the record sheds the conversation capacity evicts", async () => {
   const record = liveIn(local)
   const nodes: ReadonlyArray<NodeAgent> = [
     NODE_ONE,
-    { kind: "node", beside: false, id: "two", file: "Work.olai", title: "two", engine: "alpha", session: "second", memory: 2 },
-    { kind: "node", beside: false, id: "three", file: "Work.olai", title: "three", engine: "alpha", session: "third", memory: 2 },
+    { kind: "node", id: "two", file: "Work.olai", title: "two", engine: "alpha", session: "second", memory: 2 },
+    { kind: "node", id: "three", file: "Work.olai", title: "three", engine: "alpha", session: "third", memory: 2 },
   ]
   const it = await restartable({
     local,
@@ -625,7 +624,7 @@ test("the record follows the live set as slots open and go", async () => {
   const record = liveIn(local)
   let nodes: ReadonlyArray<NodeAgent> = [
     NODE_ONE,
-    { kind: "node", beside: false, id: "two", file: "Work.olai", title: "two", engine: "alpha", session: "second", memory: 2 },
+    { kind: "node", id: "two", file: "Work.olai", title: "two", engine: "alpha", session: "second", memory: 2 },
   ]
   const it = await restartable({ local, record, nodes: () => nodes, roster: () => [installed("alpha")] })
   try {
@@ -674,7 +673,6 @@ test("a shutdown during an explicit opening leaves no scope, no ticket and no pr
     session: "remembered",
     memory: 2,
     kind: "node",
-    beside: false,
   }
   // REMEMBERED, so the boot goes straight for the node scope rather than
   // through a root session first — the longest walk, and the one with a
@@ -760,7 +758,6 @@ test(`a shutdown that lands mid-acquisition during ${path} leaves nothing behind
     session: null,
     memory: 2,
     kind: "node",
-    beside: false,
   }
   const minted: Array<string> = []
   const released: Array<string> = []
@@ -811,8 +808,8 @@ test(`a shutdown that lands mid-acquisition during ${path} leaves nothing behind
 test("the cap reaps an idle scope, refuses a busy one, and holds its one-shot wake", async () => {
   const { run, fork, said } = logging()
   let nodes: ReadonlyArray<NodeAgent> = [
-    { kind: "node", beside: false, id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2 },
-    { kind: "node", beside: false, id: "two", file: "Work.olai", title: "two", engine: "beta", session: null, memory: 3 },
+    { kind: "node", id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2 },
+    { kind: "node", id: "two", file: "Work.olai", title: "two", engine: "beta", session: null, memory: 3 },
   ]
   const released: Array<string> = []
   const chat = await run(make({
@@ -908,7 +905,7 @@ test("the cap reaps an idle scope, refuses a busy one, and holds its one-shot wa
 test("put to sleep closes a busy scope, announces the seat and leaves the chat openable", async () => {
   const { run, fork, said } = logging()
   let nodes: ReadonlyArray<NodeAgent> = [
-    { kind: "node", beside: false, id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2 },
+    { kind: "node", id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2 },
   ]
   const released: Array<string> = []
   const seats: Array<string> = []
@@ -1011,8 +1008,8 @@ test("node wake picks are off by default, independent, durable and clear the liv
   const local = ephemeralLocalState()
   const scoping = await run(scopesIn(local))
   const nodes: ReadonlyArray<NodeAgent> = [
-    { kind: "node", beside: false, id: "one", file: "Work.olai", title: "one", engine: "alpha", session: "one-session", memory: 2 },
-    { kind: "node", beside: false, id: "two", file: "Work.olai", title: "two", engine: "beta", session: "two-session", memory: 3 },
+    { kind: "node", id: "one", file: "Work.olai", title: "one", engine: "alpha", session: "one-session", memory: 2 },
+    { kind: "node", id: "two", file: "Work.olai", title: "two", engine: "beta", session: "two-session", memory: 3 },
   ]
   const one = { agent: "alpha", session: "one-session" }
   const two = { agent: "beta", session: "two-session" }
@@ -1077,7 +1074,7 @@ test("node wake picks are off by default, independent, durable and clear the liv
 test("trash releases a running node and takes its scopes with it", async () => {
   let present = true
   let released = false
-  const node: NodeAgent = { kind: "node", beside: false, id: "trashed", file: "Work.olai", title: "trashed", engine: "alpha", session: "stored", memory: 1 }
+  const node: NodeAgent = { kind: "node", id: "trashed", file: "Work.olai", title: "trashed", engine: "alpha", session: "stored", memory: 1 }
   const local = ephemeralLocalState()
   const scoping = await run(scopesIn(local))
   const overheard = await run(sessionsIn(local))
@@ -1148,7 +1145,7 @@ const withLaggingBinding = async (use: (bench: {
   let minted = 0
   let back = 0
   let node: NodeAgent = {
-    kind: "node", beside: false, id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2,
+    kind: "node", id: "one", file: "Work.olai", title: "one", engine: "alpha", session: null, memory: 2,
   }
   let claimed: string | null = null
   let ask: Effect.Effect<void> = Effect.void

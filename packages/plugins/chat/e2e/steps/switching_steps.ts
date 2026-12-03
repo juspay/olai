@@ -41,14 +41,14 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
   await world.intoReach(row);
   const point = await row.boundingBox();
   assert.ok(point, `the Chats row for ${name} has no box`);
-  await world.page.evaluate(({ row, lane, page, entry, key }) => {
+  await world.page.evaluate(({ row, page, entry, key }) => {
     const clock = Promise.withResolvers<number>();
     Object.assign(window, { switchClock: clock.promise });
     document.addEventListener("pointerdown", () => {
       const start = performance.now();
       const ready = (): boolean => {
         if (document.querySelector(row)?.getAttribute("aria-current") !== "page") return false;
-        const shown = document.querySelector(`${lane}[data-lane-front="true"] ${page}[data-item="${CSS.escape(key)}"]`);
+        const shown = document.querySelector(page);
         if (shown === null) return false;
         const rows = shown.querySelectorAll(entry);
         const newest = rows[rows.length - 1];
@@ -64,9 +64,8 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
       requestAnimationFrame(tick);
     }, { once: true, capture: true });
   }, {
-    row: `${ROSTER} ${ROW}[data-agent="${key}"]`,
-    lane: selector(LAYOUT.lane),
-    page: selector(TESTID.chatPage),
+    row: `${ROSTER} ${ROW}${attr("data-agent", key)}`,
+    page: `${selector(LAYOUT.lane)}${attr("data-lane-front", "true")} ${selector(TESTID.chatPage)}${attr("data-item", key)}`,
     entry: selector(TESTID.chatEntry),
     key,
   });

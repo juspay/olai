@@ -23,7 +23,6 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 
 const BAR = selector(TESTID.thumbs);
-const NEEDS = selector(PLUGIN_TESTID.agentNeedsYou);
 const CHATS = selector(PLUGIN_TESTID.thumbChats);
 const ROSTER = selector(PLUGIN_TESTID.agentRoster);
 const AGENDA_PAGE = selector(PLUGIN_TESTID.agendaPage);
@@ -117,18 +116,9 @@ Then("the Chats thumb counts nobody", async function (this: OlaiWorld) {
   assert.strictEqual((await this.page.locator(CHATS).innerText()).trim(), "Chats", "a zero is a number nobody acts on, so none is drawn");
 });
 
-/** The drawer is open and keyboard focus is inside Needs you — the thumb put
- *  the caret where the waiting agent is, not merely on the drawer. */
-Then("the caret is on Needs you", async function (this: OlaiWorld) {
-  await this.page.locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(
-    () => this.page.evaluate((needs) => document.querySelector(needs)?.contains(document.activeElement) === true, NEEDS),
-    "the caret to land inside Needs you",
-  );
-});
-
-/** ...and with nobody waiting, the caret is on the Chats list below the files,
- *  and the drawer has scrolled it onto the screen. */
+/** The caret is on the Chats list, and the drawer has scrolled it onto the
+ *  screen — whether or not a chat waits on an answer, the list is where the
+ *  thumb lands. */
 Then("the caret is on Chats, in view", async function (this: OlaiWorld) {
   await this.page.locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(

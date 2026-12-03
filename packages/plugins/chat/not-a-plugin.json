@@ -57,14 +57,17 @@
     "src/browser/navigation.ts": 3,
     "src/browser/agents/above.ts": 2,
     "src/browser/agents/AgentAbove.tsx": 2,
-    "src/browser/agents/Agents.tsx": 3,
-    "src/browser/agents/focus.ts": 2
+    "src/browser/agents/Agents.tsx": 4,
+    "src/browser/agents/ChatRowMenu.tsx": 2,
+    "src/browser/agents/ChatsRail.tsx": 2,
+    "src/browser/agents/focus.ts": 3
   },
   "outlines": {
     "src/adapter.ts": 2,
     "src/browser/pages.ts": 2
   },
   "search": {
+    "src/browser.tsx": 1,
     "src/browser/agents/AgentPalette.ts": 5,
     "src/browser/agents/new-chat-level.ts": 3,
     "src/browser/chat/Composer.tsx": 1,
@@ -83,8 +86,10 @@
     "src/settings.ts": 2,
     "src/wire/members.ts": 2
   },
+  "//sidebar": "`olai.sidebar.asleep-chats` is the browser preference's key, named in the `olai.sidebar.*` family every fold in the column is kept under; it reaches no sidebar row.",
   "sidebar": {
-    "src/browser.tsx": 2
+    "src/browser.tsx": 1,
+    "src/browser/agents/asleep-fold.ts": 1
   },
   "trash": {
     "src/sleep.ts": 2

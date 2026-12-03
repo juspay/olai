@@ -271,16 +271,13 @@ export const CHAT_BAR_CHIP = selector(TESTID.chatBarChip);
 export const CHAT_BAR_PANEL = selector(TESTID.chatBarPanel);
 /** How the chat stands, at the right of that line — read-only here. */
 export const CHAT_PAGE_STANDING = selector(TESTID.chatPageStanding);
-/** *Open <name> beside ›*, and what it reads once a pane has the item. */
-export const CHAT_OPEN_BESIDE = selector(TESTID.chatOpenBeside);
+/** The chat's name in that line — the door to the item, beside the chat. */
+export const CHAT_SUBJECT_DOOR = selector(TESTID.chatSubjectDoor);
 /** ...and the opposite verb, wherever the ITEM is drawn: *Open beside ›* puts
  *  the conversation in the pane on the right, and reads *Shown beside* — what
  *  a fold, a node's page and the line at the top of a note say in place of a
  *  conversation that is already in a pane — once one has it. */
 export const CHAT_BESIDE = selector(TESTID.chatBeside);
-/** A note's switch for where its chat opens; `data-beside` is the answer. */
-export const CHAT_OPENS = selector(TESTID.chatOpens);
-export const CHAT_OPENS_SWITCH = selector(TESTID.chatOpensSwitch);
 /** WHAT THE PAGE SAYS WHEN THE NOTE IS GONE from the directory, and when the
  *  note is still there but has stopped naming this conversation — with the
  *  one press that writes the tie back. */

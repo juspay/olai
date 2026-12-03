@@ -5,8 +5,8 @@
  * The CONVERSATION on this page is addressed by the ordinary chat vocabulary
  * (`./chat_steps.ts`): the page draws the same `agentPageHead`/`agentPageFoot`
  * a node's page does, under the same `data-agent`, so `world.chat(…)` finds it
- * with no special case. What is here is what the PAGE adds — its head, the
- * switch saying where a note's chat opens, and *Open <name> beside*.
+ * with no special case. What is here is what the PAGE adds — its head and
+ * *Open <name> beside*.
  */
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
@@ -34,9 +34,7 @@ import {
   CHAT_ABOUT,
   CHAT_AGENT,
   CHAT_FILE_MARK,
-  CHAT_OPEN_BESIDE,
-  CHAT_OPENS,
-  CHAT_OPENS_SWITCH,
+  CHAT_SUBJECT_DOOR,
   CHAT_PAGE,
   CHAT_PAGE_GONE,
   CHAT_BAR_CHIP,
@@ -53,7 +51,6 @@ import {
   CHAT_WATCHING,
   CHAT_WATCHING_TASK,
 } from "../selectors.ts";
-import { matterOf } from "./chat_about_steps.ts";
 
 /** The chat page in front, whatever it is about. */
 const page = (world: OlaiWorld): Locator => world.frontLane().locator(CHAT_PAGE);
@@ -252,66 +249,37 @@ Then("the agent has said nothing yet", async function (this: OlaiWorld) {
   assert.equal(await page(this).locator(CHAT_SAID).count(), 0, "the agent answered something nobody sent");
 });
 
-// ── where a note's chat opens ──────────────────────────────────────────
+// ── the item, beside its chat: the chat's name is the door ──────────────
 
-Then("the chat page says it opens {string}", async function (this: OlaiWorld, words: string) {
-  const line = page(this).locator(CHAT_OPENS);
-  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await line.locator(CHAT_OPENS_SWITCH).innerText()).trim() === words,
-    `the switch to read ${JSON.stringify(words)}`, HYDRATION_TIMEOUT);
-  assert.equal(await line.getAttribute("data-beside"), String(words !== "alone"));
+When("I press the chat's name on its page", async function (this: OlaiWorld) {
+  const door = page(this).locator(CHAT_SUBJECT_DOOR);
+  await door.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.press(door);
 });
 
-Then("the chat page has no opens switch", async function (this: OlaiWorld) {
-  const here = page(this);
-  await here.locator(CHAT_AGENT).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  assert.equal(await here.locator(CHAT_OPENS).count(), 0, "a node's chat page drew an opens switch");
-});
+/** What the name offers, read off the name a screen reader is given — the
+ *  visible words are the chat's name alone. */
+const offers = async (world: OlaiWorld, said: string) => {
+  const door = page(world).locator(CHAT_SUBJECT_DOOR);
+  await door.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(async () => await door.getAttribute("aria-label") === said,
+    `the chat's name to say "${said}"`, HYDRATION_TIMEOUT);
+  return door;
+};
 
-When("I press the opens switch", async function (this: OlaiWorld) {
-  const control = page(this).locator(CHAT_OPENS_SWITCH);
-  await control.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.press(control);
-});
-
-/** WHAT THE NOTE ITSELF SAYS, which is where the answer lives: `chat-opens` in
- *  its own front matter, readable by a person and carried by a `git pull`. */
-Then("the note {string} says it opens {string}", async function (this: OlaiWorld, note: string, answer: string) {
-  await this.waitUntil(async () => matterOf(this, note)["chat-opens"] === answer,
-    `${note} to say \`chat-opens: ${answer}\``, POLL_TIMEOUT);
-});
-
-// ── the item, beside its chat ──────────────────────────────────────────
-
-When("I press Open beside on the chat page", async function (this: OlaiWorld) {
-  const button = page(this).locator(CHAT_OPEN_BESIDE);
-  await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.press(button);
-});
-
-Then("the chat page offers to open {string} beside", async function (this: OlaiWorld, name: string) {
-  const button = page(this).locator(CHAT_OPEN_BESIDE);
-  await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await button.innerText()).trim() === `Open ${name} beside ›`,
-    `the button to offer to open ${name} beside`, HYDRATION_TIMEOUT);
+Then("the chat's name offers to open {string} beside", async function (this: OlaiWorld, name: string) {
+  await offers(this, `Open ${name} beside`);
 });
 
 /** ...AND ON A PHONE IT IS THE SAME VERB WITHOUT THE COLUMN: the panes are a
- *  strip of tabs there, so the door reads *Open <name> ›* and the press puts
- *  the item in the next tab. */
-Then("the chat page offers to open {string}", async function (this: OlaiWorld, name: string) {
-  const button = page(this).locator(CHAT_OPEN_BESIDE);
-  await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await button.innerText()).trim() === `Open ${name} ›`,
-    `the button to offer to open ${name}`, HYDRATION_TIMEOUT);
+ *  strip of tabs there, so the press puts the item in the next tab. */
+Then("the chat's name offers to open {string}", async function (this: OlaiWorld, name: string) {
+  await offers(this, `Open ${name}`);
 });
 
-Then("the chat page says the item is shown beside", async function (this: OlaiWorld) {
-  const button = page(this).locator(CHAT_OPEN_BESIDE);
-  await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => await button.getAttribute("data-beside") === "true"
-    && (await button.innerText()).trim() === "Shown beside",
-    "the button to read Shown beside", HYDRATION_TIMEOUT);
+Then("the chat's name says {string} is shown beside", async function (this: OlaiWorld, name: string) {
+  const door = await offers(this, `${name} is shown beside`);
+  assert.equal(await door.getAttribute("data-beside"), "true");
 });
 
 /**

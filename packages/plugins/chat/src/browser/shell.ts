@@ -4,9 +4,9 @@
  *
  * One reading: whether the viewport is at the phone/desktop split. Below it
  * the panes are a STRIP OF TABS, one at a time (`olai-plugin-layout`'s
- * `Panes.tsx`), so "beside" names nothing a reader would see — the chat page's
- * own door says *Open <name> ›* there and puts the item in the next tab
- * (`./agents/OpenBeside.tsx`).
+ * `Panes.tsx`), so "beside" names nothing a reader would see — the chat's name
+ * on its page puts the item in the next tab there instead
+ * (`./agents/SubjectDoor.tsx`).
  *
  * It arrives on `layout.shell` (`olai-plugin-layout/contract`), declared on
  * `../browser.tsx`'s `shell` component. A COMPONENT AND NOT THE ROW, and that

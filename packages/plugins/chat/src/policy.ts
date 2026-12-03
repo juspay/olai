@@ -1,7 +1,6 @@
 /**
- * THE TIE AND THE SWITCH ARE NOT AN AGENT'S TO WRITE — reserved at olai's own
- * write door, in every build, whether or not this plugin's server row is
- * composed.
+ * THE TIE IS NOT AN AGENT'S TO WRITE — reserved at olai's own write door, in
+ * every build, whether or not this plugin's server row is composed.
  *
  * `chat-agent-session` is the one key in this plugin that decides WHICH
  * conversation an item is having: a row that carries it is a node agent, and a
@@ -9,9 +8,7 @@
  * could write it could seat itself on anything a person keeps — or drop its
  * own tie and leave the conversation nobody claims — in a single call.
  *
- * `chat-opens` is the other half of what a person decides about a note's
- * chat: whether it opens on its own or in the pane beside the page. Both are
- * choices somebody makes at the note, and neither is a machine's.
+ * It is a choice somebody makes at the item, and not a machine's.
  *
  * ## WHY IT IS STATIC, beside the per-session ticket that already forbids it
  *
@@ -52,13 +49,6 @@
 const SESSION_TYPE = "chat-agent-session"
 
 /**
- * ...AND THE SWITCH BESIDE IT, spelled here for {@link SESSION_TYPE}'s reason.
- * `./binding.ts`'s `OPENS_TYPE` is the same literal for the runtime, and
- * `packages/bundle/src/settings.test.ts` holds the two equal.
- */
-const OPENS_TYPE = "chat-opens"
-
-/**
  * WHY A WRITE OF THE TIE IS REFUSED — the sentence the refusal spends
  * verbatim (`@olai/ops`' `doorRefusal`), which is why it reads as a reason and
  * starts in lower case. The per-session ticket carries this same clause, so an
@@ -72,19 +62,4 @@ const OPENS_TYPE = "chat-opens"
 export const SEATS =
   "it is what ties a conversation to a node or a note, and that is a person's own gesture"
 
-/**
- * ...AND WHY A WRITE OF THE SWITCH IS REFUSED. `chat-opens` says whether a
- * note's chat opens on its own or in the pane beside the page, which is how
- * one person likes to read one note — a preference about a screen, decided at
- * the switch on the note's own line and nowhere else. An agent that could
- * write it would be rearranging somebody's panes from inside a turn, and
- * nothing it is ever asked to do needs that.
- *
- * A SECOND CLAUSE AND NOT THE TIE'S, because the two are forbidden for
- * different reasons and the refusal carries the reason it is about
- * (`@olai/ops`' `door.ts`, where the rule is a MAP for exactly this).
- */
-export const OPENS =
-  "it is whether a note's chat opens beside the page, and that is the person's choice on the note"
-
-export const writeReservations = [{ key: SESSION_TYPE, says: SEATS }, { key: OPENS_TYPE, says: OPENS }]
+export const writeReservations = [{ key: SESSION_TYPE, says: SEATS }]

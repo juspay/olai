@@ -158,7 +158,7 @@ A read answers with the same map a write would produce, so a key with no value i
 </details>
 
 <details>
-<summary>The <code>chat-agent-session</code> and <code>chat-opens</code> keys</summary>
+<summary>The <code>chat-agent-session</code> key</summary>
 
 ### `chat-agent-session`
 
@@ -179,17 +179,7 @@ An agent writing through olai cannot set this key, take it off, or change it, on
 
 ### `chat-opens`
 
-The second key a document's front matter keeps, beside the tie: where that document's chat opens when you press it in **Chats** or the palette.
-
-| Value | What it means |
-| --- | --- |
-| `alone` | the chat's own page, by itself |
-| `beside` | the document on the left and the chat on the right |
-| the key absent | the same as `alone` |
-
-The **Opens** switch on the chat's page writes it, and olai takes it off again when the chat is closed. Anything other than `beside` reads as `alone`. A row has no such key, so a row's chat always opens alone. A directory can put this type on a key of its own name too.
-
-An agent writing through olai cannot set this key, take it off, or change it either. That write is refused with *it is whether a note's chat opens beside the page, and that is the person's choice on the note*.
+An older olai kept a second key beside the tie, saying where a document's chat opened. olai does not read `chat-opens`: a press on a chat goes to that chat's own tab. A line already in one of your documents stays exactly where it is: olai never rewrites it and never takes it off, and you can delete it yourself whenever you like.
 
 </details>
 

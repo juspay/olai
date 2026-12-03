@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 import { panesOf, type Workspace } from "olai-plugin-navigation/workspace"
 
-import { focusAgent, pressOf, type PressDoors } from "./focus.ts"
+import { besideAgent, type BesideDoors, focusAgent, focusNextNeeding, pressOf, type PressDoors } from "./focus.ts"
 import { chatRouteOf } from "./route.ts"
 import type { Row } from "./roster.ts"
 
@@ -21,7 +21,7 @@ const INSTALL = zoomNode("install")
 const NODE_CHAT = chatRouteOf({ kind: "node", id: "install" })
 
 const row = (over: Partial<Row> = {}): Row => ({
-  id: "/notes/plan.md", kind: "note", beside: true, file: "notes/plan.md", title: "plan",
+  id: "/notes/plan.md", kind: "note", file: "notes/plan.md", title: "plan",
   engine: "one", session: "s1", memory: 0, waiting: 0, standing: "idle",
   said: null, seen: null, unread: false, sleeps: false, sleep: null, ...over,
 })
@@ -89,5 +89,57 @@ describe("the order a press tries its doors in", () => {
     const { nav, asked } = doors([HOUSE], { forward: false, tab: false })
     focusAgent(nav, row())
     expect(asked).toEqual(["bring forward", "open a tab", "open in place"])
+  })
+})
+
+describe("Alt + click, and Open beside", () => {
+  const doors = (routes: ReadonlyArray<Route>, focused: number) => {
+    const asked: Array<string> = []
+    const nav: BesideDoors = {
+      panes: () => routes.map((route) => ({ route: () => route })) as never,
+      focus: (index) => { asked.push(`focus ${index}`) },
+      focusIndex: () => focused,
+      openRight: (from, route) => { asked.push(`right of ${from}: ${JSON.stringify(route)}`) },
+    }
+    return { nav, asked }
+  }
+
+  test("the chat goes to the right of the pane with the caret, in the tab in front", () => {
+    const { nav, asked } = doors([HOUSE, INSTALL], 0)
+    besideAgent(nav, row())
+    expect(asked).toEqual([`right of 0: ${JSON.stringify(CHAT)}`])
+  })
+
+  test("a chat already in a pane of this tab is focused there instead", () => {
+    const { nav, asked } = doors([HOUSE, CHAT], 0)
+    besideAgent(nav, row())
+    expect(asked).toEqual(["focus 1"])
+  })
+})
+
+describe("the next chat that needs you", () => {
+  const needs = (id: string) => row({ id, kind: "node", file: "house.olai", title: id, standing: "needs-you" })
+  const idle = (id: string) => row({ id, kind: "node", file: "house.olai", title: id })
+  const pressed = (seated: ReadonlyArray<Row>, front: string | undefined) => {
+    const asked: Array<string> = []
+    const nav: PressDoors = {
+      panes: () => [] as never,
+      focus: () => {},
+      bringForward: (route) => { asked.push(JSON.stringify(route)); return true },
+      openTab: () => true,
+      open: () => {},
+    }
+    focusNextNeeding(nav, seated, (one) => one.id === front)
+    return asked
+  }
+
+  test("goes to the next waiting chat after the one in front, wrapping", () => {
+    const list = [needs("a"), idle("b"), needs("c")]
+    expect(pressed(list, "a")).toEqual([JSON.stringify(chatRouteOf({ kind: "node", id: "c" }))])
+    expect(pressed(list, "c")).toEqual([JSON.stringify(chatRouteOf({ kind: "node", id: "a" }))])
+  })
+
+  test("does nothing with none waiting", () => {
+    expect(pressed([idle("a"), idle("b")], "a")).toEqual([])
   })
 })

@@ -127,10 +127,11 @@ export const TESTID = {
   /** How the chat stands, at the right of the head. Read-only here: the page
    *  IS the conversation, so there is nothing for a press to unfold. */
   chatPageStanding: "chat-page-standing",
-  /** *Open <name> beside ›* — the item into the pane on the left, this chat
-   *  into the one on its right. Reads *Shown beside* where a pane already has
-   *  the item, and then only focuses it; `data-beside` is which of the two. */
-  chatOpenBeside: "chat-open-beside",
+  /** THE CHAT'S NAME IN ITS PAGE'S HEAD, which is the door to what the chat is
+   *  about: the item into the pane on the left, this chat into the one on its
+   *  right — on a phone, the item as the next tab. Where a pane already has the
+   *  item it only focuses it; `data-beside` says which of the two. */
+  chatSubjectDoor: "chat-subject-door",
   /** *Open beside ›* — this CONVERSATION into the pane on the right, offered
    *  wherever the item itself is drawn (a row's fold, a node's page, the line
    *  at the top of a note). Reads *Shown beside* and focuses that pane once
@@ -143,10 +144,6 @@ export const TESTID = {
    *  else. `data-agent` is the chat's key, so a scenario can say WHICH
    *  conversation went elsewhere. */
   chatBesideLine: "chat-beside-line",
-  /** A NOTE'S SWITCH: where its chat opens, written as `chat-opens`.
-   *  `data-beside` is the answer. */
-  chatOpens: "chat-opens",
-  chatOpensSwitch: "chat-opens-switch",
   /** THE NOTE THIS PAGE IS ABOUT IS GONE — renamed or deleted on disk while
    *  the page was open. The sentence that says so, in place of the door:
    *  there is nothing left to start a chat about. */
@@ -163,21 +160,29 @@ export const TESTID = {
   agentPlainSend: "agent-plain-send",
   /** What a start from the box said, where it did not start. */
   agentPlainRefused: "agent-plain-refused",
-  // ── the sidebar's agents roster, and the door on an agent's row ───────
-  /** The AGENTS section of the sidebar — the roster, which is the query
-   *  `prop:agent-session`. Drawn only when the directory has a node agent, on the
-   *  shelf's rule exactly: an empty roster is nothing at all rather than an
-   *  empty box, so its presence is the fact a scenario asserts. */
-  agentNeedsYou: "chat-agent-needs-you",
-  agentNeedRow: "chat-agent-need-row",
+  // ── the sidebar's Chats list, and the door on a chat's row ─────────────
+  /** THE CHATS LIST — every chat holding a seat, by name, and the rest folded
+   *  under **Asleep**. `data-drawn-chats` is how many awake chats have their
+   *  page drawn in some tab, in front or kept hidden. */
   agentRoster: "agent-roster",
-  /** One node agent on it. `data-agent` is the NODE's own id and
-   *  `data-standing` is how it stands — the two facts a scenario needs, and
-   *  neither is readable off a colour (`./browser/agents/roster.ts`'s `SAID`). */
+  /** One chat on it. `data-agent` is the chat's key (a node's id, or `/` and a
+   *  note's path) and `data-standing` is how it stands — the two facts a
+   *  scenario needs, and neither is readable off a colour
+   *  (`./browser/agents/roster.ts`'s `LOOK`). */
   agentRow: "agent-row",
-  /** How many questions that agent's conversation is waiting on you to answer.
-   *  Hidden at zero, which is where every agent but the open one is. */
+  /** How many questions that chat is waiting on you to answer, on its row. */
   agentWaiting: "agent-waiting",
+  /** How long a working chat has been working, on its row. */
+  agentWorkingFor: "agent-working-for",
+  /** *2 need you* beside the heading — a press goes to the next chat that
+   *  needs you. Drawn only while one does; `data-count` is the number. */
+  agentNeedCount: "agent-need-count",
+  /** The **Asleep** line under the seated chats: a press folds or unfolds
+   *  them; `aria-expanded` is the unfolded state, `data-count` how many. */
+  agentAsleepFold: "agent-asleep-fold",
+  /** One seated chat's mark on the folded sidebar's strip of icons;
+   *  `data-agent` and `data-standing` as on its row. */
+  railChat: "chat-rail-chat",
   /** The `•••` on a Chats row — chat's own verbs where a person is LOOKING at
    *  what is awake (`./browser/agents/ChatRowMenu.tsx`). `data-agent` is the
    *  node's id, as on the row itself. */

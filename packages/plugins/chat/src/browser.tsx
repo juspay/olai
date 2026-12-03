@@ -7,7 +7,7 @@ import { chatRouteOf } from "./browser/agents/route.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
 import { Landings } from "@olai/plugin-api"
 import { holdLandings } from "./browser/landings.ts"
-import { OPENS_KIND, SESSION_KIND } from "./binding.ts"
+import { SESSION_KIND } from "./binding.ts"
 import { browserManagement } from "@olai/surface/management"
 import { holdPluginRoster } from "./browser/plugin-roster.ts"
 /**
@@ -37,11 +37,15 @@ import { createFolding, holdFolding } from "./browser/agents/folding.ts"
 import { createCloses, holdCloses } from "./browser/agents/closing.ts"
 import { createDrawnTitles, holdDrawnTitles } from "./browser/agents/called.ts"
 import { createHistory, holdHistory } from "./browser/agents/history.ts"
-import { NeedsYou, Chats } from "./browser/agents/Agents.tsx"
+import { Chats } from "./browser/agents/Agents.tsx"
+import { followAsleepFold } from "./browser/agents/asleep-fold.ts"
+import { ChatsRail } from "./browser/agents/ChatsRail.tsx"
+import { chatsList } from "./browser/agents/chats-order.ts"
+import { railEntries } from "olai-plugin-sidebar/contract"
 import { AgentsProvider, createAgents } from "./browser/agents/answered.tsx"
 import { rowVerbs } from "./browser/verbs.tsx"
 import { agentAboveOf } from "./browser/agents/above.ts"
-import { focusAgent } from "./browser/agents/focus.ts"
+import { focusAgent, focusNextNeeding } from "./browser/agents/focus.ts"
 import { CrumbMark } from "./browser/agents/AgentAbove.tsx"
 import { trackCamera } from "./browser/chat/camera.ts"
 import { Fold } from "./browser/agents/Fold.tsx"
@@ -155,10 +159,34 @@ export default definePlugin({
       "app.route",
       defineSelfDrawnPage(chatPage, props => <AgentsProvider value={state.agents}><ChatPage item={props.value} /></AgentsProvider>),
     )
-    yield* slots.register("sidebar.section", { said: "Needs you", body: () => <AgentsProvider value={state.agents}><NeedsYou /></AgentsProvider> })
-    // The chats are a list a reader goes to on purpose, so they stand after
-    // the files; *Needs you* above stays the column's one alarm.
-    yield* slots.register("sidebar.section", { said: SECTION, place: "bottom", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
+    // THE CHATS, FIRST AMONG THE SECTIONS: every chat holding a seat, and the
+    // rest folded under them (`./browser/agents/Agents.tsx`). Above the pins
+    // and the files, because it is where a person running several
+    // conversations goes between them; its count is the column's alarm for an
+    // agent waiting on an answer.
+    yield* slots.register("sidebar.section", { said: SECTION, place: "top", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
+    // ...and whether its **Asleep** line is folded, followed for as long as this
+    // activation stands (`./browser/agents/asleep-fold.ts`).
+    yield* Effect.acquireRelease(Effect.sync(followAsleepFold), stop => Effect.sync(stop))
+    // THE SAME CHATS ON THE FOLDED STRIP, one mark each with its dot, for as
+    // long as this activation stands (`./browser/agents/ChatsRail.tsx`).
+    yield* (yield* rendererSlots).contribute(railEntries, () => <AgentsProvider value={state.agents}><ChatsRail /></AgentsProvider>)
+    // `Cmd`/`Ctrl` + `J`, AND ITS PALETTE ROW: the next chat that needs you,
+    // after the one in front, in the list's order. A command rather than a
+    // face, so it works with the sidebar off and goes with chat.
+    yield* slots.register("app.command", {
+      id: "chat-next-needing",
+      label: "Go to the next chat that needs you",
+      hint: "A chat waiting on your answer",
+      search: "next chat needs you waiting question answer agent",
+      chord: { key: "j", whileEditing: true },
+      run: () => {
+        const nav = heldNavigation()
+        if (nav === undefined) return
+        const seated = chatsList(state.agents.rows(), row => state.agents.named(row).name).seated
+        focusNextNeeding(nav, seated, row => state.isCurrent(nav.route(), row))
+      },
+    })
     // The palette is handed the roster it reads. A provider around it would
     // not do: Solid 2 reads a provider's children only where they are drawn,
     // and these are drawn nowhere.
@@ -184,16 +212,13 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
-    // NEITHER OF THIS PLUGIN'S TWO WRITTEN KEYS IS DRAWN AS A PROPERTY. The
-    // tie and the switch are what a chat IS and how it opens, and both are
-    // already on screen as themselves — the row's own face, and the line at
-    // the top of a note with its alone/beside switch. Drawn as chips as well
-    // they are the same fact twice, spelled as machinery
+    // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
+    // chat IS, and it is already on screen as itself — the row's own face.
+    // Drawn as a chip as well it is the same fact twice, spelled as machinery
     // (`chat-agent-session claude:sess-…`). The aside reads the activation
     // roster once per row; only opening a fold acquires a conversation.
     // Unbound rows offer a start gesture.
     yield* slots.register("outline.row.placement", SESSION_KIND, { inRows: false })
-    yield* slots.register("outline.row.placement", OPENS_KIND, { inRows: false })
     yield* slots.register("outline.row.aside", props => <AgentsProvider value={state.agents}><Standing {...props} /></AgentsProvider>)
     // THE MARK A BOUND ANCESTOR'S CRUMB WEARS — outlines draws this per crumb
     // in every trail it owns, and search's place line draws it too, so the

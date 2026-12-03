@@ -51,7 +51,6 @@ import { declarationsOf, type KindVocabulary, NO_KINDS } from "./typing.ts"
 /** The made-up kinds this file's vault declares, and the keys they claim. See
  *  the header for why neither is the real word. */
 const SESSION_KIND = "agent-session"
-const OPENS_KIND = "agent-opens"
 const KINDS: KindVocabulary = (() => {
   const own = new Map([
     [SESSION_KIND, {
@@ -59,12 +58,6 @@ const KINDS: KindVocabulary = (() => {
       takes: "an engine, optionally `:` and a session id",
       admits: (value: string) => sessionIn(value) !== null,
       claims: SESSION_KIND,
-    }],
-    [OPENS_KIND, {
-      kind: OPENS_KIND,
-      takes: "`alone` or `beside`",
-      admits: (value: string) => value === "alone" || value === "beside",
-      claims: OPENS_KIND,
     }],
   ])
   return { built: own, enabled: own }
@@ -99,7 +92,6 @@ test("one row per node carrying an `agent-session` property, in corpus order", (
       session: "0f3c8d21",
       // Two descendants: the PR row and the steer row.
       memory: 2,
-      beside: false,
     },
     {
       kind: "node",
@@ -110,9 +102,6 @@ test("one row per node carrying an `agent-session` property, in corpus order", (
       // The engine half alone: a node agent nobody has started a session for.
       session: null,
       memory: 0,
-      // A row has nowhere to write the switch, so a node's chat never opens
-      // beside.
-      beside: false,
     },
   ])
 })
@@ -315,12 +304,15 @@ test("a serve running no such kind reads no node agent at all", () => {
 // ── the other item a chat can be about: a note ─────────────────────────
 
 /** A directory of notes and nothing else — the reading under test with its
- *  two words folded in, exactly as {@link rosterIn} folds the node one. */
+ *  word folded in, exactly as {@link rosterIn} folds the node one. */
 const notesOf = (notes: Record<string, string>, shown: ReadonlyArray<string> = []) => {
   const set = setOf({}, [...Object.entries(notes), ...shown])
-  return notesIn(set, TEST_CLAIMS, declarationsOf(derive(TEST_CLAIMS, recordsOf(set)), KINDS), SESSION_KIND, OPENS_KIND)
+  return notesIn(set, TEST_CLAIMS, declarationsOf(derive(TEST_CLAIMS, recordsOf(set)), KINDS), SESSION_KIND)
 }
 
+/** A note with an `agent-opens` line in its block — a key this vault declares
+ *  NOTHING, which is what every spelling of the old opens switch is now. It
+ *  rides along as prose and the reading says nothing about it. */
 const PLAN = "---\nagent-session: claude:a1\nagent-opens: beside\ntopic: kitchen\n---\n# Plan\n"
 
 test("one row per note whose block carries a binding, in path order", () => {
@@ -341,7 +333,6 @@ test("one row per note whose block carries a binding, in path order", () => {
       session: "a1",
       // The note IS the memory, so there is nothing under it to count.
       memory: 0,
-      beside: true,
     },
     {
       kind: "note",
@@ -351,20 +342,8 @@ test("one row per note whose block carries a binding, in path order", () => {
       engine: "grok",
       session: null,
       memory: 0,
-      beside: false,
     },
   ])
-})
-
-test("the switch opens a chat beside, and every other answer is alone", () => {
-  const opens = (said: string | null) =>
-    notesOf({ "plan.md": `---\nagent-session: claude${said === null ? "" : `\nagent-opens: ${said}`}\n---\n` })[0]?.beside
-  expect(opens("beside")).toBe(true)
-  expect(opens("alone")).toBe(false)
-  // Absent is alone, and so is a value nobody declared a meaning for: the
-  // switch has one word that means anything.
-  expect(opens(null)).toBe(false)
-  expect(opens("sideways")).toBe(false)
 })
 
 test("a note's binding follows the DECLARATION, like a node's", () => {
@@ -372,7 +351,7 @@ test("a note's binding follows the DECLARATION, like a node's", () => {
   // such kind reads a block full of `agent-session` as the plain text every
   // vault that never heard of the plugin already holds.
   const set = setOf({}, [["plan.md", PLAN]])
-  expect(notesIn(set, TEST_CLAIMS, declarationsOf(derive(TEST_CLAIMS, recordsOf(set)), NO_KINDS), SESSION_KIND, OPENS_KIND))
+  expect(notesIn(set, TEST_CLAIMS, declarationsOf(derive(TEST_CLAIMS, recordsOf(set)), NO_KINDS), SESSION_KIND))
     .toEqual(NO_AGENTS)
 })
 

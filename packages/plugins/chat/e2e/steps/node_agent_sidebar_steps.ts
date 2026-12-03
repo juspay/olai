@@ -5,29 +5,41 @@ import { selector } from "@olai/web/testlib";
 import { attr, CHAT_PANEL, HYDRATION_TIMEOUT, PALETTE_ITEM, POLL_TIMEOUT, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 const recent = selector(PLUGIN_TESTID.agentRoster);
-const needs = selector(PLUGIN_TESTID.agentNeedsYou);
 const row = selector(PLUGIN_TESTID.agentRow);
-const need = selector(PLUGIN_TESTID.agentNeedRow);
+const count = selector(PLUGIN_TESTID.agentNeedCount);
 Given("the sidebar has eleven agents with dated vault edits", function(this: OlaiWorld) {
   this.writeServed("recent.olai", Array.from({ length: 11 }, (_, i) => JSON.stringify({ id: `recent-${i}`, ord: `a${i.toString(36)}`, title: `Chats agent ${i}`, changed: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00Z`, custom: { "chat-agent-session": i === 1 ? "claude" : `claude:fake-session-${i + 1}` } })).join("\n") + "\n");
 });
+/** Every row the list draws, in its order — the seated chats, then the asleep
+ *  ones when their fold is open. */
 Then("Chats lists {string}", async function(this: OlaiWorld, ids: string) {
   await this.showSidebar();
   await this.page.locator(recent).getByRole("heading", { name: "Chats", exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(async () => (await this.page.locator(`${recent} ${row}`).evaluateAll(elements => elements.map(el => el.getAttribute("data-agent")))).join(" ") === ids, "Chats to be in activity order");
+  await this.waitUntil(async () => (await this.page.locator(`${recent} ${row}`).evaluateAll(elements => elements.map(el => el.getAttribute("data-agent")))).join(" ") === ids, `Chats to list ${ids}`);
 });
-Then("Needs you lists {string}", async function(this: OlaiWorld, ids: string) {
+/** The count beside the heading, by its words: *1 needs you*, *2 need you*. */
+Then("the Chats count reads {string}", async function(this: OlaiWorld, words: string) {
   await this.showSidebar();
-  await this.waitUntil(async () => (await this.page.locator(`${needs} ${need}`).evaluateAll(elements => elements.map(el => el.getAttribute("data-agent")))).join(" ") === ids, "Needs you to put waiting agents before stopped ones");
+  await this.waitUntil(async () => await this.page.locator(count).count() === 1
+    && (await this.page.locator(count).innerText()).trim() === words, `the Chats count to read "${words}"`);
 });
-Then("Needs you is absent", async function(this: OlaiWorld) { await this.page.locator(needs).waitFor({ state: "detached", timeout: POLL_TIMEOUT }); });
-Then("the agent sidebar regions are absent", async function(this: OlaiWorld) { await this.waitUntil(async () => await this.page.locator(`${needs}, ${recent}`).count() === 0, "both agent regions to withdraw"); });
-Then("the Needs you row {string} has waiting questions", async function(this: OlaiWorld, id: string) {
-  const count = this.page.locator(`${needs} ${need}${attr("data-agent", this.nodeId(id))} ${selector(PLUGIN_TESTID.agentWaiting)}`);
-  assert.ok(Number(await count.innerText()) > 0);
+Then("the Chats count is not drawn", async function(this: OlaiWorld) {
+  await this.showSidebar();
+  await this.page.locator(count).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
-Then("the Needs you row {string} says {string}", async function(this: OlaiWorld, id: string, words: string) {
-  assert.ok((await this.page.locator(`${needs} ${need}${attr("data-agent", this.nodeId(id))}`).innerText()).includes(words));
+When("I press the Chats count", async function(this: OlaiWorld) {
+  await this.showSidebar();
+  await this.press(this.page.locator(count));
+});
+Then("the Chats list is absent", async function(this: OlaiWorld) { await this.page.locator(recent).waitFor({ state: "detached", timeout: POLL_TIMEOUT }); });
+Then("the Chats row {string} has waiting questions", async function(this: OlaiWorld, id: string) {
+  const waiting = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))} ${selector(PLUGIN_TESTID.agentWaiting)}`);
+  await waiting.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.ok(Number(await waiting.innerText()) > 0);
+});
+Then("the Chats row {string} says {string}", async function(this: OlaiWorld, id: string, words: string) {
+  const one = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))}`);
+  await this.waitUntil(async () => (await one.innerText()).includes(words), `the Chats row for ${id} to say "${words}"`);
 });
 Then("the Agents palette lists {int} agents", async function(this: OlaiWorld, count: number) {
   await this.waitUntil(async () => await this.page.locator(`${PALETTE_ITEM}${attr("data-id", "agent-", "^=")}`).count() === count, "the palette's complete agent list");
@@ -35,11 +47,6 @@ Then("the Agents palette lists {int} agents", async function(this: OlaiWorld, co
 When("I pick the Agents palette row {string}", async function(this: OlaiWorld, id: string) {
   this.activeAgent = id;
   await this.page.locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(id)}`)}`).click();
-});
-When("I press the Needs you row {string}", async function(this: OlaiWorld, id: string) {
-  this.activeAgent = id;
-  await this.showSidebar();
-  await this.press(this.page.locator(`${needs} ${need}${attr("data-agent", this.nodeId(id))}`));
 });
 
 /** THE ROOT OF THE PAGE, by the conversation's id — the assertion the report
