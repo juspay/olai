@@ -438,8 +438,9 @@ runWithOwner(null, () => createRoot(() => {
       // wire is not the one this tab subscribed to.
       //
       // Read HERE, in the compute: the cell may hand back the same object with
-      // its rows changed under it, and an effect whose compute answered that
-      // object again would not run its second half.
+      // its rows changed under it, and a compute that read only the object
+      // subscribes to nothing that changes — it never runs again, so neither
+      // does the second half. Reading the rows is what subscribes to them.
       return value.built
         .filter((row) => row.running)
         .map((row) => ({
