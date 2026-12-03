@@ -3,7 +3,7 @@
 import { Effect } from "effect"
 import { createSignal } from "solid-js"
 import { DEFAULT_TYPEFACE, FONT_ATTRIBUTE, FONT_STORAGE_KEY, typefaceNamed } from "@olai/fonts"
-import { readPreference, watchPreference, writePreference } from "@olai/web/client/preference.ts"
+import { readPreference, type Valued, watchPreference, writePreference } from "@olai/web/client/preference.ts"
 import { createChrome } from "./chrome.ts"
 import { defaultPaletteFor, SCHEME_STORAGE_KEY, THEME_ATTRIBUTE, THEME_STORAGE_KEY, paletteNamed } from "@olai/appearance/palettes.ts"
 import { DEFAULT_TYPE_SIZE, SIZE_ATTRIBUTE, SIZE_STORAGE_KEY, sizeNamed } from "@olai/appearance/sizes.ts"
@@ -17,7 +17,7 @@ const choice = <T extends { readonly name: string }>(config: {
   readonly key: string
   /** What the page is in when nothing is picked — an accessor, because for
    *  the theme that answer is the OS's and moves. */
-  readonly fallback: () => T
+  readonly fallback: () => Valued<T>
   readonly named: (name: string) => T | undefined
   /** Called with the value IN FORCE and, separately, with the pick behind it
    *  — `undefined` when that value is the fallback. Two arguments because one
@@ -30,9 +30,7 @@ const choice = <T extends { readonly name: string }>(config: {
     if (previous === null) root.removeAttribute(config.attribute)
     else root.setAttribute(config.attribute, previous)
   }))
-  // T is a record with a name, never a function, so the fallback is a plain
-  // value and not a compute; the type cannot say so of a generic T.
-  const [current, setCurrent] = createSignal<T>(config.fallback() as Exclude<T, Function>)
+  const [current, setCurrent] = createSignal<T>(config.fallback())
   const [picked, setPicked] = createSignal<T | undefined>(undefined)
   const show = (selected: T | undefined) => {
     if (selected === undefined) root.removeAttribute(config.attribute)
