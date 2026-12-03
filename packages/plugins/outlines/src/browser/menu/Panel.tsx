@@ -151,8 +151,10 @@ export function Panel(props: {
           onFocusIn={event => {
             // Pending writes land first, for the list's own handler after this
             // one (`./Dropdown.tsx`'s `rememberFocus`, kobaltedev/kobalte#826).
-            // A named exception: this line goes when a Kobalte release carries
-            // the fix.
+            // A named exception, as that one is: it goes when a Kobalte release
+            // carries kobaltedev/kobalte#827; it prints FLUSH_IN_EFFECT_CALLBACK
+            // when Kobalte moves focus from an effect; and `menu_panel.feature`
+            // :58 and :131 fail without it.
             flush()
             if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
             props.gestures.onFocusIn(event)

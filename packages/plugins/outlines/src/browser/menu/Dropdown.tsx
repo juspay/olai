@@ -172,7 +172,13 @@ export function Dropdown(props: {
     // own handler, which runs after this one, reads that record before Solid
     // has applied it — and moves the caret to the first or last item instead
     // (kobaltedev/kobalte#826). Applying it here is what that handler needs.
-    // A named exception: this line goes when a Kobalte release carries the fix.
+    // A NAMED EXCEPTION, kept until a Kobalte release carries
+    // kobaltedev/kobalte#827, which fixes this in the list's own handlers; the
+    // line goes then. Its cost: when Kobalte moves focus from one of its own
+    // effects, this call runs inside that effect, does nothing, and the page
+    // prints FLUSH_IN_EFFECT_CALLBACK. The proof it is still needed:
+    // `menu_panel.feature:58` and `:131` fail without it and its twin in
+    // `./Panel.tsx`.
     flush()
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the
