@@ -178,7 +178,10 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
   // derived beside it (`../App.tsx`).
   const readings = useReadings()
   const pane = usePaneId()
-  onSettled(() => readings.join(pane, reading))
+  onSettled(() => {
+    const leave = readings.join(pane, reading)
+    return leave
+  })
   const navigation = useRouter() as import("olai-plugin-navigation/contract").Navigation
   // History owns explicit inverse edits. Pending readings block subject actions,
   // while history keeps its existing file boundary and empty-stack feedback.

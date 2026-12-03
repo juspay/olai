@@ -224,7 +224,10 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
         // The pane's element is lent to the pane for as long as this drawing
         // stands, and its scroll host is remembered for as long: both are
         // released by this owner, since a ref has none to register them with.
-        onSettled(() => pane.mount(element!))
+        onSettled(() => {
+          const unmount = pane.mount(element!)
+          return unmount
+        })
         onCleanup(() => { if (scrollHost !== undefined) scrolls.delete(scrollHost) })
         const share = createMemo(() => grow()[pane.index()] ?? 0)
         const drawn = createMemo(() => !router.split() || (columns() ? share() > 0 : focused(pane.index())))

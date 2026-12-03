@@ -192,7 +192,10 @@ function EditablePage(props: EditableProps) {
     element: () => surface,
   }
   const fields = useFields()
-  onSettled(() => fields.join(field))
+  onSettled(() => {
+    const leave = fields.join(field)
+    return leave
+  })
   const undo = useUndo()
   const [foreign, setForeign] = createSignal<{ readonly kind: "drop"; readonly landing: Landing } | null>(null)
   createEffect(

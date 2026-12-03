@@ -70,7 +70,10 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
   const ready = createMemo(() => props.slots.read(contentStatus).every(({ value }) => value.ready()))
   // The frame's content registers as drawn once it is on the page, and
   // withdraws with the frame.
-  onSettled(() => router.drawContent(ready))
+  onSettled(() => {
+    const withdraw = router.drawContent(ready)
+    return withdraw
+  })
   const started = createMemo((was = false) => was || ready())
 
   return (
