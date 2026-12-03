@@ -11,7 +11,8 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
 
   The fake answers `compaction <label>` with what its last session open said
   and which overriding variables its own spawn sees, so each check reads what
-  crossed to the agent. The harness arms one such variable on the server
+  crossed to the agent, and `carried <label>` with every setting that open
+  carried. The harness arms one such variable on the server
   (`DISABLE_AUTO_COMPACT`, the descriptor's `env`), the way a host might.
 
   A change to either setting restarts the chat row, on the server and then in
@@ -56,6 +57,39 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     When I ask the agent "compaction resumed"
     Then the agent is idle
     And the agent's answer mentions "compaction resumed: on at window 233000; overrides seen: none; opened by session/load"
+    And there should be no page errors
+
+  # ONLY THE TWO COMPACTION SETTINGS, on both calls that open a session. A
+  # session's settings replace the ones Claude Code was launched with; the
+  # shipped launcher adds its own defaults to them (commit attribution off)
+  # and leaves a person's own attribution setting alone. A third key here
+  # would outrank that person's setting, so this reads every key the open
+  # carried, not the two the compaction report reads.
+  Scenario: With a size, a loaded conversation and a new one each open with the two compaction settings and nothing else
+    When I ask the agent "keep this conversation"
+    Then the agent is idle
+    When I remember this conversation as "kept"
+    And the agent notes every conversation it loads
+    And I remember the chat composer before leaving
+    And I open the plugins panel
+    And I pick "200k" for "chat" setting "compact-at"
+    Then file "_olai/Settings.olai" has namespace "chat" setting "compact-at" as "200k"
+    When I close the plugins panel
+    Then the remembered chat composer is detached
+    And the agent has reopened the conversation on node "kitchen" in "house.olai"
+    And the node agent's fold is ready
+    And the panel is in the remembered conversation "kept"
+    When I ask the agent "carried loaded"
+    Then the agent is idle
+    And the agent's answer mentions "carried loaded: autoCompactEnabled=true, autoCompactWindow=233000; opened by session/load"
+    # A FRESH SESSION. This fake mints the same session id for every new
+    # conversation, so the switch is read off the emptied transcript, and the
+    # report below names the call that opened it.
+    When I start a fresh session
+    Then the chat is empty
+    When I ask the agent "carried new"
+    Then the agent is idle
+    And the agent's answer mentions "carried new: autoCompactEnabled=true, autoCompactWindow=233000; opened by session/new"
     And there should be no page errors
 
   Scenario: Switched off, olai says nothing and strips nothing; switched on, it strips again
