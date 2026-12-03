@@ -72,7 +72,7 @@ Cucumber runs those 2,553 entries as about 2,719 cases.[^count] What each group 
 | `CUCUMBER_RETRY` | Retry budget, 0 by default. |
 | `OLAI_TEST_SLOW` | How much Chromium slows the drawing down, to reproduce a race a busy machine loses. |
 | `OLAI_TEST_VERBOSE` | Sends the server's own output into the test output. |
-| `OLAI_E2E_SOLID` | `development` or `production`: which Solid build the page must carry. Unset, nothing is judged or checked. |
+| `OLAI_E2E_SOLID` | `development` or `production`: which Solid build the page must carry, checked before each scenario. Unset, that check is skipped. Solid's reports are judged either way. |
 | `OLAI_E2E_SOLID_FINDINGS` | A file every Solid report of the run is appended to, one JSON line each, with its scenario. |
 
 </details>
