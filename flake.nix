@@ -96,6 +96,15 @@
           plugin-env = bundle.devEnv;
         }));
 
+      # TEST ARTIFACTS, outside `packages` so nothing that installs or ships
+      # olai can pick one up: the same binary serving its client on Solid's
+      # DEVELOPMENT runtime, the one that names a Solid mistake in the console
+      # (`default.nix`'s `olai-client-solid-dev`). `nix build
+      # .#olai-solid-dev` finds it here.
+      legacyPackages = eachSystem ({ pkgs, b2n }:
+        let olai = import ./default.nix { inherit pkgs b2n rev; };
+        in { inherit (olai) olai-solid-dev olai-client-solid-dev; });
+
       # Two shells, and the second is the first plus browsers. Playwright's
       # browser set is ~600ms of cold `nix develop` that every non-e2e leg
       # would pay for nothing, so `just e2e` enters `.#e2e` and everything
