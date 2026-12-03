@@ -20,6 +20,7 @@
  */
 import { createEffect, createMemo, createRoot, createSignal, getOwner, mapArray, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js"
 import type { Said } from "@olai/web/client/saying.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import type { PaletteAdapter } from "../index.ts"
 import { filterItems, type PaletteItem } from "./items.ts"
 import {
@@ -106,6 +107,23 @@ export interface ValueTop extends TopLevel {
   readonly chosen: PaletteOption | undefined
 }
 export interface Crumb { readonly serial: number; readonly id: string; readonly label: string }
+
+/** The deepest live level, paired with the step that opened it. The steps are
+ *  read only when a level stands, as the memo over them always did. */
+const topOf = (lives: ReadonlyArray<Live>, steps: () => ReadonlyArray<Step>): TopLevel | undefined => {
+  const live = lives.at(-1)
+  if (live === undefined) return undefined
+  const step = steps().find((one) => one.serial === live.serial)
+  return step === undefined ? undefined : { live, step }
+}
+
+/** A top level that is a value level, with its options and the one chosen. */
+const valueOf = (at: TopLevel | undefined): ValueTop | undefined => {
+  if (at === undefined || at.live.level.kind !== "value") return undefined
+  const level = at.live.level
+  const options = at.live.options()
+  return { ...at, level, options, chosen: chosenOption(options, at.step.option, level.chosen) }
+}
 
 export interface LevelOwner {
   /** How many levels stand. */
@@ -259,26 +277,15 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * crumbs it already drew when a level is added or popped.
    */
   const serials = createMemo(() => standingLives().map((live) => live.serial), {
-    equals: (was, now) => was.length === now.length && was.every((serial, at) => serial === now[at]),
+    equals: sameList,
     name: "levels.serials",
   })
   const crumbs = createMemo(mapArray(serials, (serial): Crumb => {
     const step = untrack(shape).find((one) => one.serial === serial)!
     return { serial, id: step.id, label: step.label }
   }), { name: "levels.crumbs" })
-  const top = createMemo(() => {
-    const live = standingLives().at(-1)
-    if (live === undefined) return undefined
-    const step = path().find((one) => one.serial === live.serial)
-    return step === undefined ? undefined : { live, step }
-  }, { name: "levels.top" })
-  const valueTop = (): ValueTop | undefined => {
-    const at = top()
-    if (at === undefined || at.live.level.kind !== "value") return undefined
-    const level = at.live.level
-    const options = at.live.options()
-    return { ...at, level, options, chosen: chosenOption(options, at.step.option, level.chosen) }
-  }
+  const top = createMemo(() => topOf(standingLives(), path), { name: "levels.top" })
+  const valueTop = (): ValueTop | undefined => valueOf(top())
   /**
    * THE TOP LEVEL AS IT STANDS, for the verbs: the deepest level open now,
    * read off the plain records rather than through the memos, which answer
@@ -286,19 +293,8 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * asked here — a level whose contribution has gone is taken down by the
    * effect below, in the flush it went in.
    */
-  const topNow = (): TopLevel | undefined => {
-    const live = liveNow.at(-1)
-    if (live === undefined) return undefined
-    const step = openNow.find((one) => one.serial === live.serial)
-    return step === undefined ? undefined : { live, step }
-  }
-  const valueTopNow = (): ValueTop | undefined => {
-    const at = topNow()
-    if (at === undefined || at.live.level.kind !== "value") return undefined
-    const level = at.live.level
-    const options = at.live.options()
-    return { ...at, level, options, chosen: chosenOption(options, at.step.option, level.chosen) }
-  }
+  const topNow = (): TopLevel | undefined => topOf(liveNow, () => openNow)
+  const valueTopNow = (): ValueTop | undefined => valueOf(topNow())
   /** The top level's own few facts, each its own memo so a keystroke — which
    *  replaces the step — wakes only what reads the text. */
   const busy = createMemo(() => top()?.step.busy ?? false, { name: "levels.busy" })
