@@ -32,8 +32,10 @@
 #         agent-distro a pinned workspace member, and `@kolu/agent-distro`
 #         imports its runtime tree; olai's `agent-distro` pin.
 #       * `@odu/run-client`, `@odu/run-history`, `@odu/service-client` — odu's
-#         own service contract, carried beside `@kolu/padi-client`; olai's
-#         `odu` pin, at the revision kolu's closure was built against.
+#         own service contract, carried beside `@kolu/padi-client`, supplied
+#         by the ODU PLUGIN from olai's `odu` pin (below). Kolu's closure still
+#         records the revision it was built against, but it no longer copies
+#         these three: a second copy would be a second revision in one `tsc`.
 #
 #     kolu names each in the closure and says which pin and revision it must
 #     come from; olai supplies the tree and kolu REFUSES AT EVAL if the two
@@ -41,7 +43,9 @@
 #     `scripts/check-osfacts-pin.sh`: the check moved from a shell script
 #     running in one `just` leg to the moment the build graph is evaluated,
 #     which is every leg. The kolu pin only decides WHICH revisions those are;
-#     it is not the reason any of them is a graft.
+#     it is not the reason any of them is a graft. A member another plugin
+#     hydrates is that plugin's to copy, and the root says which those are
+#     (`hydratedElsewhere`); one with no owner is still a named throw.
 #
 # The sources are consumed as raw TypeScript — there is no build step, which is
 # also why every one of them is compiled by olai's own `tsc` and why a source
@@ -115,7 +119,7 @@
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.
 
-{ pkgs, extraSeeds ? [ ], pinnedSources ? { } }:
+{ pkgs, extraSeeds ? [ ], pinnedSources ? { }, hydratedElsewhere ? [ ] }:
 
 let
   npins = import ../npins;
@@ -175,13 +179,57 @@ let
       "@kolu/surface-mcp"
     ] ++ extraSeeds;
 
-    # The second pin, grafted. `revision` is not decoration: kolu compares it
-    # against the revision its own closure records and throws if they differ,
-    # naming both — so the two repositories cannot drift apart silently, which
-    # is precisely what the retired shell check was watching for. The kolu
-    # plugin declares it as `koluPins."osfacts-client"` (its own manifest),
-    # and the fold hands it here.
+    # The pinned members kolu cannot ship and this tree supplies. `revision`
+    # is not decoration: kolu compares it against the revision its own closure
+    # records and throws if they differ, naming both — so the two repositories
+    # cannot drift apart silently, which is precisely what the retired shell
+    # check was watching for. The kolu plugin declares osfacts-client and
+    # `@juspay/agent-distro` in its own manifest, and the fold hands them here.
     inherit pinnedSources;
   };
+
+  # WHICH PIN OWNS A PINNED MEMBER. Kolu's closure names members it cannot
+  # ship (gitignored upstream) and refuses a `pinnedSources` revision that
+  # disagrees with the record. That check keeps one revision of a grafted
+  # package in the tree kolu builds. A member ANOTHER plugin hydrates is
+  # already supplied from its own pin: odu's three `@odu/*` packages are the
+  # standing case, hydrated by the odu plugin from the odu pin, so kolu must
+  # not copy a second (and possibly older) tree over them. Those names arrive
+  # as `hydratedElsewhere` — the fold's own hydrate destinations.
+  adopted = builtins.filter (name: builtins.elem name hydratedElsewhere) (builtins.attrNames consumer.pins);
+
+  # NOTHING MAY FALL BETWEEN THE OWNERS. A pinned member is either supplied
+  # here (`pinnedSources`) or copied by the plugin that owns its pin; a member
+  # neither owned nor supplied would otherwise reach the copier as an absent
+  # source and fail minutes into a build. This says so at eval.
+  unowned = builtins.filter
+    (name: !(builtins.elem name hydratedElsewhere) && !(builtins.hasAttr name pinnedSources))
+    (builtins.attrNames consumer.pins);
+  _ownedOk =
+    if unowned == [ ] then true
+    else
+      throw ''
+        kolu/nix/consumer.nix: these pinned members belong to no pin this tree supplies:
+
+          ${builtins.concatStringsSep "\n        " unowned}
+
+        Pass each from its own pin in `pinnedSources`, or hydrate it from the
+        plugin that owns that pin (the fold's `hydrate` destinations).
+      '';
+
+  # KOLU'S OWN ARGV, rebuilt rather than taken verbatim: `consumer.hydrateArgs`
+  # forces every member's source path, which for an adopted member would ask
+  # kolu's `sourceFor` for a tree it no longer owns. The shape stays kolu's own
+  # (store path then package name); the source is the pin that owns it.
+  hydrateArgFor = name:
+    let
+      src =
+        if builtins.hasAttr name pinnedSources then pinnedSources.${name}.src
+        else "${npins.kolu}/${consumer.dirs.${name}}";
+    in
+    "${src} ${name}";
+  hydrateNames = builtins.filter (name: !(builtins.elem name adopted)) consumer.names;
+  hydrateArgs = builtins.concatStringsSep " " (map hydrateArgFor hydrateNames);
 in
-consumer
+assert _ownedOk;
+consumer // { inherit hydrateArgs; }
