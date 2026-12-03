@@ -127,7 +127,7 @@ const driving = (arrayKey: string | undefined, prune = false): Drive =>
     // PageView's two row transformations, in their actual order. Both used to
     // clone every row even though the wire preserved all unrelated records.
     const done = createDoneRows(raw, () => true, () => undefined)
-    const matched = createMatchedRows(done, () => ({ has: () => true }))
+    const matched = createMatchedRows(done, () => null)
     const rows = prune ? matched : raw
 
     let bindings = 0

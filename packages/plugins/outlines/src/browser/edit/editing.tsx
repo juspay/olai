@@ -51,9 +51,8 @@ import {
   type Signal,
   createContext,
   createEffect,
-  createRenderEffect,
   createMemo,
-  createStore,
+  createProjection,
   snapshot,
   untrack,
   useContext,
@@ -413,7 +412,7 @@ export const createEditor = (
     // is where its ghost was, and the row it is waiting for must not end the
     // walk (`./draft.ts`'s `seatKept` carries that argument). The frame can
     // beat the reply, and a seat that moved onto that row would draw the line
-    // in the row's own list — a different `<Key>` over a different array
+    // in the row's own list — a different keyed `<For>` over a different array
     // (`../Tree.tsx`), which is the `<input>` a person is typing in destroyed
     // and made again. `follow` moves the caret onto the row itself in this same
     // frame, and THAT is what ends the ghost.
@@ -439,41 +438,36 @@ export const createEditor = (
 
   // One atomic publication contains both halves of every seat. A resumed
   // draft cannot disappear between a parked-list update and a live selector.
-  const [locations, setLocations] = createStore<Record<string, { live: boolean; parked: ReadonlyArray<Pending> } | undefined>>({})
   const locationKey = (kind: Beside["kind"], id: string) => `${kind}\0${id}`
   const noGhosts: ReadonlyArray<Pending> = []
-  // Project derived seats into a keyed store rather than a memo: unchanged
-  // keys stay silent. Compare draft identities; reconciliation mutates drafts
-  // owned by the editor when a parked line moves to another array index.
-  createRenderEffect(
-    () => {
-      const next = new Map<string, { live: boolean; parked: Pending[] }>()
-      const seat = (at: Beside) => {
-        const key = locationKey(at.kind, at.id)
-        let value = next.get(key)
-        if (!value) next.set(key, value = { live: false, parked: [] })
-        return value
-      }
-      const pending = where().pending
-      if (pending) seat(pending).live = true
-      for (const ghost of ghosts()) {
-        const at = besideOf(displayAt(ghost.at))
-        if (at) seat(at).parked.push(ghost)
-      }
-      return next
-    },
-    (next) => {
-      // Reading the store back here subscribes to nothing: an effect's second
-      // phase does not track, so the write below is not a reason to re-run.
-      for (const key of Object.keys(locations)) if (!next.has(key)) setLocations((all) => { delete all[key] })
-      for (const [key, value] of next) {
-        const old = locations[key]
-        if (old?.live === value.live && old.parked.length === value.parked.length
-          && snapshot(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
-        setLocations((all) => { all[key] = value })
-      }
-    },
-  )
+  // The seats are derived, so they are a projection rather than an effect that
+  // writes them. A keyed store rather than a memo because unchanged keys stay
+  // silent: a frame that moves one ghost wakes the seats it moved between and
+  // no other row. The comparison is on draft identities, because
+  // reconciliation mutates drafts owned by the editor when a parked line moves
+  // to another array index.
+  const locations = createProjection<Record<string, { live: boolean; parked: ReadonlyArray<Pending> } | undefined>>((all) => {
+    const next = new Map<string, { live: boolean; parked: Pending[] }>()
+    const seat = (at: Beside) => {
+      const key = locationKey(at.kind, at.id)
+      let value = next.get(key)
+      if (!value) next.set(key, value = { live: false, parked: [] })
+      return value
+    }
+    const pending = where().pending
+    if (pending) seat(pending).live = true
+    for (const ghost of ghosts()) {
+      const at = besideOf(displayAt(ghost.at))
+      if (at) seat(at).parked.push(ghost)
+    }
+    for (const key of Object.keys(all)) if (!next.has(key)) delete all[key]
+    for (const [key, value] of next) {
+      const old = all[key]
+      if (old?.live === value.live && old.parked.length === value.parked.length
+        && snapshot(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
+      all[key] = value
+    }
+  }, {})
 
   /**
    * THE PAGE AS THE EYE RUNS DOWN IT, walked once per frame and only while a

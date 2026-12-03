@@ -211,7 +211,9 @@ export const createNarrowing = (source: {
    * instead ({@link Narrowing.answering}).
    */
   const treeRows = createMemo(() => { const shown = source.visible(); return shown.kind === "tree" ? shown.rows : [] })
-  const matches = createMatchedRows(treeRows, selected)
+  // The ids, not the map: a prune asks which rows are in, never what a row
+  // matched on (`@olai/format`'s `Selected` is the other half of that split).
+  const matches = createMatchedRows(treeRows, () => selected()?.keys() ?? null)
   const drawn = createMemo(() => {
     const found = selected()
     const shown = source.visible()

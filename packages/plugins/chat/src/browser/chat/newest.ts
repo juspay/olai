@@ -12,10 +12,13 @@
  * value would re-run per streamed token — a thousand-row conversation paying a
  * thousand reads per token, which is exactly the defect
  * `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md` §4.4 recorded and
- * `./last.browsertest.ts` was written to hold. The key list is `chat.rows()`,
+ * `./attention/asked.browsertest.ts` holds. The key list is `chat.rows()`,
  * which is the fold's own and hands back THE SAME ARRAY for a frame that added
- * no row (`./order.ts`), so membership creates and releases per-row owners. Each owner updates an
- * indexed maximum heap; appending a row does not read earlier row values.
+ * no row (`./order.ts`), so membership creates and releases per-row owners.
+ * Each owner answers for its own row in a MEMO OF ITS OWN, and what this hands
+ * back is a scan of those memos: a frame that moved no answer wakes nothing,
+ * and a row arriving pays one pass of reads that are already in hand rather
+ * than one {@link Pick} per row.
  *
  * **Except where the caller says otherwise.** {@link pick} is handed the row
  * AND its accessor, so a caller whose answer depends on something that MOVES
@@ -29,9 +32,8 @@
  * arrives.
  */
 
-import { type Accessor, createMemo, createRenderEffect, createSignal, mapArray, onCleanup, untrack } from "solid-js"
+import { type Accessor, createMemo, mapArray, untrack } from "solid-js"
 
-import { createRanking } from "./ranking.ts"
 import type { Chat } from "./state.ts"
 import type { ChatEntry } from "olai-plugin-chat/wire"
 /**
@@ -52,28 +54,25 @@ export type Pick<T> = (row: ChatEntry, at: Accessor<ChatEntry | undefined>) => T
  * the server's — and the later one in the list is the later one.
  */
 export const createNewest = <T>(chat: Chat, pick: Pick<T>): Accessor<T | undefined> => {
-  const ranked = createRanking<T>()
-  const [newest, setNewest] = createSignal<T>()
-  const publish = () => setNewest(() => ranked.top())
-  const rows = mapArray(chat.rows, (key, position) => {
+  const answers = mapArray(chat.rows, (key) => {
     const at = chat.entry(key)
-    createRenderEffect(() => {
+    return createMemo(() => {
       const row = untrack(at)
       // Only a missing row or an explicitly tracked pick subscribes to values.
-      if (row === undefined) at()
-      return { row, value: row === undefined ? undefined : pick(row, at), place: position() }
-    }, seen => {
-      if (seen.value === undefined || seen.row === undefined) ranked.drop(key)
-      else ranked.put(key, seen.row.seq, seen.place, seen.value)
-      publish()
+      if (row === undefined) { at(); return undefined }
+      const value = pick(row, at)
+      return value === undefined ? undefined : { seq: row.seq, value }
     })
-    onCleanup(() => { ranked.drop(key); publish() })
   })
   // THE MAP IS READ HERE and nowhere else: reading it is what gives each row
-  // its scope, and the answer this hands back is the ranking's top over the
-  // rows that map is keeping.
+  // its scope. The scan runs the list in order and takes `>=`, so the later row
+  // wins a seq it shares with an earlier one.
   return createMemo(() => {
-    rows()
-    return newest()
+    let best: { readonly seq: number; readonly value: T } | undefined
+    for (const answer of answers()) {
+      const found = answer()
+      if (found !== undefined && (best === undefined || found.seq >= best.seq)) best = found
+    }
+    return best?.value
   })
 }
