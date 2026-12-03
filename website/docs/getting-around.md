@@ -9,10 +9,11 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 | Section | What it lists |
 | --- | --- |
 | **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
-| **Needs you**, **Pinned** | Chats waiting on you; pinned pages |
+| **Chats** | Every chat whose agent holds a seat, by name, with the rest folded under **Asleep**[^chats] |
+| **Pinned** | Pages you pinned |
 | **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
 | **olai** | Files olai keeps for itself, in `_olai/`[^olai] |
-| **Chats**, **Plugins** | Your conversations and plugins |
+| **Plugins** | The plugins this directory has |
 | **Trash** | Rows you put away |
 
 `Cmd` + `\` shows or hides the column.
@@ -33,6 +34,8 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 
 `Cmd` + `K` opens the palette, a search box with commands under it. It opens pages, searches the directory, runs commands on the row you are zoomed into, and reaches your chats ([search.md](search.md)).[^palette] Type `+` and a line, press `Enter`, and it goes to the directory's inbox; you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
+[^chats]: A press on a chat goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right. A phone, which draws no strip of tabs, opens that pair in place. `Cmd` + `J` goes to the next chat that needs you ([node agents](node-agents.md)).
+
 [^plus]: The `+` on the **Files** heading holds **New outline** and **New document** ([editing.md](editing.md)). Every `+` and arrow in the column appears when you point at the column or reach it with `Tab`, and stays drawn on a touch screen.
 
 [^files]: Each row's glyph says what kind of file it is. Folders and files share one order by name, and a folder holding outlines and documents appears once, with both inside. Folders start collapsed and empty ones are left out. Opening a file opens the folders leading to it and marks its row, and the folders you open yourself are remembered in this browser.
@@ -45,7 +48,7 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 
     `Alt` + `←` and `Alt` + `→` move the focus only when you are not typing: while the caret is in a row they stay the text box's own word jump, so press `Escape` first. `Alt` + click on a link to a heading inside a document, or on a line of a document's contents, opens that document at the heading. `Cmd` + click, middle-click and `Shift` + click stay the browser's own, and open a new browser tab or window.
 
-[^chatpane]: A conversation is a page of its own address, so it opens in a pane and comes back with a reload like any other page ([node agents](node-agents.md)). **Open beside ›** on a chat puts the row or document it is about in the pane next to it.
+[^chatpane]: A conversation is a page of its own address, so it opens in a pane and comes back with a reload like any other page ([node agents](node-agents.md)). Pressing the chat's name on its own page puts the row or document it is about in the pane next to it.
 
     A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
 

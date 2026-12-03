@@ -8,7 +8,7 @@ A tab shows a symbol for its kind of page,[^glyphs] the title and a close button
 
 ## Work the strip
 
-- Click a tab to bring its page to the front; middle-click it, or click its ×, to close it.[^closing]
+- Click a tab to bring its page to the front; middle-click it, or click its ×, to close it.[^closing][^forward]
 - Drag a tab to move it along the strip.[^drag]
 - Right-click a tab for **Duplicate tab**, **Close other tabs**, **Copy address** and **Close**.[^copy]
 - Click **+**, named **New tab**, for a tab on the front page.
@@ -31,7 +31,7 @@ Right-click a link olai can open and choose **Open** or **Open in new tab**.[^ne
 
 ## What a tab keeps
 
-A tab loads its pages when you first look at it and keeps them until you close it.[^mount] Back and Forward move through the history of the tab in front.[^history] Each browser remembers its own tabs.[^stored][^opening] A phone shows no strip.[^phone]
+A tab loads its pages when you first look at it and keeps them until you close it.[^mount][^warm] Back and Forward move through the history of the tab in front.[^history] Each browser remembers its own tabs.[^stored][^opening] A phone shows no strip.[^phone]
 
 [^workspace]: What one tab holds: a single page, or a whole set of panes side by side, with its own focused pane, its own Back and Forward history, and its own filter on what an outline shows. Every tab shares the header, the sidebar, the command palette, the appearance settings and which branches of an outline are folded open.
 
@@ -51,6 +51,8 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 [^closing]: Closing the tab in front brings the tab to its right forward, or the tab to its left when it was the rightmost one. Closing the last tab leaves one tab open on the front page.
 
+[^forward]: A press on a chat in the sidebar's **Chats** brings forward the tab that already shows that conversation, rather than opening a second one ([chat.md](chat.md)).
+
 [^drag]: While you drag a tab, a bar shows where it will land.
 
 [^copy]: The right-click menu: **Duplicate tab** puts a copy right after the tab and brings it to the front. **Copy address** puts the tab's whole link on the clipboard. Where the browser refuses to write to the clipboard, olai shows the address in a prompt headed `Couldn't copy the address. Copy it from here:` for you to copy by hand.
@@ -68,6 +70,8 @@ A tab loads its pages when you first look at it and keeps them until you close i
 [^mount]: A tab keeps the same page elements, subscriptions, half-written messages, open tool details, filters and scroll positions until you close it. Switching tabs hides the pages of the old tab and shows those of the new one; closing a tab throws its pages away.
 
     A hidden page answers no keyboard shortcuts and draws no menus, but it still updates its tab's title, and a hidden conversation can still notify you when it needs an answer. A tab that olai restored and you have not looked at yet holds only its address and title, and loads nothing until you click it.
+
+[^warm]: One restored tab is drawn before it is shown: a tab holding a chat whose agent is awake. olai draws it hidden while the browser is idle, so your first press on it shows the conversation at once. It draws one such tab at a time, and only while the strip is drawing the tabs on a desktop. A tab holding no awake chat waits for your press ([chat.md](chat.md)).
 
 [^history]: Bringing a tab to the front is not a history step, and closing a tab throws its history away. Returning to a tab returns to where you had scrolled its page.
 
@@ -111,8 +115,10 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 `tabs.state` carries the tabs, the id of the tab in front, and `open(workspace, { behind })`, where a workspace is what one tab holds, along with `show`, `step`, `close`, `closeOthers`, `duplicate` and `reorder`. Name it on a component of your own, so your plugin still works when tabs is switched off.
 
-`dot({ ids, paint, label, rank })` registers which tabs show a dot, how it is painted and what it is called; `dotted()` combines every registered answer into one dot per tab, the highest `rank` winning. `drawn()` says whether a strip is drawing the tabs on a desktop.
+`dot({ ids, paint, label, rank })` registers which tabs show a dot, how it is painted and what it is called; `dotted()` combines every registered answer into one dot per tab, the highest `rank` winning. `drawn()` says whether a strip is drawing the tabs on a desktop. `warm(ids)` names the tabs worth drawing before they are shown, and its answer takes that reading away again; the `desks` component registers the tabs showing a chat whose agent is awake.
 
 The tabs plugin needs only `navigation.state`. It names a history lane for the tab in front ([navigation.md](navigation.md)) while the strip reports that it is drawn, and gives the window its history back when it stops. A tab's name is read from navigation too, so tabs asks no page plugin what to call it.
+
+Tabs lends navigation two doors, `open` and `bringForward`, for as long as the plugin is on. `bringForward` is what a press on a chat spends: the tab that already shows that page comes to the front with its pane focused. Both answer `false` while no strip draws the tabs on a desktop, and the asker then opens the page in place.
 
 </details>

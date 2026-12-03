@@ -41,7 +41,7 @@ A pane says `Loading…` while the directory is read, and `Finding…` while ola
 
 ## What other plugins add
 
-A plugin can add a page, a palette row, a prefix, a link preview or a keyboard shortcut.[^locations] Navigation offers three services.[^services]
+A plugin can add a page, a palette row, a prefix, a link preview or a keyboard shortcut.[^locations] Navigation offers three services.[^services][^tabdoors][^lanes]
 
 [^anchor]: Every link in olai is an ordinary HTML anchor, and this plugin answers the click on it.
 
@@ -74,6 +74,12 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 [^locations]: The nine places a plugin can add to are `app.route`, `navigation.pages`, `file.page`, `navigation.content`, `navigation.palette-adapters`, `navigation.link-previews`, `app.keys`, `app.palette` and `app.command`. The closed block below says what each takes, and how a keyboard shortcut is registered.
 
 [^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` opens an address as a link would. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
+
+[^tabdoors]: The plugin that keeps several tabs lends navigation two doors, `offerTabs({ open, bringForward })`, and withdraws them with the answer it gets; one owner at a time, and a second offer throws. Any plugin spends them through the navigation service: `openTab(workspace)` for a tab in front, and `bringForward(route)` for the tab already showing that page, brought to the front with that page's pane focused.
+
+[^lanes]: Both of those doors answer whether it happened. Each answers `false` with no tab owner, or with one whose tabs no strip is drawing, so the asker opens the page in place instead.
+
+    `warmLane(lane, workspace)` builds a lane holding `workspace` and draws it hidden, so a later switch to it finds its pages there. Such a lane is made only while a lane is in force, and it goes when its tab closes, through `forgetLane`, or when the tabs row withdraws by switching to `null`.
 
 <details>
 <summary>What a pane says when it cannot open a page</summary>
@@ -172,7 +178,7 @@ Each address carries which of the two kinds it is, so tabs, pane labels, breadcr
 
 A shortcut whose key and `Shift` olai's own table already answers is refused with a console warning naming both, and between two plugins the first keeps it. Registered shortcuts are listed in the shortcuts sheet under `Added by plugins`, in their own words. They work only while the palette's component is drawn, so with the layout plugin off a registered shortcut does nothing.
 
-An `app.command`'s shortcut follows the same rule, after those in `app.keys`, and is listed under its row's label.
+An `app.command`'s shortcut follows the same rule, after those in `app.keys`, and is listed under its row's label. The chat plugin registers one: the palette row **Go to the next chat that needs you**, with `Cmd` + `J` on a Mac and `Ctrl` + `J` elsewhere, which answers while you are typing ([chat.md](chat.md)).
 
 </details>
 

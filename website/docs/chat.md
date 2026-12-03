@@ -74,7 +74,7 @@ Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's wo
 
 ## Long conversations and restarts
 
-A conversation opens with its newest sixty messages.[^scroll] A restart reopens up to eight that were open.[^restart]
+A conversation opens with its newest sixty messages.[^scroll] A restart reopens up to eight that were open.[^restart][^loaded]
 
 [^plugin]: Each agent is a plugin, one of the parts the **Plugins** panel lists. Switching that plugin off takes away the choice of that agent and leaves the other agents alone ([choosing what runs](settings.md)). Which rows and documents can have a chat, and every way to start one, are on [node agents](node-agents.md).
 
@@ -98,7 +98,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     You can sign in before a conversation exists: the first start records only which agent you chose, and the conversation is written down once the agent opens one.
 
-[^where]: The top line holds the row or document's name, how the chat stands and **Open plan beside ›**, with the path beside them on a desktop. It stays in view as you scroll, on a desktop and on a phone. **Open plan beside ›** puts the row or document beside the conversation ([node agents](node-agents.md)). Open a chat from **Chats**, a document's top line, or a row with an agent.
+[^where]: The top line holds the row or document's name and how the chat stands, with the path beside them on a desktop. It stays in view as you scroll, on a desktop and on a phone. Open a chat from the sidebar's **Chats**, a document's top line, or a row with an agent.
+
+    Pressing the name puts the row or document in the pane you are in, and moves the conversation to a new pane on its right. On a phone it opens that row or document in the next tab along ([node agents](node-agents.md)).
 
 [^line]: The agent line carries the agent's icon and name, and one of these states: **Starting…**, **Working…**, **Waiting on you**, **Ready**, **Not running** or **Not set up**. Its buttons sit at the right: **Fresh start** and **Close**. **Close** unties the chat from the row or document, and olai then shows that conversation nowhere ([node agents](node-agents.md)).
 
@@ -139,6 +141,8 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
     New text follows along while you are at the bottom, and scrolling up keeps your place. Reconnecting never takes a message away, and a short break in the connection is invisible.
 
 [^restart]: On starting again, olai reopens those conversations, most recently used first, before any browser asks for one. A reopened conversation is closed 48 hours after it was last used, however many restarts fall in that time, and one already older than that when olai starts is dropped. The entry for an agent whose plugin is off waits, so switching that plugin back on brings the conversation back.
+
+[^loaded]: A chat whose agent is awake keeps its conversation loaded in this browser as well, whether or not anything draws it. Going to that chat then draws the messages it already had, instead of fetching them again. A chat that goes to sleep, or that you close, lets its conversation go.
 
 <details>
 <summary>The agent's settings, <code>/model</code>, and models after a restart</summary>

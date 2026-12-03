@@ -10,7 +10,7 @@ One engine plugin, the plugin that runs one agent program: [claude](claude.md), 
 
 ## Where a conversation is drawn
 
-Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] Chat adds no tools an agent can call, only instructions.[^charter]
+Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter]
 
 ## Give a row or a document a chat
 
@@ -42,7 +42,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     Nothing else in the chat waits with it: another agent picked while it downloads starts at once.
 
-[^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and **Open <name> beside ›**, with the path on a desktop. There are no breadcrumbs. With no chat yet, a box reading **Ask about <name>…** stands in its place.
+[^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and the path on a desktop. That name is the door to the item ([node agents](../node-agents.md)). With no chat yet, a box reading **Ask about <name>…** stands in its place.
 
     The box you type in is pinned at the foot. On a desktop the agent line is pinned on it, with a chip for the plan, the tools, the tasks still running and sleep. On a phone the agent line scrolls with the conversation.
 
@@ -54,7 +54,11 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends, and an agent picker where more than one agent can start.
 
-[^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A sidebar row, a **Needs you** row and an agent in the palette open the chat's own page instead, so that you can read the whole chat.
+[^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A **Chats** row and an agent in the palette go to the chat's own tab instead, so that you can read the whole chat.
+
+[^list]: The **Chats** section stands above the pinned pages and the files. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press goes to the chat's own tab; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
+
+[^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go.
 
 [^charter]: The paragraph chat adds to every conversation tells the agent three things. A person reads the answer in the pane beside the outline. An id in backticks is clickable, while one in a code fence is a quotation. A link to an address inside olai is opened in place. The [mcp](mcp.md) plugin puts this paragraph into the instructions an agent receives when it starts.
 
@@ -92,13 +96,13 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
-| the sidebar | **Needs you** above the files, and **Chats** below them, with a `+` beside the Chats heading for **New chat**. |
+| the sidebar | **Chats** above the pinned pages and the files, with a `+` beside its heading for **New chat**, and one mark per seated chat on the folded strip of icons. |
 | the palette | Every agent, the **New chat** row and **Chat about this page**, while an engine can start. |
-| a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer on **Needs you**, or on **Chats** when nobody is waiting. |
+| a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer and puts the caret on the **Chats** list. |
 
 Where a pane already holds a conversation, the fold under its row and that row's page take you to it.
 
-On a phone the chat page fills the screen. The line with the item's name and its door stays pinned under the app's bar for the whole scroll; the rest of the head scrolls. With the document as a second tab, that strip is pinned too, and each tab keeps its place. **Open <name> beside ›** reads **Open <name> ›** there, and puts the row or document in the next tab along.
+On a phone the chat page fills the screen. The line with the item's name and its door stays pinned under the app's bar for the whole scroll; the rest of the head scrolls. With the document as a second tab, that strip is pinned too, and each tab keeps its place. Pressing the name there puts the row or document in the next tab along.
 
 An agent that is working or starting shows a dot that pulses, with a ring around it, so a computer set to reduce motion still shows what the agent is doing. On a screen that forces its own colours, these marks are drawn in your colours rather than olai's ([theme](theme.md)). The words beside them say the same thing either way.
 
@@ -119,7 +123,7 @@ Pressing the line, or **Open beside ›** at its end, opens the conversation in 
 
 | Where a document's chat is named | What you read |
 | --- | --- |
-| the sidebar's **Chats** and **Needs you** | the document's name, with its file's own kind mark |
+| the sidebar's **Chats** | the document's name, with its file's own kind mark |
 | the palette | that name, with the document's path on the second line, `Agents · notes/plan.md` |
 | a pane's header, a tab and the phone's strip | that name and the word chat, `plan · chat`, so the chat's column is not the document's column |
 

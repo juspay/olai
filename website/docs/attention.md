@@ -4,7 +4,7 @@ olai interrupts you for one thing: an agent that stopped and is waiting for your
 
 ## When an agent is waiting on you
 
-A turn that stops on a question never times out.[^form] If that conversation is in front of you, nothing rings.[^front] Otherwise three things happen at once: a short chime,[^chime] a system notification,[^notification] and a count on olai's icon.[^icon] Looking at the conversation clears all three.[^clear] A turn that simply finishes rings nothing, on purpose.[^silent]
+A turn that stops on a question never times out.[^form] If that conversation is in front of you, nothing rings.[^front] Otherwise three things happen at once: a short chime,[^chime] a system notification,[^notification] and a count on olai's icon.[^icon][^count] Looking at the conversation clears all three.[^clear] A turn that simply finishes rings nothing, on purpose.[^silent]
 
 ## Choosing what reaches you
 
@@ -30,7 +30,11 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
 [^chime]: The chime is one short sound, two notes long.
 
-[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and opens the first agent in **Needs you** order on its own page, at the question. With nothing waiting, it opens no page.
+[^count]: The sidebar counts the waiting chats too. Beside the **Chats** heading a count reads **1 needs you**, or **2 need you**. Pressing it goes to the next waiting chat, as `Cmd` + `J` on a Mac and `Ctrl` + `J` elsewhere do ([node agents](node-agents.md)).
+
+    Each chat whose agent holds a seat wears a dot on its row as well, coloured for what that agent is doing. A chat that is not running is waiting for nothing, so the count leaves it out.
+
+[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and opens the first chat waiting on your answer, in the **Chats** list's order, on its own page, at the question. With nothing waiting, it opens no page.
 
 [^icon]: The mark on olai's icon carries how many agents are waiting. A browser tab that is not an installed olai marks its name and its icon instead, because only an installed olai can mark the icon in your dock.
 
