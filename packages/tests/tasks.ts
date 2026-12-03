@@ -30,7 +30,8 @@
  * what it measures is what that agent does, and a scripted one would be this
  * repo asserting its own assumption back at itself.
  *
- *   AGENT=$(nix build .#claude-agent --no-link --print-out-paths)/bin/claude-agent-acp \
+ *   CLAUDE_CODE_EXECUTABLE=/path/to/claude \
+ *     AGENT=$(nix build .#claude-agent --no-link --print-out-paths)/bin/claude-agent-acp \
  *     bun tasks.ts
  *   KIND=bash bun tasks.ts        # a background shell, whose ending carries an exit code
  *   KIND=resume bun tasks.ts      # a subagent, reported, and then sent more work

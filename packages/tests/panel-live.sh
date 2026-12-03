@@ -4,6 +4,7 @@
 #
 #   bash panel-live.sh                 # the pin this tree builds
 #   AGENT=/path/to/claude-agent-acp bash panel-live.sh
+#   CLAUDE=/path/to/claude bash panel-live.sh
 #   SHOTS=/somewhere bash panel-live.sh
 #
 # It needs a real, authenticated `claude` and a built client
@@ -18,9 +19,11 @@
 set -euo pipefail
 
 . support/serve.sh
+. support/claude.sh
 
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
+require_claude "$0"
 shots=${SHOTS:-$(mktemp -d)}
 mkdir -p "$shots"
 

@@ -11,8 +11,23 @@
  * is the arm. Claude's runs the claude vocabulary, codex's the codex one, and
  * no environment variable can flip a running fake into speaking for the other
  * engine — which is what lets the harness stop naming either knob.
+ *
+ * LIKE THE REAL ADAPTER, IT NEEDS A CLAUDE: the engine hands it one as
+ * `CLAUDE_CODE_EXECUTABLE`, and without one it fails before it answers
+ * anything, as the real wrapper does once olai's build no longer carries a
+ * Claude Code of its own. It asks that program `--version`, and the answer says
+ * which stand-in copy it is, so a conversation can say which copy it runs.
  */
 import { scripted } from "@olai/tests/agent/scripted-acp.ts"
 import * as tool from "../../src/testlib.ts"
+
+const program = process.env["CLAUDE_CODE_EXECUTABLE"]
+if (program === undefined || program === "") {
+  console.error("claude-agent-acp (stand-in): no CLAUDE_CODE_EXECUTABLE — the engine must hand the adapter a claude")
+  process.exit(1)
+}
+const version = Bun.spawnSync([program, "--version"]).stdout.toString()
+const copy = /copy (\S+)/.exec(version)?.[1]
+if (copy !== undefined && copy !== "none") process.env["OLAI_FAKE_COPY"] = copy
 
 scripted({ tool, flavour: "claude" })

@@ -64,7 +64,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `browsing` | The web browser olai runs for your agents: the pane it draws, shared sign-ins and per-conversation overrides. |
 | `capture` | Capturing a row into the inbox, and the command palette prefix that does it. |
 | `chat` | Conversations with coding agents: the chat pages, the scheduler for agents bound to a row, and the slots it reserves. |
-| `claude` | Running Claude Code, with the pinned adapter and patches it needs. |
+| `claude` | Running Claude Code: the adapter olai ships, and the Claude Code it downloads. |
 | `codex` | Running Codex, with the pinned adapter and CLI it needs. |
 | `csv` | Table files (`.csv`): claiming that file kind, and reading the table out of one. |
 | `files` | Browsing the served directory, and creating files from the browser. |

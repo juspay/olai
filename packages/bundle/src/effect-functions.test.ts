@@ -83,12 +83,16 @@ export const refusedEffects = (file: string, text: string): ReadonlyArray<string
 }
 
 describe("an effect's function returns its cleanup or nothing", () => {
+  // THE DEFAULT 5 s IS A LANE'S CLOCK, NOT THIS TEST'S: it parses every
+  // source this tree ships, and a Linux host running the other test shard and
+  // e2e beside it can take longer than that. The reading is the claim; a
+  // timeout says nothing about it (see `browser-slots.test.ts`'s 60 s).
   test("every source this tree ships keeps the rule", () => {
     const refused = TREE.sources
       .filter((source) => /\.tsx?$/.test(source.file) && !isBench(source.file))
       .flatMap((source) => refusedEffects(source.file, source.text).map((why) => `${source.file}:${why}`))
     expect(refused).toEqual([])
-  })
+  }, 60_000)
 
   // The check itself, on the shapes it exists to tell apart: what a person
   // writing an effect would write either way.

@@ -40,6 +40,7 @@ process.env.OLAI_OMP = ""
 process.env.OLAI_AGY = ""
 process.env.OLAI_PI = ""
 process.env.OLAI_CODEX = ""
+process.env.OLAI_CLAUDE = ""
 process.env.OLAI_AGENT_DISTRO_INDEX = ""
 // Same isolation as PADI_SOCKET, one appliance over: odu's client defaults
 // to `127.0.0.1:18440`, which is this machine's real per-user service on

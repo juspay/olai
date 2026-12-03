@@ -265,7 +265,7 @@ as `Set` or `Not set` and never shows the value.
 
 | Name | What it supplies |
 | --- | --- |
-| `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`, `OLAI_CODEX` | the agent programs olai runs; unset, olai downloads each one when you first use it; empty, or nothing but spaces, switches that agent off |
+| `OLAI_CLAUDE`, `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`, `OLAI_CODEX` | the agent programs olai runs; unset, olai downloads each one when you first use it; empty, or nothing but spaces, switches that agent off |
 | `KOLU_ACP_AGENT`, `OLAI_ACP_CODEX`, `OLAI_ACP_PI` | the adapter programs olai runs, normally supplied by the packaging |
 | `OLAI_AGENT_DISTRO_INDEX` | the address of the published list of agent copies; empty downloads nothing ([agent downloads](plugins/agent-distro.md)) |
 | `OLAI_AGENT_DISTRO_CACHE` | the binary cache those copies come from |

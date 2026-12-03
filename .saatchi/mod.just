@@ -39,8 +39,8 @@ serve:
     # they are two different programs: OLAI_ACP_PI is the adapter (PI_AGENT),
     # OLAI_PI is the `pi` the adapter wraps (PI). One input for both would
     # tell the adapter to run itself as `pi`.
-    # THE CALL ANSWERS: AGENT/PI_AGENT/PI from the environment, else a seed
-    # file in HOME. Empty switches that engine off.
+    # THE CALL ANSWERS: AGENT/PI_AGENT/PI/CLAUDE from the environment, else a
+    # seed file in HOME. Empty switches that engine off.
     if [[ -z "${AGENT:-}" && -f "$HOME/olai-acp-agent" ]]; then
         AGENT="$(cat "$HOME/olai-acp-agent")"
     fi
@@ -57,6 +57,13 @@ serve:
     # Nothing handed in is OFF, not a download: a screenshot run reaches
     # agent-distro's index only when the call names a `pi` to reach it with.
     export OLAI_PI="${PI:-}"
+    # CLAUDE NAMES THE `claude` CLAUDE CODE'S ADAPTER DRIVES — the other half
+    # of the row, on Pi's rule: a scripted `AGENT` needs a `CLAUDE` handed in,
+    # and nothing handed in is OFF rather than a download.
+    if [[ -z "${CLAUDE:-}" && -f "$HOME/olai-claude" ]]; then
+        CLAUDE="$(cat "$HOME/olai-claude")"
+    fi
+    export OLAI_CLAUDE="${CLAUDE:-}"
     # The pinned Himalaya the mail row spawns, the same value default.nix bakes
     # on the packaged wrapper — the row runs the pin, never one off PATH.
     export OLAI_HIMALAYA="$(sh scripts/nix-out.sh .#himalaya-bin)/bin/himalaya"

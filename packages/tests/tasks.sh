@@ -5,6 +5,7 @@
 #   bash tasks.sh                  # a Monitor that ticks and ends
 #   KIND=bash bash tasks.sh        # a background shell that exits 3
 #   RAW=1 bash tasks.sh            # every SDK message it forwarded, too
+#   CLAUDE=/path/to/claude bash tasks.sh
 #
 # It needs a real, authenticated `claude` (the adapter drives one), so it is a
 # thing a person runs and never a lane. The AGENT is the repo's own pin, built
@@ -12,11 +13,16 @@
 # ships, patch and all.
 set -euo pipefail
 
+. support/claude.sh
+
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
+require_claude "$0"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 
-AGENT="$agent" bun "$root/packages/tests/tasks.ts"
+# THE VARIABLE THE ADAPTER READS, not `CLAUDE`: `tasks.ts` starts the shipped
+# adapter itself, and the wrapper takes its `claude` from this name.
+AGENT="$agent" CLAUDE_CODE_EXECUTABLE="$CLAUDE" bun "$root/packages/tests/tasks.ts"

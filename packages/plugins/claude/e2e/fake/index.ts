@@ -2,12 +2,16 @@
  * CLAUDE'S FAKE DESCRIPTOR — the one fact this plugin contributes to the
  * harness fold (section 13.3). The type lives at `@olai/tests/harness/fake.ts`;
  * nothing here names another engine, and nothing in the harness names this
- * engine's knob or executable except through these two fields.
+ * engine's knob or executable except through these fields.
  *
- * `adapter.exe` is the scripted executable beside this file, resolved here
- * (rather than spelled by the harness) because this plugin owns its own path.
+ * TWO HALVES, like Codex's. `adapter.exe` is the scripted executable beside
+ * this file, resolved here (rather than spelled by the harness) because this
+ * plugin owns its own path. `program` is the stand-in `claude` it drives.
  * `env` turns the harness's `@agent-stored` flag into the stored-sessions env
- * this engine's core reads.
+ * this engine's core reads, and carries the operator's contrary values below.
+ * The three states of the `claude` it drives are the harness's own votes —
+ * `@claude` hands the stub, `@fetch:claude` deletes the variable, and
+ * `@off:claude` sets it empty — so nothing here writes `OLAI_CLAUDE`.
  *
  * IT ALSO ARMS ONE OF THE FIVE VARIABLES THE ADAPTER READS AS "REMOTE" —
  * `SSH_CONNECTION`, which is set on the SERVER this row starts, and would
@@ -23,6 +27,11 @@ import type { Fake } from "@olai/tests/harness/fake.ts";
 
 export const fake: Fake = {
   word: "claude",
+  program: {
+    knob: "OLAI_CLAUDE",
+    exe: resolve(import.meta.dirname, "claude"),
+    harness: "claude",
+  },
   adapter: {
     knob: "KOLU_ACP_AGENT",
     exe: resolve(import.meta.dirname, "claude-agent-acp"),

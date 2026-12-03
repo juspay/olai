@@ -147,6 +147,14 @@ test("PIN (spawn shape): fingerprints differ when the server would start differe
   expect(spawnFingerprint(base)).not.toBe(
     spawnFingerprint({ ...base, rowsOff: "journal" }),
   );
+  // A server whose agent's program is switched OFF is not the one handed that
+  // program: the row is present with its own switched-off sentence.
+  expect(spawnFingerprint(base)).not.toBe(
+    spawnFingerprint({ ...base, off: ["claude"] }),
+  );
+  expect(spawnFingerprint({ ...base, off: ["omp", "claude"] })).toBe(
+    spawnFingerprint({ ...base, off: ["claude", "omp"] }),
+  );
 });
 
 test("PIN (env): a spawned server does not inherit the host's padi or cache", () => {

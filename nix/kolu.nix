@@ -95,16 +95,17 @@
 #
 #   * PR #2431 — the Claude adapter olai ships is kolu's own derivation.
 #     `packages/plugins/claude/default.nix` builds `nix/packages/acp-adapter.nix`
-#     (the wrapper and its env) beside the floor that
-#     `packages/agent-distro/package.nix` builds from olai's `agent-distro` pin,
-#     so olai's Claude drives the Claude Code agent-distro ships, the one kolu
-#     drives, and offers the models it offers. Both Nix files are imported by
-#     path, so a rename in kolu fails olai's eval at the bump.
+#     (the wrapper and its env) bare, with no Claude Code in its closure, and
+#     names the `claude` when a conversation starts: the one the `agent-distro`
+#     plugin downloaded, or the one `OLAI_CLAUDE` names. The file is imported
+#     by path, so a rename in kolu fails olai's eval at the bump.
 #     https://github.com/juspay/kolu/pull/2431
 #
 #   * PR #2457 — kolu's adapter carries no Claude Code of its own. Whoever
-#     builds it names the `claude` it drives through its `passthru.driving`;
-#     `packages/plugins/claude/default.nix` names agent-distro's launcher.
+#     builds it names the `claude` it drives in `CLAUDE_CODE_EXECUTABLE`
+#     (`passthru.driving` fixes one at build time, for kolu's own floor);
+#     `packages/plugins/claude/default.nix` builds the adapter bare and
+#     `src/server.ts` names the `claude` at start.
 #     https://github.com/juspay/kolu/pull/2457
 #
 #   * PR #2458 — `@kolu/acp-claude` no longer restates the launcher's
