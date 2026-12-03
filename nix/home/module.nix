@@ -60,8 +60,8 @@ in
       '';
       description = ''
         Which copy of a coding agent this olai runs, as the engine's own
-        variable: `OLAI_OPENCODE`, `OLAI_CODEX`, `OLAI_OMP`, `OLAI_PI`,
-        `OLAI_AGY`. A path is that copy; the empty string switches that
+        variable: `OLAI_OPENCODE`, `OLAI_CODEX`, `OLAI_CLAUDE`, `OLAI_OMP`,
+        `OLAI_PI`, `OLAI_AGY`. A path is that copy; the empty string switches that
         engine off; a variable left out means olai downloads the agent itself
         the first time a conversation with it starts.
 
@@ -134,7 +134,7 @@ in
       }
       {
         assertion = strangers == [ ];
-        message = "services.olai.agents takes an engine's own OLAI_* variable (OLAI_OPENCODE, OLAI_CODEX, OLAI_OMP, OLAI_PI, OLAI_AGY), a program path or \"\" for off; not: "
+        message = "services.olai.agents takes an engine's own OLAI_* variable (OLAI_OPENCODE, OLAI_CODEX, OLAI_CLAUDE, OLAI_OMP, OLAI_PI, OLAI_AGY), a program path or \"\" for off; not: "
           + lib.concatStringsSep ", " strangers;
       }
     ];

@@ -3,9 +3,9 @@
  *
  * The probe is a pure function of an environment and a lookup
  * (`@kolu/acp/engine`'s `Where`), which is the whole reason it is written that
- * way: whether this row is offered depends on a variable and a filesystem, and
- * neither is a thing to arrange in order to check that a hand-rolled start is
- * still an absent row.
+ * way: whether this row is offered depends on two variables and a filesystem,
+ * and none of them is a thing to arrange in order to check that a hand-rolled
+ * start is still an absent row.
  *
  * IT LIVES HERE and not in `olai-plugin-chat` because the row does. The roster's own
  * bench asked all three engines' questions when the three were a table in one
@@ -18,32 +18,39 @@ import { AGENT_ENV } from "@kolu/acp/engine"
 import { describe, expect, test } from "bun:test"
 
 import { CLAUDE, REMOTE_SIGNALS } from "@kolu/acp-claude"
-import { DISABLE_AUTO_MEMORY_ENV, ENGINE } from "./server.ts"
-import { INSTALL } from "./install.ts"
+import { CLAUDE_CLI_ENV } from "./cli.ts"
+import { DISABLE_AUTO_MEMORY_ENV, CLAUDE_ENV, ENGINE } from "./server.ts"
+import { ADAPTER_GONE, INSTALL, OFF } from "./install.ts"
 
 const CWD = "/vault"
 
-/** Nothing on the machine's search path — this engine never asks, and the case
- *  below that says so is the point rather than a formality. */
+const ADAPTER = "/nix/store/x/bin/claude-agent-acp"
+/** The copy the `agent-distro` plugin holds, as chat's lookup answers it. */
+const HELD = "/nix/store/abc-claude/bin/claude"
+const held = (word: string) => word === "claude" ? HELD : null
+
+/** The lookup that was never reached — this engine asks it only once it has an
+ *  adapter and no `OLAI_CLAUDE`, and the cases that say so are the point. */
 const nowhere = () => null
 
 describe("finding the Claude Code adapter on a host", () => {
-  test("the configured ACP agent IS this row", () => {
+  test("the configured ACP agent IS this row, driving the `claude` agent-distro holds", () => {
+    expect(ENGINE.harness).toEqual({ name: "claude", variable: CLAUDE_ENV })
     expect(
       ENGINE.at({
-        env: { [AGENT_ENV]: "/nix/store/x/bin/claude-agent-acp" },
+        env: { [AGENT_ENV]: ADAPTER },
         cwd: CWD,
-        found: nowhere,
+        found: held,
       }),
     ).toEqual({
-      command: "/nix/store/x/bin/claude-agent-acp",
+      command: ADAPTER,
       args: [],
-      // THE ADAPTER'S OWN MEMORY IS SWITCHED OFF, and the five variables the
-      // adapter guesses from are taken away from every spawn of it: olai runs
-      // the far end of a browser, and the node's subtree is the only memory
-      // ({@link DISABLE_AUTO_MEMORY_ENV}, and `olai-plugin-chat`'s `agent.ts`
-      // for what the removal does for a sign-in).
-      env: { [DISABLE_AUTO_MEMORY_ENV]: "1" },
+      // THE CLAUDE THE ADAPTER DRIVES, and the adapter's own memory OFF:
+      // the second variable is set on every spawn and the five variables the
+      // adapter guesses from are taken away from it ({@link
+      // DISABLE_AUTO_MEMORY_ENV}, and `olai-plugin-chat`'s `agent.ts` for what
+      // the removal does for a sign-in).
+      env: { [CLAUDE_CLI_ENV]: HELD, [DISABLE_AUTO_MEMORY_ENV]: "1" },
       unset: REMOTE_SIGNALS,
     })
   })
@@ -55,32 +62,32 @@ describe("finding the Claude Code adapter on a host", () => {
     // on purpose — the return value here is unconditional.
     expect(
       ENGINE.at({
-        env: { [AGENT_ENV]: "/nix/store/x/bin/claude-agent-acp", [DISABLE_AUTO_MEMORY_ENV]: "0" },
+        env: { [AGENT_ENV]: ADAPTER, [DISABLE_AUTO_MEMORY_ENV]: "0" },
         cwd: CWD,
-        found: nowhere,
+        found: held,
       }),
     ).toEqual({
-      command: "/nix/store/x/bin/claude-agent-acp",
+      command: ADAPTER,
       args: [],
-      env: { [DISABLE_AUTO_MEMORY_ENV]: "1" },
+      env: { [CLAUDE_CLI_ENV]: HELD, [DISABLE_AUTO_MEMORY_ENV]: "1" },
       unset: REMOTE_SIGNALS,
     })
   })
 
   test("a command line, not a path: the adapter is often `node <file>`", () => {
-    expect(ENGINE.at({ env: { [AGENT_ENV]: "node /a/index.js" }, cwd: CWD, found: nowhere }))
+    expect(ENGINE.at({ env: { [AGENT_ENV]: "node /a/index.js" }, cwd: CWD, found: held }))
       .toEqual({
         command: "node",
         args: ["/a/index.js"],
-        env: { [DISABLE_AUTO_MEMORY_ENV]: "1" },
+        env: { [CLAUDE_CLI_ENV]: HELD, [DISABLE_AUTO_MEMORY_ENV]: "1" },
         unset: REMOTE_SIGNALS,
       })
   })
 
   test("nothing baked in is this engine's own sentence, and NOTHING is looked for on a path", () => {
     // The adapter is a wrapper inside the nix store and is on nobody's PATH, so
-    // a probe here would be a lookup that could only ever answer wrongly. The
-    // answer is the INSTALL sentence rather than a dropped row: the roster
+    // a lookup here would be one that could only ever answer wrongly. The
+    // answer is the ADAPTER_GONE sentence rather than a dropped row: the roster
     // publishes the absence, the picker draws it greyed.
     let probed = false
     const at = ENGINE.at({
@@ -91,7 +98,7 @@ describe("finding the Claude Code adapter on a host", () => {
         return "/usr/bin/claude"
       },
     })
-    expect(at).toBe(INSTALL)
+    expect(at).toBe(ADAPTER_GONE)
     expect(probed).toBe(false)
   })
 
@@ -111,9 +118,68 @@ describe("finding the Claude Code adapter on a host", () => {
 
   test("an empty adapter path leaves this engine unavailable, saying so", () => {
     // This engine cannot start without its adapter; other engines decide independently.
-    expect(ENGINE.at({ env: { [AGENT_ENV]: "" }, cwd: CWD, found: nowhere })).toBe(INSTALL)
+    expect(ENGINE.at({ env: { [AGENT_ENV]: "" }, cwd: CWD, found: nowhere })).toBe(ADAPTER_GONE)
   })
 
+  test("`OLAI_CLAUDE` names the `claude` driven, and the fetcher is never asked", () => {
+    // A person's own copy, or one on a path olai must not care about: olai asks
+    // nothing of agent-distro when the variable names a program.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    expect(ENGINE.at({
+      env: { [AGENT_ENV]: ADAPTER, [CLAUDE_ENV]: "/home/alice/bin/claude" },
+      cwd: CWD,
+      found,
+    })).toMatchObject({ env: { [CLAUDE_CLI_ENV]: "/home/alice/bin/claude" } })
+    expect(asked).toBe(false)
+  })
+
+  test("a path a shell left whitespace around is still the `claude` driven", () => {
+    expect(ENGINE.at({
+      env: { [AGENT_ENV]: ADAPTER, [CLAUDE_ENV]: " /home/alice/bin/claude\n" },
+      cwd: CWD,
+      found: nowhere,
+    })).toMatchObject({ env: { [CLAUDE_CLI_ENV]: "/home/alice/bin/claude" } })
+  })
+
+  test("unset, the copy agent-distro holds is the `claude` driven", () => {
+    expect(ENGINE.at({ env: { [AGENT_ENV]: ADAPTER }, cwd: CWD, found: held }))
+      .toMatchObject({ env: { [CLAUDE_CLI_ENV]: HELD } })
+  })
+
+  test("unset and nothing held is this engine's own sentence, which chat makes a row to fetch", () => {
+    // Asked, and answered nothing: chat turns that into `to-fetch` and
+    // downloads the copy when a person picks the row.
+    const asked: string[] = []
+    expect(ENGINE.at({
+      env: { [AGENT_ENV]: ADAPTER },
+      cwd: CWD,
+      found: (word) => {
+        asked.push(word)
+        return null
+      },
+    })).toBe(INSTALL)
+    expect(asked).toEqual(["claude"])
+  })
+
+  test("an empty `OLAI_CLAUDE`, or nothing but spaces, is the person switching Claude Code off", () => {
+    // A variable a shell set from an unset value, or a person who typed a
+    // space, is a person's OFF — never a path to drive, and never a reason to
+    // go and fetch a copy.
+    let asked = false
+    const found = () => {
+      asked = true
+      return HELD
+    }
+    for (const blank of ["", " ", "   ", "\t", "\n", " \t\n "]) {
+      expect(ENGINE.at({ env: { [AGENT_ENV]: ADAPTER, [CLAUDE_ENV]: blank }, cwd: CWD, found }))
+        .toBe(OFF)
+    }
+    expect(asked).toBe(false)
+  })
 })
 
 describe("telling Claude Code where to compact", () => {

@@ -1,32 +1,35 @@
 /**
- * THE CLAUDE CODE ENGINE'S SERVER HALF — one registration, and everything olai
- * knows about this agent behind it.
+ * THE CLAUDE CODE ENGINE'S SERVER HALF.
  *
- * ## What this replaced
- *
- * A row of a hardcoded `KINDS` table in `olai-plugin-chat/src/agents/roster.ts`,
- * beside two others, under an `AGENTS` record in `@olai/surface` that made every
- * agent id a closed union. Adding an engine was a core PR in two general
- * packages; bumping THIS adapter's pin was an edit in a file the other two
- * shared. Both are gone: this engine is one directory, one row in `olai.yml`,
- * and one the file’s row selection word.
+ * TWO HALVES, like codex's row. The ADAPTER (claude-agent-acp) is shipped:
+ * every documented launch path sets `KOLU_ACP_AGENT` to the Nix-built wrapper,
+ * which carries no Claude Code of its own. The `claude` it drives is
+ * agent-distro's, which the `agent-distro` plugin downloads the first time a
+ * conversation with it starts ({@link Registering.harness}), or the one
+ * {@link CLAUDE_ENV} names; set empty, it switches this engine off. Nothing on
+ * any `PATH` is looked at. That program reaches the adapter as
+ * `CLAUDE_CODE_EXECUTABLE`, the adapter's own variable for it
+ * ({@link ./cli.ts}). Enablement belongs to the engine's node in the vault
+ * configuration file.
  *
  * ## What is on THIS side of the wall, and what is not
  *
- * Here: how to find this adapter on a host, where a person gets it, and the
- * mark it wears ({@link ./browser.tsx}, on the other door). How to read its
- * wire, what its model picker calls things and which variables it reads as
- * "remote" are `@kolu/acp-claude`'s — the same leg kolu runs, against the same
- * pinned adapter. Not here, and never: a session, a prompt, a transcript. An
- * engine plugin hands over data and pure functions; `olai-plugin-chat` does the
- * talking.
+ * Here: how to find this adapter on a host, the `claude` it runs, where a
+ * person gets it, and the mark it wears ({@link ./browser.tsx}, on the other
+ * door). How to read its wire, what its model picker calls things and which
+ * variables it reads as "remote" are `@kolu/acp-claude`'s — the same leg kolu
+ * runs, against the same pinned adapter. Not here, and never: a session, a
+ * prompt, a transcript. An engine plugin hands over data and pure functions;
+ * `olai-plugin-chat` does the talking.
  *
- * ## The executable path belongs to this engine
+ * ## The executable paths belong to this engine
  *
  * `KOLU_ACP_AGENT` names this row's adapter. The packaged wrapper supplies a
  * default path, and an explicit path overrides it. An empty path leaves this
- * engine unavailable; it does not disable chat or other engine rows. File
- * enablement decides which rows run, independently of executable discovery.
+ * engine unavailable; it does not disable chat or other engine rows. The
+ * `claude` the adapter starts is a second path, and this file answers it in the
+ * spawn's own variable. File enablement decides which rows run, independently
+ * of executable discovery.
  */
 
 import { type Adapter, adapterFrom, AGENT_ENV, type NotHere } from "@kolu/acp/engine"
@@ -35,8 +38,18 @@ import { Effect } from "effect"
 
 import { CLAUDE, COMPACTION_OVERRIDES, compactingAt, NAME, REMOTE_SIGNALS } from "@kolu/acp-claude"
 
-import { INSTALL } from "./install.ts"
+import { CLAUDE_CLI_ENV } from "./cli.ts"
+import { ADAPTER_GONE, INSTALL, OFF } from "./install.ts"
 import { name } from "./index.ts"
+
+/** WHICH `claude` THE ADAPTER DRIVES: unset is agent-distro's, fetched on
+ *  first use; a path is that copy; empty — or nothing but whitespace — is
+ *  this engine switched off (issue #748's rule). */
+export const CLAUDE_ENV = "OLAI_CLAUDE"
+
+/** agent-distro's name for this harness. */
+const HARNESS = "claude"
+
 
 /**
  * THE ADAPTER'S OWN-MEMORY SWITCH, set unconditionally on its spawn — the
@@ -68,17 +81,25 @@ export { name } from "./index.ts"
 export const ENGINE: Registering = {
   name: NAME,
   leg: CLAUDE,
-  // SHIPPED, NOT FOUND, which is why the probe is a variable read and not a
-  // PATH lookup: the adapter is a wrapper inside the nix store and is on
-  // nobody's PATH. `null` from `adapterFrom` is a hand-rolled start that went
-  // through neither the packaged binary nor the justfile — an absence, not a
-  // fault — and the sentence a machine in that state is owed is THIS
-  // ENGINE'S OWN ({@link ./install.ts}'s `INSTALL`, the same words that used
-  // to ride the browser slot), handed back rather than dropped so the roster
-  // can publish the row.
+  harness: { name: HARNESS, variable: CLAUDE_ENV },
+  // The ADAPTER first: an absent or empty pin is an absence rather than a
+  // fault, answered with its own sentence so the roster publishes the row.
   at: (where): Adapter | NotHere => {
+    // SHIPPED, NOT FOUND, which is why this part of the probe is a variable
+    // read and not a PATH lookup: the adapter is a wrapper inside the nix store
+    // and is on nobody's PATH. `null` from `adapterFrom` is a hand-rolled start
+    // that went through neither the packaged binary nor the justfile, and the
+    // sentence a machine in that state is owed is THIS ENGINE'S own
+    // ({@link ./install.ts}'s `ADAPTER_GONE`).
     const adapter = adapterFrom(where.env[AGENT_ENV])
-    if (adapter === null) return INSTALL
+    if (adapter === null) return ADAPTER_GONE
+    // ...and then the `claude` it drives — see the header. TRIMMED: a variable
+    // holding nothing but spaces is a person's empty and not a path to start,
+    // and a value a shell left a newline on is the path they meant.
+    const own = where.env[CLAUDE_ENV]?.trim()
+    if (own === "") return OFF
+    const program = own ?? where.found(HARNESS)
+    if (program === null) return INSTALL
     return {
       ...adapter,
       // FIVE VARIABLES THE ADAPTER MUST NOT HEAR, and every one of them is a
@@ -99,12 +120,19 @@ export const ENGINE: Registering = {
       // changes who is looking at the screen.
       unset: REMOTE_SIGNALS,
 
-      // ... AND ITS OWN MEMORY IS SWITCHED OFF, unconditionally — the node's
-      // subtree is the only memory, and a second one the panel cannot see
-      // would drift from it. The env var wins over `autoMemoryEnabled` in the
-      // adapter's own `settings.json`; an operator's contrary export beyond
-      // this door loses on purpose, exactly as the strip above loses.
-      env: { [DISABLE_AUTO_MEMORY_ENV]: "1" },
+      env: {
+        // THE `claude` THIS ADAPTER DRIVES: agent-distro's downloaded copy, or
+        // the person's own. The wrapper refuses anything but an absolute path
+        // to an executable regular file, in its own words, and olai does not
+        // second-guess it here.
+        [CLAUDE_CLI_ENV]: program,
+        // ... AND ITS OWN MEMORY IS SWITCHED OFF, unconditionally — the node's
+        // subtree is the only memory, and a second one the panel cannot see
+        // would drift from it. The env var wins over `autoMemoryEnabled` in the
+        // adapter's own `settings.json`; an operator's contrary export beyond
+        // this door loses on purpose, exactly as the strip above loses.
+        [DISABLE_AUTO_MEMORY_ENV]: "1",
+      },
     }
   },
   // ACP has no system prompt on any wire, this one included, so the standing
@@ -122,11 +150,11 @@ export const ENGINE: Registering = {
   // decide.
   //
   // ONLY THE COMPACTION SETTINGS, as kolu sends. Session settings replace the
-  // `--settings` a launcher passed the CLI, and agent-distro's `claude`
-  // launcher adds its own defaults to them at the revision kolu pins, so
-  // nothing of the launcher's is said here. A custom `KOLU_ACP_AGENT` whose
-  // launcher does not add them loses its own `--settings` while a number is
-  // set, and `../docs.md` says so.
+  // `--settings` a launcher passed the CLI, and the `claude` olai downloads —
+  // agent-distro's launcher, which is also the one kolu's terminals run —
+  // adds its own defaults to them, so nothing of the launcher's is said here.
+  // A custom `KOLU_ACP_AGENT` whose launcher does not add them loses its own
+  // `--settings` while a number is set, and `../docs.md` says so.
   //
   // `compaction` IS NOT ADVERTISED, so the adapter reports a compaction the
   // way it does today, as the "Compact conversation" tool row the panel
@@ -166,6 +194,7 @@ export const ENGINE: Registering = {
 export default definePlugin({
   environment: [
     {"key": "KOLU_ACP_AGENT", "secret": false, "says": "the Claude ACP adapter"},
+    {"key": "OLAI_CLAUDE", "secret": false, "says": "a copy of Claude Code to run in place of the downloaded one; empty switches Claude Code off"},
     {"key": "ANTHROPIC_API_KEY", "secret": true, "says": "the provider credential read by Claude"},
   ],
   name,
