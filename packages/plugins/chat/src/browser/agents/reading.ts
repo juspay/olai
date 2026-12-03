@@ -283,7 +283,8 @@ export const surfaceOf = (
 ): void => {
   createEffect(() => held.read(), readings => {
     if (readings === undefined) return
-    return readings.surface(which, element, shown)
+    const withdraw = readings.surface(which, element, shown)
+    return withdraw
   })
 }
 
@@ -306,10 +307,12 @@ export const joinConversation = (
   const view = { node, chat, shown: visible }
   createEffect(() => readings(), held => {
     if (held === undefined) return
-    return held.addView(view)
+    const withdraw = held.addView(view)
+    return withdraw
   })
   createEffect(() => ({ held: readings(), current: chat() }), seen => {
     if (seen.held === undefined || seen.current === null) return
-    return seen.held.retainUI(seen.current.ui)
+    const release = seen.held.retainUI(seen.current.ui)
+    return release
   })
 }
