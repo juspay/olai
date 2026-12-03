@@ -37,7 +37,7 @@
  */
 
 import { expect, test, spyOn } from "bun:test"
-import { type Accessor, createRoot, createSignal, untrack } from "solid-js"
+import { type Accessor, createRoot, createSignal, flush, untrack } from "solid-js"
 
 import type { FileKindsState } from "../file-surface.ts"
 import { wikilinkPath, type BrokenFile } from "@olai/format"
@@ -147,7 +147,11 @@ const live = () => {
     const directory = createDirectory(entries, manifest, fileKinds)
     return {
       wrote,
-      publishClaims,
+      /** EVERY FRAME IS APPLIED BEFORE THE NEXT IS MADE, here and in the verbs
+       *  below: a write lands on the flush after it, and the fold reads the
+       *  accumulator it is stepping, so two frames in one flush would step the
+       *  one before them both. */
+      publishClaims: (claims: FileKindsState | null) => { publishClaims(claims); flush() },
       claims: directory.claims,
       kindOf: directory.kindOf,
       outlineRow: directory.outlineRow,
@@ -171,6 +175,7 @@ const live = () => {
         store.clear()
         for (const [file, entry] of all) store.set(file, entry)
         for (const slot of slots) slot.seed(all)
+        flush()
       },
       /** ONE coalesced delta frame, as the wire speaks one — the framework's own
        *  type, so what this fake hands over is what the wire would. */
@@ -179,14 +184,16 @@ const live = () => {
         for (const file of removes) store.delete(file)
         const frame: CollectionDelta<string, Head> = { kind: "delta", upserts, removes }
         for (const slot of slots) slot.step(frame)
+        flush()
       },
       /** What the framework leaves behind when a fold's own callback threw —
        *  see the header. */
       invalidate: () => {
         for (const slot of slots) slot.invalidate()
+        flush()
       },
-      loaded: () => setManifest({}),
-      never: () => setManifest(null),
+      loaded: () => { setManifest({}); flush() },
+      never: () => { setManifest(null); flush() },
       stop: dispose,
     }
   })

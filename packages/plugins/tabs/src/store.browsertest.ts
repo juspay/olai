@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { atFile, NO_PAGES, routingOver } from "olai-plugin-navigation/routes"
@@ -68,20 +68,24 @@ const withStore = (first: string, run: (parts: ReturnType<typeof fakeRouter> & {
   if (stored !== undefined) store.kept.set(TABS_KEY, stored)
   let dispose = () => {}
   try {
-    // Set up inside a root, and pressed OUTSIDE it: a root runs its effects
-    // once it has returned, and the presses are the reader's, which come later.
-    const parts = createRoot((stop) => {
+    // MADE inside a root; REGISTERED and pressed outside it. A registration is
+    // a write, and the plugin's own are made from its `apply` (`./browser.tsx`),
+    // which is nobody's owned scope — a root's body is.
+    const made = createRoot((stop) => {
       dispose = stop
       const router = fakeRouter(first)
       const tabs = createTabs(router.router)
-      const [desk, setDesk] = createSignal(false)
-      tabs.draw(desk)
-      const stopLane = tabs.takeLane()
-      tabs.follow()
-      return { ...router, tabs, desk: setDesk, kept: store.kept, stopLane }
+      const [desktop, setDesk] = createSignal(false)
+      return { ...router, tabs, desktop, setDesk, kept: store.kept }
     })
-    run(parts)
-    parts.stopLane()
+    const stopDraw = made.tabs.draw(made.desktop)
+    const stopLane = made.tabs.takeLane()
+    const stopFollow = made.tabs.follow()
+    flush()
+    run({ ...made, desk: (on: boolean) => { made.setDesk(on); flush() } })
+    stopFollow()
+    stopLane()
+    stopDraw()
   } finally {
     dispose()
     store.restore()
@@ -105,13 +109,16 @@ test("bringing a tab forward records where the outgoing tab was left, then switc
   withStore("/house.olai", ({ tabs, said, desk, setKey }) => {
     desk(true)
     const garden = tabs.open(lone(atFile("garden.olai")), { behind: true })
+    flush()
     expect(tabs.front()).toBe("t1")
     setKey("left-on-house")
     tabs.show(garden)
+    flush()
     expect(tabs.tabs()[0]?.key).toBe("left-on-house")
     expect(tabs.tabs()[1]?.key).toBe("m1")
     said.length = 0
     tabs.show("t1")
+    flush()
     expect(said).toEqual(["switch t1 left-on-house"])
   })
 })
@@ -120,8 +127,10 @@ test("closing the tab in front forgets its lane before the neighbour's is switch
   withStore("/house.olai", ({ tabs, said, desk }) => {
     desk(true)
     tabs.open(lone(atFile("garden.olai")), { behind: true })
+    flush()
     said.length = 0
     tabs.close("t1")
+    flush()
     expect(said[0]).toBe("forget t1")
     expect(said[1]?.startsWith("switch t2")).toBe(true)
     expect(tabs.front()).toBe("t2")
@@ -131,6 +140,7 @@ test("closing the tab in front forgets its lane before the neighbour's is switch
 test("with no strip on a desk, a new tab is gone to in the window's own history", () => {
   withStore("/house.olai", ({ tabs, said }) => {
     tabs.open(lone(atFile("garden.olai")), { behind: true })
+    flush()
     expect(tabs.front()).toBe("t2")
     expect(said).toEqual(["open"])
     expect(hrefs(tabs)).toEqual(["/house.olai", "/garden.olai"])
@@ -141,11 +151,16 @@ test("ids are never reused while the tab holding one is open, and the last tab l
   withStore("/house.olai", ({ tabs, desk }) => {
     desk(true)
     const second = tabs.open(lone(atFile("garden.olai")))
+    flush()
     tabs.close("t1")
+    flush()
     const third = tabs.open(lone(atFile("finishes.md")))
+    flush()
     expect(new Set([second, third, ...tabs.tabs().map((tab) => tab.id)]).size).toBe(2)
     tabs.closeOthers(third)
+    flush()
     tabs.close(third)
+    flush()
     expect(hrefs(tabs)).toEqual(["/"])
   })
 })
@@ -160,11 +175,13 @@ test("the front tab mirrors the router, and a restored front takes the address a
     expect(tabs.tabs()[1]?.title).toBe("house.olai")
     const written = kept.get(TABS_KEY)
     go(atFile("finishes.md"))
+    flush()
     expect(hrefs(tabs)).toEqual(["/garden.olai", "/finishes.md"])
     // The page in front moved, and what is kept did not: no write.
     expect(kept.get(TABS_KEY)).toBe(written)
     desk(true)
     tabs.show("t1")
+    flush()
     // ...until that tab leaves the front, with its last address.
     expect(JSON.parse(kept.get(TABS_KEY)!).tabs[1].href).toBe("/finishes.md")
   }, stored)
@@ -176,12 +193,15 @@ test("two strips holding the same breakpoint are two registrations, and releasin
     const [breakpoint] = [() => true]
     const first = tabs.draw(breakpoint)
     const second = tabs.draw(breakpoint)
+    flush()
     desk(false)
     expect(tabs.drawn()).toBe(true)
     first()
+    flush()
     expect(tabs.drawn()).toBe(true)
     expect(said.filter((line) => line.startsWith("switch null"))).toEqual([])
     second()
+    flush()
     expect(tabs.drawn()).toBe(false)
   })
 })
@@ -192,8 +212,10 @@ test("two dot readings with the same paint are two registrations", () => {
     const first = tabs.dot(reading)
     const second = tabs.dot(reading)
     first()
+    flush()
     expect(tabs.dotted().get("t1")?.paint).toBe("bg-doing")
     second()
+    flush()
     expect(tabs.dotted().size).toBe(0)
   })
 })
@@ -207,17 +229,21 @@ test("the higher-ranked reading wins a tab, whatever order they were registered 
     const needing = { ids: () => new Set(["t1"]), paint: "bg-doing", label: "Needs you", rank: 2 }
     const first = tabs.dot(unread)
     const second = tabs.dot(needing)
+    flush()
     expect(tabs.dotted().get("t1")?.label).toBe("Needs you")
     // ...and the quieter mark is still there for the tab that only it catches.
     const quiet = { ...unread, ids: () => new Set(["t2"]) }
     const third = tabs.dot(quiet)
+    flush()
     expect(tabs.dotted().get("t1")?.label).toBe("Needs you")
     expect(tabs.dotted().get("t2")?.label).toBe("Unread")
     // The winner going away leaves the other standing on the tab it caught.
     second()
+    flush()
     expect(tabs.dotted().get("t1")?.label).toBe("Unread")
     third()
     first()
+    flush()
     expect(tabs.dotted().size).toBe(0)
   })
 })
@@ -241,16 +267,22 @@ test("mirroring one lane never rereads another lane's workspace or labels", () =
         }
       })
       Object.assign(fake.router, { lanes: () => lanes })
-      const tabs = createTabs(fake.router)
-      tabs.open(lone(atFile("garden.olai")), { behind: true })
-      tabs.open(lone(atFile("finishes.md")), { behind: true })
-      tabs.follow()
-      return { tabs, lanes }
+      return { tabs: createTabs(fake.router), lanes }
     })
+    // The opens and the mirror are the reader's, outside the root that holds
+    // the set: both are writes.
+    state.tabs.open(lone(atFile("garden.olai")), { behind: true })
+    flush()
+    state.tabs.open(lone(atFile("finishes.md")), { behind: true })
+    flush()
+    const stopFollow = state.tabs.follow()
+    flush()
     const before = [...counts]
     state.lanes[1]!.setWorkspace(lone(atFile("changed.olai")))
+    flush()
     expect(counts.map((count, i) => count - before[i]!)).toEqual([0, 1, 0])
     expect(state.tabs.tabs().find(tab => tab.id === "t2")?.href).toBe("/changed.olai")
     expect(state.tabs.tabs().find(tab => tab.id === "t1")?.href).toBe("/house.olai")
+    stopFollow()
   } finally { dispose(); saved.restore() }
 })

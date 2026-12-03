@@ -22,7 +22,10 @@ export const createRemindersState = Effect.gen(function*() {
   }
   return {
     on: on.value, setOn: (value: boolean) => change(on.set, value),
-    said: said.value, say: (day: string) => change(said.set, day),
+    /** The day in force for this tab, and the record of it as the ENTRY stands
+     *  right now — which is what the reminder's guard asks, because a day
+     *  spent before this reload, or by another tab, is spent all the same. */
+    said: said.value, spent: said.stored, say: (day: string) => change(said.set, day),
   }
 })
 export type RemindersState = Effect.Success<typeof createRemindersState>

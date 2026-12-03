@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 import type { AttentionRow } from "olai-plugin-chat/attention"
 import { fileNamed, NO_PAGES, type Route, routingOver } from "olai-plugin-navigation/routes"
 import { marksOver } from "./attention.ts"
@@ -36,22 +36,27 @@ test("tab attention parses no addresses until a conversation needs one, and repa
     expect(needing.ids().size).toBe(0)
     expect(parsed).toBe(0)
     setTabs(all => all.map(tab => ({ ...tab, title: "renamed" })))
+    flush()
     expect(parsed).toBe(0)
     // A ROSTER WITH NOTHING ON IT reads no address either: an agent that is
     // neither waiting nor unread is not something a tab is marked for, and the
     // gate is derived from what the marks are ABOUT rather than from there being
     // any agent at all.
     setRows([{ id: "node", file: "house.olai", kind: "node", standing: "idle", unread: false }])
+    flush()
     expect(parsed).toBe(0)
     setRows([{ id: "node", file: "house.olai", kind: "node", standing: "needs-you", unread: false }])
+    flush()
     expect([...needing.ids()]).toEqual(["a"])
     // ONE PARSE PER TAB, whoever is reading: the two marks share the walk, so
     // the second is not a second `workspaceOf` per tab.
     expect(parsed).toBe(2)
     setTabs(all => all.map(tab => tab.id === "b" ? { ...tab, href: "/other.olai" } : tab))
+    flush()
     expect(parsed).toBe(3)
     setRows([])
     setTabs(all => all.map(tab => ({ ...tab, href: "/elsewhere.olai" })))
+    flush()
     expect(needing.ids().size).toBe(0)
     expect(parsed).toBe(3)
   } finally { view.dispose() }
@@ -74,14 +79,17 @@ test("the unread mark reads chat's own fact, and ranks below the question", () =
     const needing = mark(view.marks, "Needs you")
     // A conversation that is standing idle — the sidebar's dot, not this mark.
     setRows([{ id: "node", file: "house.olai", kind: "node", standing: "idle", unread: false }])
+    flush()
     expect(unread.ids().size).toBe(0)
     setRows([{ id: "node", file: "house.olai", kind: "node", standing: "idle", unread: true }])
+    flush()
     expect([...unread.ids()]).toEqual(["a"])
     expect(unread.rank).toBeLessThan(needing.rank)
     // The rows are disjoint by construction — an idle conversation is nobody's
     // question — so the two marks are two readings of one roster.
     expect([...needing.ids()]).toEqual([])
     setRows([])
+    flush()
     expect(unread.ids().size).toBe(0)
   } finally { view.dispose() }
 })

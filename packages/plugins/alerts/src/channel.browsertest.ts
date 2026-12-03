@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 import { gateDevices } from "./channel.ts"
 import type { Notice } from "./contract.ts"
 const notice: Notice = { tag: "test", title: "olai", body: "question", data: { kind: "ask" } }
@@ -16,13 +16,17 @@ test("the channel gates devices, clears on Alerts off, and invalidates released 
   })
   state.wear(3)
   state.alerts(false)
+  flush()
   expect(calls).toEqual([3, 0])
   await state.notify(notice); state.chime(); state.wear(9)
   expect(calls).toEqual([3, 0, 0])
   state.alerts(true); state.sound(false)
+  flush()
   await state.notify(notice); state.chime()
   expect(calls).toEqual([3, 0, 0, "notify"])
-  state.sound(true); state.chime()
+  state.sound(true)
+  flush()
+  state.chime()
   expect(calls.at(-1)).toBe("chime")
   state.dispose()
   expect(calls.at(-1)).toBe(0)

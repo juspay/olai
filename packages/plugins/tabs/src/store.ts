@@ -22,7 +22,7 @@
  */
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapArray, runWithOwner, untrack } from "solid-js"
 
-import { createPreference } from "@olai/web/client/preference.ts"
+import { readPreference, writePreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import { hrefOfWorkspace, lone, panesOf, type Workspace, workspaceOf } from "olai-plugin-navigation/workspace"
@@ -58,9 +58,10 @@ const labelOf = (routes: Navigation["routes"], workspace: Workspace): string =>
   panesOf(workspace).map((pane) => routes.label(pane.route)).join(" + ")
 
 export const createTabs = (router: Navigation): TabsStore => {
-  // The stored set as it is PRINTED: read once here, written below only when
-  // the printed string changes (`./persist.ts`'s `printStored`).
-  const preference = createPreference<string | null>(TABS_KEY, { parse: (raw) => raw, print: (raw) => raw })
+  // The stored set is STORAGE and nothing else: read once here, written below
+  // when the printed string changes (`./persist.ts`'s `printStored`). It is no
+  // reader's input — the set in hand is — so holding a signal beside it would
+  // be derived state kept one flush behind the list it is printed from.
   const hrefOf = (workspace: Workspace): string => hrefOfWorkspace(router.routes, workspace)
 
   /** A tab holding `workspace`, named by its label until its page says. */
@@ -71,7 +72,7 @@ export const createTabs = (router: Navigation): TabsStore => {
   // link somebody opened, or an address typed, is what the tab in front shows.
   const here = tabFor(nextId(undefined), untrack(router.workspace))
   const [list, setList] = createSignal<TabList>(
-    readStored(untrack(preference.value), here) ?? { tabs: [here], front: here.id })
+    readStored(readPreference(TABS_KEY), here) ?? { tabs: [here], front: here.id })
 
   // EACH REGISTRATION IS ITS OWN ROW, released by the row rather than by the
   // value it carries: two strip activations hand over the same accessor
@@ -170,11 +171,18 @@ export const createTabs = (router: Navigation): TabsStore => {
       // THE LANE FOLLOWS THE STRIP. Below the breakpoint the tabs are kept but
       // not driven, so Back there is the window's — across a reload too — and
       // the first lane taken on a desk adopts whatever the window wrote meanwhile.
-      createEffect(drawn, (desk) => {
-        if (desk === laned) return
-        laned = desk
-        router.switchLane(desk ? list().front : null)
-      })
+      // The front tab is read in the COMPUTE, with the breakpoint: the apply
+      // only switches, and a list change it is not about leaves on the guard.
+      createEffect(
+        () => {
+          return { desk: drawn(), front: list().front }
+        },
+        ({ desk, front }) => {
+          if (desk === laned) return
+          laned = desk
+          router.switchLane(desk ? front : null)
+        },
+      )
       return () => {
         dispose()
         if (!laned) return
@@ -211,7 +219,7 @@ export const createTabs = (router: Navigation): TabsStore => {
       // filter keystroke in the tab in front prints the same string and writes
       // nothing. A tab leaving the front is written with its last address then.
       const printed = createMemo(() => printStored(list()))
-      createEffect(printed, (value) => { preference.set(value) })
+      createEffect(printed, (value) => { writePreference(TABS_KEY, value) })
       return dispose
     })),
   }

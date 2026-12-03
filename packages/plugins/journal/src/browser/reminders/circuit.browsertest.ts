@@ -12,8 +12,14 @@ const wrote = <A>(write: (value: A) => void) => (value: A): void => { write(valu
 
 const stage = (boot?: Owed) => settle(createRoot(dispose => {
   const [day, setDay] = createSignal("2026-09-11")
+  // The day the writers below have put in, kept as a plain value: `notify` is
+  // called from an effect's apply, where a reactive read would be a stale one.
+  let onTheClock = "2026-09-11"
   const [owed, setOwed] = createSignal<Owed | undefined>(boot)
   const [said, setSaid] = createSignal<string | null>(null)
+  // THE ENTRY, as the stored day's own read answers it: a plain value, written
+  // where the day is spent. A reload or another tab would arrive here too.
+  let spent: string | null = null
   const [on, setOn] = createSignal(true)
   const [alertsOn, setAlerts] = createSignal(true)
   const [called, setCalled] = createSignal("olai [box]")
@@ -22,7 +28,7 @@ const stage = (boot?: Owed) => settle(createRoot(dispose => {
   let released = 0
   const channel: Pick<Channel, "alertsOn" | "notify" | "chime" | "onPress"> = {
     alertsOn,
-    notify: async notice => { expect(calls.at(-1)).toBe(`said:${day()}`); calls.push(`notify:${notice.body}`) },
+    notify: async notice => { expect(calls.at(-1)).toBe(`said:${onTheClock}`); calls.push(`notify:${notice.body}`) },
     chime: () => { calls.push("chime") }, // No oscillator: skipped sounds still spend the day.
     onPress: (kind, action) => {
       expect(String(kind)).toBe("due")
@@ -31,10 +37,10 @@ const stage = (boot?: Owed) => settle(createRoot(dispose => {
     },
   }
   createReminders({ today: day, owed, channel, called, ready: () => true,
-    state: { on, setOn, said, say: day => { calls.push(`said:${day}`); setSaid(day) } },
+    state: { on, setOn, said, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day; setSaid(day) } },
     go: route => { expect(route).toBe(agendaRoute); calls.push("agenda") },
   })
-  return { dispose, calls, day: wrote(setDay), owed: wrote(setOwed), said, on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released }
+  return { dispose, calls, day: (value: string) => { onTheClock = value; setDay(value); flush() }, owed: wrote(setOwed), said, on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released }
 }))
 
 test("the claim precedes notification and chime; frames, reconnects and naming never replay a skipped chime", () => {
@@ -80,18 +86,28 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
   const requested: string[] = []
   const use = (input: () => { today: string } | null) => createReactiveSubscription(input, request => {
     requested.push(request.today)
-    return Stream.make({ overdue: request.today === "2026-09-11" ? 1 : 0, today: 0, rows: [] })
+    // ANSWERED IN A LATER TASK, as the wire answers: a frame handed back
+    // inside the flush that asked for it would land on the subscription's
+    // state while the readers of that flush are still running, which is a tear
+    // no socket can produce.
+    return Stream.fromEffect(Effect.map(Effect.yieldNow, () =>
+      ({ overdue: request.today === "2026-09-11" ? 1 : 0, today: 0, rows: [] })))
   })
   await Effect.runPromise(Scope.provide(holdJournalWire(() => ({ streams: { owed: { use } } }) as unknown as JournalClient), scope))
   const s = createRoot(dispose => {
     const [day, setDay] = createSignal("")
-    const [said, say] = createSignal<string | null>(null)
+    // As above: the day as a plain value, for the device the apply calls.
+    let onTheClock = ""
+    const [said, setSaid] = createSignal<string | null>(null)
+    // As above: the entry, written where the day is spent.
+    let spent: string | null = null
     const calls: string[] = []
     createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
-      state: { on: () => true, setOn: () => {}, said, say }, called: () => undefined, go: () => {},
-      channel: { alertsOn: () => true, notify: async () => { calls.push(day()) }, chime: () => {}, onPress: () => () => {} },
+      state: { on: () => true, setOn: () => {}, said, spent: () => spent, say: day => { spent = day; setSaid(day) } },
+      called: () => undefined, go: () => {},
+      channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {}, onPress: () => () => {} },
     })
-    return { dispose, day: setDay, said, calls }
+    return { dispose, day: (value: string) => { onTheClock = value; setDay(value) }, said, calls }
   })
   try {
     await Bun.sleep(0)
