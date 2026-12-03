@@ -42,6 +42,20 @@ test("the newest waiting question is the one a person is looking at", () => {
   chat.stop()
 })
 
+/** Two rows can share a `seq` — the transcript's order is the server's — and
+ *  the rule `../newest.ts` states is that the later row IN THE LIST is the
+ *  newer one. It is the claim a `ranking.ts` of its own used to hold, and the
+ *  scan of per-row memos that replaced that ranking left it unasked. */
+test("two questions sharing a seq are told apart by their place in the list", () => {
+  const chat = live(createAsked)
+  chat.add("a", ask(7, "ask:1", "Which timber?"))
+  chat.add("b", ask(7, "ask:2", "How many doors?"))
+  expect(chat.value()?.id).toBe("ask:2")
+  chat.token("b", ask(7, "ask:2", "How many doors?", true))
+  expect(chat.value()?.id).toBe("ask:1")
+  chat.stop()
+})
+
 test("answering the question empties the snapshot", () => {
   // The read that has to be tracked: the key never moves, and the outcome does.
   const chat = live(createAsked)

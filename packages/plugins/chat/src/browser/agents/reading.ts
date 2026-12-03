@@ -54,8 +54,22 @@ export const createAgentReadings = (agents: Roster) => {
   const conversations = new Map<string, { value: Chat; dispose: () => void; leases: number }>()
   const awaitingEmpty = new Map<ReturnType<typeof createConversationUI>, () => void>()
   const joined = new Map<ReturnType<typeof createConversationUI>, number>()
-  const [visits, setVisits] = createStore<Record<string, Conversing | undefined>>({})
-  const [resumed, setResumed] = createStore<Record<string, Conversing | undefined>>({})
+  /** A visit as the store keeps it: the same two fields {@link Conversing}
+   *  has, written leaf by leaf, so the pair is a container the store owns
+   *  rather than one a caller hands in whole. */
+  type Visited = { agent: string; session: string }
+  /** WHICH CONVERSATION A NODE IS LOOKING AT, as leaves rather than a fresh
+   *  pair: a visit moving to another session of the same agent changes one of
+   *  the two, and dropping a new object in the slot would wake every reader of
+   *  that node's visit for the one field that moved. */
+  const said = (all: Record<string, Visited | undefined>, node: string, to: Conversing): void => {
+    const held = all[node]
+    if (held === undefined) { all[node] = { agent: to.agent, session: to.session }; return }
+    held.agent = to.agent
+    held.session = to.session
+  }
+  const [visits, setVisits] = createStore<Record<string, Visited | undefined>>({})
+  const [resumed, setResumed] = createStore<Record<string, Visited | undefined>>({})
   const needsSurfaces = new Set<{ element: () => HTMLElement | undefined; shown: () => boolean }>()
   /** The Chats list, drawn below the files: where the phone's Chats thumb
    *  lands when nothing needs anybody. */
@@ -192,12 +206,12 @@ export const createAgentReadings = (agents: Roster) => {
     focusConversations: () => { (drawnIn(needsSurfaces) ?? drawnIn(rosterSurfaces))?.element()?.focus() },
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
-      setVisits((all) => { if (to === undefined) delete all[node]; else all[node] = to })
+      setVisits((all) => { if (to === undefined) delete all[node]; else said(all, node, to) })
       setResumed((all) => { delete all[node] })
     },
     resume: (node: string, to: Conversing) => {
       setVisits((all) => { delete all[node] })
-      setResumed((all) => { all[node] = to })
+      setResumed((all) => { said(all, node, to) })
     },
     resuming: (node: string) => resumed[node],
     reveal: (node: string) => {

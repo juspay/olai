@@ -15,7 +15,7 @@
  */
 
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import { type Aired, createElsewhere } from "./elsewhere.ts"
 
@@ -41,27 +41,25 @@ const LAPSE = 30
 
 const rest = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
-test("a tab that beats is heard by its sibling and not by itself", async () => {
+test("a tab that beats is heard by its sibling and not by itself", () => {
   const join = air()
-  await createRoot(async (dispose) => {
-    const one = createElsewhere(join(), LAPSE)
-    const two = createElsewhere(join(), LAPSE)
+  const tabs = createRoot((dispose) => ({ one: createElsewhere(join(), LAPSE), two: createElsewhere(join(), LAPSE), dispose }))
+  try {
+    expect(tabs.one.watched()).toBe(false)
+    expect(tabs.two.watched()).toBe(false)
 
-    expect(one.watched()).toBe(false)
-    expect(two.watched()).toBe(false)
-
-    one.beat()
+    tabs.one.beat()
+    flush()
     // THE FINDING: tab two is hidden, so it would ring — except that somebody
     // is looking at tab one, and one person is what the ruling is about.
-    expect(two.watched()).toBe(true)
+    expect(tabs.two.watched()).toBe(true)
     // ... and tab one does not hear its own beat, or every tab would report
     // itself as somebody else and nothing would ever ring.
-    expect(one.watched()).toBe(false)
+    expect(tabs.one.watched()).toBe(false)
 
-    one.close()
-    two.close()
-    dispose()
-  })
+    tabs.one.close()
+    tabs.two.close()
+  } finally { tabs.dispose() }
 })
 
 test("a saying that stops is let go of", async () => {
@@ -70,50 +68,52 @@ test("a saying that stops is let go of", async () => {
   // nothing, and a standing claim from either would silence the browser for
   // good — a worse failure than the one being fixed.
   const join = air()
-  await createRoot(async (dispose) => {
-    const one = createElsewhere(join(), LAPSE)
-    const two = createElsewhere(join(), LAPSE)
-    one.beat()
-    expect(two.watched()).toBe(true)
+  const tabs = createRoot((dispose) => ({ one: createElsewhere(join(), LAPSE), two: createElsewhere(join(), LAPSE), dispose }))
+  try {
+    tabs.one.beat()
+    flush()
+    expect(tabs.two.watched()).toBe(true)
     await rest(LAPSE * 2)
-    expect(two.watched()).toBe(false)
-    one.close()
-    two.close()
-    dispose()
-  })
+    flush()
+    expect(tabs.two.watched()).toBe(false)
+    tabs.one.close()
+    tabs.two.close()
+  } finally { tabs.dispose() }
 })
 
 test("a beat that keeps coming keeps the answer", async () => {
   const join = air()
-  await createRoot(async (dispose) => {
-    const one = createElsewhere(join(), LAPSE)
-    const two = createElsewhere(join(), LAPSE)
+  const tabs = createRoot((dispose) => ({ one: createElsewhere(join(), LAPSE), two: createElsewhere(join(), LAPSE), dispose }))
+  try {
     for (let n = 0; n < 4; n += 1) {
-      one.beat()
+      tabs.one.beat()
       await rest(LAPSE / 2)
-      expect(two.watched()).toBe(true)
+      flush()
+      expect(tabs.two.watched()).toBe(true)
     }
-    one.close()
-    two.close()
-    dispose()
-  })
+    tabs.one.close()
+    tabs.two.close()
+  } finally { tabs.dispose() }
 })
 
-test("three tabs: one watching answers for both the others", async () => {
+test("three tabs: one watching answers for both the others", () => {
   const join = air()
-  await createRoot(async (dispose) => {
-    const one = createElsewhere(join(), LAPSE)
-    const two = createElsewhere(join(), LAPSE)
-    const three = createElsewhere(join(), LAPSE)
-    two.beat()
-    expect(one.watched()).toBe(true)
-    expect(three.watched()).toBe(true)
-    expect(two.watched()).toBe(false)
-    one.close()
-    two.close()
-    three.close()
-    dispose()
-  })
+  const tabs = createRoot((dispose) => ({
+    one: createElsewhere(join(), LAPSE),
+    two: createElsewhere(join(), LAPSE),
+    three: createElsewhere(join(), LAPSE),
+    dispose,
+  }))
+  try {
+    tabs.two.beat()
+    flush()
+    expect(tabs.one.watched()).toBe(true)
+    expect(tabs.three.watched()).toBe(true)
+    expect(tabs.two.watched()).toBe(false)
+    tabs.one.close()
+    tabs.two.close()
+    tabs.three.close()
+  } finally { tabs.dispose() }
 })
 
 test("a browser with no channel at all answers for this tab alone", async () => {

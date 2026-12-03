@@ -179,10 +179,15 @@ export const TYPING_PAUSE_MS = 120
  *  thing — and the level then asked its question about the empty box forever,
  *  since nothing was going to type again. */
 export const settled = (typed: Accessor<string>): Accessor<string> => {
-  const [value, setValue] = createSignal(untrack(typed))
+  const opening = untrack(typed)
+  const [value, setValue] = createSignal(opening)
+  // WHAT HAS BEEN SETTLED, as a plain value beside the signal that publishes
+  // it: the guard asks what it last wrote, and a reading taken in an effect's
+  // apply belongs to no scope and would never move.
+  let held = opening
   createEffect(() => typed(), now => {
-    if (now === value()) return
-    const timer = setTimeout(() => setValue(now), TYPING_PAUSE_MS)
+    if (now === held) return
+    const timer = setTimeout(() => { held = now; setValue(now) }, TYPING_PAUSE_MS)
     return () => { clearTimeout(timer) }
   })
   return value
@@ -204,6 +209,9 @@ export const settled = (typed: Accessor<string>): Accessor<string> => {
  *  by that prefix wherever they are read, and a refusal is not one of them. */
 export const REFUSED_ROW = "chat-locations-refused"
 const ASK_AGAIN = "Ask again"
+/** No rows, minted once, so a level that keeps answering "nothing refused"
+ *  hands its reader the same array rather than a fresh equivalent one. */
+const NO_ROWS: ReadonlyArray<PaletteItem> = []
 
 /** The item level's rows, for one opening: Here is read once, as it opens;
  *  the query follows the typed text once typing pauses, and an answer to a
@@ -218,6 +226,11 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     /** The sentence the last question came back with, or nothing. */
     readonly refusal: string | null
   }>({ items: [], refusal: null })
+  /** The sentence the last answer came back with, beside the signal that draws
+   *  it. The roster-frame effect below asks what the last answer was, and it
+   *  must not be WOKEN by one: a refusal landing is not a frame, and reading
+   *  the signal there would make every answer its own re-ask. */
+  let refusal: string | null = null
   /** A person pressing the refusal's row. A counter rather than a flag: two
    *  presses are two questions, and the second must not be swallowed because
    *  the first left the signal where it already was. */
@@ -274,12 +287,15 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     reconnected = false
     void runAsync(chatWire().procedures.conversation.locations(query)).then(result => {
       if (!current || scope.signal.aborted) return
-      if (result._tag === "Success") setAnswer({ items: result.success.items, refusal: null })
+      if (result._tag === "Success") { refusal = null; setAnswer({ items: result.success.items, refusal: null }) }
       // ...AND A REFUSAL THAT IS NOT THAT IS SHOWN. Whatever the server said
       // is put on a row of its own, over the list this level last had: an
       // answer that did arrive is still the best thing to offer, and the
       // sentence above it says why there is nothing newer.
-      else setAnswer(before => ({ items: before.items, refusal: result.failure.message }))
+      else {
+        refusal = result.failure.message
+        setAnswer(before => ({ items: before.items, refusal: result.failure.message }))
+      }
     })
     return () => { current = false }
   })
@@ -300,7 +316,7 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
   // only where a reconnect is what put the refusal there; everywhere else the
   // row says what the server said and *Ask again* is the whole of the retry.
   createEffect(() => agents.rows(), () => {
-    if (spent || answer().refusal === null) return
+    if (spent || refusal === null) return
     spent = true
     retrying = true
     setPressed(count => count + 1)
@@ -311,15 +327,23 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
   // typing filters the list and answers arrive. Whether the item already has a
   // chat is part of that drawing: it decides the hint AND what the press does.
   const toItem = rowOf(owner, agents)
-  const entries = createMemo<ReadonlyArray<{ readonly key: string; readonly item: PaletteItem }>>((previous = []) => itemRows({
-    here, recent: recent(), items: answer().items, typed: scope.typed(),
-  }).map(row => {
-    const key = drawn(row, talking(agents.at(row.item.key)))
-    return previous.find(entry => entry.key === key) ?? { key, item: toItem(row) }
-  }))
+  const entries = createMemo<ReadonlyArray<{ readonly key: string; readonly item: PaletteItem }>>((previous = []) => {
+    const rows = itemRows({
+      here, recent: recent(), items: answer().items, typed: scope.typed(),
+    }).map(row => {
+      const key = drawn(row, talking(agents.at(row.item.key)))
+      return previous.find(entry => entry.key === key) ?? { key, item: toItem(row) }
+    })
+    // ...AND THE LIST ITSELF IS KEPT when every row of it was: a frame that
+    // redrew nothing hands back the array it handed back before, so the level
+    // below settles instead of rebuilding its rows for an equivalent list.
+    return rows.length === previous.length && rows.every((entry, at) => entry === previous[at])
+      ? previous
+      : rows
+  })
   const refused = createMemo((): ReadonlyArray<PaletteItem> => {
     const said = answer().refusal
-    return said === null ? [] : [{
+    return said === null ? NO_ROWS : [{
       id: REFUSED_ROW, label: said, hint: ASK_AGAIN, search: "", taking: atOnce,
       action: { kind: "run", run: async () => {
         setPressed(count => count + 1)

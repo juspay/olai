@@ -2,14 +2,13 @@
  * A LIVE CONVERSATION WITH SOMETHING WATCHING IT, and a count of what watching
  * it costs.
  *
- * The two snapshots the open panel publishes — the pill's last agent message
- * (`./last.ts`) and the banner's pending question (`./attention/asked.ts`) —
- * make the same claim about what they READ, and it is a claim only a count can
- * hold: written as a loop over every row's value, either would re-walk the
- * whole transcript per streamed token
+ * The snapshot the open panel publishes — the banner's pending question
+ * (`./attention/asked.ts`) — makes a claim about what it READS, and it is a
+ * claim only a count can hold: written as a loop over every row's value, it
+ * would re-walk the whole transcript per streamed token
  * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.4). So the fake `Chat`
- * below counts how many times a row's VALUE was pulled, and both browsertests
- * are about that number.
+ * below counts how many times a row's VALUE was pulled, and that browsertest
+ * is about that number.
  *
  * The chat is the two things a scan actually asks of a `Chat`: the key list —
  * the fold's, which hands back the same array while only text moves
@@ -25,7 +24,7 @@
  * discovered as one.
  */
 
-import { type Accessor, createRoot, createSignal } from "solid-js"
+import { type Accessor, createRoot, createSignal, flush } from "solid-js"
 
 import type { ChatEntry } from "olai-plugin-chat/wire"
 import type { Chat } from "./state.ts"
@@ -94,7 +93,10 @@ export const live = <T>(watch: (chat: Chat) => T): Live<T> => {
       rows.set(key, [value, set])
       keysHeld.push(key)
       setKeys([...keysHeld])
+      // The write lands outside the root, and a reader asks for the answer on
+      // the line after it: drain here so the case reads what it just wrote.
+      flush()
     },
-    token: (key, entry) => rows.get(key)?.[1](entry),
+    token: (key, entry) => { rows.get(key)?.[1](entry); flush() },
   }
 }

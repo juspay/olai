@@ -12,7 +12,7 @@
  * not do at all (`justfile`'s `test` leg argues the split).
  */
 import { expect, test } from "bun:test"
-import { createRoot, createSignal, onCleanup } from "solid-js"
+import { createRoot, createSignal, flush, onCleanup } from "solid-js"
 
 import { createDeclared, holdReferences } from "./references.ts"
 
@@ -31,30 +31,36 @@ test("the panel's references retract on departure and acquire fresh scoped reade
     focused: () => null,
   })
   const first = holdReferences(implementation())
-  createRoot(dispose => {
-    const consumer = createDeclared()
-    consumer.want(["first"])
-    expect(consumer.named("first")).toBe("first")
-    expect(consumer.title("first")).toBe("Title of first")
+  flush()
+  const view = createRoot(dispose => ({ consumer: createDeclared(), dispose }))
+  try {
+    view.consumer.want(["first"])
+    flush()
+    expect(view.consumer.named("first")).toBe("first")
+    expect(view.consumer.title("first")).toBe("Title of first")
     expect(scopes).toBe(1)
     first()
-    expect(consumer.named("first")).toBeNull()
-    expect(consumer.title("first")).toBeNull()
+    flush()
+    expect(view.consumer.named("first")).toBeNull()
+    expect(view.consumer.title("first")).toBeNull()
     expect(released).toBe(1)
     const second = holdReferences(implementation())
-    expect(consumer.named("first")).toBeNull()
-    expect(consumer.title("first")).toBeNull()
+    flush()
+    expect(view.consumer.named("first")).toBeNull()
+    expect(view.consumer.title("first")).toBeNull()
     expect(scopes).toBe(2)
-    consumer.want(["next"])
-    expect(consumer.named("next")).toBe("next")
-    expect(consumer.title("next")).toBe("Title of next")
+    view.consumer.want(["next"])
+    flush()
+    expect(view.consumer.named("next")).toBe("next")
+    expect(view.consumer.title("next")).toBe("Title of next")
     // AN OBSOLETE RELEASE CANNOT WITHDRAW THE REPLACEMENT — the identity rule
     // `@olai/ui-primitives`' `heldService` keeps, spent by a real consumer.
     first()
-    expect(consumer.named("next")).toBe("next")
-    expect(consumer.title("next")).toBe("Title of next")
+    flush()
+    expect(view.consumer.named("next")).toBe("next")
+    expect(view.consumer.title("next")).toBe("Title of next")
     second()
+    flush()
     expect(released).toBe(2)
-    dispose()
-  })
+  } finally { view.dispose() }
 })

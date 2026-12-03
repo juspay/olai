@@ -6,7 +6,7 @@ import type { Roster } from "../agents/answered.tsx"
 import { expect, test } from "bun:test"
 import { buildSurfaceClient } from "@kolu/surface/solid"
 import { Effect, Exit, Queue, Scope, Stream } from "effect"
-import { createMemo, createRoot, createSignal } from "solid-js"
+import { createMemo, createRoot, createSignal, flush } from "solid-js"
 import { CHAT_OFF, surface, type ChatState, type Conversing } from "../../wire.ts"
 import { holdChatWire } from "../wire.ts"
 import { createChat, createChatState } from "./state.ts"
@@ -40,6 +40,7 @@ test("two Chats read and send to their own conversations and keep refusals separ
     expect(first.chat.entry("user:1")()?.text).toBe("one")
     expect(second.chat.entry("user:1")()?.text).toBe("two")
     first.chat.refuse(["only the first gesture failed"])
+    flush()
     expect(first.chat.refused()?.message).toBe("only the first gesture failed")
     expect(second.chat.refused()).toBeNull()
     await second.chat.send("hello", [], [])
@@ -269,8 +270,10 @@ test("a refused fresh start signs in through the node while keeping the previous
     expect(view.reading.pair()).toEqual({ agent: "alpha", session: "old" })
     expect(view.reading.chat()!.ui).toBe(previous)
     view.reading.chat()!.loadSession("alpha", "next")
+    flush()
     expect(view.reading.pair()).toEqual({ agent: "alpha", session: "next" })
     view.reading.chat()!.loadSession("alpha", "old")
+    flush()
     expect(view.reading.pair()).toEqual({ agent: "alpha", session: "old" })
   } finally {
     view.dispose(); owner.dispose(); wire.dispose()
@@ -312,5 +315,106 @@ test("a page asks for the node's chat as current and for an earlier chat as a vi
   } finally {
     view.dispose(); owner.dispose(); wire.dispose()
     await Effect.runPromise(Scope.close(activation, Exit.void))
+  }
+})
+
+/**
+ * WHAT THE TAB HOLDS WHEN THE WIRE RE-SHIPS — the half of the transcript that
+ * is not the live window (`./state.ts`'s `holding`).
+ *
+ * Under the browser condition because the subject is a write followed by a
+ * read: the frames are written from outside the panel's root and every claim
+ * reads back what the fold and the memos over it made of them.
+ *
+ * A NODE ADDRESS, because it is the one whose session moves: a conversation
+ * asked for by `{ agent, session }` is pinned to one for its whole life, and
+ * what these say is what the tab holds when the node is re-pointed under it.
+ */
+const said = (id: string, seq: number, text: string): readonly [string, unknown] =>
+  [id, { kind: "user", id, seq, since: "2026-09-11T00:00:00Z", text }]
+
+const panel = async () => {
+  const queues = new Map<string, Queue.Enqueue<unknown>>()
+  const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
+    unary: () => Effect.void,
+    stream: (tag) => Stream.callback<unknown>(queue => Effect.sync(() => {
+      queues.set(tag.split("/").at(-2) ?? "", queue)
+    })),
+  }, () => true) }))
+  const activation = Scope.makeUnsafe()
+  await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
+  const opened = createRoot(dispose => ({ dispose, chat: createChat({ node: "one" }) }))
+  await settle()
+  return {
+    chat: opened.chat,
+    /** WHICH SESSION THE NODE IS SERVING — the state cell's frame, the only
+     *  place this tab is ever told that the conversation under it changed. */
+    serving: (session: string) => Queue.offerUnsafe(queues.get("state")!, {
+      ...CHAT_OFF, status: "idle", uploadScope: `scope-${session}`,
+      session: { id: session, title: null, updatedAt: null },
+    }),
+    /** THE WHOLE TRANSCRIPT, as the wire ships it on a subscribe and on every
+     *  reconnect. */
+    snapshot: (entries: ReadonlyArray<readonly [string, unknown]>) =>
+      Queue.offerUnsafe(queues.get("transcript")!, { kind: "snapshot", entries }),
+    close: async () => {
+      opened.dispose(); wire.dispose()
+      await Effect.runPromise(Scope.close(activation, Exit.void))
+    },
+  }
+}
+
+test("a reconnect whose window moved past the held rows keeps them", async () => {
+  const under = await panel()
+  try {
+    under.serving("first")
+    under.snapshot([said("user:1", 0, "hello"), said("user:2", 1, "again")])
+    await settle()
+    expect(under.chat.rows()).toEqual(["user:1", "user:2"])
+    // The server ships the newest rows only. This snapshot shares no key with
+    // what the tab holds and begins ABOVE it: the same conversation, merely
+    // grown past the window — so the rows it dropped are still the tab's.
+    under.snapshot([said("user:3", 2, "later")])
+    await settle()
+    expect(under.chat.rows()).toEqual(["user:1", "user:2", "user:3"])
+    expect(under.chat.entry("user:1")()?.text).toBe("hello")
+    expect(under.chat.earlier()).toBe(0)
+  } finally {
+    await under.close()
+  }
+})
+
+test("a new session's empty transcript takes the old session's rows away, whichever frame lands first", async () => {
+  const under = await panel()
+  try {
+    under.serving("first")
+    under.snapshot([said("user:1", 0, "hello"), said("user:2", 1, "again")])
+    await settle()
+    expect(under.chat.rows()).toEqual(["user:1", "user:2"])
+    // The node is re-pointed at a session that has said nothing yet. Its
+    // snapshot is EMPTY — there is no row in it for a rule over rows to read
+    // the restart from — and it is folded BEFORE the frame that names the
+    // session, which is the order the two subscriptions make no promise about.
+    under.snapshot([])
+    await settle()
+    under.serving("second")
+    await settle()
+    expect(under.chat.rows()).toEqual([])
+    expect(under.chat.entry("user:1")()).toBeUndefined()
+    // That session then says something, under the names the last one used: a
+    // row id is only stable within its own session.
+    under.snapshot([said("user:1", 0, "a fresh start")])
+    await settle()
+    expect(under.chat.rows()).toEqual(["user:1"])
+    expect(under.chat.entry("user:1")()?.text).toBe("a fresh start")
+    // ... and the other order, which is what a tab sees when the binding
+    // reaches it first: the session is named, its empty transcript follows.
+    under.serving("third")
+    await settle()
+    under.snapshot([])
+    await settle()
+    expect(under.chat.rows()).toEqual([])
+  } finally {
+    await under.close()
   }
 })

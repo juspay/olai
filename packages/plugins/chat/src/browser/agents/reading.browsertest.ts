@@ -1,6 +1,6 @@
 import type { Chat } from "../chat/state.ts"
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 import type { Roster } from "./answered.tsx"
 import { createAgentReadings } from "./reading.ts"
 
@@ -32,12 +32,16 @@ test("the last reader releases empty UI and a pending send releases after comple
     return dispose
   })
   first()
+  flush()
   expect(owner.reading.ui(pair)).toBe(ui)
   ui.pendingSends[1](1)
   second()
+  flush()
   expect(owner.reading.ui(pair)).toBe(ui)
   await Promise.resolve()
+  flush()
   ui.pendingSends[1](0)
+  flush()
   expect(owner.reading.ui(pair)).not.toBe(ui)
   owner.dispose()
 })
@@ -52,14 +56,18 @@ test("UI leases retain folds, armed context, previews and starting operations", 
     ui.armed.armNode("node")
     ui.previewing.togglePreview("child")
     ui.starting[1](1)
+    flush()
     release()
     await Promise.resolve()
+    flush()
     expect(owner.reading.ui(pair)).toBe(ui)
     ui.folds.toggleFold("tool")
     ui.armed.disarmNode("node")
     ui.previewing.togglePreview("child")
+    flush()
     expect(owner.reading.ui(pair)).toBe(ui)
     ui.starting[1](0)
+    flush()
     expect(owner.reading.ui(pair)).not.toBe(ui)
   } finally { owner.dispose() }
 })

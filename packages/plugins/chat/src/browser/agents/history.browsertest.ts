@@ -10,7 +10,7 @@
  * retried" holds it.
  */
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import { createHistory, historySeat, holdHistory } from "./history.ts"
 
@@ -19,45 +19,65 @@ test("a node's seat keeps what the frame that wrote it could not", () => {
   const seat = history.seat("door-live")
   expect(seat.read()).toEqual({ _tag: "shut" })
   seat.write({ _tag: "open", over: true })
+  flush()
   // ...the SAME node, read again: a second History in a rebuilt panel asks its
   // own seat and hears the reader's press.
   expect(history.seat("door-live").read()).toEqual({ _tag: "open", over: true })
   // ...and shutting is the reader's too, and it sticks.
   seat.write({ _tag: "shut" })
+  flush()
   expect(history.seat("door-live").read()).toEqual({ _tag: "shut" })
 })
 
 test("one node's history is not another's", () => {
   const history = createHistory()
   history.seat("door-live").write({ _tag: "open", over: true })
+  flush()
   expect(history.seat("kitchen").read()).toEqual({ _tag: "shut" })
 })
 
 test("the door answers the activation that holds it, and a seat with none at all", () => {
-  createRoot((dispose) => {
-    const release = holdHistory(createHistory())
+  // The activation owns the History; installing it is a write, so the hold is
+  // made outside the body that made it.
+  const activation = createRoot(dispose => ({ history: createHistory(), dispose }))
+  const release = holdHistory(activation.history)
+  flush()
+  try {
     const held = historySeat("door-live")
     held.write({ _tag: "open", over: true })
+    flush()
     expect(historySeat("door-live").read()).toEqual({ _tag: "open", over: true })
     release()
+    flush()
     // No activation, no memory — and a picker that still works, which is what
     // the absent arm is for rather than a throw inside a render.
     const none = historySeat("door-live")
     expect(none.read()).toEqual({ _tag: "shut" })
     none.write({ _tag: "open", over: true })
+    flush()
     expect(none.read()).toEqual({ _tag: "shut" })
-    dispose()
-  })
+  } finally {
+    release()
+    activation.dispose()
+  }
 })
 
 test("a rebuilt activation starts shut", () => {
-  createRoot((dispose) => {
-    const first = holdHistory(createHistory())
+  const activation = createRoot(dispose => ({ history: createHistory(), dispose }))
+  const rebuilt = createRoot(dispose => ({ history: createHistory(), dispose }))
+  const first = holdHistory(activation.history)
+  let second: (() => void) | undefined
+  flush()
+  try {
     historySeat("door-live").write({ _tag: "open", over: true })
-    const second = holdHistory(createHistory())
+    flush()
+    second = holdHistory(rebuilt.history)
+    flush()
     expect(historySeat("door-live").read()).toEqual({ _tag: "shut" })
+  } finally {
     first()
-    second()
-    dispose()
-  })
+    second?.()
+    rebuilt.dispose()
+    activation.dispose()
+  }
 })
