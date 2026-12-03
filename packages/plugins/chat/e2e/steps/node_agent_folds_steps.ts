@@ -20,6 +20,7 @@ import {
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
+import { revealChat } from "./node_agent_sidebar_steps.ts";
 
 const fold = (world: OlaiWorld, node: string) => world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}:visible`);
 const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
@@ -79,7 +80,7 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
   const control = standing(world, node);
   await control.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   if (await control.getAttribute("aria-expanded") === "true") {
-    const box = world.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
+    const box = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
     await box.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await world.waitUntil(async () => {
       const before = await box.boundingBox();
@@ -105,18 +106,38 @@ export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: str
   await returnToOutline(world, node);
 };
 
-export const openAgentRowInOutline = (world: OlaiWorld, node: string) =>
-  openRowInOutline(world, world.page.locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
+/** ...BY ITS ROSTER ROW, wherever **Chats** keeps it: a chat holding no seat
+ *  is under the folded **Asleep** line, which this opens first
+ *  (`./node_agent_sidebar_steps.ts`'s `revealChat`). */
+export const openAgentRowInOutline = async (world: OlaiWorld, node: string) => {
+  await world.showSidebar();
+  await revealChat(world, world.nodeId(node));
+  await openRowInOutline(world, world.page.locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
+};
 
+/** THE CONVERSATION'S OWN PAGE, IN A PANE OF THE TAB IN FRONT — the other
+ *  face a route can have drawn (a restored desk, an *Open beside*). Asked of
+ *  the page itself rather than of its agent line: on a desktop column that
+ *  line is the status bar on the composer, and the head above it is drawn
+ *  hidden. */
 export const openFold = async (world: OlaiWorld, node: string) => {
   world.activeAgent = node;
+  // A CONVERSATION IS DRAWN ONCE: where a pane of this tab already holds its
+  // page, the row's fold is one line saying so and there is nothing to
+  // unfold — that page IS the face, and the chat vocabulary addresses it.
+  const drawn = async () => await chatPageOf(world, node).count() > 0;
+  if (await drawn()) return;
   // A newly opened browser can draw the outline before its agent property
   // face arrives. Use the sidebar only when the target row is absent.
   if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
+  if (await drawn()) return;
   const control = standing(world, node);
   await control.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
-  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  // EITHER FACE: a restored desk can arrive in the pane beside this row while
+  // the press is in flight, and then the fold is that one line for good.
+  await world.waitUntil(async () => await fold(world, node).isVisible() || await drawn(),
+    `a face for ${node}'s conversation`, HYDRATION_TIMEOUT);
 };
 Given("I open the {string} agent on node {string}", async function(this: OlaiWorld, engine: string, node: string) {
   this.activeAgent = node;
@@ -181,7 +202,7 @@ When("I return to the conversation's outline", async function(this: OlaiWorld) {
   await returnToOutline(this, this.activeAgent);
 });
 Then("the history picker on {string} is still open", async function(this: OlaiWorld, node: string) {
-  const fold = this.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);
+  const fold = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);
   const trigger = fold.locator('[data-testid="chat-sessions"]');
   await trigger.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await trigger.getAttribute("aria-expanded"), "true", "the history picker shut under a roster frame");

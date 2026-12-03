@@ -366,31 +366,22 @@ Feature: A chat about a note
     And the note "notes/plan.md" carries a chat as "plan-chat"
     And there should be no page errors
 
-  # ...NOR MAY IT MOVE THE SWITCH. `chat-opens` says whether this note's chat
-  # opens on its own or in the pane beside the page, which is the person's
-  # choice at the note — so it is reserved exactly as the tie is, at every
-  # door, and the refusal carries its own reason rather than the tie's.
-  Scenario: An agent cannot write the switch either
-    Given the vault holds "notes/plan.md" saying "---\nchat-agent-session: claude:fake-session-1\nchat-opens: alone\n---\n# Plan\n"
+  # ...BUT `chat-opens` IS NOT THE TIE, and is nobody's reservation any more.
+  # An older olai wrote that key beside the tie to say where a note's chat
+  # opened; this one neither reads it nor writes it, so what is left in a file
+  # somebody pulled is an ordinary key of their front matter: a terminal agent
+  # may rewrite it like any other, and the note draws it like any other. The
+  # TIE is still drawn nowhere — the line at the top of the page already says
+  # there is a chat, and `chat-agent-session claude:fake-session-1` under the
+  # title is the same fact spelled for a machine.
+  Scenario: chat-opens is an ordinary key now, and the tie is still no property
+    Given the vault holds "notes/plan.md" saying "---\ntopic: kitchen\nchat-agent-session: claude:fake-session-1\nchat-opens: beside\n---\n\n# Plan\n"
     And I open the app
     And a terminal agent is connected to the served directory
-    When the terminal agent rewrites "notes/plan.md" expecting "---\nchat-agent-session: claude:fake-session-1\nchat-opens: alone\n---\n# Plan\n", as "---\nchat-agent-session: claude:fake-session-1\nchat-opens: beside\n---\n# Plan\n"
-    Then the terminal refusal says "chat-opens"
-    And the terminal refusal says "the person's choice on the note"
-    And the terminal refusal says "notes/plan.md"
-    # ...and the file is as the person left it.
-    And the note "notes/plan.md" carries the tie "claude:fake-session-1" and opens alone
-    And there should be no page errors
-
-  # NEITHER KEY IS A CHIP. The note's own line already says there is a chat and
-  # how it opens; the `---` block's machinery drawn again under the title
-  # (`chat-agent-session claude:fake-session-1`) is the same fact twice,
-  # spelled for a machine. A property somebody wrote is drawn as it always was.
-  Scenario: The tie and the switch are not drawn as properties of the note
-    Given the vault holds "notes/plan.md" saying "---\ntopic: kitchen\nchat-agent-session: claude:fake-session-1\nchat-opens: beside\n---\n\n# Plan\n"
+    When the terminal agent rewrites "notes/plan.md" expecting "---\ntopic: kitchen\nchat-agent-session: claude:fake-session-1\nchat-opens: beside\n---\n\n# Plan\n", as "---\ntopic: kitchen\nchat-agent-session: claude:fake-session-1\nchat-opens: alone\n---\n\n# Plan\n"
     And I open the document "notes/plan.md"
     Then the note line is about the note "notes/plan.md"
     And the document shows the property "topic" holding "kitchen"
+    And the document shows the property "chat-opens" holding "alone"
     And the document shows no property "chat-agent-session"
-    And the document shows no property "chat-opens"
     And there should be no page errors

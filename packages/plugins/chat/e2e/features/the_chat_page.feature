@@ -6,17 +6,16 @@ Feature: A chat is a page of its own
   page itself says what the chat is about without a breadcrumb: the item's
   mark and name, where it is, how it stands, and the conversation under them.
 
-  From that page the item comes back beside its chat — *Open plan beside ›*
-  puts the note in the pane on the left and moves the conversation to the one
-  on its right — and for a note the page carries the switch that says where
-  that chat opens, written in the note's own front matter.
+  From that page the item comes back beside its chat: the chat's NAME is a
+  button — it puts the item in the pane the chat is in and moves the
+  conversation to a new one on its right, and says so once a pane has it.
 
   Scenario: Pressing a Chats row opens the note's chat as a page, named by the note
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then pane 0 is showing "/chat/notes/plan.md"
+    Then pane 1 is showing "/chat/notes/plan.md"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page shows no breadcrumb
     And the Chats row "plan-chat" is current
@@ -36,12 +35,14 @@ Feature: A chat is a page of its own
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I press the Chats row "install"
-    Then pane 0 is showing "/chat/install"
+    Then pane 1 is showing "/chat/install"
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
     And the chat page shows no breadcrumb
     And the chat page conversation is ready
     And the chat page offers to put the chat to sleep
-    And the chat page has no opens switch
+    # A ROW HAS NO FILE, so what the name opens is the row zoomed — and the
+    # press that opened this page put it in the pane on the left already.
+    And the chat's name says "install the cabinets" is shown beside
     And there should be no page errors
 
   # ON A DESKTOP ONLY THE NAME LINE STAYS AT THE TOP of a long conversation,
@@ -57,8 +58,9 @@ Feature: A chat is a page of its own
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
     And the agent is idle
-    When I press the Chats row "install"
-    Then pane 0 is showing "/chat/install"
+    When I open the address "/chat/install"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/install"
     And the chat page conversation is ready
     When I ask the agent "flood"
     And the agent is idle
@@ -67,8 +69,11 @@ Feature: A chat is a page of its own
     When I scroll the page to its end
     Then the chat page keeps only its name line at the top and its status bar on the box
     And what is still running opens above the status bar
-    When I press Open beside on the chat page
+    # ...AND BESIDE ITS ROW, where the chat's own column is what scrolls: the
+    # chat's name is the door, and it puts the row's own page on the left.
+    When I press the chat's name on its page
     Then there are 2 panes
+    And pane 0 is showing "/zoom/#install"
     And pane 1 is showing "/chat/install"
     When I scroll pane 1 to the bottom
     Then the chat page keeps only its name line at the top and its status bar on the box
@@ -111,7 +116,7 @@ Feature: A chat is a page of its own
     Then the node page conversation is ready for "install"
     And the agent is idle
     When I press the Chats row "install"
-    Then pane 0 is showing "/chat/install"
+    Then pane 1 is showing "/chat/install"
     And the chat page conversation is ready
     When I ask the agent "flood"
     And the agent is idle
@@ -121,13 +126,14 @@ Feature: A chat is a page of its own
     And the chat page draws no status bar
     And there should be no page errors
 
-  Scenario: Open beside puts the note on the left, names both panes, and then only focuses it
+  Scenario: The chat's name puts the note on the left, names both panes, and then only focuses it
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then the chat page offers to open "plan" beside
-    When I press Open beside on the chat page
+    # THE CHAT ALONE, which is what its own address opens.
+    When I open the address "/chat/notes/plan.md"
+    Then there are 1 panes
+    And the chat's name offers to open "plan" beside
+    When I press the chat's name on its page
     Then there are 2 panes
     And pane 0 is showing "/notes/plan.md"
     And pane 1 is showing "/chat/notes/plan.md"
@@ -139,25 +145,24 @@ Feature: A chat is a page of its own
     And pane 1's header reads "plan · chat", and its close button is called "Close plan · chat"
     # ...and the conversation came with it: the chat moved, it did not reopen.
     And the chat page conversation is ready
-    # ONCE THE ITEM IS BESIDE IT the button says so and opens nothing: a second
+    # ONCE THE ITEM IS BESIDE IT the name says so and opens nothing: a second
     # press would quietly grow a third pane.
-    And the chat page says the item is shown beside
-    When I press Open beside on the chat page
+    And the chat's name says "plan" is shown beside
+    When I press the chat's name on its page
     Then there are 2 panes
     And pane 0 is focused
     And there should be no page errors
 
-  # ONE PRESS, ONE ENTRY. *Open beside* is two acts — this pane becomes the
-  # note, the chat opens to its right — and a Back that undid only half of it
-  # left the reader somewhere they had never been.
-  Scenario: Open beside is one step of history, so Back returns to the chat alone
+  # ONE PRESS, ONE ENTRY. The name is two acts — this pane becomes the note,
+  # the chat opens to its right — and a Back that undid only half of it left
+  # the reader somewhere they had never been.
+  Scenario: The name is one step of history, so Back returns to the chat alone
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
+    When I open the address "/chat/notes/plan.md"
     Then there are 1 panes
     And pane 0 is showing "/chat/notes/plan.md"
-    When I press Open beside on the chat page
+    When I press the chat's name on its page
     Then there are 2 panes
     And pane 1 is showing "/chat/notes/plan.md"
     When I go back
@@ -207,24 +212,10 @@ Feature: A chat is a page of its own
     And the chat page conversation is ready
     And there should be no page errors
 
-  # THE SWITCH IS THE NOTE'S OWN ANSWER, written where a person can read it
-  # and a `git pull` can carry it.
-  Scenario: The switch says where a note's chat opens, both ways, and the note keeps the answer
-    Given the vault holds "notes/plan.md" saying "# Plan"
-    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then the chat page says it opens "alone"
-    When I press the opens switch
-    Then the note "notes/plan.md" says it opens "beside"
-    And the chat page says it opens "with plan beside"
-    # A RELOAD IS THE TEST OF A WRITTEN ANSWER: nothing here is kept in the tab.
-    When I reload the page
-    Then the chat page says it opens "with plan beside"
-    When I press the opens switch
-    Then the note "notes/plan.md" says it opens "alone"
-    And the chat page says it opens "alone"
-    And there should be no page errors
+  # ...AND THE FRONT MATTER AN OLDER OLAI WROTE IS LEFT ALONE: `chat-opens`
+  # said where a note's chat opened, and nothing reads or writes it now
+  # (`a_chat_about_a_note.feature`). There is no switch on this page at all —
+  # the chat's name is the whole of what it offers about where the item goes.
 
   # AN ADDRESS SOMEBODY WAS HANDED OPENS SOMETHING whatever the vault says: a
   # note with no chat is still its own page, with the door on it.
@@ -249,7 +240,7 @@ Feature: A chat is a page of its own
     And I open the outline "yard.olai"
     And I press the palette shortcut
     And I pick the Agents palette row "install"
-    Then pane 0 is showing "/chat/install"
+    Then pane 1 is showing "/chat/install"
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
     And there should be no page errors
 
@@ -266,7 +257,7 @@ Feature: A chat is a page of its own
     # THE BOX THAT WOULD START ONE says the same word.
     And the chat page offers to chat about "plan"
     # ...AND SO DOES THE COLUMN, which is read outside the page altogether.
-    When I press Open beside on the chat page
+    When I press the chat's name on its page
     Then there are 2 panes
     And pane 1's header reads "plan · chat", and its close button is called "Close plan · chat"
     And there should be no page errors

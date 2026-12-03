@@ -102,8 +102,9 @@ Then("the agenda page is open", async function (this: OlaiWorld) {
   await this.page.locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
-/** The badge is `data-waiting`, the count of conversations that need a
- *  person — the Needs you rows — and it is drawn only while it is not zero. */
+/** The badge is `data-waiting`, the count of conversations that need a person
+ *  — the chats standing `needs-you`, and nothing else: a chat whose agent has
+ *  gone is owed no answer. It is drawn only while it is not zero. */
 Then("the Chats thumb counts {int} waiting", async function (this: OlaiWorld, count: number) {
   await this.waitUntil(async () => (await this.page.locator(CHATS).getAttribute("data-waiting")) === String(count),
     `the Chats thumb to count ${count} waiting`);

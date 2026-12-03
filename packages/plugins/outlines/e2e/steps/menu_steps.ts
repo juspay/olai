@@ -606,7 +606,10 @@ When(
     await this.waitForFrame();
     await this.press(item);
     if (startingNode !== null) {
-      const owned = this.page.locator(`${selector(TESTID.agentFold)}${attr("data-agent", this.nodeId(startingNode))}`);
+      // IN THE TAB IN FRONT: a press on a chat opens that chat's own tab and
+      // the tab it was pressed from stays drawn, so this row's fold is two
+      // elements across the window and neither of them is the wrong one.
+      const owned = this.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", this.nodeId(startingNode))}`);
       await this.waitUntil(async () => await owned.isVisible() || await this.page.locator(NODE_MENU_SAID).isVisible(), "the start action to finish", HYDRATION_TIMEOUT);
       if (await owned.isVisible()) this.activeAgent = startingNode;
     }

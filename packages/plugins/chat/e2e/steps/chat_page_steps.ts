@@ -20,6 +20,7 @@ import {
   CHAT_SAID,
   HYDRATION_TIMEOUT,
   oneLine,
+  PANE,
   PANE_TABS,
   POLL_TIMEOUT,
   ZOOM_TITLE,
@@ -94,10 +95,14 @@ Then("the chat page is about the node {string} named {string} in {string}", asyn
 });
 
 /** THE PAGE DRAWS NO BREADCRUMB. A chat is not inside anything — it belongs to
- *  one item, and that item is the title. */
+ *  one item, and that item is the title. Asked of the chat's OWN pane: the
+ *  item beside it is an ordinary page and wears whatever an ordinary page
+ *  wears. */
 Then("the chat page shows no breadcrumb", async function (this: OlaiWorld) {
-  await page(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  assert.equal(await this.frontLane().locator(BREADCRUMBS).count(), 0, "the chat page drew a breadcrumb");
+  const here = page(this);
+  await here.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const pane = this.frontLane().locator(PANE).filter({ has: this.page.locator(CHAT_PAGE) });
+  assert.equal(await pane.locator(BREADCRUMBS).count(), 0, "the chat page drew a breadcrumb");
 });
 
 /** HOW IT STANDS, at the right of the head. */

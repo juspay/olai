@@ -19,13 +19,17 @@
  * solid_diagnostics.ts`), and says so on every line it prints.
  */
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
-import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { CHAT_INPUT, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
+import { CHAT_TOOL_FOLD } from "../selectors.ts";
 
 const ROSTER = selector(TESTID.agentRoster);
 const ROW = selector(TESTID.agentRow);
@@ -86,19 +90,40 @@ const summary = (samples: ReadonlyArray<number>) => {
   return { samples: sorted, medianMs: at(0.5), p95Ms: at(0.95) };
 };
 
-/** ONE PRESS ON EACH, timed and printed as one case: for a chat with no tab
- *  of its own yet, this is the press that opens it. */
-When("I time one press on each of the Chats rows {string} as {string}", { timeout: 600_000 }, async function (this: OlaiWorld, list: string, label: string) {
-  await this.showSidebar();
+/**
+ * A BOUND IS JUDGED ON THE BUILD A PERSON RUNS. The shipped build (`.#olai`)
+ * is held to it; the development build, where Solid's own checks run and cost
+ * time, prints its times and judges nothing (`OLAI_E2E_SOLID`).
+ */
+const judging = (): boolean => expectedClient() === "production";
+
+/** Presses on each named row, timed, printed as one case, and — given a
+ *  bound, on the shipped build — each held to it. */
+const timeEach = async (world: OlaiWorld, list: string, label: string, bound?: number): Promise<void> => {
+  await world.showSidebar();
   const samples: number[] = [];
-  for (const name of names(list)) samples.push(await timePress(this, name));
-  console.log(`chat-switch-benchmark ${JSON.stringify({ case: label, build: expectedClient() ?? "unset", rows: 300, samples })}`);
+  for (const name of names(list)) samples.push(await timePress(world, name));
+  console.log(`chat-switch-benchmark ${JSON.stringify({ case: label, build: expectedClient() ?? "unset", rows: 300, samples, ...(bound === undefined ? {} : { boundMs: bound, judged: judging() }) })}`);
+  if (bound !== undefined && judging()) {
+    const over = samples.filter((one) => one > bound);
+    assert.deepEqual(over, [], `${label}: ${over.length} of ${samples.length} presses took over ${bound} ms (${samples.map((one) => one.toFixed(1)).join(", ")})`);
+  }
+};
+
+/** ONE PRESS ON EACH, timed and reported: for a chat with no tab of its own
+ *  yet, this is the press that opens it, and it is reported, not judged. */
+When("I time one press on each of the Chats rows {string} as {string}", { timeout: 600_000 }, async function (this: OlaiWorld, list: string, label: string) {
+  await timeEach(this, list, label);
+});
+
+When("I time one press on each of the Chats rows {string} as {string}, each at most {int} ms on the shipped build", { timeout: 600_000 }, async function (this: OlaiWorld, list: string, label: string, bound: number) {
+  await timeEach(this, list, label, bound);
 });
 
 /** THE MARK THE LIST WEARS for how many awake chats have their page drawn in
  *  some tab, in front or hidden: what a reload waits on before restored tabs
  *  count as drawn ahead of time. */
-Then("the Chats list has {int} awake chats drawn", async function (this: OlaiWorld, count: number) {
+Then("the Chats list has {int} awake chats drawn", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
   await this.showSidebar();
   await this.waitUntil(async () => await this.page.locator(ROSTER).getAttribute("data-drawn-chats") === String(count),
     `the Chats list to have ${count} awake chats drawn`, 60_000);
@@ -106,13 +131,14 @@ Then("the Chats list has {int} awake chats drawn", async function (this: OlaiWor
 
 /**
  * ROUNDS OF PRESSES GOING ROUND THE CHATS, each timed. The fastest round is
- * the one reported as judged, because a busy machine only ever adds time; all
- * rounds are printed. Nothing is asserted here but that every press finished.
+ * the one judged, because a busy machine only ever adds time; every round is
+ * printed. On the shipped build the judged round's 19th-fastest press of 20 is
+ * held to the bound.
  */
 Then(
-  "I time {int} rounds of {int} presses going round the Chats rows {string} as {string}",
+  "I time {int} rounds of {int} presses going round the Chats rows {string} as {string}, the judged round at most {int} ms on the shipped build",
   { timeout: 600_000 },
-  async function (this: OlaiWorld, rounds: number, presses: number, list: string, label: string) {
+  async function (this: OlaiWorld, rounds: number, presses: number, list: string, label: string, bound: number) {
     await this.showSidebar();
     const order = names(list);
     const all = [];
@@ -124,8 +150,57 @@ Then(
     const judged = all.toSorted((a, b) => a.p95Ms - b.p95Ms)[0]!;
     console.log(`chat-switch-benchmark ${JSON.stringify({
       case: label, build: expectedClient() ?? "unset", rows: 300, chats: order.length,
-      medianMs: judged.medianMs, p95Ms: judged.p95Ms, judged: judged.samples,
+      medianMs: judged.medianMs, p95Ms: judged.p95Ms, boundMs: bound, judgedOnThisBuild: judging(), judged: judged.samples,
       rounds: all.map((one) => ({ medianMs: one.medianMs, p95Ms: one.p95Ms })),
     })}`);
+    if (judging()) assert.ok(judged.p95Ms <= bound, `${label}: the fastest round's 19th-fastest press took ${judged.p95Ms.toFixed(1)} ms, over ${bound} ms`);
   },
 );
+
+// ── what a round trip leaves as it was, in the pane in front ───────────────
+//
+// Scoped to a pane of the lane in front, because the scene draws the same
+// conversation in more than one place (an outline's fold, another tab's page).
+
+When("I type {string} into the chat in pane {int}", async function (this: OlaiWorld, text: string, index: number) {
+  const box = this.pane(index).locator(CHAT_INPUT);
+  await box.waitFor({ state: "visible" });
+  await box.fill(text);
+});
+
+Then("the chat in pane {int} still holds the words {string}", async function (this: OlaiWorld, index: number, text: string) {
+  const box = this.pane(index).locator(CHAT_INPUT);
+  await this.waitUntil(async () => (await box.inputValue()) === text, `the chat in pane ${index} to still hold "${text}"`);
+});
+
+When("I open the first tool detail in pane {int}", async function (this: OlaiWorld, index: number) {
+  const fold = this.pane(index).locator(`${CHAT_TOOL_FOLD}${attr("aria-expanded", "false")}:not([disabled])`).first();
+  await fold.waitFor({ state: "attached" });
+  await fold.scrollIntoViewIfNeeded();
+  await fold.click();
+  await this.waitUntil(async () => await this.pane(index).locator(`${CHAT_TOOL_FOLD}${attr("aria-expanded", "true")}`).count() > 0,
+    `a tool detail to open in pane ${index}`);
+});
+
+Then("the first tool detail in pane {int} is still open", async function (this: OlaiWorld, index: number) {
+  assert.ok(await this.pane(index).locator(`${CHAT_TOOL_FOLD}${attr("aria-expanded", "true")}`).count() > 0,
+    `no tool detail is open in pane ${index}`);
+});
+
+Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async function (this: OlaiWorld, name: string, standing: string) {
+  await this.showSidebar();
+  const row = this.page.locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
+  await this.waitUntil(async () => await row.getAttribute("data-standing") === standing,
+    `the Chats row for ${name} to stand ${standing}`, 60_000);
+});
+
+/** RELEASE {int} HELD TURNS, one at a time: a held turn takes the release
+ *  marker for itself (`support/scripted.ts`'s `released`), so the next is
+ *  written only once the last has been taken. */
+When("{int} held turns are released", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
+  const marker = path.join(this.scratch(), MARKER.release);
+  for (let turn = 0; turn < count; turn++) {
+    fs.writeFileSync(marker, "");
+    await this.waitUntil(async () => !fs.existsSync(marker), `held turn ${turn + 1} of ${count} to take its release`, 60_000);
+  }
+});

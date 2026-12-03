@@ -34,6 +34,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { TESTID } from "../../src/testids.ts";
+import { openAsleep, revealChat } from "./node_agent_sidebar_steps.ts";
 import {
   ASK_ENGINE,
   ASK_INPUT,
@@ -244,15 +245,6 @@ When("I ask about this page {string}", async function (this: OlaiWorld, text: st
   await askFrom(this, "line", text);
 });
 
-/** THE TWO-COLUMN BUTTON on a Chats row: the chat's page in the pane beside
- *  the focused one, or a focus on the pane that already has it. */
-When("I open the Chats row {string} beside", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
-  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  this.activeAgent = name;
-  await this.press(this.page.locator(`${ROSTER} ${CHAT_BESIDE}${attr("data-agent", this.nodeId(name))}`));
-});
 
 /** What the door said instead of starting one — a refused start, above all:
  *  the words stay in the box and the sentence is beside them. `data-where`
@@ -398,6 +390,8 @@ Then("the Agents palette row {string} is no taller than the row {string}", async
 
 Then("the Chats row {string} is no taller than the row {string}", async function (this: OlaiWorld, marked: string, plain: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(marked));
+  await revealChat(this, this.nodeId(plain));
   const tall = await heightOf(this, chatsRow(this, marked), `the Chats row for ${marked}`);
   const flat = await heightOf(this, chatsRow(this, plain), `the Chats row for ${plain}`);
   assert.ok(tall <= flat + 1, `the Chats row for ${marked} is ${tall}px tall beside ${flat}px for ${plain} — its mark is drawn in no box`);
@@ -432,6 +426,7 @@ When("I open chat about this page from the palette", async function (this: OlaiW
  *  name, wearing the mark that kind of file wears. */
 Then("the Chats row {string} reads {string} with a file mark", async function (this: OlaiWorld, name: string, reads: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => (await row.locator(CHAT_NAME).innerText()).trim() === reads,
@@ -443,6 +438,7 @@ Then("the Chats row {string} reads {string} with a file mark", async function (t
  *  other half of the same promise. */
 Then("the Chats row {string} reads {string} with no file mark", async function (this: OlaiWorld, name: string, reads: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () =>
@@ -452,6 +448,7 @@ Then("the Chats row {string} reads {string} with no file mark", async function (
 
 Then("there is no Chats row for the note {string}", async function (this: OlaiWorld, note: string) {
   await this.showSidebar();
+  await openAsleep(this);
   await this.waitUntil(async () =>
     await this.page.locator(`${ROSTER} ${ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
     `the Chats list to drop the note ${note}`, HYDRATION_TIMEOUT);
@@ -459,6 +456,7 @@ Then("there is no Chats row for the note {string}", async function (this: OlaiWo
 
 When("I press the Chats row {string}", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
@@ -467,6 +465,7 @@ When("I press the Chats row {string}", async function (this: OlaiWorld, name: st
 
 Then("the Chats row {string} is current", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === "page",
@@ -475,6 +474,7 @@ Then("the Chats row {string} is current", async function (this: OlaiWorld, name:
 
 Then("the Chats row {string} is not current", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === null,

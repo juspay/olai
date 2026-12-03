@@ -1335,7 +1335,7 @@ Then(
 When("I close the agent fold", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
   await returnToOutline(this, this.activeAgent);
-  await this.page.locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent))}`).click();
+  await this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent))}`).click();
   await this.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I open the agent fold again", async function (this: OlaiWorld) {

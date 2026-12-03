@@ -34,24 +34,30 @@ Feature: A chat opens in the pane beside what it is about
     And there are 2 panes
     And there should be no page errors
 
-  # THE DOOR THAT CAN BE PRESSED FROM THE CHAT ITSELF: the Chats row's
-  # two-column button belongs to no pane, so it can be pressed while the chat
-  # page IS the focused pane. It goes to the pane that has the conversation —
-  # its own included — rather than opening a second column with the same
-  # address, which would leave two panes each pointing at the other and the
-  # conversation drawn in neither.
-  Scenario: The Chats row's beside door pressed on the chat itself opens no second pane
+  # THE OTHER PRESS ON A CHATS ROW: `Alt` + click, which puts the conversation
+  # in the pane to the right of the focused one instead of going to the chat's
+  # own tab. Pressed where a pane of this tab ALREADY has the conversation it
+  # opens nothing — it goes to that pane, its own included — rather than
+  # opening a second column with the same address, which would leave two panes
+  # each pointing at the other and the conversation drawn in neither.
+  Scenario: Alt-clicking a Chats row whose chat is already drawn opens no second pane
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
+    # THE PLAIN PRESS FIRST: the chat's own tab, the note on the left and the
+    # conversation on the right with the caret.
     When I press the Chats row "plan-chat"
-    Then there are 1 panes
-    And pane 0 is showing "/chat/notes/plan.md"
+    Then there are 2 panes
+    And pane 0 is showing "/notes/plan.md"
+    And pane 1 is showing "/chat/notes/plan.md"
+    And pane 1 is focused
     And the chat page conversation is ready
-    When I press the beside door on the Chats row "plan-chat"
-    Then there are 1 panes
-    And pane 0 is showing "/chat/notes/plan.md"
-    And pane 0 is focused
+    # ...AND ALT FROM THE NOTE'S OWN PANE goes to the column that has it.
+    When I focus pane 0
+    And I alt-click the Chats row "plan-chat"
+    Then there are 2 panes
+    And pane 1 is showing "/chat/notes/plan.md"
+    And pane 1 is focused
     And the conversation is drawn once
     And the chat page conversation is ready
     And there should be no page errors
@@ -78,8 +84,9 @@ Feature: A chat opens in the pane beside what it is about
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
+    # THE PRESS ITSELF IS THE PAIR: the note on the left, the conversation on
+    # its right.
     When I press the Chats row "plan-chat"
-    And I press Open beside on the chat page
     Then pane 0 is showing "/notes/plan.md"
     And pane 1 is showing "/chat/notes/plan.md"
     And I mark the page
@@ -101,13 +108,14 @@ Feature: A chat opens in the pane beside what it is about
     And there should be no page errors
 
   # WITH NOTHING ON ITS LEFT a chat opens the column itself — once, and then
-  # keeps using it.
+  # keeps using it. A conversation reached by its own address is such a chat:
+  # one pane, and no note beside it.
   Scenario: A chat alone opens its links in a pane of its own
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then there are 1 panes
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And there are 1 panes
     And pane 0 is showing "/chat/notes/plan.md"
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
@@ -136,7 +144,9 @@ Feature: A chat opens in the pane beside what it is about
     And the rendered link to "nowhere" is marked dead
     When I follow the link "the cabinets by name" in the agent's answer
     Then there are 2 panes
-    And pane 1 is showing "/notes/cabinets.md"
+    # THE PANE BESIDE THE CONVERSATION, which is the one on its left: the
+    # note the chat is about was there, and the link took its place.
+    And pane 0 is showing "/notes/cabinets.md"
     And there should be no page errors
 
   # A PANE DRAGGED SHUT IS STILL A PANE: it keeps its page and shows a rail
@@ -186,7 +196,6 @@ Feature: A chat opens in the pane beside what it is about
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    And I press Open beside on the chat page
     Then pane 0 is showing "/notes/plan.md"
     And the line says the chat is shown beside
     And the conversation is drawn once
@@ -200,8 +209,6 @@ Feature: A chat opens in the pane beside what it is about
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I press the Chats row "install"
-    Then pane 0 is showing "/chat/install"
-    When I press Open beside on the chat page
     Then pane 0 is showing "/zoom/#install"
     And pane 1 is showing "/chat/install"
     And the chat about "install" says it is shown beside

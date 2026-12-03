@@ -7,6 +7,44 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 const recent = selector(PLUGIN_TESTID.agentRoster);
 const row = selector(PLUGIN_TESTID.agentRow);
 const count = selector(PLUGIN_TESTID.agentNeedCount);
+const asleepFold = selector(PLUGIN_TESTID.agentAsleepFold);
+/**
+ * THE ROW FOR ONE CHAT, WHEREVER THE LIST KEEPS IT.
+ *
+ * **Chats** draws a row for every chat holding a seat; a chat that holds none
+ * is drawn under the folded **Asleep** line, which is shut until somebody
+ * opens it. A step that addresses a chat BY ITS CHAT — how it stands, what
+ * its row reads, the `•••` on it — is asking about the conversation and not
+ * about the fold, so this waits for the row to be drawn, opening the fold
+ * whenever it is not: a chat that hands its seat back mid-scenario crosses
+ * from the list into that fold, and the fold itself only appears with the
+ * first chat under it.
+ *
+ * It returns quietly when the row never comes — the step that asked has its
+ * own claim to fail with, and a sentence about the fold would hide it.
+ *
+ * The fold's own contract — shut at rest, its count, its memory across a
+ * reload — belongs to the list's feature, where it is pressed by hand.
+ */
+export const revealChat = async (world: OlaiWorld, key: string): Promise<void> => {
+  const one = world.page.locator(`${recent} ${row}${attr("data-agent", key)}`);
+  await world.waitUntil(async () => {
+    if (await one.count() > 0) return true;
+    await openAsleep(world);
+    return await one.count() > 0;
+  }, `the Chats list to draw a row for ${key}`).catch(() => undefined);
+};
+/** ...and the same for a claim about the WHOLE list — how many chats it
+ *  holds, or that it holds none for this item: a row hidden under a shut
+ *  fold would answer both of those with a number that is not the list's. */
+export const openAsleep = async (world: OlaiWorld): Promise<void> => {
+  const fold = world.page.locator(asleepFold);
+  if (await fold.count() !== 1) return;
+  if (await fold.getAttribute("aria-expanded") === "true") return;
+  await world.press(fold);
+  await world.waitUntil(async () => await fold.getAttribute("aria-expanded") === "true",
+    "the Asleep fold to open");
+};
 Given("the sidebar has eleven agents with dated vault edits", function(this: OlaiWorld) {
   this.writeServed("recent.olai", Array.from({ length: 11 }, (_, i) => JSON.stringify({ id: `recent-${i}`, ord: `a${i.toString(36)}`, title: `Chats agent ${i}`, changed: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00Z`, custom: { "chat-agent-session": i === 1 ? "claude" : `claude:fake-session-${i + 1}` } })).join("\n") + "\n");
 });
@@ -33,11 +71,15 @@ When("I press the Chats count", async function(this: OlaiWorld) {
 });
 Then("the Chats list is absent", async function(this: OlaiWorld) { await this.page.locator(recent).waitFor({ state: "detached", timeout: POLL_TIMEOUT }); });
 Then("the Chats row {string} has waiting questions", async function(this: OlaiWorld, id: string) {
+  await this.showSidebar();
+  await revealChat(this, this.nodeId(id));
   const waiting = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))} ${selector(PLUGIN_TESTID.agentWaiting)}`);
   await waiting.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.ok(Number(await waiting.innerText()) > 0);
 });
 Then("the Chats row {string} says {string}", async function(this: OlaiWorld, id: string, words: string) {
+  await this.showSidebar();
+  await revealChat(this, this.nodeId(id));
   const one = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))}`);
   await this.waitUntil(async () => (await one.innerText()).includes(words), `the Chats row for ${id} to say "${words}"`);
 });
@@ -79,6 +121,7 @@ const menuSaid = selector(PLUGIN_TESTID.chatRowMenuSaid);
  *  on hover, so the press lands on a control a person could have seen. */
 When("I open the Chats menu of {string}", async function (this: OlaiWorld, id: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(id));
   const seat = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))}`);
   await seat.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await seat.hover();
@@ -101,6 +144,7 @@ When("I open the Chats menu of {string}", async function (this: OlaiWorld, id: s
  */
 Then("the Chats ••• of {string} is drawn without a hover", async function (this: OlaiWorld, id: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(id));
   const dots = this.page.locator(`${menu}${attr("data-agent", this.nodeId(id))}`);
   await dots.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(
@@ -112,6 +156,7 @@ Then("the Chats ••• of {string} is drawn without a hover", async function 
 
 When("I tap the Chats ••• of {string}", async function (this: OlaiWorld, id: string) {
   await this.showSidebar();
+  await revealChat(this, this.nodeId(id));
   await this.press(this.page.locator(`${menu}${attr("data-agent", this.nodeId(id))}`), "tap");
   await this.page.locator(`${panel}${attr("data-agent", this.nodeId(id))}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
