@@ -19,14 +19,11 @@
 set -euo pipefail
 
 . support/serve.sh
+. support/claude.sh
 
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
-claude=${CLAUDE:-}
-if [ -z "$claude" ]; then
-  echo "panel-live.sh needs a real, signed-in Claude Code: set CLAUDE=/path/to/claude" >&2
-  exit 2
-fi
+require_claude "$0"
 shots=${SHOTS:-$(mktemp -d)}
 mkdir -p "$shots"
 
@@ -42,7 +39,7 @@ cat > "$work/vault/plan.olai" <<'OLAI'
 {"id":"call","parent":"today","ord":"a0","title":"call the joiner","todo":true,"desc":"about the hinges"}
 OLAI
 
-CLAUDE="$claude" AGENT="$agent" olai_serve "$root" "$work/vault" "$work/server.log"
+AGENT="$agent" olai_serve "$root" "$work/vault" "$work/server.log"
 trap 'kill "$OLAI_SERVER" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 echo "agent:  $agent"

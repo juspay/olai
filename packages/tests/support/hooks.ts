@@ -85,7 +85,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-import { refuseWithoutProgram } from "./engine_tags.ts";
+import { programOf } from "./engine_tags.ts";
 import { installReaper, killProcessGroup, reap } from "./reaper.ts";
 
 import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, Status } from "@cucumber/cucumber";
@@ -307,13 +307,6 @@ const FAKES: ReadonlyArray<Fake> = await Promise.all(
   FAKES_ROSTER.map((row) => row.load().then((module) => module.fake)),
 );
 
-/** A descriptor by its tag word, or `undefined` for a word no roster row
- *  answers to. `@<word>` recognition IS this lookup, so a scenario naming an
- *  engine the roster does not ship simply votes for nothing — which the
- *  fingerprint records as that engine being absent, as it should. */
-const FAKE_OF = (word: string): Fake | undefined =>
-  FAKES.find((fake) => fake.word === word);
-
 /** The default agent: the first roster row with an adapter (the `olai.yml`
  *  row order already puts it first, so this file names nobody). It is on for
  *  every scenario, pointed at its executable — except `@no-agent`, which
@@ -358,14 +351,10 @@ const votedWords = (
 };
 
 /** agent-distro's name for an engine word's program — the roster's answer, so
- *  this module still names no engine. */
-const harnessOf = (word: string): string => {
-  const harness = FAKE_OF(word)?.program?.harness;
-  if (harness === undefined) {
-    throw new Error(`@fetch:${word} names an engine with no program to download`);
-  }
-  return harness;
-};
+ *  this module still names no engine. The "no program" refusal is
+ *  {@link programOf}'s, shared with `@off:`. */
+const harnessOf = (word: string): string =>
+  programOf(word, "@fetch", "download", FAKES).harness;
 
 /** ...and the other direction, for the stand-in index, which deals in
  *  agent-distro's names rather than in the suite's tag words: the executable
@@ -579,6 +568,8 @@ const FETCH_TAG = /^@fetch:([\w,-]+)$/;
  * A word in both `@fetch:` and `@off:` is refused in the scenario setup: one
  * deletes the variable and the other writes the empty string, and a scenario
  * that asked for both would be asserting whichever the harness applied last.
+ * A word whose row has no program at all is refused too ({@link programOf}):
+ * there is no variable for the tag to write.
  */
 const OFF_TAG = /^@off:([\w,-]+)$/;
 
@@ -1048,11 +1039,11 @@ const startServerChild = async (
             fake.program !== undefined && !spawnOptions.fetching.includes(fake.word)
           ).map((fake) => [
             fake.program!.knob,
-            spawnOptions.off.includes(fake.word)
+            // OFF BY EITHER ROUTE — the row is not on, or `@off:` asked for
+            // its variable alone to be empty — is the same empty string.
+            spawnOptions.off.includes(fake.word) || !agentOn(fake, spawnOptions)
               ? ""
-              : agentOn(fake, spawnOptions)
-              ? fake.program!.exe
-              : "",
+              : fake.program!.exe,
           ]),
         ),
         // WHERE AN AGENT IS DOWNLOADED FROM, and by default nowhere: what a
@@ -1809,9 +1800,10 @@ Before(
     }
     // ...AND A WORD WITH NOTHING TO SWITCH OFF is refused rather than silently
     // accepted: `@off:` writes the program knob, and a row whose fake has no
-    // `program` (kolu, browsing) has no such knob. `@fetch:`'s `harnessOf`
-    // refuses its own version of this for the same reason.
-    refuseWithoutProgram(this.off, "@off", FAKES);
+    // `program` (kolu, browsing) has no such knob. {@link programOf} is the
+    // same refusal `@fetch:`'s `harnessOf` reaches, so the two tags cannot
+    // disagree about which rows have a program.
+    for (const word of this.off) programOf(word, "@off", "switch off", FAKES);
     // ...and whether anything on that server ever looks for a newer copy on
     // its own, which is a property of the SCHEDULE it was started with and so
     // one more thing a restart has to reproduce.

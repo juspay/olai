@@ -13,13 +13,11 @@
 # ships, patch and all.
 set -euo pipefail
 
+. support/claude.sh
+
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
-claude=${CLAUDE:-}
-if [ -z "$claude" ]; then
-  echo "tasks.sh needs a real, signed-in Claude Code: set CLAUDE=/path/to/claude" >&2
-  exit 2
-fi
+require_claude "$0"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -27,4 +25,4 @@ cd "$work"
 
 # THE VARIABLE THE ADAPTER READS, not `CLAUDE`: `tasks.ts` starts the shipped
 # adapter itself, and the wrapper takes its `claude` from this name.
-AGENT="$agent" CLAUDE_CODE_EXECUTABLE="$claude" bun "$root/packages/tests/tasks.ts"
+AGENT="$agent" CLAUDE_CODE_EXECUTABLE="$CLAUDE" bun "$root/packages/tests/tasks.ts"
