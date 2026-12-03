@@ -42,6 +42,7 @@
     "src/browser/LinkPreview.tsx": 2,
     "src/browser/chat/Entry.tsx": 4,
     "src/browser/chat/ToolFrame.tsx": 2,
+    "src/browser/chat/Transcript.tsx": 2,
     "src/teaching.ts": 3
   },
   "//mcp": "The word is the PROTOCOL'S — which MCP server and tool a frame's call was positively recognised as (`@kolu/acp-harness`'s `ToolFrame`), read so that a card can say which of olai's own tools a call was about. There is no `mcp` plugin and nothing here reaches one.",
