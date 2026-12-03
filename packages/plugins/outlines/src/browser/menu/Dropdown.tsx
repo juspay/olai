@@ -1,8 +1,7 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
-import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
+import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
 import { createEffect, createSignal, flush, omit } from "solid-js"
-import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
-import { useShown, useHere } from "olai-plugin-navigation/routing"
+import { useShown } from "olai-plugin-navigation/routing"
 import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 /**
  * The PRIMITIVE and its wiring — everything about the `•••` menu that is
@@ -160,34 +159,13 @@ export function Dropdown(props: {
   readonly onPick: (action: MenuAction) => void | Promise<void>
 }) {
   const shown = useShown()
-  const here = useHere()
   const afterGesture = createAfterGesture()
   let lastFocused: HTMLElement | undefined
   const focusAfterMount = focusMenuAfterMount(shown)
   const mount = overlayRoot()
   /** The open panel's own element, taken from its ref. */
   const [panel, setPanel] = createSignal<HTMLElement>()
-  /**
-   * WHICH PAGE this panel belongs to, written ONTO the element rather than
-   * handed to Kobalte as a prop.
-   *
-   * It was a spread of the computed key (`PAGE_SUBJECT`), and a spread into a
-   * COMPONENT is a source the props merge calls on every key it is asked for
-   * — so Kobalte reading a prop of its own in its body read this pane's index
-   * with nothing tracking it, once per lookup. The attribute is this file's to
-   * write and the element is right here (`./Panel.tsx` does the same for the
-   * submenu's).
-   */
-  createEffect(
-    () => {
-      const el = panel()
-      return el === undefined ? undefined : { el, subject: String(here()) }
-    },
-    (at) => {
-      if (at === undefined) return
-      at.el.setAttribute(PAGE_SUBJECT, at.subject)
-    },
-  )
+  markPageSubject(panel)
   const rememberFocus = (event: FocusEvent) => {
     // FIRST, PENDING WRITES LAND. An item focused from outside its list (a
     // submenu closing back onto its trigger, an entry focused after the list

@@ -1,8 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
-import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
+import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
 import { useShown } from "olai-plugin-navigation/routing"
-import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
-import { useHere } from "olai-plugin-navigation/routing"
 /**
  * What is INSIDE the open panel: the list, or the question one verb asks first
  * (`./Confirm.tsx`).
@@ -49,7 +47,6 @@ export function Panel(props: {
   readonly nested: NestedMenus
 }) {
   const shown = useShown()
-  const here = useHere()
   const [asking, setAsking] = createSignal<MenuAction | null>(null)
   onCleanup(() => props.onGone())
   /** The entries as they stand, by the verb each one is for — so cancelling
@@ -103,26 +100,7 @@ export function Panel(props: {
         return () => { drop() }
       },
     )
-    /**
-     * WHICH PAGE this panel belongs to, written ONTO the element rather than
-     * handed to Kobalte as a prop.
-     *
-     * It was a spread of the computed key (`PAGE_SUBJECT`), and a spread into
-     * a COMPONENT is a source the props merge calls on every key it is asked
-     * for — so Kobalte reading any prop of its own in its body (it reads two)
-     * read this pane's index with nothing tracking it, once per lookup. The
-     * attribute is this file's to write and the element is right here.
-     */
-    createEffect(
-      () => {
-        const el = panel()
-        return el === undefined ? undefined : { el, subject: String(here()) }
-      },
-      (at) => {
-        if (at === undefined) return
-        at.el.setAttribute(PAGE_SUBJECT, at.subject)
-      },
-    )
+    markPageSubject(panel)
     return (
     // `overlap`: on a phone there is no room beside the panel, so the submenu
     // may slide back over it rather than hang off the screen's edge.
