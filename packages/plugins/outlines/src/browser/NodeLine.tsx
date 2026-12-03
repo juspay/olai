@@ -188,18 +188,21 @@ export function NodeLine(props: {
           {props.children}
           <Show
             when={props.titleEditor}
+            keyed
             fallback={
               <NodeTitle title={props.title} from={props.from} needles={props.needles} />
             }
           >
             {/* The editor is MADE here and nowhere else: reading the thunk is
                 what creates the component, and this child runs once per editing
-                session (`<Show>`'s own contract — its condition compares
-                truthiness, so a keystroke does not re-run it), which is what
-                keeps the `<input>` — and the caret in it — across every
-                character typed. The double call is that: the accessor, then the
-                thunk behind it. */}
-            {(draw) => draw()()}
+                session, which is what keeps the `<input>` — and the caret in it
+                — across every character typed. KEYED, so the thunk arrives as
+                the value it is: a child handed an accessor would have to call
+                it in its own body, which is not a tracking scope, and the only
+                honest reading of that call is this one. A new thunk is a new
+                editing session and gets a new editor, which is the same
+                contract the untracked call had and could not state. */}
+            {(draw) => draw()}
           </Show>
         </span>
         {/* The pilcrow hugs the TITLE, because it is about the title — "there

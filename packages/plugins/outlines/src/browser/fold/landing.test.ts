@@ -11,7 +11,7 @@
 import { type Row, shownRecord } from "@olai/format"
 import { expect, test } from "bun:test"
 
-import { aim, failedSays, missedSays, shutAlong } from "./landing.ts"
+import { aim, failedSays, foldsAlong, missedSays, revealChain } from "./landing.ts"
 
 /** The landing's LOCAL half, put back together for the tests that pin it:
  *  `chainTo` is the arithmetic's own business now — nothing calls it but
@@ -162,14 +162,10 @@ test("the drawn rows saying nothing while the WHOLE page answers is the reveal",
       line("order", "order the new cabinets"),
     ]),
   ]
-  const rows = [line("kitchen", "the kitchen", [line("order", "order the new cabinets")])]
-  // The set IS asked first, as ever — the drawn rows answered nothing and a
-  // placement elsewhere might need resolving; its answer for a plain node id
-  // is the id itself, and the whole page is where the chain is then found.
-  const answer = aim(rows, "demo", (asked) => asked, whole)
-  expect(answer.kind).toBe("reveal")
-  if (answer.kind !== "reveal") return
-  expect(answer.chain.map((row) => row.key)).toEqual(["kitchen", "demo"])
+  // The id as spelled is asked of the whole page first; its answer for a
+  // plain node id is that row's own chain, and no set is consulted.
+  const chain = revealChain(whole, "demo", (asked) => asked)
+  expect(chain?.map((row) => row.key)).toEqual(["kitchen", "demo"])
 })
 
 test("a done-hidden MIRROR the address spells is revealed as its own place", () => {
@@ -178,10 +174,8 @@ test("a done-hidden MIRROR the address spells is revealed as its own place", () 
   const whole = [
     line("garden-row", "about the garden", [placementOf("beds", "the garden beds", 7)]),
   ]
-  const answer = aim([], "m7", () => "beds", whole)
-  expect(answer.kind).toBe("reveal")
-  if (answer.kind !== "reveal") return
-  expect(answer.chain.map((row) => row.key)).toEqual(["garden-row", "m7"])
+  const chain = revealChain(whole, "m7", () => "beds")
+  expect(chain?.map((row) => row.key)).toEqual(["garden-row", "m7"])
 })
 
 test("a done-hidden TARGET of a spelled placement is revealed the way a drawn one would land", () => {
@@ -192,19 +186,22 @@ test("a done-hidden TARGET of a spelled placement is revealed the way a drawn on
     line("garden-row", "about the garden", [placementOf("beds", "the garden beds", 7)]),
     line("beds", "the garden beds"),
   ]
-  const answer = aim([], "m9", () => "beds", whole)
-  expect(answer.kind).toBe("reveal")
-  if (answer.kind !== "reveal") return
-  expect(answer.chain.map((row) => row.key)).toEqual(["garden-row", "m7"])
+  const chain = revealChain(whole, "m9", () => "beds")
+  expect(chain?.map((row) => row.key)).toEqual(["garden-row", "m7"])
+})
+
+test("an answer still in the air reveals nothing — and neither does a name the set refuses", () => {
+  const whole = [line("garden-row", "about the garden", [placementOf("beds", "the garden beds", 7)])]
+  expect(revealChain(whole, "m9", () => undefined)).toBeUndefined()
+  expect(revealChain(whole, "m9", () => null)).toBeUndefined()
 })
 
 test("the reveal is never a guess: the whole page answering nothing is still the certain miss", () => {
   // `glazing` is a real node — in the file NEXT DOOR: no reading of this
-  // page draws it, revealed or not. And the reveal is never asked at all
-  // where the caller gates it away: the same id under a filter's typed
-  // question gets the miss's own words, reveal or no reveal.
+  // page draws it, revealed or not, so there is nothing to spare and the
+  // act says the miss in its own words.
   const whole = [line("kitchen", "the kitchen")]
-  expect(aim([], "glazing", () => "glazing", whole)).toEqual({ kind: "miss", target: "glazing" })
+  expect(revealChain(whole, "glazing", () => "glazing")).toBeUndefined()
   expect(aim([], "glazing", () => "glazing")).toEqual({ kind: "miss", target: "glazing" })
 })
 
@@ -238,9 +235,9 @@ test("the failed ask says just that — nothing of whether the name names", () =
   )
 })
 
-// ── which of those folds the landing owes ──────────────────────────────
+// ── which folds the landing opens ──────────────────────────────────────
 
-test("only the chain's shut ANCESTORS are owed — not its last row, and not folds nowhere on the path", () => {
+test("the chain's ANCESTORS are what the landing opens — never its last row", () => {
   const rows = [
     line("kitchen", "the kitchen", [
       line("order", "order the tiles", [line("pick", "pick a shade")]),
@@ -249,27 +246,20 @@ test("only the chain's shut ANCESTORS are owed — not its last row, and not fol
   ]
   const chain = chainTo(rows, "pick")
   if (chain === undefined) throw new Error("the chain exists")
-  // Nothing folded, nothing owed.
-  expect(shutAlong(chain, new Set())).toEqual([])
-  // `pick` itself is folded: folding a row hides its children, and the row
-  // the landing is named for stays drawn — no expansion owed for it alone.
-  expect(shutAlong(chain, new Set(["pick"]))).toEqual([])
-  // Both ancestors shut: the write names them in path order.
-  expect(shutAlong(chain, new Set(["kitchen", "order"])).map((fold) => fold.id)).toEqual([
-    "kitchen",
-    "order",
-  ])
-  // A fold off the path is nobody's business here.
-  expect(shutAlong(chain, new Set(["kitchen", "garden"])).map((fold) => fold.id)).toEqual([
-    "kitchen",
-  ])
+  // `pick` itself is never in it: folding a row hides its children, and the
+  // row the landing is named for stays drawn — no open owed for it alone.
+  // The ancestors come in path order, and a row off the path (`garden`) is
+  // nobody's business here. WHICH of them is shut is the memory's question,
+  // asked where the write is made (`./memory.ts`'s `openFolds`).
+  expect(foldsAlong(chain).map((fold) => fold.id)).toEqual(["kitchen", "order"])
+  expect(foldsAlong([])).toEqual([])
 })
 
 // A MIRROR inside the chain folds the node it SHOWS (`./rows.ts`'s foldOf):
-// the landing owes that one open just as it owes any other shut ancestor's —
-// and once, however many placements of it stand along the way, because memory
-// is keyed by the node shown and one open is the whole answer.
-test("a placement on the path owes the shown node's own fold, written once", () => {
+// the landing opens that one just as it opens any other ancestor — and once,
+// however many placements of it stand along the way, because memory is keyed
+// by the node shown and one open is the whole answer.
+test("a placement on the path names the shown node's own fold, once", () => {
   const rows = [
     line("kitchen", "the kitchen", [
       placementOf("beds", "the garden beds", 3, [
@@ -279,5 +269,5 @@ test("a placement on the path owes the shown node's own fold, written once", () 
   ]
   const chain = chainTo(rows, "sprig")
   if (chain === undefined) throw new Error("the chain exists")
-  expect(shutAlong(chain, new Set(["beds"])).map((fold) => fold.id)).toEqual(["beds"])
+  expect(foldsAlong(chain).map((fold) => fold.id)).toEqual(["kitchen", "beds"])
 })

@@ -34,7 +34,9 @@ export const selfDrawn = (route: Route): boolean =>
 
 export function SelfDrawnPage() {
   const router = useRouter(), here = useHere()
-  const route = createMemo(() => router.panes()[here()]!.route())
+  // A pane closing publishes the shorter list in the flush that disposes this
+  // drawing: the slot can be gone while this is asked one last time.
+  const route = createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!)
   // The same PAGE across a `?q=` keystroke, so the face is not handed a fresh
   // value for a change that was only the filter.
   const opened = createMemo(route, { equals: router.routes.samePage })

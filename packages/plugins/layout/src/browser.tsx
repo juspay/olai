@@ -18,7 +18,7 @@ import { trackVisibleViewport } from "olai-plugin-layout/viewport.ts"
 import { Effect } from "effect"
 import { content,navigation,paletteAdapters } from "olai-plugin-navigation/contract"
 import { rendererSlots,root } from "olai-plugin-ui-renderer/contract"
-import { createRoot,Errored,runWithOwner } from "solid-js"
+import { createEffect,createRoot,createSignal,Errored,runWithOwner,Show } from "solid-js"
 import Frame from "./Frame.tsx"
 import { contentStatus,name,overlays,type Shell,sidebar,strip,thumbs,tools } from "./index.ts"
 import { trackDesktop } from "./layout/media-owner.ts"
@@ -53,10 +53,35 @@ export default definePlugin({
       desktop, sidebarOpen, setSidebarOpen, toggleSidebar, revealSidebar, sidebarWidth, setSidebarWidth,
       resetSidebarWidth,
     }))
-    yield* slots.contribute(root, () => <Errored fallback={(error) => {
-      console.error(error())
-      return <Fault text={String(error())} />
-    }}><Frame slots={slots} router={router} /></Errored>, {
+    // THE SHELL'S FAULT IS LATCHED, and the latch is the point.
+    //
+    // `Errored` HEALS: when the computation that threw runs again and
+    // succeeds, Solid 2 swaps the fallback back out for the content (what
+    // 1.x needed `resetErrorBoundaries` for). For a page's own data that is
+    // right. For THIS boundary it is not: a bug in the render is not a
+    // transient, the subtree it threw in has no state left worth resuming,
+    // and the two ways out this card offers are a reload and a different
+    // page — never a retry in place (`./Fault.tsx`, and the same ruling
+    // `@kolu/surface-app`'s own boundary makes by offering no `reset`).
+    // Unlatched, a fault thrown while the bar wrote its attributes was
+    // replaced by the shell again the moment anything in that binding moved,
+    // leaving a reader with a half-written page and a card they never saw.
+    //
+    // The verdict is written from the fallback's own EFFECT — the fallback
+    // body is a render scope, and the record belongs where the fault is
+    // MET rather than where it is drawn — and it is this ACTIVATION's: a
+    // withdrawn layout takes it with it, and the row that comes back starts
+    // with no fault.
+    const [faulted, setFaulted] = createSignal<string>()
+    yield* slots.contribute(root, () => <Show when={faulted()} fallback={
+      <Errored fallback={(error) => {
+        createEffect(error, (fault) => {
+          console.error(fault)
+          setFaulted(String(fault))
+        })
+        return <Fault text={String(error())} />
+      }}><Frame slots={slots} router={router} /></Errored>
+    }>{(text) => <Fault text={text()} />}</Show>, {
       children: [sidebar, tools, contentStatus, overlays, strip, thumbs, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
       activate: Effect.gen(function*() {
         for (const start of [trackVisibleViewport, trackDesktop, followLayout]) {

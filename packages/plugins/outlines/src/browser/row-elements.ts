@@ -49,13 +49,16 @@ export const useRowElement = (record: () => string, shown: () => string) => {
   createEffect(
     () => {
       const held = element()
-      if (held === undefined || pane === undefined) return undefined
-      return { held, pane: pane.id, record: record(), shown: shown() }
+      // The INDEX is read here too: it is this activation's service, and a
+      // read of it in the callback below is a read with nothing tracking —
+      // one that could never answer a row mounted before the index was held.
+      const index = rowElements.read()
+      if (held === undefined || pane === undefined || index === undefined) return undefined
+      return { held, index, pane: pane.id, record: record(), shown: shown() }
     },
     (filed) => {
       if (filed === undefined) return
-      const release = rowElements.read()?.register(filed.pane, filed.held, filed.record, filed.shown)
-      if (release === undefined) return
+      const release = filed.index.register(filed.pane, filed.held, filed.record, filed.shown)
       return () => { release() }
     },
   )

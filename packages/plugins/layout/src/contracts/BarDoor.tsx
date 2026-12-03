@@ -142,14 +142,21 @@ export function BarDoor(props: {
   // `held` READ ONCE rather than reactively: a door does not change which
   // state it is holding halfway through its life, and a popover rebuilt around
   // a new one would be the open state this prop exists to preserve, lost.
-  const popover = createPopover(props.held === undefined ? {} : { held: props.held })
-  const open = popover.open
+  //
+  // ...AND THE SEAT'S DOT IS HANDED OVER AS AN ACCESSOR, not written here. In
+  // the health seat the panel hangs off the DOT, which is always standing,
+  // rather than off a row that is only drawn while the popover is — and the
+  // dot is read where the box is measured, so a shell rebuilt around a door
+  // that is ALREADY OPEN measures it once its own ref has run rather than
+  // never (`popover.ts`'s `anchor`).
   const closet = () => props.where === "closet"
   const health = () => props.where === "health"
-  // In the health seat the panel hangs off the DOT, which is always standing,
-  // rather than off a row that is only drawn while the popover is.
   const seat = health() ? useContext(HealthSeat) ?? undefined : undefined
-  if (seat !== undefined) popover.setTrigger(seat.dot())
+  const popover = createPopover({
+    ...(props.held === undefined ? {} : { held: props.held }),
+    ...(seat === undefined ? {} : { anchor: seat.dot }),
+  })
+  const open = popover.open
 
   const trigger = (
     // OVER the bar, not under it: this chip sits IN the header, so its tip has

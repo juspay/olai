@@ -96,7 +96,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
       if (left < row.scrollLeft) row.scrollLeft = left
       else if (left + face.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left + face.offsetWidth - row.clientWidth
     })
-  })
+  }, { name: "strip.follow" })
 
   // A PRESS THAT DOES NOT TRAVEL brings the tab forward when it is let go, not
   // when it goes down: the page coming back asks for its old scroll position,
@@ -188,7 +188,14 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                 }}
                 onContextMenu={(event) => {
                   event.preventDefault()
-                  setMenu({ id: tab().id, x: event.clientX, y: event.clientY })
+                  // THE CHUNK FIRST, THEN THE MENU (`./chunk.ts`). Put up
+                  // before its module was in hand, the panel's boundary drew
+                  // its fallback for the length of one fetch and took it away
+                  // again — a flicker, which Solid counts (FALLBACK_FLASH).
+                  // The press asks for the chunk; the panel goes up when there
+                  // is something to draw in it.
+                  const at = { id: tab().id, x: event.clientX, y: event.clientY }
+                  void PointMenu.preload().then(() => setMenu(at))
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {

@@ -80,7 +80,7 @@ export const createTabs = (router: Navigation): TabsStore => {
   // would take the survivor's row with its own.
   const [draws, setDraws] = createSignal<ReadonlyArray<{ readonly desktop: Accessor<boolean> }>>([])
   const [dots, setDots] = createSignal<ReadonlyArray<{ readonly dots: Dots }>>([])
-  const drawn = createMemo(() => draws().some((row) => row.desktop()))
+  const drawn = createMemo(() => draws().some((row) => row.desktop()), { name: "tabs.drawn" })
   const dotted = createMemo<ReadonlyMap<string, Mark>>(() => {
     // ONE MARK PER TAB, and WHICH one is decided by `rank` rather than by the
     // order these readings were registered in — a strip whose dot depended on
@@ -182,6 +182,7 @@ export const createTabs = (router: Navigation): TabsStore => {
           laned = desk
           router.switchLane(desk ? front : null)
         },
+        { name: "tabs.takeLane" },
       )
       return () => {
         dispose()
@@ -194,13 +195,13 @@ export const createTabs = (router: Navigation): TabsStore => {
       // Each retained lane owns its mirror. Unrelated lane changes never
       // re-read this one's routes or page reports.
       const mirrors = mapArray(router.lanes, lane => {
-        const href = createMemo(() => hrefOf(lane.workspace()))
-        const label = createMemo(() => lane.panes().map(pane => router.routes.label(pane.route())).join(" + "))
+        const href = createMemo(() => hrefOf(lane.workspace()), { name: "tabs.mirror.href" })
+        const label = createMemo(() => lane.panes().map(pane => router.routes.label(pane.route())).join(" + "), { name: "tabs.mirror.label" })
         const reported = createMemo(() => {
           if (lane.panes().length !== 1) return undefined
           const title = lane.info(0)?.title?.trim()
           return title && title !== router.routes.href(lane.panes()[0]!.route()) ? title : undefined
-        })
+        }, { name: "tabs.mirror.reported" })
         createEffect(
           () => ({ id: lane.lane(), address: href(), title: reported(), fallback: label() }),
           ({ id, address, title, fallback }) => {
@@ -211,15 +212,16 @@ export const createTabs = (router: Navigation): TabsStore => {
                 title: title ?? (tab.href === address ? tab.title : fallback) }) : all
             })
           },
+          { name: "tabs.mirror" },
         )
       })
-      createEffect(mirrors, () => {})
+      createEffect(mirrors, () => {}, { name: "tabs.mirrors" })
       // A WRITE ONLY WHEN WHAT IS KEPT CHANGES. The front tab's address and
       // name are not kept — the address bar supplies both at activation — so a
       // filter keystroke in the tab in front prints the same string and writes
       // nothing. A tab leaving the front is written with its last address then.
-      const printed = createMemo(() => printStored(list()))
-      createEffect(printed, (value) => { writePreference(TABS_KEY, value) })
+      const printed = createMemo(() => printStored(list()), { name: "tabs.printed" })
+      createEffect(printed, (value) => { writePreference(TABS_KEY, value) }, { name: "tabs.store" })
       return dispose
     })),
   }

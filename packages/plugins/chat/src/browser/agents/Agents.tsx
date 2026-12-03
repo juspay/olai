@@ -1,5 +1,5 @@
 import { ChatName } from "./ChatName.tsx"
-import { agentReadings } from "./reading.ts"
+import { surfaceOf } from "./reading.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
 import { createMemo, For, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
@@ -41,14 +41,13 @@ const createFocus = () => {
 
 export function NeedsYou() {
   const shown = useShown()
-  const readings = agentReadings()
   const agents = useAgents()
   const focus = createFocus()
   const rows = () => needing(agents.rows())
   // A `ref` callback has no owner in Solid 2: the surface registers itself
   // here, where its cleanup belongs, and the ref only keeps the element.
   let surface: HTMLElement | undefined
-  readings?.needsSurface(() => surface, shown)
+  surfaceOf("needs", () => surface, shown)
   return <Show when={rows().length > 0}>
     <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabindex={-1}>
       <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
@@ -72,7 +71,6 @@ export function Chats() {
   const router = useRouter()
   const now = createNow()
   const shown = useShown()
-  const readings = agentReadings()
   /** THE CAP COMES AFTER THE ORDER, which is what makes it safe: the awake
    *  rows are already at the top (`./activity-order.ts`), so ten sleeping
    *  chats can never hide the agent that is waiting on an answer. */
@@ -90,7 +88,7 @@ export function Chats() {
   // `tabindex={-1}` so a door can put the caret here, which scrolls the list
   // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
   let surface: HTMLElement | undefined
-  readings?.rosterSurface(() => surface, shown)
+  surfaceOf("roster", () => surface, shown)
   return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>

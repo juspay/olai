@@ -11,8 +11,11 @@ const draftOf = (base: string) => {
 }
 export type DocumentDraft = ReturnType<typeof draftOf>
 
-const editorOf = () => {
-  const [editing, setEditing] = createSignal(false)
+/** @param open whether this editor is born EDITING — a document somebody has
+ *  just minted (`./minted.ts`). It is this editor's initial state rather than
+ *  a write the page makes while it is being drawn. */
+const editorOf = (open: boolean) => {
+  const [editing, setEditing] = createSignal(open)
   let held: DocumentDraft | null = null
   return {
     editing,
@@ -31,11 +34,11 @@ export type DocumentEditor = ReturnType<typeof editorOf>
 export const createDocumentEditors = () => {
   const panes = new Map<string, Map<string, DocumentEditor>>()
   onCleanup(() => panes.clear())
-  const editor = (pane: string, file: string): DocumentEditor => {
+  const editor = (pane: string, file: string, minted = false): DocumentEditor => {
     let entries = panes.get(pane)
     if (entries === undefined) panes.set(pane, entries = new Map())
     let editor = entries.get(file)
-    if (editor === undefined) entries.set(file, editor = editorOf())
+    if (editor === undefined) entries.set(file, editor = editorOf(minted))
     return editor
   }
   return { editor, retain: (active: ReadonlyMap<string, string | undefined>): void => {

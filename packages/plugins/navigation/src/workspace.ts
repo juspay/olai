@@ -167,6 +167,33 @@ export const workspaceOf = (routing: Routing, address: string): Workspace => {
   return { layout: { kind: "split", axis, children }, focus }
 }
 
+/**
+ * THE ADDRESS OF EACH PANE in a workspace address — {@link workspaceOf} read
+ * one segment at a time, and nothing else.
+ *
+ * What wants it is a pane that keeps its own ADDRESS rather than the route
+ * that address was read as (`./pane/state.ts`): a lane restored from the bar
+ * hands every pane the string it must go on re-reading, so a tenant arriving
+ * or leaving moves the pane without anybody printing a route whose plugin has
+ * gone (`./routes.ts`'s `hrefOfIn` spells the front page for one of those).
+ *
+ * One answer per pane {@link workspaceOf} returns, in the same order: a
+ * segment it could not read is not a pane there and is not an address here.
+ */
+export const addressesOf = (address: string): readonly string[] => {
+  const { pathname } = splitAddress(address)
+  if (!pathname.startsWith(WORKSPACE_PREFIX)) return [address]
+  const rest = pathname.slice(WORKSPACE_PREFIX.length)
+  const segments = rest === "" ? [] : rest.split("/")
+  const panes = segments
+    .map((segment) => {
+      if (segment === "") return undefined
+      try { return "/" + decodeURIComponent(segment) } catch { return undefined }
+    })
+    .filter((one): one is string => one !== undefined)
+  return panes.length === 0 ? [hrefOfPlain(HOME_ROUTE)] : panes
+}
+
 /** Workspace grammar composes above page routing; page parsers remain unaware
  * of the workspace prefix. Bound by the navigation owner over its live roster. */
 export type AddressTarget =

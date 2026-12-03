@@ -47,8 +47,8 @@
  *
  * THE OTHER WAYS A ROW CAN BE ABSENT: one of them is not an absence at all
  * any more and the rest keep the old sentence. A row whose PLACE the reading
- * holds and this page's DONE PICK hides is SHOWN to the landing — {@link aim}'s
- * reveal arm, the reveal being the pick's own mechanism spent for the visit
+ * holds and this page's DONE PICK hides is SHOWN to the landing — {@link
+ * revealChain}, the reveal being the pick's own mechanism spent for the visit
  * rather than the pick changed (`../settings/done.ts`): the same courtesy the
  * fold half pays, because a row the pick hides is exactly as present as a row
  * a fold hides — in the READING — and a landing whose answer depended on how
@@ -62,6 +62,13 @@
  * reveal also never covers is a FILTER's prune: while a query is typed the
  * reader's question is the page, and the act writes nothing over it — the
  * same discipline the fold half already keeps (`./reading.ts`).
+ *
+ * AND IT IS DERIVED RATHER THAN SPENT, which is the shape that changed: the
+ * reveal is a function of the address and the unpruned page, so the page view
+ * computes it one memo ABOVE the sweep (`../PageView.tsx`) and the sweep
+ * simply spares those places. The act writes nothing, there is no table to
+ * take down, and the row is drawn on the frame the landing arrives on rather
+ * than on the one after it.
  *
  * The remaining ways keep the document arm's own sentence: NOTHING FOUND IS
  * NOTHING DONE — a `.md` whose heading was renamed behaves exactly so. The
@@ -160,12 +167,14 @@ const answer = (row: Row, id: string): boolean =>
  * `told`, the tab's one door for the question — which resolves a placement
  * to the regular node at the end of its chain).
  *
- * `whole` is the page's rows BEFORE the pick prunes them — handed in exactly
- * when the reveal MAY be asked (the pick hides done on this page and no
- * filter is typing over it; both halves are the caller's to gate, and
- * `undefined` keeps the reveal from being a question this function takes:
- * under a filter the reader's own query is what took the row and the act
- * writes nothing over it).
+ * THE REVEAL IS NOT ASKED HERE, and that is the one thing about this function
+ * that moved: the chain a done-hidden row needs spared is {@link revealChain}'s
+ * answer, derived from the WHOLE page one memo ABOVE the pruning
+ * (`../PageView.tsx`) — so by the time this runs the row is either drawn or it
+ * is genuinely not here. What the act used to do instead was WRITE the reveal
+ * from its own effect and wait a flush for the pruning to let the row back
+ * through, which is one frame of the page drawn against a reveal that had not
+ * landed (Solid says so, EFFECT_RELAY_TEAR).
  *
  *   - the page's rows answer the id as spelled — {@link chainTo}'s question,
  *     placement half included — and no set is consulted at all;
@@ -175,14 +184,6 @@ const answer = (row: Row, id: string): boolean =>
  *   - the set answered, and what it answered IS drawn here: the target's
  *     chain, by `chainTo`'s own first-match rule — the landing one file over
  *     pays exactly as if the address had spelled the target;
- *   - 'reveal': the drawn rows said nothing but the WHOLE page answers — the
- *     row EXISTS here and the done pick is what hides it. The chain is the
- *     reading's own shape of it, root-down as ever (the id as spelled asked
- *     first, the set's resolution after — `settled`, the one probe both
- *     remaining scopes ask): what the act owes the view is the chain's
- *     PLACES kept out of the pick's sweep (`../settings/done.ts` spends
- *     that), after which the next pass of the act answers 'chain' the
- *     ordinary way;
  *   - 'miss': the set answered and it changes nothing this page can draw — a
  *     CERTAIN miss, in two honestly-different degrees, and the act owes
  *     each its own sentence ({@link missedSays}): `null` when the set
@@ -194,25 +195,45 @@ export const aim = (
   rows: ReadonlyArray<Row>,
   id: string,
   named: (asked: string) => string | null | undefined,
-  whole?: ReadonlyArray<Row>,
 ): Aim => {
   const chain = chainTo(rows, id)
   if (chain !== undefined) return { kind: "chain", chain }
   const target = named(id)
   if (target === undefined) return { kind: "ask" }
-  // THE SET HAS SPOKEN — and from here one probe asks both remaining scopes
-  // the same question: where the settled node's chain lies. The drawn pool's
-  // answer pays the landing; the whole page's owes the reveal, of the same
-  // shape.
-  const settled = (pool: ReadonlyArray<Row>): ReadonlyArray<Row> | undefined =>
-    target === null ? undefined : chainTo(pool, target)
-  const resolved = settled(rows)
+  const resolved = target === null ? undefined : chainTo(rows, target)
   if (resolved !== undefined) return { kind: "chain", chain: resolved }
-  if (whole !== undefined) {
-    const hidden = chainTo(whole, id) ?? settled(whole)
-    if (hidden !== undefined) return { kind: "reveal", chain: hidden }
-  }
   return { kind: "miss", target }
+}
+
+/**
+ * THE PLACES THE PICK MUST SPARE for an address to be kept — the reveal, as a
+ * question about VALUES rather than an act.
+ *
+ * `whole` is the page's rows BEFORE the pick prunes them, `id` is the fragment
+ * the address spells, and `named` is the set's answer for it ({@link aim}'s
+ * own door). The chain is the reading's own shape of it, root-down: drawing a
+ * hidden row back needs every place on the way spared of the sweep, so the
+ * answer is the chain and not the row.
+ *
+ * The id as spelled is asked first and the set's resolution after — the same
+ * two questions {@link aim} asks, in the same order, because the reveal owes
+ * exactly the chain the landing will then walk. `undefined` is every other
+ * case: no such row on this page at all (the miss is {@link aim}'s to say),
+ * or an answer still in the air.
+ *
+ * WHO GATES IT is the caller, and both halves are its own: the pick hides done
+ * on this page, and no filter is typing over it — under a query the reader's
+ * question is the page, and the act writes nothing over it (`./reading.ts`).
+ */
+export const revealChain = (
+  whole: ReadonlyArray<Row>,
+  id: string,
+  named: (asked: string) => string | null | undefined,
+): ReadonlyArray<Row> | undefined => {
+  const spelled = chainTo(whole, id)
+  if (spelled !== undefined) return spelled
+  const target = named(id)
+  return target === undefined || target === null ? undefined : chainTo(whole, target)
 }
 
 /** The landing's answers, in {@link aim}'s own words. */
@@ -221,10 +242,6 @@ export type Aim =
   | { readonly kind: "chain"; readonly chain: ReadonlyArray<Row> }
   /** Nothing to do yet: the set has not answered the id. */
   | { readonly kind: "ask" }
-  /** The row is here and the done pick hides it: the chain as the WHOLE page
-   *  holds it, whose places the act asks the pick to spare — the landing
-   *  then lands on it in the ordinary way, one pass later. */
-  | { readonly kind: "reveal"; readonly chain: ReadonlyArray<Row> }
   /** Nothing this page can answer: the miss, to be said. The SET's own
    *  answer for the id rides as `target` — `null` for a name nothing
    *  declares, the very node for an id the set knows and this page merely
@@ -272,9 +289,19 @@ export const missedSays = (id: string, target: string | null): string =>
 export const failedSays = (id: string): string =>
   `${id} — couldn’t look this up. Try again.`
 
+/** NOTHING TO OPEN — one value, shared, because it is the answer every
+ *  landing on a narrowed page gives and a fresh `[]` per frame would be a
+ *  new-but-equal array in the act's own compute output. */
+export const NO_FOLDS: ReadonlyArray<Fold> = []
+
 /**
- * Which of the chain's own ANCESTORS are shut — the write the landing act
- * owes the reader's view, as `Fold`s.
+ * The chain's own ANCESTORS, as `Fold`s — what the landing act opens.
+ *
+ * WHICH OF THEM IS SHUT is not asked here, and that is the point: the memory
+ * is what the act WRITES, so an effect that asked it while deciding would
+ * re-run on its own answer (`./memory.ts`'s `openFolds` carries the
+ * argument). The list is a fact about the rows alone, and opening a row that
+ * was never folded is nothing.
  *
  * The last row of the chain is exempt: folding IT hides its children, never
  * the row itself. A mirror row's fold is the fold of the node it SHOWS
@@ -282,15 +309,12 @@ export const failedSays = (id: string): string =>
  * where the row happens to stand, and why the walk dedupes: a mirror inside
  * the chain and its target would file the same open twice.
  */
-export const shutAlong = (
-  chain: ReadonlyArray<Row>,
-  folded: ReadonlySet<string>,
-): ReadonlyArray<Fold> => {
+export const foldsAlong = (chain: ReadonlyArray<Row>): ReadonlyArray<Fold> => {
   const seen = new Set<string>()
   const out: Fold[] = []
   for (const row of chain.slice(0, -1)) {
     const fold = foldOf(row)
-    if (!folded.has(fold.id) || seen.has(fold.id)) continue
+    if (seen.has(fold.id)) continue
     seen.add(fold.id)
     out.push(fold)
   }

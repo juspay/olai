@@ -735,6 +735,24 @@ export const samePageIn = (table: Claims | undefined, pages: MountedPages, a: Ro
   && hrefOfIn(table, pages, narrowedToIn(table, pages, a, "")) === hrefOfIn(table, pages, narrowedToIn(table, pages, b, ""))
 
 /**
+ * THE SAME READING — the same page, narrowed the same way, read off the same
+ * tenant. {@link samePageIn} without the one thing that one forgives.
+ *
+ * What asks it is a pane, which keeps its ADDRESS and reads a route back out
+ * of it (`./pane/state.ts`): the question "has this address come to mean
+ * something else" has to notice a filter the way it notices a plugin arriving,
+ * because `?q=` is part of what a page IS to the page drawing it. Two routes
+ * of DEPARTED tenants both spell the front page, so the tenant is compared by
+ * identity beside the address — the same third case `samePageIn` keeps, and
+ * for the same reason.
+ */
+export const sameReading = (routes: Routing, a: Route, b: Route): boolean =>
+  a === b
+  || (a.kind === b.kind
+    && (a.kind !== "plugin" || b.kind !== "plugin" || a.source === b.source)
+    && routes.href(a) === routes.href(b))
+
+/**
  * THE FOUR OPERATIONS THAT READ THE ROSTER, BOUND — what `Navigation` carries
  * and what a consumer that prints or parses a plugin URL is handed.
  *

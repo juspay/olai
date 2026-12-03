@@ -43,15 +43,15 @@ test("the door answers the activation that holds it, and a seat with none at all
   const release = holdHistory(activation.history)
   flush()
   try {
-    const held = historySeat("door-live")
+    const held = historySeat(() => "door-live")
     held.write({ _tag: "open", over: true })
     flush()
-    expect(historySeat("door-live").read()).toEqual({ _tag: "open", over: true })
+    expect(historySeat(() => "door-live").read()).toEqual({ _tag: "open", over: true })
     release()
     flush()
     // No activation, no memory — and a picker that still works, which is what
     // the absent arm is for rather than a throw inside a render.
-    const none = historySeat("door-live")
+    const none = historySeat(() => "door-live")
     expect(none.read()).toEqual({ _tag: "shut" })
     none.write({ _tag: "open", over: true })
     flush()
@@ -69,11 +69,11 @@ test("a rebuilt activation starts shut", () => {
   let second: (() => void) | undefined
   flush()
   try {
-    historySeat("door-live").write({ _tag: "open", over: true })
+    historySeat(() => "door-live").write({ _tag: "open", over: true })
     flush()
     second = holdHistory(rebuilt.history)
     flush()
-    expect(historySeat("door-live").read()).toEqual({ _tag: "shut" })
+    expect(historySeat(() => "door-live").read()).toEqual({ _tag: "shut" })
   } finally {
     first()
     second?.()

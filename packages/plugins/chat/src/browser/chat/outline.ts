@@ -12,7 +12,11 @@ export const createOutlineDiff = (vault: Accessor<Pick<Directory, "outlineDiff">
   const [read, setRead] = createSignal<OutlineDiff | undefined>()
   const [failed, setFailed] = createSignal(false)
   const request = createMemo(diff, { equals: (a, b) => a.path === b.path && a.oldText === b.oldText && a.newText === b.newText })
-  createEffect(() => ({ directory: vault(), change: request() }), ({ directory, change }) => {
+  // THE CHANGE AS A PLAIN VALUE: the request is a row of the wire's store, and
+  // the fields the vault is asked about are read HERE, in the compute, rather
+  // than inside the apply — which is not a tracking scope, so a read there
+  // would answer once and never again.
+  createEffect(() => ({ directory: vault(), change: { ...request() } }), ({ directory, change }) => {
     setRead(undefined)
     setFailed(false)
     if (directory === undefined) { setFailed(true); return }

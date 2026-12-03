@@ -79,11 +79,14 @@ export function ChatRowMenu(props: { readonly row: Row }) {
       }}>•••</button>
     </Tip>
     {/* `<Loading>`: the panel's chunk arrives on its own, and nothing else in
-        the press waits for it. */}
-    <Show when={anchor()}>{at =>
-      <Loading><ChatRowPanel anchor={at()} node={props.row.id} verbs={verbs()}
-        pick={verb => void run(verb)} close={() => setAnchor(null)} /></Loading>
-    }</Show>
+        the press waits for it. IT IS DRAWN WITH THE `•••` rather than inside
+        the press: a boundary made the moment a press lands has never revealed,
+        so it shows its fallback for the few milliseconds the chunk takes — a
+        flicker under the pointer. Revealed once, it holds the change. */}
+    <Loading><Show when={anchor()}>{at =>
+      <ChatRowPanel anchor={at()} node={props.row.id} verbs={verbs()}
+        pick={verb => void run(verb)} close={() => setAnchor(null)} />
+    }</Show></Loading>
     <Show when={saying.said()}>{said =>
       <SaidLine said={said()} testid={TESTID.chatRowMenuSaid}
         class={`absolute right-0 top-full ${WITHIN.pop} m-0 mt-1 w-max max-w-[14rem] rounded-control bg-panel px-2 py-1 text-label shadow-raised`} />

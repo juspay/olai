@@ -4,6 +4,7 @@ import { createMemo, onSettled, Show, Switch, Match } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import type { Directory } from "olai-plugin-vault/file-state"
 import { useHere, useRouter } from "olai-plugin-navigation/routing"
+import type { Route } from "olai-plugin-navigation/routes"
 import { samePageRequest, type DocumentPageRequest, type PageReading } from "@olai/format"
 import { TESTID as NAV } from "olai-plugin-navigation/testids"
 import { TESTID as UI } from "@olai/ui-primitives/testids.ts"
@@ -28,7 +29,10 @@ export function BodyPage(props: {
   readonly Body: (props: { readonly file: string }) => JSX.Element
 }) {
   const here = useHere(), navigation = useRouter()
-  const route = createMemo(() => navigation.panes()[here()]!.route())
+  // A pane closing publishes the shorter list in the flush that disposes this
+  // drawing: the slot can be gone while this is asked one last time, and a
+  // page on its way out shows the page it had.
+  const route = createMemo<Route>((was) => navigation.panes()[here()]?.route() ?? was!)
   const request = createMemo<DocumentPageRequest | null>(() => documentRequest(props.directory.claims(), route()), {
     equals: (a, b) => a === null || b === null ? a === b : samePageRequest(a, b),
   })

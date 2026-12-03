@@ -34,7 +34,7 @@
  */
 
 import { expect, mock, test } from "bun:test"
-import { createRoot, flush, getOwner, type Owner, runWithOwner } from "solid-js"
+import { createRoot, createSignal, flush, getOwner, type Owner, runWithOwner } from "solid-js"
 
 import type { Dismissable } from "./dismiss.ts"
 import type { InlinePicker, PickerSeat, PickerState } from "./inlinePicker.ts"
@@ -77,12 +77,14 @@ const withPicker = <T>(
     draw: () => Drawing,
   ) => void,
   seat?: PickerSeat<T>,
+  /** The caller's "what it is up over has gone", when the case is about one. */
+  stale?: (over: T) => boolean,
 ): void => {
   // Cleared first, so a case reads the dismissal THIS picker wired and never
   // the one before it.
   wired = undefined
   const { picker, owner, dispose } = createRoot((dispose) => ({
-    picker: createInlinePicker({ opening }, seat),
+    picker: createInlinePicker({ opening, stale }, seat),
     owner: getOwner() as Owner,
     dispose,
   }))
@@ -352,4 +354,58 @@ test("a SEAT keeps the list up across the component that drew it", () => {
     second.shut()
     expect(second.showing()).toBeUndefined()
   }, seat)
+})
+
+test("a list up over something that has GONE is shut, without anybody shutting it", () => {
+  // The effect this affordance replaced: a scope that read `showing()` and
+  // called `shut()` was writing the signal it had just read.
+  const [idle, setIdle] = createSignal(true)
+  withPicker(() => "the session", (picker) => {
+    picker.toggle()
+    flush()
+    expect(picker.open()).toBe(true)
+    setIdle(false)
+    flush()
+    expect(picker.open()).toBe(false)
+    expect(picker.showing()).toBeUndefined()
+  }, undefined, () => !idle())
+})
+
+test("...and it STAYS shut when the staleness goes away", () => {
+  // The latch, which is the whole reason this is not a plain derivation: a
+  // turn ends and the agent is idle again, and a menu nobody is looking at
+  // must not come back up over a press made before it started.
+  const [idle, setIdle] = createSignal(true)
+  withPicker(() => "the session", (picker) => {
+    picker.toggle()
+    flush()
+    setIdle(false)
+    flush()
+    setIdle(true)
+    flush()
+    expect(picker.open()).toBe(false)
+    // ...and the way back is the ordinary one: a press, over a payload asked
+    // for afresh.
+    picker.toggle()
+    flush()
+    expect(picker.open()).toBe(true)
+    expect(picker.showing()).toBe("the session")
+  }, undefined, () => !idle())
+})
+
+test("the latch is the OPENING's, so the next one is judged on its own", () => {
+  // A payload that was stale when it was taken down says nothing about the
+  // next one: `stale` is asked again at the press, over what that press
+  // opened the list with.
+  const [over, setOver] = createSignal("the old session")
+  withPicker(() => over(), (picker) => {
+    picker.toggle()
+    flush()
+    expect(picker.open()).toBe(false)
+    setOver("a fresh session")
+    flush()
+    picker.toggle()
+    flush()
+    expect(picker.showing()).toBe("a fresh session")
+  }, undefined, (at) => at === "the old session")
 })

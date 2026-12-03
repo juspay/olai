@@ -74,34 +74,66 @@ const same = (was: Asking | null, is: Asking | null): boolean =>
  * the list from before.
  */
 export const createTags = (asking: Accessor<Asking | null>): Tags => {
-  const wanted = createMemo(asking, { equals: same })
-  const [asked, setAsked] = createSignal<Asking | null>(null, { equals: same })
-  const settle = debounce(setAsked, SETTLE_MS)
+  const wanted = createMemo(asking, { equals: same, name: "tags.wanted" })
+  /** WHAT THE TIMER COMMITTED — the one thing here that is a measurement
+   *  rather than a derivation: a question is sent when the typing has stood
+   *  still for {@link SETTLE_MS}, and only the clock knows when that is. It is
+   *  never cleared from this scope; what is armed says when it stops counting
+   *  ({@link asked} below). */
+  const [settled, setSettled] = createSignal<Asking | null>(null, {
+    equals: same,
+    name: "tags.settled",
+  })
+  const settle = debounce(setSettled, SETTLE_MS)
   createEffect(
     () => wanted(),
     (query) => {
-      if (query !== null) settle(query)
-      else {
+      if (query === null) {
         settle.clear()
-        setAsked(null)
+        return
       }
+      settle(query)
     },
+    { name: "tags.settle" },
   )
+  /**
+   * ...AND THE QUESTION IN FORCE: the committed one, while it is still about
+   * what is armed.
+   *
+   * DERIVED, never written back. "Nothing is being typed" is a fact about the
+   * trigger, and an effect that relayed it into the signal above would make
+   * every reader of this run twice for one keystroke — once against the
+   * question from before, once after the relay landed (Solid says so,
+   * EFFECT_RELAY_TEAR).
+   *
+   * Retention is spelled here as what it has always meant: rows may stand
+   * while a LONGER query of the same namespace is in flight — the prefix of
+   * what is typed now — and nothing else may. A namespace that changed, a
+   * query that got shorter, and a trigger that was shut and opened somewhere
+   * else all stop asking, which is what keeps a shut-and-reopened `#` from
+   * offering the last line's answer for a settle.
+   */
+  const asked = createMemo<Asking | null>(() => {
+    const current = wanted()
+    if (current === null) return null
+    const landed = settled()
+    if (landed === null || landed.sigil !== current.sigil) return null
+    return current.query.startsWith(landed.query) ? landed : null
+  }, { equals: same, name: "tags.asked" })
   const input = createMemo(() => {
     const query = asked()
     return query === null ? null : { ...query, limit: LIMIT }
-  })
+  }, { name: "tags.input" })
   const answer = client().streams.tagCompletions.use(input)
   const held = createMemo<{ query: Asking; value: TagsAnswer } | undefined>((previous) => {
     const query = asked()
-    const current = wanted()
-    if (current === null || query === null || answer.error() !== undefined) return undefined
-    // Prefixes may retain earlier rows while waiting; namespaces may not.
-    if (query.sigil !== current.sigil) return undefined
+    if (query === null || answer.error() !== undefined) return undefined
     const value = answer()
     if (value !== undefined) return { query, value }
+    // Rows from the prefix before stand while this one is in flight —
+    // {@link asked} is what already ruled on whether they may.
     return previous?.query.sigil === query.sigil ? previous : undefined
-  })
+  }, { name: "tags.held" })
   return {
     rows: () => held()?.value.tags ?? [],
     failure: () => answer.error()?.message ?? null,

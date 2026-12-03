@@ -61,7 +61,16 @@ export const createBrowsing = (client: BrowsingClient): Browsing => {
       return next
     },
   })
-  const tabs = createMemo(() => [...(folded()?.values() ?? [])])
+  // THE FOLD HANDS BACK A FRESH MAP PER FRAME and the same `Tab` object for
+  // every row that did not move, so spreading it mints a new-but-identical
+  // array on every frame — an equality gate that never closes, waking every
+  // reader of the list for a frame that moved nothing (Solid's
+  // UNSTABLE_MEMO_OUTPUT). The list IS its rows, so that is what it is
+  // compared by.
+  const tabs = createMemo(() => [...(folded()?.values() ?? [])], {
+    equals: (was, is) => was.length === is.length && was.every((tab, at) => tab === is[at]),
+    name: "browsing.tabs",
+  })
   return {
     standing: () => standing() ?? DOWN,
     tabs,

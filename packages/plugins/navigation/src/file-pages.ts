@@ -30,12 +30,16 @@ import type { JSX } from "@solidjs/web"
 import type { FilePage } from "./index.ts"
 import type { FilePageFace } from "./slots.ts"
 
-type Draw = (face: FilePageFace, file: string) => JSX.Element
+/** `file` is an ACCESSOR because the page is a COMPONENT: its address is a
+ *  props object the dispatch re-reads, and a path taken at the top of the
+ *  drawing is the path the page opened at forever — a file renamed under the
+ *  reader would be drawn from the old one. */
+type Draw = (face: FilePageFace, file: () => string) => JSX.Element
 
 const pageOf = ({ plugin, face }: Hung<FilePageFace>, draw: Draw): FilePage => ({
   by: { kind: plugin },
   edits: false,
-  page: (address: Address) => draw(face, "path" in address ? address.path : ""),
+  page: (address: Address) => draw(face, () => "path" in address ? address.path : ""),
 })
 
 /**

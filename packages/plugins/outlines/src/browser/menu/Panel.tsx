@@ -103,6 +103,26 @@ export function Panel(props: {
         return () => { drop() }
       },
     )
+    /**
+     * WHICH PAGE this panel belongs to, written ONTO the element rather than
+     * handed to Kobalte as a prop.
+     *
+     * It was a spread of the computed key (`PAGE_SUBJECT`), and a spread into
+     * a COMPONENT is a source the props merge calls on every key it is asked
+     * for — so Kobalte reading any prop of its own in its body (it reads two)
+     * read this pane's index with nothing tracking it, once per lookup. The
+     * attribute is this file's to write and the element is right here.
+     */
+    createEffect(
+      () => {
+        const el = panel()
+        return el === undefined ? undefined : { el, subject: String(here()) }
+      },
+      (at) => {
+        if (at === undefined) return
+        at.el.setAttribute(PAGE_SUBJECT, at.subject)
+      },
+    )
     return (
     // `overlap`: on a phone there is no room beside the panel, so the submenu
     // may slide back over it rather than hang off the screen's edge.
@@ -125,7 +145,6 @@ export function Panel(props: {
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal mount={mount}>
         <RetainedContent draw={content => <DropdownMenu.SubContent
-          {...{ [PAGE_SUBJECT]: String(here()) }}
           ref={(el: HTMLElement) => {
             // On the record of the level that opened it, for as long as this
             // panel is mounted (the effect above).
@@ -148,13 +167,15 @@ export function Panel(props: {
           data-testid={TESTID.nodeMenuSub}
           data-sub={sub.entry.id}
           aria-label={sub.entry.label}
-          onFocusIn={event => {
+          onFocusIn={function rememberSubFocus(event: FocusEvent) {
             // Pending writes land first, for the list's own handler after this
             // one (`./Dropdown.tsx`'s `rememberFocus`, kobaltedev/kobalte#826).
             // A named exception, as that one is: it goes when a Kobalte release
             // carries kobaltedev/kobalte#827; it prints FLUSH_IN_EFFECT_CALLBACK
             // when Kobalte moves focus from an effect; and `menu_panel.feature`
-            // :58 and :131 fail without it.
+            // :58 and :131 fail without it. The function's NAME is how the
+            // allowance ledger knows that finding came from here
+            // (`@olai/web/solid-diagnostics`).
             flush()
             if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
             props.gestures.onFocusIn(event)

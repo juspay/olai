@@ -6,4 +6,4 @@ import { createConversation } from "./conversation-reading.ts"
 /** The page acquires from the declared chat activation; its owner releases
  * the lease, while retained drafts remain with that activation. */
 export const createNodeConversation = (node: Accessor<string>) =>
-  createConversation(agentReadings(), node, useShown())
+  createConversation(agentReadings, node, useShown())

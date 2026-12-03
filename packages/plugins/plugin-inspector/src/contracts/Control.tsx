@@ -162,7 +162,11 @@ export function Control(props: {
                     onClick={() => save(option)}>{option}</button>}</For>
                   {/* PRESSING IT SAVES NOTHING: it opens the field below. It
                       carries no `data-value`, so no option's word can name it. */}
-                  <Show when={list().other}>
+                  {/* The gate is WHETHER there is a typed value, not the
+                      declaration of one: the button draws nothing from it, and
+                      a reading rebuilt by a publication hands back a fresh
+                      declaration saying what the last one said. */}
+                  <Show when={list().other !== undefined}>
                     <button type="button" disabled={disabled()} aria-pressed={typedOpen() ? "true" : "false"} data-testid={TESTID.pluginOther}
                       onClick={() => { setTyping(true); queueMicrotask(() => field?.focus()) }}>{OTHER}</button>
                   </Show>

@@ -49,7 +49,7 @@
  * thing: where a dragged row would come to rest.
  */
 
-import type { Route } from "./routes.ts"
+import { type Route, type Routing, sameReading } from "./routes.ts"
 import { panesOf,type Workspace } from "./workspace.ts"
 
 export interface Landing {
@@ -67,12 +67,42 @@ export interface Landing {
   readonly spent: boolean
 }
 
-/** Every pane's landing, by pane index. A pane with no entry was not asked to
- *  land anywhere; a pane whose entry is spent was, and has arrived. */
-export type Landings = ReadonlyMap<number, Landing>
+/**
+ * WHAT A PANE WAS TOLD, AND THE READING IT WAS TOLD ABOUT.
+ *
+ * The second half is the whole of why this is a record rather than a
+ * {@link Landing}. A mark is a statement an ACT made — this pane is owed its
+ * section, this pane is owed nothing — and every act makes it about the page
+ * the pane was showing then. An address does not change under a pane, but what
+ * it MEANS does: a plugin switched on claims the URL already in the bar, and
+ * the claim table arriving after the first paint turns `/notes/beds.md#slats`
+ * from a path into a heading of a file. The page the act spoke about is gone
+ * by then, so the statement is not about the page there now — and what that
+ * page is owed is what its address says, which is the same answer a first
+ * paint gives ({@link landingsOf}).
+ *
+ * That reading is a DERIVATION of the pane's address rather than a write back
+ * into it: the lane used to reinterpret its panes from an effect, and
+ * everything downstream of a landing then ran twice for one claim-table change
+ * (Solid says so: EFFECT_RELAY_TEAR).
+ */
+export interface Mark {
+  /** The reading the act that wrote this mark was about. */
+  readonly route: Route
+  /** What the pane is owed under THAT reading — nothing, where the act owed it
+   *  nothing (a replace is not an arrival). */
+  readonly land: Landing | undefined
+}
 
-/** Nobody is owed an arrival — what `popstate` and the verbs that RENUMBER the
- *  panes leave behind. Shared, because an empty map is a value. */
+/** Every pane's mark, by pane index. A pane with no mark has been told nothing
+ *  at all and is owed nothing; a pane whose landing is spent was owed one, and
+ *  has arrived. */
+export type Landings = ReadonlyMap<number, Mark>
+
+/** Nobody has been told anything — what a lane holds before it has panes. The
+ *  verbs that RENUMBER the panes answer {@link nowhere} instead, which is the
+ *  same sentence said ABOUT the panes there are. Shared, because an empty map
+ *  is a value. */
 export const NOWHERE: Landings = new Map()
 
 /** …and the answer a verb gives when it changed no pane's page at all: the
@@ -104,37 +134,61 @@ export const landingOf = (route: Route): Landing | undefined => {
   return undefined
 }
 
-/** What a WHOLE ADDRESS is owed — one landing per pane that named a section,
- *  which is what a first paint and nothing else mints. A reload of a two-pane
- *  link is two arrivals happening at once, and the pane that happens to have
- *  focus is not the only one that asked. */
-export const landingsOf = (workspace: Workspace): Landings => {
-  const all = new Map<number, Landing>()
-  panesOf(workspace).forEach((pane, index) => {
-    const land = landingOf(pane.route)
-    if (land !== undefined) all.set(index, land)
-  })
-  return all
+/** What a WHOLE ADDRESS is owed — one mark per pane, carrying the landing of
+ *  every pane that named a section, which is what a first paint and nothing
+ *  else mints. A reload of a two-pane link is two arrivals happening at once,
+ *  and the pane that happens to have focus is not the only one that asked. */
+export const landingsOf = (workspace: Workspace): Landings =>
+  new Map(panesOf(workspace).map((pane, index) =>
+    [index, { route: pane.route, land: landingOf(pane.route) }] as const))
+
+/** ...and what the verbs that RENUMBER the panes — opening one, closing one,
+ *  reordering — leave behind, and what a traversal does: every pane told that
+ *  the page it is showing owes it nothing. A mark names a pane by its index,
+ *  and after a splice the pane at that index is a different pane, so carrying
+ *  the marks through the permutation would be this module keeping a second
+ *  copy of `./workspace.ts`'s arithmetic for the sake of a landing nobody is
+ *  mid-way through. Said about the panes rather than with an empty map,
+ *  because a pane told nothing is a pane whose address is free to come to mean
+ *  something else and be owed THAT. */
+export const nowhere = (workspace: Workspace): Landings =>
+  new Map(panesOf(workspace).map((pane, index) =>
+    [index, { route: pane.route, land: undefined }] as const))
+
+/**
+ * WHAT ONE PANE IS OWED NOW — the mark, while it is still about the page the
+ * pane is showing, and the address's own answer where it is not.
+ *
+ * The second arm is the reinterpretation (see {@link Mark}): a plugin that
+ * claims the URL already in the bar gives the pane a page it has never been
+ * taken into, and the section that address names is an arrival it has not had.
+ * A pane that was told NOTHING stays owed nothing — nobody has spoken about it,
+ * and the address alone is not an act.
+ */
+export const landingIn = (
+  routes: Routing,
+  all: Landings,
+  index: number,
+  route: Route,
+): Landing | undefined => {
+  const mark = all.get(index)
+  if (mark === undefined) return undefined
+  return sameReading(routes, mark.route, route) ? mark.land : landingOf(route)
 }
 
-/** The same landings with ONE pane's changed — minted, spent or gone. A pane's
- *  landing is only ever news about that pane, so this is how every verb that
- *  navigates says what it did without saying anything about the others.
+/** The same marks with ONE pane's changed. A pane's landing is only ever news
+ *  about that pane, so this is how every verb that navigates says what it did
+ *  without saying anything about the others — and it says it ABOUT the route
+ *  it navigated to, which is what makes the statement spendable later.
  *
- *  THE SAME MAP BACK when there is nothing to say, which is not an economy: the
- *  signal these live on compares by identity, so a fresh empty map where
- *  nothing changed would wake every pane in the workspace to tell it so. */
+ *  THE SAME MAP BACK is `asTheyWere`'s job, not this one's: a verb that calls
+ *  this has something to say. */
 export const marked = (
   all: Landings,
   index: number,
+  route: Route,
   land: Landing | undefined,
-): Landings => {
-  if (land === undefined && !all.has(index)) return all
-  const next = new Map(all)
-  if (land === undefined) next.delete(index)
-  else next.set(index, land)
-  return next
-}
+): Landings => new Map(all).set(index, { route, land })
 
 /**
  * SPEND one pane's landing: the act named by `{index, file, at}` has been
@@ -148,17 +202,24 @@ export const marked = (
  * is not: that one asked whose it is NOW, and the gap between the two is
  * exactly what this refuses.
  *
- * The same map back when there is nothing to spend, for {@link marked}'s
+ * It is spent AGAINST THE READING the pane is showing, so an arrival performed
+ * under a reinterpreted address is recorded as that page's — where a mark
+ * about the page before it would be spent by nobody and the act performed
+ * again on every frame.
+ *
+ * The same map back when there is nothing to spend, for {@link asTheyWere}'s
  * reason.
  */
 export const spent = (
+  routes: Routing,
   all: Landings,
   index: number,
+  route: Route,
   file: string,
   at: string,
 ): Landings => {
-  const land = all.get(index)
+  const land = landingIn(routes, all, index, route)
   if (land === undefined || land.spent) return all
   if (land.file !== file || land.at !== at) return all
-  return marked(all, index, { ...land, spent: true })
+  return marked(all, index, route, { ...land, spent: true })
 }

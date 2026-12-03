@@ -67,8 +67,13 @@ export interface MenuDoor {
    *  hands out both rather than leaving a row to keep two things pointing at
    *  one element by hand. */
   readonly line: (el: HTMLElement) => void
-  /** ...and what that caught, for the panel's placement. */
-  readonly at: () => HTMLElement | undefined
+  /** ...and what that caught, for the panel's placement — and for the row's
+   *  own measure of its pinned band (`../Tree.tsx`), which is an EFFECT and
+   *  therefore has to be woken when the element arrives: a ref runs while the
+   *  row is being built, so a plain field read in that effect's compute is
+   *  read before anything has caught it, and a section's band would never be
+   *  measured at all. */
+  readonly at: Accessor<HTMLElement | undefined>
   /** Has this row ever been asked for its menu? Nothing of the primitive is
    *  mounted until it has. */
   readonly armed: Accessor<boolean>
@@ -113,9 +118,10 @@ export const createMenuDoor = (): MenuDoor => {
     setDoor("open")
   }
   const press = longPressOn(show, swallowGhost)
-  /** Not a signal: it is read when the panel is placed, which is after the row
-   *  has been drawn, and nothing re-runs when it arrives. */
-  let line: HTMLElement | undefined
+  /** The row's own line. A SIGNAL, because its arrival is what starts the
+   *  band's observer (see {@link MenuDoor.at}); the panel's placement reads it
+   *  from a handler, where either shape answers the same. */
+  const [line, setLine] = createSignal<HTMLElement>()
 
   return {
     hold: {
@@ -125,10 +131,8 @@ export const createMenuDoor = (): MenuDoor => {
       },
       onContextMenu: event => { if (!(event.target instanceof Element && event.target.closest("a[href]"))) press.onContextMenu(event) },
     },
-    line: (el) => {
-      line = el
-    },
-    at: () => line,
+    line: setLine,
+    at: line,
     show,
     armed: () => door() !== "unasked",
     open: () => door() === "open",

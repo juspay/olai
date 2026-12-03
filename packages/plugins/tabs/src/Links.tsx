@@ -29,7 +29,13 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
     const target = targetOf(props.router, anchor, props.router)
     if (!target) return
     event.preventDefault()
-    setOpen({ x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination) })
+    // THE CHUNK FIRST, THEN THE MENU (`./chunk.ts`). Put up before its module
+    // was in hand, this panel's boundary drew its fallback for the length of
+    // one fetch and took it away again — a flicker, which Solid counts
+    // (FALLBACK_FLASH). The press asks for the chunk; the panel goes up when
+    // there is something to draw in it.
+    const at = { x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination) }
+    void PointMenu.preload().then(() => setOpen(at))
   }
   document.addEventListener("contextmenu", onContextMenu)
   onCleanup(() => document.removeEventListener("contextmenu", onContextMenu))

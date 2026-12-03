@@ -37,28 +37,42 @@ import type { Chat } from "./state.ts"
 import { Sleeping } from "./Sleeping.tsx"
 import { Wake } from "./Wake.tsx"
 
-/** The line's two presence questions: the node agent row the sleep item is
- *  drawn from, and whether any wake face is hung for this conversation. */
-export const standingOf = (chat: Chat): { readonly sleep: NodeAgentRow | undefined; readonly waking: boolean } => {
+/** THE NODE AGENT ROW A CONVERSATION IS, read through the roster's keyed table
+ *  so a frame that moved some other row hands back the SAME row object here.
+ *  `rows()` is a fresh array of fresh copies on every frame
+ *  (`../agents/answered.tsx`), so finding in it answers a new-but-equal object
+ *  every time; `at(id)` is the table's own memo, compared whole
+ *  (`../agents/table.ts`), and it is what keeps a `<Show>` over this from
+ *  rebuilding its item on every standing a directory reports. */
+export const sleepRowOf = (chat: Chat): NodeAgentRow | undefined => {
+  const roster = agentReadings()?.agents
+  if (roster === undefined) return undefined
+  const found = nodeAgentOf(roster.rows(), addressOf(chat.state()))
+  return found === undefined ? undefined : roster.at(found.id)
+}
+
+/** ...and whether any wake face is hung for this conversation. Two questions
+ *  rather than one object: a memo that answers a fresh `{ sleep, waking }`
+ *  every run has an equality gate that never closes, so every reader of the
+ *  line re-runs on every roster frame. */
+export const wakingOf = (chat: Chat): boolean => {
   const to = addressOf(chat.state())
-  return {
-    sleep: nodeAgentOf(agentReadings()?.agents.rows() ?? [], to),
-    waking: to !== undefined && faces().hung("conversation.wake").length > 0,
-  }
+  return to !== undefined && faces().hung("conversation.wake").length > 0
 }
 
 export function Standing(props: { readonly chat: Chat }) {
-  const standing = createMemo(() => standingOf(props.chat))
+  const sleep = createMemo(() => sleepRowOf(props.chat))
+  const waking = createMemo(() => wakingOf(props.chat))
   return (
-    <Show when={standing().sleep !== undefined || standing().waking}>
+    <Show when={sleep() !== undefined || waking()}>
       <section
         class="relative shrink-0 border-b border-rule bg-desk/40 px-3 py-1.5 text-caption leading-snug"
         data-testid={TESTID.chatStanding}
         aria-label="Standing"
       >
         <p class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <Sleeping chat={props.chat} />
-          <Show when={standing().sleep !== undefined && standing().waking}>
+          <Sleeping chat={props.chat} row={sleep()} />
+          <Show when={sleep() !== undefined && waking()}>
             <span aria-hidden="true" class="text-muted">·</span>
           </Show>
           <Wake chat={props.chat} />

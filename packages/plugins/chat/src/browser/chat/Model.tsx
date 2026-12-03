@@ -1,5 +1,5 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { agentIn } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
@@ -19,14 +19,20 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
   const state = () => props.chat.state()
   const [pending, setPending] = createSignal(false)
   const [hang, setHang] = createSignal<Hang>()
+  /**
+   * THE LIST GOES WHEN WHAT IT WOULD WRITE TO IS GONE, as a predicate over
+   * the opening rather than an effect: the pick's address is the agent and
+   * the session it was opened against, and a turn starting, a send in flight
+   * or a different conversation underneath makes it an address this menu
+   * cannot spend. Latched per opening by `inlinePicker.ts` — the agent going
+   * idle again does not bring back a menu nobody is looking at.
+   */
   const picker = createInlinePicker({
     opening: () => ({ agent: agentIn(state())?.id, session: state().session?.id }),
+    stale: (at) => props.chat.pendingSends() > 0 || state().status !== "idle"
+      || at.agent !== agentIn(state())?.id || at.session !== state().session?.id,
   })
   const disabled = () => pending() || props.chat.pendingSends() > 0 || state().status !== "idle" || state().session === null
-  createEffect(() => {
-    const at = picker.showing()
-    return at !== undefined && (props.chat.pendingSends() > 0 || state().status !== "idle" || at.agent !== agentIn(state())?.id || at.session !== state().session?.id)
-  }, stale => { if (stale) picker.shut() })
 
   // THE FILTER IS THE OPENING'S OWN: created inside the `<Show>` that draws
   // the list, so shutting throws it away with the DOM and the next opening
@@ -41,7 +47,12 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
   /** What the open list is narrowed BY, and the cursor over what it offers. */
   const ModelFilter = () => {
     const [query, setQuery] = createSignal("")
-    const visible = createMemo(() => visibleModels(state().models, query()))
+    // BY WHAT IT OFFERS, not by the array: the agent's config arrives as a
+    // store frame and a frame that moved nothing still hands back a fresh
+    // list, so an identity gate here never closes and the whole menu — every
+    // row, its cursor and its scroll — is rebuilt on each one.
+    const visible = createMemo(() => visibleModels(state().models, query()),
+      { equals: (was, now) => was.length === now.length && was.every((one, at) => one.value === now[at]?.value && one.name === now[at]?.name) })
     const cursor = createCursor(() => visible().length)
 
     const selected = createMembership(() => [cursor.at()])
@@ -88,7 +99,14 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       setPending(true)
       props.chat.setModel(at.agent, at.session, model.value, () => {
         setPending(false)
-        if (opts?.back) picker.focusTrigger()
+        if (!opts?.back) return
+        // ...AFTER THE FLUSH THAT ENABLES THE TRIGGER. `disabled` is written
+        // from `pending` one line up and a write is on screen only once a
+        // flush lands, so a focus placed before it goes to a button that is
+        // still disabled and is simply dropped. This is the send's answer
+        // arriving, not an effect, so it may flush there and then.
+        flush()
+        picker.focusTrigger()
       })
     }
 

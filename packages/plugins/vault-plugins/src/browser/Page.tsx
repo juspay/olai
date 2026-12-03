@@ -50,12 +50,12 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { run } from "@olai/web/client/run.ts"
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
-import { type AgentItem, itemKey } from "@olai/format"
+import type { AgentItem } from "@olai/format"
 import { proseIn } from "@olai/prose/frontmatter.ts"
 import type { BesideDoor } from "olai-plugin-chat/beside"
 import { Control } from "olai-plugin-plugin-inspector/control"
 import { useHere } from "olai-plugin-navigation/routing"
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js"
 
 import { TESTID } from "../testids.ts"
 import { client } from "../client.ts"
@@ -132,9 +132,8 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
   const [said, setSaid] = createSignal<string>()
   const [removing, setRemoving] = createSignal(false)
   /**
-   * WHICH VERSION THIS READER HAS BEEN SHOWN — plainly, because this component
-   * is keyed by the word above: a different plugin is a different mount, so
-   * there is nothing to carry across and nothing to unwind.
+   * WHICH VERSION THIS READER HAS BEEN SHOWN — the one this drawing OPENED
+   * with, and whatever they have re-read since.
    *
    * IT IS WHAT EVERY DECISION BELOW SENDS, and not the roster's current
    * version, because that is the sentence the door is enforcing: *approve what
@@ -143,8 +142,21 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
    * changes* has no such guard, and sending the roster's version there would
    * approve this version and every later one off a screen that was drawn
    * against code the agent has since replaced.
+   *
+   * LATCHED RATHER THAN FOLLOWED, which is why the first version is a plain
+   * value beside the signal and not the signal's seed: a derived seed would
+   * re-seed when an agent rewrote the folder under the reader, which is the
+   * silent swap this exists to refuse. The version is read where it is read
+   * from — in a tracking scope — and the latch only decides which reading is
+   * the one this mount is about.
    */
-  const [shown, setShown] = createSignal(props.plugin.source.version)
+  const [reread, setReread] = createSignal<string>()
+  let opened: string | undefined
+  const shown = createMemo(() => {
+    const now = props.plugin.source.version
+    opened ??= now
+    return reread() ?? opened
+  })
   /** THE PLUGIN'S BUILDER CHAT, as an item: the chat of the plugin's own
    *  README note (`../index.ts`'s `readmeItem`), which `mint` writes before
    *  the conversation is opened. The *ask* verbs and the one-time open below
@@ -193,7 +205,7 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
     canOpen: () => open() !== undefined,
     trusting: () => source().trusting === true,
     moved: () => shown() !== source().version,
-    reread: () => setShown(source().version),
+    reread: () => setReread(source().version),
   }
   return (
     <section data-testid={TESTID.page} data-plugin={props.plugin.name} data-stage={stage()}>
@@ -385,21 +397,34 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
  * instead of the page.
  */
 function Beside(props: { readonly door: BesideDoor; readonly item: AgentItem; readonly from: () => number }) {
-  // AN EFFECT AND NOT A DERIVATION: opening a pane WRITES the router's own
-  // state, and a derivation runs inside the render pass that is reading it. A
-  // write into another row's signals while this page is being built is the
-  // shape Solid warns about and this tree keeps out of its faces; what this
-  // wants is "after the page exists, put the conversation beside it", which is
-  // an effect.
-  createEffect(
-    () => itemKey(props.item),
-    (key, before) => {
-      if (before === key) return
-      const here = props.from()
-      props.door.open({ item: props.item, from: here })
-      router()?.focus(here)
-    },
-  )
+  /**
+   * THE MOUNT IS THE DECISION, and this is what it does once.
+   *
+   * `<Show when={watching() && open()}>` is the derivation — a page a decision
+   * is waiting on, with a chat to open and a door held to open it — and this
+   * component exists exactly while that sentence is true, under a page that is
+   * KEYED BY THE PLUGIN'S WORD ({@link PluginPage}), so one mount is one
+   * plugin's one docking. So the opening is this component's SETUP and not a
+   * watch: there is nothing here to follow, and a second answer to the same
+   * question would be a second pane for a conversation that is already beside
+   * the page.
+   *
+   * IT WAS AN EFFECT and the apply is where it was wrong, which is a rule
+   * about the whole of this tree rather than about a pane: an effect's apply
+   * is an untracked window, and navigating is a VERB — it reads the standing
+   * workspace, this row's claim table and the route grammar to compose the
+   * address it pushes (`olai-plugin-navigation`'s `workspace.ts`,
+   * `pages.ts`). Read there, every one of those is a read nothing tracks, and
+   * dev said so about ninety times per arrival on this page (Solid's
+   * STRICT_READ_UNTRACKED, "an effect callback"). A navigation belongs to the
+   * gesture that caused it — a press, a landing, or, as here, a page coming
+   * into existence that says where its conversation goes.
+   */
+  onSettled(() => {
+    props.door.open({ item: props.item, from: props.from() })
+    // THE READER STAYS ON THE PAGE THEY ASKED FOR (see the header).
+    router()?.focus(props.from())
+  })
   return null
 }
 
@@ -459,12 +484,16 @@ function Landing(props: { readonly source: Defined["source"] }) {
   ]
   return (
     <ul class="m-0 flex list-none flex-col gap-1 p-0 font-mono text-label">
-      <For each={rows()}>
+      {/* KEYED BY THE PATH. The list is minted afresh on every frame of the
+          folder, and the rows a build has not changed are the same row — by
+          identity they were a new one each time, and every line was thrown
+          away and drawn again while the agent wrote. */}
+      <For each={rows()} keyed={(row) => row.file}>
         {(row) => (
-          <li class="flex items-baseline gap-2" data-file={row.file} data-written={row.there ? "yes" : "no"}>
-            <span class={{ "text-done": row.there, "text-muted": !row.there }} aria-hidden="true">{row.there ? "✓" : "·"}</span>
-            <span class={{ "text-ink": row.there, "text-muted": !row.there }}>{row.file}</span>
-            <span class="font-sans text-caption text-muted">{row.there ? "written" : "waiting…"} · {row.said}</span>
+          <li class="flex items-baseline gap-2" data-file={row().file} data-written={row().there ? "yes" : "no"}>
+            <span class={{ "text-done": row().there, "text-muted": !row().there }} aria-hidden="true">{row().there ? "✓" : "·"}</span>
+            <span class={{ "text-ink": row().there, "text-muted": !row().there }}>{row().file}</span>
+            <span class="font-sans text-caption text-muted">{row().there ? "written" : "waiting…"} · {row().said}</span>
           </li>
         )}
       </For>

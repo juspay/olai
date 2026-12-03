@@ -60,7 +60,8 @@ import { SAYING_MS } from "olai-plugin-chat/wire"
 import type { ChatEntry } from "olai-plugin-chat/wire"
 import type { Delivery } from "@kolu/acp/wire"
 import { createScheduled, throttle } from "@solid-primitives/scheduled"
-import { createEffect, createMemo, Match, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, Match, Show, Switch } from "solid-js"
+import { sameIds } from "@olai/web/client/ids.ts"
 
 
 import { Attachments } from "./Attachments.tsx"
@@ -72,7 +73,7 @@ import { TESTID } from "../../testids.ts"
 
 import { AskForm } from "./AskForm.tsx"
 import { createDeclared } from "../references.ts"
-import { markNodeRefs } from "./refs.ts"
+import { askedIn, markNodeRefs } from "./refs.ts"
 import { Refusal } from "./Refusal.tsx"
 import type { Chat } from "./state.ts"
 import { ToolFrame } from "./ToolFrame.tsx"
@@ -155,28 +156,26 @@ const RANG_COLUMN = "flex w-full flex-col items-start"
  *  relative to. */
 const AGENT_WROTE_IT = ""
 
-export function Entry(props: {
-  readonly entry: ChatEntry
-  readonly chat: Chat
-}) {
-  /** ONLY FOR A ROW THAT CAN STREAM — off the same `kind` the asker below is
-   *  read off, and for its reason: `kind` never changes for an entry, and a
-   *  scheduler per row would leave every user message and every tool frame of
-   *  a long transcript holding a timer over text that cannot move. */
-  const due = props.entry.kind === "agent"
-    ? createScheduled((run) => throttle(run, FRAME_MS))
-    : undefined
-  /** What the SET says about the ids this message names — a question now,
-   *  asked once per message ({@link ./declared.ts}).
-   *
-   *  ONLY FOR THE AGENT's own prose, which is the only row with rendered
-   *  markdown in it, and `kind` never changes for an entry — so this is asked
-   *  once rather than leaving every user message and every tool frame of a long
-   *  transcript holding an asker with nothing to ask about. */
+/**
+ * THE AGENT'S OWN PROSE — the one row with rendered markdown in it, and
+ * therefore the one row that holds a throttle, an asker and a marking pass.
+ *
+ * ITS OWN COMPONENT, because the kind is decided in JSX. Reading
+ * `props.entry.kind` at the top of {@link Entry} to create these is a read in a
+ * component body: it answers once and never again, which is what Solid 2 says
+ * when it warns, and the row it answered for is handed in by a `<Show>` whose
+ * value moves with every frame of the transcript. The `<Match>` below is the
+ * tracking scope that picks, and everything only an agent row needs is made
+ * here — so a long transcript of user messages and tool frames still holds no
+ * timer and no asker, which is the whole of what the old condition bought.
+ */
+function AgentSaid(props: { readonly entry: Extract<ChatEntry, { kind: "agent" }> }) {
+  /** A row that can stream is re-rendered on the clock rather than on the
+   *  token: the throttle is the agent's cost, not the reader's. */
+  const due = createScheduled((run) => throttle(run, FRAME_MS))
   const routes = useRouter().routes
-  const declared = props.entry.kind === "agent" ? createDeclared() : undefined
-  /** The element the agent's rendered answer lands in, so the ids it names can
-   *  be found in it ({@link ./refs.ts}). A ref rather than a query on the pane:
+  /** The element the rendered answer lands in, so the ids it names can be
+   *  found in it ({@link ./refs.ts}). A ref rather than a query on the pane:
    *  the pass is over ONE message, and it re-runs while that message streams. */
   let said: HTMLDivElement | undefined
   /** The text to draw: the current one whenever the throttle says so, and the
@@ -184,12 +183,74 @@ export function Entry(props: {
    *  the final text must never be the one the throttle happened to skip. */
   const shown = createMemo((previous: string = "") => {
     const text = props.entry.text
-    if (props.entry.kind !== "agent" || props.entry.streaming !== true) return text
-    // `due` is present for exactly the kind this line has already narrowed to,
-    // which the type cannot see: the two are read off one `kind` that never
-    // changes for an entry.
-    return due === undefined || due() ? text : previous
+    if (props.entry.streaming !== true) return text
+    return due() ? text : previous
   })
+  /**
+   * WHICH IDS THIS MESSAGE NAMES, and it is a MEASUREMENT: the markdown is
+   * written into the element by the renderer's own binding, so the spans only
+   * exist after the effect phase of the flush that carried the words. The
+   * compute holds the two things that move — the sentence as it streams, and
+   * the pipeline landing, until which the element holds the answer's own text
+   * with no code spans in it at all — and the apply reads the element.
+   */
+  const [asked, setAsked] = createSignal<ReadonlyArray<string>>([], { equals: sameIds })
+  createEffect(() => { shown(); markdownReady() }, () => {
+    if (said !== undefined) setAsked(askedIn(said))
+  })
+  /** ...and the question itself, DECLARED rather than written in: the set is
+   *  handed the reading above and answers it ({@link ../references.ts}), so
+   *  nothing here keeps a copy of the ids a flush behind the words. */
+  const declared = createDeclared(undefined, asked)
+  /**
+   * ...AND THE MARKS, which are a function of what the set answered about each
+   * of those ids. A span nothing has answered about yet is PLAIN — never marked
+   * on a guess, and un-marked when the answer arrives. What an id RESOLVES TO is
+   * the format's `nodeNamed`, run server-side: a span saying `echo` is marked
+   * with `order`, because rows carry the node they SHOW and a mark on the
+   * placement's own id would leave the page for a node that is right there.
+   *
+   * The compute does every reading — one answer per asked id, which is what
+   * wakes this when one lands — and the apply writes the DOM from the plain map
+   * it was handed.
+   */
+  createEffect(() => new Map(asked().map((id) => [id, declared.named(id)] as const)), (names) => {
+    if (said !== undefined) markNodeRefs(said, (id) => names.get(id) ?? null, routes.href)
+  })
+  return (
+    /* A wrapper with no styling of its own, purely so the rendered answer is an
+       element this component can reach into: `Markdown` owns its own div (it is
+       the one place `innerHTML` is written) and what is inside it belongs to no
+       component at all. */
+    <div ref={element => { said = element }}>
+      <Markdown
+        claims={servedDirectory()?.claims()}
+        names={servedDirectory()?.names()}
+        source={shown()}
+        from={AGENT_WROTE_IT}
+        live={props.entry.streaming === true}
+        // `olai-md-compact`: an answer is drawn in a 26rem drawer beside the
+        // page, not as a page — so it takes the tighter spacing scale and the
+        // heading ceiling, the same ones a note takes (`theme/scale.ts`).
+        // Without it an agent opening with a `#` sets a 2rem heading in a
+        // column half that wide.
+        class="olai-md-compact text-body"
+        testid={TESTID.chatSaid}
+      />
+      {/* The caret is CSS (styles.css), hung off the last block of the rendered
+          answer. An element of its own would have to go after the markdown —
+          which means on a line of its own, under the paragraph it belongs to,
+          since markdown decides what the last block is and a block cannot be
+          reached into from out here. `::after` is reaching into it, which is
+          exactly what was wanted. */}
+    </div>
+  )
+}
+
+export function Entry(props: {
+  readonly entry: ChatEntry
+  readonly chat: Chat
+}) {
   /** The matching arm, or nothing. One idiom for every kind: Solid's `<Match>`
    *  then hands the narrowed row to the child, so a kind-specific field is
    *  read off a value the discriminant already picked. */
@@ -199,42 +260,6 @@ export function Entry(props: {
     props.entry.kind === kind
       ? (props.entry as Extract<ChatEntry, { kind: K }>)
       : undefined
-  // ONLY for the agent's own prose, which is the only row that has rendered
-  // markdown in it — asked once, off the same `kind` the asker above was, so
-  // this is not a `said === undefined` bail inside an effect every row of a
-  // long transcript would keep live. It also keeps the markdown chunk's fetch
-  // where it was: reading `markdownReady()` is what ASKS for the pipeline
-  // (`../markdown/chunk.ts`), and a panel of user messages should no more
-  // request it than a page of outline rows does.
-
-  //
-  // It re-runs on three things, because three things move: the sentence as it
-  // streams, the ANSWER (which of these ids the set declares is a question now,
-  // and it lands a beat after the words do), and the pipeline landing — until
-  // which the element holds the answer's own text, `pre-wrap` and with no code
-  // spans in it at all, so a pass that did not track it would run once against
-  // that text and never again.
-  if (declared !== undefined) {
-    createEffect(() => {
-      shown()
-      markdownReady()
-      if (said === undefined) return undefined
-      // ASK FIRST, THEN MARK, and both off the same spans: the ids in this
-      // message go as one question ({@link ./declared.ts}), and what has been
-      // answered so far is what marks. A span nothing has answered about yet is
-      // PLAIN — never marked on a guess and un-marked when the answer arrives.
-      // ONE PASS: it marks with what has been answered and hands back every id
-      // the message asked about, which is what goes on the wire. What an id
-      // RESOLVES TO is the format's `nodeNamed`, run server-side — a span
-      // saying `echo` is marked with `order`, because rows carry the node they
-      // SHOW and a mark on the placement's own id would leave the page for a
-      // node that is right there. The marking pass is the compute itself: the
-      // answers it reads per id are what re-run it when one lands.
-      return markNodeRefs(said, declared.named, routes.href)
-    }, asked => {
-      if (asked !== undefined) declared.want(asked)
-    })
-  }
 
   return (
     <div
@@ -400,35 +425,7 @@ export function Entry(props: {
         </Match>
 
         <Match when={ofKind("agent")}>
-          {(agent) => (
-          /* A wrapper with no styling of its own, purely so the rendered
-              answer is an element this component can reach into: `Markdown`
-              owns its own div (it is the one place `innerHTML` is written) and
-              what is inside it belongs to no component at all. */
-          <div ref={said}>
-            <Markdown
-            claims={servedDirectory()?.claims()}
-              names={servedDirectory()?.names()}
-              source={shown()}
-              from={AGENT_WROTE_IT}
-              live={agent().streaming === true}
-              // `olai-md-compact`: an answer is drawn in a 26rem drawer beside
-              // the page, not as a page — so it takes the tighter spacing scale
-              // and the heading ceiling, the same ones a note takes
-              // (`theme/scale.ts`). Without it an agent opening with a `#`
-              // sets a 2rem heading in a column half that wide.
-              class="olai-md-compact text-body"
-              testid={TESTID.chatSaid}
-            />
-            {/* The caret is CSS (styles.css), hung off the last block of the
-                rendered answer. An element of its own would have to go after
-                the markdown — which means on a line of its own, under the
-                paragraph it belongs to, since markdown decides what the last
-                block is and a block cannot be reached into from out here.
-                `::after` is reaching into it, which is exactly what was
-                wanted. */}
-          </div>
-          )}
+          {(agent) => <AgentSaid entry={agent()} />}
         </Match>
 
         <Match when={ofKind("tool")}>

@@ -2,7 +2,7 @@ import type { Chat } from "../chat/state.ts"
 import { expect, test } from "bun:test"
 import { createRoot, flush } from "solid-js"
 import type { Roster } from "./answered.tsx"
-import { createAgentReadings } from "./reading.ts"
+import { createAgentReadings, joinConversation } from "./reading.ts"
 
 test("palette ancestor metadata shares the conversation's UI, not its pending node UI", () => {
   createRoot(dispose => {
@@ -24,11 +24,11 @@ test("the last reader releases empty UI and a pending send releases after comple
   const pair = { agent: "claude", session: "session" }
   const ui = owner.reading.ui(pair)
   const first = createRoot(dispose => {
-    owner.reading.join(() => "node", () => ({ ui } as Chat), () => true)
+    joinConversation(() => owner.reading, () => "node", () => ({ ui } as Chat), () => true)
     return dispose
   })
   const second = createRoot(dispose => {
-    owner.reading.join(() => "node", () => ({ ui } as Chat), () => true)
+    joinConversation(() => owner.reading, () => "node", () => ({ ui } as Chat), () => true)
     return dispose
   })
   first()

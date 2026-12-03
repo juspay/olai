@@ -16,12 +16,33 @@ export interface EditorRange {
   readonly direction: "forward" | "backward" | "none"
 }
 
+/** WHICH TOKEN Escape has shut, and the draft slot it was shut for — ONE
+ *  value, so "a fresh edit offers again" is a thing this says rather than a
+ *  write somebody has to remember to make. A slot that is not the one held
+ *  reads as nothing dismissed. */
+export interface Dismissed {
+  readonly slot: Slot | undefined
+  readonly token: string | null
+}
+
 let activation = 0
 
 export const editorMemory = () => {
   const born = activation
   const queued = serial()
-  const [draft, setDraft] = createSignal<Draft | null>(null)
+  const [draft, setDraftSignal] = createSignal<Draft | null>(null)
+  /** THE DRAFT AS IT STANDS, a plain value beside the signal that publishes
+   *  it — `@olai/ui-primitives/held.ts`'s own guard, for its reason. A
+   *  setter's value reaches a read only after the flush, and the two readers
+   *  that ask at SETUP are asking about this instant: the editor, remade over
+   *  a draft that was already standing, and a row's input, made by the very
+   *  handler that opened it. A signal read there answers the frame before and
+   *  can never update again (Solid's STRICT_READ_UNTRACKED). */
+  let standing: Draft | null = null
+  const setDraft = (next: Draft | null): Draft | null => {
+    standing = next
+    return setDraftSignal(next)
+  }
   const [ghosts, setGhosts] = createSignal<ReadonlyArray<Pending>>([])
   const caretReaders = new Set<() => void>()
   let caretQueued = false
@@ -36,8 +57,8 @@ export const editorMemory = () => {
   let slots = 0
   return {
     range: undefined as EditorRange | undefined,
-    completion: { slot: undefined as Slot | undefined, dismissed: createSignal<string | null>(null) },
-    draft, setDraft, ghosts, setGhosts, requestCaret, onCaret, resuming, setResuming, placements, setPlacements,
+    completion: createSignal<Dismissed>({ slot: undefined, token: null }),
+    draft, setDraft, draftNow: () => standing, ghosts, setGhosts, requestCaret, onCaret, resuming, setResuming, placements, setPlacements,
     mintSlot: () => `d${++slots}`,
     enqueue: (step: () => unknown) => queued(() => born === activation ? step() : undefined),
     selection: selectionMemory(),
@@ -54,8 +75,7 @@ export const useEditorMemory = (): EditorMemory => useContext(Context) ?? editor
 
 export const resetEditorMemory = (memory: EditorMemory): void => {
   memory.setDraft(null)
-  memory.completion.slot = undefined
-  memory.completion.dismissed[1](null)
+  memory.completion[1]({ slot: undefined, token: null })
   memory.setGhosts([])
   memory.setPlacements(new Map())
   memory.setResuming(null)

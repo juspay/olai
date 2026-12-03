@@ -21,6 +21,7 @@ Show,
 Switch,
 } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { servedDirectory } from "./vault.ts"
 
 
@@ -94,10 +95,14 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
   // `listed`'s ruling (`./fileTree.ts`), filtered here rather than upstream
   // because every other reader of `files` — the page model, the trash
   // itself — wants the whole list.
+  // Both walks are compared by CONTENTS. Each is minted afresh on every run,
+  // and a directory that has not answered yet, or a vault whose `_olai/` files
+  // did not move, hands back a list holding exactly what it held before — a
+  // fresh one of those means "this changed" to the whole column.
   const tree = createMemo(() => {
     const claims = servedDirectory()?.claims()
     return claims === undefined ? [] : fileTree(claims, served().filter(file => listed(claims, file)))
-  })
+  }, { equals: sameList })
 
   // THE VAULT'S OWN FILES — the `_olai/` outlines, every one the directory
   // holds except the archive (the Trash entry is its door): the quiet group
@@ -106,7 +111,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
   const vault = createMemo(() => {
     const claims = servedDirectory()?.claims()
     return claims === undefined ? [] : served().filter(file => !isTrashed(claims, file) && inOlaiDir(file))
-  })
+  }, { equals: sameList })
 
   // Folding a folder is remembered, and the write drops folders that are not in
   // the directory any more (./fold/folders.ts). Which those are is read off the
@@ -131,7 +136,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
   // right now (no outline row configured) has none. No kinds, no `+` — a
   // button that opens an empty menu is a dead control.
   const kinds = () => props.slots.read(fileTypes)
-  const makings = createMemo(() => kinds().flatMap(({ value }) => { const making = value.making(); return making === undefined ? [] : [making] }))
+  const makings = createMemo(() => kinds().flatMap(({ value }) => { const making = value.making(); return making === undefined ? [] : [making] }), { equals: sameList })
 
   return <>
           <section class={REGION} data-testid={TESTID.sidebarFiles}>
@@ -213,6 +218,15 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
   // has already shut by the time the click lands, and the click must not open
   // it again.
   let shutting = false
+  /** THE CHUNK FIRST, THEN THE ANCHOR. The menu's code is loaded on the first
+   *  press (`./NewMenu.tsx`), and a boundary asked for it while it is in the
+   *  air shows its fallback for the millisecond that takes — a flicker, and
+   *  nothing a reader can act on. So the press waits for the module and opens
+   *  the menu once it is here: the same wait, with nothing drawn over it, and
+   *  the boundary below is left for the load that FAILS. */
+  const openMenu = (anchor: HTMLElement): void => {
+    void NewMenu.preload().then(() => { if (anchor.isConnected) setMenu(anchor) }, () => setMenu(anchor))
+  }
   return <>
     {/* What the `+` makes, which its name ("New file") does not say — so the
         sentence is the NAME here, and the tip repeats it rather than being
@@ -221,13 +235,16 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
     <Tip text="New outline or document">
       <button type="button" class={HEAD_ACTION} data-testid={TESTID.newFile}
         aria-label="New outline or document" aria-haspopup="menu" aria-expanded={menu() === null ? "false" : "true"}
+        onPointerEnter={() => { void NewMenu.preload() }}
+        onFocus={() => { void NewMenu.preload() }}
         onPointerDown={() => { shutting = menu() !== null }}
         onClick={(event) => {
           // The sidebar body puts the phone drawer away on any click that
           // bubbles to it; opening a menu is not leaving.
           event.stopPropagation()
           if (shutting) { shutting = false; setMenu(null); return }
-          setMenu(menu() === null ? event.currentTarget : null)
+          if (menu() !== null) { setMenu(null); return }
+          openMenu(event.currentTarget)
         }}>
         <PlusGlyph />
       </button>
@@ -366,13 +383,18 @@ function Entry(props: {
   readonly row: FileRow
   readonly view: TreeView
 }) {
+  // THE BRANCH IS THE KIND, not the row. A tree rebuilt by a directory frame
+  // hands back rows that are equal field for field and new by identity, so a
+  // condition that WAS the row made every entry a different entry on every
+  // frame — the component torn down and built again for a row that did not
+  // move. The kind is a word, and a word that did not change closes the gate.
   return (
     <Switch>
-      <Match when={props.row.kind === "dir" ? props.row : undefined}>
-        {(dir) => <Dir row={dir()} view={props.view} />}
+      <Match when={props.row.kind === "dir"}>
+        <Dir row={props.row as Extract<FileRow, { readonly kind: "dir" }>} view={props.view} />
       </Match>
-      <Match when={props.row.kind === "file" ? props.row : undefined}>
-        {(file) => <File row={file()} view={props.view} />}
+      <Match when={props.row.kind === "file"}>
+        <File row={props.row as Extract<FileRow, { readonly kind: "file" }>} view={props.view} />
       </Match>
     </Switch>
   )

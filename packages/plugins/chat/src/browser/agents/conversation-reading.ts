@@ -2,7 +2,7 @@ import { createMemo, untrack, type Accessor } from "solid-js"
 import type { PanelAddress } from "../../wire/session.ts"
 import type { Chat } from "../chat/state.ts"
 import { isPast } from "./past.ts"
-import type { createAgentReadings } from "./reading.ts"
+import { type AgentReadings, joinConversation } from "./reading.ts"
 import { talking } from "./roster.ts"
 
 /** A page's lease follows its live binding or its explicit history visit, and
@@ -11,28 +11,32 @@ import { talking } from "./roster.ts"
  *  page whose roster is a frame behind starts nothing for the chat just
  *  replaced — and an earlier chat is asked for as a visit. */
 export const createConversation = (
-  reading: ReturnType<typeof createAgentReadings> | undefined,
+  reading: Accessor<AgentReadings | undefined>,
   node: Accessor<string>,
   shown: Accessor<boolean>,
 ) => {
   const pair = createMemo(() => {
-    const agent = reading?.agents.at(node())
-    const visited = reading?.visiting(node())
+    const held = reading()
+    const agent = held?.agents.at(node())
+    const visited = held?.visiting(node())
     if (visited !== undefined) return { agent: visited.agent, session: visited.session }
     // A refused fresh start still has the previous binding on disk. Its
     // sign-in/retry belongs to the unbound node, not that previous session.
-    const resumed = reading?.resuming(node())
+    const resumed = held?.resuming(node())
     if (agent?.session == null || (agent.unopened === true
       && (resumed?.agent !== agent.engine || resumed.session !== agent.session))) return null
     return { agent: agent.engine, session: agent.session }
   }, { equals: (a, b) => a?.agent === b?.agent && a?.session === b?.session })
-  const hasPanel = createMemo(() => talking(reading?.agents.at(node())))
+  const hasPanel = createMemo(() => talking(reading()?.agents.at(node())))
   /** Whether the pair in hand is the node's chat rather than an earlier one —
    *  the one question {@link isPast} answers, asked of the visit if there is
    *  one; with none, the pair is the roster's own and so the node's. */
-  const following = createMemo(() => !isPast(reading?.visiting(node()), reading?.agents.at(node())))
+  const following = createMemo(() => {
+    const held = reading()
+    return !isPast(held?.visiting(node()), held?.agents.at(node()))
+  })
   const address = createMemo<PanelAddress>(() => {
-    const visited = reading?.visiting(node())
+    const visited = reading()?.visiting(node())
     return visited === undefined ? { node: node() } : { agent: visited.agent, session: visited.session }
   }, { equals: (a, b) => "node" in a ? "node" in b && a.node === b.node : "session" in b && a.agent === b.agent && a.session === b.session })
   /**
@@ -48,7 +52,8 @@ export const createConversation = (
    * observers are actually about, so it is what the memo compares.
    */
   const belonging = createMemo(() => {
-    if (!reading || !hasPanel()) return null
+    const held = reading()
+    if (!held || !hasPanel()) return null
     const to = pair()
     // Once bound, the session pair is the subscription identity. Switching
     // from a node address to the same history entry keeps the same reading.
@@ -56,16 +61,18 @@ export const createConversation = (
     // answers the two differently, so a page whose answer flips takes a new
     // subscription.
     const at = to === null ? address() : following() ? { ...to, current: true as const } : to
-    return untrack(() => ({ shared: reading.conversation(at, to), node: node() }))
+    return untrack(() => ({ shared: held.conversation(at, to), node: node() }))
   }, {
     equals: (a, b) => a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node),
   })
   const chat = createMemo<Chat | null>(() => {
     const current = belonging()
     if (current === null) return null
-    const view: Chat = { ...current.shared, loadSession: (agent, session) => reading!.visit(current.node, { agent, session }) }
+    const held = reading()
+    if (held === undefined) return null
+    const view: Chat = { ...current.shared, loadSession: (agent, session) => held.visit(current.node, { agent, session }) }
     return view
   })
-  reading?.join(node, chat, shown)
+  joinConversation(reading, node, chat, shown)
   return { pair, chat }
 }

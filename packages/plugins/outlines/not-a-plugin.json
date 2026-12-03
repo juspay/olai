@@ -1,8 +1,8 @@
 {
-  "//files": "The empty page says olai can't open some `files`: the word, not the files row.",
+  "//files": "The empty page says olai can't open some `files`: the word, not the files row. page.ts also compares a directory reading's own `files` field.",
   "//preferences": "browser.tsx registers this plugin's rows with the preferences panel through its declared contract.",
   "//search": "The outline's filter box asks a phone keyboard for a Search return key (`enterkeyhint=\"search\"`): the gesture, not the search row.",
-  "//trash": "A write's story reads `Moved to Trash`: the Trash a person sees, not the trash row.",
+  "//trash": "A write's story reads `Moved to Trash`: the Trash a person sees, not the trash row. page.ts also compares a reading of kind `trash`, the page's own kind.",
   "capture": {
     "src/browser/drag/Handle.tsx": 1,
     "src/browser/palette/adapter.tsx": 1,
@@ -16,7 +16,7 @@
     "src/browser/Nothing.tsx": 1,
     "src/browser/fold/memory.ts": 1,
     "src/browser/home.ts": 1,
-    "src/browser/page.ts": 2,
+    "src/browser/page.ts": 4,
     "src/contracts/page.ts": 1,
     "src/projection.ts": 3,
     "src/tools.ts": 6
@@ -71,7 +71,7 @@
     "src/browser/edit/redraws.ts": 1,
     "src/browser/filter/drawn.ts": 6,
     "src/browser/menu/verbs.ts": 6,
-    "src/browser/page.ts": 5,
+    "src/browser/page.ts": 7,
     "src/browser/select/SelectionBar.tsx": 7,
     "src/browser/select/bulk.ts": 4,
     "src/contracts/changes.ts": 1,

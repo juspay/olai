@@ -17,7 +17,7 @@
  * is what the reader pressed; and the union travels whole, so what the list is
  * up over is the one this frame asked for and not the departed one's.
  */
-import { createStore } from "solid-js"
+import { createStore, type Accessor } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import type { PickerSeat, PickerState } from "@olai/web/client/inlinePicker.ts"
 
@@ -47,6 +47,14 @@ export const createHistory = (): History => {
 const held = heldService<History>()
 export const holdHistory = held.hold
 /** ...and the seat itself, which the door answers with a picker that works and
- *  forgets: a null owner draws for nobody, the way `./folding.ts`'s does. */
-export const historySeat = (node: string): PickerSeat<true> =>
-  held.read()?.seat(node) ?? { read: () => SHUT, write: () => {} }
+ *  forgets: a null owner draws for nobody, the way `./folding.ts`'s does.
+ *
+ *  THE ACTIVATION IS READ INSIDE THE SEAT, never once at the call: the picker
+ *  reads its state in a tracking scope and writes it from a press, so an
+ *  activation that arrives or leaves — and a door that moves to another node —
+ *  is answered rather than frozen at whatever was held when the picker was
+ *  made. */
+export const historySeat = (node: Accessor<string>): PickerSeat<true> => ({
+  read: () => held.read()?.seat(node()).read() ?? SHUT,
+  write: (up) => { held.read()?.seat(node()).write(up) },
+})

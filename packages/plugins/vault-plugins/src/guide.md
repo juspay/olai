@@ -904,14 +904,14 @@ export default definePlugin({
 
     // A `reader-pair` property, drawn under its row as two columns.
     const Pair = (context: { readonly entry: { readonly value: string } }) => {
-      const pair = splitPair(context.entry.value)
+      const pair = () => splitPair(context.entry.value)
       const [refused, setRefused] = createSignal<string | null>(null)
       const add = (word: string) => ask(client()?.words.add({ word }), () => {}, setRefused)
-      return pair === null ? null : (
-        <>
-          <Columns pair={pair} onWord={add} />
-          <Refused said={refused()} />
-        </>
+      // Read in JSX: a body is not a tracking scope (STRICT_READ_UNTRACKED).
+      return (
+        <Show when={pair()}>{(found) => (
+          <><Columns pair={found()} onWord={add} /><Refused said={refused()} /></>
+        )}</Show>
       )
     }
 

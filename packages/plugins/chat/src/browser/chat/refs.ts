@@ -24,6 +24,28 @@ const askedOf = (text: string | null, inFence: boolean): string | null => {
 
 const inFenceAt = (span: Element): boolean => span.parentElement?.tagName === "PRE"
 
+/**
+ * WHICH IDS A RENDERED MESSAGE NAMES — the question half of {@link markNodeRefs},
+ * asked on its own.
+ *
+ * A message DECLARES these as a reading (`../references.ts`'s `createDeclared`
+ * takes an `asks`) rather than writing them in from the marking pass, so the
+ * set's answers and the marks drawn from them are one derivation rather than a
+ * signal an effect keeps a flush behind the words.
+ *
+ * Off the same two rules the pass marks by, which is what keeps the two from
+ * disagreeing about which spans were asked about: a fence says nothing, and an
+ * empty span names nothing.
+ */
+export const askedIn = (root: HTMLElement): ReadonlyArray<string> => {
+  const asked = new Set<string>()
+  for (const span of root.querySelectorAll("code")) {
+    const says = askedOf(span.textContent, inFenceAt(span))
+    if (says !== null) asked.add(says)
+  }
+  return [...asked]
+}
+
 /** Reconcile reference anchors after each streamed render and return the ids
  * to batch-request. Keep this outside the pure, source-cached Markdown pipeline. */
 export const markNodeRefs = (

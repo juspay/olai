@@ -1,7 +1,8 @@
-/** Two effects: the press follower, and the announcement over the day, its
- * owed reading and the stored choices. Nothing replays a skipped sound: the
- * day is recorded before either device is asked. */
-import { type Accessor, createEffect } from "solid-js"
+/** The announcement over the day, its owed reading and the stored choices —
+ * and the press that opens the agenda, which is the ACTIVATION's to claim
+ * (`../../browser.tsx`). Nothing replays a skipped sound: the day is recorded
+ * before either device is asked. */
+import { type Accessor, createEffect, getOwner, runWithOwner, until } from "solid-js"
 import type { Owed } from "@olai/format"
 import type { Channel } from "olai-plugin-alerts/contract"
 import type { Navigation } from "olai-plugin-navigation/contract"
@@ -9,6 +10,11 @@ import { agendaRoute } from "../routes.ts"
 import type { RemindersState } from "./said.ts"
 import { remind } from "./rule.ts"
 import { noticeOf } from "./notice.ts"
+
+/** How long a press waits for the agenda to be nameable before it gives up.
+ *  A notice whose press went to the front page is the failure this exists to
+ *  refuse, and a wait nothing ends is the other one. */
+const NAMEABLE_WITHIN = 10_000
 
 export const createReminders = (input: {
   readonly today: Accessor<string>
@@ -19,20 +25,13 @@ export const createReminders = (input: {
    *  answered before `go` knows the agenda prints as the home address, and a
    *  notice nobody can follow is the same cold press one gesture later. */
   readonly ready: Accessor<boolean>
-  readonly channel: Pick<Channel, "alertsOn" | "notify" | "chime" | "onPress">
+  readonly channel: Pick<Channel, "alertsOn" | "notify" | "chime">
   readonly called: Accessor<string | undefined>
   readonly go: Navigation["go"]
-}): void => {
-  createEffect(
-    () => {
-      return input.ready()
-    },
-    (ready) => {
-      if (!ready) return
-      const release = input.channel.onPress("due", function openAgenda() { input.go(agendaRoute) })
-      return () => { release() }
-    },
-  )
+}): { readonly openAgenda: () => void } => {
+  // THE CIRCUIT'S OWN OWNER, for the one thing that outlives a press: the wait
+  // below. A withdrawal ends it with everything else here.
+  const owner = getOwner()
   // WHICH DAY THIS CIRCUIT HAS SPENT, as a plain value beside the stored day
   // it writes (`ui-primitives/held.ts`'s idiom). The compute may not read that
   // record: it is this effect's own write, so reading it back would make the
@@ -67,4 +66,22 @@ export const createReminders = (input: {
       input.channel.chime()
     },
   )
+  return {
+    /**
+     * THE PRESS ON A DUE NOTICE, answered where the press is: the activation
+     * claims the kind (`../../browser.tsx`), so a press held for a claimant
+     * that was not there yet is handed over outside the graph rather than
+     * inside an effect's apply — navigating from one made the navigation the
+     * effect's own, and everything the workspace write reached ran twice for
+     * it.
+     *
+     * A press that arrives before the agenda can be NAMED waits for the route
+     * face under this circuit's owner rather than going somewhere wrong.
+     */
+    openAgenda: () => {
+      if (input.ready()) { input.go(agendaRoute); return }
+      void runWithOwner(owner, () => until(input.ready, { timeout: NAMEABLE_WITHIN }))
+        .then(() => { input.go(agendaRoute) }, () => {})
+    },
+  }
 }

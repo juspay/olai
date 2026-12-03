@@ -49,11 +49,20 @@ export const createNotifications = (options: NotificationOptions = {}) => {
   // before publishing the channel, until their kind has a consumer.
   const stopPresses = seam.onClick(presses.receive)
   const permission = options.permission ?? asked
-  const [consent, setConsent] = createSignal<Consent>(permission())
+  /** WHAT THE PLATFORM LAST SAID, as a plain word beside the signal that
+   *  publishes it. The signal is for the drawing; this is for {@link ask},
+   *  which is called from wherever a notice is raised — an effect's callback,
+   *  more often than not — where a reactive read answers once and follows
+   *  nothing. Both are written in the same breath by {@link reread}, the one
+   *  place the platform is asked, so they cannot disagree; and the plain one
+   *  is the truer guard besides, since a signal's write is not visible to a
+   *  read in the same tick. */
+  let held: Consent = permission()
+  const [consent, setConsent] = createSignal<Consent>(held)
   let active = true
   let prompted = false
   const releases = new Set<() => void>()
-  const reread = () => { if (active) setConsent(permission()) }
+  const reread = () => { if (active) { held = permission(); setConsent(held) } }
   const query = options.query ?? (typeof navigator !== "undefined" && navigator.permissions
     ? () => navigator.permissions.query({ name: "notifications" as PermissionName }) : undefined)
   void query?.().then(status => {
@@ -63,7 +72,6 @@ export const createNotifications = (options: NotificationOptions = {}) => {
   }).catch(() => {})
   const ask = async (force = false): Promise<void> => {
     if (!active) return
-    const held = consent()
     if (held === "granted" || held === "unsupported" || (prompted && !force)) return
     prompted = true
     await seam.requestPermission()

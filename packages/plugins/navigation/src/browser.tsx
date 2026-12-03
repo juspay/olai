@@ -28,6 +28,7 @@ import { askInPalette,closePalette,dropQuestion,openPalette,openPaletteAt,palett
 import { paletteOpen } from "./palette/state.ts"
 import { PageView, PluginFilePage } from "./PageView.tsx"
 import { filePagesOver } from "./file-pages.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { SelfDrawnPage, selfDrawn } from "./SelfDrawnPage.tsx"
 import { followPaletteShortcut } from "./palette/shortcut.ts"
 import { scopePaletteState } from "./palette/open-owner.ts"
@@ -126,12 +127,17 @@ export const components = {
  // is a write, and a root's body is an owned scope.
  yield* Effect.acquireRelease(Effect.sync(()=>{
    const made=runWithOwner(null,()=>createRoot(dispose=>({dispose,
-     routePages:createMemo(()=>settleRoutePages(routeFaces("app.route"))),
-     // ...AND THE `file.page` FACES, settled into one page per registration in
-     // this same root and held for PageView, so a plugin's file page exists
-     // exactly while this component holds the faces it is read from
-     // (`./file-pages.ts`). A memo, as the claim table above is.
-     filePages:createMemo(filePagesOver(()=>routeFaces("file.page"),(face,file)=><PluginFilePage face={face} file={file}/>)),
+   routePages:createMemo(()=>settleRoutePages(routeFaces("app.route")),{name:"renderer.routePages"}),
+   // ...AND THE `file.page` FACES, settled into one page per registration in
+   // this same root and held for PageView, so a plugin's file page exists
+   // exactly while this component holds the faces it is read from
+   // (`./file-pages.ts`). A memo, as the claim table above is — and one that
+   // hands the SAME list back when every registration's page is the one it
+   // had: `mapArray` keeps the pages and mints the array around them, which
+   // without this gate is a fresh list for every face hung anywhere in the tab
+   // (Solid says so: UNSTABLE_MEMO_OUTPUT).
+   filePages:createMemo(filePagesOver(()=>routeFaces("file.page"),(face,file)=><PluginFilePage face={face} file={file()}/>),
+     {equals:sameList,name:"renderer.filePages"}),
    })))
    const stop=holdRoutePages(made.routePages)
    const stopFiles=holdPluginFilePages(made.filePages)

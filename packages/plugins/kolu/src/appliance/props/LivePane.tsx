@@ -280,13 +280,17 @@ export function LivePane(props: {
   /**
    * ONE ATTACH PER GENERATION.
    *
-   * The compute reads the generation and NOTHING else: the effect must re-run
-   * when the generation moves and not when anything else it touches does,
-   * because re-running is what tears a subscription down and opens another one.
+   * The compute reads the generation and WHICH TERMINAL this pane is about,
+   * and nothing else: the effect must re-run when either moves and not when
+   * anything else it touches does, because re-running is what tears a
+   * subscription down and opens another one. The id was read in the apply —
+   * untracked, so a pane handed a different terminal (the block's `<Show>`
+   * resolves another row without remounting) went on streaming the old one,
+   * and the read was a value nothing could follow.
    */
   createEffect(
-    () => generation(),
-    (g) => {
+    () => [generation(), props.value] as const,
+    ([g, terminal]) => {
       if (g === 0 || term === undefined) return
       const watch = fleet.watch
       if (watch === undefined) {
@@ -383,7 +387,7 @@ export function LivePane(props: {
       }
 
       const fiber = Effect.runFork(
-        Stream.runForEach(watch({ terminal: props.value, grid: asked }), (frame) => {
+        Stream.runForEach(watch({ terminal, grid: asked }), (frame) => {
           clearTimeout(deadline)
           const stepped = onFrame(state, frame)
           state = stepped.state

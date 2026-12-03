@@ -108,8 +108,9 @@ import { approveDefinition } from "./approval.ts"
 import { asking } from "./asking.ts"
 import { TESTID } from "olai-plugin-plugin-inspector/testids"
 import { pluginPref } from "olai-plugin-plugin-inspector/testids"
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, mapArray, onSettled, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 import {
   type BuiltPlugin,
@@ -142,17 +143,20 @@ import {
   environmentValue,
   environmentVisible,
   groupCount,
+  groupPlaces,
   labelOf,
   pluginConfirm,
   pluginFolder,
-  pluginGroups,
   pluginPage,
   pluginPageLabel,
   pluginRows,
   pluginSwitch,
   promotedLinkLabel,
   rowCondition,
+  sameCondition,
+  rowPlace,
   rowSettings,
+  samePlace,
   sentenceOf,
 } from "./rows.ts"
 import { preferencesPanel } from "./preferences-door.ts"
@@ -190,23 +194,43 @@ export function Panel(props: {
   const roster = props.management.roster()
   const plugins = (): PluginRoster => roster() ?? NO_ROSTER
   const rows = createMemo(() => pluginRows(plugins()))
-  const frozen = () => configurationFrozen(plugins(), props.management.changing())
+  /**
+   * WHY THE CONTROLS WILL NOT MOVE, and whether the roster can be written at
+   * all — asked ONCE for the whole panel.
+   *
+   * Every row asks the same question of the same field, and a serve carrying
+   * forty plugins made two hundred and more readers of `configurationAvailable`
+   * out of one roster (Solid says so: HUGE_FAN_OUT — one write, every one of
+   * them re-run). The answer is the same for all of them, so it is derived here
+   * and the rows read the answer rather than the field.
+   */
+  const frozen = createMemo(() => configurationFrozen(plugins(), props.management.changing()), { name: "plugins.frozen" })
+  const configurable = createMemo(() => plugins().configurationAvailable !== false, { name: "plugins.configurable" })
   /** WHAT EVERY ROW'S OWN PLUGIN HUNG — one map per publication of the table,
    *  so the grouping below, the row lookups and the drawings all read the same
    *  answer rather than rebuilding it per field getter. */
   const rowFaces = createMemo(() => props.rows(), { equals: (a, b) => a.size === b.size && [...a].every(([key, value]) => b.get(key) === value) })
   // Many controls read the same roster. Derive its groups once per publication,
   // not once per field getter while the browser is trying to settle a press.
-  // The fourth argument is the one reading of a FACE the walk makes, asked
+  //
+  // ONE READING PER ROW, and the walk over those. Asked of the roster whole,
+  // the walk subscribes to every field of every plugin a serve carries — two
+  // hundred and more sources, every one of which re-runs it and everything
+  // under it. Asked per row (`./rows.ts`'s `RowPlace`), a plugin whose state
+  // moves wakes its own reading, that reading answers the same four words as
+  // before, and the walk is not re-run at all.
+  //
+  // The last argument is the one reading of a FACE the walk makes, asked
   // before anything is drawn (`./rows.ts`'s `needsYou`): a face's own `needs`
-  // is live state its plugin holds, so it is called here, inside the memo,
-  // where a change to it is tracked.
-  const groups = createMemo(() => pluginGroups(
-    plugins(),
+  // is live state its plugin holds, so it is called here, inside the row's
+  // memo, where a change to it is tracked.
+  const places = createMemo(mapArray(rows, (plugin) => createMemo(() => rowPlace(
+    plugin,
     (name) => props.management.look(name),
     props.management.reports(),
     (name) => rowFaces().get(name)?.needs() === true,
-  ))
+  ), { equals: samePlace })))
+  const groups = createMemo(() => groupPlaces(places().map((place) => place())), { equals: sameList })
   let element: HTMLElement | undefined
   const requested = createMembership(() => [props.state.requested()])
 
@@ -359,7 +383,7 @@ export function Panel(props: {
                 <For each={group.rows}>{plugin => <PluginRow plugin={plugin}
                   face={rowFaces().get(plugin.name)} needs={group.needs}
                   requested={requested(plugin.name)} group={group.label}
-                  panel={props} plugins={plugins} flipping={flipping} confirming={confirming} dismissConfirm={() => setConfirming(null)} set={set} approve={approve} approving={approving} />}</For>
+                  panel={props} plugins={plugins} frozen={frozen} configurable={configurable} flipping={flipping} confirming={confirming} dismissConfirm={() => setConfirming(null)} set={set} approve={approve} approving={approving} />}</For>
               </div>
             </details>
           </section>
@@ -443,6 +467,10 @@ function PluginRow(props: {
     readonly management: BrowserManagement
   }
   readonly plugins: () => PluginRoster
+  /** WHY THE CONTROLS WILL NOT MOVE, and whether the roster can be written at
+   *  all — the panel's, asked once for every row (see where they are made). */
+  readonly frozen: () => string | undefined
+  readonly configurable: () => boolean
   readonly flipping: () => string | null
   readonly confirming: () => string | null
   readonly dismissConfirm: () => void
@@ -459,16 +487,23 @@ function PluginRow(props: {
   /** WHAT THIS ROW DRAWS — named for the drawing rather than for the settings
    *  row it is about, which is a plugin's name and may not be spelled here
    *  (`@olai/bundle`'s fence is right about that). */
-  const drawn = createMemo((): RowSettings => rowSettings(plugin(), preferencesPanel()))
+  // Compared by its PARTS: the reading is minted afresh on every run, so a
+  // publication that moved nothing else about this row would otherwise rebuild
+  // the knobs, the link and the row's own effect below.
+  const drawn = createMemo((): RowSettings => rowSettings(plugin(), preferencesPanel()),
+    { equals: (a, b) => a.link === b.link && a.allAway === b.allAway && sameList(a.knobs, b.knobs) })
   const look = () => props.panel.management.look(plugin().name)
   const strip = () => pluginSwitch(plugin(), props.flipping() === plugin().name || props.panel.management.changing())
   const shown = () => displayName(plugin(), look())
-  const condition = createMemo(() => rowCondition(plugin(), props.panel.management.reports(), props.face?.needs() === true))
+  // ...and the same for the row's condition, which is a fresh little object
+  // saying the same word run after run.
+  const condition = createMemo(() => rowCondition(plugin(), props.panel.management.reports(), props.face?.needs() === true),
+    { equals: sameCondition })
   const copy = () => { const now = condition(); return now === null ? null : conditionSaid(now) }
   const tone = () => { const now = condition(); return now === null || CONDITION_TONE[now.kind] === undefined ? "" : `plugins-${CONDITION_TONE[now.kind]}` }
   const cost = () => pluginConfirm(plugin(), (one) => props.panel.management.look(one), props.plugins())
-  const session = () => plugin().switchPersistence === "session" || props.plugins().configurationAvailable === false
-  const environment = createMemo(() => (plugin().environment ?? []).filter(environmentVisible))
+  const session = () => plugin().switchPersistence === "session" || !props.configurable()
+  const environment = createMemo(() => (plugin().environment ?? []).filter(environmentVisible), { equals: sameList })
   const broken = () => condition()?.kind === "tabFailed"
   /** Whether the row has anything to show beyond its short name. A row that
    *  does not draws no chevron and does not open: a press that reveals only
@@ -498,7 +533,9 @@ function PluginRow(props: {
       return () => { active = false }
     },
   )
-  const detailId = `plugins-detail-${plugin().name}`
+  /** The detail's id, read where it is drawn: a component body is not a
+   *  tracking scope, and the row's name is a field of a live roster. */
+  const detailId = () => `plugins-detail-${plugin().name}`
   return (
     <div ref={row} data-testid={PRIMITIVE.prefsRow} data-pref={pluginPref(plugin().name)} class="plugins-row" data-off={!plugin().running ? "true" : undefined}
       data-open={open() ? "true" : undefined} data-plugin-line>
@@ -517,7 +554,7 @@ function PluginRow(props: {
             <Show when={shown() !== plugin().name}><span class="sr-only">{plugin().name}</span></Show>
           </Tip>
         }>
-          <button type="button" class="plugins-name" aria-expanded={open() ? "true" : "false"} aria-controls={detailId}
+          <button type="button" class="plugins-name" aria-expanded={open() ? "true" : "false"} aria-controls={detailId()}
             onClick={() => props.panel.state.setExpanded(plugin().name, !open())}>
             <Chevron />
             <span class="plugins-name-text">{shown()}</span>
@@ -538,7 +575,7 @@ function PluginRow(props: {
           </div>
         )}
       </Show>
-      <div class="plugins-detail-wrap" id={detailId} hidden={!open()}>
+      <div class="plugins-detail-wrap" id={detailId()} hidden={!open()}>
         <Show when={copy()}>
           {(said) => (
             <p class={`plugins-said ${tone()}`} data-testid={PRIMITIVE.prefsHint}>
@@ -574,7 +611,7 @@ function PluginRow(props: {
           />
         </Show>
         <dl class="plugins-detail">
-          <Controls name={plugin().name} values={drawn().knobs} configure={props.panel.management.configure} frozen={configurationFrozen(props.plugins(), props.panel.management.changing())} />
+          <Controls name={plugin().name} values={drawn().knobs} configure={props.panel.management.configure} frozen={props.frozen()} />
           {/* A PROMOTED LEAF IS NOT DRAWN HERE while its plugin runs and the
               preferences panel is up: one link, in their place, that shuts this
               panel and opens that one. The plugin's own leaves stay editable in
@@ -652,7 +689,12 @@ function Controls(props: {
   // and nothing else. The reader's copy of that description is the knob's own
   // (`./Control.tsx`), so it is said once in the pair rather than twice.
   return <For each={props.values.map(one => one.key)}>{key => {
-    const value = () => props.values.find(one => one.key === key)!
+    // ONE LOOKUP PER PUBLICATION, not one per field the knob draws. The walk
+    // is over a live list, so asking it inside every getter subscribed the
+    // knob's own spread to the key of every other knob the row has — two
+    // hundred sources for one input. A memo is one.
+    const value = createMemo(() => props.values.find(one => one.key === key)!,
+      { equals: (a, b) => a === b || (a.key === b.key && a.value === b.value && a.setBy === b.setBy && a.says === b.says) })
     return <>
       <dt><Tip text={value().says} disabled={value().says === ""}><span>{labelOf(key)}</span></Tip></dt>
       <dd><Control name={props.name} label={false} value={value()} configure={props.configure} frozen={props.frozen} /></dd>
@@ -745,8 +787,13 @@ function Defined(props: {
       {(said) => {
         // WHAT THIS READER HAS SEEN, recorded the first time this definition is
         // drawn for them and never afterwards — recording it again on every
-        // frame is exactly the swap this exists to refuse.
-        if (props.read === undefined) props.onRead(props.plugin.name, said().version)
+        // frame is exactly the swap this exists to refuse. Recorded once the
+        // block is on the page: a write while it is being drawn is a write
+        // inside the drawing's own scope, which Solid refuses (and the throw
+        // took the whole panel with it).
+        onSettled(() => {
+          if (props.read === undefined) props.onRead(props.plugin.name, said().version)
+        })
         return (
           <details
             open={pending()}

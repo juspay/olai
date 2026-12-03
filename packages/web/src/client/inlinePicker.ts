@@ -83,7 +83,7 @@
  * same reason: the two lists have nothing in common to look at.
  */
 
-import { type Accessor, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createMemo, createSignal, onCleanup } from "solid-js"
 
 import { dismissOn } from "./dismiss.ts"
 
@@ -175,20 +175,89 @@ export interface Opening<T> {
    * is also where it can be dropped if the reader has moved on.
    */
   readonly opening: () => T
+  /**
+   * HAS WHAT IT IS UP OVER GONE — asked of the open arm's payload, in a
+   * tracking scope, and LATCHED for the opening it was asked about.
+   *
+   * A list is up over a thing that can stop being there while a person is
+   * looking at it: the conversation it was opened against starts a turn, the
+   * session it would write to is replaced. The list has to go, and the going
+   * is a DERIVATION of the payload and of whatever this predicate reads —
+   * never an effect that reads {@link InlinePicker.showing} and calls
+   * {@link InlinePicker.shut}, which is a scope writing the signal it reads
+   * (Solid's EFFECT_WRITES_OWN_SOURCE) and a relay besides.
+   *
+   * LATCHED, because staleness comes back and an opening does not. "A turn is
+   * running" is true for a while and then false again, and a list that
+   * reappeared when the agent went idle would be a menu nobody asked for,
+   * over a press made a minute ago. So the answer is kept for as long as THIS
+   * opening lasts: once stale, shut until something opens it again — and
+   * {@link InlinePicker.toggle} opens it over a payload asked for afresh,
+   * which is the only way back.
+   *
+   * Asked of the payload rather than of nothing, so the caller compares what
+   * it opened over with what is there now without keeping a second copy of
+   * the first.
+   */
+  readonly stale?: (over: T) => boolean
+}
+
+/** The shut arm, spelled once: it carries nothing, so one value is every
+ *  picker's "away" and an identity comparison is enough to say so. */
+const SHUT: PickerState<never> = { _tag: "shut" }
+
+/** One opening, and whether it has gone — see {@link Opening.stale}. */
+interface Standing<T> {
+  readonly up: PickerState<T>
+  readonly gone: boolean
 }
 
 export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): InlinePicker<T> => {
   // The caller's seat when there is one, a signal of this picker's own when
   // there is not — the same one fact either way, in the place its OWNER keeps
   // it ({@link PickerSeat}).
-  const [own, setOwn] = createSignal<PickerState<T>>({ _tag: "shut" })
+  const [own, setOwn] = createSignal<PickerState<T>>(SHUT)
   const up = seat?.read ?? own
   const setUp = seat?.write ?? setOwn
 
-  const open = (): boolean => up()._tag !== "shut"
+  /**
+   * THE ONE FACT, minus an opening that has gone stale under it — and only
+   * for a caller that asked for one ({@link Opening.stale}).
+   *
+   * A fold over ONE opening and nothing longer: a press mints a fresh state
+   * object ({@link InlinePicker.show}), and a state this has not seen before
+   * is the fold's reset — which is what makes the latch per opening rather
+   * than per picker. While the list is shut, or already latched, nothing of
+   * the caller's is read at all, so neither costs a subscription.
+   *
+   * ABSENT FOR EVERYBODY ELSE, deliberately: without a predicate there is
+   * nothing to fold, and a seat would then be read THROUGH a memo — a holder
+   * of the caller's that answers `read` whenever it is asked is what the seat
+   * is ({@link PickerSeat}), and putting a cache in front of it would be this
+   * module deciding when somebody else's state may be looked at.
+   */
+  const standing = on.stale === undefined ? undefined : createMemo<Standing<T>>(
+    (was) => {
+      const now = up()
+      if (now._tag === "shut") return { up: now, gone: false }
+      if (was !== undefined && was.up === now && was.gone) return was
+      return { up: now, gone: on.stale?.(now.over) === true }
+    },
+    { equals: (was, now) => was.up === now.up && was.gone === now.gone },
+  )
+
+  /** What the list is up over AS FAR AS A READER IS CONCERNED — the shut arm
+   *  for a stale opening, so the two questions below cannot disagree. */
+  const shown = (): PickerState<T> => {
+    if (standing === undefined) return up()
+    const state = standing()
+    return state.gone ? SHUT : state.up
+  }
+
+  const open = (): boolean => shown()._tag !== "shut"
 
   const showing = (): T | undefined => {
-    const state = up()
+    const state = shown()
     return state._tag === "open" ? state.over : undefined
   }
 
@@ -197,7 +266,7 @@ export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): Inl
   }
 
   const shut = (): void => {
-    setUp({ _tag: "shut" })
+    setUp(SHUT)
   }
 
   /** Two roots, because the list is a sibling of the button rather than a child

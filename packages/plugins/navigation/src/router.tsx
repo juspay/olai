@@ -24,12 +24,13 @@ createEffect,
 createSignal,
 createMemo,
 createRoot,
+flush,
 getOwner,
 runWithOwner,
 onCleanup
 } from "solid-js"
 
-import { type Landings, landingsOf, NOWHERE } from "./landing.ts"
+import { type Landings, landingsOf, nowhere } from "./landing.ts"
 import { adopted, forgotten, type LaneRows, pushedAt, seek } from "./lanes.ts"
 import { routing } from "./pages.ts"
 import { createScrollMemory } from "./scroll.ts"
@@ -146,17 +147,18 @@ export const createRouter = (): NavigationRouter => {
    * WHAT THE LANDINGS ARE AFTERWARDS is every caller's to say, and each of them
    * says one of three things.
    *
-   * A verb that NAVIGATES one pane answers with {@link marked} of that pane —
-   * a landing where the new address names a section, nothing where it does
-   * not, and every other pane's left exactly as it was, because what happened
-   * next door is not news about them.
+   * A verb that NAVIGATES one pane answers with {@link marked} of that pane,
+   * about the route it navigated TO — a landing where the new address names a
+   * section, nothing where it does not, and every other pane's left exactly as
+   * it was, because what happened next door is not news about them.
    *
    * A verb that RENUMBERS the panes — opening one, closing one, reordering —
-   * answers {@link NOWHERE}, or only the landing it just minted. A mark names
-   * a pane by its index, and after a splice the pane at that index is a
-   * different pane; carrying the marks through the permutation would be this
-   * module keeping a second copy of `./workspace.ts`'s arithmetic for the sake
-   * of a landing nobody is mid-way through.
+   * answers {@link nowhere} of the panes it leaves, or that with only the
+   * landing it just minted. A mark names a pane by its index, and after a
+   * splice the pane at that index is a different pane; carrying the marks
+   * through the permutation would be this module keeping a second copy of
+   * `./workspace.ts`'s arithmetic for the sake of a landing nobody is mid-way
+   * through.
    *
    * A verb that changes neither — focus, a collapse, a divider dragged — answers
    * {@link asTheyWere}, which is how it says nothing: the same map back, and the
@@ -206,9 +208,21 @@ export const createRouter = (): NavigationRouter => {
     // a hash when you follow a link and does not re-apply it when you come back
     // to that entry — what it owes you then is the position you left, which is
     // the scroll memory's. One statement about the whole address, because a
-    // `popstate` IS one: every pane on it is the pane the reader left.
-    setLandings(NOWHERE)
-    setWorkspace(workspaceOf(routing, here()))
+    // `popstate` IS one: every pane on it is the pane the reader left — and it
+    // is said ABOUT the pages this address names, so a plugin claiming one of
+    // them afterwards is still an arrival nobody has had (`./landing.ts`).
+    const next = workspaceOf(routing, here())
+    setLandings(nowhere(next))
+    setWorkspace(next)
+    // ...AND THE PLACE IS PUT BACK ON THE PAGE THAT ARRIVED, which is what
+    // the drain above this line is for: a write lands on the microtask now,
+    // so without it the restore measures — and scrolls — the page being LEFT,
+    // and the swap that follows collapses the document under it (a window
+    // clamps its scroll to the height it has at that instant, and an outline
+    // that has not drawn a row yet is one screen tall). The arriving page may
+    // still be short of the place, which is the clamp `./scroll.ts` keeps
+    // asking through; what it may not be is the page before it.
+    flush()
     scroll.restore(nameHere())
   }
 

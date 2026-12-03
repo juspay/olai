@@ -203,6 +203,24 @@ export function Tree(props: {
   )
 }
 
+/**
+ * A row of the tree, and the KEY it is the row at — handed on as a plain
+ * value.
+ *
+ * The whole of this component is that one line. `Row.key` is a fact about a
+ * PLACE in the document, and three things this row holds are leased under it
+ * rather than minted here (the forms its pickers draft into, `./date/memory.
+ * tsx`) — which is a lease taken in a body, before anything is drawn. A key
+ * read off the row there is a read of a value off the wire inside a scope
+ * that tracks nothing, so it could never update (Solid's own
+ * STRICT_READ_UNTRACKED), and the lease would be the first row's forever.
+ *
+ * Read HERE it is a `<Show>`'s condition, which is a tracking scope, and
+ * `keyed` makes the answer a plain string: the row below is the row AT that
+ * key, and a key that moved is a different row with its own lease. That is
+ * also what was true all along — the `<For>` above keys by exactly this —
+ * said in a way the runtime can hold this file to.
+ */
 function Branch(props: {
   readonly row: Row
   /** How far in this row is, counted from the rows this tree was handed — so
@@ -210,6 +228,19 @@ function Branch(props: {
    *  It is not on `Row`, and it should not be: the walk that derives rows has no
    *  view to have a top level OF, and this recursion is the one thing that
    *  knows. It buys exactly one thing, which is what a SECTION is. */
+  readonly depth: number
+}) {
+  return (
+    <Show when={props.row.key} keyed>
+      {(key) => <BranchAt row={props.row} rowKey={key} depth={props.depth} />}
+    </Show>
+  )
+}
+
+function BranchAt(props: {
+  readonly row: Row
+  /** This row's `Row.key`, as the keyed boundary above settled it. */
+  readonly rowKey: string
   readonly depth: number
 }) {
   // WHAT THIS PAGE IS NARROWED BY (./filter/narrowed.tsx, ./filter/why.ts):
@@ -346,7 +377,7 @@ function Branch(props: {
    *  from (./date/picking.tsx). Two drafts rather than one "which panel": they
    *  are two writes at the gate, and opening the second should not close the
    *  first for a reason nobody asked for. */
-  const forms = useRowForms(props.row.key)
+  const forms = useRowForms(props.rowKey)
   /** ...and one opener for each, so the two triggers cannot drift. */
   const dates = createDatePicking(() => shown()?.node, forms)
 
@@ -696,7 +727,7 @@ function Branch(props: {
               routes,
               row: props.row,
               pins: pins(),
-              foldable: foldable(),
+              foldable,
               go,
               record: undo.record,
               panels: {

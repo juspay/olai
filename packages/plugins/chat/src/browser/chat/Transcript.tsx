@@ -91,6 +91,7 @@ import { createEffect, createMemo, For, onCleanup, onSettled, Show } from "solid
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
 import { TESTID } from "../../testids.ts"
+import { agentReadings } from "../agents/reading.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
@@ -109,9 +110,19 @@ import type { Chat } from "./state.ts"
  *  flag still on. The one thing a press of the attention banner is looking
  *  for, spelled off the panel's own declared handles rather than off a class. */
 
-export function Transcript(props: { readonly chat: Chat; readonly page?: boolean }) {
-  const [revealing, setRevealing] = props.chat.ui.reveal
-  const revealed = () => setRevealing(false)
+export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
+  /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
+   *  already honoured — a plain mark beside the count, so answering a request
+   *  is not a write back into what the request was read from.
+   *
+   *  TWO PRESSES RAISE ONE, which is why the count is a sum. The banner's is
+   *  the NODE's and is kept by the activation (`../agents/reading.ts`), since
+   *  it outlives every panel and is made before this one exists; the shelf's
+   *  *Show me* is this panel's own (`./Preview.tsx`). Either moving is a
+   *  request this pane has not answered yet. */
+  const [asked] = props.chat.ui.reveal
+  const ticketNow = () => asked() + (agentReadings()?.revealsAsked(props.node) ?? 0)
+  let honoured = 0
   const { previewing } = useConversationUI().previewing
   const shown = useShown()
   const router = useMaybeRouter()
@@ -124,6 +135,12 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    *  away from the bottom, and true again the moment they come back. */
   let following = true
   let restoringVisibility = true
+  /** WHETHER THIS PANE IS ON SCREEN, as a plain value beside the signal that
+   *  says so. Everything below that asks runs OUTSIDE the graph — a `scroll`
+   *  event, a `ResizeObserver`, an animation frame, a `resize` listener — so
+   *  the decision is derived once, in the effect that already watches it, and
+   *  read here as the fact it is. */
+  let visible = false
   /** The `scrollTop` we last assigned. A later `scroll` event that still sits
    *  here is our jump, not the reader — the event is dispatched after the
    *  assignment returns, so a boolean around the write cannot see it. */
@@ -163,7 +180,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   }
 
   const jump = (): void => {
-    if (!shown()) return
+    if (!visible) return
     const host = scrollPane()
     if (host === undefined) return
     host.scrollTop = host.scrollHeight
@@ -171,7 +188,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     measure(host)
   }
   const scrolled = () => {
-    if (!shown() || restoringVisibility) return
+    if (!visible || restoringVisibility) return
     const host = scrollPane()
     if (host === undefined) return
     const moved = measure(host)
@@ -197,7 +214,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   let listening: Window | HTMLElement | undefined
   let scrollMode: string | undefined
   const bindScroll = () => {
-    if (!props.page || !pane || !shown()) return
+    if (!props.page || !pane || !visible) return
     const mode = `${router?.split() === true}:${window.matchMedia("(min-width: 48rem)").matches}`
     if (outer !== undefined && scrollMode === mode) return
     scrollMode = mode
@@ -217,9 +234,10 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     target.addEventListener("scroll", scrolled, { passive: true })
   }
   onCleanup(() => listening?.removeEventListener("scroll", scrolled))
-  createEffect(() => [shown(), router?.split()] as const, ([visible]) => {
+  createEffect(() => [shown(), router?.split()] as const, ([on]) => {
+    visible = on
     restoringVisibility = true
-    if (!visible) return
+    if (!on) return
     const frame = requestAnimationFrame(() => { bindScroll(); if (following) jump(); restoringVisibility = false })
     return () => { cancelAnimationFrame(frame) }
   })
@@ -294,26 +312,40 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    * ({@link ./attention/reveal.ts}'s `wholeYet`) — and reading the values is
    * what wakes this again as they land.
    *
-   * Cleared once one of those two is true, so a request nobody could answer
+   * Spent once one of those two is true, so a request nobody could answer
    * cannot sit there and hijack a row that lands ten minutes later. Following
    * is restored either way — a press is a person arriving at the conversation,
    * like opening it.
+   *
+   * SPENDING IT IS A MARK, not a write: the request is a ticket number, and
+   * the number this pane has answered is kept beside it. Writing the request
+   * back to nothing made this an effect that wrote one of its own inputs — two
+   * flushes to settle, with the pre-write frame drawn in between.
+   *
+   * AND THE FORM IS MEASURED, not tracked. Which row is on screen and whether
+   * its flag is still on is a fact about the PAGE — `isConnected`,
+   * `data-asking`, document order — so the compute decides what this press is
+   * owed (the ticket, and whether the conversation has arrived whole) and the
+   * apply asks the page for the form. A list of forms kept as state ran this
+   * effect a second time for every row that arrived, since drawing a form
+   * wrote the list the effect read ({@link ./waiting-forms.ts}).
    */
   const waitingForms = createWaitingForms()
   createEffect(() => {
-    if (!shown() || !revealing()) return null
-    const waiting = waitingForms.first() ?? null
-    // Nothing to show and the conversation is still arriving: stay asked. The
-    // `wholeYet` read subscribes this to the first row it is waiting on, so
-    // that row landing is what brings it back.
-    if (waiting === null && !wholeYet(props.chat.rows(), (key) => props.chat.entry(key)())) return null
-    return { waiting }
+    const ticket = ticketNow()
+    if (!shown() || ticket === honoured) return null
+    // The `wholeYet` read subscribes this to the first row it is still waiting
+    // on, so that row landing is what brings it back.
+    return { ticket, whole: wholeYet(props.chat.rows(), (key) => props.chat.entry(key)()) }
   }, found => {
     if (found === null) return
+    const waiting = waitingForms.first()
+    // Nothing to show and the conversation is still arriving: stay asked.
+    if (waiting === undefined && !found.whole) return
+    honoured = found.ticket
     following = true
-    if (found.waiting === null) jump()
-    else found.waiting.scrollIntoView({ block: "center" })
-    revealed()
+    if (waiting === undefined) jump()
+    else waiting.scrollIntoView({ block: "center" })
   })
 
   /**

@@ -244,9 +244,16 @@ function More(props: { readonly plugin: Defined; readonly stage: Stage; readonly
         aria-haspopup="menu"
         aria-expanded={anchor() === null ? "false" : "true"}
         aria-label={`More for ${props.plugin.source.title}`}
+        onPointerEnter={() => { void MorePanel.preload() }}
+        onFocus={() => { void MorePanel.preload() }}
         onClick={(event) => {
+          // THE CHUNK FIRST, THEN THE ANCHOR. The panel's code is loaded on
+          // the first press, and a boundary asked for it while it is in the
+          // air shows its fallback for the millisecond that takes — a flicker
+          // nobody can act on. The wait is the same; nothing is drawn over it.
+          if (anchor() !== null) { setAnchor(null); return }
           const button = event.currentTarget
-          setAnchor((before) => (before === null ? button : null))
+          void MorePanel.preload().then(() => setAnchor(button), () => setAnchor(button))
         }}
       >•••</button>
       <Show when={anchor()}>

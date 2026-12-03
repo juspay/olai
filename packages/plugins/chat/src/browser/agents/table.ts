@@ -14,14 +14,15 @@
  * still has a memo, so a reader waiting on it is woken by its arrival and by
  * nothing else.
  *
- * ONE MEMO PER KEY, AND NOT A STORE. The rows are copies of the wire's cell
- * (`./answered.tsx`'s `rows`), and that cell is itself a keyed store: a row's
- * nested objects — its forecast, its last line — are that store's proxies,
- * and a `reconcile` of a copy into a second store writes THROUGH them: the
- * wire's signals fire with values its own records never took, a stale nested
- * record stays under this table's key for ever, and the first reader to look
- * without a listener reads the record rather than the signal. The rows are not
- * this table's to reconcile; they are read whole and compared whole.
+ * ONE MEMO PER KEY, AND NOT A STORE. A cell copies ONE row of the wire's cell
+ * (`./answered.tsx`'s frame) to hang `unread` off it, and that cell is itself
+ * a keyed store: a row's nested objects — its forecast, its last line — are
+ * that store's proxies, and a `reconcile` of a copy into a second store writes
+ * THROUGH them: the wire's signals fire with values its own records never
+ * took, a stale nested record stays under this table's key for ever, and the
+ * first reader to look without a listener reads the record rather than the
+ * signal. The rows are not this table's to reconcile; they are read whole and
+ * compared whole.
  *
  * A `.ts` beside the provider rather than inside it, so the claim above can be
  * held by a count (`./table.browsertest.ts`) without a renderer on the graph.
@@ -30,6 +31,7 @@ import { type Accessor, createMemo, getOwner, runWithOwner, untrack } from "soli
 import { Schema } from "effect"
 
 import { NodeAgentRow } from "olai-plugin-chat/wire"
+import { unreadOf } from "../../attention.ts"
 import type { Row } from "./roster.ts"
 
 /** The wire's own equality for a row, with the one browser-derived fact
@@ -39,13 +41,19 @@ const sameNodeAgentRow = Schema.toEquivalence(NodeAgentRow)
 const sameRow = (a: Row | undefined, b: Row | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && untrack(() => a.unread === b.unread && sameNodeAgentRow(a, b)))
 
-export const createRosterTable = (rows: Accessor<ReadonlyArray<Row>>): { readonly at: (key: string) => Row | undefined } => {
+/** The table's two answers: one row, and the frame as a list of them. */
+export interface RosterTable {
+  readonly at: (key: string) => Row | undefined
+  readonly rows: Accessor<ReadonlyArray<Row>>
+}
+
+export const createRosterTable = (frame: Accessor<ReadonlyArray<NodeAgentRow>>): RosterTable => {
   // ONE INDEX PER FRAME, which every key's memo reads: an answer is a lookup
   // rather than a walk, so a hundred keys asking cost one pass over the frame
   // rather than a hundred.
   const index = createMemo(() => {
-    const map = new Map<string, Row>()
-    for (const row of rows()) map.set(row.id, row)
+    const map = new Map<string, NodeAgentRow>()
+    for (const row of frame()) map.set(row.id, row)
     return map
   })
   // A CELL IS MINTED UNDER THE TABLE'S OWN OWNER rather than under whoever is
@@ -54,13 +62,30 @@ export const createRosterTable = (rows: Accessor<ReadonlyArray<Row>>): { readonl
   // moment that row went — leaving a dead answer under a live key.
   const owner = getOwner()
   const cells = new Map<string, Accessor<Row | undefined>>()
+  // ...AND THE ONE DERIVED FACT IS ADDED HERE, in the cell, rather than over
+  // the whole frame. `unread` is a function of the two instants the wire
+  // carries (`../../attention.ts`'s `unreadOf`), and a copy of every row made
+  // in one scope reads every field of every row into it: a directory with a
+  // few dozen chats put two hundred of the cell's leaves on one memo, so any
+  // of them moving re-made the whole list (Solid's WIDE_SCOPE_DEPS). A cell
+  // reads its own row and nobody else's.
   const cellOf = (key: string): Accessor<Row | undefined> => {
     let cell = cells.get(key)
     if (cell === undefined) {
-      cell = runWithOwner(owner, () => createMemo(() => index().get(key), { equals: sameRow }))
+      cell = runWithOwner(owner, () => createMemo(() => {
+        const row = index().get(key)
+        return row === undefined ? undefined : { ...row, unread: unreadOf(row) }
+      }, { equals: sameRow }))
       cells.set(key, cell)
     }
     return cell
   }
-  return { at: key => cellOf(key)() }
+  // THE LIST IS THE CELLS, so a frame that moved one row hands back the same
+  // objects for every other row — and the same ARRAY when it moved none, which
+  // is what keeps the lists drawn off it asleep.
+  const rows = createMemo<ReadonlyArray<Row>>(() => [...index().keys()].flatMap(key => {
+    const row = cellOf(key)()
+    return row === undefined ? [] : [row]
+  }), { equals: (before, after) => before.length === after.length && before.every((row, at) => row === after[at]) })
+  return { at: key => cellOf(key)(), rows }
 }

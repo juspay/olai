@@ -10,14 +10,35 @@ import { createComponent, type JSX } from "@solidjs/web"
 import { useShown } from "olai-plugin-navigation/routing"
 
 
-export const createFocusState = () => {
+/** The node an address or a reference is pointing at, for this activation. */
+export interface FocusState {
+  readonly focused: Accessor<string | null>
+  readonly setFocused: (id: string | null) => void
+}
+
+export const createFocusState = (): FocusState => {
   const [focused, setFocused] = createSignal<string | null>(null)
   return { focused, setFocused }
 }
-const focusState = heldService<ReturnType<typeof createFocusState>>()
-export const holdFocusState = focusState.hold
+const focusState = heldService<FocusState>()
+/** WHICH STATE IS IN, as a plain value beside the signal that publishes it —
+ *  `@olai/ui-primitives/held.ts`'s own guard, kept here because the two reads
+ *  are different questions. {@link focused} is DRAWN, so it reads the signal
+ *  and follows the row arriving and leaving. The WRITE is imperative and is
+ *  made from places that are not tracking scopes — the landing act's effect
+ *  callback (`./OutlinePage.tsx`), a key handler — where a signal read could
+ *  never update anyway (Solid's STRICT_READ_UNTRACKED). */
+let standing: FocusState | undefined
+export const holdFocusState = (state: FocusState): (() => void) => {
+  const drop = focusState.hold(state)
+  standing = state
+  return () => {
+    if (standing === state) standing = undefined
+    drop()
+  }
+}
 const focused = () => focusState.read()?.focused() ?? null
-const setFocused = (id: string | null) => focusState.read()?.setFocused(id)
+const setFocused = (id: string | null) => standing?.setFocused(id)
 
 /** The node being pointed at, or `null`. Each page shares one selector over
  * this reading, so changing focus notifies only the old and new rows. */

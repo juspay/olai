@@ -74,6 +74,7 @@ import type { JSX } from "@solidjs/web"
 
 import { createFoldReading } from "../fold/reading.ts"
 import { Aiming } from "../drag/Aiming.tsx"
+import { sameAim } from "../drag/aim.ts"
 import { createDragging, DraggingProvider } from "../drag/dragging.ts"
 import { useFields } from "../drag/fields.ts"
 import { SweepBand } from "../drag/Sweep.tsx"
@@ -197,7 +198,11 @@ function EditablePage(props: EditableProps) {
     return leave
   })
   const undo = useUndo()
-  const [foreign, setForeign] = createSignal<{ readonly kind: "drop"; readonly landing: Landing } | null>(null)
+  // Compared by what it says, exactly as this page's own aim is
+  // (`../drag/aim.ts`'s `sameAim`): a pointer held over one gap of another
+  // pane re-measures the same landing on every move, and a fresh object per
+  // move rebuilds the line it draws for nothing.
+  const [foreign, setForeign] = createSignal<{ readonly kind: "drop"; readonly landing: Landing } | null>(null, { equals: sameAim })
   createEffect(
     () => landings(),
     (table) => {

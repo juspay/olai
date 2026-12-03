@@ -69,8 +69,12 @@ export function Standing(props: { readonly node: string; readonly record?: strin
           }}><AgentMark id={roster.engines()[0]?.id ?? ""} />Start an agent</button>
       </Show>
     }>{agent => <AgentStanding row={agent()} fold={props.record ?? props.node} />}</Show>
-    <Show when={menu()}>{anchor => <Loading><EngineMenu anchor={anchor()} engines={roster.standings()}
-      close={() => setMenu(null)} pick={agent => void start(agent)} /></Loading>}</Show>
+    {/* THE BOUNDARY IS DRAWN WITH THE ROW, not with the menu: one made the
+        moment a press lands has never revealed, so it shows its fallback for
+        the few milliseconds the chunk takes — a flicker under the pointer.
+        Revealed once, it holds the change instead. */}
+    <Loading><Show when={menu()}>{anchor => <EngineMenu anchor={anchor()} engines={roster.standings()}
+      close={() => setMenu(null)} pick={agent => void start(agent)} />}</Show></Loading>
     <Show when={waiting()}>{wait =>
       <FetchingLine name={wait().name} fetching={wait().fetching} agent={props.node} />}</Show>
     {/* WHY NOTHING STARTED, and it STAYS. Not `SaidLine`: that line clears

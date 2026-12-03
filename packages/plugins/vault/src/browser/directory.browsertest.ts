@@ -306,22 +306,26 @@ test("two readers of the paths are one answer, not two", () => {
   directory.stop()
 })
 
-test("a reconnect is the same files, and deliberately not the same list", () => {
+test("a reconnect is the same files, and now the same list", () => {
   // A snapshot RE-SEEDS every registered fold, and `init` has no previous
-  // accumulator to hand back — so a link flap mints a fresh list naming the
-  // same files. That is the case `./served.tsx`'s membership compare exists
-  // for, and the reason it stays there rather than following the walk it used
-  // to guard.
+  // accumulator to hand back — so a link flap builds a fresh list naming the
+  // same files. What a reader is handed is NOT that list: `paths` is compared
+  // entry by entry (`./directory.ts`), so a flap that moved no member hands
+  // back the very array it was holding and wakes nobody. It used to hand the
+  // new one over and leave the walk to a membership compare downstream, which
+  // is an equality gate that never closes — every reader of the list rebuilt
+  // for a reconnect that changed nothing (Solid's UNSTABLE_MEMO_OUTPUT, four
+  // of them in one plugin switch).
   const directory = twoFiles()
   const paths = directory.paths()
   directory.snapshot(directory.held())
-  expect(directory.paths()).not.toBe(paths)
+  expect(directory.paths()).toBe(paths)
   expect(directory.paths()).toEqual(paths)
   // ...AND THE RE-SORT HAPPENS ONCE, which is the half that makes the trade
   // bounded rather than merely paid. The frame after the flap moves no member,
-  // so what it hands back is the list the re-seed minted — not a third one. A
-  // fold that re-sorted per frame would satisfy the two lines above and cost
-  // the vault on every frame after them.
+  // so what it hands back is the list it was already holding — not a third
+  // one. A fold that re-sorted per frame would satisfy the two lines above and
+  // cost the vault on every frame after them.
   const reseeded = directory.paths()
   directory.delta([["house.olai", directory.wrote(2)]])
   expect(directory.paths()).toBe(reseeded)

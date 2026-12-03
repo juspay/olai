@@ -143,3 +143,29 @@ export const drawnBy = (shows: Shown | undefined): Drawn => {
   }
   return NOTHING_DRAWN
 }
+
+/**
+ * IS THIS THE SAME READING — the equality the memos over {@link drawnBy} are
+ * held to.
+ *
+ * The wrapper above is minted per call: the FIELDS are the reading's own
+ * arrays, reconciled in place by the subscription (`./reading.tsx`), so a
+ * revision that changed one word of one row hands back the very arrays it
+ * handed back before and a memo comparing by reference still publishes a new
+ * value — every row, every count and every narrowing re-running for a frame
+ * that moved nothing they read (Solid says so, UNSTABLE_MEMO_OUTPUT). The
+ * answer is the kind and the arrays, so that is what is compared.
+ */
+export const sameDrawn = (before: Drawn, after: Drawn): boolean => {
+  if (before === after) return true
+  if (before.kind !== after.kind) return false
+  if (before.kind === "tree" && after.kind === "tree") return before.rows === after.rows
+  if (before.kind === "day" && after.kind === "day") {
+    return before.groups === after.groups && before.notes === after.notes
+  }
+  if (before.kind === "agenda" && after.kind === "agenda") return before.agenda === after.agenda
+  if (before.kind === "trash" && after.kind === "trash") {
+    return before.files === after.files && before.groups === after.groups
+  }
+  return before.kind === "none" && after.kind === "none"
+}

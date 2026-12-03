@@ -187,6 +187,9 @@ const listenForPressOutside = (on: {
         document.removeEventListener("pointerdown", down, true)
       }
     },
+    // NAMED: these roots are the caller's, and a diagnostic about one would
+    // otherwise say "effect" and leave the reader to guess which gesture.
+    { name: "dismiss.pressOutside" },
   )
 }
 
@@ -202,6 +205,7 @@ const listenForEscape = (shut: () => boolean, pressed: (event: KeyboardEvent) =>
       document.addEventListener("keydown", key)
       return () => document.removeEventListener("keydown", key)
     },
+    { name: "dismiss.escape" },
   )
 }
 

@@ -45,14 +45,15 @@ import { useRouter } from "olai-plugin-navigation/routing"
  */
 
 import type { UserEntry } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, Show } from "solid-js"
+import { sameIds } from "@olai/web/client/ids.ts"
 
 import { createDeclared } from "../references.ts"
 import { useConversationUI } from "./ui.tsx"
 import { Quoted } from "./Quoted.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { rangRow } from "./rang.ts"
-import { markNodeRefs } from "./refs.ts"
+import { askedIn, markNodeRefs } from "./refs.ts"
 import { TESTID } from "../../testids.ts"
 
 /**
@@ -208,13 +209,12 @@ export function Rang(props: {
    * is one line, for an asker only this file can spend.
    */
   const routes = useRouter().routes
-  const declared = createDeclared()
   /** The row's own element, so the ids inside it can be found. A ref rather
    *  than a query on the pane, for {@link ./Entry.tsx}'s reason: the pass is
    *  over ONE message. */
   let rang: HTMLDivElement | undefined
   /**
-   * Ask about the ids this sentence names, and mark the ones already answered.
+   * WHICH IDS THIS SENTENCE NAMES, measured from the drawn row.
    *
    * IT TRACKS THE FOLD, which is the one thing this pass does that the agent's
    * does not have to. A machine's row streams no text — the body arrives whole —
@@ -224,20 +224,23 @@ export function Rang(props: {
    * without it the pass would run once over a folded row, see the byline alone,
    * and never look again at the half the ids are in.
    *
-   * ONE PASS over the WHOLE row, byline and account together, rather than one
-   * per part: `markNodeRefs` marks with what has been answered and hands back
-   * every id it saw, and two walks would be two chances to disagree about which
-   * spans were asked about — {@link ./refs.ts} argues that at length. It also
-   * means an id in the plugin's opening line is a reference on the same terms as
-   * one in the account, which is what {@link ./byline.ts} would want: the seam
-   * between them is about where a LABEL ends, not about what may be pressed.
+   * ONE SCAN over the WHOLE row, byline and account together, rather than one
+   * per part: two walks would be two chances to disagree about which spans were
+   * asked about — {@link ./refs.ts} argues that at length. It also means an id
+   * in the plugin's opening line is a reference on the same terms as one in the
+   * account, which is what {@link ./byline.ts} would want: the seam between
+   * them is about where a LABEL ends, not about what may be pressed.
    */
-  createEffect(() => {
-    said()
-    if (rang === undefined) return undefined
-    return markNodeRefs(rang, declared.named, routes.href)
-  }, asked => {
-    if (asked !== undefined) declared.want(asked)
+  const [asked, setAsked] = createSignal<ReadonlyArray<string>>([], { equals: sameIds })
+  createEffect(() => { said() }, () => {
+    if (rang !== undefined) setAsked(askedIn(rang))
+  })
+  /** ...declared as a reading rather than written in after the fact. */
+  const declared = createDeclared(undefined, asked)
+  /** ...and the marks, one per answered id: the compute reads every answer, the
+   *  apply writes the row from the plain map it was handed. */
+  createEffect(() => new Map(asked().map((id) => [id, declared.named(id)] as const)), (names) => {
+    if (rang !== undefined) markNodeRefs(rang, (id) => names.get(id) ?? null, routes.href)
   })
   return (
     <div

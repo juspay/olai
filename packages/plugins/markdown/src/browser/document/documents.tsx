@@ -81,7 +81,11 @@ export { isServed } from "./ready.ts"
 
 export interface Documents {
   readonly retainEditors: (active: ReadonlyMap<string, string | undefined>) => void
-  readonly editor: (pane: string, file: string) => DocumentEditor
+  /** This pane's editor for this file, minted on first ask. `minted` is the
+   *  one-shot note from a creation affordance (`./minted.ts`) and decides the
+   *  BIRTH of an editor that does not exist yet; an editor already held keeps
+   *  the state it has. */
+  readonly editor: (pane: string, file: string, minted?: boolean) => DocumentEditor
   /** One document's body, for as long as the calling owner lives — and for as
    *  long as `file()` names one: `undefined` is a caller that has nothing it
    *  would do with a body (a page whose face cannot be written — see
@@ -202,4 +206,5 @@ export const holdDocuments = (value: Documents): (() => void) => {
  return () => { if (ownedDocuments === value) ownedDocuments = undefined }
 }
 
-export const useDocumentEditor = (pane: string, file: string): DocumentEditor => reader().editor(pane, file)
+export const useDocumentEditor = (pane: string, file: string, minted = false): DocumentEditor =>
+  reader().editor(pane, file, minted)

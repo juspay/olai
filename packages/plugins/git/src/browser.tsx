@@ -60,8 +60,15 @@ export default definePlugin({
       const repository = createMemo<string | undefined>(previous => identity.value() ?? previous)
       // The claim follows the repository: the old one is released before the
       // new one is taken, and withdrawal releases it. The faces wait for the
-      // first claim, so none draws before the previous repository's draft
-      // has been cleared.
+      // claim, so none draws before the previous repository's draft has been
+      // cleared — and THE CLAIM IS THE WHOLE GATE. A gate that also asked
+      // whether there is a repository would be a reader of both the cell and
+      // this effect's write: it would run once against the new repository
+      // with the old claim, and again once the claim landed, and the faces
+      // would draw that first frame (Solid's EFFECT_RELAY_TEAR). It says the
+      // same thing anyway — the claim is only ever taken FOR a repository,
+      // and `repository` keeps its previous answer rather than going back to
+      // none, so a claim taken is never a claim about nothing.
       const [claimed, setClaimed] = createSignal(false)
       createEffect(() => repository(), (current) => {
         if (current === undefined) return
@@ -69,8 +76,7 @@ export default definePlugin({
         setClaimed(true)
         return () => { release() }
       })
-      const ready = createMemo(() => repository() !== undefined && claimed())
-      return { dispose, ready }
+      return { dispose, ready: claimed }
     }))), owned => Effect.sync(owned.dispose))
 
     // THE READOUT'S STATUS for the bar's health dot, read while the popover

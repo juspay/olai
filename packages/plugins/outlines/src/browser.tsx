@@ -1,6 +1,5 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { OutlineLinkPreview } from "./browser/LinkPreview.tsx"
-import { createDoneReveals, holdDoneReveals } from "./browser/settings/done.ts"
 import { createFocusState, holdFocusState } from "./browser/focus.ts"
 import { createRowElements, rowElements } from "./browser/row-elements.ts"
 import { Landings } from "@olai/plugin-api"
@@ -126,7 +125,6 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
         readings: createReadings(),
         fields: createFields(),
         air: createAir(),
-        doneReveals: createDoneReveals(),
         declarations: createDeclarations(),
         focusState: createFocusState(),
         rowElements: createRowElements(),
@@ -136,7 +134,7 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
       return owned
     }))
     const references: References = { reveal: revealNode, home: nodeHome, focused: focusedNode, declare: createDeclared, failure: declaringFailure }
-    const stops = [holdDoneReveals(made.doneReveals), holdDeclarations(made.declarations), holdFocusState(made.focusState), rowElements.hold(made.rowElements), holdUndo(made.undo), holdReadings(made.readings), holdFields(made.fields), holdAir(made.air), openOverlaySocket()]
+    const stops = [holdDeclarations(made.declarations), holdFocusState(made.focusState), rowElements.hold(made.rowElements), holdUndo(made.undo), holdReadings(made.readings), holdFields(made.fields), holdAir(made.air), openOverlaySocket()]
     return {
       value: { client, undo: made.undo, readings: made.readings, fields: made.fields, air: made.air, references, overlay: overlayRoot } satisfies OutlinesBrowser,
       dispose: () => { for (const stop of stops) stop(); made.dispose(); clearEditorMemory(); clearNode() },

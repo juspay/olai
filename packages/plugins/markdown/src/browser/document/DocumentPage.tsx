@@ -61,21 +61,29 @@ export function DocumentPage(props: {
   })
   return (
     <Show when={identity()} keyed>
-      {({ file }) => <OneDocument file={file} custom={props.custom} />}
+      {({ file, pane }) => <OneDocument file={file} pane={pane} custom={props.custom} />}
     </Show>
   )
 }
 
-function OneDocument(props: { readonly file: string; readonly custom: Custom }) {
+function OneDocument(props: { readonly file: string; readonly pane: string; readonly custom: Custom }) {
   const [nudge, setNudge] = createSignal<string | null>(null)
   const reading = useDocumentReading()
   // The body is the editor's baseline and the reading face's text.
   const served = useDocument(() => props.file)
-  const pane = usePaneId()()
   const router = useRouter()
-  const editor = useDocumentEditor(pane, props.file)
+  // THE PANE COMES DOWN WITH THE FILE, as one keyed identity (above). Both are
+  // what this component is minted FOR, so neither is asked for here: a read in
+  // this body is a value nothing can follow, and the one thing that could
+  // change either of them is a different mount.
+  //
+  // A document somebody just minted opens EDITING, and that is the editor's
+  // BIRTH rather than a write made while the page is being drawn. The note
+  // from the creation affordance (`./minted.ts`) is a plain one-shot variable
+  // — spent here, by the one page it names — and the editor this page asks
+  // for is created open or not at all.
+  const editor = useDocumentEditor(props.pane, props.file, consumeMinted(props.file))
   const editing = editor.editing
-  if (consumeMinted(props.file)) editor.open()
 
 
   return (

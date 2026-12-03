@@ -29,7 +29,7 @@
  * another chip.
  */
 
-import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js"
+import { createMemo, createSignal, createUniqueId, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { notHere } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
@@ -42,7 +42,7 @@ import { LIVE_DOT } from "./live.ts"
 import { Plan } from "./Plan.tsx"
 import { Roster } from "./Roster.tsx"
 import { sleepWords } from "./sleeping.ts"
-import { Standing, standingOf } from "./Standing.tsx"
+import { Standing, sleepRowOf, wakingOf } from "./Standing.tsx"
 import type { Chat } from "./state.ts"
 import { Watching } from "./Watching.tsx"
 
@@ -66,7 +66,11 @@ const CHIP = "inline-flex items-center gap-1 whitespace-nowrap rounded-full bord
  */
 export function StripChips(props: { readonly chat: Chat }) {
   const state = () => props.chat.state()
-  const standing = createMemo(() => standingOf(props.chat))
+  /** The standing line's two presence questions, asked as two readings: one
+   *  memo answering a fresh `{ sleep, waking }` never closes its gate, and the
+   *  chips under it are its subscribers. */
+  const sleep = createMemo(() => sleepRowOf(props.chat))
+  const waking = createMemo(() => wakingOf(props.chat))
   const done = () => state().plan.filter((step) => step.status === "completed").length
   /** Servers this conversation does not have, by the wire's own total switch
    *  (`./Missing.tsx` lists the same ones under the roster). */
@@ -80,27 +84,35 @@ export function StripChips(props: { readonly chat: Chat }) {
       case "plan": return state().plan.length > 0
       case "tools": return state().servers.length > 0
       case "running": return state().watching.length > 0
-      case "standing": return standing().sleep !== undefined || standing().waking
+      case "standing": return sleep() !== undefined || waking()
     }
   }
 
   let pressed: Strip = "tools"
   const picker = createInlinePicker<Strip>({ opening: () => pressed })
   const [up, setUp] = createSignal(true)
+  /** WHICH STRIP THE PANEL IS SHOWING — the picker's own answer, narrowed by
+   *  whether that strip still has anything on it. A strip that empties while
+   *  it is up (the last subagent came back) takes its chip with it, and an
+   *  open panel over nothing is a box to close: that is a DERIVATION of what
+   *  the conversation says, not a shut written back into the picker from an
+   *  effect — which re-ran that effect off its own write and drew one frame of
+   *  a panel over nothing first. */
+  const showing = createMemo(() => {
+    const at = picker.showing()
+    return at !== undefined && present(at) ? at : undefined
+  })
   const press = (strip: Strip, chip: HTMLElement): void => {
-    const other = picker.open() && picker.showing() !== strip
-    if (!picker.open()) setUp(hangFrom(chip.offsetParent ?? chip).up)
+    const at = showing()
+    if (at === undefined) setUp(hangFrom(chip.offsetParent ?? chip).up)
     picker.setTrigger(chip)
     pressed = strip
-    if (other) picker.show(strip)
-    else picker.toggle()
+    // The chip that is showing shuts the panel; any other shows its own strip
+    // — including when the picker is still open over a strip that has since
+    // emptied, which `showing` already reads as shut.
+    if (at === strip) picker.shut()
+    else picker.show(strip)
   }
-  // A strip that empties while it is shown (the last subagent came back)
-  // takes its chip with it, and an open panel over nothing is a box to close.
-  createEffect(() => {
-    const showing = picker.showing()
-    return showing !== undefined && !present(showing)
-  }, gone => { if (gone) picker.shut() })
   const panel = createUniqueId()
 
   const Chip = (chip: { readonly strip: Strip; readonly tone?: string; readonly children: JSX.Element }) => (
@@ -108,7 +120,7 @@ export function StripChips(props: { readonly chat: Chat }) {
       <button
         type="button"
         class={[CHIP, chip.tone]}
-        aria-expanded={picker.showing() === chip.strip ? "true" : "false"}
+        aria-expanded={showing() === chip.strip ? "true" : "false"}
         aria-controls={panel}
         data-testid={TESTID.chatBarChip}
         data-strip={chip.strip}
@@ -117,7 +129,7 @@ export function StripChips(props: { readonly chat: Chat }) {
     </Show>
   )
   const Shown = (one: { readonly strip: Strip; readonly children: JSX.Element }) => (
-    <div data-testid={TESTID.chatBarStrip} data-strip={one.strip} hidden={picker.showing() !== one.strip}>{one.children}</div>
+    <div data-testid={TESTID.chatBarStrip} data-strip={one.strip} hidden={showing() !== one.strip}>{one.children}</div>
   )
 
   return <>
@@ -132,7 +144,7 @@ export function StripChips(props: { readonly chat: Chat }) {
     <Chip strip="standing">
       {/* A chat whose sleep is off in this directory's settings has no
           forecast, and reads Off whatever its own mark says. */}
-      <Show when={standing().sleep} fallback="Alert">{(row) => <>Sleep · {sleepWords(row().sleep !== null && row().sleeps)}</>}</Show>
+      <Show when={sleep()} fallback="Alert">{(row) => <>Sleep · {sleepWords(row().sleep !== null && row().sleeps)}</>}</Show>
       <Show when={waiting() > 0}><span class="text-doing">· {waiting()} waiting</span></Show>
     </Chip>
     {/* HUNG FROM THE BAR'S BOX, as wide as the conversation, and opening to
@@ -146,7 +158,7 @@ export function StripChips(props: { readonly chat: Chat }) {
     <div
       id={panel}
       ref={picker.listRef()}
-      hidden={!picker.open()}
+      hidden={showing() === undefined}
       data-testid={TESTID.chatBarPanel}
       class={["absolute inset-x-3", { "bottom-full mb-1": up(), "top-full mt-1": !up() },
         LAYER.page, "rounded-surface border border-rule bg-panel text-ink shadow-raised"]}

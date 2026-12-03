@@ -1,7 +1,7 @@
 /** Unsent words belong to a conversation in this tab. All its mounted
  * composers share the same draft; closing the last reader keeps the draft
  * without keeping a subscription. The chat activation owns this memory. */
-import { createMemo, createSignal, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, type Accessor } from "solid-js"
 
 interface Draft {
   readonly retry: boolean
@@ -50,16 +50,33 @@ export const createMessageDraft = (conversation: Accessor<string | null>, memory
     previous = value
     return value
   })
+  /** WHICH BIN A WRITE LANDS IN, as a plain value beside the memo that
+   *  publishes it. A setter is called from effect callbacks and from
+   *  listeners, which are not tracking scopes: the writer reads the record
+   *  rather than the signal, and the record is kept by the one effect whose
+   *  compute does the reading. It is created before every other effect a
+   *  composer makes, so a write from one of those lands in this flush's bin.
+   *
+   *  ABSENT UNTIL THAT EFFECT HAS RUN, and the memo answers for it until then
+   *  — not this composer's own `initial`, which is a bin nobody else can
+   *  reach. A second composer opened on a conversation that already has words
+   *  shares that conversation's bin from the moment it exists: seeded with
+   *  `initial`, its first write before the first flush went into a bin no
+   *  reader was on, so the words it had just shown came back unchanged. There
+   *  is nothing for the memo to be a frame behind before it has run once. */
+  let writing: ReturnType<typeof bin> | undefined
+  createEffect(() => current(), held => { writing = held })
+  const into = () => writing ?? current()
   const field = <K extends keyof Draft>(key: K) => (next: Draft[K] | ((before: Draft[K]) => Draft[K])) => {
     let answer!: Draft[K]
-    current()[1](before => {
+    into()[1](before => {
       answer = typeof next === "function" ? next(before[key]) : next
       return { ...before, [key]: answer }
     })
     return answer
   }
   const recover = () => {
-    const owner = current()
+    const owner = into()
     const failed = owner[0]()
     return () => owner[1](now => restored(failed, now))
   }

@@ -26,6 +26,17 @@ export function RowForms(props: { readonly children: JSX.Element; readonly names
   return createComponent(Context, { value: scope, get children() { return props.children } })
 }
 
+/**
+ * ONE ROW'S FORMS, leased for as long as the asker is drawn.
+ *
+ * THE KEY IS A PLAIN VALUE, and the caller is held to that: this is read in a
+ * component's body — the lease has to be taken before anything is drawn — so a
+ * key read off a reactive row here would be a read that can never update
+ * (Solid says so, STRICT_READ_UNTRACKED). The rows that lease these name their
+ * key through a keyed boundary (`../Tree.tsx`'s `Branch`, `../NodePage.tsx`'s
+ * `Zoom`), which is also the honest statement: the key IS the asker's
+ * identity, and a key that changed would be a different row.
+ */
 export const useRowForms = (key: string): RowForm => {
   // No tree pane above is a throw of Solid's own: the context has no default.
   const scope = useContext(Context)

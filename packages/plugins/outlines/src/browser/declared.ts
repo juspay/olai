@@ -173,8 +173,21 @@ export interface Declared {
   readonly told: (id: string) => string | null | undefined
 }
 
+/** THE ACTIVATION'S DECLARATION SCOPE: one batching wire, the failure it last
+ *  had to report, and the teardown the activation releases with. Minted once
+ *  per activation (`../browser.tsx`) and held for it. */
+export interface Declarations {
+  /** One declarer over this scope — a panel's, a page's — owned by the caller
+   *  that mints it. */
+  readonly create: (
+    failure?: (message: string, ids: ReadonlyArray<string>) => void,
+    asks?: Accessor<ReadonlyArray<string>>,
+  ) => Declared
+  readonly failure: Accessor<string | null>
+  readonly clear: () => void
+}
 
-export const createDeclarations = () => {
+export const createDeclarations = (): Declarations => {
 /** How many questions have left this tab. The batch's own name, minted where
  *  the question is made. */
 let asked = 0
@@ -407,13 +420,31 @@ const clearDeclared = (): void => { ++generation; cancelGather?.(); cancelGather
   onCleanup(clearDeclared)
   return { create: createDeclared, failure: declaringFailure, clear: clearDeclared }
 }
-const heldDeclarations = heldService<ReturnType<typeof createDeclarations>>()
-export const holdDeclarations = heldDeclarations.hold
+const heldDeclarations = heldService<Declarations>()
+/** WHICH SCOPE IS IN, as a plain value beside the signal that publishes it —
+ *  `held.ts`'s own guard, kept here because the two reads are different
+ *  questions. {@link declaringFailure} is drawn, so it reads the signal and
+ *  follows the row arriving and leaving. {@link createDeclared} is SETUP: it
+ *  is called while a component is being made, mints the scope's own effect
+ *  under that component's owner, and a signal read there is one that can never
+ *  update (STRICT_READ_UNTRACKED). Every declarer is a face of this row, so
+ *  the hold is in before the first of them is made and the component is
+ *  disposed with it; the plain record answers that moment exactly, and clears
+ *  by identity so a stopped activation cannot take a replacement's scope out. */
+let standing: Declarations | undefined
+export const holdDeclarations = (scope: Declarations): (() => void) => {
+  const drop = heldDeclarations.hold(scope)
+  standing = scope
+  return () => {
+    if (standing === scope) standing = undefined
+    drop()
+  }
+}
 export const createDeclared = (
   failure?: (message: string, ids: ReadonlyArray<string>) => void,
   asks?: Accessor<ReadonlyArray<string>>,
 ): Declared => {
-  const owner = heldDeclarations.read()
+  const owner = standing
   if (!owner) throw new Error("declarations outside the outlines activation")
   return owner.create(failure, asks)
 }

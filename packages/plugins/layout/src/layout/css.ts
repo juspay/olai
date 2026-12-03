@@ -46,5 +46,6 @@ export const publishLayoutCss = (thumbed: () => boolean = () => false): void => 
       if (next.scrollPadding === undefined) root.style.removeProperty("scroll-padding-top")
       else root.style.setProperty("scroll-padding-top", next.scrollPadding)
     },
+    { name: "layout.css" },
   )
 }

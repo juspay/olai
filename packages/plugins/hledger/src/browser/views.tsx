@@ -990,27 +990,40 @@ export function SourcePanel(props: {
     >
       <div class="overflow-x-auto" ref={scroller}>
         <pre class="m-0 w-max min-w-full font-mono text-label leading-relaxed">
+          {/* EVERY PART OF A ROW THAT CAN BE A CONSTANT IS ONE. `at` is a
+              plain number here (a non-keyed `<For>` hands the index, not an
+              accessor), so the leading newline and the line number are decided
+              once, in the callback, and handed to the template as values. Read
+              as expressions in the JSX they compiled to a computation per row,
+              and a file of ten thousand lines made the pass that resolves this
+              `<pre>`'s children a scope with twenty thousand sources — which
+              is what Solid's HUGE_FAN_IN was about. What stays reactive is the
+              one thing that is: the line's own text. */}
           <For each={lines()} keyed={false}>
-            {(line, at) => (
-              <>
-                <Show when={at > 0}>{"\n"}</Show>
-                <span
-                  class="inline-block w-10 select-none pr-3 text-right text-muted"
-                  data-testid={TESTID.hledgerSourceNumber}
-                  aria-hidden="true"
-                >
-                  {at + 1}
-                </span>
-                <span
-                  data-testid={TESTID.hledgerSourceLine}
-                  data-line={at + 1}
-                  data-entry={kinds().get(at + 1)}
-                  class={lineClass(kinds().get(at + 1))}
-                >
-                  {line().slice(0, HLEDGER_CELL)}
-                </span>
-              </>
-            )}
+            {(line, at) => {
+              const lead = at > 0 ? "\n" : ""
+              const number = at + 1
+              return (
+                <>
+                  {lead}
+                  <span
+                    class="inline-block w-10 select-none pr-3 text-right text-muted"
+                    data-testid={TESTID.hledgerSourceNumber}
+                    aria-hidden="true"
+                  >
+                    {number}
+                  </span>
+                  <span
+                    data-testid={TESTID.hledgerSourceLine}
+                    data-line={number}
+                    data-entry={kinds().get(number)}
+                    class={lineClass(kinds().get(number))}
+                  >
+                    {line().slice(0, HLEDGER_CELL)}
+                  </span>
+                </>
+              )
+            }}
           </For>
         </pre>
       </div>

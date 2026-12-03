@@ -104,6 +104,8 @@ import type { MatchedNode } from "@olai/format"
 import { SETTLE_MS } from "@olai/web/client/settled.ts"
 import { client } from "../../client.ts"
 import type { Matches } from "./matches.ts"
+import type { Route } from "olai-plugin-navigation/routes"
+import { filterOf } from "../routing.ts"
 
 // The settle is imported rather than restated (`../settled.ts` argues it: one
 // fact about one pair of hands). There is no MIN_LENGTH twin to it here: a
@@ -254,11 +256,13 @@ export const createAsked = (source: {
    */
   readonly page: Accessor<PageRequest | null>
   /**
-   * WHICH PAGE, as an identity and never read — the caller's own answer to "is
-   * this the same page" (`../routes.ts`'s `samePage`, the memo the pane's
-   * subscription is opened on).
+   * WHICH PAGE — the caller's own answer to "is this the same page"
+   * (`../routing.ts`'s `samePage`, the memo the pane's subscription is opened
+   * on), which makes it two things at once: the identity a settle belongs to,
+   * and the ROUTE as it stood when the reader arrived here, held across every
+   * `?q=` edit since.
    *
-   * It is here for ONE distinction, and it is the one {@link SETTLE_MS} is
+   * Both are here for ONE distinction, and it is the one {@link SETTLE_MS} is
    * about: a settle is a fact about a pair of HANDS, and the words that arrive
    * with an address were not typed. A `?q=` reached by a pin, by Back or by a
    * cold load is final the moment it is on screen, so waiting 200ms to ask about
@@ -269,12 +273,8 @@ export const createAsked = (source: {
    * that one is the QUESTION and moves for a link to a heading inside the
    * document already on screen, where this is where the READER went.
    */
-  readonly opened: Accessor<unknown>
+  readonly opened: Accessor<Route>
 }): Asked => {
-  /** What has actually been asked for: the query, once it stopped moving. */
-  const [asked, setAsked] = createSignal<string | null>(null)
-  const settle = debounce(setAsked, SETTLE_MS)
-
   /** What goes on the wire, or `null` for a box that is not asking anything.
    *
    *  TRIMMED, and that is the one normalisation this file does: the box keeps
@@ -287,34 +287,85 @@ export const createAsked = (source: {
     source.query().kind === "asking" ? source.text().trim() : null
   )
 
+  /** THE WORDS THE ARRIVAL BROUGHT: the `?q=` of the route as it stood when
+   *  this became the page on screen. `opened` holds that route across every
+   *  edit of the box (`samePage`), so this is the address's own query and
+   *  stops being it only when the reader goes somewhere else. */
+  const arrived = createMemo(() => {
+    const text = filterOf(source.opened()).trim()
+    return text === "" ? null : text
+  })
+
   /**
-   * WHEN TO ASK: at once for a query nobody typed, after the settle for one
-   * somebody is typing.
+   * WHICH FILTER SESSION THIS IS — a count of the times the box has gone
+   * empty, derived from the box itself.
    *
-   * The ARRIVAL is tracked as well as the words, and what it is for is that
-   * distinction. Every arrival — a pin, Back, a link with a `?q=` on it, the
-   * first paint of a filtered address — brings a query that is already final,
-   * and a debounce over it is a page drawn WHOLE for 200ms in front of somebody
-   * who asked for it narrowed. A keystroke changes the words and leaves the page
-   * where it was, which is the one case the settle exists for.
+   * A settle is a fact about a pair of hands that did not stop typing, and a
+   * CLEARED box ends that: the words typed after it are a new question, and
+   * the last session's committed words must not narrow the page while the new
+   * ones are still settling (`filter_in_place.feature`'s "cleared and typed
+   * into again" — the row the old query pruned went away and came back). A
+   * memo over its own last value rather than a signal somebody clears: the
+   * end of a session is visible in the box, so it is read rather than
+   * recorded.
    */
+  const session = createMemo<number>((was = 0) => question() === null ? was + 1 : was)
+
+  /** WHAT THE TIMER COMMITTED — the page it was counting on and the session it
+   *  was counting in: the one measurement here, because only the clock knows
+   *  when a pair of hands has stopped. Never cleared from a computation — what
+   *  is asked says when it stops counting ({@link asked} below). */
+  const [settled, setSettled] = createSignal<
+    { readonly here: Route; readonly session: number; readonly text: string } | null
+  >(null)
+  const settle = debounce(
+    (now: { readonly here: Route; readonly session: number; readonly text: string }) =>
+      setSettled(now),
+    SETTLE_MS,
+  )
   createEffect(
-    () => ({ wanted: question(), here: source.opened() }),
-    (now, before) => {
-      if (now.wanted === null) {
-        // Clearing takes effect AT ONCE rather than after the settle: a page
-        // narrowed by a query the reader has already backspaced away from is a
-        // page that is lying for as long as it stands.
+    () => {
+      const wanted = question()
+      return wanted === null ? null : { here: source.opened(), session: session(), text: wanted }
+    },
+    (now) => {
+      // A box with nothing in it has nothing to count: the clearing itself is
+      // derived below, so all this owes is the stopped clock.
+      if (now === null) {
         settle.clear()
-        setAsked(null)
-      } else if (now.here !== before?.here) {
-        settle.clear()
-        setAsked(now.wanted)
-      } else {
-        settle(now.wanted)
+        return
       }
+      settle(now)
     },
   )
+
+  /**
+   * WHAT HAS ACTUALLY BEEN ASKED — derived, never relayed.
+   *
+   * Three answers, in the order they rule. A box that is asking nothing asks
+   * nothing AT ONCE: a page narrowed by a query the reader has already
+   * backspaced away from is a page that is lying for as long as it stands.
+   * Otherwise it is what the timer committed FOR THIS PAGE AND THIS SESSION;
+   * and until the timer has said anything here, it is the words the address
+   * brought — final the moment they are on screen, and the words a reader
+   * typing over them goes on seeing the page narrowed by.
+   *
+   * An effect that wrote the first and third of those into a signal would make
+   * every reader of this door run twice for one keystroke — once against the
+   * words from before, once after the relay landed (Solid says so,
+   * EFFECT_RELAY_TEAR) — and the page would be drawn both ways in one frame.
+   * A timer landing for a page the reader has left — or for a session they
+   * ended by emptying the box — is ignored by the same reading, so nothing has
+   * to be cleared when either happens.
+   */
+  const asked = createMemo<string | null>(() => {
+    const wanted = question()
+    if (wanted === null) return null
+    const landed = settled()
+    return landed !== null && landed.here === source.opened() && landed.session === session()
+      ? landed.text
+      : arrived()
+  })
 
   /**
    * THE SUBSCRIPTION'S INPUT — the page and the settled words, as one value.

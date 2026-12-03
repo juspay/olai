@@ -107,8 +107,9 @@ export const createConfirming = (
       setWhere((was) => (was === "asking" ? "offered" : was))
     },
     // Deferred: the run at creation could only ever find `offered` and write
-    // it back, and what disarms is the subject MOVING.
-    { defer: true },
+    // it back, and what disarms is the subject MOVING. Named because the
+    // question's root is the caller's, not a component's.
+    { defer: true, name: "confirming.disarm" },
   )
 
   return {

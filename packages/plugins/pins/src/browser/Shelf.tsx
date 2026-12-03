@@ -179,12 +179,20 @@ export function Shelf(props: { readonly record: Undo["record"] }) {
       // outline and the wrong one over a column that does not move with the
       // page. The pointer arrives in viewport coordinates and is converted
       // into the list's own by the one number that can have changed.
+      // A MOVE THAT CHANGED NO GAP IS NOT A CHANGE. A pointer emits dozens of
+      // events crossing one row, and all but one of them land on the gap the
+      // drag is already over: minting `{...held, gap}` for each handed every
+      // reader of the carried value a new-but-identical object, so the drop
+      // line's position, the lifted row's membership and this shelf's own
+      // `carrying` memo all re-ran per frame for a drag that had not moved
+      // between gaps (`UNSTABLE_MEMO_OUTPUT`). The value IS the gesture, so a
+      // frame that moved nothing is the same value.
       onMove: (event) =>
-        setCarrying((held) =>
-          held === undefined
-            ? undefined
-            : { ...held, gap: gapAt(held.rows.middles, event.clientY - listTop()) }
-        ),
+        setCarrying((held) => {
+          if (held === undefined) return undefined
+          const gap = gapAt(held.rows.middles, event.clientY - listTop())
+          return gap === held.gap ? held : { ...held, gap }
+        }),
       onEnd: (ended) => {
         const held = carrying()
         setCarrying(undefined)

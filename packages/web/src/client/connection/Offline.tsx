@@ -182,13 +182,15 @@ export function Offline(props: {
   onCleanup(stopHanding)
   const look = () => frozenLookOf(props.readout)
 
-  // The card's edges, read in the apply phase below — which is untracked, so
-  // the freeze alone decides when this runs. The card that went up is
-  // remembered, so the line for it coming down says which card it was and how
-  // long it stayed, not the readout it lifted into.
+  // WHAT THE CARD SAYS, handed in from the compute below. An apply is
+  // untracked, so the status and the urging read there were the ones standing
+  // when the effect was created — a card raised by a later drop said the first
+  // drop's words. The card that went up is remembered, so the line for it
+  // coming down says which card it was and how long it stayed, not the readout
+  // it lifted into.
   let up: { readonly at: number; readonly status: string; readonly urged: boolean } | undefined
-  const cardUp = () => {
-    up = { at: Date.now(), status: props.readout.status, urged: urged() }
+  const cardUp = (words: { readonly status: string; readonly urged: boolean }) => {
+    up = { at: Date.now(), status: words.status, urged: words.urged }
     props.card({ _tag: "Card", shown: true, status: up.status, urged: up.urged })
   }
   const cardDown = () => {
@@ -201,15 +203,18 @@ export function Offline(props: {
   // `showModal`, and the inertness of everything else comes with it. Guarded on
   // `open` because a second call on an open dialog throws.
   createEffect(
-    () => frozen(),
-    (freeze) => {
+    // EVERY READ THE APPLY NEEDS: the freeze itself, and the two words a card
+    // raised in this run would carry. `status` rather than the whole readout,
+    // so the attempt count a reconnect carries does not re-run this.
+    () => { return { freeze: frozen(), status: props.readout.status, urged: urged() } },
+    ({ freeze, status, urged: wasUrged }) => {
       if (freeze) {
         // THE KEYBOARD IS TAKEN AGAIN: a hand-back still waiting on the last
         // freeze is over — the dialog it was for is up again.
         stopHanding()
         if (!overlay.open) {
           withOfflineFocus(() => overlay.showModal())
-          cardUp()
+          cardUp({ status, urged: wasUrged })
         }
         return
       }

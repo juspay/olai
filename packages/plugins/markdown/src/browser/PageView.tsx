@@ -12,6 +12,7 @@ import type { DocumentPageRequest } from "@olai/format"
 import { useHistory } from "./history.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { useRouter, useHere } from "olai-plugin-navigation/routing"
+import type { Route } from "olai-plugin-navigation/routes"
 import { hrefOf } from "./routing.ts"
 import { client } from "../client.ts"
 
@@ -24,7 +25,10 @@ import { documentFile, documentRequest } from "./document-route.ts"
 export function MarkdownPageView() {
   const router = useRouter() as Navigation
   const here = useHere()
-  const route = () => router.panes()[here()]!.route()
+  // A pane closing publishes the shorter list in the flush that disposes this
+  // drawing: the slot can be gone while this is asked one last time, and a
+  // page on its way out shows the page it had.
+  const route = createMemo<Route>((was) => router.panes()[here()]?.route() ?? was!)
   const file = () => (() => { const claims = servedDirectory()?.claims(); return claims === undefined ? undefined : documentFile(claims, route()) })()
   const request = createMemo<DocumentPageRequest | null>(() => (() => { const claims = servedDirectory()?.claims(); return claims === undefined ? null : documentRequest(claims, route()) })(), {
     equals: (a,b) => a === null || b === null ? a === b : samePageRequest(a,b),

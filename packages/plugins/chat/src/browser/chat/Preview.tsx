@@ -85,7 +85,7 @@ function Shelf(props: {
             // back. Pressing through to the same ask rather than scrolling from
             // here is what keeps one answer to "show me what is waiting".
             closePreview()
-            props.chat.ui.reveal[1](true)
+            props.chat.ui.reveal[1](asked => asked + 1)
           }}
         >
           <span aria-hidden="true">◆</span>

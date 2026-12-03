@@ -32,8 +32,9 @@ isLone,
 panesOf,
 type Pane,
 } from "olai-plugin-navigation/workspace"
-import { desktop, holdPhoneTabs } from "../layout/live.ts"
+import { desktop, phoneTabsClaim } from "../layout/live.ts"
 import { SHELL_LONE,SHELL_SPLIT } from "../layout/sheet.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { QUIET_AT_REST } from "../layout/entry.ts"
 import { TAB, TAB_BEHIND, TAB_FRONT } from "../layout/tab.ts"
 import { PANE_RAIL_PX,snap } from "./geometry.ts"
@@ -62,29 +63,63 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   const columns = createMemo(() => router.split() && desktop())
   const focused = createMembership(() => [router.focusIndex()])
   let host: HTMLDivElement | undefined
-  const [laneBox, setLaneBox] = createSignal<DOMRect>()
+  /** The box this lane had while it was last on screen — a PLAIN value, not a
+   *  signal. It is a measurement, and where it goes is this element's own
+   *  style: written through a signal, the lane's style binding painted the
+   *  hidden lane at the box it had two hides ago and corrected it a flush
+   *  later. Kept only while it is a real box, so a lane hidden before it was
+   *  ever laid out stays where the last good read put it. */
+  let laneBox: DOMRect | undefined
+  /** The four the freeze owns; everything else about being hidden is in the
+   *  style below, where it is a function of `visible()` alone. */
+  const FROZEN = ["left", "top", "width", "height"] as const
+  /** Pin a hidden lane where it was, or hand the four back when it returns. */
+  const holdBox = (shown: boolean): void => {
+    if (host === undefined) return
+    if (shown) {
+      for (const name of FROZEN) host.style.removeProperty(name)
+      return
+    }
+    const box = host.getBoundingClientRect()
+    if (box.width > 0 && box.height > 0) laneBox = box
+    host.style.left = `${laneBox?.x ?? 0}px`
+    host.style.top = `${laneBox?.y ?? 0}px`
+    host.style.width = `${laneBox?.width ?? 0}px`
+    host.style.height = `${laneBox?.height ?? 0}px`
+  }
   const scrolls = new Map<HTMLElement, Scroll>()
   let alive = true
   onCleanup(() => { alive = false; scrolls.clear() })
   // Read positions and the lane box before hiding its contents. Restore after
   // it has geometry, before transcript followers perform their next-frame jump.
   const visible = router.shown
+  // WHETHER THIS LANE IS IN FRONT, as a plain value beside the signal: the
+  // restore below lands a microtask later and must not put a hidden lane's
+  // readers back. A signal read there is an untracked read of a value that
+  // moved; the render effect writes this down as the lane is drawn, which is
+  // the one record the microtask can trust.
+  let laneInFront = false
   createRenderEffect(visible, shown => {
+    laneInFront = shown
+    holdBox(shown)
     if (!shown) {
-      const box = host?.getBoundingClientRect()
-      if (box && box.width > 0 && box.height > 0) setLaneBox(box)
       for (const host of scrolls.keys()) scrolls.set(host, readScroll(host))
     }
-  })
+  }, { name: "lane.leaving" })
   createEffect(visible, shown => {
     if (shown) queueMicrotask(() => {
-      if (!alive || !router.shown()) return
+      if (!alive || !laneInFront) return
       for (const [host, at] of scrolls) restoreScroll(host, at)
     })
-  })
+  }, { name: "lane.restore" })
   let row: HTMLDivElement | undefined
   const [live, setLive] = createSignal<ReadonlyArray<number> | undefined>()
-  const grow = createMemo(() => live() ?? flexOf(router.panes().map(pane => ({ route: pane.route(), width: pane.width() }))))
+  const grow = createMemo(
+    () => live() ?? flexOf(router.panes().map(pane => ({ route: pane.route(), width: pane.width() }))),
+    // A fresh array of the same shares is the same layout: without this every
+    // pane's `flex-grow` binding re-runs whenever anything upstream moves.
+    { equals: sameList, name: "lane.grow" },
+  )
   /**
    * EACH TAB KEEPS ITS OWN PLACE — the phone's half of what a column gets for
    * free.
@@ -130,20 +165,54 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
    * (`olai-plugin-navigation`'s `scroll.ts`); a second opinion from here
    * would be two restores racing over one window.
    */
-  const tabbed = createMemo(() => router.split() && !desktop())
+  const tabbed = createMemo(() => router.split() && !desktop(), { name: "lane.tabbed" })
   const places = new Map<string, number>()
   /** The tab in front and the page it is showing — the pair a place belongs
    *  to. A memo of both, so what an effect is handed as `before` is the pane
-   *  AND the page it was showing while it was on screen. */
-  const front = createMemo(() => {
-    const pane = router.panes()[router.focusIndex()]
-    return pane === undefined ? undefined : { id: pane.id, page: router.routes.href(pane.route()) }
-  })
-  const placeOf = (at: { readonly id: string; readonly page: string }): string => `${at.id}\n${at.page}`
-  createRenderEffect(front, (now, before) => {
-    if (!tabbed() || before === undefined || before.id === now?.id && before.page === now.page) return
-    places.set(placeOf(before), window.scrollY)
-  })
+   *  AND the page it was showing while it was on screen. HELD STILL while
+   *  neither half moves: the pair IS those two strings, so a fresh object
+   *  saying the same two is the same tab, and a memo that minted one per
+   *  upstream change would hand both effects a "new" tab over and over. */
+  type Front = { readonly id: string; readonly page: string }
+  const front = createMemo<Front | undefined>(
+    () => {
+      const pane = router.panes()[router.focusIndex()]
+      return pane === undefined ? undefined : { id: pane.id, page: router.routes.href(pane.route()) }
+    },
+    { equals: (was, is) => was?.id === is?.id && was?.page === is?.page, name: "lane.front" },
+  )
+  /** What the two effects below are about: whether this lane draws tabs at
+   *  all, and which one is in front. BOTH READ HERE, in a tracking scope — an
+   *  apply is untracked, so a `tabbed()` read inside one is the answer from
+   *  the run that created it and never changes again. */
+  const tabFront = createMemo(
+    () => ({ tabbed: tabbed(), front: front() }),
+    { equals: (was, is) => was.tabbed === is.tabbed && was.front === is.front, name: "lane.tabFront" },
+  )
+  const placeOf = (at: Front): string => `${at.id}\n${at.page}`
+  /**
+   * WHERE THE WINDOW STANDS, as a plain value beside the event that moves it
+   * — a measurement, written where its cause is.
+   *
+   * It cannot be read when the tab is left. The effect below runs in the
+   * flush that swaps the tabs, and by then the arriving tab's page is the one
+   * in the document: reading `scrollY` there forces the layout that CLAMPS it
+   * to that page's height, so a note left eight screens down a long page was
+   * written down at the short chat page's floor and came back there. The
+   * scroll event is the only reading taken while the page it is about is the
+   * page on screen — and it is never late, because the clamp's own scroll
+   * event is dispatched at the rendering update, after this flush.
+   */
+  let standing = window.scrollY
+  const stood = (): void => { standing = window.scrollY }
+  addEventListener("scroll", stood, { passive: true })
+  onCleanup(() => removeEventListener("scroll", stood))
+  createRenderEffect(tabFront, (now, before) => {
+    const was = before?.front
+    if (!now.tabbed || was === undefined) return
+    if (was.id === now.front?.id && was.page === now.front?.page) return
+    places.set(placeOf(was), standing)
+  }, { name: "lane.leftTab" })
   /** The restore still being asked for, while the arriving tab is short of
    *  the place it was left. */
   let asking: (() => void) | undefined
@@ -173,39 +242,49 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     for (const gesture of TAKEOVER) addEventListener(gesture, stop, { passive: true })
     growing.observe(document.documentElement)
   }
-  createEffect(front, (now, before) => {
-    if (!tabbed() || now === undefined || before === undefined || before.id === now.id) return
+  createEffect(tabFront, (now, before) => {
+    const was = before?.front
+    const at = now.front
+    if (!now.tabbed || at === undefined || was === undefined || was.id === at.id) return
     // Reading the height first is what makes the restore land at all: the
     // arriving tab was `display: none`, and a window asked to scroll before
     // anything of that page has been laid out is clamped to the height of the
     // page it replaced.
     void document.documentElement.scrollHeight
-    stand(places.get(placeOf(now)) ?? 0)
-  })
+    stand(places.get(placeOf(at)) ?? 0)
+  }, { name: "lane.arrivedTab" })
   // THE STRIP, SAID OUT LOUD while this lane draws one: what the document
   // reserves at its top for an in-page jump is the bar plus this strip, and
   // that is written on `:root` from outside every lane (`../layout/css.ts`).
   // The lane in front is the one that counts — a hidden lane's strip is not
   // over anybody's page.
+  //
+  // WHETHER, not WHEN: the lane registers the question and the reader asks it,
+  // so the breakpoint and the strip answer in one flush (`../layout/live.ts`
+  // says what the count did instead).
   createEffect(
-    () => visible() && tabbed(),
-    (holding) => {
-      if (!holding) return
-      const release = holdPhoneTabs()
+    // The REGISTRY is read here, not taken in the apply: it is the layout
+    // state's, and an apply is untracked — a lane that took one from the apply
+    // would go on claiming against a layout state that has since been replaced.
+    () => phoneTabsClaim(),
+    (claim) => {
+      // The release IS the cleanup: a lane stops claiming when the layout
+      // state it claimed against is replaced, and when the lane itself goes.
+      const release = claim(() => visible() && tabbed())
       return release
     },
+    { name: "lane.strip" },
   )
-  return <div ref={host} data-testid={TESTID.lane} data-lane-front={String(visible())}
+  return <div ref={element => { host = element; holdBox(laneInFront) }} data-testid={TESTID.lane} data-lane-front={String(visible())}
+    // WHERE A HIDDEN LANE IS PINNED is not here: it is the box this lane had
+    // while it was on screen, written onto this element by `holdBox` in the
+    // render effect above — the one scope that can read it before the hide.
     style={{
       "content-visibility": visible() ? undefined : "hidden",
       visibility: visible() ? undefined : "hidden",
       position: visible() ? undefined : "fixed",
       "pointer-events": visible() ? undefined : "none",
       overflow: visible() ? undefined : "hidden",
-      left: visible() ? undefined : `${laneBox()?.x ?? 0}px`,
-      top: visible() ? undefined : `${laneBox()?.y ?? 0}px`,
-      width: visible() ? undefined : `${laneBox()?.width ?? 0}px`,
-      height: visible() ? undefined : `${laneBox()?.height ?? 0}px`,
       "overflow-anchor": "none",
     }}
     // COLUMNS ARE A VIEWPORT-HEIGHT BOX, one scrollport each; a phone is one

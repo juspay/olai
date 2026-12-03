@@ -50,7 +50,7 @@
  */
 import type { Claims } from "@olai/format"
 import type { NodeHit } from "@olai/format"
-import { type Accessor, createMemo, createSignal, For, onSettled, Show, type Signal } from "solid-js"
+import { type Accessor, createMemo, createSignal, flush, For, onSettled, Show, type Signal } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
@@ -280,6 +280,18 @@ export function Shortlist(props: {
           cursor.top()
         }}
         onKeyDown={(event) => {
+          // THE KEY DECIDES AGAINST THE BOX AS IT STANDS. A keystroke and the
+          // key that answers it can land in ONE task — the browser dispatches
+          // `input` and `keydown` back to back for a paste-and-Enter, and
+          // `../../../../../tests/support/atonce.ts` opens that window on
+          // purpose — and a write is only READ after the microtask that
+          // drains it. Without this, `Enter` would be answered against the
+          // question the reader had already typed past: the freshness gate
+          // below ({@link Reading.taking}) would compare the rows on screen
+          // to the PREVIOUS query, find them current, and spend a row of a
+          // search nobody is making. Draining here rather than inside the
+          // gate, because the row the cursor is on is read here too.
+          flush()
           switch (listKey(event)) {
             // ESCAPE IS THE PANEL'S, and this arm exists to say so: it is
             // deliberately not answered here, so the key bubbles to whatever

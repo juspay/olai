@@ -62,6 +62,7 @@ import {
 } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
+import { createAncestry, type Ancestry } from "./ancestry.ts"
 import { createDoors, type Doors } from "./doors.ts"
 import type { NodePageRoute } from "olai-plugin-navigation/routes"
 import { createLicences, type Licences } from "./licences.ts"
@@ -188,6 +189,15 @@ export interface Reading {
    */
   readonly licences: Accessor<Licences>
   /**
+   * ...and WHAT IS ABOVE each node it draws — `./ancestry.ts`'s lookup, the
+   * fourth of these tables and the one with a consumer in another package: a
+   * chat asks which ancestor of a row has an agent on it, and used to walk
+   * this reading itself to find out, from whatever scope asked first. Derived
+   * here for its three siblings' reason and one of its own, which that walk
+   * is: a page's whole shape is nobody's to subscribe to by accident.
+   */
+  readonly ancestry: Accessor<Ancestry>
+  /**
    * WHICH QUESTION the page in hand is an answer TO — `null` before the first
    * one, and the PREVIOUS address for as long as {@link page} is holding one.
    *
@@ -308,6 +318,7 @@ export const createReading = (
     names: createNames(page),
     doors: createDoors(page),
     licences: createLicences(page),
+    ancestry: createAncestry(page, at),
     about: () => held()?.about ?? null,
   }
 }
@@ -386,6 +397,11 @@ export interface Readings {
    *  pane's leaves read. An empty lookup for a pane that has not mounted,
    *  which is what `createNames` hands back for an unanswered reading. */
   readonly names: (index: string) => Names
+  /** ...and what is above a node that pane draws ({@link Reading.ancestry}).
+   *  A pane that has not mounted holds nothing, so it answers for no id at
+   *  all — which is what lets a consumer ask every pane in turn and take the
+   *  first that says it has the node. */
+  readonly ancestry: (index: string) => Ancestry
 }
 
 const ReadingsContext = createContext<Readings | null>(null)
@@ -402,6 +418,9 @@ export const useReadings = (): Readings => {
 
 /** No pane has joined yet — every id is unnamed. */
 const unnamed: Names = () => undefined
+/** ...and it holds no node either, which is not the same as holding it at the
+ *  top of its tree ({@link Ancestry}). */
+const elsewhere: Ancestry = () => undefined
 
 /**
  * The register, made once per app.
@@ -431,6 +450,8 @@ export const createReadings = (): Readings => {
     at: (index) => joined().find((one) => one.pane() === index)?.reading.page(),
     names: (index) =>
       joined().find((one) => one.pane() === index)?.reading.names() ?? unnamed,
+    ancestry: (index) =>
+      joined().find((one) => one.pane() === index)?.reading.ancestry() ?? elsewhere,
   }
 }
 

@@ -26,6 +26,16 @@ export interface Shown {
   readonly targetId: string | null
 }
 
+/** WHAT A PANE ASKED THE PAGE TO BE: the tab, the browser it is running in,
+ *  and the box. One value, because a resize is about all three — the same
+ *  size asked of another tab, or of another browser, is a different ask. */
+interface Ask {
+  readonly targetId: string
+  readonly pid: number
+  readonly width: number
+  readonly height: number
+}
+
 /** A quality that keeps a busy 1280-wide page near 300 KB a frame. The
  *  frame's size is the viewport's, which follows this pane's box. */
 const ASK = { quality: 60 } as const
@@ -81,10 +91,18 @@ export function BrowserPage(props: {
   // and, on purpose, not `data:`. A frame's URL is revoked as soon as the
   // next one replaces it, and the last one with the pane.
   const [frame, setFrame] = createSignal<{ readonly src: string; readonly meta: FrameMeta } | null>(null)
+  // THE URL ON SCREEN, as a plain value beside the signal that publishes it.
+  // Revoking is bookkeeping about the picture that is LEAVING, and `show` is
+  // called from a stream callback, from an effect's apply and from a cleanup —
+  // none of them a tracking scope, so a read of the signal there is a value
+  // nothing can follow. The guard keeps its own record, the way
+  // `@olai/ui-primitives`' `held.ts` keeps which hold is in.
+  let showing: string | null = null
   const show = (next: { readonly src: string; readonly meta: FrameMeta } | null) => {
-    const before = frame()
+    const before = showing
+    showing = next === null ? null : next.src
     setFrame(next)
-    if (before !== null) URL.revokeObjectURL(before.src)
+    if (before !== null) URL.revokeObjectURL(before)
   }
   onCleanup(() => show(null))
   createEffect(() => [shown(), up(), present(), visible()] as const, ([targetId, pid, open, seen], before) => {
@@ -96,7 +114,11 @@ export function BrowserPage(props: {
         // The first frame AT THE SIZE ASKED, once the row has answered, is the
         // new layout. Not merely the first one after the answer: frames the
         // pane had not yet taken can still be on their way at the old size.
-        if (answered && fits(got.meta)) { answered = false; settle(false) }
+        const want = awaiting
+        if (want !== null && got.meta.deviceWidth === want.width && got.meta.deviceHeight === want.height) {
+          awaiting = null
+          setSettled(want)
+        }
       }
       else say(got.says)
     })).pipe(Effect.catchCause(() => Effect.void)))
@@ -152,30 +174,41 @@ export function BrowserPage(props: {
   // for, so it can say when its picture is the size it wanted (`data-sized`).
   // Two panes on one tab: the one asked last wins, and the other's frames
   // never fit it, so it settles on the clock instead.
-  const [settling, settle] = createSignal(false)
-  const [asked, setAsked] = createSignal<{ readonly width: number; readonly height: number } | null>(null)
-  const fits = (meta: FrameMeta) => {
-    const want = asked()
-    return want !== null && meta.deviceWidth === want.width && meta.deviceHeight === want.height
-  }
-  let answered = false
-  createEffect(() => [shown(), up(), box()] as const, ([targetId, pid, size]) => {
-    if (targetId === null || pid === null || size === null) return
-    settle(true)
-    answered = false
-    setAsked(size)
-    const done = window.setTimeout(() => settle(false), 2_000)
-    void Effect.runPromise(calls.tab.resize({ targetId, ...size })).then(
-      () => { answered = true },
-      (failure) => { settle(false); say(sayOf(failure)) },
+  //
+  // THE ASK IS DERIVED FROM THE BOX, never written beside it. It was a signal
+  // the effect below filled in, so one change of the box ran everything
+  // reading both twice — once against the new box with the ask from before,
+  // and again when the write landed, which put the pane's own `data-sized`
+  // through a frame that disagreed with itself (Solid's EFFECT_RELAY_TEAR).
+  // It HOLDS its last answer while there is nothing to ask about: a tab
+  // closing is not a reason to forget the size the picture was taken at.
+  const sameAsk = (a: Ask | null, b: Ask | null) =>
+    a === b || (a !== null && b !== null && a.targetId === b.targetId && a.pid === b.pid
+      && a.width === b.width && a.height === b.height)
+  const asked = createMemo<Ask | null>((previous) => {
+    const targetId = shown(), pid = up(), size = box()
+    if (targetId === null || pid === null || size === null) return previous ?? null
+    return { targetId, pid, width: size.width, height: size.height }
+  }, { equals: sameAsk })
+  // ...and SETTLED is written where the answer lands: the row's reply, the
+  // first frame at the asked size, or the clock. Each of those is outside the
+  // graph, which is what makes this a measurement rather than a copy.
+  const [settled, setSettled] = createSignal<Ask | null>(null)
+  const settling = () => { const ask = asked(); return ask !== null && settled() !== ask }
+  /** The ask whose first fitting frame is still owed — a plain value, because
+   *  the frames arrive outside the graph and must not read one. */
+  let awaiting: Ask | null = null
+  createEffect(() => asked(), (ask) => {
+    if (ask === null) return
+    awaiting = null
+    const done = window.setTimeout(() => setSettled(ask), 2_000)
+    void Effect.runPromise(calls.tab.resize({ targetId: ask.targetId, width: ask.width, height: ask.height })).then(
+      () => { awaiting = ask },
+      (failure) => { setSettled(ask); say(sayOf(failure)) },
     )
-    return () => clearTimeout(done)
+    return () => { clearTimeout(done); awaiting = null }
   })
-  const sized = () => {
-    const want = asked()
-    const now = box()
-    return !settling() && !reshaping() && want !== null && now !== null && want.width === now.width && want.height === now.height
-  }
+  const sized = () => asked() !== null && !settling() && !reshaping()
   // A hidden pane's box is no size anyone sees (a `display: none` one reads
   // 0×0, which would clamp to the smallest viewport and, asked last, win the
   // tab from a pane on screen), so only a shown pane's box counts, and it is
@@ -188,11 +221,14 @@ export function BrowserPage(props: {
     let element: HTMLDivElement | undefined
     let quiet = 0
     let latest: { readonly width: number; readonly height: number } | undefined
-    const consider = () => {
+    // WHAT IT IS ABOUT IS HANDED IN: whether the pane is on screen and the box
+    // the tab is at. Both are readings, and the two callers below are the two
+    // kinds of caller there can be — an observer, which is outside the graph,
+    // and an effect, whose compute is where a reading is read.
+    const consider = (seen: boolean, held: { readonly width: number; readonly height: number } | null) => {
       clearTimeout(quiet)
-      if (latest === undefined || !visible()) return reshape(false)
+      if (latest === undefined || !seen) return reshape(false)
       const next = clampViewport(latest)
-      const held = box()
       const changed = held === null || held.width !== next.width || held.height !== next.height
       reshape(changed)
       if (!changed) return
@@ -203,12 +239,12 @@ export function BrowserPage(props: {
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       latest = entry.contentRect
-      consider()
+      consider(visible(), box())
     })
-    createEffect(() => visible(), (seen) => {
+    createEffect(() => [visible(), box()] as const, ([seen, held]) => {
       // The content box, as the observer reports it: inside the border.
       if (seen && element !== undefined) latest = { width: element.clientWidth, height: element.clientHeight }
-      consider()
+      consider(seen, held)
     }, { defer: true })
     onCleanup(() => {
       clearTimeout(quiet)

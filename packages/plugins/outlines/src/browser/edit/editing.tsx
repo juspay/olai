@@ -48,16 +48,15 @@ import type { Anchor, Edit } from "@olai/surface"
 import { debounce } from "@solid-primitives/scheduled"
 import {
   type Accessor,
-  type Signal,
   createContext,
   createEffect,
   createMemo,
   createProjection,
-  snapshot,
   untrack,
   useContext,
 } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
+import type { Dismissal } from "../complete/completing.tsx"
 import type { JSX } from "@solidjs/web"
 import { Result } from "effect"
 
@@ -121,8 +120,11 @@ export interface Editor {
   readonly takeForwarded: (was: Slot) => EditorRange | undefined
   /** Record the browser selection for a later rebuild of the same draft. */
   readonly rememberRange: (range: EditorRange) => void
-  /** Keep Escape's completion dismissal with its draft; a fresh edit resets it. */
-  readonly completionDismissal: (slot: Slot | undefined) => Signal<string | null>
+  /** Escape's completion dismissal, for the draft slot this field is about —
+   *  an ACCESSOR, because a field reads its slot out of a prop and settles it
+   *  only where the answer is spent. Another slot reads as nothing
+   *  dismissed, so a fresh edit offers again without anything being reset. */
+  readonly completionDismissal: (slot: Accessor<Slot | undefined>) => Dismissal
   /** The draft, or `null` when nothing is being typed. It carries what the
    *  last write said, refused or not — one value, so replacing it cannot leave
    *  a stale reason on screen.
@@ -132,6 +134,17 @@ export interface Editor {
    *  keystroke — so a tree that matched on this would re-run its whole depth
    *  per character typed. */
   readonly draft: Accessor<Draft | null>
+  /**
+   * THE DRAFT AS IT STANDS, as a plain value rather than as a reading.
+   *
+   * {@link draft} is the frame's answer and is what everything DRAWN reads.
+   * This is the other question, and only a SETUP asks it: a field being made
+   * was made by the handler that opened the draft, in the same turn — the
+   * signal still answers the frame before, and read in a body it is a read
+   * that could never update at all. One caller (`./RowEditor.tsx`'s
+   * `takeCaret`), for the slot the box opened over.
+   */
+  readonly standing: () => Draft | null
   /** Empty drafts left on screen while the caret is elsewhere — Enter Enter
    *  Enter parks each one rather than collapsing it. The live draft is not
    *  in this list; a row reads both to draw every ghost at its anchor. */
@@ -258,6 +271,40 @@ const NO_ROWS: ReadonlyArray<Row> = []
  *  two literal types to keep in step. */
 type Landed = { readonly id: string; readonly title: string; readonly nudge?: string }
 
+/** A draft's own view of a value the editor owns as readonly: a projection
+ *  publishes these leaf by leaf, so the merge below writes the leaves an
+ *  arrival moved and leaves the rest where the seat's readers already found
+ *  them. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] }
+
+/** ONE PLACE A BLANK IS DRAWN, as the page reads it: whether the live caret is
+ *  here, the parked lines under their own slots, and the order those slots are
+ *  drawn in. Published as one value per seat so a resumed draft cannot vanish
+ *  between the parked lines' frame and the live selector's. */
+interface Seat {
+  readonly live: boolean
+  readonly parked: Record<string, Pending>
+  readonly order: ReadonlyArray<string>
+}
+
+/** Re-aim a parked line IN PLACE, leaf by leaf — an anchor is two keys, and a
+ *  `before` re-aimed onto the row that landed moves one of them. Replacing
+ *  the whole anchor would wake every reader of the seat for the key that did
+ *  not move (Solid says so, IMMUTABLE_UPDATE_IN_STORE); the arms differ in
+ *  shape, so only a change of KIND replaces it. */
+const aimed = (held: Mutable<Pending>, at: Anchor): void => {
+  const was = held.at as Mutable<Anchor>
+  if (was.kind !== at.kind) {
+    held.at = at
+    return
+  }
+  if (was.kind === "first" && at.kind === "first") {
+    if (was.file !== at.file) was.file = at.file
+    return
+  }
+  if (was.kind !== "first" && at.kind !== "first" && was.id !== at.id) was.id = at.id
+}
+
 const EditorContext = createContext<Editor>()
 
 export function EditorProvider(props: {
@@ -299,7 +346,7 @@ export const createEditor = (
    * pick still live, which left `Tab` claimed by the field while the bar said
    * rows were picked.
    */
-  selection: Pick<Selection, "start" | "grow" | "widen" | "clear">,
+  selection: Pick<Selection, "start" | "grow" | "pull" | "widen" | "clear">,
   /**
    * The page's move-to picker (`../move/moving.tsx`), handed in for the reason
    * the selection above is: the two are made together by the same page, and
@@ -338,7 +385,7 @@ export const createEditor = (
   })
   const setDraft = (next: Draft | null | ((before: Draft | null) => Draft | null)): Draft | null => {
     const value = typeof next === "function" ? next(untrack(draft)) : next
-    if (value === null) { memory.completion.slot = undefined; memory.completion.dismissed[1](null) }
+    if (value === null) memory.completion[1]({ slot: undefined, token: null })
     return setStoredDraft(value)
   }
   let retainedRange = memory.range
@@ -443,29 +490,84 @@ export const createEditor = (
   // The seats are derived, so they are a projection rather than an effect that
   // writes them. A keyed store rather than a memo because unchanged keys stay
   // silent: a frame that moves one ghost wakes the seats it moved between and
-  // no other row. The comparison is on draft identities, because
-  // reconciliation mutates drafts owned by the editor when a parked line moves
-  // to another array index.
-  const locations = createProjection<Record<string, { live: boolean; parked: ReadonlyArray<Pending> } | undefined>>((all) => {
-    const next = new Map<string, { live: boolean; parked: Pending[] }>()
+  // no other row.
+  //
+  // A SEAT HOLDS ITS LINES UNDER THEIR SLOTS, and keeps the order beside them
+  // as a list of those slots. A slot IS a parked line's identity (`./draft.ts`
+  // argues it), and an array index is not: a blank that leaves the list to
+  // take the caret while the draft it displaced parks in the same frame is one
+  // line gone and one line arrived — and under an array both of those land on
+  // the index the other used to hold, which is a fresh line written over an
+  // all-but-identical one in the store (Solid says so,
+  // IMMUTABLE_UPDATE_IN_STORE) and the `<input>` of a line nobody touched
+  // rebuilt under the caret. Keyed by the slot, an arrival is a key that was
+  // not there, a departure is a key deleted, and a line that only MOVED moves
+  // a string in {@link Seat.order}.
+  const locations = createProjection<Record<string, Seat | undefined>>((all) => {
+    const next = new Map<string, { live: boolean; lines: Pending[] }>()
     const seat = (at: Beside) => {
       const key = locationKey(at.kind, at.id)
       let value = next.get(key)
-      if (!value) next.set(key, value = { live: false, parked: [] })
+      if (!value) next.set(key, value = { live: false, lines: [] })
       return value
     }
     const pending = where().pending
     if (pending) seat(pending).live = true
     for (const ghost of ghosts()) {
       const at = besideOf(displayAt(ghost.at))
-      if (at) seat(at).parked.push(ghost)
+      if (at) seat(at).lines.push(ghost)
     }
     for (const key of Object.keys(all)) if (!next.has(key)) delete all[key]
     for (const [key, value] of next) {
       const old = all[key]
-      if (old?.live === value.live && old.parked.length === value.parked.length
-        && snapshot(old.parked).every((ghost, index) => ghost === value.parked[index])) continue
-      all[key] = value
+      if (old === undefined) {
+        all[key] = {
+          live: value.live,
+          parked: Object.fromEntries(value.lines.map((one) => [one.slot, one])),
+          order: value.lines.map((one) => one.slot),
+        }
+        continue
+      }
+      // LEAF BY LEAF, never a fresh container: a seat holds two facts and a
+      // frame moves one of them — a replacement would wake every reader of
+      // the seat for the half that did not move (Solid says so,
+      // IMMUTABLE_UPDATE_IN_STORE).
+      const seated = old as Mutable<Seat>
+      if (seated.live !== value.live) seated.live = value.live
+      // ...and the ghosts UNDER THEIR OWN SLOTS. The editor mints a fresh
+      // `Pending` for a line it re-aims and for a character typed into a
+      // parked one, so a line found here is UPDATED leaf by leaf rather than
+      // replaced — every reader of the line woken for the one word that
+      // moved. Merged by hand rather than through `reconcile`, which takes a
+      // store PROXY and what a projection hands its callback is a draft.
+      const parked = seated.parked as Record<string, Mutable<Pending>>
+      const arriving = new Set(value.lines.map((one) => one.slot))
+      for (const slot of Object.keys(parked)) if (!arriving.has(slot)) delete parked[slot]
+      for (const line of value.lines) {
+        const held = parked[line.slot]
+        // A line parked JUST NOW is a key this seat did not hold: it is
+        // written where nothing stood, rather than over whatever line the
+        // index it happens to take was holding (Solid says so,
+        // IMMUTABLE_UPDATE_IN_STORE — a blank that leaves to take the caret
+        // while another parks in the same frame is one line arriving and one
+        // leaving, not every line below replaced by its neighbour).
+        if (held === undefined) {
+          parked[line.slot] = line
+          continue
+        }
+        if (held.text !== line.text) held.text = line.text
+        if (held.refused !== line.refused) held.refused = line.refused
+        if (held.nudge !== line.nudge) held.nudge = line.nudge
+        aimed(held, line.at)
+      }
+      // ...and the ORDER, which is slots and not the lines themselves: a line
+      // that only moved moves a string, and the box, the DOM and the caret of
+      // every line the move passed stay where they are.
+      const order = old.order as Array<string>
+      for (const [index, line] of value.lines.entries()) {
+        if (order[index] !== line.slot) order[index] = line.slot
+      }
+      if (order.length !== value.lines.length) order.length = value.lines.length
     }
   }, {})
 
@@ -667,7 +769,10 @@ export const createEditor = (
    *  commit, so a person who keeps typing causes one write rather than one per
    *  pause. */
   const idle = debounce(() => enqueue(commit), IDLE_COMMIT)
-  if (draft() !== null) idle()
+  // THE DRAFT AS IT STANDS, not the frame's: this editor may be remade over a
+  // draft that was already being typed (its memory outlives the page), and the
+  // question is whether one is open THIS instant (`./memory.ts`'s `draftNow`).
+  if (memory.draftNow() !== null) idle()
 
   /** The row the caret is in, as the page is drawing it now. */
   const row = (): Row | undefined => {
@@ -1073,14 +1178,8 @@ export const createEditor = (
     // a pick is not a way to abandon a draft, Escape is — and then closes it,
     // because a caret and a pick are never both live (`../keys.ts` says why
     // that is what lets the two layers share a key).
-    selectUp: () => enqueue(() => picking((from) => {
-      selection.start(from)
-      selection.grow(-1)
-    })),
-    selectDown: () => enqueue(() => picking((from) => {
-      selection.start(from)
-      selection.grow(1)
-    })),
+    selectUp: () => enqueue(() => picking((from) => selection.pull(from, -1))),
+    selectDown: () => enqueue(() => picking((from) => selection.pull(from, 1))),
     selectAll: () => enqueue(() => picking((from) => selection.widen(from))),
     // Every one of them hands the caret's offset down, and only the two that
     // give the row a new parent read it — which is `./redraws.ts`'s `rekeys`,
@@ -1387,19 +1486,39 @@ export const createEditor = (
     takeForwarded: (was) =>
       memory.range !== undefined && sameSlot(memory.range.slot, was) ? memory.range : undefined,
     rememberRange: (range) => { memory.range = range },
-    completionDismissal: (slot) => {
-      if (slot === undefined || memory.completion.slot === undefined
-        || !sameSlot(slot, memory.completion.slot)) {
-        memory.completion.slot = slot
-        memory.completion.dismissed[1](null)
-      }
-      return memory.completion.dismissed
-    },
+    // DERIVED, never reset: what is held is the token AND the slot it was shut
+    // for, so a field asking about another slot reads nothing dismissed
+    // without anything having been written. It used to clear the record as it
+    // was asked — a write in the body of the component that was being made —
+    // and the question "is this the same draft" is the same question either
+    // way.
+    completionDismissal: (slot) => ({
+      dismissed: () => {
+        const held = memory.completion[0]()
+        const at = slot()
+        return at !== undefined && held.slot !== undefined && sameSlot(at, held.slot)
+          ? held.token
+          : null
+      },
+      dismiss: (token) => {
+        memory.completion[1]({ slot: slot(), token })
+      },
+    }),
     draft,
+    standing: memory.draftNow,
     ghosts,
     live: () => ghostOf(draft()),
     pendingAt: (kind, id) => locations[locationKey(kind, id)]?.live === true,
-    ghostsAt: (kind, id) => locations[locationKey(kind, id)]?.parked ?? noGhosts,
+    // The seat's lines IN ORDER, read through the slots that order them: the
+    // list is the reader's shape and the store's is the slot, so this is where
+    // the two meet. One shared empty for a seat with nothing parked — the
+    // answer on every frame of ordinary typing, and a fresh `[]` there would
+    // wake the list for a question nobody asked.
+    ghostsAt: (kind, id) => {
+      const seat = locations[locationKey(kind, id)]
+      if (seat === undefined || seat.order.length === 0) return noGhosts
+      return seat.order.map((slot) => seat.parked[slot]!)
+    },
     resume,
     resuming,
     displayAt,

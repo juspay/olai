@@ -16,6 +16,9 @@ export interface LivePane {
   readonly id: string
   readonly index: Accessor<number>
   readonly route: Accessor<Route>
+  /** What a pane whose address names a NODE is waiting on, while its route is
+   *  still that address (`./reveal.ts`). */
+  readonly revealState: Accessor<RevealState | undefined>
   readonly width: Accessor<number | undefined>
 }
 export interface Lane extends Router {}

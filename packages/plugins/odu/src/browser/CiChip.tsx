@@ -106,7 +106,7 @@ export function CiChip(context: ChipContext) {
         // about a run this server watched (`./words.ts` argues why it stopped
         // declining); "nothing to draw" is a checkout with no reading at all,
         // which is the ordinary state and is this `Show`.
-        const said = createMemo(() => wordsFor(held(), now(), clocks.tickingOf))
+        const said = createMemo(() => wordsFor(held(), now(), clocks.tickingOf), { name: "ci.said" })
         return (
         <Show
           when={context.onToggle}
@@ -176,5 +176,6 @@ const closeWithTheRow = (
   createEffect(
     () => run() === undefined && context.opened,
     (gone) => { if (gone) context.onToggle?.() },
+    { name: "ci.closeWithTheRow" },
   )
 }

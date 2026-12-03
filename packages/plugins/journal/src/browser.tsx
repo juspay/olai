@@ -144,19 +144,27 @@ export const components = {
     yield* Effect.acquireRelease(Effect.sync(() => reminderServices.hold({ channel, navigation: route, deployment: named })), stop => Effect.sync(stop))
     const state = yield* createRemindersState
     yield* Effect.acquireRelease(Effect.sync(() => reminderState.hold(state)), stop => Effect.sync(stop))
-    yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
+    const circuit = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       // Registration finishes before navigation publishes the route face, so
       // readiness is handed to the circuit rather than gating its creation:
       // a press answered before go can name the agenda prints as the home
       // address.
-      const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute))
+      const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute), { name: "journalRemindersReady" })
       // The services this activation was handed, as values: the hold above
       // publishes them to the faces, and is not read back here, where its
       // write has not been applied yet.
-      createReminders({ today: useToday(), owed: owedToday, state, ready,
-        channel, called: named.called, go: route.go })
-      return dispose
-    }))), dispose => Effect.sync(dispose))
+      return { dispose, ...createReminders({ today: useToday(), owed: owedToday, state, ready,
+        channel, called: named.called, go: route.go }) }
+    }))), ({ dispose }) => Effect.sync(dispose))
+    // THE PRESS ON A DUE NOTICE IS THIS ACTIVATION'S CLAIM, held here rather
+    // than from inside the circuit's graph: the channel hands a press that
+    // arrived before anyone claimed the kind straight to the claimant, and a
+    // claim made in an effect's apply took that press — and the navigation it
+    // asks for — into the graph with it.
+    yield* Effect.acquireRelease(
+      Effect.sync(() => channel.onPress("due", function openAgenda() { circuit.openAgenda() })),
+      stop => Effect.sync(stop),
+    )
   }) }),
   "reminder-controls": definePlugin({ name: "reminder-controls", needs: [alertsChannel, rendererSlots], apply: Effect.gen(function*() {
     const channel = yield* alertsChannel

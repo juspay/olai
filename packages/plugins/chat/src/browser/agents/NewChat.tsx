@@ -19,7 +19,13 @@ const EngineMenu = lazy(() => import("./EngineMenu.tsx"))
 
 export function NewChat() {
   const agents = useAgents()
-  const creation = agentReadings()?.newChat
+  /** THE CHAT BEING MADE, read where it is used rather than taken once: the
+   *  reading is this activation's and arrives (and leaves) with it. */
+  const creation = () => agentReadings()?.newChat
+  const busy = () => {
+    const made = creation()
+    return made === undefined ? undefined : made.pending() ? "true" : "false"
+  }
   const [menu, setMenu] = createSignal<HTMLElement | null>(null)
   // A press on the `+` while its menu is up is the menu's outside-press: it
   // has shut by the time the click lands, and must not open again.
@@ -28,7 +34,7 @@ export function NewChat() {
     <Tip text="New chat">
     <button type="button" class={HEAD_ACTION} data-testid={TESTID.chatNew}
       aria-label="New chat" aria-haspopup={agents.engines().length === 0 ? "menu" : "dialog"}
-      aria-expanded={menu() !== null ? "true" : "false"} aria-busy={creation === undefined ? undefined : creation.pending() ? "true" : "false"}
+      aria-expanded={menu() !== null ? "true" : "false"} aria-busy={busy()}
       onPointerDown={() => { shutting = menu() !== null }}
       onClick={event => {
         // Deliberately LET the click bubble: the sidebar body puts the phone
@@ -38,8 +44,9 @@ export function NewChat() {
         if (shutting) { shutting = false; setMenu(null); return }
         if (agents.engines().length === 0) { setMenu(event.currentTarget); return }
         const control = palette()
-        if (control === undefined || creation === undefined) { creation?.say({ tone: "alarm", text: "Chat isn't available" }); return }
-        creation.say(undefined)
+        const made = creation()
+        if (control === undefined || made === undefined) { made?.say({ tone: "alarm", text: "Chat isn't available" }); return }
+        made.say(undefined)
         control.showAt([NEW_CHAT_ROW])
       }}>
       <svg viewBox="0 0 16 16" class="size-3.5" aria-hidden="true" fill="currentColor">
@@ -47,13 +54,16 @@ export function NewChat() {
       </svg>
     </button>
     </Tip>
-    <Show when={menu()}>{anchor => <Loading><EngineMenu layer={LAYER.over} anchor={anchor()} engines={agents.standings()}
-      close={() => setMenu(null)} pick={() => setMenu(null)} /></Loading>}</Show>
+    {/* THE BOUNDARY IS DRAWN WITH THE BUTTON, not with the menu: one that is
+        made the moment the press lands has never revealed, so it shows its
+        fallback for the few milliseconds the chunk takes — a flicker under the
+        pointer. Revealed once, it holds the change instead. */}
+    <Loading><Show when={menu()}>{anchor => <EngineMenu layer={LAYER.over} anchor={anchor()} engines={agents.standings()}
+      close={() => setMenu(null)} pick={() => setMenu(null)} />}</Show></Loading>
   </>
 }
 
 /** What the `+` could not do, said under the heading it sits on. */
 export function NewChatSaid() {
-  const creation = agentReadings()?.newChat
-  return <Show when={creation?.said()}>{said => <SaidLine said={said()} testid={TESTID.agentRefused} class="px-2.5 text-label" />}</Show>
+  return <Show when={agentReadings()?.newChat.said()}>{said => <SaidLine said={said()} testid={TESTID.agentRefused} class="px-2.5 text-label" />}</Show>
 }

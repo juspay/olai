@@ -123,9 +123,10 @@ export function Tip(props: {
       hideTip(me)
     }
 
-    const place = (tip: HTMLDivElement): void => {
-      const want = at()
-      if (want === undefined) return
+    // WHERE IT GOES is handed in rather than read here: this runs from an
+    // effect's apply and from `onSettled`, neither of which tracks, so a read
+    // of the signal here is the spot from whenever the tip was created.
+    const place = (tip: HTMLDivElement, want: At): void => {
       // Read the TRUE box by parking it at the window's edge for the read:
       // where the tip first draws — under a control that hugs the window's
       // right edge — the box's own room is only what was left of the window
@@ -154,7 +155,7 @@ export function Tip(props: {
       // tip starts at the left edge of the window" and pinned every one to the
       // margin.
       onSettled(() => {
-        if (tip !== undefined) place(tip)
+        if (tip !== undefined) place(tip, drawn.at)
         // A fixed tip does not scroll with what it is about, so the pane moving
         // under it is the same news as the pointer leaving. Captured, because it
         // is the pane that scrolls rather than the window.
@@ -167,9 +168,9 @@ export function Tip(props: {
       // effect wrote the new text ahead of this one (creation order), so the
       // rectangle read here is already the widened one.
       createEffect(
-        () => props.text,
-        () => {
-          if (tip !== undefined) place(tip)
+        () => { void props.text; return drawn.at },
+        (want) => {
+          if (tip !== undefined) place(tip, want)
         },
       )
 

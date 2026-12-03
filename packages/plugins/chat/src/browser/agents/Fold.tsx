@@ -124,7 +124,7 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
           (`../chat/Fetching.tsx`). */}
       <Fetching chat={props.chat} />
       <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
-        <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} />
+        <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
         <div class={{ [FOOT]: props.page === true, contents: props.page !== true }}>
           <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
           <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />

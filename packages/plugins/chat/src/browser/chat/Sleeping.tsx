@@ -22,22 +22,23 @@
  */
 
 import { Result } from "effect"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { createSignal, For, Show } from "solid-js"
 import { runAsync } from "@olai/web/client/run.ts"
-import { agentReadings } from "../agents/reading.ts"
 import { chatWire } from "../wire.ts"
 import { TESTID } from "../../testids.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { createNow } from "./elapsed.ts"
 import type { Chat } from "./state.ts"
-import { addressOf, sameAddress } from "./address.ts"
-import { nodeAgentOf, saidOf, sleepWords } from "./sleeping.ts"
+import type { NodeAgentRow } from "../../wire.ts"
+import { saidOf, sleepWords } from "./sleeping.ts"
 
-export function Sleeping(props: { readonly chat: Chat }) {
-  const to = createMemo(() => addressOf(props.chat.state()), { equals: sameAddress })
-  const row = createMemo(() => nodeAgentOf(agentReadings()?.agents.rows() ?? [], to()))
+/** THE ROW IS HANDED IN by the line that draws this ({@link ./Standing.tsx}),
+ *  which already asked whether there is one: asking twice would be two memos
+ *  over the roster for one question, and the second of them would answer a
+ *  new-but-equal row on every frame of a directory where any agent moved. */
+export function Sleeping(props: { readonly chat: Chat; readonly row: NodeAgentRow | undefined }) {
   const [problem, setProblem] = createSignal<string>()
-  return <Show when={row()}>{(held) => {
+  return <Show when={props.row}>{(held) => {
     // THE ITEM'S OWN CLOCK, at the resolution the phrases need
     // ({@link ./elapsed.ts}) — and created HERE rather than in the component body,
     // because the ticking has to be owned by the thing that needs it. `Standing`

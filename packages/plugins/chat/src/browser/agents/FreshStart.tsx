@@ -155,9 +155,13 @@ export function FreshStart(props: {
       </span>
     </Show>
     <Show when={saying.said()}>{said => <SaidLine said={said()} testid={TESTID.chatFreshSaid} class="mt-1 text-label" />}</Show>
-    <Show when={menu()}>
-      {(anchor) => <Loading><EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
-        engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} /></Loading>}
-    </Show>
+    {/* THE BOUNDARY IS DRAWN WITH THE LINE, not with the menu: one made the
+        moment a press lands has never revealed, so it shows its fallback for
+        the few milliseconds the chunk takes — a flicker under the pointer.
+        Revealed once, it holds the change instead. */}
+    <Loading><Show when={menu()}>
+      {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
+        engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} />}
+    </Show></Loading>
   </span>
 }

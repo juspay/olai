@@ -151,6 +151,9 @@ export const createName = (opts: FollowName): NameState => {
           setStarted(landed.startedAt)
         })
       },
+      // NAMED, because this root is detached: a diagnostic about it would
+      // otherwise say "effect" and leave the reader to guess which one.
+      { name: "deployment-name" },
     )
     return { called, started, dispose }
   }))

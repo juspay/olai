@@ -33,10 +33,13 @@
  *     one direction that still needs saying: while a modal is up, the panels
  *     UNDERNEATH ask this stack whether a gesture is theirs, and the answer
  *     has to be no;
- *   - the chat composer's completion (`chat/CompletionMenu.tsx`) — the box
- *     over the message input, drawing the agent's commands under a `/` and the
- *     directory's files under an `@`; a capture-phase listener that takes the
- *     key before anything else on the page can see it.
+ *   - the chat composer (`chat/Composer.tsx`) — the box over the message
+ *     input, drawing the agent's commands under a `/` and the directory's
+ *     files under an `@`; a capture-phase listener that takes the key before
+ *     anything else on the page can see it. The COMPOSER holds it rather than
+ *     the list it draws: a take that empties the rows unmounts the list, and a
+ *     ticket that went off the page with it left the next key in the same task
+ *     to the message instead of to the completion.
  *
  * `claims.test.ts` sweeps that list, in both directions.
  *

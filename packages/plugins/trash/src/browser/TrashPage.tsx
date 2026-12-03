@@ -162,7 +162,7 @@ function Branch(props: {
   const putBack = async () => {
     const answer = await applying(
       { verb: "untrash", id: props.row.at.node.id },
-      undo.record,
+      undo().record,
     )
     // A landed put-back removes this row on the next frame, so what lingers
     // here is the half worth reading in place: the refusal, verbatim, or a

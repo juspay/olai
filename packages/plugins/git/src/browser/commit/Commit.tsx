@@ -262,13 +262,23 @@ export function Commit() {
           {line()}
         </button>
       </Show>
-      {/* Out of the header entirely — see the header comment. */}
-      <Show when={panel.open() && !inert() ? panel.at() : null}>
-        {(at) => (
-          <Portal>
-            <Panel commit={commit} now={now()} at={at()} inside={panel.setPanel} />
-          </Portal>
-        )}
+      {/* Out of the header entirely — see the header comment.
+
+          TWO `<Show>`s, and the split is the point: WHETHER the panel is up is
+          this component's own state, while WHERE it goes is a MEASUREMENT the
+          popover takes off the trigger's box (`../popover.ts`'s `measure`).
+          One condition over both read the open state and the
+          measured box together, so a press ran it once against the new open
+          state with the box from before and again when the measurement landed
+          — the panel's first frame was the stale placement (Solid's
+          EFFECT_RELAY_TEAR). Asked separately, the measurement moves only the
+          box it is about. */}
+      <Show when={panel.open() && !inert()}>
+        <Portal>
+          <Show when={panel.at()}>
+            {(at) => <Panel commit={commit} now={now()} at={at()} inside={panel.setPanel} />}
+          </Show>
+        </Portal>
       </Show>
     </>
   )

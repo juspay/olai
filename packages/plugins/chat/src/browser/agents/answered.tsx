@@ -24,7 +24,6 @@ import {
   NO_AGENT_ROSTER,
 } from "olai-plugin-chat/wire"
 import { run } from "@olai/web/client/run.ts"
-import { unreadOf } from "../../attention.ts"
 import type { Row } from "./roster.ts"
 import { chatWire } from "../wire.ts"
 
@@ -97,18 +96,18 @@ export interface Roster {
 export function createAgents(): Roster {
   const engineCell = chatWire().cells.engines.use()
   const cell = chatWire().cells.agents.use()
-  // `unread` IS DERIVED HERE, once per frame — the wire carries the two
+  // `unread` IS DERIVED PER ROW, in the table below: the wire carries the two
   // instants and nothing compares them for a reader
-  // (`../../attention.ts`'s `unreadOf`). One map per roster frame, and a frame
-  // that moved no row never arrives at all: the cell's `equals` is what keeps
-  // this off the paint path of a directory whose agents are sitting still.
-  const rows = createMemo(() => (cell.value() ?? NO_AGENT_ROSTER)
-    .map(row => ({ ...row, unread: unreadOf(row) })))
-  // THE SAME ROWS BY KEY, as a keyed projection rather than one `Map` every
-  // reader shares — `./table.ts` says why, and its browsertest holds the
-  // count. A node's key is its id and a note's is `/` and its path, so one
-  // table answers both.
-  const byKey = createRosterTable(rows)
+  // (`../../attention.ts`'s `unreadOf`). The frame itself is read whole and
+  // copied nowhere — a copy of every row in one scope subscribed that scope to
+  // every leaf of the cell.
+  const frame = createMemo(() => cell.value() ?? NO_AGENT_ROSTER)
+  // THE ROWS BY KEY, as a keyed projection rather than one `Map` every reader
+  // shares — `./table.ts` says why, and its browsertest holds the count. A
+  // node's key is its id and a note's is `/` and its path, so one table answers
+  // both; the list every region draws is the same cells, in the frame's order.
+  const byKey = createRosterTable(frame)
+  const rows = byKey.rows
   // A NOTE IS NAMED BY ITS FILE, and the server has already done the naming:
   // the row's title is the note's name (`plan` for `notes/plan.md`) and its
   // `file` is the path. What is left for the browser is the MARK, which is a

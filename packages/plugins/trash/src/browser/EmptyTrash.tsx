@@ -92,7 +92,7 @@ export function EmptyTrash(props: {
     // The answer is handed straight through: a refusal is the ops layer's own
     // sentence and a landed write may have a nudge, and `say` reads
     // `undefined` as "nothing to report" rather than as a sentence.
-    const answer = await applying({ verb: "emptyTrash", was: going() }, undo.record)
+    const answer = await applying({ verb: "emptyTrash", was: going() }, undo().record)
     confirm.done()
     say(answer)
   }

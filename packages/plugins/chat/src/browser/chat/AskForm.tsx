@@ -55,8 +55,11 @@ export function AskForm(props: {
   const waiting = () => ask().outcome === null
   // A `ref` callback has no owner in Solid 2, so the form registers itself
   // here — where its cleanup belongs — and the ref only keeps the element.
+  // WHETHER IT IS STILL WAITING is not registered with it: the row says so on
+  // itself (`data-asking` below), which is what the reveal measures rather
+  // than a second copy of the same fact kept in this tab's graph.
   let element: HTMLElement | undefined
-  forms?.register(() => element, waiting)
+  forms?.register(() => element)
   /** WHERE THIS QUESTION SENDS THEM, for the one elicitation that asks for no
    *  fields at all (ACP's URL mode): the row draws a card instead of a form,
    *  and the only move a person has is to dismiss it. */
@@ -122,8 +125,8 @@ export function AskForm(props: {
    * Reading the row rather than the reply also covers the endings that are
    * nobody's click — the agent withdrawing it, another tab answering it.
    */
-  createEffect(() => ask().outcome != null, over => {
-    if (over) forgetDraft(props.entry.id)
+  createEffect(() => ({ over: ask().outcome != null, id: props.entry.id }), seen => {
+    if (seen.over) forgetDraft(seen.id)
   })
 
   return (

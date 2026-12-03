@@ -1,6 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
 import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
-import { createEffect, flush, omit } from "solid-js"
+import { createEffect, createSignal, flush, omit } from "solid-js"
 import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
 import { useShown, useHere } from "olai-plugin-navigation/routing"
 import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
@@ -165,6 +165,29 @@ export function Dropdown(props: {
   let lastFocused: HTMLElement | undefined
   const focusAfterMount = focusMenuAfterMount(shown)
   const mount = overlayRoot()
+  /** The open panel's own element, taken from its ref. */
+  const [panel, setPanel] = createSignal<HTMLElement>()
+  /**
+   * WHICH PAGE this panel belongs to, written ONTO the element rather than
+   * handed to Kobalte as a prop.
+   *
+   * It was a spread of the computed key (`PAGE_SUBJECT`), and a spread into a
+   * COMPONENT is a source the props merge calls on every key it is asked for
+   * — so Kobalte reading a prop of its own in its body read this pane's index
+   * with nothing tracking it, once per lookup. The attribute is this file's to
+   * write and the element is right here (`./Panel.tsx` does the same for the
+   * submenu's).
+   */
+  createEffect(
+    () => {
+      const el = panel()
+      return el === undefined ? undefined : { el, subject: String(here()) }
+    },
+    (at) => {
+      if (at === undefined) return
+      at.el.setAttribute(PAGE_SUBJECT, at.subject)
+    },
+  )
   const rememberFocus = (event: FocusEvent) => {
     // FIRST, PENDING WRITES LAND. An item focused from outside its list (a
     // submenu closing back onto its trigger, an entry focused after the list
@@ -178,7 +201,8 @@ export function Dropdown(props: {
     // effects, this call runs inside that effect, does nothing, and the page
     // prints FLUSH_IN_EFFECT_CALLBACK. The proof it is still needed:
     // `menu_panel.feature:58` and `:131` fail without it and its twin in
-    // `./Panel.tsx`.
+    // `./Panel.tsx`. The allowance ledger names that finding by this
+    // function's name (`@olai/web/solid-diagnostics`), so keep the name.
     flush()
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the
@@ -303,8 +327,8 @@ export function Dropdown(props: {
       <DropdownMenu.Portal mount={mount}>
       <ViewportContent
         nested={nested}
-        {...{ [PAGE_SUBJECT]: String(here()) }}
         ref={(el: HTMLElement) => {
+          setPanel(el)
           // AND THE CARET GOES IN. Kobalte's own mount focus
           // (`onOpenAutoFocus`) is the same job, and a portal makes it
           // fire on every open — the content unmounts when the menu shuts.

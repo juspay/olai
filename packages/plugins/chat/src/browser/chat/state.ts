@@ -279,7 +279,7 @@ export const createChatState = (conv: PanelAddress, expected?: Conversing | null
     if (expected !== undefined && next.session !== null
       && (expected === null || next.session.id !== expected.session || agentIn(next)?.id !== expected.agent)) return CHAT_OFF
     return next
-  })
+  }, { name: "chat.served" })
 }
 
 /**
@@ -347,7 +347,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     if (row === undefined || held === null) return row
     const text = grownText(row, held)
     return text === row.text ? row : { ...row, text }
-  })
+  }, { name: "chat.grown" })
 
   /**
    * One row's value — with whatever is still being said laid onto it, when it
@@ -376,7 +376,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   /** WHICH SESSION THIS TAB IS BEING SERVED — the one field of the state cell
    *  that the map below is about, read APART from the rest of it so a frame
    *  that moved the status or the upload scope does not re-mint what it holds. */
-  const sessionId = createMemo(() => served().session?.id ?? null)
+  const sessionId = createMemo(() => served().session?.id ?? null, { name: "chat.sessionId" })
 
   /**
    * EVERY ROW THIS TAB HOLDS, ACROSS RE-SEEDS — one map, for one session.
@@ -441,7 +441,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     })
     registering = false
     return { held, restarts: folded }
-  })
+  }, { name: "chat.holding" })
 
   /**
    * THE RE-SEEDS, COUNTED — the fold's own value, COMPARED.
@@ -454,7 +454,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * for the same reason. `undefined` is the fold's one absent state (no
    * snapshot yet), and no re-seed has happened then either.
    */
-  const revision = createMemo(() => holding().restarts() ?? 0)
+  const revision = createMemo(() => holding().restarts() ?? 0, { name: "chat.revision" })
 
   const [earlierLoading, setEarlierLoading] = createSignal(false)
 
@@ -468,18 +468,27 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * re-seed, a new row, a clear), when a page lands, and when the session
    * changes under the tab; the ordering is {@link ./order.ts}'s, one walk
    * below, so this map stays unordered.
+   *
+   * THE WINDOW IS BOTH OF ITS LISTS, which is the whole of what "in the live
+   * window" means: a subagent's call is in the window and is deliberately NOT
+   * in its column ({@link ./order.ts}'s `cut` files it under the frame that
+   * spawned it). Measured against the column alone, every filed row read as
+   * history — and history is cut on its own, where the frame it is filed under
+   * is not, so the conversation drew the whole fan-out back in its column
+   * behind a rail. One row belongs to one list.
    */
   const history = createMemo(() => {
     const { held } = holding()
     revision()
     pulls()
     const inWindow = new Set(window.keys())
+    for (const lane of window.lanes().values()) for (const key of lane) inWindow.add(key)
     return new Map([...held].filter(([key]) => !inWindow.has(key)))
-  })
+  }, { name: "chat.history" })
 
   /** ... ordered and cut the way the fold cuts its own — one walk, rebuilt only
    *  when a page lands or the window re-seeds. */
-  const older = createMemo(() => orderOf([...history().values()]))
+  const older = createMemo(() => orderOf([...history().values()]), { name: "chat.older" })
 
   /**
    * One row's value — with whatever is still being said laid onto it, when it
@@ -508,8 +517,20 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
 
   /** THE COLUMN, whole: the pulled pages above the live window. Every history
    *  `seq` is below every window `seq` and nothing is in both, so the two lists
-   *  concatenate in conversation order with no merge. */
-  const rows = createMemo(() => [...older().keys, ...window.keys()])
+   *  concatenate in conversation order with no merge.
+   *
+   *  BY VALUE, because the halves it joins are minted rather than kept: the
+   *  window hands back the array it already had when a frame moved nothing,
+   *  but {@link history} is a fresh map and {@link older} a fresh pair on every
+   *  frame that re-reads them — a session arriving, a page landing, a row
+   *  being filed into a lane. Spreading two lists that did not move into a new
+   *  array is a list that is never equal to itself, and everything reading the
+   *  column (`<For>`, the row above each row, the reveal's `wholeYet`) re-runs
+   *  on it. The compare is the same walk the spread is. */
+  const rows = createMemo(() => [...older().keys, ...window.keys()], {
+    name: "chat.rows",
+    equals: (was, now) => was.length === now.length && was.every((key, at) => key === now[at]),
+  })
 
   /** ... and the LANES, the same way: an agent's calls are never split across
    *  the boundary (its calls are newer than the frame that sent it out), so the
@@ -520,7 +541,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     if (pulled.size === 0) return live
     if (live.size === 0) return pulled
     return new Map([...pulled, ...live])
-  })
+  }, { name: "chat.lanes" })
 
   /**
    * THE OLDEST `seq` THIS TAB KNOWS — read from the WINDOW's first key (the fold
@@ -550,7 +571,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * next page is fetched below ({@link loadEarlier}), so the door's number and
    * the fetch cannot name two different rows.
    */
-  const earlier = createMemo(() => oldest() ?? 0)
+  const earlier = createMemo(() => oldest() ?? 0, { name: "chat.earlier" })
 
   const loadEarlier = (): void => {
     if (earlierLoading() || earlier() === 0) return
@@ -691,11 +712,11 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    */
   const booting = createMemo(() => new Proxy(served(), {
     get: (target, key, receiver) => key === "status" ? "booting" : Reflect.get(target, key, receiver),
-  }))
+  }), { name: "chat.booting" })
   const state: Accessor<ChatState> = createMemo((): ChatState => {
     const now = served()
     return starting() > 0 && now.status === "idle" ? booting() : now
-  })
+  }, { name: "chat.state" })
 
   // ... and this tab's guess lives only until the SERVER has one. The moment
   // the served status is anything but `idle`, the server has taken the story
@@ -703,13 +724,16 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   // and a press still counted here would be a fiction outliving its cause. It
   // is also the bound on the one way the count could stick: a call that never
   // settles never runs its `done`.
-  createEffect(() => served().status, (status) => {
-    if (status !== "idle") setStarting(0)
-  }, { defer: true })
+  //
+  // SAID AS THE BOUNDARY RATHER THAN AS A WRITE: the count forgets itself off
+  // this reading (`./ui.tsx`'s `starting`), so the guess ends in the same
+  // frame the server takes the story rather than in an effect's write after
+  // it — which was `state` being handed one of its own inputs a frame late.
+  ui.taken.bind(() => served().status !== "idle")
 
   /** A verb that opens a conversation: the panel says so from the click, and
    *  stops saying it when the call comes back — however it went. `max(0, …)`
-   *  because the effect above can zero the count while a call is still in
+   *  because the count above can forget itself while a call is still in
    *  flight, and a negative one would report `booting` for every later press
    *  that ended. */
   const opens = (effect: Call<unknown>) => {

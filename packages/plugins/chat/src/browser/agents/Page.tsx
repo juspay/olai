@@ -45,7 +45,10 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
   let alive = true
   const waits = new Set<() => void>()
   onCleanup(() => { alive = false; for (const stop of [...waits]) stop() })
-  const { pair, chat } = createConversation(reading, () => node, shown)
+  // PINNED TO THE ACTIVATION THAT MADE IT, which is what the guards below
+  // already say: a session that outlived its readings answers for nothing, so
+  // the accessor is this one rather than whichever is held later.
+  const { pair, chat } = createConversation(() => reading, () => node, shown)
   // THE CHAT'S UNSENT WORDS are the activation's, not this session's
   // (`./reading.ts`'s `unsent`): a seat is taken down and put back whenever one
   // roster frame cannot read the chat on its note, and a start waiting at a
@@ -66,17 +69,25 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
   // that pair is evicted the moment the sign-in replaces it
   // (`./reading.ts`'s `belongs`). Words moved into that one are words the
   // composer that finally opens never sees.
+  //
+  // THE CONVERSATION OPENING IS WHAT WAKES THIS, and the words are read as a
+  // fact in the apply (`./reading.ts`'s `unsentNow`) rather than tracked in
+  // the compute. They are what this effect CLEARS: reading them was reading
+  // its own input, so the clear woke it a second time and the frame between
+  // the two had the same words in the box and in the composer below it
+  // (Solid's EFFECT_WRITES_OWN_SOURCE).
   createEffect(() => {
     const value = chat()
     const state = value?.state()
-    const text = draft()
     const to = pair()
     if (value === null || to === null || state?.talking?.kind !== "agent" || state.unopened != null
-      || state.session?.id !== to.session || state.talking.id !== to.agent || text === "") return null
-    return { ui: value.ui, key: JSON.stringify([to.agent, to.session]), text }
+      || state.session?.id !== to.session || state.talking.id !== to.agent) return null
+    return { ui: value.ui, key: JSON.stringify([to.agent, to.session]) }
   }, handover => {
     if (handover === null) return
-    keepMessage(handover.ui.messages, handover.key, handover.text, true)
+    const text = reading.unsentNow({ kind: "row", node })
+    if (text === "") return
+    keepMessage(handover.ui.messages, handover.key, text, true)
     setDraft("")
   })
   const ready = (to: Conversing): Promise<Chat | null> => new Promise(resolve => {
@@ -133,12 +144,24 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
 
 /** The page session of a chat row, held for the pane this is drawn in — a
  *  node's or note's own page, and the chat's own page
- *  (`./ChatPage.tsx`). */
+ *  (`./ChatPage.tsx`).
+ *
+ *  THE NODE IS READ HERE AND HANDED DOWN, like `shown` beside it. The lease
+ *  mints its session in a detached root (`./page-owners.ts`), and nothing is
+ *  tracked in there: a `node()` left inside the factory is a read with no
+ *  observer to pull its memo forward, so a pane moving from one chat to the
+ *  next leased a slot under the new node and filled it with a session for the
+ *  one it just left — the panel went on drawing the previous conversation and
+ *  the new one was never opened. Both the key and the session come off the
+ *  SAME read, in this compute, where the read is tracked. */
 export function usePage(node: Accessor<string>) {
   const pane = usePane()
   // Read in this drawing, handed to a session that outlives it.
   const shown = useShown()
-  return createMemo(() => pane === undefined ? undefined : agentReadings()?.page(pane, node(), () => createPageSession(node(), shown)))
+  return createMemo(() => {
+    const id = node()
+    return pane === undefined ? undefined : agentReadings()?.page(pane, id, () => createPageSession(id, shown))
+  })
 }
 
 /** The agent line and, under it, what the conversation has standing. The
@@ -206,7 +229,12 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
 function PlainComposer(props: { readonly node: string; readonly page: PageSession }) {
   const pane = usePane()
   const agents = useAgents()
-  const metadata = () => {
+  /** WHAT THE BOX IS ABOUT, and its own equality: the answer is an object and
+   *  the page's reading hands back a fresh one on every frame of the outline,
+   *  so a memo over it stops nothing by default — the box's name, its note and
+   *  the attributes under them would be rewritten for a title and a count that
+   *  never moved (Solid's UNSTABLE_MEMO_OUTPUT). */
+  const metadata = createMemo(() => {
     const page = pane === undefined ? undefined : pageReadings()?.at(pane.id)?.shows
     return page?.kind === "node" && page.zoomed.kind === "node" && page.zoomed.shows.node.id === props.node
       // THE ROW'S TITLE, BY THE CHAT'S OWN NAMING RULE: a row written as one
@@ -215,7 +243,7 @@ function PlainComposer(props: { readonly node: string; readonly page: PageSessio
       // nobody wrote to be read aloud (`@olai/format`'s `nodeChatTitle`, the
       // rule the roster titles a row with).
       ? { title: nodeChatTitle(page.zoomed.shows.node.title), memory: page.zoomed.under } : null
-  }
+  }, { equals: (was, now) => was?.title === now?.title && was?.memory === now?.memory })
   return <Show when={metadata()}>{node =>
     <AskBox name={node().title} draft={props.page.draft} setDraft={props.page.setDraft}
       starting={props.page.starting} failure={props.page.failure}

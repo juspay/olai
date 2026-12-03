@@ -23,15 +23,24 @@
  * rebuild the paragraph — a machine's row streams no text today, but the
  * account is remade whenever the fold opens and a rebuilt `<code>` is one the
  * marking pass has to write to again.
+ *
+ * WHICH IS WHY THE SENTENCE IS A MEMO. The runs are split out of it, and a
+ * split is a fresh array of fresh objects every time it runs: a caller whose
+ * own memo hands back an equal sentence in a new wrapper would otherwise redo
+ * the split, and `<For>`'s identity keying would throw every span away and
+ * build it again for the same words (Solid's UNSTABLE_LIST_IDENTITY). Gated
+ * on the words themselves, a sentence that did not move wakes nothing here.
  */
 
-import { For } from "solid-js"
+import { createMemo, For } from "solid-js"
 
 import { quotedRuns } from "./quoted.ts"
 
 export function Quoted(props: { readonly said: string }) {
+  const said = createMemo(() => props.said)
+  const runs = createMemo(() => quotedRuns(said()))
   return (
-    <For each={quotedRuns(props.said)}>
+    <For each={runs()}>
       {(run) =>
         run.code
           // THE CHIP IS AUTHORED HERE, where the markdown pipeline's is a

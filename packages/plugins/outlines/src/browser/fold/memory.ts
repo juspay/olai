@@ -317,7 +317,15 @@ const makePref = () => createPreference(FOLDS_KEY, {
   parse: (raw) => memoryOf(parseFolds(raw)),
   print: (memory) => memory.printed,
 })
-const [pref, setPref] = createSignal(makePref())
+/** WHICH PREFERENCE IS IN, as a plain value beside the signal that publishes
+ *  it. The two reads are different questions: what is DRAWN reads the signal
+ *  (the entry is replaced when this tab starts following storage), and the
+ *  two WRITE paths below — both called from imperative places, including the
+ *  landing act's effect callback (`../OutlinePage.tsx`) — ask what is in THIS
+ *  instant, where a signal read could never update (Solid's
+ *  STRICT_READ_UNTRACKED). */
+let standingPref = makePref()
+const [pref, setPref] = createSignal(standingPref)
 
 /** The nodes that are folded right now, by id. */
 export const collapsedNodes: Accessor<ReadonlySet<string>> = () => pref().value().ids
@@ -352,7 +360,34 @@ const standing = (): Folds => combined(pref().stored().byFile, pref().value().by
  * bounded by what the reader has actually shut.
  */
 export const setFolded = (given: ReadonlyArray<Fold>, collapsed: boolean): void => {
-  pref().set(memoryOf(withFolds(standing(), given, collapsed)))
+  standingPref.set(memoryOf(withFolds(standing(), given, collapsed)))
+}
+
+/**
+ * OPEN these, if any of them is shut — the landing act's write
+ * (`../OutlinePage.tsx`), and the only write here that is not a gesture.
+ *
+ * A press derives the memory it leaves where its reads are tracked and writes
+ * it from the handler ({@link setFolded}). The landing cannot: it writes from
+ * an EFFECT, and the question "which of these ancestors is shut" is about the
+ * very memory the answer writes — an effect that asked it in its compute would
+ * re-run on its own write and show the reader the still-folded frame first
+ * (Solid says so, EFFECT_WRITES_OWN_SOURCE). So the act names the CHAIN, which
+ * is a fact about the rows it landed in, and the memory is asked here, in the
+ * instant the write is made: `stored()` is a parse of the entry, not a signal
+ * read a callback could never update — and the entry holds this tab's own
+ * writes too, because every write on this key persists as it applies.
+ *
+ * NOTHING IS WRITTEN when nothing along the chain was shut, which is most
+ * landings: {@link refiled}'s rule and for its reason — a `setItem` per
+ * arrival would wake every other tab of this browser with no news in it.
+ */
+export const openFolds = (given: ReadonlyArray<Fold>): void => {
+  if (given.length === 0) return
+  const now = standingPref.stored().byFile
+  const next = memoryOf(withFolds(now, given, false))
+  if (next.printed === printFolds(now)) return
+  standingPref.set(next)
 }
 
 /**
@@ -384,6 +419,10 @@ export const refiled = (homes: Homes): void => {
  *  because a preference belongs to the browser and a browser is more than one
  *  tab. A fold made in another tab lands here without a reload. */
 export const followFolds = (): (() => void) => {
-  setPref(makePref())
-  return pref().follow()
+  // The one just minted, not the signal's answer: a read after a write is the
+  // committed value until the flush (Solid 2), so `pref().follow()` here
+  // followed the circuit this call replaced.
+  standingPref = makePref()
+  setPref(standingPref)
+  return standingPref.follow()
 }

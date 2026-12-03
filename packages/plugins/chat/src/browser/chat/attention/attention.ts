@@ -33,9 +33,21 @@ export const createAttention = (router: Router, alerts: Channel): void => {
         /** SOMEBODY is looking (the alerts' question) and THIS document is (the
          *  acknowledgement's) — `watching.ts` argues why those are two. */
         const watching = createWatching(() => currentChat() !== undefined, id)
+        // THE QUESTION THE NOTICE WOULD CARRY is read HERE, with the count it
+        // is about: the apply is untracked, so a `shownChat` asked for in
+        // there is the roster, the views and the panel's own question as they
+        // stood whenever this effect last tracked them — and the one thing the
+        // notice must not do is say a question that has moved. It costs this
+        // effect the readership and the question as inputs; nothing it does is
+        // spurious when they move, because an alarm is a count that GREW.
         createEffect(() => {
           const now: Row | undefined = reading()
-          return { row: now, count: now?.waiting ?? 0, watched: watching.watched() }
+          return {
+            row: now,
+            count: now?.waiting ?? 0,
+            watched: watching.watched(),
+            asked: currentChat()?.ui.question.value(),
+          }
         }, (next, before) => {
           const alarm = alarmFor(before, next)
           badges.set(id, alarm.badge)
@@ -43,8 +55,7 @@ export const createAttention = (router: Router, alerts: Channel): void => {
           const now = next.row
           if (alarm.alert && now !== undefined) {
             alerts.chime()
-            const chat = currentChat()
-            void alerts.notify({ ...noticeOf({ session: null, asking: now.waiting }, chat?.ui.question.value(), now.title),
+            void alerts.notify({ ...noticeOf({ session: null, asking: now.waiting }, next.asked, now.title),
               tag: `olai:awaiting:${now.id}`, title: now.title })
           }
         })

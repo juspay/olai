@@ -80,19 +80,25 @@ const choice = <T extends { readonly name: string }>(config: {
   }
 })
 
-/** The OS's polarity, as a signal this activation owns. A runtime with no
+/** The OS's polarity, as a MEASUREMENT this activation owns: a plain value
+ *  beside the media query, not a signal. It is read from outside the graph
+ *  and asked only imperatively — by the fallback, as a theme is shown — and
+ *  a signal answers the value it was written with only after a flush, so the
+ *  listeners below (which run in the same frame as the write) resolved the
+ *  palette the page had just left: an unpicked page flipped to dark went on
+ *  naming Chalk, and painted the browser chrome in it. A runtime with no
  *  `matchMedia` (a unit test's doubles) is read as light and never moves. */
 const osScheme = Effect.acquireRelease(Effect.sync(() => {
   const query = typeof matchMedia === "function" ? matchMedia(DARK_SCHEME) : undefined
-  const [dark, setDark] = createSignal(query?.matches ?? false)
+  let dark = query?.matches ?? false
   const listeners = new Set<() => void>()
   const onChange = (event: MediaQueryListEvent) => {
-    setDark(event.matches)
+    dark = event.matches
     for (const listener of listeners) listener()
   }
   query?.addEventListener("change", onChange)
   return {
-    dark,
+    dark: () => dark,
     onChange: (listener: () => void) => { listeners.add(listener) },
     stop: () => { query?.removeEventListener("change", onChange); listeners.clear() },
   }

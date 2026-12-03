@@ -95,17 +95,28 @@ type Row = typeof CONNECTION | Hung<BarSeat>
 export function Health(props: { readonly slots: RendererSlots }) {
   const seats = createMemo(() => hung("app.header").filter((one) => one.face.place === "cluster"), { equals: sameList })
   /** Every status standing now: the connection first, then each cluster
-   *  seat's in mount order. A seat with no `status` has no vote. */
+   *  seat's in mount order. A seat with no `status` has no vote.
+   *
+   *  HELD STILL while the same statuses stand: the list is minted afresh by
+   *  every upstream move (a seat arriving, a readout changing) and most of
+   *  those moves leave the votes exactly where they were — without the
+   *  comparison the dot's tone, its name and its tip are all recomputed for a
+   *  list that says what it said before. */
   const statuses = createMemo((): ReadonlyArray<BarStatus> => [
     lookOf(connectionReadout()),
     ...seats().flatMap((one) => one.face.status === undefined ? [] : [one.face.status()]),
-  ])
+  ], { equals: sameList })
   /** A row's live tone; a seat with no `status` stands with the quiet. */
   const toneOf = (row: Row): BarTone =>
     row === CONNECTION ? lookOf(connectionReadout()).tone : row.face.status?.().tone ?? "quiet"
-  const rows = createMemo(() => worstFirst<Row>([CONNECTION, ...seats()], toneOf))
+  /** The rows in the order they stand. Same bargain as the statuses above: a
+   *  re-sort that lands on the same order is the same popover. */
+  const rows = createMemo(() => worstFirst<Row>([CONNECTION, ...seats()], toneOf), { equals: sameList })
   const tone = () => worstOf(statuses())
-  let dot: HTMLButtonElement | undefined
+  // THE DOT, as a signal: a door in this seat hangs its panel off it and reads
+  // it where that panel's box is measured, so the element arriving has to be
+  // news (`./contracts/BarDoor.tsx`, `@olai/web`'s `popover.ts`).
+  const [dot, setDot] = createSignal<HTMLButtonElement>()
   const popover = createPopover()
   // The popover's foot, while it is drawn — where a `health` door puts its row.
   const [foot, setFoot] = createSignal<HTMLElement>()
@@ -122,7 +133,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
         <button
           type="button"
           ref={(el) => {
-            dot = el
+            setDot(el)
             popover.setTrigger(el)
           }}
           class={`${ICON_BUTTON} !px-0 md:!w-7`}
@@ -157,7 +168,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
               // pinned this panel to the left edge of the window and under the
               // sidebar. A wrapper that adds no box must not be allowed to
               // answer a question about boxes.
-              style={narrowed(at(), clusterRight(dot))}
+              style={narrowed(at(), clusterRight(dot()))}
               tabindex="-1"
               data-testid={TESTID.healthPanel}
               aria-label="status"
@@ -174,7 +185,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
         )}
       </Show>
       <HealthSeat value={{
-        dot: () => dot,
+        dot,
         foot: () => (popover.open() ? foot() : undefined),
         shut: popover.close,
       }}>

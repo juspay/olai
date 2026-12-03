@@ -68,7 +68,7 @@ export function createRuns(runs: Accessor<CiRuns | undefined>): Runs {
     const held = new Map<string, CiRun>()
     for (const run of (runs() ?? NO_RUNS).runs) held.set(run.id, run)
     return held
-  })
+  }, { name: "ci.byId" })
   return { runOf: (runId) => byId().get(runId) }
 }
 

@@ -87,7 +87,7 @@ export function Shortcuts(props: {
       return
     }
     if (sheet?.open === true) sheet.close()
-  })
+  }, { name: "shortcuts.sheet" })
 
   return (
     <dialog

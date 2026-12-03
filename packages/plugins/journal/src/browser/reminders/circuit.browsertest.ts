@@ -37,12 +37,19 @@ const stage = (boot?: Owed, stored: string | null = null) => settle(createRoot(d
       return () => { released++; press = undefined }
     },
   }
-  createReminders({ today: day, owed, channel, called, ready: () => true,
+  const circuit = createReminders({ today: day, owed, channel, called, ready: () => true,
     state: { on, setOn, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day } },
     go: route => { expect(route).toBe(agendaRoute); calls.push("agenda") },
   })
+  // THE CLAIM IS THE ACTIVATION'S, as it is in the app (`../../browser.tsx`):
+  // the channel hands a press that was waiting for a claimant straight to it,
+  // so claiming from inside the circuit's graph would take that press into an
+  // effect's apply. Released with the circuit, which is what the activation's
+  // `acquireRelease` does.
+  const release = channel.onPress("due", function openAgenda() { circuit.openAgenda() })
   return {
-    dispose, calls, day: (value: string) => { onTheClock = value; setDay(value); flush() }, owed: wrote(setOwed),
+    dispose: () => { release(); dispose() },
+    calls, day: (value: string) => { onTheClock = value; setDay(value); flush() }, owed: wrote(setOwed),
     spent: () => spent,
     // Another tab spending a day: the entry moves, and nothing in this tab's
     // graph is told — which is exactly how a storage write arrives.
@@ -139,7 +146,7 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
       state: { on: () => true, setOn: () => {}, spent: () => spent, say: day => { spent = day } },
       called: () => undefined, go: () => {},
-      channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {}, onPress: () => () => {} },
+      channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {} },
     })
     return { dispose, day: (value: string) => { onTheClock = value; setDay(value) }, spent: () => spent, calls }
   })

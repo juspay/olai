@@ -105,6 +105,7 @@ import { heard, mediaHref } from "@olai/surface"
 import {
   createEffect,
   createMemo,
+  createRenderEffect,
   createSignal,
   onCleanup,
   onSettled,
@@ -611,6 +612,31 @@ export function Hypertext(props: { readonly file: string }) {
     if (seen && latest !== undefined) reported(latest)
   })
 
+  /**
+   * WHAT THE NEXT POINTING IS MADE OF, as plain values beside the signals that
+   * carry them.
+   *
+   * {@link show} is called from the frame's own `ref`, from a timer and from
+   * the re-pointing effect's apply, and none of those is a tracking scope: a
+   * read taken in one of them is a value nothing can follow. WHICH of them
+   * points is decided upstream — this only measures what a pointing would be
+   * made of, and writes no signal.
+   *
+   * A RENDER EFFECT because the first pointing is the element's `src`, set
+   * from the `ref` before insertion (which is what keeps an `about:blank`
+   * load out of this frame's history — see the `ref` below), so these values
+   * have to stand before the element is made.
+   *
+   * `landing.owed()` is read HERE and nowhere else: the re-pointing effect
+   * must not take it as an input, because a landing being SPENT is not a
+   * reason to fetch the file again.
+   */
+  let aim!: Pointed & { readonly file: string }
+  createRenderEffect(
+    () => ({ file: props.file, rev: rev(), at: landing.owed() }),
+    (next) => { aim = next },
+  )
+
   /** The file itself, at its own address on the media route — a fresh URL every
    *  time, for {@link VISIT}'s reason. */
   const show = () => {
@@ -641,8 +667,8 @@ export function Hypertext(props: { readonly file: string }) {
     // to find the id, and the anchor's position has to come back out — and a
     // landing spent by a frame that turned out to have no such id would be an
     // act nobody performed.
-    const at = landing.owed()
-    point(`${mediaHref(props.file)}?${VISIT}=${visits}${anchor(at)}`, { rev: rev(), at })
+    const at = aim.at
+    point(`${mediaHref(aim.file)}?${VISIT}=${visits}${anchor(at)}`, { rev: aim.rev, at })
   }
 
   /** Put the file back, or — once the budget is out — nothing at all, which is

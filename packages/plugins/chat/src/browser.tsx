@@ -225,7 +225,7 @@ import { alertsChannel } from "olai-plugin-alerts/contract"
 import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { holdPluginsDoor } from "./browser/plugins-door.ts"
 import { createAttention } from "./browser/chat/attention/attention.ts"
-import { createRoot, runWithOwner, Show } from "solid-js"
+import { createEffect, createRoot, runWithOwner, Show } from "solid-js"
 import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
 import { isCurrent } from "./browser/agents/here.ts"
@@ -239,7 +239,12 @@ export const components = {
     const roster = () => agentReadings()?.agents
     yield* renderer.contribute(thumbSeats, {
       order: 30,
-      body: () => <Show when={roster()}>{agents => <AgentsProvider value={agents()}><ChatsThumb reveal={geometry.revealSidebar} /></AgentsProvider>}</Show>,
+      // KEYED, because the roster is a CONTEXT VALUE: a provider reads its
+      // value once, in its own body, so handing it the `<Show>`'s narrowed
+      // accessor is a read that never updates. Keyed, the callback is given
+      // the roster itself and the subtree is rebuilt when a replacement
+      // activation installs one — which is what a new context value is.
+      body: () => <Show when={roster()} keyed>{agents => <AgentsProvider value={agents}><ChatsThumb reveal={geometry.revealSidebar} /></AgentsProvider>}</Show>,
     })
   }) }),
   /** THE SHELL'S BREAKPOINT, DECLARED — a component of its own, so the chat
@@ -267,13 +272,28 @@ export const components = {
     yield* Effect.acquireRelease(Effect.sync(() => holdPalette(control)), stop => Effect.sync(stop))
     const router = yield* navigationService
     yield* Effect.acquireRelease(Effect.sync(() => holdNavigation(router)), stop => Effect.sync(stop))
+    // WHAT THE PANES ARE DRAWING, as a plain list beside the signals that say
+    // so. The door below is a VERB: it is called from a press and from an
+    // effect's apply (vault-plugins' beside line), and neither is a tracking
+    // scope — a read of the panes inside it would answer once and never
+    // again, which is what Solid says when it warns. One root, owned by this
+    // activation and released with it, keeps the answer in step; the verb
+    // reads the record.
+    const drawn = yield* Effect.acquireRelease(
+      Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
+        let routes: ReadonlyArray<Route> = []
+        createEffect(() => router.panes().map((pane) => pane.route()), seen => { routes = seen })
+        return { at: () => routes, dispose }
+      }))),
+      owner => Effect.sync(owner.dispose),
+    )
     yield* (yield* Offers).own(BESIDE, () => ({
       open: ({ item, from }) => {
         // THE DRAWN-ONCE RULE, as every face in this row reads it
         // (`./browser/agents/beside.ts`): a pane that already has this
         // conversation is focused rather than a second one opened — including
         // the pane the press came from, which is already there.
-        const at = drawnIn(router.panes().map((pane) => pane.route()), itemKey(item))
+        const at = drawnIn(drawn.at(), itemKey(item))
         if (at !== null) router.focus(at)
         else router.openRight(from, chatRouteOf(item))
       },

@@ -64,7 +64,7 @@ export interface Live {
  *  writes it, and {@link putPath} writes it and publishes it together.
  *  `takeDown` writes it itself, and the effect that takes down a withdrawn
  *  level trims it there without publishing (see `takeDown`). */
-const memory = createSignal<ReadonlyArray<Step>>([])
+const memory = createSignal<ReadonlyArray<Step>>([], { name: "levels.path" })
 let openNow: ReadonlyArray<Step> = []
 const putPath = (next: ReadonlyArray<Step>): void => { openNow = next; memory[1](next) }
 
@@ -86,8 +86,11 @@ export interface LevelHost {
   readonly touched: () => void
   /** The root's own query, emptied when the first level opens. */
   readonly leaveRoot: () => void
-  /** The list starts over at the top; `chosen` is whether a row is lit. */
-  readonly relist: (chosen: boolean) => void
+  /** The list starts over at the top. Whether a row is LIT is the palette's
+   *  own reading of how deep the levels stand — not said here, because a
+   *  level taken down by the effect below would then be answered a flush
+   *  late (`./Palette.tsx`'s `chosen`). */
+  readonly relist: () => void
   /** Nothing said and nothing refused any more. */
   readonly hush: () => void
   readonly say: (said: Said) => void
@@ -159,10 +162,10 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   const openLive = (step: Step): Live =>
     runWithOwner(owner, () => createRoot((dispose) => {
       const { level, source: adapter } = step
-      const typed = createMemo(() => path().find((one) => one.serial === step.serial)?.text ?? "")
+      const typed = createMemo(() => path().find((one) => one.serial === step.serial)?.text ?? "", { name: "level.typed" })
       const scope: LevelScope = { typed, signal: step.controller.signal }
       const computed = <R,>(rows: LevelRows<R>, filter: (text: string, rows: ReadonlyArray<R>) => ReadonlyArray<R>): Accessor<ReadonlyArray<R>> => {
-        if (typeof rows !== "function") return createMemo(() => filter(typed(), rows))
+        if (typeof rows !== "function") return createMemo(() => filter(typed(), rows), { name: "level.rows" })
         try {
           return rows(scope)
         } catch (fault) {
@@ -221,18 +224,34 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     equals: (was, now) =>
       was.length === now.length
       && was.every((step, at) => step.serial === now[at]!.serial && step.busy === now[at]!.busy),
+    name: "levels.shape",
   })
+  /** THE LAST CUT, kept so the same cut of the same list is the SAME ARRAY.
+   *  A cut mints a fresh array on every run, and the reading below runs
+   *  whenever a contribution moves — so by identity the depth, the crumbs and
+   *  every row under them re-answered a question whose answer had not moved
+   *  (Solid says so: UNSTABLE_MEMO_OUTPUT). An EQUALITY GATE is the wrong
+   *  spelling of it: the lives are republished whole when a level opens or
+   *  goes, and a gate over their contents swallows that news. */
+  let cutOf: ReadonlyArray<Live> | undefined
+  let cutAt = -1
+  let cutWas: ReadonlyArray<Live> | undefined
   const standingLives = createMemo(() => {
     const steps = shape()
     const all = lives()
     const aligned = all.findIndex((one, at) => steps[at]?.serial !== one.serial)
     const upTo = Math.min(standing(steps, stands(host.adapters())), aligned === -1 ? all.length : aligned)
-    return upTo === all.length ? all : all.slice(0, upTo)
-  })
+    if (upTo === all.length) return all
+    if (cutOf === all && cutAt === upTo && cutWas !== undefined) return cutWas
+    cutOf = all
+    cutAt = upTo
+    cutWas = all.slice(0, upTo)
+    return cutWas
+  }, { name: "levels.standing" })
   const depth = () => standingLives().length
   /** The top level's live rows — the same object for as long as that level is
    *  on top, so what draws it is not woken by typing. */
-  const topLive = createMemo(() => standingLives().at(-1))
+  const topLive = createMemo(() => standingLives().at(-1), { name: "levels.topLive" })
   /**
    * One `{ serial, id, label }` per standing level, read by the crumb buttons
    * and the box's name. `mapArray` over the serials makes each crumb ONE
@@ -241,17 +260,18 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    */
   const serials = createMemo(() => standingLives().map((live) => live.serial), {
     equals: (was, now) => was.length === now.length && was.every((serial, at) => serial === now[at]),
+    name: "levels.serials",
   })
   const crumbs = createMemo(mapArray(serials, (serial): Crumb => {
     const step = untrack(shape).find((one) => one.serial === serial)!
     return { serial, id: step.id, label: step.label }
-  }))
+  }), { name: "levels.crumbs" })
   const top = createMemo(() => {
     const live = standingLives().at(-1)
     if (live === undefined) return undefined
     const step = path().find((one) => one.serial === live.serial)
     return step === undefined ? undefined : { live, step }
-  })
+  }, { name: "levels.top" })
   const valueTop = (): ValueTop | undefined => {
     const at = top()
     if (at === undefined || at.live.level.kind !== "value") return undefined
@@ -281,12 +301,12 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   }
   /** The top level's own few facts, each its own memo so a keystroke — which
    *  replaces the step — wakes only what reads the text. */
-  const busy = createMemo(() => top()?.step.busy ?? false)
-  const chosenId = createMemo(() => valueTop()?.chosen?.id)
+  const busy = createMemo(() => top()?.step.busy ?? false, { name: "levels.busy" })
+  const chosenId = createMemo(() => valueTop()?.chosen?.id, { name: "levels.chosenId" })
   const options = createMemo(() => {
     const at = top()
     return at?.live.level.kind === "value" ? at.live.options() : undefined
-  })
+  }, { name: "levels.options" })
 
   const [announced, setAnnounced] = createSignal("")
   const announce = (to: ReadonlyArray<Step>) =>
@@ -320,8 +340,11 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     host.touched()
     openNow = kept
     liveNow = remaining
-    if (how.publish) { memory[1](kept); publishLives(remaining) }
-    host.relist(kept.length > 0)
+    // A VERB STARTS THE LIST OVER; the effect that takes a WITHDRAWN level
+    // down does not, for the same reason it does not publish: the cut is
+    // already on screen, and a cursor written from there would be a second
+    // frame of the list the reader is already looking at.
+    if (how.publish) { memory[1](kept); publishLives(remaining); host.relist() }
     host.hush()
     announce(kept)
     for (const live of gone) live.dispose()
@@ -345,7 +368,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     if (below === undefined) host.leaveRoot()
     putPath(steps)
     putLives([...liveNow, live])
-    host.relist(true)
+    host.relist()
     host.hush()
     announce(steps)
     host.focus()
@@ -383,7 +406,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     host.touched()
     putPath(opened.map((one) => one.step))
     putLives(opened.map((one) => one.live))
-    host.relist(opened.length > 0)
+    host.relist()
     announce(opened.map((one) => one.step))
     for (const live of gone) live.dispose()
   }
@@ -442,6 +465,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
       takeDown(fall.to, { focus: false, publish: false })
       if (fall.lost !== undefined) fellBack(fall.lost)
     },
+    { name: "levels.fall" },
   )
 
   const type = (text: string) => {
