@@ -6,7 +6,9 @@ if [[ -z "${ODU_SHARD_INDEX+x}" && -z "${ODU_SHARD_TOTAL+x}" ]]; then
   browser_paths=$(git ls-files '*.browsertest.ts')
   if [[ -n "$browser_paths" ]]; then
     mapfile -t browser_files <<< "$(printf '%s\n' "$browser_paths" | LC_ALL=C sort | sed 's|^|./|')"
-    bun test --conditions browser "${browser_files[@]}"
+    # Solid's development build: the one that names a mistake
+    # (`scripts/solid-diagnostics-preload.ts` refuses any other).
+    bun test --conditions browser --conditions development "${browser_files[@]}"
   fi
   # The parser and the page's pipeline again under micromark's development
   # build, which is the one the client ships (see the justfile's `test`).
@@ -77,7 +79,8 @@ console.log(`test shard ${index + 1}/${total}: ${shard.files.length} files, esti
 const shipped = file => /^packages\/(prose|markdown-ui)\//.test(file) && !browser(file)
 const legs = [
   { conditions: [], selected: shard.files.filter(file => !browser(file)) },
-  { conditions: ["--conditions", "browser"], selected: shard.files.filter(browser) },
+  // Solid's development build, as above.
+  { conditions: ["--conditions", "browser", "--conditions", "development"], selected: shard.files.filter(browser) },
   { conditions: ["--conditions", "development"], selected: shard.files.filter(shipped) },
 ]
 for (const leg of legs) {

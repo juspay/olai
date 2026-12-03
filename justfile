@@ -125,27 +125,32 @@ typecheck: install
 
 # Unit tests. THREE commands, one leg — and the second and third are not more suites.
 #
-# `bun test` resolves SolidJS's SERVER build, where a memo never re-runs,
-# `createResource` throws outright, an EFFECT never runs at all and `isServer`
-# is true (which is what `@solid-primitives/scheduled` reads to turn `debounce`
-# into a function that does nothing). That is fine for nearly everything (the
-# packages that are not the browser want that resolution, and most of the
-# client's own Solid tests stick to signals and memos), and it is why the tab's
-# bench asks for `--conditions browser` explicitly. But a rule whose whole
-# subject is reactive cannot be asked under it — and worse than failing, it
-# PASSES, having run none of the code it names. Two are: `settled.ts`, the asker
-# every shortlist door in the client is built on, and `fold/refiling.ts`, which
-# decides when this browser asks where its folded ids now live and how many
-# times an answer may be applied. So their cases run under the browser
-# condition, here, where they fail this leg like any other test rather than
-# living in a lane nobody runs.
+# `bun test` resolves SolidJS's SERVER build, where a memo never re-runs, an
+# EFFECT never runs at all, a write shows at once and `isServer` is true (which
+# is what `@solid-primitives/scheduled` reads to turn `debounce` into a
+# function that does nothing). That is fine for nearly everything (the
+# packages that are not the browser want that resolution), and it is why the
+# tab's bench asks for the browser build explicitly. But a rule whose whole
+# subject is reactive — a write followed by a read, a memo re-running, an
+# effect — cannot be asked under it, and worse than failing, it PASSES, having
+# run none of the code it names. So every such test is a `.browsertest.ts` and
+# runs in the SECOND command, here, where it fails this leg like any other
+# test rather than living in a lane nobody runs.
+#
+# THE SECOND COMMAND IS SOLID'S DEVELOPMENT BUILD (`--conditions browser
+# --conditions development`): the only build that both runs effects and names
+# a mistake. A write inside an owned scope throws there and is silent in
+# production; a read that will never update is reported there and nowhere
+# else. `scripts/solid-diagnostics-preload.ts` fails a test on ANY diagnostic
+# Solid raises, with the attribution engine on, and refuses a second command
+# that resolved the production build.
 #
 # WHICH BUILD RESOLVES IS ALSO WHAT COMPILES THE JSX. Bun's own JSX emits an
 # import Solid 2 does not publish, so a test that reaches a `.tsx` would not
 # load at all; `bunfig.toml` preloads `scripts/solid-jsx-preload.ts`, which
 # puts Solid's compiler in front of it and asks the resolver which build this
-# process got — server output for the first command, DOM output under
-# `--conditions browser`. One compiler, the client build's own
+# process got — server output for the first command, DOM output with
+# development names for the second. One compiler, the client build's own
 # (`packages/web/src/solid-jsx.ts`).
 #
 # The FILENAME is what keeps the two runs apart: bun discovers `.test.` /
@@ -182,6 +187,12 @@ typecheck: install
 # one commit having minted none — and it is gone with the loop: the quiet window
 # is the server's now (`@olai/ops`' `loop.ts`), so what used to need a browser
 # resolution is an ordinary unit test one package down.
+#
+# Under Solid 2 the list is a rule rather than a list: every plain test whose
+# subject was a write read back, a memo re-running or an effect moved here
+# (undo, drafts, the commit selection, the clock's wake, the inline picker and
+# the rest), and one that mixed both kinds was split, its pure half staying in
+# the first command.
 #
 # The THIRD runs the parser's and the page pipeline's own tests again
 # (`packages/prose`, `packages/markdown-ui`) under the `development`
