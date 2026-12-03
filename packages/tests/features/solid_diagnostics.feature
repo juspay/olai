@@ -44,4 +44,4 @@ Feature: A Solid diagnostic fails the scenario that raised it
     Then the plugin page is "on"
     When I click sidebar file "colours.olai"
     Then the row "amber" wears a swatch for "#ff8800"
-    And Solid has raised "STRICT_READ_UNTRACKED" on this page, which alone would fail this scenario
+    And Solid has raised "STRICT_READ_UNTRACKED" from "Swatch" on this page, which alone would fail this scenario

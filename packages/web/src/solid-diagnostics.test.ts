@@ -39,10 +39,20 @@ describe("the allowance ledger", () => {
     expect(isAllowed({ code: "STRICT_READ_UNTRACKED", severity: "warn" }, stackThrough("rememberFocus"))).toBe(false)
   })
 
-  test("Kobalte's item registration passes from inside its polymorphic element", () => {
-    const ownerPath = ["<provider>", "computed", "<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
-    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath }, undefined)).toBe(true)
-    expect(isAllowed({ code: "EFFECT_RELAY_TEAR", severity: "info", ownerPath }, undefined)).toBe(true)
+  test("Kobalte's item registration passes from a menu item and a submenu trigger", () => {
+    const item = ["<DropdownMenu.Item>", "<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: item }, undefined)).toBe(true)
+    expect(isAllowed({ code: "EFFECT_RELAY_TEAR", severity: "info", ownerPath: item }, undefined)).toBe(true)
+    const trigger = ["<provider>", "computed", "<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: trigger }, undefined)).toBe(true)
+  })
+
+  test("the same effect under any other Kobalte element fails", () => {
+    const popper = ["<PopperRoot>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: popper }, undefined)).toBe(false)
+    expect(isAllowed({ code: "EFFECT_RELAY_TEAR", severity: "info", ownerPath: popper }, undefined)).toBe(false)
+    const bare = ["<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: bare }, undefined)).toBe(false)
   })
 
   test("Kobalte's list state passes from inside its Menu", () => {

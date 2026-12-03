@@ -108,7 +108,7 @@ export { BROWSER_MODULES_ID } from "@olai/plugin-api/mount"
 // disagree about what passes (`./solid-diagnostics.ts`, which imports
 // nothing).
 
-export { isAllowed, SOLID_OBSERVE_GLOBAL } from "./solid-diagnostics.ts"
+export { isAllowed, raisedFrom, SOLID_OBSERVE_GLOBAL } from "./solid-diagnostics.ts"
 
 // ── THE NAMES THAT LEFT WITH THEIR ROWS ────────────────────────────────────
 //

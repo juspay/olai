@@ -104,18 +104,27 @@ export const ALLOWANCES: ReadonlyArray<Allowance> = [
     // Kobalte registers each menu item into its list from an effect of the
     // item's own polymorphic element, writing the list that effect's inputs
     // read: one relay per opened menu, `Array(n) → Array(n + 1)`, from inside
-    // the library's component, at every olai menu alike.
+    // the library's component, at every olai menu alike. Named down to the
+    // menu item, so the polymorphic element of any other Kobalte part (where
+    // olai's own ref and props are applied too) is not passed by it.
     kind: "third-party",
     code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
     issue: "kobaltedev/kobalte#824",
   },
   {
-    // The same registration effect, run twice for one write when another of
-    // Kobalte's own effects relays the item list it registers into.
+    // The same registration, from a submenu's trigger.
+    kind: "third-party",
+    code: "EFFECT_WRITES_OWN_SOURCE",
+    ownerTail: ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    issue: "kobaltedev/kobalte#824",
+  },
+  {
+    // The menu item's registration effect, run twice for one write when
+    // another of Kobalte's own effects relays the item list it registers into.
     kind: "third-party",
     code: "EFFECT_RELAY_TEAR",
-    ownerTail: ["<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
     issue: "kobaltedev/kobalte#824",
   },
   {
@@ -156,8 +165,10 @@ export const ALLOWANCES: ReadonlyArray<Allowance> = [
 ]
 
 /** Does `stack` hold a frame of the function `name`? A frame names its
- *  function before the place, in both Chromium's and Bun's stacks. */
-const onStack = (stack: string, name: string): boolean =>
+ *  function before the place, in both Chromium's and Bun's stacks. The
+ *  owner's exception is matched by it, and so is the one finding the browser
+ *  suite raises on purpose. */
+export const raisedFrom = (stack: string, name: string): boolean =>
   new RegExp(`\\bat (?:[\\w$.<>]+\\.)?${name} \\(`).test(stack)
 
 /** IS THIS FINDING ONE THE LEDGER NAMES? Every judge asks this one question.
@@ -177,6 +188,6 @@ export const isAllowed = (event: DiagnosticFields, stack: string | undefined): b
           && row.ownerTail.every((owner, at) => path[path.length - row.ownerTail.length + at] === owner)
       }
       case "owner-exception":
-        return event.code === row.code && stack !== undefined && row.raisedIn.some((name) => onStack(stack, name))
+        return event.code === row.code && stack !== undefined && row.raisedIn.some((name) => raisedFrom(stack, name))
     }
   })
