@@ -31,11 +31,14 @@ export default definePlugin({name:"pins", needs:[Wired, Offers, Edits], apply:Ef
   yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
 
  yield* Effect.acquireRelease(Effect.sync(scopePinSaid),stop=>Effect.sync(stop))
- yield* Effect.acquireRelease(Effect.sync(()=>runWithOwner(null,()=>createRoot(dispose=>{
-  const cell=client().cells.pins.use(); const stop=holdPins(()=>cell.value()??NO_PINS)
-  const stopHistory=holdPinUndo(createUndo(edit=>runAsync(writeEdit(edit))))
-  return ()=>{dispose();stop();stopHistory()}
- }))),stop=>Effect.sync(stop))
+ // Made in a detached root, held outside it: a hold is a write, and a root's
+ // body is an owned scope.
+ yield* Effect.acquireRelease(Effect.sync(()=>{
+  const made=runWithOwner(null,()=>createRoot(dispose=>({dispose,cell:client().cells.pins.use(),undo:createUndo(edit=>runAsync(writeEdit(edit)))})))
+  const stop=holdPins(()=>made.cell.value()??NO_PINS)
+  const stopHistory=holdPinUndo(made.undo)
+  return ()=>{stop();stopHistory();made.dispose()}
+ }),stop=>Effect.sync(stop))
  // THE SHELF, on the service that names it — rather than a signal in a
  // declared door the outline read across the wall (`./contract.ts`).
  yield* (yield* Offers).own("state",()=>({ shelf: usePins() }))

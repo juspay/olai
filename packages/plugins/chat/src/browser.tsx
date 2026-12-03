@@ -38,7 +38,7 @@ import { createCloses, holdCloses } from "./browser/agents/closing.ts"
 import { createDrawnTitles, holdDrawnTitles } from "./browser/agents/called.ts"
 import { createHistory, holdHistory } from "./browser/agents/history.ts"
 import { NeedsYou, Chats } from "./browser/agents/Agents.tsx"
-import { AgentsProvider, createAgents, useAgents } from "./browser/agents/answered.tsx"
+import { AgentsProvider, createAgents } from "./browser/agents/answered.tsx"
 import { rowVerbs } from "./browser/verbs.tsx"
 import { agentAboveOf } from "./browser/agents/above.ts"
 import { focusAgent } from "./browser/agents/focus.ts"
@@ -159,14 +159,12 @@ export default definePlugin({
     // The chats are a list a reader goes to on purpose, so they stand after
     // the files; *Needs you* above stays the column's one alarm.
     yield* slots.register("sidebar.section", { said: SECTION, place: "bottom", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
-    const palette = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-      let value!: ReturnType<typeof createAgentPalette>
-      createComponent(AgentsProvider, { value: state.agents, get children() {
-        value = createAgentPalette(useAgents())
-        return null
-      } })
-      return { value, dispose }
-    }))), owner => Effect.sync(owner.dispose))
+    // The palette is handed the roster it reads. A provider around it would
+    // not do: Solid 2 reads a provider's children only where they are drawn,
+    // and these are drawn nowhere.
+    const palette = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => ({
+      value: createAgentPalette(state.agents), dispose,
+    })))), owner => Effect.sync(owner.dispose))
     yield* (yield* rendererSlots).contribute(linkPreviews, {
       priority: 100,
       matches: route => {
@@ -224,11 +222,10 @@ export default definePlugin({
 /** The speaker waits for identity without taking the conversation away. */
 import { speaker } from "./browser/viewer.ts"
 import { alertsChannel } from "olai-plugin-alerts/contract"
-import { holdChannel } from "./browser/channel.ts"
 import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { holdPluginsDoor } from "./browser/plugins-door.ts"
 import { createAttention } from "./browser/chat/attention/attention.ts"
-import { createComponent, createRoot, runWithOwner, Show } from "solid-js"
+import { createRoot, runWithOwner, Show } from "solid-js"
 import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
 import { isCurrent } from "./browser/agents/here.ts"
@@ -311,9 +308,8 @@ export const components = {
   attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService], apply: Effect.gen(function*() {
     const router = yield* navigationService
     const channel = yield* alertsChannel
-    yield* Effect.acquireRelease(Effect.sync(() => holdChannel(channel)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-      createAttention(router)
+      createAttention(router, channel)
       return dispose
     }))), dispose => Effect.sync(dispose))
   }) }),

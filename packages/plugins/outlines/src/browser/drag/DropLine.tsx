@@ -34,8 +34,9 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import type { Landing } from "./plan.ts"
 
 export function DropLine(props: { readonly landing: Landing }) {
+  const mount = overlayRoot(document.body)
   return (
-    <Portal mount={overlayRoot(document.body)}>
+    <Portal mount={mount}>
       <div
         // `LAYER.row` — it hangs off the rows, over them and under every
         // piece of chrome, which is the same claim the `•••` panel makes

@@ -63,7 +63,10 @@ export const openOverlaySocket = (): (() => void) => {
   return () => { drop(); root.remove() }
 }
 
-/** The socket, for an overlay that is being drawn. */
+/** The socket, for an overlay that is being drawn. It MAKES the overlay's own
+ *  element, removed with the caller's owner, so it is called in a component's
+ *  body and the element is handed to the portal: a portal reads its mount
+ *  where there is no owner to make anything under. */
 export const overlayRoot = (parent?: HTMLElement): HTMLDivElement => {
   const root = socket.read()
   if (root === undefined) {

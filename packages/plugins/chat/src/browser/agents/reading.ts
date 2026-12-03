@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, runWithOwner } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, onSettled, runWithOwner } from "solid-js"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
@@ -209,11 +209,14 @@ export const createAgentReadings = (agents: Roster) => {
     isShown,
     shownChat,
     join: (node: () => string, chat: () => Chat | null, visible: () => boolean) => {
-      // The view registers once at mount. Its changing conversation is a
-      // derivation, not a memo publishing into another store.
+      // The view registers once it is set up, and leaves with its owner. Its
+      // changing conversation is a derivation, not a memo publishing into
+      // another store.
       const view = { node, chat, shown: visible }
-      setViews(all => [...all, view])
-      onCleanup(() => setViews(all => all.filter(one => one !== view)))
+      onSettled(() => {
+        setViews(all => [...all, view])
+        return () => setViews(all => all.filter(one => one !== view))
+      })
       createEffect(() => chat(), current => {
         if (current === null) return
         const release = retainUI(current.ui)

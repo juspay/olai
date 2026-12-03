@@ -18,7 +18,10 @@ export interface References {
   /** A reading owned by the caller; the provider re-asks on its own wire. */
   readonly home: (id: string) => Accessor<Home>
   readonly focused: Accessor<string | null>
-  readonly declare: (failure?: (message: string, ids: ReadonlyArray<string>) => void) => Declared
+  /** A declaration owned by the caller. `asks` is the ids it asks about when
+   *  they are a reading; a caller that learns them while drawing leaves it out
+   *  and says them through `want`. */
+  readonly declare: (failure?: (message: string, ids: ReadonlyArray<string>) => void, asks?: Accessor<ReadonlyArray<string>>) => Declared
   readonly failure: Accessor<string | null>
 }
 export const references = serviceTag<References>("outlines.references")
@@ -31,8 +34,9 @@ const absent: Declared = { title: () => null, named: () => null, want: () => {},
 export const declaredFrom = (
   provider: Accessor<References | undefined>,
   failure?: (message: string, ids: ReadonlyArray<string>) => void,
+  asks?: Accessor<ReadonlyArray<string>>,
 ): Declared => {
-  const reader = createMemo(() => provider()?.declare(failure) ?? absent)
+  const reader = createMemo(() => provider()?.declare(failure, asks) ?? absent)
   return { title: id => reader().title(id), named: id => reader().named(id), want: ids => reader().want(ids), told: id => reader().told(id) }
 }
 

@@ -150,9 +150,11 @@ export const components = {
       // a press answered before go can name the agenda prints as the home
       // address.
       const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute))
-      const services = reminderServices.read()!
+      // The services this activation was handed, as values: the hold above
+      // publishes them to the faces, and is not read back here, where its
+      // write has not been applied yet.
       createReminders({ today: useToday(), owed: owedToday, state, ready,
-        channel: services.channel, called: services.deployment.called, go: services.navigation.go })
+        channel, called: named.called, go: route.go })
       return dispose
     }))), dispose => Effect.sync(dispose))
   }) }),

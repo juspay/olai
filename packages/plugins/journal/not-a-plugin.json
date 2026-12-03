@@ -11,7 +11,7 @@
     "src/server.ts": 3
   },
   "navigation": {
-    "src/browser.tsx": 5,
+    "src/browser.tsx": 4,
     "src/browser/reminders/circuit.ts": 2,
     "src/browser/reminders/held.ts": 3
   },

@@ -124,7 +124,10 @@ export interface LevelOwner {
   /** The arrows at a value level. */
   readonly move: (by: 1 | -1) => void
   readonly choose: (option: PaletteOption | undefined) => void
-  readonly submit: () => void
+  /** Submit the top value level, with `option` when the press that submits
+   *  is also the one that chose it: the choice it just wrote is not read
+   *  back until the next flush. */
+  readonly submit: (option?: PaletteOption) => void
 }
 
 /** Call inside the drawing's owner: the rows' roots are disposed with it. */
@@ -404,10 +407,11 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * out, so a send that takes its own row away still gets to answer (`stands`
    * above); lowering it hands the level back to the ordinary rule.
    */
-  const submit = () => {
+  const submit = (option?: PaletteOption) => {
     const at = untrack(valueTop)
     if (at === undefined) return
-    const verdict = submitting(at.level, at.step, at.options)
+    const step = option === undefined ? at.step : { ...at.step, option: option.id }
+    const verdict = submitting(at.level, step, at.options)
     if (verdict.kind === "busy") return
     if (verdict.kind === "refused") {
       host.refuse(verdict.sentence)

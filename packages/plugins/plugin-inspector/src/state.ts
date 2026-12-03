@@ -20,6 +20,9 @@ export const createInspectorState = () => {
   const [rows, setExpandedRows] = createStore<Record<string, boolean | undefined>>({})
   const expanded = () => rows
   const [file, setFile] = createSignal<FileLink>()
+  // The link the release compares itself against, kept plainly: a read of the
+  // signal would answer only after a flush.
+  let linked: FileLink | undefined
   const [requested, setRequested] = createSignal<string>()
   let active = true
   const door: HeldOpen = { open, setOpen }
@@ -33,8 +36,13 @@ export const createInspectorState = () => {
     revealed: (name: string) => { if (requested() === name) setRequested(undefined) },
     link: (value: FileLink) => {
       if (!active) throw new Error("The inspector activation has closed")
+      linked = value
       setFile(() => value)
-      return () => { if (file() === value) setFile(undefined) }
+      return () => {
+        if (linked !== value) return
+        linked = undefined
+        setFile(undefined)
+      }
     },
     nowRead: (name: string, version: string) => {
       if (!active) throw new Error("The inspector activation has closed")

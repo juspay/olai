@@ -122,15 +122,21 @@ export const components = {
  // together. Node pages are outlines' to host (`./SelfDrawnPage.tsx`).
  yield* slots.contribute(content,{matches:selfDrawn,Page:SelfDrawnPage},{children:[pages]})
  yield* Effect.acquireRelease(Effect.sync(()=>holdLocations(slots.read)),stop=>Effect.sync(stop))
- yield* Effect.acquireRelease(Effect.sync(()=>runWithOwner(null,()=>createRoot(dispose=>{
-   const stop=holdRoutePages(createMemo(()=>settleRoutePages(routeFaces("app.route"))))
-   // ...AND THE `file.page` FACES, settled into one page per registration in
-   // this same root and held for PageView, so a plugin's file page exists
-   // exactly while this component holds the faces it is read from
-   // (`./file-pages.ts`). A memo, as the claim table above is.
-   const stopFiles=holdPluginFilePages(createMemo(filePagesOver(()=>routeFaces("file.page"),(face,file)=><PluginFilePage face={face} file={file}/>)))
-   return ()=>{dispose();stopFiles();stop()}
- }))),stop=>Effect.sync(stop))
+ // The two memos are made in a root of their own and held outside it: a hold
+ // is a write, and a root's body is an owned scope.
+ yield* Effect.acquireRelease(Effect.sync(()=>{
+   const made=runWithOwner(null,()=>createRoot(dispose=>({dispose,
+     routePages:createMemo(()=>settleRoutePages(routeFaces("app.route"))),
+     // ...AND THE `file.page` FACES, settled into one page per registration in
+     // this same root and held for PageView, so a plugin's file page exists
+     // exactly while this component holds the faces it is read from
+     // (`./file-pages.ts`). A memo, as the claim table above is.
+     filePages:createMemo(filePagesOver(()=>routeFaces("file.page"),(face,file)=><PluginFilePage face={face} file={file}/>)),
+   })))
+   const stop=holdRoutePages(made.routePages)
+   const stopFiles=holdPluginFilePages(made.filePages)
+   return ()=>{stopFiles();stop();made.dispose()}
+ }),stop=>Effect.sync(stop))
 })}), files:definePlugin({name:"files",needs:[fileAccess],apply:Effect.gen(function*(){
  const files=yield* fileAccess
  yield* Effect.acquireRelease(Effect.sync(()=>holdFiles(files)),stop=>Effect.sync(stop))

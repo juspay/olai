@@ -23,7 +23,9 @@ export interface Navigation extends NavigationRouter {
   /** Live report of an open pane; withdrawn when its owner leaves. */
   readonly info: (index: number) => PageInfo | undefined
   readonly focused: Accessor<PageInfo | undefined>
-  readonly report: (index: Accessor<number>, info: Accessor<PageInfo>) => void
+  /** Called in the page's body; the answer is the page's setup, for its
+   *  `onSettled`, and the report is withdrawn with the page. */
+  readonly report: (index: Accessor<number>, info: Accessor<PageInfo>) => () => () => void
   /**
    * THE FOUR ROUTE OPERATIONS THAT READ THE MOUNTED ROSTER — printing a URL,
    * parsing one, finding the mounted tenant behind one, and telling two pages

@@ -24,7 +24,7 @@ import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { nestedMenus, type NestedMenus } from "./nested.ts"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createSignal, flush, For, onCleanup, Show } from "solid-js"
 import { LAYER } from "@olai/web/client/layer.ts"
 
 import { asks, isSub, type MenuAction, type MenuEntry, type MenuSub } from "./action.ts"
@@ -63,11 +63,15 @@ export function Panel(props: {
    *  content under an unmoved focus would leave the keyboard on an element that
    *  is gone), so cancelling has to hand it back — otherwise a person who
    *  opened this menu with the keyboard is returned to the top of the document
-   *  and has to walk down the whole page again. After the frame that redraws
-   *  the list, because the entry being aimed at does not exist until then. */
+   *  and has to walk down the whole page again. The entry being aimed at does
+   *  not exist until the list is redrawn, and the menu makes it focusable, and
+   *  knows it as one of its items, only as that redraw lands — so the press
+   *  lands it (`flush`, Solid's own "apply now" for a handler) and then hands
+   *  the caret over. */
   const cancel = (action: MenuAction): void => {
     setAsking(null)
-    queueMicrotask(() => entries.get(action.id)?.focus())
+    flush()
+    entries.get(action.id)?.focus()
   }
 
   /**
@@ -86,6 +90,7 @@ export function Panel(props: {
     /** This submenu's own level: the panels opened from inside it. */
     const nested = nestedMenus(sub.nested)
     const focusAfterMount = focusMenuAfterMount(shown)
+    const mount = overlayRoot()
     /** The panel's own element, taken from its ref and recorded HERE: a ref
      *  runs with no owner, and the record is held for exactly as long as this
      *  submenu is mounted. */
@@ -118,7 +123,7 @@ export function Panel(props: {
         <span>{sub.entry.label}</span>
         <span class="text-muted" aria-hidden="true">›</span>
       </DropdownMenu.SubTrigger>
-      <DropdownMenu.Portal mount={overlayRoot()}>
+      <DropdownMenu.Portal mount={mount}>
         <RetainedContent draw={content => <DropdownMenu.SubContent
           {...{ [PAGE_SUBJECT]: String(here()) }}
           ref={(el: HTMLElement) => {
@@ -144,6 +149,9 @@ export function Panel(props: {
           data-sub={sub.entry.id}
           aria-label={sub.entry.label}
           onFocusIn={event => {
+            // Pending writes land first, for the list's own handler after this
+            // one (`./Dropdown.tsx`'s `rememberFocus`, kobaltedev/kobalte#826).
+            flush()
             if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
             props.gestures.onFocusIn(event)
           }}

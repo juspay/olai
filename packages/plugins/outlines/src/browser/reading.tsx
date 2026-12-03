@@ -376,8 +376,9 @@ export const useLicences = (): Accessor<Licences> => useContext(LicencesContext)
 /** Every open pane's reading, for the chrome that has to agree with the focused
  *  one — see the header. */
 export interface Readings {
-  /** Draw this pane for as long as the component calling it lives. */
-  readonly join: (pane: () => string, reading: Reading) => void
+  /** Draw this pane until the answer is called. A page's setup: its
+   *  `onSettled` joins, and the answer is the cleanup it returns. */
+  readonly join: (pane: () => string, reading: Reading) => () => void
   /** What the pane at `index` is showing, or `undefined` for a pane that has
    *  not mounted or has not been answered yet. */
   readonly at: (index: string) => PageReading | undefined
@@ -425,7 +426,7 @@ export const createReadings = (): Readings => {
     join: (pane, reading) => {
       const entry = { pane, reading }
       setJoined((were) => [...were, entry])
-      onCleanup(() => setJoined((were) => were.filter((one) => one !== entry)))
+      return () => setJoined((were) => were.filter((one) => one !== entry))
     },
     at: (index) => joined().find((one) => one.pane() === index)?.reading.page(),
     names: (index) =>

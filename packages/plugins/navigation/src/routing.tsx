@@ -27,7 +27,10 @@ export interface Router {
   readonly shown: Accessor<boolean>
   readonly info: (index: number) => import("./index.ts").PageInfo | undefined
   readonly focused: Accessor<import("./index.ts").PageInfo | undefined>
-  readonly report: (index: Accessor<number>, info: Accessor<import("./index.ts").PageInfo>) => void
+  /** Say what the page at `index` shows, for as long as the page is drawn.
+   *  Called in the page's body; the answer is the page's setup, for its
+   *  `onSettled`. */
+  readonly report: (index: Accessor<number>, info: Accessor<import("./index.ts").PageInfo>) => () => () => void
 
   /**
    * THE ROUTE OPERATIONS THAT READ THE MOUNTED ROSTER — printing a URL,

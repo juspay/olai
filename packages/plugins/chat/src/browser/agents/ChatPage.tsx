@@ -156,10 +156,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
   // (`../references.ts`) — and LENT BACK to `./called.ts` while the page is
   // drawn, so the pane's header, the phone's tab and the rail say the same
   // word this heading does instead of falling back to the id.
-  const declared = createDeclared()
-  createEffect(() => props.item, item => {
-    if (item.kind === "node") declared.want([item.id])
-  })
+  const declared = createDeclared(undefined, () => props.item.kind === "node" ? [props.item.id] : [])
   const node = () => props.item.kind === "node" ? props.item.id : null
   namesNode(node, () => { const id = node(); return id === null ? null : declared.title(id) })
   const name = () => nameOfItem(props.item, servedDirectory()?.claims(), titleOfNode)

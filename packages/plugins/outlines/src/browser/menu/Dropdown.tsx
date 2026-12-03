@@ -1,6 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
 import { focusMenuAfterMount, RetainedContent } from "./RetainedContent.tsx"
-import { createEffect, omit } from "solid-js"
+import { createEffect, flush, omit } from "solid-js"
 import { PAGE_SUBJECT } from "olai-plugin-navigation/contract"
 import { useShown, useHere } from "olai-plugin-navigation/routing"
 import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
@@ -164,7 +164,15 @@ export function Dropdown(props: {
   const afterGesture = createAfterGesture()
   let lastFocused: HTMLElement | undefined
   const focusAfterMount = focusMenuAfterMount(shown)
+  const mount = overlayRoot()
   const rememberFocus = (event: FocusEvent) => {
+    // FIRST, PENDING WRITES LAND. An item focused from outside its list (a
+    // submenu closing back onto its trigger, an entry focused after the list
+    // was redrawn) records itself as the list's focused item, and the list's
+    // own handler, which runs after this one, reads that record before Solid
+    // has applied it — and moves the caret to the first or last item instead
+    // (kobaltedev/kobalte#826). Applying it here is what that handler needs.
+    flush()
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the
     // entry remembered across suspension.
@@ -238,8 +246,7 @@ export function Dropdown(props: {
       // may not act on any of them. Everything that legitimately shuts it
       // happens while it IS the topmost: choosing an entry is a press inside,
       // and a press outside shuts what is over it first (`../topmost.ts`
-      // settles inside that same write, so this reads the stack as it is by
-      // then).
+      // says why the stack is the panels' order of opening at every turn).
       onOpenChange={(open: boolean) => {
         if (!shown() || (!open && !topmost())) return
         if (open) props.door.setOpen(true)
@@ -286,7 +293,7 @@ export function Dropdown(props: {
           •••
         </DropdownMenu.Trigger>
       </Tip>
-      <DropdownMenu.Portal mount={overlayRoot()}>
+      <DropdownMenu.Portal mount={mount}>
       <ViewportContent
         nested={nested}
         {...{ [PAGE_SUBJECT]: String(here()) }}

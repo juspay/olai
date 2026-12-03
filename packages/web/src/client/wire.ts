@@ -420,13 +420,12 @@ export const firstRoster: Promise<void> = new Promise<void>((resolve) => {
 runWithOwner(null, () => createRoot(() => {
   const roster = live.core.cells.plugins.use()
   createEffect(
-    () => roster.value(),
-    (value) => {
+    () => {
+      const value = roster.value()
       // PENDING is not the empty roster. A cell that has not answered says
       // nothing about which plugins are running, and dialling none of them
       // because of it would be this page inventing a policy.
-      if (value === undefined) return
-      receivedRoster = true
+      if (value === undefined) return undefined
       // WHAT TO LOAD, per running row — the word, the URL a vault-defined half
       // is served from, and WHICH MOUNT the serve is describing. A built row has
       // no `source`, so `chunk` is `null` and the compiled-in table below is what
@@ -437,13 +436,21 @@ runWithOwner(null, () => createRoot(() => {
       // name, state and even its config can come back identical after the server
       // restarted its fiber, and only the mount count says the sibling on the
       // wire is not the one this tab subscribed to.
-      const want = value.built
+      //
+      // Read HERE, in the compute: the cell may hand back the same object with
+      // its rows changed under it, and an effect whose compute answered that
+      // object again would not run its second half.
+      return value.built
         .filter((row) => row.running)
         .map((row) => ({
           id: row.name,
           chunk: row.source?.chunk ?? null,
           generation: row.generation ?? 0,
         }))
+    },
+    (want) => {
+      if (want === undefined) return
+      receivedRoster = true
       selectedRows = want
       if (composedRows !== undefined && signatureOf(want) === signatureOf(composedRows)) {
         // A config value moved in a row that handles its own updates, or a

@@ -44,7 +44,13 @@ const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
 const state = held.read
 export const desktop: Accessor<boolean> = () => state()?.desktop() ?? false
-export const publishDesktop = (value: boolean): void => { state()?.setDesktop(value) }
+// A desktop has no drawer, so crossing to one shuts it here, where the
+// breakpoint is published, rather than in an effect that watches for it.
+export const publishDesktop = (value: boolean): void => {
+  const owner = state()
+  owner?.setDesktop(value)
+  if (value) owner?.setDrawer(false)
+}
 const viewportWidth = () => state()?.width() ?? 10_000
 
 // ── the phone's tab strip ─────────────────────────────────────────────────
@@ -93,8 +99,9 @@ export const toggleSidebar = (): void => setSidebarOpen(!sidebarOpen())
 // ── the phone drawer (the sidebar below the breakpoint) ───────────────────
 //
 // Not a preference: a drawer is open for one errand and shut by the next tap,
-// so nothing stores it. Owned by the frame that draws it (`../Frame.tsx`),
-// which shuts it when it unmounts and whenever the viewport becomes a desktop.
+// so nothing stores it. It starts shut, the frame that draws it shuts it when
+// it unmounts (`../Frame.tsx`), and crossing to a desktop shuts it
+// ({@link publishDesktop}).
 
 /** Is the phone's sidebar drawer open? Always `false` on a desktop. */
 export const drawerOpen: Accessor<boolean> = () => state()?.drawer() ?? false

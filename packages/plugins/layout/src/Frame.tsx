@@ -23,10 +23,10 @@ import { TESTID as LAYOUT_TESTID } from "./testids.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { contentStatus,overlays,sidebar,thumbs } from "./index.ts"
 import {
-createEffect,
 createMemo,
 For,
 onCleanup,
+onSettled,
 Show
 } from "solid-js"
 
@@ -58,11 +58,9 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
 
   // The phone drawer is this frame's for as long as it is drawn — a signal in
   // `./layout/live.ts` so `layout.shell`'s `revealSidebar` can open it from a
-  // control outside the sidebar — and it starts shut and leaves shut.
-  setMenuOpen(false)
+  // control outside the sidebar. It starts shut, and it leaves shut: the
+  // frame's cleanup shuts it.
   onCleanup(() => setMenuOpen(false))
-
-  createEffect(desktop, (wide) => { if (wide) setMenuOpen(false) })
 
   const split = router.split
   /** WHEN A SPLIT IS COLUMNS: on a desktop. The same list below `md` is one
@@ -70,7 +68,9 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
    *  (`./pane/Panes.tsx` draws the strip and says why the box must grow). */
   const columns = createMemo(() => split() && desktop())
   const ready = createMemo(() => props.slots.read(contentStatus).every(({ value }) => value.ready()))
-  onCleanup(router.drawContent(ready))
+  // The frame's content registers as drawn once it is on the page, and
+  // withdraws with the frame.
+  onSettled(() => router.drawContent(ready))
   const started = createMemo((was = false) => was || ready())
 
   return (

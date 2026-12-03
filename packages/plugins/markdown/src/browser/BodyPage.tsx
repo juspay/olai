@@ -1,6 +1,6 @@
 /** Shared read-only page chrome. Every live value is handed in by the page
  * component that declared it; this module owns no client or directory holder. */
-import { createMemo, Show, Switch, Match } from "solid-js"
+import { createMemo, onSettled, Show, Switch, Match } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import type { Directory } from "olai-plugin-vault/file-state"
 import { useHere, useRouter } from "olai-plugin-navigation/routing"
@@ -35,7 +35,7 @@ export function BodyPage(props: {
   const reading = props.directory.bodyPage(request)
   const page = createMemo<PageReading | undefined>(previous => reading() ?? previous)
   const file = () => request()?.address.path
-  navigation.report(here, () => ({ file: file(), title: file() }))
+  onSettled(navigation.report(here, () => ({ file: file(), title: file() })))
   return <main class={`flex min-w-0 flex-1 flex-col overflow-x-clip ${PAGE_INSET} pb-16 ${CLEARANCE} md:pb-10`}
     data-testid={NAV.pane} data-pane={String(here())}
     data-pane-focused={here() === navigation.focusIndex() ? "true" : undefined}

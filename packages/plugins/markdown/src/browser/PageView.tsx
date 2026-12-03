@@ -3,7 +3,7 @@
 import { servedDirectory } from "./vault.ts"
 import { TESTID as IDS_NAVIGATION } from "olai-plugin-navigation/testids"
 import { TESTID as IDS_UI_PRIMITIVES } from "@olai/ui-primitives/testids.ts"
-import { createMemo, Match, Show, Switch } from "solid-js"
+import { createMemo, Match, onSettled, Show, Switch } from "solid-js"
 import { nameOf } from "./routing.ts"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { desktop } from "./shell.ts"
@@ -32,7 +32,7 @@ export function MarkdownPageView() {
   const reading = client().streams.documentPage.use(request)
   const page = createMemo<import("@olai/format").PageReading | undefined>(was => reading() ?? was)
   const history = useHistory()
-  router.report(here, () => ({ history, file: file(), title: nameOf(route(),undefined) }))
+  onSettled(router.report(here, () => ({ history, file: file(), title: nameOf(route(),undefined) })))
   return <main class={[`flex min-w-0 flex-1 flex-col overflow-x-clip ${PAGE_INSET} ${CLEARANCE} md:pb-10`, { "pb-16": !desktop() }]}
     data-testid={IDS_NAVIGATION.pane} data-pane={String(here())}
     data-pane-focused={here() === router.focusIndex() ? "true" : undefined}

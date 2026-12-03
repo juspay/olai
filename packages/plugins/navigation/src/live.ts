@@ -51,7 +51,11 @@ const samePageInfo = (a: PageInfo | undefined, b: PageInfo | undefined) =>
  * tab strip or to a particular layout mode. Only the front lane writes history. */
 export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
   shown: () => boolean, write: (next: Workspace, how: "push" | "replace", apply: () => void) => void, initialAddress?: string) {
-  let address = initialAddress ?? hrefOfWorkspace(routing, seed)
+  // THE ADDRESS THE LANE IS AT, written where the lane moves (`commit`, and
+  // the router's own `setWorkspace` below). A signal, so the claim-table check
+  // below parses the address as it is when it runs, never one from an earlier
+  // frame that a navigation has since replaced.
+  const [address, setAddress] = createSignal(initialAddress ?? hrefOfWorkspace(routing, seed))
   const first = seed
   const { workspace, setWorkspace, panes, ids, focusIndex, split } = createPaneState(first, routing)
   const [landings, setLandings] = createSignal<Landings>(landingsOf(first))
@@ -61,11 +65,10 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
   // Reinterpret those routes when the claim table changes without navigating
   // or replacing the route objects that still mean the same thing.
   createEffect(
-    () => workspaceOf(routing, address),
-    (parsed) => {
-      const current = workspace()
+    () => ({ parsed: workspaceOf(routing, address()), current: workspace(), landed: landings() }),
+    ({ parsed, current, landed }) => {
       let next = current
-      let arrivals = landings()
+      let arrivals = landed
       const previous = panesOf(current)
       for (const [index, pane] of panesOf(parsed).entries()) {
         const before = previous[index]?.route
@@ -84,9 +87,10 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
 
 
   const commit = (next: Workspace, how: "push" | "replace", land: (all: Landings) => Landings, keys?: readonly string[]) => {
-    write(next, how, () => { address = hrefOfWorkspace(routing, next); setLandings(land); setWorkspace(next, keys) })
+    write(next, how, () => { setAddress(hrefOfWorkspace(routing, next)); setLandings(land); setWorkspace(next, keys) })
   }
   const [reports, setReports] = createStore<Record<string, (() => PageInfo) | undefined>>({})
+  const reported = new Map<string, () => PageInfo>()
   const info = (index: number) => reports[panes()[index]?.id ?? ""]?.()
   const focused = createMemo(() => info(focusIndex()), { equals: samePageInfo })
   const resolving = createReveal(panes, (index, route, how) => route
@@ -114,11 +118,22 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
 
   const value: Lane = {
     ...shared, shown, panes, focusIndex, split, info, focused,
+    // TWO PHASES: the memo is made in the page's body, which owns it; the entry
+    // is written once the page is on screen, by the setup the caller hands to
+    // `onSettled`, and removed with the page. Whose entry is in is kept plainly
+    // beside the store, because the removal must know at once.
     report(index, reading) {
-      const id = ids()[untrack(index)]!
       const row = createMemo(reading, { equals: samePageInfo })
-      setReports((all) => { all[id] = row })
-      onCleanup(() => { if (untrack(() => reports[id]) === row) setReports((all) => { delete all[id] }) })
+      return () => {
+        const id = ids()[untrack(index)]!
+        reported.set(id, row)
+        setReports((all) => { all[id] = row })
+        return () => {
+          if (reported.get(id) !== row) return
+          reported.delete(id)
+          setReports((all) => { delete all[id] })
+        }
+      }
     },
     // THE ROSTER-DEPENDENT HALF OF THE GRAMMAR, on the router that holds the
     // routes — one binding over this row's own claim table (`./pages.ts`), so
@@ -202,5 +217,5 @@ export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
     },
 
   }
-  return { value, revealVisible: (route: Route) => resolving.visible(focusIndex(), route), setWorkspace: (next: Workspace, requested?: string) => { address = requested ?? hrefOfWorkspace(routing, next); setWorkspace(next) }, setLandings }
+  return { value, revealVisible: (route: Route) => resolving.visible(focusIndex(), route), setWorkspace: (next: Workspace, requested?: string) => { setAddress(requested ?? hrefOfWorkspace(routing, next)); setWorkspace(next) }, setLandings }
 }

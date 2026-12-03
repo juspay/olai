@@ -81,15 +81,20 @@ export const components = {
       const chat = yield* chatState
       const router = yield* navigation
       yield* Effect.acquireRelease(
-        Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
-          const releases = marksOver(chat, router.routes, tabs.tabs).map((reading) => tabs.dot(reading))
+        // The readings are made in a root of their own and lent outside it: a
+        // dot is a write, and a root's body is an owned scope.
+        Effect.sync(() => {
+          const made = runWithOwner(null, () => createRoot((dispose) => ({
+            dispose, readings: marksOver(chat, router.routes, tabs.tabs),
+          })))
+          const releases = made.readings.map((reading) => tabs.dot(reading))
           return () => {
             // Released in reverse, like every other list of acquisitions here:
             // the second reading's row goes before the first's.
             for (const release of releases.reverse()) release()
-            dispose()
+            made.dispose()
           }
-        }))),
+        }),
         (stop) => Effect.sync(stop),
       )
     }),

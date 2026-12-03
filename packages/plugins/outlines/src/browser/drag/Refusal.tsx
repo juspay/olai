@@ -39,8 +39,9 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import type { Refusal } from "./aim.ts"
 
 export function DropRefusal(props: { readonly refusal: Refusal }) {
+  const mount = overlayRoot(document.body)
   return (
-    <Portal mount={overlayRoot(document.body)}>
+    <Portal mount={mount}>
       <div
         // `LAYER.row` — over the rows it is about and under every piece of
         // chrome, which is the drop line's claim and the same one for the same

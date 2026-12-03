@@ -19,7 +19,7 @@
  * what it draws. Navigation has no reading of its own to wait on, so there is
  * no `pending` prop on the face to report back through.
  */
-import { createMemo, Show } from "solid-js"
+import { createMemo, onSettled, Show } from "solid-js"
 import { Dynamic } from "@solidjs/web"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { TESTID as UI } from "@olai/ui-primitives/testids.ts"
@@ -43,7 +43,7 @@ export function SelfDrawnPage() {
     return mounted?.kind === "self-drawn" ? mounted : null
   })
   const value = (): unknown => { const at = opened(); return at.kind === "plugin" ? at.value : undefined }
-  router.report(here, () => ({ pending: false, title: router.routes.label(route()) }))
+  onSettled(router.report(here, () => ({ pending: false, title: router.routes.label(route()) })))
   // A REPLACE, as outlines' filter box does: narrowing is the same page at
   // another address, not a place to go Back to.
   const narrow = (filter: string): void => router.replaceIn(here(), router.routes.narrowedTo(route(), filter))

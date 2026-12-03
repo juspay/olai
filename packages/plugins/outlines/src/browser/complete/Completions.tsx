@@ -83,6 +83,7 @@ export function Completions(props: { readonly listing: Listing }) {
     return cell.getBoundingClientRect()
   }
 
+  const mount = overlayRoot()
   return (
     <span ref={setHost} class="contents">
     {/* WHETHER there is a box is the listing's own answer, not a second
@@ -95,7 +96,7 @@ export function Completions(props: { readonly listing: Listing }) {
         placement="bottom-start"
         gutter={4}
       >
-      <Portal mount={overlayRoot()}>
+      <Portal mount={mount}>
       <Popper.Positioner>
       <div
         {...{ [PAGE_SUBJECT]: String(here()) }}

@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush, onSettled } from "solid-js"
 import { expect, test } from "bun:test"
 
 import { createRouter } from "./router.tsx"
@@ -279,16 +279,20 @@ test("lane reports propagate loading and failure changes with an unchanged title
     const owner = createRoot(dispose => {
       const [pending, setPending] = createSignal(true)
       const [failure, setFailure] = createSignal<string>()
-      router.report(() => 0, () => ({ title: "same page", file: "one.md", pending: pending(), failure: failure() }))
+      onSettled(router.report(() => 0, () => ({ title: "same page", file: "one.md", pending: pending(), failure: failure() })))
       return { dispose, setPending, setFailure }
     })
+    flush()
     expect(router.info(0)?.pending).toBe(true)
     owner.setPending(false)
+    flush()
     expect(router.info(0)?.pending).toBe(false)
     expect(router.focused()?.pending).toBe(false)
     owner.setFailure("read refused")
+    flush()
     expect(router.focused()?.failure).toBe("read refused")
     owner.setFailure(undefined)
+    flush()
     expect(router.info(0)?.failure).toBeUndefined()
     owner.dispose()
   })

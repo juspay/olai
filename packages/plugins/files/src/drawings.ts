@@ -8,11 +8,16 @@ import { fileKinds, type FileKindDrawing } from "./contract.ts"
 import { servedDirectory } from "./vault.ts"
 
 const drawings = heldService<Accessor<readonly FileKindDrawing[]>>()
-export const holdKindDrawings = (read: Locations["read"]): (() => void) => runWithOwner(null, () => createRoot(dispose => {
-  const entries = createMemo(() => read(fileKinds).map(entry => entry.value), { equals: (a, b) => a.length === b.length && a.every((one, i) => one === b[i]) })
-  const release = drawings.hold(entries)
-  return () => { release(); dispose() }
-}))
+// The memo is made in a root of its own; the hold is a write, so it is made
+// outside that root, once the root has handed back what it made.
+export const holdKindDrawings = (read: Locations["read"]): (() => void) => {
+  const made = runWithOwner(null, () => createRoot(dispose => ({
+    dispose,
+    entries: createMemo(() => read(fileKinds).map(entry => entry.value), { equals: (a, b) => a.length === b.length && a.every((one, i) => one === b[i]) }),
+  })))
+  const release = drawings.hold(made.entries)
+  return () => { release(); made.dispose() }
+}
 export const drawingOf = (kind: string) => forFileClaim(
   servedDirectory()?.claims().byKind.get(kind),
   drawings.read()?.() ?? [],

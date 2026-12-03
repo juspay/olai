@@ -80,18 +80,25 @@
  *
  * ## Why a ticket rather than an array the open ones are pushed onto
  *
- * A push has to happen at the instant `open()` flips, and from an accessor the
- * only place to do that is an effect — which runs a beat LATE, long enough for
- * the capture-phase `pointerdown` that just shut the panel above to be still
- * propagating while this one reads a stack that has not noticed. A memo is a
- * pure computation: it settles inside the same signal write, before the handler
- * that made it returns. So the stack is DERIVED where an array would be
- * maintained, and there is no moment when it disagrees with what is on screen.
+ * A ticket is the moment a panel opened, so it is taken in the flush that
+ * opens the panel — a render effect on `open()`, the one place Solid applies
+ * that change — and kept as a plain number. It cannot be a memo: Solid 2 runs
+ * a memo nobody draws from when it is READ, so the tickets would follow the
+ * order the panels were asked about rather than the order they opened, and the
+ * panel asked first would always look oldest.
  *
- * It is also why nothing here has to think about listener ORDER. Every layer
- * asks the question for itself, at its own turn, and exactly one can answer
- * yes — so it does not matter which document listener runs first, which is not
- * a thing this client gets to decide anyway (some of them are Kobalte's).
+ * Nothing here thinks about listener ORDER. Every layer asks the question for
+ * itself, at its own turn, and exactly one can answer yes — so it does not
+ * matter which document listener runs first, which is not a thing this client
+ * gets to decide anyway (some of them are Kobalte's).
+ *
+ * EACH GESTURE IS ANSWERED FROM THE STACK IT FOUND. A key or a press is taken
+ * by every layer that listens for it, some at once and some (Kobalte's) in an
+ * effect after Solid has applied what the earlier ones wrote — by which time
+ * the panel the gesture shut is shut, and the one under it would be topmost
+ * and shut too. So the tickets are read as they stood when the gesture began
+ * (a capture listener on the window, ahead of every other listener), until
+ * the task that carries the gesture is over. One keystroke, one panel.
  *
  * The other stack in this client is `./layer.ts`, and the two are the same
  * order asked about different things: that one is what COVERS what, in pixels,
@@ -99,7 +106,7 @@
  * FIRST, decided by the reader, in the order they opened things.
  */
 
-import { type Accessor, createMemo, onCleanup } from "solid-js"
+import { type Accessor, createRenderEffect, onCleanup } from "solid-js"
 
 /**
  * Tickets, handed out in the order panels OPEN. Monotonic and never reused, so
@@ -122,40 +129,61 @@ let opened = 0
  * because registering on every open would be a stack that reorders itself under
  * the gesture it is being asked about. What that costs, said plainly because
  * `note/expand.ts` calls this once per visible ROW: on a 140-row outline this
- * is 140 memos subscribed to 140 `open()` signals and 140 entries in the `Set`,
- * held until the row goes — a third reactive node beside the two effects
- * `./dismiss.ts` already makes per row, and a scan of 140 numbers on each of
- * the two gestures. Both are dwarfed by anything else a row does; neither is
- * nothing.
+ * is 140 render effects subscribed to 140 `open()` signals and 140 entries in
+ * the `Set`, held until the row goes — a third reactive node beside the two
+ * effects `./dismiss.ts` already makes per row, and a scan of 140 numbers on
+ * each of the two gestures. Both are dwarfed by anything else a row does;
+ * neither is nothing.
  */
-const layers = new Set<Accessor<number>>()
+const layers = new Set<() => number>()
+
+/** The tickets as the gesture under way found them, for as long as the task
+ *  that carries it runs; `undefined` between gestures. */
+let found: ReadonlyMap<() => number, number> | undefined
+let ending: ReturnType<typeof setTimeout> | undefined
+const gestureBegins = (): void => {
+  found = new Map([...layers].map((layer) => [layer, layer()]))
+  clearTimeout(ending)
+  ending = setTimeout(() => { found = undefined }, 0)
+}
+const GESTURES = ["keydown", "pointerdown"] as const
+const ticketOf = (layer: () => number): number => found?.get(layer) ?? layer()
 
 /**
  * Whether this panel is the one a dismissal is for: open, and the last one
  * opened that still is.
  *
  * Call it in the owner that holds the panel's state, and ask it from a GESTURE
- * HANDLER. It is reactive, so a `<Show>` or a memo may read it — but such a
- * reader subscribes to every layer's ticket, so anything opening or closing
- * anywhere on the page would invalidate it, and one per row would be that
- * squared. Nothing needs to draw from this; a dismissal asks once and acts.
+ * HANDLER. It reads plain tickets, so it is not something to draw from: a
+ * dismissal asks once and acts.
  */
 export const topmostWhileOpen = (open: Accessor<boolean>): Accessor<boolean> => {
-  // Taken on the way up and KEPT until it goes down — `held || ++opened`, and
-  // the `held` is what makes it exactly one ticket per opening: `open` is an
+  // Taken on the way up and KEPT until it goes down — `ticket || ++opened`,
+  // which is what makes it exactly one ticket per opening: `open` is an
   // accessor the caller derived, so it may re-fire without the answer changing
   // (`chat/NodeSessions.tsx`'s does, when the agent's list arrives), and a panel
   // must not climb the stack because something inside it moved.
-  const ticket = createMemo<number>((held = 0) => (open() ? held || ++opened : 0))
-  layers.add(ticket)
+  let ticket = 0
+  createRenderEffect(() => open(), (up) => {
+    ticket = up ? ticket || ++opened : 0
+  })
+  const held = () => ticket
+  // The window listens for the start of a gesture while any layer is drawn,
+  // and stops with the last.
+  if (layers.size === 0) for (const gesture of GESTURES) window.addEventListener(gesture, gestureBegins, true)
+  layers.add(held)
   onCleanup(() => {
-    layers.delete(ticket)
+    layers.delete(held)
+    if (layers.size > 0) return
+    for (const gesture of GESTURES) window.removeEventListener(gesture, gestureBegins, true)
+    clearTimeout(ending)
+    found = undefined
   })
 
   return () => {
-    const mine = ticket()
+    const mine = ticketOf(held)
     if (mine === 0) return false
-    for (const other of layers) if (other() > mine) return false
+    for (const other of layers) if (ticketOf(other) > mine) return false
     return true
   }
 }

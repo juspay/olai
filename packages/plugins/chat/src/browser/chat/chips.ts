@@ -35,7 +35,7 @@
  * could arm a node nobody can name.
  */
 
-import { type Accessor, createEffect, createMemo } from "solid-js"
+import { type Accessor, createMemo } from "solid-js"
 import { createDeclared } from "../references.ts"
 
 /** Node titles follow the optional reference provider. Its absence leaves the
@@ -43,8 +43,7 @@ import { createDeclared } from "../references.ts"
 export const createChipTitles = (
   ids: Accessor<ReadonlyArray<string>>,
 ): Accessor<ReadonlyMap<string, string>> => {
-  const references = createDeclared()
-  createEffect(() => ids(), list => { references.want(list) })
+  const references = createDeclared(undefined, ids)
   return createMemo(() => new Map(ids().flatMap(id => {
     const title = references.title(id)
     return title === null ? [] : [[id, title] as const]

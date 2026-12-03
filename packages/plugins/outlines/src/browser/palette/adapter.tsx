@@ -8,9 +8,7 @@ import { definePlugin, Slots } from "@olai/plugin-api"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { navigation, paletteAdapters } from "olai-plugin-navigation/contract"
 import { browserState } from "../../index.ts"
-import { useUndo } from "../edit/undoing.ts"
 import { UndoSaid } from "@olai/edit-history/UndoSaid.tsx"
-import { useReadings } from "../reading.tsx"
 import { opItems } from "./ops.ts"
 import { applying } from "../writes.ts"
 import { only } from "@olai/web/client/narrow.ts"
@@ -20,8 +18,10 @@ import { doneHiddenOn, setDoneFor, pageFileOf } from "../settings/done.ts"
 
 export const palette = definePlugin({ name: "palette", needs: [browserState, rendererSlots, navigation], apply: Effect.gen(function*() {
   const nav = yield* navigation
-  const undo = useUndo()
-  const readings = useReadings()
+  // The activation's own undo stack and readings, from the service that
+  // carries them: an `apply` runs under no component, so it has no context
+  // to read them from.
+  const { undo, readings } = yield* browserState
   const focused = () => readings.at(nav.panes()[nav.focusIndex()]!.id)?.shows
   const slots = yield* rendererSlots
   yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
@@ -47,7 +47,7 @@ export const palette = definePlugin({ name: "palette", needs: [browserState, ren
   })
 }) })
 export const messages = definePlugin({ name: "messages", needs: [browserState, Slots, navigation], apply: Effect.gen(function*() {
-  const undo = useUndo()
+  const { undo } = yield* browserState
   const nav = yield* navigation
   yield* (yield* Slots).register("app.banner", () => <UndoSaid said={nav.focused()?.history === undo ? undo.said() : null} />)
 }) })

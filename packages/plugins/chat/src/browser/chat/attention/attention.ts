@@ -5,11 +5,11 @@
  * as read. Withdrawal releases the claims and listeners together. */
 
 import type { Router } from "olai-plugin-navigation/routing"
+import type { Channel } from "olai-plugin-alerts/contract"
 import { grumble } from "@olai/web/client/grumble.ts"
 import { run } from "@olai/web/client/run.ts"
 import { createEffect, createMemo, mapArray, onCleanup } from "solid-js"
 import { agentReadings } from "../../agents/reading.ts"
-import { useChannel } from "../../channel.ts"
 import { chatWire } from "../../wire.ts"
 import { createReveal } from "./reveal.ts"
 import { noticeOf } from "./notice.ts"
@@ -17,10 +17,10 @@ import { createWatchings } from "./watching.ts"
 import { alarmFor, type Awaiting } from "./alarm.ts"
 import type { Row } from "../../agents/roster.ts"
 
-/** One circuit per node, all owned by the attention activation. */
-export const createAttention = (router: Router): void => {
+/** One circuit per node, all owned by the attention activation. The channel is
+ *  the activation's own, handed in as the value it was given. */
+export const createAttention = (router: Router, alerts: Channel): void => {
   const createWatching = createWatchings()
-  const alerts = useChannel()
   const reveal = createReveal(router)
   onCleanup(alerts.onPress("ask", reveal))
   const badges = new Map<string, number>()

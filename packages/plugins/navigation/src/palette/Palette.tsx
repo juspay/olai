@@ -1267,9 +1267,9 @@ export function Palette(props: {
                   onNavigate={navigated}
                   onOption={(option) => {
                     levels.choose(option)
-                    levels.submit()
+                    levels.submit(option)
                   }}
-                  onSubmit={levels.submit}
+                  onSubmit={() => levels.submit()}
                 />
               )}
             </Match>

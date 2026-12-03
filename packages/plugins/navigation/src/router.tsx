@@ -26,8 +26,7 @@ createMemo,
 createRoot,
 getOwner,
 runWithOwner,
-onCleanup,
-untrack
+onCleanup
 } from "solid-js"
 
 import { type Landings, landingsOf, NOWHERE } from "./landing.ts"
@@ -73,12 +72,9 @@ const here = (): string => {
 export const createRouter = (): NavigationRouter => {
   const owner = getOwner()
   type Live = ReturnType<typeof createLane> & { dispose: () => void; name: ReturnType<typeof createSignal<string | null>> }
-  const [live, setLive] = createSignal<readonly Live[]>([])
-  const [front, setFront] = createSignal<Live>(undefined!)
   const [contentVisibility, setContentVisibility] = createSignal<readonly { shown: () => boolean }[]>([])
   const drawn = createMemo(() => contentVisibility().length === 0 || contentVisibility().some(row => row.shown()))
   const retiring = new Set<Live>()
-  const lanes = createMemo(() => live().map(one => one.value))
   const workspace = () => front().value.workspace()
   const setWorkspace = (next: Workspace) => front().setWorkspace(next, here())
   const setLandings = (next: Landings) => front().setLandings(next)
@@ -97,6 +93,13 @@ export const createRouter = (): NavigationRouter => {
   // in force it is dead, and history is per document (`./lanes.ts`). With no
   // lane in force nothing below reads it.
   const [lane, setLane] = createSignal<string | null>(null)
+  // THE LANE, THE FRONT AND THE LIST AS THEY STAND NOW, kept plainly beside
+  // the signals that publish them: the verbs below decide from them, and two
+  // verbs in one frame (the tab store forgets a lane and switches in the same
+  // press) must see what the first one wrote, which a signal shows only after
+  // the flush. Every write goes through the three setters that keep both.
+  let laneNow: string | null = null
+  const putLane = (next: string | null): void => { laneNow = next; setLane(next) }
   let currentAt = atIn(history.state) ?? 0
   let rows: LaneRows = new Map([[currentAt, null]])
   /**
@@ -107,13 +110,13 @@ export const createRouter = (): NavigationRouter => {
    * whose write to the entry waits until the browser is back on it.
    */
   let seeking: { readonly direction: 1 | -1; steps: number; pending?: () => void } | undefined
-  const stamp = (key: string): Entry => ({ links: 2, key, lane: untrack(lane), at: currentAt })
+  const stamp = (key: string): Entry => ({ links: 2, key, lane: laneNow, at: currentAt })
   /** An entry pushed over the one under the reader, by this router or by the
    *  browser: one position further, belonging to the lane in force, and every
    *  entry beyond it discarded. */
   const pushed = (): void => {
     currentAt += 1
-    rows = pushedAt(rows, currentAt, untrack(lane))
+    rows = pushedAt(rows, currentAt, laneNow)
   }
   /** The name of the entry under the reader, minted and written onto it where
    *  it has none — and its position, where a build before positions wrote it. */
@@ -237,7 +240,7 @@ export const createRouter = (): NavigationRouter => {
       travel(-trip.steps)
       return
     }
-    const decision = seek(rows, currentAt, at, untrack(lane))
+    const decision = seek(rows, currentAt, at, laneNow)
     if (decision === "apply") {
       seeking = undefined
       arrive(target!, at)
@@ -272,7 +275,7 @@ export const createRouter = (): NavigationRouter => {
       setWorkspace(next)
       return
     }
-    const inForce = untrack(lane)
+    const inForce = laneNow
     if (inForce !== null) {
       if (at === undefined) {
         // AN ENTRY FROM A BUILD BEFORE POSITIONS, still in the stack after the
@@ -317,39 +320,39 @@ export const createRouter = (): NavigationRouter => {
    */
   const switchLane = (next: string | null, to?: { readonly workspace: Workspace; readonly key?: string }): string => {
     scroll.leave()
-    const previous = untrack(front)
-    const adopting = untrack(lane) === null && next !== null
-    let target = next === null || adopting ? previous : untrack(live).find(one => one.name[0]() === next)
-    // THE LIST AS IT WILL BE. A write does not land until the flush, so a lane
-    // minted here is carried rather than read back, and each pass below filters
-    // what the one before it left.
-    let standing = untrack(live)
+    const previous = frontNow
+    const adopting = laneNow === null && next !== null
+    let target = next === null || adopting ? previous : liveNow.find(one => one.name[0]() === next)
+    // THE LIST AS IT WILL BE, carried through the passes below, each of which
+    // filters what the one before it left.
+    let standing = liveNow
     if (!target) {
       target = makeLane(next, to?.workspace ?? previous.value.workspace())
       standing = [...standing, target]
+      putLive(standing)
     }
     target.name[1](next)
     const name = to === undefined ? currentKey : (to.key ?? mintKey())
     const owned = adopting ? adopted(rows, next!) : rows
-    setLane(next)
+    putLane(next)
     currentKey = name
     rows = new Map(owned).set(currentAt, next)
     const href = to === undefined ? undefined : hrefOfWorkspace(routing, target.value.workspace())
     const write = () => history.replaceState(stamp(name), "", href)
     if (seeking !== undefined) seeking.pending = write
     else write()
-    setFront(target)
+    putFront(target)
     retiring.delete(target)
     const retired = [...retiring]
     retiring.clear()
     if (retired.length) {
       standing = standing.filter(one => !retired.includes(one))
-      setLive(standing)
+      putLive(standing)
       for (const one of retired) one.dispose()
     }
     if (next === null) {
       const gone = standing.filter(one => one !== target)
-      setLive([target])
+      putLive([target])
       for (const one of gone) one.dispose()
     }
     if (to !== undefined) queueMicrotask(() => { if (alive && currentKey === name) scroll.restore(name) })
@@ -358,21 +361,21 @@ export const createRouter = (): NavigationRouter => {
 
   const forgetLane = (gone: string) => {
     rows = forgotten(rows, gone)
-    const target = untrack(live).find(one => one.name[0]() === gone)
+    const target = liveNow.find(one => one.name[0]() === gone)
     // The tab store may forget the front immediately before switching it.
     // Keep that view until the replacement is installed in the same transaction.
-    if (target === untrack(front)) {
+    if (target === frontNow) {
       rows = new Map(rows).set(currentAt, gone)
       retiring.add(target)
       return
     }
     if (target) {
-      setLive(all => all.filter(one => one !== target))
+      putLive(liveNow.filter(one => one !== target))
       target.dispose()
     }
   }
   const makeLane = (name: string | null, seed: Workspace): Live => {
-    const one = runWithOwner(owner, () => createRoot(dispose => {
+    return runWithOwner(owner, () => createRoot(dispose => {
       const nameSignal = createSignal(name)
       // WHETHER THIS LANE IS THE FRONT, one memo per lane: moving the front
       // wakes the two lanes whose answer changed and no other. Lazy, because
@@ -380,17 +383,26 @@ export const createRouter = (): NavigationRouter => {
       const inFront = createMemo(() => front() === result, { lazy: true })
       const state = createLane(seed, { lane: nameSignal[0] },
         () => inFront() && drawn(), (next, how, apply) => {
-          if (untrack(front) === result) commit(next, how, apply)
+          if (frontNow === result) commit(next, how, apply)
           else apply()
         }, name === null ? here() : undefined)
       const result: Live = { ...state, dispose, name: nameSignal }
       return result
     }))
-    setLive(all => [...all, one])
-    return one
   }
-  setFront(makeLane(null, workspaceOf(routing, here())))
-  onCleanup(() => { for (const one of untrack(live)) one.dispose() })
+  // THE FIRST LANE is made before the two signals that name it, so each starts
+  // from it rather than being written after it. Nothing reads either signal
+  // while the lane is built: its front memo is lazy, and its writer runs on a
+  // navigation.
+  const first = makeLane(null, workspaceOf(routing, here()))
+  const [live, setLive] = createSignal<readonly Live[]>([first])
+  const [front, setFront] = createSignal<Live>(first)
+  let liveNow: readonly Live[] = [first]
+  let frontNow: Live = first
+  const putLive = (next: readonly Live[]): void => { liveNow = next; setLive(next) }
+  const putFront = (next: Live): void => { frontNow = next; setFront(next) }
+  const lanes = createMemo(() => live().map(one => one.value))
+  onCleanup(() => { for (const one of liveNow) one.dispose() })
   let tabOpener: ((workspace: Workspace) => void) | undefined
   // Service readers follow the front; lane readers retain their own view.
   const current = (): Lane => front().value

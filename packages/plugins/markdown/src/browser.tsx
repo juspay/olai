@@ -59,15 +59,20 @@ export default definePlugin({ name, needs: [Wired, Offers, Edits], apply: Effect
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
   yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
 
-  const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-    const documents = createDocuments()
-    const history = createUndo(edit => runAsync(writeEdit(edit)))
-    const release = [holdDocuments(documents), holdHistory(history)]
+  // Made in a detached root, held outside it: a hold is a write, and a root's
+  // body is an owned scope.
+  const state = yield* Effect.acquireRelease(Effect.sync(() => {
+    const made = runWithOwner(null, () => createRoot(dispose => ({
+      dispose,
+      documents: createDocuments(),
+      history: createUndo(edit => runAsync(writeEdit(edit))),
+    })))
+    const release = [holdDocuments(made.documents), holdHistory(made.history)]
     return {
-      value: { client, documents, history, editing: { openCreated } } satisfies MarkdownBrowser,
-      dispose: () => { dispose(); for (const stop of release) stop(); clearMinted() },
+      value: { client, documents: made.documents, history: made.history, editing: { openCreated } } satisfies MarkdownBrowser,
+      dispose: () => { for (const stop of release) stop(); made.dispose(); clearMinted() },
     }
-  }))), state => Effect.sync(state.dispose))
+  }), state => Effect.sync(state.dispose))
   // THE SECTION'S OPEN-STATE MEMORY, minted on THIS activation's scope and
   // withdrawn with it — held here (the activation that owns it) and offered
   // behind `markdown.referrer-memory` below, so a flip that removes this row

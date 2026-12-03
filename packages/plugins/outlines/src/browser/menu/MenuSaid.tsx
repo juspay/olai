@@ -78,13 +78,14 @@ export function MenuSaid(props: { readonly said: Said | null }) {
     },
   )
 
+  const mount = overlayRoot()
   return (
     <span ref={host} class="contents">
       <Show when={props.said}>
         {(message) => (
           <Show when={at()}>
             {(spot) => (
-              <Portal mount={overlayRoot()}>
+              <Portal mount={mount}>
                 {/* Out of flow, like the panel, so a word that widened the
                     gutter would move the whole outline sideways. It WRAPS,
                     because a refusal is a sentence rather than a word — the

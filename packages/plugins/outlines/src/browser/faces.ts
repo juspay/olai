@@ -27,10 +27,13 @@ const createLists = () => ({
 const lists = heldService<ReturnType<typeof createLists>>()
 export const holdFaces = (value: Faces) => Effect.gen(function*() {
   yield* faces.hold(value)
-  yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-    const release = lists.hold(createLists())
-    return () => { release(); dispose() }
-  }))), stop => Effect.sync(stop))
+  // The memos are made in a root of their own; the hold is a write, so it is
+  // made outside that root.
+  yield* Effect.acquireRelease(Effect.sync(() => {
+    const made = runWithOwner(null, () => createRoot(dispose => ({ dispose, lists: createLists() })))
+    const release = lists.hold(made.lists)
+    return () => { release(); made.dispose() }
+  }), stop => Effect.sync(stop))
 })
 export const rowAsides = () => lists.read()?.asides() ?? []
 export const crumbAsides = () => lists.read()?.crumbs() ?? []

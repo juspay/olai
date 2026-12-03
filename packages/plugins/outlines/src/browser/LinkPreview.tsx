@@ -15,9 +15,8 @@ export function OutlineLinkPreview(props: { readonly route: Route }) {
   // No wire face offers bounded top-level rows plus a count. Whole-outline
   // cards retain the page lease; qualified rows use only the zoomed node face.
   const reading = createReading(() => address?.kind === "row" ? atNode(address.id) : { kind: "at", address })
-  const named = createDeclared()
   const id = address?.kind === "node" || address?.kind === "row" ? address.id : undefined
-  named.want(id ? [id] : [])
+  const named = createDeclared(undefined, () => id ? [id] : [])
   const shown = () => reading.page()?.shows
   const subject = createMemo(() => {
     const page = shown()

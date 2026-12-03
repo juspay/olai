@@ -1,4 +1,4 @@
-import { createMemo, createSignal, untrack } from "solid-js"
+import { createMemo, createSignal } from "solid-js"
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import type { LivePane } from "../routing.tsx"
 import type { Route } from "../routes.ts"
@@ -13,15 +13,26 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting) {
     const [page, setRoute] = createSignal(route)
     const [size, setWidth] = createSignal(width)
     const [element, setElement] = createSignal<HTMLElement>()
+    // The release asks whether its own element is still the one in; a plain
+    // record answers that at once, where a read of the signal would answer
+    // only after a flush.
+    let mounted: HTMLElement | undefined
     const value: LivePane = { element, mount: root => {
+      mounted = root
       setElement(root)
-      return () => { if (untrack(element) === root) setElement(undefined) }
+      return () => {
+        if (mounted !== root) return
+        mounted = undefined
+        setElement(undefined)
+      }
     }, id, index: at, route: page, width: size }
     return { value, setIndex, setRoute, setWidth }
   }
   let held = panesOf(seed).map((pane, index) => make(randomUuid(), index, pane.route, pane.width))
   const [panes, setPanes] = createSignal<readonly LivePane[]>(held.map(one => one.value))
-  const ids = () => untrack(panes).map(one => one.id)
+  // From the plain record the setter keeps, which is the panes as they stand
+  // now; the signal answers only after a flush.
+  const ids = () => held.map(one => one.value.id)
   const sameRoute = (a: Route, b: Route) => a.kind === b.kind && routes.href(a) === routes.href(b)
     && (a.kind !== "plugin" || b.kind !== "plugin" || a.source === b.source)
   const setWorkspace = (next: Workspace, keys?: readonly string[]) => {

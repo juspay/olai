@@ -116,20 +116,32 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
   for (const start of [followDensity, followDonePrefs, followFolds]) {
     yield* Effect.acquireRelease(Effect.sync(start), stop => Effect.sync(stop))
   }
-  const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
+  // Made in a detached root, held outside it: a hold is a write, and a root's
+  // body is an owned scope.
+  const state = yield* Effect.acquireRelease(Effect.sync(() => {
+    const made = runWithOwner(null, () => createRoot(dispose => {
+      const owned = {
+        dispose,
+        undo: createUndo(edit => runAsync(writeEdit(edit))),
+        readings: createReadings(),
+        fields: createFields(),
+        air: createAir(),
+        doneReveals: createDoneReveals(),
+        declarations: createDeclarations(),
+        focusState: createFocusState(),
+        rowElements: createRowElements(),
+      }
+      createRefiling({ ask: request => runAsync(client().procedures.nodes.homes(request)),
+        reachable: () => reachable(connectionReadout()) })
+      return owned
+    }))
     const references: References = { reveal: revealNode, home: nodeHome, focused: focusedNode, declare: createDeclared, failure: declaringFailure }
-    const undo = createUndo(edit => runAsync(writeEdit(edit)))
-    const readings = createReadings()
-    const fields = createFields()
-    const air = createAir()
-    const stops = [holdDoneReveals(createDoneReveals()), holdDeclarations(createDeclarations()), holdFocusState(createFocusState()), rowElements.hold(createRowElements()), holdUndo(undo), holdReadings(readings), holdFields(fields), holdAir(air), openOverlaySocket()]
-    createRefiling({ ask: request => runAsync(client().procedures.nodes.homes(request)),
-      reachable: () => reachable(connectionReadout()) })
+    const stops = [holdDoneReveals(made.doneReveals), holdDeclarations(made.declarations), holdFocusState(made.focusState), rowElements.hold(made.rowElements), holdUndo(made.undo), holdReadings(made.readings), holdFields(made.fields), holdAir(made.air), openOverlaySocket()]
     return {
-      value: { client, undo, readings, fields, air, references, overlay: overlayRoot } satisfies OutlinesBrowser,
-      dispose: () => { dispose(); for (const stop of stops) stop(); clearEditorMemory(); clearNode() },
+      value: { client, undo: made.undo, readings: made.readings, fields: made.fields, air: made.air, references, overlay: overlayRoot } satisfies OutlinesBrowser,
+      dispose: () => { for (const stop of stops) stop(); made.dispose(); clearEditorMemory(); clearNode() },
     }
-  }))), state => Effect.sync(state.dispose))
+  }), state => Effect.sync(state.dispose))
   const offers = yield* Offers
   yield* offers.own("browser-state", () => state.value)
   yield* offers.own("references", () => state.value.references)

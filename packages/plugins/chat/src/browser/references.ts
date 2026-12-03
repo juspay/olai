@@ -32,7 +32,8 @@ export const holdReferences = provider.hold
 /** One declaration, over whichever outline is mounted. */
 export const createDeclared = (
   failure?: (message: string, ids: ReadonlyArray<string>) => void,
-): Declared => declaredFrom(provider.read, failure)
+  asks?: Accessor<ReadonlyArray<string>>,
+): Declared => declaredFrom(provider.read, failure, asks)
 
 /** ...and what the outline could not name. */
 export const declaringFailure = failureFrom(provider.read)

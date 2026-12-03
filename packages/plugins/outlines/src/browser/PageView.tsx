@@ -20,7 +20,7 @@ import { TESTID as IDS_UI_PRIMITIVES } from "@olai/ui-primitives/testids.ts"
 import { shownIn } from "olai-plugin-navigation/address/address.ts"
 import { nameOf } from "./routing.ts"
 import { useUndo } from "./edit/undoing.ts"
-import { createEffect, createMemo, Match, Show, Switch } from "solid-js"
+import { createEffect, createMemo, Match, onSettled, Show, Switch } from "solid-js"
 
 import { parseFilter, samePageRequest } from "@olai/format"
 
@@ -176,12 +176,14 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
   // …and the pane joins the workspace's register with it, so the chrome outside
   // the panes can read whichever one is focused — the page AND the names table
   // derived beside it (`../App.tsx`).
-  useReadings().join(usePaneId(), reading)
+  const readings = useReadings()
+  const pane = usePaneId()
+  onSettled(() => readings.join(pane, reading))
   const navigation = useRouter() as import("olai-plugin-navigation/contract").Navigation
   // History owns explicit inverse edits. Pending readings block subject actions,
   // while history keeps its existing file boundary and empty-stack feedback.
   const undo = useUndo()
-  navigation.report(here, () => ({ pending: reading.pending(), failure: reading.failure()?.message, history: undo, title: nameOf(route(), shownIn(reading.names(), route())), file: reading.page() === undefined ? undefined : fileOf(reading.page()!.shows) }))
+  onSettled(navigation.report(here, () => ({ pending: reading.pending(), failure: reading.failure()?.message, history: undo, title: nameOf(route(), shownIn(reading.names(), route())), file: reading.page() === undefined ? undefined : fileOf(reading.page()!.shows) })))
 
   const page = createMemo(() => reading.page()?.shows)
 

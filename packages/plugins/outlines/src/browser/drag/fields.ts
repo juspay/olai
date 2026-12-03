@@ -72,8 +72,9 @@ export interface Field {
 }
 
 export interface Fields {
-  /** Draw this page for as long as the component calling it lives. */
-  readonly join: (field: Field) => void
+  /** Draw this page until the answer is called. A page's setup: its
+   *  `onSettled` joins, and the answer is the cleanup it returns. */
+  readonly join: (field: Field) => () => void
   /** Every editable page on screen, in the order they joined. */
   readonly all: () => ReadonlyArray<Field>
 }
@@ -104,17 +105,16 @@ export const FieldsProvider = FieldsContext
  * measure — while an `all()` that hands out the live array is a caller free to
  * splice the workspace.
  *
- * {@link Fields.join} MUST be called during a component's setup, because that is
- * where its `onCleanup` finds an owner; Solid says so itself on a call without
- * one. That is not a fence — it is what makes the register a reading of the
- * screen rather than a list of every page that was ever drawn.
+ * {@link Fields.join} is a page's setup: called from its `onSettled`, with the
+ * answer returned as that setup's cleanup. That is what makes the register a
+ * reading of the screen rather than a list of every page that was ever drawn.
  */
 export const createFields = (): Fields => {
   const [joined, setJoined] = createSignal<ReadonlyArray<Field>>([])
   return {
     join: (field) => {
       setJoined((were) => [...were, field])
-      onCleanup(() => setJoined((were) => were.filter((one) => one !== field)))
+      return () => setJoined((were) => were.filter((one) => one !== field))
     },
     all: joined,
   }

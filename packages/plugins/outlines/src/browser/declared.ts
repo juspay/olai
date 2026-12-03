@@ -296,6 +296,7 @@ const said = (seq: number, message: string | null): void => {
  */
 const createDeclared = (
   failure?: (message: string, ids: ReadonlyArray<string>) => void,
+  asks?: Accessor<ReadonlyArray<string>>,
 ): Declared => {
   let alive = true
   const mine = generation
@@ -323,8 +324,13 @@ const createDeclared = (
   /** What this message is asking about, as its rendered answer last read. A
    *  plain signal with no equality of its own: a list that has not changed
    *  costs one filter that finds nothing fresh, where a custom `equals` would
-   *  cost a rule about the order `markNodeRefs` returns spans in. */
-  const [wanted, setWanted] = createSignal<ReadonlyArray<string>>([])
+   *  cost a rule about the order `markNodeRefs` returns spans in.
+   *
+   *  A reader whose ids are a reading hands them in as `asks`, and the
+   *  question is that reading; one that learns them while drawing (the
+   *  marking pass) says them through {@link Declared.want}. */
+  const [told, setWanted] = createSignal<ReadonlyArray<string>>([])
+  const wanted = asks ?? told
 
   createEffect(
     () => {
@@ -396,9 +402,12 @@ const clearDeclared = (): void => { ++generation; cancelGather?.(); cancelGather
 }
 const heldDeclarations = heldService<ReturnType<typeof createDeclarations>>()
 export const holdDeclarations = heldDeclarations.hold
-export const createDeclared = (failure?: (message: string, ids: ReadonlyArray<string>) => void): Declared => {
+export const createDeclared = (
+  failure?: (message: string, ids: ReadonlyArray<string>) => void,
+  asks?: Accessor<ReadonlyArray<string>>,
+): Declared => {
   const owner = heldDeclarations.read()
   if (!owner) throw new Error("declarations outside the outlines activation")
-  return owner.create(failure)
+  return owner.create(failure, asks)
 }
 export const declaringFailure: Accessor<string | null> = () => heldDeclarations.read()?.failure() ?? null
