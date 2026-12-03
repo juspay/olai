@@ -40,7 +40,7 @@
  * lookup the leaves do rather than building a second copy over the same
  * answer.
  *
- * {@link ReadingsProvider} is the WORKSPACE's, and it exists for the chrome
+ * `ReadingsContext` is the WORKSPACE's, and it exists for the chrome
  * that is about more than the pane it is drawn in — the sidebar entry that
  * lights up, the palette's write verbs, undo's idea of the open file. Those
  * have to agree with the FOCUSED pane, and a pane is where the subscription
@@ -405,8 +405,6 @@ export interface Readings {
 }
 
 const ReadingsContext = createContext<Readings | null>(null)
-
-export const ReadingsProvider = ReadingsContext
 
 /** The workspace's readings. A throw outside the provider, for
  *  `drag/fields.ts`'s reason: a pane mounted where nobody meant to mount one. */

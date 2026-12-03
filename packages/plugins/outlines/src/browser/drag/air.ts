@@ -50,8 +50,6 @@ export const useAir = (): Air => {
   return air
 }
 
-export const AirProvider = AirContext
-
 export const createAir = (): Air => {
   const [held, setHeld] = createSignal<ReadonlySet<string>>(new Set())
   return { held, has: createMembership(held), lift: setHeld }

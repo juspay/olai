@@ -130,12 +130,11 @@ export function createReveal(panes: Accessor<readonly LivePane[]>, arrive: (pane
           return file === undefined || !ready() ? undefined : { file }
         }).then(({ file }) => {
           if (asking.get(pane.id) !== stop) return
-          asking.delete(pane.id)
-          stop()
+          spend(pane.id)
           if (!panes().includes(pane) || pane.route() !== at) return
           const landed = typeof file === "string" ? landedAt(id, file) : undefined
           if (landed) arrive(pane.id, landed)
-        }, () => { if (asking.get(pane.id) === stop) { asking.delete(pane.id); stop() } })
+        }, () => { if (asking.get(pane.id) === stop) spend(pane.id) })
       }))
       return true
     },

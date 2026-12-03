@@ -92,8 +92,6 @@ export const useFields = (): Fields => {
   return fields
 }
 
-export const FieldsProvider = FieldsContext
-
 /**
  * The registry, made once per app.
  *
