@@ -226,7 +226,7 @@ export function Composer(props: {
   const { armedNodes, disarmNode, releaseArmed, restoreArmed } = useConversationUI().armed
   // Keep words, caret, chosen @ handles and the dismissed token together across remounts.
   // `taken` grants node context only while its word remains in the draft.
-  const { draft, setDraft, taken, setTaken, caret, setCaret, dismissed, setDismissed, recover, retry, setRetry } = createMessageDraft(() => {
+  const { draft, setDraft, taken, setTaken, caret, setCaret, dismissed, setDismissed, recover, retry, setRetry, into } = createMessageDraft(() => {
     const state = props.chat.state()
     const agent = agentIn(state)
     return agent === null || state.session === null
@@ -321,10 +321,17 @@ export function Composer(props: {
    * opening gesture to the conversation it opened (`../agents/Page.tsx`'s
    * `keepMessage`). Nothing is dropped either way, which is the whole promise.
    */
-  createEffect(() => props.chat.takeBack(), words => {
-    if (words === null) return
-    setDraft(before => before === "" ? words : `${words}\n${before}`)
-  })
+  createEffect(
+    // WHICH BIN THE WORDS GO BACK INTO is read HERE, in the compute, and
+    // handed to the setter below: an effect's apply is not a tracking scope,
+    // so a read taken there is one nothing can follow
+    // (`./message-draft.ts`'s `into`).
+    () => ({ words: props.chat.takeBack(), bin: into() }),
+    ({ words, bin }) => {
+      if (words === null) return
+      setDraft(before => before === "" ? words : `${words}\n${before}`, bin)
+    },
+  )
 
 
   /**
