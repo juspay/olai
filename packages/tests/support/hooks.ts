@@ -85,6 +85,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+import { refuseWithoutProgram } from "./engine_tags.ts";
 import { installReaper, killProcessGroup, reap } from "./reaper.ts";
 
 import { After, AfterAll, AfterStep, Before, BeforeAll, BeforeStep, Status } from "@cucumber/cucumber";
@@ -1806,6 +1807,11 @@ Before(
           "writes one value for a knob.",
       );
     }
+    // ...AND A WORD WITH NOTHING TO SWITCH OFF is refused rather than silently
+    // accepted: `@off:` writes the program knob, and a row whose fake has no
+    // `program` (kolu, browsing) has no such knob. `@fetch:`'s `harnessOf`
+    // refuses its own version of this for the same reason.
+    refuseWithoutProgram(this.off, "@off", FAKES);
     // ...and whether anything on that server ever looks for a newer copy on
     // its own, which is a property of the SCHEDULE it was started with and so
     // one more thing a restart has to reproduce.

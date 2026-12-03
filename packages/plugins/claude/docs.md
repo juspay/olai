@@ -10,27 +10,27 @@ olai starts Claude Code[^distro] through a helper program called an adapter, nam
 
 When you open or resume a conversation, olai asks the adapter to run without permission prompts.[^bypass] After that:
 
-- a tool olai gave the conversation runs without asking you[^mcp]
+- a call to a tool olai gave the conversation runs without asking you[^mcp]
 - every other request is yours to allow or refuse[^unnamed]
-- a subagent's call is drawn in its own column[^lanes]
+- a call made by a subagent is drawn in that subagent's own column[^lanes]
 
 ## Sending a message while it works
 
-A message you send while it works waits until it finishes, then runs in the order sent.[^queue] The box you type in also has **Interrupt**, which cuts into the running reply.[^steer]
+A message you send while the agent is working waits until it finishes, then runs, in the order you sent it.[^queue] The box you type in also has **Interrupt**, which puts your message into the running reply.[^steer]
 
 ## What you see while it answers
 
-Shell output appears under the command's line, ending with its code.[^terminal] A background command is tracked in the strip above the conversation.[^background] The line above the box names the model and the account signed in,[^models][^identity] and a switch can be refused.[^refused] Memory is off between conversations.[^memory] Compaction is off by default.[^compact] **Earlier chats** lists saved conversations.[^earlier]
+Shell output appears under the line for that command, ending with the exit code.[^terminal] A command left running in the background is tracked in the strip above the conversation.[^background] The line above the box you type in names the model running and the account signed in,[^models][^identity] and a model switch can be refused.[^refused] Memory between conversations is off.[^memory] By default olai leaves compaction alone.[^compact] **Earlier chats** lists saved conversations.[^earlier]
 
 ## When Claude Code does not appear
 
 Claude Code does not appear for one of three reasons:
 
-- `KOLU_ACP_AGENT` is empty or unset, so there is no adapter.
-- `OLAI_CLAUDE` is empty, which switches Claude Code off.
-- the Agent downloads plugin is off and no copy is held.
+- `KOLU_ACP_AGENT` is empty or unset.
+- `OLAI_CLAUDE` is empty.
+- the Agent downloads plugin is off and `OLAI_CLAUDE` names no copy.
 
-No other agent is affected.[^missing] Switching an agent off and on makes olai look again; changing the service's environment needs a restart.
+No other agent is affected.[^missing]
 
 [^pinned]: The adapter comes with olai at the fixed version below. Claude Code itself is downloaded: the first conversation fetches agent-distro's newest copy, and later conversations use it, so its version follows agent-distro rather than olai.
 
@@ -94,7 +94,9 @@ No other agent is affected.[^missing] Switching an agent off and on makes olai l
 
 [^earlier]: The list of saved conversations says how many messages each one holds, and when a `/clear` ended one, it names the conversation that took its place. The **Earlier chats** list shows both.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel moves it to **Needs you** with one of three reasons. Either olai was started without the wrapper that carries the pinned adapter, `OLAI_CLAUDE` is set empty, or no copy is held and the Agent downloads plugin is off. To remove a conversation with it, switch that chat off.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel moves it to **Needs you** with one of three reasons. Either olai was started without the wrapper that carries the pinned adapter, `OLAI_CLAUDE` is set empty, or the Agent downloads plugin is off and `OLAI_CLAUDE` names no copy. To remove a conversation with it, switch that chat off.
+
+    Switching an agent off and on makes olai look again; changing the service's environment needs a restart.
 
 <details>
 <summary>Every variable olai sets or removes, and how it signs you in</summary>
