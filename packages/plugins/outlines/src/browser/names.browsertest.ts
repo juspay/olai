@@ -43,17 +43,18 @@ const frame = (...names: ReadonlyArray<readonly [string, string]>): PageReading 
   }) as unknown as PageReading
 
 const driving = <A>(
-  first: PageReading,
+  first: PageReading | undefined,
   body: (
-    write: (next: PageReading) => void,
+    write: (next: PageReading | undefined) => void,
     table: () => (id: string) => Named | undefined,
   ) => A,
 ): A => {
   const state = createRoot((dispose) => {
-    const [reading, write] = createSignal<PageReading>(first)
+    const [reading, write] = createSignal<PageReading | undefined>(first)
     // A write is drained at the flush, so the cases below read what they wrote
-    // rather than the frame before it.
-    return { dispose, write: (next: PageReading) => { write(next); flush() }, table: createNames(reading) }
+    // rather than the frame before it. The root is built and torn down around
+    // the body, so no write of a case happens inside it.
+    return { dispose, write: (next: PageReading | undefined) => { write(next); flush() }, table: createNames(reading) }
   })
   try { return body(state.write, state.table) } finally { state.dispose() }
 }
@@ -94,17 +95,13 @@ test("an id the page does not point at is undefined, and stays that way", () =>
   }))
 
 test("a reading that has not arrived is an empty table, and holds", () =>
-  createRoot((dispose) => {
-    const [reading, setReading] = createSignal<PageReading | undefined>(undefined)
-    const names = createNames(reading)
-    const held = names()
+  driving(undefined, (write, table) => {
+    const held = table()
     expect(held("herbs")).toBeUndefined()
     // Still nothing, said a second time: a pane waiting for its first answer
     // must not re-run every leaf of the page it is about to draw.
-    setReading(undefined)
-    flush()
-    expect(names()).toBe(held)
-    dispose()
+    write(undefined)
+    expect(table()).toBe(held)
   }))
 
 // ── and what the rule is still WORTH, over the real merge ──────────────

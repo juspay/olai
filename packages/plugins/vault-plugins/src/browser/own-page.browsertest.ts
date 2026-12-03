@@ -13,7 +13,7 @@
  */
 import { expect, test } from "bun:test"
 import type { JSX } from "@solidjs/web"
-import { createRoot, createSignal } from "solid-js"
+import { createRoot, createSignal, flush } from "solid-js"
 
 import type { PluginPageFace } from "../slots.ts"
 import { drawOwnPage } from "./own-page.ts"
@@ -22,14 +22,20 @@ import { drawOwnPage } from "./own-page.ts"
 const saying = (who: string): PluginPageFace => (props) => `${who}:${props.rest}` as unknown as JSX.Element
 
 test("a face replaced by another is the new one drawn, with no empty reading between", () => {
-  createRoot((dispose) => {
+  // The drawing is OWNED by the root; the hangs are written from outside it and
+  // landed before the page is read again.
+  const page = createRoot((dispose) => {
     const [face, setFace] = createSignal<PluginPageFace | undefined>(() => saying("first"))
     const drawn = drawOwnPage(face, () => "review", () => "absent" as unknown as JSX.Element) as unknown as () => unknown
-    expect(drawn()).toBe("first:review")
-    setFace(() => saying("second"))
-    expect(drawn()).toBe("second:review")
-    setFace(undefined)
-    expect(drawn()).toBe("absent")
-    dispose()
+    return { dispose, setFace, drawn }
   })
+  try {
+    expect(page.drawn()).toBe("first:review")
+    page.setFace(() => saying("second"))
+    flush()
+    expect(page.drawn()).toBe("second:review")
+    page.setFace(undefined)
+    flush()
+    expect(page.drawn()).toBe("absent")
+  } finally { page.dispose() }
 })

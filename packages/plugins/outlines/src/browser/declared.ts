@@ -99,7 +99,7 @@ import { heldService } from "@olai/ui-primitives/held.ts"
  */
 
 import { Result } from "effect"
-import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
 
 import type { NamedAnswer, OpFailure } from "@olai/format"
 import { reachable } from "@olai/web/client/connection/reaching.ts"
@@ -317,6 +317,13 @@ const createDeclared = (
    * mutation in place is a change nothing hears about.
    */
   const [known, setKnown] = createSignal<ReadonlyMap<string, Named | null>>(new Map())
+  /** WHAT THE MAP NOW HOLDS, as a plain value beside the signal that publishes
+   *  it — `@olai/ui-primitives/held.ts`'s shape. The asking below is imperative
+   *  and must know what it has already been told, including what landed in this
+   *  same frame; a signal read there would both be a read in an effect's apply
+   *  phase and answer with the map from before the landing. */
+  let standing: ReadonlyMap<string, Named | null> = new Map()
+  const learn = (next: ReadonlyMap<string, Named | null>): void => { standing = next; setKnown(next) }
   /** Ids in a call that has not come back — a fact about a CALL rather than
    *  about what an id means, which is why it is beside the map and not in it.
    *  A plain set: nothing on screen changes when a question leaves. */
@@ -343,9 +350,9 @@ const createDeclared = (
     (ids) => {
       if (ids === undefined) return
       // What is known is read to decide what to ask, and an answer landing is
-      // not a reason to ask again — which this phase gets for nothing: it does
-      // not track.
-      const told = known()
+      // not a reason to ask again — which the plain map above gives for
+      // nothing: it is not a source, so this phase tracks nothing.
+      const told = standing
       const fresh = ids.filter((id) => !told.has(id) && !asking.has(id))
       if (fresh.length === 0) return
       for (const id of fresh) asking.add(id)
@@ -369,9 +376,9 @@ const createDeclared = (
           // declare included — which is most of the backticks in any paragraph,
           // and the whole reason a settled message stops asking. The batch
           // answered every message on screen; this one reads the ids it asked.
-          const next = new Map(untrack(known))
+          const next = new Map(standing)
           for (const id of fresh) next.set(id, outcome.success.get(id) ?? null)
-          setKnown(next)
+          learn(next)
         })
         // WHATEVER HAPPENED, THE QUESTION IS OVER. A `runAsync` rejects only on a
         // DEFECT, which belongs in the console loudly (`../run.ts`) and is not

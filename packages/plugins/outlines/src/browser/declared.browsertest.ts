@@ -31,7 +31,7 @@
 
 import { afterAll, expect, mock, test } from "bun:test"
 import { Effect } from "effect"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 import { holdClient, type Client } from "../client.ts"
 
 /** A call the fake wire has taken and not yet answered. */
@@ -70,8 +70,11 @@ mock.module("@olai/web/client/wire.ts", () => ({
 }))
 
 const { createDeclared, declaringFailure, createDeclarations, holdDeclarations } = await import("./declared.ts")
-const declarations = createRoot(dispose => ({ dispose, release: holdDeclarations(createDeclarations()) }))
-afterAll(() => { declarations.dispose(); declarations.release() })
+// The slot is OWNED by the root and HELD from outside it: a hold is a write,
+// and a write inside a root body is not allowed.
+const declarations = createRoot(dispose => ({ dispose, made: createDeclarations() }))
+const releaseDeclarations = holdDeclarations(declarations.made)
+afterAll(() => { declarations.dispose(); releaseDeclarations() })
 
 /** Past the gather (`GATHER_MS` is a zero timeout, which is "after this task")
  *  and past the continuation an answered call resolves on. Real timers, because
@@ -89,10 +92,11 @@ const messages: Array<() => void> = []
 afterAll(() => { for (const dispose of messages) dispose() })
 const asking = async (id: string): Promise<Outstanding> => {
   const before = calls.length
-  createRoot(dispose => {
-    messages.push(dispose)
-    createDeclared().want([id])
-  })
+  // The message is OWNED by its root and ASKED from outside it: `want` is a
+  // write. The flush is the frame the marking pass's ids land on.
+  const reader = createRoot(dispose => { messages.push(dispose); return createDeclared() })
+  reader.want([id])
+  flush()
   await tick()
   const call = calls[before]
   if (call === undefined) throw new Error(`nothing asked about ${id}`)
@@ -179,10 +183,11 @@ test("withdrawing the declaration owner cancels its gathered wire work", async (
   const before = calls.length
   const owner = createRoot(dispose => {
     const declarations = createDeclarations()
-    const reader = declarations.create()
-    reader.want(["withdrawn-before-send"])
-    return { dispose, declarations }
+    return { dispose, declarations, reader: declarations.create() }
   })
+  // Asked, landed — so the gather IS open — and then the owner goes.
+  owner.reader.want(["withdrawn-before-send"])
+  flush()
   owner.dispose()
   await tick()
   expect(calls.length).toBe(before)
