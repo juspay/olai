@@ -26,5 +26,7 @@ export const createAlerts = Effect.gen(function*() {
   }
   return { tabWaiting, setTabWaiting: (value: boolean) => { if (active) setTabWaiting(value) }, alertsOn: alerts.value, alertSoundOn: sound.value,
     setAlertsOn: (value: boolean) => set(alerts, value),
-    setAlertSoundOn: (value: boolean) => set(sound, value) }
+    setAlertSoundOn: (value: boolean) => set(sound, value),
+    // The two entries as they stand, for the device gates (`./channel.ts`).
+    stored: { alertsOn: alerts.stored, alertSoundOn: sound.stored } }
 })
