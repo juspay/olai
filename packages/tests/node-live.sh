@@ -4,6 +4,7 @@
 #
 #   bash node-live.sh                  # the pin this tree builds
 #   AGENT=/path/to/claude-agent-acp bash node-live.sh
+#   CLAUDE=/path/to/claude bash node-live.sh
 #   SHOTS=/somewhere bash node-live.sh
 #
 # The same terms as `panel-live.sh`, which this is the other half of: it needs a
@@ -20,6 +21,11 @@ set -euo pipefail
 
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
+claude=${CLAUDE:-$(command -v claude 2>/dev/null || true)}
+if [ -z "$claude" ]; then
+  echo "node-live.sh needs a real, signed-in Claude Code: set CLAUDE=/path/to/claude" >&2
+  exit 2
+fi
 shots=${SHOTS:-$(mktemp -d)}
 mkdir -p "$shots"
 
@@ -37,7 +43,7 @@ cat > "$work/vault/lanes.olai" <<'OLAI'
 {"id":"notes","parent":"connector","ord":"a0","title":"the socket is 4mm proud on the left"}
 OLAI
 
-AGENT="$agent" olai_serve "$root" "$work/vault" "$work/server.log"
+CLAUDE="$claude" AGENT="$agent" olai_serve "$root" "$work/vault" "$work/server.log"
 trap 'kill "$OLAI_SERVER" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 echo "agent:  $agent"

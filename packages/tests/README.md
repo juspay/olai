@@ -259,6 +259,7 @@ KIND=resume bash tasks.sh      # send the same subagent more work
 AIR=1 bash tasks.sh            # AIR v1 native subagents and async tasks
 RAW=1 bash tasks.sh            # include the forwarded SDK messages
 AGENT=/path/to/claude-agent-acp bash tasks.sh  # select a different adapter
+CLAUDE=/path/to/claude bash tasks.sh           # the Claude Code it drives (else `claude` on PATH)
 ```
 
 `tasks.ts` / `tasks.sh` are the fourth driver here and the only one that talks to no olai at all: it drives the PINNED ADAPTER directly, arms one real background task, and prints what reaches an ACP client beside what the CLI underneath it actually sent.
@@ -267,7 +268,7 @@ AGENT=/path/to/claude-agent-acp bash tasks.sh  # select a different adapter
 
 It exists because `chat-background-tasks-visible` rests on two claims about somebody else's process, and both are the kind a later reader re-decides by assuming. The first is that the adapter as released completes such a call at LAUNCH, which is why olai patches its pin (`@kolu/acp-claude`'s `adapter/patches/README.md`) and which stops being true the day upstream lands its own fix — the timeline is where that shows up. The second is that the task's own EVENTS are on no wire underneath: a monitor's every line reaches the model and the task's output file and no SDK message carries one, so the panel draws the task's life rather than its events. The driver CHECKS that rather than asserting it — a harness frame carrying the monitor's output prints a line saying so, and the day one does, that line is how anybody finds out. The model's own frames are excluded from that check on purpose: the agent is woken per event and says *tick-1 received*, which is the agent's prose and not the task's stream.
 
-It needs a real, authenticated `claude`, so it is a thing a person runs and never a lane — the promises live in `packages/plugins/chat/e2e/features/the_agent.feature` and in the unit tests, driven by the scripted agent's `watch` verb.
+It needs a real, authenticated `claude`, so it is a thing a person runs and never a lane — the promises live in `packages/plugins/chat/e2e/features/the_agent.feature` and in the unit tests, driven by the scripted agent's `watch` verb. `tasks.sh` takes it from `CLAUDE`, or from `claude` on `PATH`, and stops at once with one sentence when it has neither; `tasks.ts` needs `CLAUDE_CODE_EXECUTABLE` set when it is started directly.
 
 ## Driving the panel against the agent olai actually ships
 
@@ -278,7 +279,7 @@ cd packages/tests
 bash panel-live.sh
 ```
 
-`panel-live.ts` / `panel-live.sh` are the fifth driver, and the one a PIN BUMP is not finished without. `tasks.ts` above drives the adapter with no olai in it because what it measures is somebody else's process; this one measures the half that answer cannot reach — what the PANEL does with what the adapter sends. It opens the app, sends real turns, and asserts the behaviours the panel is steered through: sending and its answer, the model line and the context fraction, the interrupt while a conversation may still have one, the queue and the withdrawal that follows it, cancel, a background task's clock and its death notice with the harness's own word on it, a subagent's rail and the shelf its calls are read in, and the list of stored conversations.
+`panel-live.ts` / `panel-live.sh` are the fifth driver, and the one a PIN BUMP is not finished without. Both it and `node-live.sh` take the Claude Code to drive from `CLAUDE`, or from `claude` on `PATH`, and stop at once with one sentence when they have neither. `tasks.ts` above drives the adapter with no olai in it because what it measures is somebody else's process; this one measures the half that answer cannot reach — what the PANEL does with what the adapter sends. It opens the app, sends real turns, and asserts the behaviours the panel is steered through: sending and its answer, the model line and the context fraction, the interrupt while a conversation may still have one, the queue and the withdrawal that follows it, cancel, a background task's clock and its death notice with the harness's own word on it, a subagent's rail and the shelf its calls are read in, and the list of stored conversations.
 
 The driver presses the sidebar's **New chat** `+`, takes the default place in the palette, chooses Claude and sends the first message to start a session. Its final stored-history check starts a fresh session, waits for the session id to change, and reads the previous conversation in the node's history picker; the retired chat toggle and unassigned-list panel are no longer its entry points.
 
@@ -309,15 +310,18 @@ the same one.
 The first is that it needs an AGENT, and it is the only session that does:
 
 ```bash
-AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp SESSION=chat bash wire.sh
+AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp \
+CLAUDE=$PWD/../plugins/claude/e2e/fake/claude SESSION=chat bash wire.sh
 ```
 
 `support/serve.sh` wires `AGENT` through as the served server's
-`KOLU_ACP_AGENT` (and pins every engine's own override and the downloads index
-empty, so which agents the driver finds is a property of the driver and never
-of the laptop it runs on). Without it the panel comes up with no agent to send
-to, and the driver says so and stops rather than waiting out a timeout on an
-attribute.
+`KOLU_ACP_AGENT` and `CLAUDE` as the `claude` that adapter drives
+(`CLAUDE_CODE_EXECUTABLE`) — the scripted adapter refuses to start without one,
+as the shipped adapter does. The script also pins every engine's own override
+and the downloads index empty, so which agents the driver finds is a property of
+the driver and never of the laptop it runs on. Without an agent the panel comes
+up with none to send to, and the driver says so and stops rather than waiting
+out a timeout on an attribute.
 
 The second is `DELAY=`, and it is the whole reason the session exists in this
 shape. `transcript-stream-quadratic` is TWO defects, and only one of them is
@@ -331,7 +335,8 @@ through it costs twice that and the numbers on the other side are the numbers a
 reader in another country gets:
 
 ```bash
-AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp SESSION=chat DELAY=125 bash wire.sh
+AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp \
+CLAUDE=$PWD/../plugins/claude/e2e/fake/claude SESSION=chat DELAY=125 bash wire.sh
 ```
 
 The session asks the agent twice — once paced the way a model paces its tokens

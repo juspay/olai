@@ -1,0 +1,14 @@
+#!/bin/sh
+# THE CLAUDE THE FAKE ADAPTER IS HANDED as `CLAUDE_CODE_EXECUTABLE` — the
+# program olai downloads from agent-distro, or names with `OLAI_CLAUDE`. olai
+# itself asks it one thing, `--version`; the scripted adapter beside it asks the
+# same, to say which stand-in copy it was handed (`OLAI_FAKE_COPY`, set by the
+# harness's stand-in launcher).
+case "$1" in
+  --version)
+    echo "claude 0.0.0-fake copy ${OLAI_FAKE_COPY:-none}"
+    exit 0
+    ;;
+esac
+echo "this stand-in claude answers --version and nothing else" >&2
+exit 1

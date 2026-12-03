@@ -545,8 +545,9 @@ const chat = async (
   if (status !== "idle") {
     throw new Error(
       `the chat session needs an agent and this panel has none (data-status=${status}). ` +
-        "Pass AGENT=<path to an ACP agent> — e.g. " +
-        "AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp SESSION=chat bash wire.sh",
+        "Pass AGENT=<path to an ACP agent> and CLAUDE=<path to the claude it drives> — e.g. " +
+        "AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp " +
+        "CLAUDE=$PWD/../plugins/claude/e2e/fake/claude SESSION=chat bash wire.sh",
     )
   }
   await mark("the app opens and a new chat is opened")

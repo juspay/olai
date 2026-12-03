@@ -29,6 +29,11 @@
 import { NAME } from "@kolu/acp-claude"
 import type { NotHere } from "@kolu/acp/engine"
 
+/** WHAT A PERSON READS: kolu's display name for this agent, the one both
+ *  products show. Re-exported here because every engine's `install.ts` is
+ *  where the words about it live, and the panel's switch label needs it. */
+export { NAME }
+
 /** The adapter is missing. It comes from olai's wrapper, not a product
  *  download page, so this reason has no installation link. */
 export const ADAPTER_GONE: NotHere = {
