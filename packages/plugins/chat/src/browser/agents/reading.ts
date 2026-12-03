@@ -1,4 +1,4 @@
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, runWithOwner } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, createStore, getOwner, mapArray, onCleanup, runWithOwner } from "solid-js"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
@@ -10,6 +10,7 @@ import { createAsked } from "../chat/attention/asked.ts"
 import type { Roster } from "./answered.tsx"
 import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
+import { awake } from "./roster.ts"
 
 /** WHO UNSENT WORDS ARE FOR: a chat (its page's plain composer, and the chat
  *  a door's start left waiting at sign-in), or one door's box on an item —
@@ -174,31 +175,64 @@ export const createAgentReadings = (agents: Roster) => {
     }
     return result
   }, { name: "agents.readings" })
+  /** ONE LEASE ON ONE CONVERSATION, for as long as the caller's owner lives —
+   *  the page that draws it ({@link ./conversation-reading.ts}), or the lease
+   *  below that keeps an awake chat loaded. The last lease to go disposes it:
+   *  its three subscriptions and every row it held. */
+  const conversation = (to: PanelAddress, expected: Conversing | null): Chat => {
+    // FOLLOWED AND VISITED ARE TWO READINGS of one pair, since the server
+    // answers them differently; the `ui` below stays keyed by the pair, so
+    // a draft stays with the conversation whichever way it is read.
+    const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true] : ["node", to.node])
+    let entry = conversations.get(key)
+    if (entry === undefined) {
+      entry = runWithOwner(owner, () => createRoot(dispose => {
+        const value = createChat(to, { expected, ui: ui(to) })
+        value.ui.question.bind(createAsked(value))
+        return { value, dispose, leases: 0 }
+      }))
+      conversations.set(key, entry)
+    }
+    const held = entry
+    held.leases++
+    onCleanup(() => {
+      if (--held.leases !== 0 || conversations.get(key) !== held) return
+      conversations.delete(key)
+      held.dispose()
+    })
+    return held.value
+  }
+  /**
+   * EVERY AWAKE CHAT STAYS LOADED, whether or not anything draws it.
+   *
+   * A press on a chat used to wait for its conversation: the page it left
+   * dropped the last lease, the conversation was disposed, and the page it
+   * went to subscribed afresh and was sent its newest rows again. So this
+   * activation holds one lease of its own per awake chat, asked for by the
+   * same key a page following that chat asks for — the node's CURRENT
+   * session — so the page finds it held and subscribes to nothing.
+   *
+   * TAKEN when the roster says the agent is awake and has a session, and
+   * RELEASED when it is not any more: it went to sleep, it was closed, or its
+   * row went. A fresh start is a new session and so a new key: the old lease
+   * goes as the new one is taken. Withdrawing chat disposes this activation's
+   * root, which ends every lease with it. At most eight agents are awake at
+   * once, so this is bounded by the scheduler and not by the list.
+   *
+   * A pair as a string key, so the list compares by value and a roster frame
+   * that moved no awake chat's session takes and releases nothing.
+   */
+  const awakePairs = createMemo(() => agents.rows()
+    .filter((row) => awake(row.standing) && row.session !== null && row.unopened !== true)
+    .map((row) => JSON.stringify([row.engine, row.session])),
+  { name: "agents.awakePairs", equals: (a, b) => a.length === b.length && a.every((one, at) => one === b[at]) })
+  const awakeLeases = mapArray(awakePairs, (pair) => {
+    const [agent, session] = JSON.parse(pair) as [string, string]
+    conversation({ agent, session, current: true }, { agent, session })
+  })
+  createEffect(awakeLeases, () => {}, { name: "agents.awakeLeases" })
   return {
-    agents, ui, page, newChat, retainUI,
-    conversation: (to: PanelAddress, expected: Conversing | null) => {
-      // FOLLOWED AND VISITED ARE TWO READINGS of one pair, since the server
-      // answers them differently; the `ui` below stays keyed by the pair, so
-      // a draft stays with the conversation whichever way it is read.
-      const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true] : ["node", to.node])
-      let entry = conversations.get(key)
-      if (entry === undefined) {
-        entry = runWithOwner(owner, () => createRoot(dispose => {
-          const value = createChat(to, { expected, ui: ui(to) })
-          value.ui.question.bind(createAsked(value))
-          return { value, dispose, leases: 0 }
-        }))
-        conversations.set(key, entry)
-      }
-      const held = entry
-      held.leases++
-      onCleanup(() => {
-        if (--held.leases !== 0 || conversations.get(key) !== held) return
-        conversations.delete(key)
-        held.dispose()
-      })
-      return held.value
-    },
+    agents, ui, page, newChat, retainUI, conversation,
     /** The unsent words for `owner`, and the setter that replaces them. */
     unsent: (owner: Unsent) => unsent[unsentKey(owner)] ?? "",
     /** ...and the same words read as a fact rather than as a subscription, for
