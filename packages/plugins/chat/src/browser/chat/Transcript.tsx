@@ -135,12 +135,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    *  away from the bottom, and true again the moment they come back. */
   let following = true
   let restoringVisibility = true
-  /** WHETHER THIS PANE IS ON SCREEN, as a plain value beside the signal that
-   *  says so. Everything below that asks runs OUTSIDE the graph — a `scroll`
-   *  event, a `ResizeObserver`, an animation frame, a `resize` listener — so
-   *  the decision is derived once, in the effect that already watches it, and
-   *  read here as the fact it is. */
-  let visible = false
   /** The `scrollTop` we last assigned. A later `scroll` event that still sits
    *  here is our jump, not the reader — the event is dispatched after the
    *  assignment returns, so a boolean around the write cannot see it. */
@@ -179,8 +173,11 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     return host !== undefined && host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
   }
 
-  const jump = (): void => {
-    if (!visible) return
+  /** `on` is whether this pane is on screen, read by the caller where it
+   *  stands: at the event for a listener, an observer or a frame, and in the
+   *  first function of an effect that calls this from its second. */
+  const jump = (on: boolean): void => {
+    if (!on) return
     const host = scrollPane()
     if (host === undefined) return
     host.scrollTop = host.scrollHeight
@@ -188,7 +185,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     measure(host)
   }
   const scrolled = () => {
-    if (!visible || restoringVisibility) return
+    if (!shown() || restoringVisibility) return
     const host = scrollPane()
     if (host === undefined) return
     const moved = measure(host)
@@ -205,7 +202,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // TO THE FOOT EXACTLY, not merely "near enough": a follower left within
       // `NEAR` of the bottom by an anchoring move has the last line of the
       // answer under the pinned composer, where a press cannot reach it.
-      if (following && host.scrollTop !== assignedTop) jump()
+      if (following && host.scrollTop !== assignedTop) jump(true)
       return
     }
     following = atBottom()
@@ -213,8 +210,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
 
   let listening: Window | HTMLElement | undefined
   let scrollMode: string | undefined
-  const bindScroll = () => {
-    if (!props.page || !pane || !visible) return
+  const bindScroll = (on: boolean) => {
+    if (!props.page || !pane || !on) return
     const mode = `${router?.split() === true}:${window.matchMedia("(min-width: 48rem)").matches}`
     if (outer !== undefined && scrollMode === mode) return
     scrollMode = mode
@@ -235,21 +232,25 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   }
   onCleanup(() => listening?.removeEventListener("scroll", scrolled))
   createEffect(() => [shown(), router?.split()] as const, ([on]) => {
-    visible = on
     restoringVisibility = true
     if (!on) return
-    const frame = requestAnimationFrame(() => { bindScroll(); if (following) jump(); restoringVisibility = false })
+    const frame = requestAnimationFrame(() => {
+      const now = shown()
+      bindScroll(now)
+      if (following) jump(now)
+      restoringVisibility = false
+    })
     return () => { cancelAnimationFrame(frame) }
   })
   onSettled(() => {
     if (content === undefined || pane === undefined) return
-    bindScroll()
-    if (props.page) jump()
+    bindScroll(shown())
+    if (props.page) jump(shown())
     // Content growing does NOT move `scrollTop`, so the browser fires no scroll
     // event for it. New text is followed from here. The jump's own `scroll`
     // arrives later and is recognised by `assignedTop`, not by a flag.
     grown = new ResizeObserver(() => {
-      if (following) jump()
+      if (following) jump(shown())
     })
     grown.observe(content)
     // ... AND THE PANE ITSELF, which is the same fact from the other end and was
@@ -268,7 +269,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     let stopResizing: (() => void) | undefined
     if (props.page) {
       if (outer !== undefined) grown.observe(outer)
-      const resized = () => { bindScroll(); if (following) jump() }
+      const resized = () => { const on = shown(); bindScroll(on); if (following) jump(on) }
       window.addEventListener("resize", resized)
       stopResizing = () => window.removeEventListener("resize", resized)
     }
@@ -282,9 +283,15 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   // session id is the conversation's identity; when it changes, the newest
   // line is where the reader starts — even if they had scrolled away in the
   // conversation they just left.
-  createEffect(() => props.chat.state().session?.id, () => {
+  // What this pane last opened is the effect's own memory of what it handled;
+  // whether the pane is on screen comes from the first function, so the
+  // effect wakes for it too and opens nothing new when only that moved.
+  let opened: string | undefined | null = null
+  createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id, on }) => {
+    if (id === opened) return
+    opened = id
     following = true
-    jump()
+    jump(on)
   })
 
   /**
@@ -344,7 +351,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     if (waiting === undefined && !found.whole) return
     honoured = found.ticket
     following = true
-    if (waiting === undefined) jump()
+    if (waiting === undefined) jump(true)
     else waiting.scrollIntoView({ block: "center" })
   })
 
