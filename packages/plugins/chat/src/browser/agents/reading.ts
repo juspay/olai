@@ -91,12 +91,12 @@ export const createAgentReadings = (agents: Roster) => {
   }
   const [visits, setVisits] = createStore<Record<string, Visited | undefined>>({})
   const [resumed, setResumed] = createStore<Record<string, Visited | undefined>>({})
-  const needsSurfaces = new Set<{ element: () => HTMLElement | undefined; shown: () => boolean }>()
-  /** The Chats list, drawn below the files: where the phone's Chats thumb
-   *  lands when nothing needs anybody. */
-  const rosterSurfaces = new Set<{ element: () => HTMLElement | undefined; shown: () => boolean }>()
-  const drawnIn = (surfaces: ReadonlySet<{ element: () => HTMLElement | undefined; shown: () => boolean }>) =>
-    [...surfaces].find(row => row.shown() && row.element()?.isConnected === true)
+  type Surface = { readonly element: () => HTMLElement | undefined; readonly shown: () => boolean }
+  /** Where a door lands: Needs you, and the Chats list, drawn below the files
+   *  — where the phone's Chats thumb lands when nothing needs anybody. */
+  const surfaces = { needs: new Set<Surface>(), roster: new Set<Surface>() }
+  const drawnIn = (rows: ReadonlySet<Surface>) =>
+    [...rows].find(row => row.shown() && row.element()?.isConnected === true)
   let alive = true
   onCleanup(() => { alive = false; for (const entry of conversations.values()) entry.dispose(); conversations.clear(); for (const stop of [...awaitingEmpty.values()]) stop(); for (const entry of cache.values()) entry.dispose(); cache.clear() })
   const ui = (to: PanelAddress) => {
@@ -223,21 +223,16 @@ export const createAgentReadings = (agents: Roster) => {
     // compute ({@link surfaceOf}), so a withdrawn activation's registration
     // leaves with the effect's own cleanup and the replacement's is made
     // against the reading that replaced it.
-    needsSurface: (element: () => HTMLElement | undefined, shown: () => boolean) => {
+    surface: (which: "needs" | "roster", element: () => HTMLElement | undefined, shown: () => boolean) => {
       const row = { element, shown }
-      needsSurfaces.add(row)
-      return () => { needsSurfaces.delete(row) }
+      surfaces[which].add(row)
+      return () => { surfaces[which].delete(row) }
     },
-    rosterSurface: (element: () => HTMLElement | undefined, shown: () => boolean) => {
-      const row = { element, shown }
-      rosterSurfaces.add(row)
-      return () => { rosterSurfaces.delete(row) }
-    },
-    focusNeeds: () => { drawnIn(needsSurfaces)?.element()?.focus() },
+    focusNeeds: () => { drawnIn(surfaces.needs)?.element()?.focus() },
     /** The conversations, as a door lands on them: Needs you when anything is
      *  waiting on a person, else the Chats list — focused, so the column
      *  scrolls it into view wherever it stands. */
-    focusConversations: () => { (drawnIn(needsSurfaces) ?? drawnIn(rosterSurfaces))?.element()?.focus() },
+    focusConversations: () => { (drawnIn(surfaces.needs) ?? drawnIn(surfaces.roster))?.element()?.focus() },
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
       setVisits((all) => { if (to === undefined) delete all[node]; else said(all, node, to) })
@@ -288,8 +283,7 @@ export const surfaceOf = (
 ): void => {
   createEffect(() => held.read(), readings => {
     if (readings === undefined) return
-    const withdraw = which === "needs" ? readings.needsSurface(element, shown) : readings.rosterSurface(element, shown)
-    return withdraw
+    return readings.surface(which, element, shown)
   })
 }
 
@@ -312,12 +306,10 @@ export const joinConversation = (
   const view = { node, chat, shown: visible }
   createEffect(() => readings(), held => {
     if (held === undefined) return
-    const withdraw = held.addView(view)
-    return withdraw
+    return held.addView(view)
   })
   createEffect(() => ({ held: readings(), current: chat() }), seen => {
     if (seen.held === undefined || seen.current === null) return
-    const release = seen.held.retainUI(seen.current.ui)
-    return release
+    return seen.held.retainUI(seen.current.ui)
   })
 }
