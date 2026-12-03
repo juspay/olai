@@ -4,6 +4,7 @@
 #
 #   bash node-live.sh                  # the pin this tree builds
 #   AGENT=/path/to/claude-agent-acp bash node-live.sh
+#   CLAUDE=/path/to/claude bash node-live.sh
 #   SHOTS=/somewhere bash node-live.sh
 #
 # The same terms as `panel-live.sh`, which this is the other half of: it needs a
@@ -17,9 +18,11 @@
 set -euo pipefail
 
 . support/serve.sh
+. support/claude.sh
 
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
+require_claude "$0"
 shots=${SHOTS:-$(mktemp -d)}
 mkdir -p "$shots"
 

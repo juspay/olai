@@ -161,7 +161,7 @@ Where an ACP adapter olai ships lives, and what builds it, depends on the adapte
 | --- | --- | --- |
 | pi | the plugin's own `acp/` directory: the npm shim, its patches and the test rigs for them | `@olai/plugin-kit`'s `npmAdapter`, called from the plugin's `default.nix` |
 | Codex | the plugin's own `acp/` directory, with a lock file and derivation of its own, because Codex is released on its own schedule | that derivation |
-| Claude Code | nothing under the plugin, because kolu ships the same adapter | kolu's own derivation, which the plugin's `default.nix` builds from the kolu pin |
+| Claude Code | nothing under the plugin, because kolu ships the same adapter; the CLI is downloaded | kolu's own derivation, which the plugin's `default.nix` builds from the kolu pin, bare |
 
 ## 9. If the plugin runs a coding agent: `e2e/fake/`
 

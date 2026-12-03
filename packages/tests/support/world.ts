@@ -1610,6 +1610,14 @@ export class OlaiWorld extends World {
    *  Carried on the world for the reason every other spawn-shaping vote is: a
    *  restart mid-scenario has to reproduce this boot. */
   fetching: ReadonlyArray<string> = [];
+  /** ...and the engines this scenario switches OFF by their own variable
+   *  (`@off:<word>`): the program knob is the empty string while the adapter
+   *  half follows the ordinary `@<word>` / default-agent rule, which is
+   *  exactly what a person sets when they want the row present and off.
+   *
+   *  Carried on the world beside {@link fetching}, for the same reason: a
+   *  restart has to reproduce this boot. */
+  off: ReadonlyArray<string> = [];
   /** ...and the engines whose executable this scenario put FIRST on the
    *  server's `PATH` (`@on-path:<word>`) — a machine olai must go on
    *  ignoring, which is a claim one scenario makes. */

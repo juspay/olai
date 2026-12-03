@@ -66,6 +66,7 @@ process.env.OLAI_OMP = ""
 process.env.OLAI_AGY = ""
 process.env.OLAI_PI = ""
 process.env.OLAI_CODEX = ""
+process.env.OLAI_CLAUDE = ""
 process.env.OLAI_AGENT_DISTRO_INDEX = ""
 
 /** Hang detector around a real listen. Longer than {@link BOOT_TIMEOUT} so a

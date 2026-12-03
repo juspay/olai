@@ -1,10 +1,10 @@
 # Claude Code, as a chat agent
 
-Claude Code comes with olai: a new install can chat with it without you installing anything.[^pinned] For what a conversation is, read [talking to an agent](../chat.md).
+olai runs Claude Code as a chat agent. The first conversation downloads it, so you install nothing.[^pinned] For what a conversation is, read [talking to an agent](../chat.md).
 
 ## What olai runs
 
-olai starts Claude Code[^distro] through a helper program called an adapter, named in the `KOLU_ACP_AGENT` variable.[^swap] To stop offering Claude Code, switch its plugin off on the **Plugins** panel.[^off]
+olai starts Claude Code[^distro] through a helper program called an adapter, named in `KOLU_ACP_AGENT`.[^swap] `OLAI_CLAUDE` names that Claude Code.[^own] To stop offering it, switch its plugin off on the **Plugins** panel.[^off]
 
 ## What it asks you about
 
@@ -24,20 +24,31 @@ Shell output appears under the line for that command, ending with the exit code.
 
 ## When Claude Code does not appear
 
-If `KOLU_ACP_AGENT` is empty or unset, Claude Code is still listed but cannot start, and no other agent is affected.[^missing] Switching an agent off and on makes olai look again; changing the service's environment needs a restart.
+Claude Code does not appear for one of three reasons:
 
-[^pinned]: The adapter and the Claude Code it runs come with olai, at fixed versions. Every documented way of starting olai runs them through a wrapper that carries this build, so you install nothing by hand.
+- `KOLU_ACP_AGENT` is empty or unset.
+- `OLAI_CLAUDE` is empty.
+- the Agent downloads plugin is off and `OLAI_CLAUDE` names no copy.
+
+No other agent is affected.[^missing]
+
+[^pinned]: The adapter comes with olai at the fixed version below. Claude Code itself is downloaded: the first conversation fetches agent-distro's newest copy, and later conversations use it, so its version follows agent-distro rather than olai.
 
     | What olai ships | Version |
     | --- | --- |
     | `@agentclientprotocol/claude-agent-acp` | 0.81.2 |
-    | Claude Code | the one agent-distro ships |
+
+    A download needs a network connection the first time, and on some machines a Nix that trusts agent-distro's cache; [agent downloads](agent-distro.md) says what.
 
 [^distro]: The Claude Code olai starts is the one agent-distro ships. agent-distro launches coding agents with the setup a repository's `plugin.json` describes: skills, MCP servers, packages and environment. A conversation runs in the directory olai serves. If that directory is in a git repository, the nearest such file up to its root applies; outside one, none does. `AI_PROFILE` in olai's environment applies either way.
 
     Claude Code's attribution lines on commits and pull requests are off by default. If your own Claude Code settings turn attribution on, it stays on, also while chat's `compact-at` is a size.
 
-[^swap]: `KOLU_ACP_AGENT` holds the command line olai runs as the adapter, and the wrapper sets it to the build olai ships unless you have set it to something else first. Set it to a command line of your own to run another build of Claude Code, or another agent that speaks the same protocol: olai then talks to that agent exactly as it talks to Claude Code.
+[^swap]: `KOLU_ACP_AGENT` holds the command line olai runs as the adapter, and the wrapper sets it to the build olai ships unless you set it first. Set it to a command line of your own to run a different adapter, or another agent that speaks the same protocol: olai then talks to that agent exactly as it talks to Claude Code. A different build of Claude Code itself is `OLAI_CLAUDE`'s.
+
+    With your own `KOLU_ACP_AGENT`, olai still downloads Claude Code and hands it to that adapter, unless `OLAI_CLAUDE` names a copy of yours.
+
+[^own]: `OLAI_CLAUDE` holds the Claude Code the adapter runs. Unset, olai downloads agent-distro's copy the first time you chat, and keeps it up to date. A path must be absolute and name an executable file; it runs that copy. A copy of your own that is not agent-distro's gets none of agent-distro's setup, including its attribution default. An empty value switches Claude Code off, which the **Plugins** panel says.
 
 [^off]: A plugin switched off stops looking for Claude Code and takes away everything it draws. Switch it off either by putting `on: no` on the `claude` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
@@ -83,7 +94,9 @@ If `KOLU_ACP_AGENT` is empty or unset, Claude Code is still listed but cannot st
 
 [^earlier]: The list of saved conversations says how many messages each one holds, and when a `/clear` ended one, it names the conversation that took its place. The **Earlier chats** list shows both.
 
-[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel moves it to **Needs you**, saying *not found — olai was started without the wrapper that carries the pinned adapter*. To remove a conversation with it, switch that chat off.
+[^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel moves it to **Needs you** with one of three reasons. Either olai was started without the wrapper that carries the pinned adapter, `OLAI_CLAUDE` is set empty, or the Agent downloads plugin is off and `OLAI_CLAUDE` names no copy. To remove a conversation with it, switch that chat off.
+
+    Switching an agent off and on makes olai look again; changing the service's environment needs a restart.
 
 <details>
 <summary>Every variable olai sets or removes, and how it signs you in</summary>
@@ -91,6 +104,7 @@ If `KOLU_ACP_AGENT` is empty or unset, Claude Code is still listed but cannot st
 | Variable | What it does |
 | --- | --- |
 | `KOLU_ACP_AGENT` | the command line olai runs as the adapter. The wrapper sets it to the build olai ships unless you set it first |
+| `OLAI_CLAUDE` | the Claude Code that adapter runs: a path to your own copy, or empty to switch Claude Code off. Unset, olai downloads it |
 | `ANTHROPIC_API_KEY` | the credential Claude Code reads to reach the model provider |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | olai sets it to `1` every time it starts the adapter, whatever you set |
 | `IS_SANDBOX` | the adapter offers its permission-free mode to a user running as root only when this is set |

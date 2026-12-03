@@ -86,6 +86,7 @@ tour() {
     OLAI_ACP_CODEX= OLAI_ACP_PI= OLAI_HIMALAYA= \
     OLAI_HOSTNAME=laptop \
     AGENT="$PWD/tour-agent.ts" \
+    CLAUDE="$PWD/../plugins/claude/e2e/fake/claude" \
     olai_serve "$repo" "$root/vault" "$root/server.log"
   echo "server:  $OLAI_URL"
 

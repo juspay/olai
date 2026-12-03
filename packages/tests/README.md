@@ -259,6 +259,7 @@ KIND=resume bash tasks.sh      # send the same subagent more work
 AIR=1 bash tasks.sh            # AIR v1 native subagents and async tasks
 RAW=1 bash tasks.sh            # include the forwarded SDK messages
 AGENT=/path/to/claude-agent-acp bash tasks.sh  # select a different adapter
+CLAUDE=/path/to/claude bash tasks.sh           # the Claude Code it drives (required)
 ```
 
 `tasks.ts` / `tasks.sh` are the fourth driver here and the only one that talks to no olai at all: it drives the PINNED ADAPTER directly, arms one real background task, and prints what reaches an ACP client beside what the CLI underneath it actually sent.
@@ -267,7 +268,7 @@ AGENT=/path/to/claude-agent-acp bash tasks.sh  # select a different adapter
 
 It exists because `chat-background-tasks-visible` rests on two claims about somebody else's process, and both are the kind a later reader re-decides by assuming. The first is that the adapter as released completes such a call at LAUNCH, which is why olai patches its pin (`@kolu/acp-claude`'s `adapter/patches/README.md`) and which stops being true the day upstream lands its own fix — the timeline is where that shows up. The second is that the task's own EVENTS are on no wire underneath: a monitor's every line reaches the model and the task's output file and no SDK message carries one, so the panel draws the task's life rather than its events. The driver CHECKS that rather than asserting it — a harness frame carrying the monitor's output prints a line saying so, and the day one does, that line is how anybody finds out. The model's own frames are excluded from that check on purpose: the agent is woken per event and says *tick-1 received*, which is the agent's prose and not the task's stream.
 
-It needs a real, authenticated `claude`, so it is a thing a person runs and never a lane — the promises live in `packages/plugins/chat/e2e/features/the_agent.feature` and in the unit tests, driven by the scripted agent's `watch` verb.
+It needs a real, authenticated `claude`, so it is a thing a person runs and never a lane — the promises live in `packages/plugins/chat/e2e/features/the_agent.feature` and in the unit tests, driven by the scripted agent's `watch` verb. `tasks.sh` takes it from `CLAUDE` and stops at once with one sentence when that is unset; `tasks.ts` needs `CLAUDE_CODE_EXECUTABLE` set when it is started directly.
 
 ## Driving the panel against the agent olai actually ships
 
@@ -278,7 +279,7 @@ cd packages/tests
 bash panel-live.sh
 ```
 
-`panel-live.ts` / `panel-live.sh` are the fifth driver, and the one a PIN BUMP is not finished without. `tasks.ts` above drives the adapter with no olai in it because what it measures is somebody else's process; this one measures the half that answer cannot reach — what the PANEL does with what the adapter sends. It opens the app, sends real turns, and asserts the behaviours the panel is steered through: sending and its answer, the model line and the context fraction, the interrupt while a conversation may still have one, the queue and the withdrawal that follows it, cancel, a background task's clock and its death notice with the harness's own word on it, a subagent's rail and the shelf its calls are read in, and the list of stored conversations.
+`panel-live.ts` / `panel-live.sh` are the fifth driver, and the one a PIN BUMP is not finished without. Both it and `node-live.sh` take the Claude Code to drive from `CLAUDE` and stop at once with one sentence when it is unset — nothing is taken off `PATH`. `tasks.ts` above drives the adapter with no olai in it because what it measures is somebody else's process; this one measures the half that answer cannot reach — what the PANEL does with what the adapter sends. It opens the app, sends real turns, and asserts the behaviours the panel is steered through: sending and its answer, the model line and the context fraction, the interrupt while a conversation may still have one, the queue and the withdrawal that follows it, cancel, a background task's clock and its death notice with the harness's own word on it, a subagent's rail and the shelf its calls are read in, and the list of stored conversations.
 
 The driver presses the sidebar's **New chat** `+`, takes the default place in the palette, chooses Claude and sends the first message to start a session. Its final stored-history check starts a fresh session, waits for the session id to change, and reads the previous conversation in the node's history picker; the retired chat toggle and unassigned-list panel are no longer its entry points.
 
@@ -309,15 +310,18 @@ the same one.
 The first is that it needs an AGENT, and it is the only session that does:
 
 ```bash
-AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp SESSION=chat bash wire.sh
+AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp \
+CLAUDE=$PWD/../plugins/claude/e2e/fake/claude SESSION=chat bash wire.sh
 ```
 
 `support/serve.sh` wires `AGENT` through as the served server's
-`KOLU_ACP_AGENT` (and pins every engine's own override and the downloads index
-empty, so which agents the driver finds is a property of the driver and never
-of the laptop it runs on). Without it the panel comes up with no agent to send
-to, and the driver says so and stops rather than waiting out a timeout on an
-attribute.
+`KOLU_ACP_AGENT` and `CLAUDE` as its `OLAI_CLAUDE` — the `claude` that adapter
+drives, and the scripted adapter refuses to start without one, as the shipped
+adapter does. The script also pins every engine's own override and the downloads
+index empty, so which agents the driver finds is a property of the driver and
+never of the laptop it runs on. Without an agent the panel comes up with none to
+send to, and the driver says so and stops rather than waiting out a timeout on
+an attribute.
 
 The second is `DELAY=`, and it is the whole reason the session exists in this
 shape. `transcript-stream-quadratic` is TWO defects, and only one of them is
@@ -331,7 +335,8 @@ through it costs twice that and the numbers on the other side are the numbers a
 reader in another country gets:
 
 ```bash
-AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp SESSION=chat DELAY=125 bash wire.sh
+AGENT=$PWD/../plugins/claude/e2e/fake/claude-agent-acp \
+CLAUDE=$PWD/../plugins/claude/e2e/fake/claude SESSION=chat DELAY=125 bash wire.sh
 ```
 
 The session asks the agent twice — once paced the way a model paces its tokens
@@ -729,9 +734,11 @@ flavour of the generic `scripted-acp` core, line-delimited JSON-RPC on stdio,
 just enough of the protocol to be indistinguishable from a real one as far as
 the server's client is concerned. Every server this suite spawns is pointed at
 it (the harness sets `KOLU_ACP_AGENT` to its executable from the generated
-fakes roster), for the same reason the Chromium flags are not branched on `CI`
-— a server configured differently for one feature than for another is a class
-of bug that only reproduces where it is hardest to see.
+fakes roster, and `OLAI_CLAUDE` to the stand-in `claude` beside it, which the
+scripted adapter refuses to start without), for the same reason the Chromium
+flags are not branched on `CI` — a server configured differently for one
+feature than for another is a class of bug that only reproduces where it is
+hardest to see.
 
 What makes it worth having is the last thing it does: it calls the **real** internal MCP server, over the real HTTP route, with the token the real `session/new` handed it. So a chat scenario drives the real panel, the real ops layer and the real store — everything except the part that would need a language model, which is the one thing a CI lane cannot afford to be non-deterministic about. Behaviour is keyed on the prompt text (`done <id>`, `add <title>`, `edit [file]`, `hunks [file]`, `bash [long]`, `servers`, `slow`, `hold`, `model <id>`, `crash`), so a scenario asks for what it needs.
 
@@ -760,7 +767,7 @@ nothing for Cucumber's import of it to start.
 
 `@no-agent` sets every engine's own variable — its adapter knob and its program knob — to the empty string, which is each row's own off switch. Engine rows remain enabled, but every one of them is switched off, so the panel explains each absence. Disabling engine rows through file policy is a separate scenario.
 
-`@fetch:<engine>` (repeatable, or a comma list) is how a scenario gets an engine DOWNLOADED rather than handed over. olai looks for an agent on no `PATH` at all: an engine's own variable (`OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`) is a copy of the person's own, the empty string is that engine switched off, and NOT SET means olai fetches agent-distro's copy on first use. The tag is the third of those: the harness deletes that engine's variable from the child, and points the server at a stand-in index of its own.
+`@fetch:<engine>` (repeatable, or a comma list) is how a scenario gets an engine DOWNLOADED rather than handed over. olai looks for an agent on no `PATH` at all: an engine's own variable (`OLAI_CLAUDE`, `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`) is a copy of the person's own, the empty string is that engine switched off, and NOT SET means olai fetches agent-distro's copy on first use. The tag is the third of those: the harness deletes that engine's variable from the child, and points the server at a stand-in index of its own.
 
 That index is the agent downloads row's own (`olai-plugin-agent-distro/testlib`, which the harness imports the way it imports kolu's padi and mail's himalaya: what agent-distro publishes, and the variables a serve reads it through, are that row's statements and not this package's). The harness owns its LIFETIME — one HTTP server per worker, started on the first scenario that fetches and closed with the run, reset for each such scenario. It serves `latest/<system>/<harness>.json` for each harness it has an entry for and 404 for the rest, over store paths it built itself: `<tmp>/<harness>-<n>/bin/<harness>`, a short `sh` script that exports `OLAI_FAKE_COPY=<n>` and execs that engine's scripted fake, added to this machine's store with `nix-store --add` (the e2e dev shell has nix). Nothing is ever copied from a cache — Nix's warm check finds the path already valid — so the cache the server is handed is an un-routable loopback port, and a download that reached for one would fail loudly rather than quietly talk to the real agent-distro.
 
@@ -769,6 +776,8 @@ What a step can then do, through the world: `publishAgentCopy(harness, n)` point
 The schedule the server is given is one second, so a look for a newer copy is due at every conversation start a second after the last. It needs a private `@scratch:<corpus>` (and `@own-scratch` inside a sharing feature): a download changes what this MACHINE holds — a record and a GC root under the spawn's own state directory — and a sibling scenario sharing the process would inherit an agent no feature of its own mentions.
 
 `@on-path:<engine>` is its negative twin, and one scenario's: that engine's scripted executable goes FIRST on the child's `PATH`, under its own name, and the claim is that olai goes on ignoring it.
+
+`@off:<engine>` sets that engine's own program variable to the empty string while its adapter half stays on — the fourth state, and the one a person reaches by setting the variable to nothing. `@fetch:` deletes the variable, `@<engine>` points it at the fake, and an engine the scenario did not name is switched off too; `@off:` is the one that leaves the row present with the engine's own switched-off sentence when the engine would otherwise be handed a program because it is the default agent. The value is written by the same code that composes every program knob, so no descriptor's `env` can disagree with it, and naming one engine in both `@fetch:` and `@off:` is refused. So is a word whose fake has no program at all (`kolu`, `browsing`): the tag would write no variable, and a scenario carrying it would pass without testing what its name says.
 
 `@agent-stored` is the second knob: with it, the agent answers `session/list` with two stored conversations, so boot loads one and replays it. Without it, nothing is stored and boot opens a fresh session. The two boot paths, chosen by a property of the machine the agent woke up on rather than by anything the client says. Whichever way it boots, the list is the live half too: a session that has carried a turn in this process is something `session/list` names from that moment, the transcript a real agent's disk picked up while it was running — a fresh vault is a vault whose list is empty, not one whose agent cannot say so. Every ask can be COUNTED: arm it by writing the empty `.agent-list-asks` and the fake appends one line per call from then on — refused or not, the asking is the asking — so a scenario can note the count and say the answer naming a conversation is where asking stops, which is what `the list-asks have not grown` asserts. Existence is the arming and nothing counts unarmed, because the commit pill counts the whole repository: a counter that rode into every served directory unasked would add one to every count the suite asserts.
 
