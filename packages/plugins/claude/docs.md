@@ -4,27 +4,33 @@ olai runs Claude Code as a chat agent. The first conversation downloads it, so y
 
 ## What olai runs
 
-olai starts Claude Code[^distro] through a helper program called an adapter, named in `KOLU_ACP_AGENT`.[^swap] `OLAI_CLAUDE` names that Claude Code.[^own] Its plugin's switch on the **Plugins** panel stops it.[^off]
+olai starts Claude Code[^distro] through a helper program called an adapter, named in `KOLU_ACP_AGENT`.[^swap] `OLAI_CLAUDE` names that Claude Code.[^own] To stop offering it, switch its plugin off on the **Plugins** panel.[^off]
 
 ## What it asks you about
 
 When you open or resume a conversation, olai asks the adapter to run without permission prompts.[^bypass] After that:
 
-- a call to a tool olai gave the conversation runs without asking you[^mcp]
+- a tool olai gave the conversation runs without asking you[^mcp]
 - every other request is yours to allow or refuse[^unnamed]
-- a call made by a subagent is drawn in that subagent's own column[^lanes]
+- a subagent's call is drawn in its own column[^lanes]
 
 ## Sending a message while it works
 
-A message you send while the agent is working waits until it finishes, then runs, in the order you sent it.[^queue] The box you type in also has **Interrupt**, which puts your message into the running reply.[^steer]
+A message you send while it works waits until it finishes, then runs in the order sent.[^queue] The box you type in also has **Interrupt**, which cuts into the running reply.[^steer]
 
 ## What you see while it answers
 
-Shell output appears under the line for that command, ending with the exit code.[^terminal] A command left running in the background is tracked in the strip above the conversation.[^background] The line above the box you type in names the model running and the account signed in,[^models][^identity] and a model switch can be refused.[^refused] Memory between conversations is off.[^memory] By default olai leaves compaction alone.[^compact] **Earlier chats** lists saved conversations.[^earlier]
+Shell output appears under the command's line, ending with its code.[^terminal] A background command is tracked in the strip above the conversation.[^background] The line above the box names the model and the account signed in,[^models][^identity] and a switch can be refused.[^refused] Memory is off between conversations.[^memory] Compaction is off by default.[^compact] **Earlier chats** lists saved conversations.[^earlier]
 
 ## When Claude Code does not appear
 
-If `KOLU_ACP_AGENT` is empty or unset, Claude Code is still listed but cannot start, and no other agent is affected.[^missing] Switching an agent off and on makes olai look again; changing the service's environment needs a restart.
+Claude Code does not appear for one of three reasons:
+
+- `KOLU_ACP_AGENT` is empty or unset, so there is no adapter.
+- `OLAI_CLAUDE` is empty, which switches Claude Code off.
+- the Agent downloads plugin is off and no copy is held.
+
+No other agent is affected.[^missing] Switching an agent off and on makes olai look again; changing the service's environment needs a restart.
 
 [^pinned]: The adapter comes with olai at the fixed version below. Claude Code itself is downloaded: the first conversation fetches agent-distro's newest copy, and later conversations use it, so its version follows agent-distro rather than olai.
 
@@ -38,11 +44,11 @@ If `KOLU_ACP_AGENT` is empty or unset, Claude Code is still listed but cannot st
 
     Claude Code's attribution lines on commits and pull requests are off by default. If your own Claude Code settings turn attribution on, it stays on, also while chat's `compact-at` is a size.
 
-[^swap]: `KOLU_ACP_AGENT` holds the command line olai runs as the adapter, and the wrapper sets it to the build olai ships unless you have set it to something else first. Set it to a command line of your own to run another build of Claude Code, or another agent that speaks the same protocol: olai then talks to that agent exactly as it talks to Claude Code.
+[^swap]: `KOLU_ACP_AGENT` holds the command line olai runs as the adapter, and the wrapper sets it to the build olai ships unless you set it first. Set it to a command line of your own to run a different adapter, or another agent that speaks the same protocol: olai then talks to that agent exactly as it talks to Claude Code. A different build of Claude Code itself is `OLAI_CLAUDE`'s.
 
     With your own `KOLU_ACP_AGENT`, olai still downloads Claude Code and hands it to that adapter, unless `OLAI_CLAUDE` names a copy of yours.
 
-[^own]: `OLAI_CLAUDE` holds the Claude Code the adapter runs. Unset, olai downloads agent-distro's copy the first time you chat, and keeps it up to date. A path runs your own copy, and an empty value switches Claude off, which the **Plugins** panel says.
+[^own]: `OLAI_CLAUDE` holds the Claude Code the adapter runs. Unset, olai downloads agent-distro's copy the first time you chat, and keeps it up to date. A path must be absolute and name an executable file; it runs that copy. A copy of your own that is not agent-distro's gets none of agent-distro's setup, including its attribution default. An empty value switches Claude Code off, which the **Plugins** panel says.
 
 [^off]: A plugin switched off stops looking for Claude Code and takes away everything it draws. Switch it off either by putting `on: no` on the `claude` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
@@ -96,7 +102,7 @@ If `KOLU_ACP_AGENT` is empty or unset, Claude Code is still listed but cannot st
 | Variable | What it does |
 | --- | --- |
 | `KOLU_ACP_AGENT` | the command line olai runs as the adapter. The wrapper sets it to the build olai ships unless you set it first |
-| `OLAI_CLAUDE` | the Claude Code that adapter runs: a path to your own copy, or empty to switch Claude off. Unset, olai downloads it |
+| `OLAI_CLAUDE` | the Claude Code that adapter runs: a path to your own copy, or empty to switch Claude Code off. Unset, olai downloads it |
 | `ANTHROPIC_API_KEY` | the credential Claude Code reads to reach the model provider |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | olai sets it to `1` every time it starts the adapter, whatever you set |
 | `IS_SANDBOX` | the adapter offers its permission-free mode to a user running as root only when this is set |

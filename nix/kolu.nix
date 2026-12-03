@@ -97,9 +97,8 @@
 #     `packages/plugins/claude/default.nix` builds `nix/packages/acp-adapter.nix`
 #     (the wrapper and its env) bare, with no Claude Code in its closure, and
 #     names the `claude` when a conversation starts: the one the `agent-distro`
-#     plugin downloaded, which is the one kolu's terminals drive, or the one
-#     `OLAI_CLAUDE` names. Both Nix files are imported by path, so a rename in
-#     kolu fails olai's eval at the bump.
+#     plugin downloaded, or the one `OLAI_CLAUDE` names. The file is imported
+#     by path, so a rename in kolu fails olai's eval at the bump.
 #     https://github.com/juspay/kolu/pull/2431
 #
 #   * PR #2457 — kolu's adapter carries no Claude Code of its own. Whoever

@@ -45,25 +45,22 @@ in
     adapter = pkgs.runCommand "olai-plugin-claude-adapter"
       {
         nativeBuildInputs = [ pkgs.bun ];
-        probe = pkgs.linkFarm "olai-plugin-claude-adapter-probe" [
-          {
-            name = "adapter.check.ts";
-            path = ./src/adapter.check.ts;
-          }
-          {
-            name = "cli.ts";
-            path = ./src/cli.ts;
-          }
-        ];
+        # THE PROBE AND THE ONE MODULE IT READS, as a real directory: bun
+        # resolves a module's real path, so a link farm of the two files would
+        # have it look for `./cli.ts` beside the store file rather than beside
+        # the symlink. Nothing else of this repository is on the check's graph.
+        probe = pkgs.lib.fileset.toSource {
+          root = ./src;
+          fileset = pkgs.lib.fileset.unions [
+            ./src/adapter.check.ts
+            ./src/cli.ts
+          ];
+        };
         inherit adapter;
       } ''
       export HOME=$TMPDIR
-      # A real directory rather than the link farm itself: bun resolves a
-      # module's real path, so `./cli.ts` beside a SYMLINK named
-      # `adapter.check.ts` would be looked for beside the store file.
-      mkdir $TMPDIR/probe
-      cp $probe/adapter.check.ts $probe/cli.ts $TMPDIR/probe/
-      bun $TMPDIR/probe/adapter.check.ts $adapter/bin/claude-agent-acp $TMPDIR
+      mkdir $TMPDIR/stand-in
+      bun $probe/adapter.check.ts $adapter/bin/claude-agent-acp $TMPDIR/stand-in
       mkdir -p $out
       echo "$adapter/bin/claude-agent-acp" > $out/ok
     '';

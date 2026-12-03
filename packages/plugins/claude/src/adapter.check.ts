@@ -27,7 +27,10 @@
  * Run by `checks.plugin-claude-adapter` (`../default.nix`), which hands it
  * this file and `./cli.ts` and nothing else:
  *
- *     bun adapter.check.ts <claude-agent-acp> <empty dir>
+ *     bun adapter.check.ts <claude-agent-acp> <work dir>
+ *
+ * The second argument is a fresh directory the check writes its stand-in
+ * `claude` into; it is not `HOME`, and it is not the adapter's store path.
  */
 
 import { spawn } from "node:child_process"
@@ -38,7 +41,7 @@ import { CLAUDE_CLI_ENV } from "./cli.ts"
 
 const [adapter, work] = process.argv.slice(2)
 if (adapter === undefined || work === undefined) {
-  console.error("usage: adapter.check.ts <claude-agent-acp> <empty dir>")
+  console.error("usage: adapter.check.ts <claude-agent-acp> <work dir>")
   process.exit(2)
 }
 

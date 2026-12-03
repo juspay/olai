@@ -46,7 +46,7 @@ The six coding agents olai can run.
 
 | Page | What it covers |
 | --- | --- |
-| [Claude Code, as a chat agent](plugins/claude.md) | Claude Code in olai: the adapter olai ships, `KOLU_ACP_AGENT`, how the agents it starts are shown, and the model and account it reports. |
+| [Claude Code, as a chat agent](plugins/claude.md) | Claude Code in olai: the adapter olai ships, the Claude Code it downloads, `KOLU_ACP_AGENT` and `OLAI_CLAUDE`, how the agents it starts are shown, and the model and account it reports. |
 | [Codex, as a chat agent](plugins/codex.md) | Codex in olai: the adapter olai ships, the Codex it downloads, `OLAI_ACP_CODEX` and `OLAI_CODEX`, its full-access setting, and the error shown when a mode can't be set. |
 | [opencode, as a chat agent](plugins/opencode.md) | opencode in olai: the copy olai downloads, `OLAI_OPENCODE`, how its tool calls are wrapped, how its child sessions are shown, and which versions work. |
 | [pi, as a chat agent](plugins/pi.md) | pi in olai: `OLAI_ACP_PI`, what a message sent while it works does, and how pi gets olai's tools. |

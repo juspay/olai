@@ -12,6 +12,15 @@
  * ({@link ./cli.ts}). Enablement belongs to the engine's node in the vault
  * configuration file.
  *
+ * ## What this replaced
+ *
+ * A row of a hardcoded `KINDS` table in `olai-plugin-chat/src/agents/roster.ts`,
+ * beside two others, under an `AGENTS` record in `@olai/surface` that made every
+ * agent id a closed union. Adding an engine was a core PR in two general
+ * packages; bumping THIS adapter's pin was an edit in a file the other two
+ * shared. Both are gone: this engine is one directory, one row in `olai.yml`,
+ * and one the file’s row selection word.
+ *
  * ## What is on THIS side of the wall, and what is not
  *
  * Here: how to find this adapter on a host, the `claude` it runs, where a
@@ -49,7 +58,6 @@ export const CLAUDE_ENV = "OLAI_CLAUDE"
 
 /** agent-distro's name for this harness. */
 const HARNESS = "claude"
-
 
 /**
  * THE ADAPTER'S OWN-MEMORY SWITCH, set unconditionally on its spawn — the
@@ -150,11 +158,11 @@ export const ENGINE: Registering = {
   // decide.
   //
   // ONLY THE COMPACTION SETTINGS, as kolu sends. Session settings replace the
-  // `--settings` a launcher passed the CLI, and the `claude` olai downloads —
-  // agent-distro's launcher, which is also the one kolu's terminals run —
-  // adds its own defaults to them, so nothing of the launcher's is said here.
-  // A custom `KOLU_ACP_AGENT` whose launcher does not add them loses its own
-  // `--settings` while a number is set, and `../docs.md` says so.
+  // `--settings` a launcher passed the CLI, and agent-distro's launcher, which
+  // is the `claude` olai downloads, adds its own defaults to them, so nothing
+  // of the launcher's is said here. A custom `KOLU_ACP_AGENT` whose launcher
+  // does not add them loses its own `--settings` while a number is set, and
+  // `../docs.md` says so.
   //
   // `compaction` IS NOT ADVERTISED, so the adapter reports a compaction the
   // way it does today, as the "Compact conversation" tool row the panel

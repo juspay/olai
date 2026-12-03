@@ -22,7 +22,7 @@ set -euo pipefail
 
 root=${ROOT:-$(cd ../.. && pwd)}
 agent=${AGENT:-$(nix build "$root#claude-agent" --no-link --print-out-paths --accept-flake-config)/bin/claude-agent-acp}
-claude=${CLAUDE:-$(command -v claude 2>/dev/null || true)}
+claude=${CLAUDE:-}
 if [ -z "$claude" ]; then
   echo "panel-live.sh needs a real, signed-in Claude Code: set CLAUDE=/path/to/claude" >&2
   exit 2

@@ -10,9 +10,9 @@
 #                             # one chat turn: bytes AND frames. The only
 #                             # session that needs an agent — serve.sh wires
 #                             # AGENT through as the server KOLU_ACP_AGENT and
-#                             # CLAUDE as the `claude` that adapter drives
-#                             # (`CLAUDE_CODE_EXECUTABLE`), and without both the
-#                             # engine is off and the panel has nobody to send to.
+#                             # CLAUDE as its OLAI_CLAUDE (the `claude` that
+#                             # adapter drives), and without both the engine is
+#                             # off and the panel has nobody to send to.
 #   DELAY=125 …               # put that many ms in front of the server, each
 #                             # way, so a round trip costs twice it (delay.ts).
 #                             # The stop-and-wait half of
