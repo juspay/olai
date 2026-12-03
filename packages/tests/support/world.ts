@@ -2320,6 +2320,60 @@ export class OlaiWorld extends World {
   }
 
   /**
+   * PRESS A CONTROL WHERE IT STANDS, the way a finger does: a finger does not
+   * scroll the page, so this press cannot either.
+   *
+   * {@link press} hands the press to Playwright, whose click hit-tests the
+   * point it means to press and, when the control has moved from under it,
+   * RETRIES — and every retry scrolls the page into a new alignment (its
+   * `block: "end"` attempt puts a control low on a page at the page's top).
+   * Nothing says so and the step passes, which is fine until the scenario is
+   * about where the page is: a conversation following its newest line takes
+   * a move back it did not make for the reader scrolling away
+   * (`a_chats_press.feature`, Send pressed a frame after a line of the
+   * conversation landed and the follower jumped).
+   *
+   * So the control is brought into reach as {@link press} brings it, then
+   * WAITED FOR: it must hold still for two frames and be what a finger at its
+   * middle would hit. Then the browser is handed a tap at that point (a click
+   * where there is no touch screen) — an input at a point, which scrolls
+   * nothing. A control that never holds still under its own middle is a
+   * press no reader could make, and this fails saying so. Stricter than
+   * {@link press}, never looser: nothing it refuses was pressable.
+   */
+  async pressInPlace(target: Locator, what = "the control"): Promise<void> {
+    await target.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.intoReach(target, what);
+    type Point = { readonly x: number; readonly y: number; readonly touch: boolean };
+    const found: { point?: Point } = {};
+    await this.waitUntil(async () => {
+      const point = await target.evaluate((el) => {
+        const { promise, resolve } = Promise.withResolvers<{ x: number; y: number; touch: boolean } | null>();
+        const first = el.getBoundingClientRect();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const box = el.getBoundingClientRect();
+          const still = box.x === first.x && box.y === first.y &&
+            box.width === first.width && box.height === first.height;
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          const ours = hit !== null && (hit === el || el.contains(hit));
+          resolve(still && ours && box.width > 0 && box.height > 0
+            ? { x, y, touch: navigator.maxTouchPoints > 0 }
+            : null);
+        }));
+        return promise;
+      });
+      if (point !== null) found.point = point;
+      return point !== null;
+    }, `${what} to hold still for two frames under the point a finger would press — a control that keeps moving, or that something else covers, is not one a reader could press`);
+    const at = found.point!;
+    if (at.touch) await this.page.touchscreen.tap(at.x, at.y);
+    else await this.page.mouse.click(at.x, at.y);
+    await this.waitForFrame();
+  }
+
+  /**
    * PUT A CONTROL WHERE IT CAN BE PRESSED — out from under whatever is pinned
    * over it — and say so loudly when the page will not move far enough.
    *
