@@ -80,12 +80,19 @@ export const asDataUrl = (text: string): string =>
  *
  * `link` answers the address a built file is imported by, given its path and
  * text. It is called once per file, after that file is built.
+ *
+ * `exported` is what each module this half is bound against exports, by
+ * specifier, read by the caller from the copies it holds: a name a file imports
+ * that its module does not have is refused naming the word (`./names.ts`).
+ * This package imports none of those modules, so it cannot read them itself; a
+ * module the map leaves out is not checked.
  */
 export const buildPlugin = async (
   half: Half,
   entry: string,
   folder: ReadonlyMap<string, string>,
   link: (path: string, text: string) => string,
+  exported: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): Promise<Linked> => {
   const built = new Map<string, { readonly text: string; readonly url: string }>()
   const modules: Array<Module> = []
@@ -117,7 +124,7 @@ export const buildPlugin = async (
     } catch (thrown) {
       return path === entry ? said(thrown) : `\`${path}\`: ${said(thrown)}`
     }
-    const bound = bind(text, modulesFor(half), local)
+    const bound = bind(text, modulesFor(half), local, exported)
     if (!bound.ok) return path === entry ? bound.why : `\`${path}\`: ${bound.why}`
     built.set(path, { text: bound.text, url: link(path, bound.text) })
     if (path !== entry) modules.push({ path, text: bound.text })

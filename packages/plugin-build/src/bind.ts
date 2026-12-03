@@ -46,6 +46,7 @@
  * statementAt} answer `null` for anything unfamiliar rather than guess.
  */
 
+import { notExported } from "./names.ts"
 import { REGISTRY } from "./shared.ts"
 
 /**
@@ -78,8 +79,20 @@ export type Made =
  * from. It becomes an `await import()` of that literal address, so the
  * post-condition below still holds — no import statement is left — and the
  * module still names nothing it was not handed.
+ *
+ * `exported` is what each host module exports, by specifier (`./names.ts`).
+ * A name a statement destructures that its module does not have is refused
+ * here, naming the word: bound anyway it would be `undefined`, and the plugin
+ * would fail where it uses it instead of where it was built. A module absent
+ * from the map is not checked, and neither is a namespace import, whose names
+ * are read later off the object.
  */
-export const bind = (text: string, allowed: ReadonlyArray<string>, local: ReadonlyMap<string, string> = new Map()): Made => {
+export const bind = (
+  text: string,
+  allowed: ReadonlyArray<string>,
+  local: ReadonlyMap<string, string> = new Map(),
+  exported: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+): Made => {
   let bound = ""
   let read = 0
   KEYWORD.lastIndex = 0
@@ -98,6 +111,9 @@ export const bind = (text: string, allowed: ReadonlyArray<string>, local: Readon
           + `A plugin mounted from a vault reaches only the modules olai binds for it.`,
       }
     }
+    const names = linked === undefined && one.clause !== null ? exported.get(one.spec) : undefined
+    const missing = names === undefined || one.clause === null ? undefined : imported(one.clause).find((name) => !names.has(name))
+    if (missing !== undefined) return { ok: false, why: notExported(one.spec, missing) }
     const ref = linked === undefined
       ? `globalThis[${JSON.stringify(REGISTRY)}][${JSON.stringify(one.spec)}]`
       : `(await import(${JSON.stringify(linked)}))`
@@ -124,13 +140,29 @@ export const bind = (text: string, allowed: ReadonlyArray<string>, local: Readon
 }
 
 /**
+ * THE NAMES ONE CLAUSE TAKES FROM ITS MODULE: each named import by the name the
+ * module carries (the left of an `as`), and `default` for a default import.
+ * A namespace import takes no name here. Cut the same way {@link bindings}
+ * cuts, so the two read one clause alike.
+ */
+const imported = (clause: string): ReadonlyArray<string> => {
+  const named = braced(clause)
+  const names = named === null ? [] : named.split(",")
+    .map((one) => one.trim())
+    .filter((one) => one !== "" && !one.startsWith("type "))
+    .map((one) => one.split(/\s+as\s+/)[0]!)
+  const rest = without(clause).replace(/\*\s+as\s+[A-Za-z_$][\w$]*/, "")
+  return /[A-Za-z_$][\w$]*/.test(rest) ? [...names, "default"] : names
+}
+
+/**
  * ONE STATEMENT'S CLAUSE, as the declarations that replace it.
  *
  * The three forms an ES import has, and the two ways they combine. A DEFAULT
- * import reads `.default` off the namespace, which is the honest translation and
- * is `undefined` for all four modules olai binds — none of them has a default
- * export, so the only way to write one is to be wrong, and being wrong reads as
- * `undefined` rather than as a lie.
+ * import reads `.default` off the namespace, which is the honest translation:
+ * none of the four modules olai binds has a default export, so for a module
+ * whose names are checked a default import is refused before it gets here,
+ * and for one that is not it reads as `undefined` rather than as a lie.
  *
  * `as` becomes `:` because a named import's rename and an object pattern's
  * rename are the same act spelled two ways. A `type` specifier that somehow

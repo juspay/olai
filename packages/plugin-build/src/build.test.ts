@@ -96,6 +96,59 @@ describe("binding a built module to the host's own copies", () => {
     expect(bound.why).toContain(`"solid-js"`)
   })
 
+  /** What the host's Solid exports, for the cases below: a stand-in for the
+   *  list the serve reads from the real one (`olai-plugin-vault-plugins`'s
+   *  `names.ts`). */
+  const SOLID: ReadonlyMap<string, ReadonlySet<string>> = new Map([["solid-js", new Set(["createSignal", "onSettled", "For"])]])
+
+  test("a name the module does not have is refused naming it, and a Solid 1 name says what Solid 2 writes", () => {
+    const bound = bind(`import { createSignal, onMount } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID)
+    expect(bound.ok).toBe(false)
+    if (bound.ok) return
+    expect(bound.why).toContain(`"onMount" is not a name solid-js has`)
+    expect(bound.why).toContain("onSettled")
+  })
+
+  test("a name nobody ever exported is refused naming it, without a Solid 1 sentence", () => {
+    const bound = bind(`import { createSignall } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID)
+    expect(bound.ok).toBe(false)
+    if (bound.ok) return
+    expect(bound.why).toContain(`"createSignall" is not a name solid-js has`)
+    expect(bound.why).toContain("Check the spelling")
+  })
+
+  test("a rename is checked by the name the module carries, and a namespace import is not checked", () => {
+    expect(bind(`import { createSignal as signal } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(true)
+    expect(bind(`import { onMount as mounted } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(false)
+    expect(bind(`import * as Solid from "solid-js";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(true)
+  })
+
+  test("a default import of a checked module is refused, since none of them has one", () => {
+    const bound = bind(`import Solid from "solid-js";`, BROWSER_MODULES, new Map(), SOLID)
+    expect(bound.ok).toBe(false)
+    if (bound.ok) return
+    expect(bound.why).toContain(`"default" is not a name solid-js has`)
+  })
+
+  test("a module the map leaves out is not checked", () => {
+    expect(bind(`import { anything } from "effect";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(true)
+  })
+
+  test("buildPlugin refuses a face written with a Solid 1 name before anything is linked", async () => {
+    const linked: Array<string> = []
+    const built = await buildPlugin(
+      "browser",
+      "browser.tsx",
+      new Map([["browser.tsx", `import { onMount } from "solid-js"\nexport const Face = () => { onMount(() => {}); return <span /> }`]]),
+      (path, text) => { linked.push(path); return asDataUrl(text) },
+      SOLID,
+    )
+    expect(built.ok).toBe(false)
+    if (built.ok) return
+    expect(built.why).toContain(`"onMount" is not a name solid-js has`)
+    expect(linked).toEqual([])
+  })
+
   test("module syntax this does not understand is refused rather than left in", () => {
     const bound = bind(`export { Effect } from "effect";`, SERVER_MODULES)
     expect(bound.ok).toBe(false)
