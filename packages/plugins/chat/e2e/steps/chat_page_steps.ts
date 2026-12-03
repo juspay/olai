@@ -358,6 +358,39 @@ Then("the chat page fills the phone screen", async function (this: OlaiWorld) {
 });
 
 /**
+ * THE PAGE IS NO WIDER THAN THE SCREEN. A phone that is handed a page wider
+ * than itself zooms out to fit it: the window then reports a wider and taller
+ * viewport than the handset has, and everything measured against the window
+ * (where the scroll's floor is, what a follower calls the bottom) moves under
+ * the reader. Read as the browser sees it, and against the handset's own
+ * width, so a zoom that already happened is caught as well as an overflow.
+ */
+Then("the page is no wider than the screen", async function (this: OlaiWorld) {
+  await this.waitForFrame();
+  const screen = this.viewport().width;
+  const seen = await this.page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+    widest: (() => {
+      let right = 0;
+      let what = "nothing";
+      for (const el of Array.from(document.body.querySelectorAll("*"))) {
+        const box = el.getBoundingClientRect();
+        if (box.right > right) {
+          right = box.right;
+          what = (el as HTMLElement).dataset?.testid ?? el.tagName.toLowerCase();
+        }
+      }
+      return { right: Math.round(right), what };
+    })(),
+  }));
+  assert.ok(
+    seen.content <= screen && seen.window <= screen,
+    `the page is wider than the ${screen}px screen: ${JSON.stringify(seen)}`,
+  );
+});
+
+/**
  * THE WAY BACK, AFTER A SCROLL — the chat page's head, still pinned under
  * whatever the app has above it.
  *
