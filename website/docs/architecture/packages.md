@@ -127,7 +127,7 @@ The whole stack is Effect 4: Effect Schema wherever data enters or leaves the pr
 
 ### The browser
 
-SolidJS 1.9 draws the pages, and Tailwind 4 styles them, with utility classes written inline in the components and a CSS entry file holding only `@theme` tokens and rules for markup this codebase does not write itself. There is no `@apply`.
+SolidJS 2 draws the pages, and Tailwind 4 styles them, with utility classes written inline in the components and a CSS entry file holding only `@theme` tokens and rules for markup this codebase does not write itself. There is no `@apply`. The binary a user runs carries Solid's production build. `just serve` and the browser tests use its development build, which reports problems.
 
 - A palette is eleven tokens, tabled in `appearance/src/palettes.ts`. The build generates one `:root[data-theme="…"]` block per palette, so adding a palette is adding a row to that table. Seven of the eleven palettes come from one rule in `appearance/src/recipe.ts`, which turns a hue, a tint depth and an accent hue into the eleven colours, and a unit test holds each of those rows to it.
 - A typeface is three tokens, catalogued in `packages/fonts`. The default is Literata for titles and documents, Inter for the interface, and iA Writer Mono for code.
