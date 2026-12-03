@@ -7,6 +7,7 @@ import { unenrolledStreamCall } from "@kolu/surface/client"
 import type { Effect, Stream } from "effect"
 import { type Accessor, createMemo } from "solid-js"
 import { DOWN, type Frame, type InputEvent, type ScreencastAsk, type Standing, type Tab } from "../wire.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 type Call<I, O = void> = (input: I) => Effect.Effect<O, unknown>
 
@@ -68,7 +69,7 @@ export const createBrowsing = (client: BrowsingClient): Browsing => {
   // UNSTABLE_MEMO_OUTPUT). The list IS its rows, so that is what it is
   // compared by.
   const tabs = createMemo(() => [...(folded()?.values() ?? [])], {
-    equals: (was, is) => was.length === is.length && was.every((tab, at) => tab === is[at]),
+    equals: sameList,
     name: "browsing.tabs",
   })
   return {

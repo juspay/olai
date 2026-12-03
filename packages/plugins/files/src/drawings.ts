@@ -4,6 +4,7 @@ import { forFileClaim } from "@olai/plugin-api/file-kinds"
 import type { Locations } from "@olai/plugin-api/contracts"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { createMemo, createRoot, runWithOwner, type Accessor } from "solid-js"
+import { sameList } from "@olai/web/client/same.ts"
 import { fileKinds, type FileKindDrawing } from "./contract.ts"
 import { servedDirectory } from "./vault.ts"
 
@@ -13,7 +14,7 @@ const drawings = heldService<Accessor<readonly FileKindDrawing[]>>()
 export const holdKindDrawings = (read: Locations["read"]): (() => void) => {
   const made = runWithOwner(null, () => createRoot(dispose => ({
     dispose,
-    entries: createMemo(() => read(fileKinds).map(entry => entry.value), { equals: (a, b) => a.length === b.length && a.every((one, i) => one === b[i]) }),
+    entries: createMemo(() => read(fileKinds).map(entry => entry.value), { equals: sameList }),
   })))
   const release = drawings.hold(made.entries)
   return () => { release(); made.dispose() }

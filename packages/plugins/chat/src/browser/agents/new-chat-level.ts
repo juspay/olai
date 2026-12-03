@@ -20,6 +20,7 @@
 import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { runAsync } from "@olai/web/client/run.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { type AgentItem, itemKey, itemOf } from "@olai/format"
 import type { LevelScope, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
 import { nodePlace } from "olai-plugin-search/ui/place.ts"
@@ -337,9 +338,7 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     // ...AND THE LIST ITSELF IS KEPT when every row of it was: a frame that
     // redrew nothing hands back the array it handed back before, so the level
     // below settles instead of rebuilding its rows for an equivalent list.
-    return rows.length === previous.length && rows.every((entry, at) => entry === previous[at])
-      ? previous
-      : rows
+    return sameList(rows, previous) ? previous : rows
   })
   const refused = createMemo((): ReadonlyArray<PaletteItem> => {
     const said = answer().refusal

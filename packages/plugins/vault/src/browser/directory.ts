@@ -142,7 +142,7 @@ import type { CollectionFold, CollectionFoldOptions } from "@kolu/surface/solid"
 import { type Accessor, createMemo } from "solid-js"
 
 import { sortByPath } from "@olai/web/client/paths.ts"
-import { sameMap } from "@olai/web/client/same.ts"
+import { sameList, sameMap } from "@olai/web/client/same.ts"
 
 /**
  * WHERE A TAB'S DIRECTORY STANDS — the three states of the header, as the three
@@ -516,7 +516,7 @@ export const createDirectory = (
   // are compared as the values they are.
   const heldPaths = createMemo(() => held()?.paths ?? NO_PATHS, {
     name: "vault.paths",
-    equals: (was, is) => was.length === is.length && was.every((path, at) => path === is[at]),
+    equals: sameList,
   })
   return {
     claims,

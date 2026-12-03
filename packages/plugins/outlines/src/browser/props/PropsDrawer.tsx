@@ -171,6 +171,7 @@ import { type ClosedBy, type Editing, leavingCommits, openedOn, sending, writes 
 import { Link } from "olai-plugin-navigation/routing"
 import { useDoors, useLicences, useNames } from "../reading.tsx"
 import { composing } from "@olai/web/client/composition.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import type { Said } from "@olai/web/client/saying.ts"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
@@ -584,7 +585,7 @@ const NO_DOOR = (_key: string, _value: string): null => null
 const sameDoors = (
   was: ReadonlyArray<Door | null>,
   is: ReadonlyArray<Door | null>,
-): boolean => was.length === is.length && was.every((one, at) => one === is[at])
+): boolean => sameList(was, is)
 
 /** The box one fact sits in. A pill for the ordinary chip; the corners are
  *  eased off when it has a fold in it, because a disclosure opening inside a

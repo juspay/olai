@@ -57,6 +57,7 @@ import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { chatWire } from "../wire.ts"
 
 import { type Call, run, runAsync } from "@olai/web/client/run.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { attaching, type UploadProgress } from "./attach.ts"
 import { createRows, orderOf } from "./order.ts"
 import { createTail, grownText } from "./growing.ts"
@@ -529,7 +530,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    *  on it. The compare is the same walk the spread is. */
   const rows = createMemo(() => [...older().keys, ...window.keys()], {
     name: "chat.rows",
-    equals: (was, now) => was.length === now.length && was.every((key, at) => key === now[at]),
+    equals: sameList,
   })
 
   /** ... and the LANES, the same way: an agent's calls are never split across

@@ -63,6 +63,7 @@ import type { Drawn } from "../page.ts"
 import type { Matches } from "./matches.ts"
 import { type Counts, NOTHING_COUNTED } from "./count.ts"
 import { matchesIn, narrowed, placesIn } from "./drawn.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 /** WHAT A QUERY THAT SELECTED NOTHING SELECTED — the answer a refused query
  *  gets here, and the fallback the counts read. ONE value, shared: a fresh
@@ -87,8 +88,7 @@ const sameNeedles = (
   before: ReadonlyArray<string>,
   after: ReadonlyArray<string>,
 ): boolean =>
-  before === after ||
-  (before.length === after.length && before.every((word, i) => word === after[i]))
+  before === after || sameList(before, after)
 
 /** The same, for what the grammar refused — a refusal IS its two sentences
  *  ({@link Refusal}), and a re-parse of the same unreadable query mints a

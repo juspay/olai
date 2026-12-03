@@ -33,6 +33,7 @@ import { Schema } from "effect"
 import { NodeAgentRow } from "olai-plugin-chat/wire"
 import { unreadOf } from "../../attention.ts"
 import type { Row } from "./roster.ts"
+import { sameList } from "@olai/web/client/same.ts"
 
 /** The wire's own equality for a row, with the one browser-derived fact
  *  beside it. `untrack`ed because a comparison that reads the cell's proxies
@@ -86,6 +87,6 @@ export const createRosterTable = (frame: Accessor<ReadonlyArray<NodeAgentRow>>):
   const rows = createMemo<ReadonlyArray<Row>>(() => [...index().keys()].flatMap(key => {
     const row = cellOf(key)()
     return row === undefined ? [] : [row]
-  }), { equals: (before, after) => before.length === after.length && before.every((row, at) => row === after[at]) })
+  }), { equals: sameList })
   return { at: key => cellOf(key)(), rows }
 }

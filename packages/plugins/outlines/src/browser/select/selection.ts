@@ -46,6 +46,7 @@ import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { flatten, neighbour } from "../edit/order.ts"
 import { selectionMemory } from "./memory.ts"
 import type { Said } from "@olai/web/client/saying.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { useUndo } from "../edit/undoing.ts"
 import { applyingAll } from "../writes.ts"
 import { type Bulk, bulkEdits } from "./bulk.ts"
@@ -198,8 +199,7 @@ export const createSelection = (
     // the window key listener would all re-run for it (Solid says so,
     // UNSTABLE_MEMO_OUTPUT). The rows are the subscription's own objects, so
     // identity is what compares them.
-    equals: (before, after) =>
-      before.length === after.length && before.every((row, at) => row === after[at]),
+    equals: sameList,
     name: "pick.rows",
   })
 
