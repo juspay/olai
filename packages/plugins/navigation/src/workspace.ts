@@ -24,7 +24,7 @@
 import { splitAddress } from "@olai/format"
 import type { Axis } from "olai-plugin-layout/geometry"
 
-import { HOME_ROUTE,hrefOfPlain,fileNamed,type Route,type Routing } from "./routes.ts"
+import { HOME_ROUTE,hrefHeld,hrefOfPlain,fileNamed,type Route,type Routing } from "./routes.ts"
 
 export type { Axis } from "olai-plugin-layout/geometry"
 
@@ -122,18 +122,20 @@ const isFlatSplit = (layout: Split, axis?: Axis): boolean =>
 /** The address of a workspace. A lone leaf prints as that page's href.
  *  A one-level row prints as today's `/s/` list — no `a=`, no `t=` —
  *  so every existing split link stays. A column or a nested tree writes
- *  the growth keys; a one-level row never does. */
-export const hrefOfWorkspace = (
-  /** The grammar to print a plugin's page with — the router's own, handed in
-   *  rather than reached for ({@link Routing}). */
-  routing: Routing,
-  workspace: Workspace,
-): string => {
+ *  the growth keys; a one-level row never does.
+ *
+ *  EVERY PANE SPELLS ITSELF ({@link hrefHeld}) rather than being printed
+ *  through the mounted roster: this address is what the bar carries and what
+ *  a pane keeps and re-reads (`./pane/state.ts`), so a page whose tenant has
+ *  not mounted yet — a chat docked beside a plugin while chat's own page face
+ *  is still settling — must survive the print rather than collapse to the
+ *  front page. The roster's fallback is for a LINK, and stays there. */
+export const hrefOfWorkspace = (workspace: Workspace): string => {
   const layout = workspace.layout
-  if (layout.kind === "leaf") return routing.href(layout.route)
+  if (layout.kind === "leaf") return hrefHeld(layout.route)
   const routes = leavesOf(layout)
   if (routes.length === 0) return hrefOfPlain(HOME_ROUTE)
-  const path = WORKSPACE_PREFIX + routes.map((route) => encodePane(routing, route)).join("/")
+  const path = WORKSPACE_PREFIX + routes.map((route) => encodePane(route)).join("/")
   const query = workspaceQuery(workspace)
   return query === "" ? path : `${path}?${query}`
 }
@@ -234,7 +236,7 @@ export const workspaceRoutingOver = (routes: Routing): WorkspaceRouting => ({
     return workspace ? { kind: "layout", workspace } : page ? { kind: "page", route: page } : null
   },
   layoutIn: (href) => layoutIn(routes, href),
-  layoutHref: (workspace) => layoutHref(routes, workspace),
+  layoutHref: (workspace) => layoutHref(workspace),
 })
 
 /** The saved-layout policy is a value transformation, independent of URLs.
@@ -247,15 +249,15 @@ export const savedLayout = (workspace: Workspace): Workspace => ({
 })
 
 /** Serialize the same value an in-place layout navigation opens. */
-export const layoutHref = (routing: Routing, workspace: Workspace): string =>
-  hrefOfWorkspace(routing, savedLayout(workspace))
+export const layoutHref = (workspace: Workspace): string =>
+  hrefOfWorkspace(savedLayout(workspace))
 
 /** Workspace addresses belong to navigation, never to a page claim. */
 export const layoutIn = (routing: Routing, href: string): Workspace | null =>
   splitAddress(href).pathname.startsWith(WORKSPACE_PREFIX) ? workspaceOf(routing, href) : null
 
-const encodePane = (routing: Routing, route: Route): string => {
-  const href = routing.href(route)
+const encodePane = (route: Route): string => {
+  const href = hrefHeld(route)
   return encodeURIComponent(href.startsWith("/") ? href.slice(1) : href)
 }
 

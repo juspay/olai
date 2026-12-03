@@ -515,6 +515,35 @@ export const hrefOfIn = (table: Claims | undefined, pages: MountedPages, route: 
   return (routeFaceIn(pages, route)?.route.href(route.value) ?? HOME) + narrowing(filterOfIn(table, pages, route))
 }
 
+/**
+ * ...AND THE ADDRESS A ROUTE THE APP IS HOLDING SPELLS OF ITSELF — the same
+ * string, asked of the route's OWN grammar rather than of the roster.
+ *
+ * WHAT IT IS FOR IS A PANE, which keeps its address and reads a route back out
+ * of it (`./pane/state.ts`), and the bar that address is written to
+ * (`./workspace.ts`). A print that goes through the mounted table is lossy in
+ * exactly one case, and it is not the one {@link hrefOfIn} is written for: a
+ * tenant that has not mounted YET. A tab reloaded onto a plugin's page docks
+ * a conversation the moment chat's door is there, and chat's own page face
+ * settles a flush or two later — so `/chat/notes/plan.md` printed through the
+ * roster is `/`, and the pane that keeps that string has lost the page rather
+ * than shown it a frame late. The grammar rides on the route (`source`), so
+ * the route can always say where it is.
+ *
+ * THE FRONT-PAGE FALLBACK STAYS WHERE IT BELONGS: a LINK offered to a reader
+ * for a page nobody serves must land somewhere that exists ({@link hrefOfIn}).
+ * An address a pane holds must instead stay readable, because what it means is
+ * read again under every claim table that comes — which is the whole of why a
+ * pane keeps the address and not the route.
+ *
+ * The filter is the route's own declaration for the same reason: an unmounted
+ * tenant cannot be asked, and dropping `?q=` would lose half the address.
+ */
+export const hrefHeld = (route: Route): string => {
+  if (route.kind !== "plugin") return hrefOfPlain(route)
+  return route.source.href(route.value) + narrowing(route.source.narrowable ? route.filter : undefined)
+}
+
 /** The `?q=…` a filtered page wears — and nothing at all for an unfiltered
  *  one, so the ordinary address is exactly the address it always was. Whitespace
  *  becomes `+` through `URLSearchParams`, which reads better in the bar than

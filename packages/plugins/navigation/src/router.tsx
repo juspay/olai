@@ -175,7 +175,7 @@ export const createRouter = (): NavigationRouter => {
     how: "push" | "replace",
     apply: () => void,
   ): void => {
-    const href = hrefOfWorkspace(routing, next)
+    const href = hrefOfWorkspace(next)
     if (how === "push") {
       currentKey = mintKey()
       pushed()
@@ -359,7 +359,7 @@ export const createRouter = (): NavigationRouter => {
     putLane(next)
     currentKey = name
     rows = new Map(owned).set(currentAt, next)
-    const href = to === undefined ? undefined : hrefOfWorkspace(routing, target.standing())
+    const href = to === undefined ? undefined : hrefOfWorkspace(target.standing())
     const write = () => history.replaceState(stamp(name), "", href)
     if (seeking !== undefined) seeking.pending = write
     else write()

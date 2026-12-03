@@ -52,10 +52,10 @@ const doc: Route = atElement(TEST_CLAIMS, "notes/finishes.md", "beds")
 const filtered: Route = { ...atFile("house.olai"), filter: "is:done" }
 
 test("a lone page is exactly the address it always was", () => {
-  expect(hrefOfWorkspace(routes, lone(house))).toBe("/house.olai")
-  expect(hrefOfWorkspace(routes, lone(filtered))).toBe("/house.olai?q=is%3Adone")
-  expect(hrefOfWorkspace(routes, lone(doc))).toBe("/notes/finishes.md#beds")
-  expect(hrefOfWorkspace(routes, lone(trash))).toBe("/trash")
+  expect(hrefOfWorkspace(lone(house))).toBe("/house.olai")
+  expect(hrefOfWorkspace(lone(filtered))).toBe("/house.olai?q=is%3Adone")
+  expect(hrefOfWorkspace(lone(doc))).toBe("/notes/finishes.md#beds")
+  expect(hrefOfWorkspace(lone(trash))).toBe("/trash")
   expect(workspaceOf(routes, "/house.olai")).toEqual(lone(house))
   expect(workspaceOf(routes, "/house.olai?q=is%3Adone")).toEqual(lone(filtered))
   expect(workspaceOf(routes, "/notes/finishes.md#beds")).toEqual(lone(doc))
@@ -74,7 +74,7 @@ test("every existing page address is a workspace of one", () => {
   for (const address of addresses) {
     const ws = workspaceOf(routes, address)
     expect(isLone(ws)).toBe(true)
-    expect(hrefOfWorkspace(routes, ws)).toBe(hrefOf(routeOf(address)))
+    expect(hrefOfWorkspace(ws)).toBe(hrefOf(routeOf(address)))
   }
 })
 
@@ -83,7 +83,7 @@ test("two panes encode as /s/ segments and read back", () => {
   expect(isLone(ws)).toBe(false)
   expect(panesOf(ws).map((pane) => pane.route)).toEqual([house, kitchen])
   expect(ws.focus).toBe(1)
-  const href = hrefOfWorkspace(routes, ws)
+  const href = hrefOfWorkspace(ws)
   expect(href.startsWith(WORKSPACE_PREFIX)).toBe(true)
   expect(panesOf(workspaceOf(routes, href)).map((pane) => pane.route)).toEqual([
     house,
@@ -94,7 +94,7 @@ test("two panes encode as /s/ segments and read back", () => {
 
 test("a pane's own filter and a document fragment survive the split", () => {
   const ws = openRight(lone(filtered), 0, doc)
-  const href = hrefOfWorkspace(routes, ws)
+  const href = hrefOfWorkspace(ws)
   const back = workspaceOf(routes, href)
   expect(panesOf(back)[0]!.route).toEqual(filtered)
   expect(panesOf(back)[1]!.route).toEqual(doc)
@@ -105,7 +105,7 @@ test("three panes, a width split and a collapsed rail round-trip", () => {
   ws = openRight(ws, 1, trash, true)
   ws = resizeTo(ws, [0.5, 0.5, 0])
   ws = focusAt(ws, 2)
-  const href = hrefOfWorkspace(routes, ws)
+  const href = hrefOfWorkspace(ws)
   const back = workspaceOf(routes, href)
   expect(panesOf(back).map((pane) => pane.route)).toEqual([house, kitchen, trash])
   expect(back.focus).toBe(2)
@@ -146,7 +146,7 @@ test("closing the second-to-last pane returns a plain page address", () => {
   const one = closeFocused(two)
   expect(isLone(one)).toBe(true)
   expect(panesOf(one)[0]!.route).toEqual(house)
-  expect(hrefOfWorkspace(routes, one)).toBe("/house.olai")
+  expect(hrefOfWorkspace(one)).toBe("/house.olai")
 })
 
 test("closing a middle pane keeps the others and moves focus right", () => {
@@ -211,7 +211,7 @@ test("an expanded sliver does not print as a collapsed rail", () => {
   let ws = openRight(lone(house), 0, kitchen)
   ws = resizeTo(ws, [0.996, 0.004])
   expect(isCollapsed(panesOf(ws)[1]!)).toBe(false)
-  const back = workspaceOf(routes, hrefOfWorkspace(routes, ws))
+  const back = workspaceOf(routes, hrefOfWorkspace(ws))
   expect(isCollapsed(panesOf(back)[1]!)).toBe(false)
   expect(flexOf(panesOf(back))[1]!).toBeGreaterThan(0)
 })
@@ -255,9 +255,9 @@ test("an empty /s/ is the default outline, not a throw", () => {
 
 test("a one-level row writes the flat `/s/` URL, byte for byte", () => {
   const ws = openRight(lone(house), 0, kitchen)
-  expect(hrefOfWorkspace(routes, ws)).toBe("/s/house.olai/%23kitchen?w=50%2C50&f=1")
-  expect(hrefOfWorkspace(routes, ws).includes("a=")).toBe(false)
-  expect(hrefOfWorkspace(routes, ws).includes("t=")).toBe(false)
+  expect(hrefOfWorkspace(ws)).toBe("/s/house.olai/%23kitchen?w=50%2C50&f=1")
+  expect(hrefOfWorkspace(ws).includes("a=")).toBe(false)
+  expect(hrefOfWorkspace(ws).includes("t=")).toBe(false)
 })
 
 test("an absent or unknown axis is a row", () => {
@@ -284,13 +284,13 @@ test("a nested value round-trips through the address", () => {
     ],
     2,
   )
-  const href = hrefOfWorkspace(routes, nested)
+  const href = hrefOfWorkspace(nested)
   expect(href.includes("t=")).toBe(true)
   expect(href.includes("col")).toBe(true)
   const back = workspaceOf(routes, href)
   expect(back.layout).toEqual(nested.layout)
   expect(back.focus).toBe(2)
-  expect(hrefOfWorkspace(routes, back)).toBe(href)
+  expect(hrefOfWorkspace(back)).toBe(href)
 })
 
 test("a one-level column is a=col, not a tree", () => {
@@ -298,7 +298,7 @@ test("a one-level column is a=col, not a tree", () => {
     { layout: { kind: "leaf", route: house }, fraction: 0.5 },
     { layout: { kind: "leaf", route: kitchen }, fraction: 0.5 },
   ])
-  const href = hrefOfWorkspace(routes, col)
+  const href = hrefOfWorkspace(col)
   expect(href.includes("a=col")).toBe(true)
   expect(href.includes("t=")).toBe(false)
   const back = workspaceOf(routes, href)

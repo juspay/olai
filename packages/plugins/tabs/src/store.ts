@@ -58,15 +58,13 @@ const labelOf = (routes: Navigation["routes"], workspace: Workspace): string =>
   panesOf(workspace).map((pane) => routes.label(pane.route)).join(" + ")
 
 export const createTabs = (router: Navigation): TabsStore => {
-  // The stored set is STORAGE and nothing else: read once here, written below
-  // when the printed string changes (`./persist.ts`'s `printStored`). It is no
-  // reader's input — the set in hand is — so holding a signal beside it would
-  // be derived state kept one flush behind the list it is printed from.
-  const hrefOf = (workspace: Workspace): string => hrefOfWorkspace(router.routes, workspace)
-
-  /** A tab holding `workspace`, named by its label until its page says. */
+  /** A tab holding `workspace`, named by its label until its page says. The
+   *  stored set is STORAGE and nothing else: read once here, written below
+   *  when the printed string changes (`./persist.ts`'s `printStored`). It is no
+   *  reader's input — the set in hand is — so holding a signal beside it would
+   *  be derived state kept one flush behind the list it is printed from. */
   const tabFor = (id: string, workspace: Workspace): Tab =>
-    ({ id, href: hrefOf(workspace), title: labelOf(router.routes, workspace) })
+    ({ id, href: hrefOfWorkspace(workspace), title: labelOf(router.routes, workspace) })
 
   // READ ONCE, here. The address bar WINS over the stored front tab's page: a
   // link somebody opened, or an address typed, is what the tab in front shows.
@@ -195,7 +193,7 @@ export const createTabs = (router: Navigation): TabsStore => {
       // Each retained lane owns its mirror. Unrelated lane changes never
       // re-read this one's routes or page reports.
       const mirrors = mapArray(router.lanes, lane => {
-        const href = createMemo(() => hrefOf(lane.workspace()), { name: "tabs.mirror.href" })
+        const href = createMemo(() => hrefOfWorkspace(lane.workspace()), { name: "tabs.mirror.href" })
         const label = createMemo(() => lane.panes().map(pane => router.routes.label(pane.route())).join(" + "), { name: "tabs.mirror.label" })
         const reported = createMemo(() => {
           if (lane.panes().length !== 1) return undefined

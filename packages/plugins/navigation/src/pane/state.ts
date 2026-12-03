@@ -2,7 +2,7 @@ import { createMemo, createRoot, createSignal, getOwner, runWithOwner } from "so
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import { createRevealing } from "../reveal.ts"
 import type { LivePane } from "../routing.tsx"
-import { sameReading, type Route } from "../routes.ts"
+import { hrefHeld, sameReading, type Route } from "../routes.ts"
 import { isLone, panesOf, type Layout, type Workspace, type WorkspaceRouting } from "../workspace.ts"
 
 /**
@@ -83,7 +83,7 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting, seedA
         setHref: (next: string) => { on = next; setAddress(next) } }
     }))
   let held = panesOf(seed).map((pane, index) =>
-    make(randomUuid(), index, seedAddresses?.[index] ?? routes.href(pane.route), pane.width))
+    make(randomUuid(), index, seedAddresses?.[index] ?? hrefHeld(pane.route), pane.width))
   const [panes, setPanes] = createSignal<readonly LivePane[]>(held.map(one => one.value))
   // From the plain record the setter keeps, which is the panes as they stand
   // now; the signal answers only after a flush.
@@ -108,14 +108,30 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting, seedA
   const standing = (): Workspace => over(standingWritten, index => held[index]?.reading)
   const setWorkspace = (next: Workspace, keys?: readonly string[], addresses?: readonly string[]) => {
     const incoming = panesOf(next)
-    // THE ADDRESS EACH PANE IS AT, printed once here under the table as it
-    // stands — or handed in, where the caller HAS the address and the routes
-    // are what it read out of it (a reload, a Back): the string in the bar is
-    // what a pane must go on re-reading, and a print of its route is only the
-    // same string while the plugin serving it is mounted.
-    const at = incoming.map((pane, index) => addresses?.[index] ?? routes.href(pane.route))
+    // THE ADDRESS EACH PANE IS AT, spelled by the ROUTE ITSELF — or handed in,
+    // where the caller HAS the address and the routes are what it read out of
+    // it (a reload, a Back). It is spelled by the route's own grammar
+    // (`../routes.ts`'s `hrefHeld`) and not through the mounted roster: a page
+    // whose tenant has not mounted YET would print as the front page, and a
+    // pane that kept that string would have lost the page rather than shown it
+    // a frame late.
+    const spelled = incoming.map((pane, index) => addresses?.[index] ?? hrefHeld(pane.route))
     const previous = held
     const unused = new Set(previous)
+    // A PANE THE VERB DID NOT TOUCH KEEPS THE VERY STRING IT WAS AT, and that
+    // is what `moved` below is: every verb builds the next workspace out of
+    // `standing()`, whose leaves ARE the panes' own readings, so a leaf that
+    // carries the identical route object is a pane nothing navigated. Re-
+    // printing one of those is how an address is LOST: a pane's reading is its
+    // address under the claim table AS IT STANDS, and that reading is the
+    // front page for a beat whenever the grammar that owns the address is not
+    // mounted yet or its table has not arrived — a conversation docked beside
+    // a plugin page, read back after a reload before chat's own page is up.
+    // Print that beat back into the pane and `/chat/notes/plan.md` is gone for
+    // good; keep the string and the pane shows the chat the moment the
+    // grammar can read it.
+    const moved = (one: (typeof previous)[number], index: number) =>
+      addresses?.[index] !== undefined || one.reading !== incoming[index]!.route
     // KEYS NAME THE OWNERS, so a caller that has them has already said which
     // pane is which, and the addresses it hands in are the addresses it means:
     // the verbs build the next workspace out of this one, and a pane that did
@@ -127,15 +143,17 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting, seedA
     // unchanged pane later in the list.
     const matches = incoming.map((pane, index) => {
       const old = keys ? previous.find(one => one.value.id === keys[index])
-        : [previous[index], ...previous].find(one => one && unused.has(one) && one.href === at[index])
+        : [previous[index], ...previous].find(one =>
+          one && unused.has(one) && (one.href === spelled[index] || !moved(one, index)))
       if (old) unused.delete(old)
       return old
     })
     held = incoming.map((pane, index) => {
       const old = matches[index] ?? (!keys && incoming.length === previous.length && unused.has(previous[index]!) ? previous[index] : undefined)
       if (old) unused.delete(old)
-      const one = old ?? make(keys?.[index] ?? randomUuid(), index, at[index]!, pane.width)
-      one.setIndex(index); one.setHref(at[index]!); one.setWidth(pane.width)
+      const href = old && !moved(old, index) ? old.href : spelled[index]!
+      const one = old ?? make(keys?.[index] ?? randomUuid(), index, href, pane.width)
+      one.setIndex(index); one.setHref(href); one.setWidth(pane.width)
       return one
     })
     standingWritten = next
