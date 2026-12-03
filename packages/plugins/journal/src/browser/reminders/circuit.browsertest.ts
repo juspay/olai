@@ -10,16 +10,17 @@ import { agendaRoute } from "../routes.ts"
 const settle = <A>(made: A): A => { flush(); return made }
 const wrote = <A>(write: (value: A) => void) => (value: A): void => { write(value); flush() }
 
-const stage = (boot?: Owed) => settle(createRoot(dispose => {
+/** `stored` is the entry as this tab finds it when the circuit starts: a day
+ *  spent before a reload. */
+const stage = (boot?: Owed, stored: string | null = null) => settle(createRoot(dispose => {
   const [day, setDay] = createSignal("2026-09-11")
   // The day the writers below have put in, kept as a plain value: `notify` is
   // called from an effect's apply, where a reactive read would be a stale one.
   let onTheClock = "2026-09-11"
   const [owed, setOwed] = createSignal<Owed | undefined>(boot)
-  const [said, setSaid] = createSignal<string | null>(null)
   // THE ENTRY, as the stored day's own read answers it: a plain value, written
   // where the day is spent. A reload or another tab would arrive here too.
-  let spent: string | null = null
+  let spent: string | null = stored
   const [on, setOn] = createSignal(true)
   const [alertsOn, setAlerts] = createSignal(true)
   const [called, setCalled] = createSignal("olai [box]")
@@ -37,10 +38,17 @@ const stage = (boot?: Owed) => settle(createRoot(dispose => {
     },
   }
   createReminders({ today: day, owed, channel, called, ready: () => true,
-    state: { on, setOn, said, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day; setSaid(day) } },
+    state: { on, setOn, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day } },
     go: route => { expect(route).toBe(agendaRoute); calls.push("agenda") },
   })
-  return { dispose, calls, day: (value: string) => { onTheClock = value; setDay(value); flush() }, owed: wrote(setOwed), said, on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released }
+  return {
+    dispose, calls, day: (value: string) => { onTheClock = value; setDay(value); flush() }, owed: wrote(setOwed),
+    spent: () => spent,
+    // Another tab spending a day: the entry moves, and nothing in this tab's
+    // graph is told — which is exactly how a storage write arrives.
+    otherTab: (value: string) => { spent = value },
+    on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released,
+  }
 }))
 
 test("the claim precedes notification and chime; frames, reconnects and naming never replay a skipped chime", () => {
@@ -56,7 +64,7 @@ test("the claim precedes notification and chime; frames, reconnects and naming n
 test("a day switched off is not spent; the first later frame and the next day can each announce", () => {
   const s = stage()
   s.on(false); s.owed({ overdue: 0, today: 1 })
-  expect(s.calls).toEqual([]); expect(s.said()).toBeNull()
+  expect(s.calls).toEqual([]); expect(s.spent()).toBeNull()
   s.alerts(false); s.on(true)
   expect(s.calls).toEqual([])
   s.alerts(true)
@@ -73,6 +81,33 @@ test("no clock, no frame and an empty agenda say nothing", () => {
   s.day(""); s.owed({ overdue: 1, today: 0 }); expect(s.calls).toEqual([])
   s.owed({ overdue: 0, today: 0 }); s.day("2026-09-12"); expect(s.calls).toEqual([])
   s.owed({ overdue: 0, today: 1 }); expect(s.calls).toHaveLength(3)
+  s.dispose()
+})
+
+test("a day already spent when the circuit starts is not announced again; the next day is", () => {
+  // A reload, or a tab opened after another one announced: the entry already
+  // holds today, so the first frame that would announce finds it spent.
+  const s = stage({ overdue: 2, today: 3 }, "2026-09-11")
+  expect(s.calls).toEqual([])
+  s.owed({ overdue: 2, today: 4 }); s.called("olai [other]")
+  expect(s.calls).toEqual([])
+  expect(s.spent()).toBe("2026-09-11")
+  s.day("2026-09-12")
+  expect(s.calls).toEqual(["said:2026-09-12", "notify:Agenda: 2 overdue, 4 due today", "chime"])
+  s.dispose()
+})
+
+test("a day another tab spends before this one announces is not announced here", () => {
+  // Nothing in this tab's graph hears the other tab's write: the guard asks
+  // the entry at the moment it would announce, and finds the day spent.
+  const s = stage()
+  expect(s.calls).toEqual([])
+  s.otherTab("2026-09-11")
+  s.owed({ overdue: 1, today: 0 })
+  expect(s.calls).toEqual([])
+  s.owed({ overdue: 1, today: 2 })
+  expect(s.calls).toEqual([])
+  expect(s.spent()).toBe("2026-09-11")
   s.dispose()
 })
 
@@ -98,16 +133,15 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     const [day, setDay] = createSignal("")
     // As above: the day as a plain value, for the device the apply calls.
     let onTheClock = ""
-    const [said, setSaid] = createSignal<string | null>(null)
     // As above: the entry, written where the day is spent.
     let spent: string | null = null
     const calls: string[] = []
     createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
-      state: { on: () => true, setOn: () => {}, said, spent: () => spent, say: day => { spent = day; setSaid(day) } },
+      state: { on: () => true, setOn: () => {}, spent: () => spent, say: day => { spent = day } },
       called: () => undefined, go: () => {},
       channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {}, onPress: () => () => {} },
     })
-    return { dispose, day: (value: string) => { onTheClock = value; setDay(value) }, said, calls }
+    return { dispose, day: (value: string) => { onTheClock = value; setDay(value) }, spent: () => spent, calls }
   })
   try {
     await Bun.sleep(0)
@@ -115,7 +149,7 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     s.day("2026-09-11"); await Bun.sleep(0)
     expect(s.calls).toEqual(["2026-09-11"])
     s.day("2026-09-12")
-    expect(s.said()).toBe("2026-09-11")
+    expect(s.spent()).toBe("2026-09-11")
     await Bun.sleep(0)
     expect(requested).toEqual(["2026-09-11", "2026-09-12"])
     expect(s.calls).toEqual(["2026-09-11"])
