@@ -44,6 +44,7 @@ import solidBabel from "@solidjs/babel-plugin"
 
 import { bind } from "./bind.ts"
 import { type Half, modulesFor, relativeIn, unresolvable } from "./imports.ts"
+import type { ExportLists } from "./names.ts"
 
 export type { Half } from "./imports.ts"
 
@@ -81,18 +82,19 @@ export const asDataUrl = (text: string): string =>
  * `link` answers the address a built file is imported by, given its path and
  * text. It is called once per file, after that file is built.
  *
- * `exported` is what each module this half is bound against exports, by
- * specifier, read by the caller from the copies it holds: a name a file imports
- * that its module does not have is refused naming the word (`./names.ts`).
- * This package imports none of those modules, so it cannot read them itself; a
- * module the map leaves out is not checked.
+ * `exported` is what each module exports to each half, by specifier, read by
+ * the caller from the copies it holds: a name a file imports that its module
+ * does not have is refused naming the word, and a name the module gives only
+ * the OTHER half is refused saying so (`./names.ts`). This package imports
+ * none of those modules, so it cannot read them itself; without the lists, or
+ * for a module they leave out, names are not checked.
  */
 export const buildPlugin = async (
   half: Half,
   entry: string,
   folder: ReadonlyMap<string, string>,
   link: (path: string, text: string) => string,
-  exported: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  exported?: ExportLists,
 ): Promise<Linked> => {
   const built = new Map<string, { readonly text: string; readonly url: string }>()
   const modules: Array<Module> = []
@@ -124,7 +126,7 @@ export const buildPlugin = async (
     } catch (thrown) {
       return path === entry ? said(thrown) : `\`${path}\`: ${said(thrown)}`
     }
-    const bound = bind(text, modulesFor(half), local, exported)
+    const bound = bind(text, modulesFor(half), local, exported === undefined ? undefined : { half, lists: exported })
     if (!bound.ok) return path === entry ? bound.why : `\`${path}\`: ${bound.why}`
     built.set(path, { text: bound.text, url: link(path, bound.text) })
     if (path !== entry) modules.push({ path, text: bound.text })

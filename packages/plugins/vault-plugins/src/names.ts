@@ -29,7 +29,7 @@
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
-import type { Half } from "@olai/plugin-build"
+import type { ExportLists } from "@olai/plugin-build/names"
 import * as services from "@olai/plugin-api/services"
 import * as effect from "effect"
 
@@ -66,26 +66,25 @@ export const browserReadings = (): { readonly api: ReadonlySet<string>; readonly
   solid: new Set(exportsOf(readFileSync(browserEntryOf("solid-js"), "utf8"))),
 })
 
-let server: ReadonlyMap<string, ReadonlySet<string>> | undefined
-let browser: ReadonlyMap<string, ReadonlySet<string>> | undefined
+let lists: ExportLists | undefined
 
-/** What each module a half is bound against exports, by specifier — read once
- *  per process, since the binary does not change under it. */
-export const namesFor = (half: Half): ReadonlyMap<string, ReadonlySet<string>> => {
-  if (half === "server") {
-    server ??= new Map([
-      ["@olai/plugin-api", new Set(Object.keys(services))],
-      ["effect", new Set(Object.keys(effect))],
-    ])
-    return server
-  }
-  if (browser === undefined) {
+/** What each module exports to each half, by specifier — read once per
+ *  process, since the binary does not change under it. Both halves together,
+ *  because a refusal says so when a name is the other half's. */
+export const exportLists = (): ExportLists => {
+  if (lists === undefined) {
     const read = browserReadings()
-    browser = new Map([
-      ["@olai/plugin-api", read.api],
-      ["effect", new Set(Object.keys(effect))],
-      ["solid-js", read.solid],
-    ])
+    lists = {
+      server: new Map([
+        ["@olai/plugin-api", new Set(Object.keys(services))],
+        ["effect", new Set(Object.keys(effect))],
+      ]),
+      browser: new Map([
+        ["@olai/plugin-api", read.api],
+        ["effect", new Set(Object.keys(effect))],
+        ["solid-js", read.solid],
+      ]),
+    }
   }
-  return browser
+  return lists
 }

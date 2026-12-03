@@ -46,7 +46,7 @@
  * statementAt} answer `null` for anything unfamiliar rather than guess.
  */
 
-import { notExported } from "./names.ts"
+import { type ExportLists, notExported } from "./names.ts"
 import { REGISTRY } from "./shared.ts"
 
 /**
@@ -80,18 +80,19 @@ export type Made =
  * post-condition below still holds — no import statement is left — and the
  * module still names nothing it was not handed.
  *
- * `exported` is what each host module exports, by specifier (`./names.ts`).
- * A name a statement destructures that its module does not have is refused
- * here, naming the word: bound anyway it would be `undefined`, and the plugin
- * would fail where it uses it instead of where it was built. A module absent
- * from the map is not checked, and neither is a namespace import, whose names
- * are read later off the object.
+ * `exported` is what each host module exports to each half, by specifier, and
+ * which half this text is (`./names.ts`). A name a statement destructures that
+ * its module does not have is refused here, naming the word: bound anyway it
+ * would be `undefined`, and the plugin would fail where it uses it instead of
+ * where it was built. The other half's list says whether the name is right and
+ * the file is wrong. A module absent from the lists is not checked, and
+ * neither is a namespace import, whose names are read later off the object.
  */
 export const bind = (
   text: string,
   allowed: ReadonlyArray<string>,
   local: ReadonlyMap<string, string> = new Map(),
-  exported: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  exported?: { readonly half: "server" | "browser"; readonly lists: ExportLists },
 ): Made => {
   let bound = ""
   let read = 0
@@ -111,9 +112,12 @@ export const bind = (
           + `A plugin mounted from a vault reaches only the modules olai binds for it.`,
       }
     }
-    const names = linked === undefined && one.clause !== null ? exported.get(one.spec) : undefined
+    const names = linked === undefined && one.clause !== null ? exported?.lists[exported.half].get(one.spec) : undefined
     const missing = names === undefined || one.clause === null ? undefined : imported(one.clause).find((name) => !names.has(name))
-    if (missing !== undefined) return { ok: false, why: notExported(one.spec, missing) }
+    if (missing !== undefined && exported !== undefined) {
+      const elsewhere = exported.lists[exported.half === "server" ? "browser" : "server"].get(one.spec)?.has(missing) ?? false
+      return { ok: false, why: notExported(one.spec, missing, exported.half, elsewhere) }
+    }
     const ref = linked === undefined
       ? `globalThis[${JSON.stringify(REGISTRY)}][${JSON.stringify(one.spec)}]`
       : `(await import(${JSON.stringify(linked)}))`

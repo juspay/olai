@@ -11,6 +11,7 @@ import { describe, expect, test } from "bun:test"
 import { bind } from "./bind.ts"
 import { asDataUrl, buildPlugin, type Half } from "./build.ts"
 import { unresolvable } from "./imports.ts"
+import type { ExportLists } from "./names.ts"
 import { BROWSER_MODULES, REGISTRY, SERVER_MODULES } from "./shared.ts"
 
 /** Evaluate a built half with a registry standing in for the host's modules,
@@ -96,42 +97,70 @@ describe("binding a built module to the host's own copies", () => {
     expect(bound.why).toContain(`"solid-js"`)
   })
 
-  /** What the host's Solid exports, for the cases below: a stand-in for the
-   *  list the serve reads from the real one (`olai-plugin-vault-plugins`'s
-   *  `names.ts`). */
-  const SOLID: ReadonlyMap<string, ReadonlySet<string>> = new Map([["solid-js", new Set(["createSignal", "onSettled", "For"])]])
+  /** What each half's modules export, for the cases below: a stand-in for the
+   *  lists the serve reads from the real ones (`olai-plugin-vault-plugins`'s
+   *  `names.ts`). `Slots` is the browser door's, `Kinds` the server door's. */
+  const LISTS: ExportLists = {
+    server: new Map([["@olai/plugin-api", new Set(["definePlugin", "Kinds"])]]),
+    browser: new Map([
+      ["@olai/plugin-api", new Set(["definePlugin", "Slots"])],
+      ["solid-js", new Set(["createSignal", "onSettled", "For"])],
+    ]),
+  }
+  const IN_TAB = { half: "browser", lists: LISTS } as const
 
   test("a name the module does not have is refused naming it, and a Solid 1 name says what Solid 2 writes", () => {
-    const bound = bind(`import { createSignal, onMount } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID)
+    const bound = bind(`import { createSignal, onMount } from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB)
     expect(bound.ok).toBe(false)
     if (bound.ok) return
     expect(bound.why).toContain(`"onMount" is not a name solid-js has`)
     expect(bound.why).toContain("onSettled")
   })
 
+  test("resetErrorBoundaries, on Solid's own list of removed names, says what Solid 2 does instead", () => {
+    const bound = bind(`import { resetErrorBoundaries } from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB)
+    expect(bound.ok).toBe(false)
+    if (bound.ok) return
+    expect(bound.why).toContain(`It is Solid 1's`)
+    expect(bound.why).toContain("heals on its own")
+    expect(bound.why).not.toContain("Check the spelling")
+  })
+
   test("a name nobody ever exported is refused naming it, without a Solid 1 sentence", () => {
-    const bound = bind(`import { createSignall } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID)
+    const bound = bind(`import { createSignall } from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB)
     expect(bound.ok).toBe(false)
     if (bound.ok) return
     expect(bound.why).toContain(`"createSignall" is not a name solid-js has`)
     expect(bound.why).toContain("Check the spelling")
   })
 
-  test("a rename is checked by the name the module carries, and a namespace import is not checked", () => {
-    expect(bind(`import { createSignal as signal } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(true)
-    expect(bind(`import { onMount as mounted } from "solid-js";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(false)
-    expect(bind(`import * as Solid from "solid-js";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(true)
-  })
-
-  test("a default import of a checked module is refused, since none of them has one", () => {
-    const bound = bind(`import Solid from "solid-js";`, BROWSER_MODULES, new Map(), SOLID)
+  test("a name the module gives the other half is refused saying which half this is, not to check its spelling", () => {
+    const bound = bind(`import { definePlugin, Slots } from "@olai/plugin-api";`, SERVER_MODULES, new Map(), { half: "server", lists: LISTS })
     expect(bound.ok).toBe(false)
     if (bound.ok) return
-    expect(bound.why).toContain(`"default" is not a name solid-js has`)
+    expect(bound.why).toContain(`"Slots" is a name @olai/plugin-api gives the browser half`)
+    expect(bound.why).toContain("built for the server half")
+    expect(bound.why).not.toContain("Check the spelling")
   })
 
-  test("a module the map leaves out is not checked", () => {
-    expect(bind(`import { anything } from "effect";`, BROWSER_MODULES, new Map(), SOLID).ok).toBe(true)
+  test("a rename is checked by the name the module carries, and a namespace import is not checked", () => {
+    expect(bind(`import { createSignal as signal } from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB).ok).toBe(true)
+    expect(bind(`import { onMount as mounted } from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB).ok).toBe(false)
+    expect(bind(`import * as Solid from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB).ok).toBe(true)
+  })
+
+  test("a default import of a checked module says the module has none and how its names are imported", () => {
+    const bound = bind(`import Solid from "solid-js";`, BROWSER_MODULES, new Map(), IN_TAB)
+    expect(bound.ok).toBe(false)
+    if (bound.ok) return
+    expect(bound.why).toContain("solid-js has no default export")
+    expect(bound.why).toContain("in braces")
+    expect(bound.why).not.toContain(`"default"`)
+    expect(bound.why).not.toContain("Check the spelling")
+  })
+
+  test("a module the lists leave out is not checked", () => {
+    expect(bind(`import { anything } from "effect";`, BROWSER_MODULES, new Map(), IN_TAB).ok).toBe(true)
   })
 
   test("buildPlugin refuses a face written with a Solid 1 name before anything is linked", async () => {
@@ -141,7 +170,7 @@ describe("binding a built module to the host's own copies", () => {
       "browser.tsx",
       new Map([["browser.tsx", `import { onMount } from "solid-js"\nexport const Face = () => { onMount(() => {}); return <span /> }`]]),
       (path, text) => { linked.push(path); return asDataUrl(text) },
-      SOLID,
+      LISTS,
     )
     expect(built.ok).toBe(false)
     if (built.ok) return

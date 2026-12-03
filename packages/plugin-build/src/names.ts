@@ -46,10 +46,38 @@ export const SOLID_1: Readonly<Record<string, string>> = {
   onError: "draw <Errored>, or give the effect an error option",
   catchError: "draw <Errored>, or give the effect an error option",
   observable: "push values out from a createEffect",
+  resetErrorBoundaries: "an <Errored> boundary heals on its own once what it holds stops throwing, so there is nothing to reset",
 }
 
-/** WHY `name` IS NOT ONE `spec` HAS, as the sentence a refusal carries. */
-export const notExported = (spec: string, name: string): string => {
+/** The two halves a plugin is built as, and what each module exports to each
+ *  — the caller's reading ({@link buildPlugin}'s `exported`). */
+export type ExportLists = Readonly<Record<"server" | "browser", ReadonlyMap<string, ReadonlySet<string>>>>
+
+/**
+ * WHY `name` IS NOT ONE `spec` HAS, as the sentence a refusal carries — and
+ * the sentence points where the fix is, because each of these has a different
+ * one:
+ *
+ * - a DEFAULT import: the person never wrote the word "default", so the
+ *   sentence says the module has none and how its names are imported;
+ * - a name the module gives the OTHER half (`Slots` in `server.ts`): the
+ *   spelling is right and the file is wrong, so it says which half this is;
+ * - a Solid 1 name: what Solid 2 writes instead;
+ * - anything else: check the spelling.
+ *
+ * `half` is the half being built, and `elsewhere` whether the other half's
+ * copy of the module has the name.
+ */
+export const notExported = (spec: string, name: string, half: "server" | "browser", elsewhere: boolean): string => {
+  if (name === "default") {
+    return `${spec} has no default export, so this plugin would fail where it uses what it imported. `
+      + `Import the names you use in braces, as in import { … } from "${spec}".`
+  }
+  if (elsewhere) {
+    const other = half === "server" ? "browser" : "server"
+    return `"${name}" is a name ${spec} gives the ${other} half, and this file is built for the ${half} half. `
+      + `Use it in the ${other} half, or move the code that needs it there.`
+  }
   const instead = spec === "solid-js" ? SOLID_1[name] : undefined
   return `"${name}" is not a name ${spec} has, so this plugin would fail where it uses it. `
     + (instead === undefined
