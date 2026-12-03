@@ -225,7 +225,7 @@ import { alertsChannel } from "olai-plugin-alerts/contract"
 import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { holdPluginsDoor } from "./browser/plugins-door.ts"
 import { createAttention } from "./browser/chat/attention/attention.ts"
-import { createEffect, createRoot, runWithOwner, Show } from "solid-js"
+import { createRoot, runWithOwner, Show } from "solid-js"
 import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
 import { isCurrent } from "./browser/agents/here.ts"
@@ -272,28 +272,19 @@ export const components = {
     yield* Effect.acquireRelease(Effect.sync(() => holdPalette(control)), stop => Effect.sync(stop))
     const router = yield* navigationService
     yield* Effect.acquireRelease(Effect.sync(() => holdNavigation(router)), stop => Effect.sync(stop))
-    // WHAT THE PANES ARE DRAWING, as a plain list beside the signals that say
-    // so. The door below is a VERB: it is called from a press and from an
-    // effect's apply (vault-plugins' beside line), and neither is a tracking
-    // scope — a read of the panes inside it would answer once and never
-    // again, which is what Solid says when it warns. One root, owned by this
-    // activation and released with it, keeps the answer in step; the verb
-    // reads the record.
-    const drawn = yield* Effect.acquireRelease(
-      Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-        let routes: ReadonlyArray<Route> = []
-        createEffect(() => router.panes().map((pane) => pane.route()), seen => { routes = seen })
-        return { at: () => routes, dispose }
-      }))),
-      owner => Effect.sync(owner.dispose),
-    )
     yield* (yield* Offers).own(BESIDE, () => ({
       open: ({ item, from }) => {
+        // THE PANES ARE READ WHERE THE GESTURE IS. This door is a VERB, called
+        // from a press (`vault-plugins`' *Ask for a change…*) and from a page's
+        // own setup (its `Beside` line, `onSettled`): both are events, and a
+        // read at an event is a read of the panes as they are at that event.
+        // Nothing here is kept, so there is nothing here to go stale.
+        //
         // THE DRAWN-ONCE RULE, as every face in this row reads it
         // (`./browser/agents/beside.ts`): a pane that already has this
         // conversation is focused rather than a second one opened — including
         // the pane the press came from, which is already there.
-        const at = drawnIn(drawn.at(), itemKey(item))
+        const at = drawnIn(router.panes().map((pane) => pane.route()), itemKey(item))
         if (at !== null) router.focus(at)
         else router.openRight(from, chatRouteOf(item))
       },
