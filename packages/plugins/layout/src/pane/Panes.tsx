@@ -17,7 +17,7 @@
  */
 import { TESTID } from "olai-plugin-layout/testids"
 import type {Navigation} from "olai-plugin-navigation/contract"
-import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,onSettled,Show } from "solid-js"
+import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,onSettled,Show,untrack } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
@@ -82,10 +82,13 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     }
     const box = host.getBoundingClientRect()
     if (box.width > 0 && box.height > 0) laneBox = box
-    host.style.left = `${laneBox?.x ?? 0}px`
-    host.style.top = `${laneBox?.y ?? 0}px`
-    host.style.width = `${laneBox?.width ?? 0}px`
-    host.style.height = `${laneBox?.height ?? 0}px`
+    // A LANE THAT WAS NEVER ON SCREEN has no box of its own to keep: it stands
+    // where the lanes stand, at the size the one in front has.
+    const at = laneBox ?? host.parentElement?.getBoundingClientRect()
+    host.style.left = `${at?.x ?? 0}px`
+    host.style.top = `${at?.y ?? 0}px`
+    host.style.width = `${at?.width ?? 0}px`
+    host.style.height = `${at?.height ?? 0}px`
   }
   const scrolls = new Map<HTMLElement, Scroll>()
   let alive = true
@@ -93,6 +96,22 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   // Read positions and the lane box before hiding its contents. Restore after
   // it has geometry, before transcript followers perform their next-frame jump.
   const visible = router.shown
+  /**
+   * WHETHER THIS LANE HAS BEEN LAID OUT ONCE. `content-visibility: hidden`
+   * keeps the rendering a lane already has, which is what makes bringing a
+   * visited tab back cheap — and a lane built hidden, a tab drawn ahead of time
+   * (`olai-plugin-navigation`'s `warmLane`), has none: its first time in front
+   * would lay the whole page out under the press. So such a lane is laid out
+   * once, unseen, at the box the lanes stand in, and only then are its
+   * contents skipped. A lane born in front has been laid out by being there.
+   */
+  const [laidOut, setLaidOut] = createSignal(untrack(visible))
+  onSettled(() => {
+    if (untrack(laidOut)) return
+    // Two frames: the first lays the page out, the second is after it.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setLaidOut(true)) })
+    return () => cancelAnimationFrame(frame)
+  })
   // WHETHER THIS LANE IS IN FRONT is read where it is used: by the render
   // effect's first function, and by the restore's microtask and the element's
   // ref when they run — a read at the event, the same age as any copy of it
@@ -277,7 +296,7 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     // while it was on screen, written onto this element by `holdBox` in the
     // render effect above — the one scope that can read it before the hide.
     style={{
-      "content-visibility": visible() ? undefined : "hidden",
+      "content-visibility": visible() || !laidOut() ? undefined : "hidden",
       visibility: visible() ? undefined : "hidden",
       position: visible() ? undefined : "fixed",
       "pointer-events": visible() ? undefined : "none",
