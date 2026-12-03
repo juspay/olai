@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 import { createLandings } from "@olai/plugin-api/carry"
 import { createDragging } from "./dragging.ts"
 import { holdLandings } from "../landings.ts"
@@ -23,21 +23,32 @@ test("createDragging aims at a receiver before the page gap at the same point", 
   let aims = 0, leaves = 0
   const releases = [holdLandings(table), holdAir(createAir()), holdFields({ join: () => () => {}, all: () => [{ file: "house.olai", within: [], rows: () => [row("target")], collapsed: () => new Set(), element: () => element }] }), holdUndo(createUndo(async () => { throw new Error("cancelled carries must not write") }))]
   table.register({ lift: () => ({ left: 100, right: 200, top: 100, bottom: 140 }), aim: () => { aims++ }, leave: () => { leaves++ }, drop: async () => null })
+  // The four holds above are writes; the controller reads them, so they are
+  // landed before it is built.
+  flush()
   try {
-    createRoot(dispose => {
-      try {
-        const drag = createDragging({ selection: { keys: () => new Set(), rows: () => [], clear: () => {}, say: () => {} } })
-        drag.grab(pointer("pointerdown", 25, 110), row("source"))
-        win.dispatchEvent(pointer("pointermove", 150, 120))
-        expect(aims).toBe(1)
-        expect(drag.aim()).toBeNull()
-        win.dispatchEvent(pointer("pointermove", 50, 120))
-        expect(leaves).toBe(1)
-        expect(drag.aim()?.kind).toBe("drop")
-        win.dispatchEvent(pointer("pointermove", 150, 120))
-        expect(drag.aim()).toBeNull()
-      } finally { dispose() }
-    })
+    // The controller is OWNED by the root; the pointer events are dispatched
+    // from outside it, which is where they come from on a page, and each one is
+    // landed before what it aimed at is read.
+    const made = createRoot(dispose => ({
+      dispose,
+      drag: createDragging({ selection: { keys: () => new Set(), rows: () => [], clear: () => {}, say: () => {} } }),
+    }))
+    const drag = made.drag
+    try {
+      drag.grab(pointer("pointerdown", 25, 110), row("source"))
+      win.dispatchEvent(pointer("pointermove", 150, 120))
+      flush()
+      expect(aims).toBe(1)
+      expect(drag.aim()).toBeNull()
+      win.dispatchEvent(pointer("pointermove", 50, 120))
+      flush()
+      expect(leaves).toBe(1)
+      expect(drag.aim()?.kind).toBe("drop")
+      win.dispatchEvent(pointer("pointermove", 150, 120))
+      flush()
+      expect(drag.aim()).toBeNull()
+    } finally { made.dispose() }
   } finally {
     releases.reverse().forEach(release => release())
     globals.forEach((key, index) => { const descriptor = saved[index]; if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key) })

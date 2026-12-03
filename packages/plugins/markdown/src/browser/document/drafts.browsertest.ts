@@ -1,5 +1,10 @@
+/** Under the browser condition, because the case is a write followed by a
+ *  read: what somebody typed is a signal, and on a server-resolved Solid the
+ *  `text()` below still answers the baseline it was opened with — so the claim
+ *  that a draft SURVIVES a retain would hold over a draft that was never
+ *  written (`justfile`'s `test` leg). */
 import { expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 import { createDocumentEditors } from "./drafts.ts"
 
 test("drafts stay with their live pane and are abandoned on navigation or close", () => {
@@ -7,6 +12,7 @@ test("drafts stay with their live pane and are abandoned on navigation or close"
   const first = owned.editor("a", "one.md")
   first.open()
   first.draft("base").setText("unsent")
+  flush()
   const other = owned.editor("b", "one.md")
   expect(other.editing()).toBe(false)
   owned.retain(new Map([["a", "one.md"], ["b", "one.md"]]))

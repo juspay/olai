@@ -12,7 +12,7 @@
  */
 
 import { expect, spyOn, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import type { MenuAction } from "./action.ts"
 import { createPicking, type Picking } from "./picking.ts"
@@ -82,6 +82,8 @@ test("the next verb clears the last one's line BEFORE it runs", async () => {
     expect(said()).not.toBeNull()
     let duringTheAttempt: unknown = "never ran"
     await pick(verb("Zoom in", () => {
+      // Where the consumer observes: the clear is landed, and THEN read.
+      flush()
       duringTheAttempt = said()
     }))
     expect(duringTheAttempt).toBeNull()
