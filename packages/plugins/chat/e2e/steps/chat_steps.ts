@@ -201,7 +201,7 @@ const typeInto = async (world: OlaiWorld, text: string): Promise<void> => {
 
 When("I ask the agent {string}", async function (this: OlaiWorld, text: string) {
   await typeInto(this, text);
-  await this.pressInPlace(this.chat(CHAT_SEND), "Send");
+  await this.chat(CHAT_SEND).click();
 });
 
 /**
