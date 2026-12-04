@@ -81,7 +81,9 @@ Three doors open one box inside the palette: **Say** on a chat's row in **Chats*
 
 While the box is aimed, the chat's name stands in front of what you type, in the line above `Enter`, and on both send buttons. Under the line you type on, a scrolling area draws that chat's last two turns in full, and follows a reply as it is written. Above the oldest of them it says **Earlier messages are in the chat itself.**
 
-The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says what that agent does with a message sent while it works ([talking to an agent](chat.md)). An agent that ends its turn for your message, or that has not said what it does, is drawn so you cannot miss it.
+The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says what that agent said about a message sent while it works ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
+
+An agent that ends its turn for your message, or that has not said what it does, is drawn with a warning glyph and in a heavier weight, not by colour alone.
 
 | Gesture | What it does |
 | --- | --- |
@@ -90,7 +92,9 @@ The line above `Enter` says what sending now does. It names the chat, and for a 
 | A press on a choice | Answers a question the chat is waiting on, and the box stays open and aimed. |
 | **Open this chat ›** | Goes where a press on the chat's row goes. |
 
-A chat that fell asleep while the box was open on it says so, and `Enter` wakes it and sends. A refused send keeps your words and gives the reason in the palette's own line. Refused with `Cmd` + `Enter`, the chat opens all the same: the words are in its own box, because unsent words belong to the chat, and the reason is on the conversation.
+A chat that fell asleep while the box was open on it says so, and `Enter` wakes it and sends. Refused with `Cmd` + `Enter`, the chat opens all the same: the words are in its own box, because unsent words belong to the chat, and the reason is on the conversation.
+
+A refused send keeps your words and gives the reason in the palette's own line, in the words of whatever refused it. A chat that could not be opened reads *All 8 agents are awake — put one to sleep in Chats. Your message was kept.*
 
 While the box is aimed at a chat, that chat's replies count as read ([attention](attention.md)). The box offers the awake chats only, one chat at a time. It takes no files, no slash commands and no attached rows, and a question with more than one part shows its words and **Open this chat** instead of a form.
 

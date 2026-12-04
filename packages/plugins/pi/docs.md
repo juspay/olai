@@ -39,7 +39,7 @@ You sign in and configure pi in a terminal; olai draws no sign-in.[^login] If ei
 
 [^permissions]: Which actions need permission is pi's own setting, just as each other agent's permissions are its own. The strip of servers lists every server olai handed over, and no tick appears beside a server to say it is connected.
 
-[^kept]: The plugin tells olai that a message sent while pi works is kept. That is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
+[^kept]: pi's adapter advertises a queue when olai connects to it, so a message sent while pi works is kept and answered when the running reply ends. That is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
 
 [^steering]: pi offers no way to interrupt a reply in progress. The `_session/steering` method does not exist here, and the `/steering` entry in pi's own slash menu is about how pi delivers messages, not about interrupting.
 

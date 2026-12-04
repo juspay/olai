@@ -42,7 +42,7 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^notread]: Nothing `agy` sends says which call started a subagent or a background task, so none is drawn. A finished call carries the tool's text, not its structured answer, so the link to the outline and the summary of what was written are missing for olai's tools.
 
-[^steer]: Google's [ACP page](https://antigravity.google/docs/ide/extensions/acp): "Sending a prompt while a turn runs steers that turn instead of starting a new one." olai offers no **Interrupt** control for `agy` and promises no queue. What `agy` does with a message sent while a reply runs is not tried here. The plugin tells olai nothing about it, so the palette's **Say to a chat** box says that `agy` has not said what it does ([giving an agent work](../giving-an-agent-work.md)).
+[^steer]: Google's [ACP page](https://antigravity.google/docs/ide/extensions/acp): "Sending a prompt while a turn runs steers that turn instead of starting a new one." olai offers no **Interrupt** control for `agy`. What `agy` does with a message sent while a reply runs is not tried here. `agy` advertises neither a queue nor steering when olai connects to it, and its plugin declares nothing, so the palette's **Say to a chat** box says that `agy` has not said what it does ([giving an agent work](../giving-an-agent-work.md)).
 
 [^login]: Google documents `agy acp --login` to "Sign in with Google interactively in the terminal by pasting a code, then exit." Whether it reads that code from olai's card is not tried, so the card has no button. It shows the full path of the copy olai runs, followed by `acp --login`, to run in a terminal on the server. Whether a running conversation sees the new sign-in is not tried.
 

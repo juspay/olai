@@ -131,12 +131,12 @@ A value step's `validate` returns a sentence, which the palette draws in its ref
 | What a level may also declare | What it does |
 | --- | --- |
 | `unchosen`, on a group | It opens with nothing lit, as the top level does: `Enter` does nothing until a character or `↓` chooses a row |
-| `mark` | A mark drawn in front of that step's crumb, such as a chat's state dot; the crumb's words stay the row's label |
+| `mark` | A mark drawn in front of a row, such as a chat's state dot: on each of the step's own rows, and on the step's crumb. The words stay the row's label |
 | `body`, on a value | The step's own face, drawn under the options and above the footer, and read live while the step stands |
 | `second`, on a value | A second way to submit, under a label of its own: a second button, and `Cmd` + `Enter` in the box. `submit` is told which way was used |
 | `clear`, from a submit | Empties the box with the step still open, for words that went. Without it the text stays, which is what a refusal wants |
 
-A step that declares no `second` draws one button and ignores the key.
+A step that declares no `second` draws one button and ignores the key. On a touch screen with no hovering pointer the second button names no key, because such a screen has none.
 
 ```ts
 yield* slots.contribute(paletteAdapters, { items: () => [{

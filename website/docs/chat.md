@@ -31,7 +31,9 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
-Each agent tells olai what it does with a message sent while it works, and olai says so before you send. While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
+
+While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
 
 Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
 
@@ -175,6 +177,8 @@ When the agent asks you something through a form, the form is the only thing dra
 A turn that ends having produced nothing gets a notice naming the agent and asking you to check that it is signed in, and that its provider key is set in the environment olai itself runs in.
 
 When the agent refuses to open a conversation, olai says **The agent couldn't open a chat.** with the agent's reason, a **Try again** button, and, where this is the row's current chat, **Start fresh chat**. Two other refusals have screens of their own: a chat this machine has no record of, and every seat being taken ([node agents](node-agents.md)).
+
+A message, a resend or a file you attach to a chat olai could not open gives that refusal's reason; the file is not attached.
 
 </details>
 

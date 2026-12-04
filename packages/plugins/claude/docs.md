@@ -62,9 +62,9 @@ No other agent is affected.[^missing]
 
 [^lanes]: A call made by a subagent carries the `Agent` or `Task` call that started it. So when an agent sends out several subagents at once, each subagent's work is drawn in a column of its own, and a question from a subagent is asked in that subagent's name.
 
-[^queue]: The adapter says it holds on to a message sent while it is busy, so your message waits until the running reply is finished and is then answered. The adapter also says whether it accepts a message sent into a reply already running, and olai shows **Interrupt** only when it does.
+[^queue]: The adapter advertises a queue when olai connects to it, so your message waits until the running reply is finished and is then answered. The adapter also says whether it accepts a message sent into a reply already running, and olai shows **Interrupt** only when it does.
 
-    The plugin tells olai that such a message is kept. That is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
+    That advertised queue is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
 
 [^steer]: An interrupting message cuts off the text being written and lands between the steps of the reply, so work in progress that cannot survive that is lost. Interrupting a `/compact` ends it with *Compacting failed: API Error: Request was aborted*.
 

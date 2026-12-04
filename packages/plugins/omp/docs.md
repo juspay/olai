@@ -44,7 +44,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
 [^asks]: omp ties a permission request to the `write` call that carries it, so `write` is the only name olai has for it. A call olai cannot identify for certain is one it asks you about. With `--approval-mode yolo` that rarely happens; a `tools.approval` rule of your own is what would bring it up.
 
-[^replace]: omp cancels the reply in progress and answers what you just sent, so that first cancelled line is the same one you get by pressing **Cancel**. A message that arrives during a reply omp started by itself answers `-32000 session_busy`. The plugin tells olai that such a message ends the running reply, and the palette's **Say to a chat** box draws that where you cannot miss it before you send ([giving an agent work](../giving-an-agent-work.md)).
+[^replace]: omp cancels the reply in progress and answers what you just sent, so that first cancelled line is the same one you get by pressing **Cancel**. A message arriving during a reply omp started itself answers `-32000 session_busy`. omp advertises neither a queue nor steering, so olai reads its plugin's word, which says the running reply ends. The palette's **Say to a chat** box draws that where you cannot miss it ([giving an agent work](../giving-an-agent-work.md)).
 
 [^steering]: Asking for `_session/steering` answers `-32603 "Unknown ACP ext method"`. To omp, sending a message during a reply already is the interruption.
 
