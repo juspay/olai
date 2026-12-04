@@ -225,6 +225,34 @@ export const PROP_KINDS = [
 ] as const satisfies ReadonlyArray<BuiltInKind>
 
 /**
+ * WORDS THIS FORMAT ONCE KNEW AND NO LONGER MEANS — legal in a declaration,
+ * and nothing else.
+ *
+ * A contributed kind is a fact about the BUILD ({@link KindVocabulary}), so a
+ * word a release took away would otherwise turn somebody's
+ * `_olai/Properties.olai` red for a line that was correct the day it was
+ * written — a file broken by an upgrade, which is the same defect as a file
+ * broken by a flag it cannot see, one axis over. A vault was TOLD it could
+ * write these (`website/docs/format.md`), so leaving old data alone has to
+ * include the file that types it.
+ *
+ * WHAT A RETIRED WORD DOES is exactly what a word nobody is answering for
+ * does, and that is why this list costs no second mechanism: the key reads as
+ * `{ kind: "contributed", word }` ({@link typeIn}), the word is in no
+ * `enabled` map, so every value of the key is PLAIN TEXT — still a name, still
+ * stored, wearing no face, refused by nothing.
+ *
+ * IT IS NOT IN {@link kindsTaken} OR THE DID-YOU-MEAN, deliberately: a refusal
+ * that offered `chat-opens` to somebody mistyping a word today would be this
+ * format advertising a kind it cannot mean. The list is for files that already
+ * exist, not for files being written.
+ *
+ * `chat-opens` is the one word on it: an older olai let a note say where its
+ * chat opened, and a press goes to the chat's own tab now.
+ */
+export const RETIRED_KINDS = ["chat-opens"] as const satisfies ReadonlyArray<string>
+
+/**
  * What each kind TAKES, as the clause a refusal names it with — the legal
  * word and the shape it requires, in one phrase per kind.
  *
@@ -601,8 +629,13 @@ export const BOOTSTRAP: ReadonlyMap<string, Grounded> = new Map<string, Grounded
     // binary knows how to mean is a legal word whether or not this process is
     // answering for it. The alternative — refusing here — makes one file
     // broken on one host and clean on the next, off a flag the file cannot see.
+    // ...AND A RETIRED WORD IS LEGAL TOO ({@link RETIRED_KINDS}), for the same
+    // sentence read along the other axis: a release is a flag the file cannot
+    // see either, and a declaration that was legal when it was written may not
+    // turn a directory red because a feature left.
     wrong: (value, _derived, kinds) =>
-      isBuiltInKind(value) || kinds.built.has(value)
+      isBuiltInKind(value) || kinds.built.has(value) ||
+        (RETIRED_KINDS as ReadonlyArray<string>).includes(value)
         ? undefined
         : `is not a property type — write ${kindsTaken(kinds)}${
           didYouMean(value, kindWords(kinds))

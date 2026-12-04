@@ -365,3 +365,42 @@ test("a conversation another item already names is not tied twice", async () => 
   expect(said.reason).toContain("install")
   expect(at.docs).toEqual([])
 })
+
+/**
+ * ...AND SO IS A START, in both the shapes `startAgentSession` has: the first
+ * one on a note that names no conversation yet, and the FRESH one on a note
+ * that names one.
+ *
+ * A start rewrites the whole `---` block ({@link matterWritten}), which is the
+ * one write in this module that could lose a key nobody reads. `chat-opens` is
+ * such a key, it sits in files people already have, and the test is byte for
+ * byte because "the line is still somewhere in the file" is the assertion that
+ * would pass while the write reordered or respelled it.
+ */
+for (
+  const { what, bound, was, then } of [
+    {
+      what: "a first start",
+      bound: null,
+      was: "---\nchat-opens: beside\ntopic: kitchen\n---\n\n# Plan\n",
+      then: "---\nchat-opens: beside\ntopic: kitchen\nchat-agent-session: claude:sess-1\n---\n\n# Plan\n",
+    },
+    {
+      what: "a fresh start",
+      bound: { engine: "claude", session: "sess-0", title: "plan" },
+      was: "---\nchat-opens: beside\nchat-agent-session: claude:sess-0\ntopic: kitchen\n---\n\n# Plan\n",
+      then: "---\nchat-opens: beside\nchat-agent-session: claude:sess-1\ntopic: kitchen\n---\n\n# Plan\n",
+    },
+  ]
+) {
+  test(`${what} on a note keeps its \`chat-opens:\` line byte for byte`, async () => {
+    const it = chatOpening(["sess-1"])
+    const at = binding(bound, { "notes/plan.md": was })
+    await Effect.runPromise(
+      startAgentSession(it.chat, at, { node: "/notes/plan.md", agent: "claude" }),
+    )
+    expect(at.docs).toHaveLength(1)
+    expect(at.docs[0]?.text).toBe(then)
+    expect(at.docs[0]?.was).toBe(was)
+  })
+}

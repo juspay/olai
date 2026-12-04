@@ -179,7 +179,15 @@ An agent writing through olai cannot set this key, take it off, or change it, on
 
 ### `chat-opens`
 
-An older olai kept a second key beside the tie, saying where a document's chat opened. olai does not read `chat-opens`: a press on a chat goes to that chat's own tab. A line already in one of your documents stays exactly where it is: olai never rewrites it and never takes it off, and you can delete it yourself whenever you like.
+`chat-opens` is a key olai has no meaning for. A press on a chat goes to that chat's own tab, whatever a document's front matter says. A line sitting in one of your documents is carried through every write olai makes: nothing writes it, nothing takes it off, and you can edit or delete it yourself whenever you like. An agent writing through olai can change it or remove it, like any other key of your own.
+
+A directory is free to declare the type on a key of its own name:
+
+```json
+{"title":"opens","custom":{"type":"chat-opens"}}
+```
+
+That row is read rather than refused, and the file stays clean. The key counts as declared, and every value of it is plain text: no chip, no shape to fit, nothing refused.
 
 </details>
 
