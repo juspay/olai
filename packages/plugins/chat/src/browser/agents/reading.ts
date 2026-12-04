@@ -20,6 +20,10 @@ export type Unsent =
   | { readonly kind: "row"; readonly node: string }
   | { readonly kind: "door"; readonly where: "line" | "page"; readonly item: string }
 
+/** How long a chat's row says **Sent** after a quick send, before it goes back
+ *  to saying how the chat stands. */
+export const SENT_MS = 2500
+
 export const createAgentReadings = (agents: Roster) => {
   const newChat = createNewChat()
   const page = createPageOwners<PageSession>()
@@ -238,8 +242,29 @@ export const createAgentReadings = (agents: Roster) => {
     conversation({ agent, session, current: true, kept: true }, { agent, session })
   })
   createEffect(awakeLeases, () => {}, { name: "agents.awakeLeases" })
+  /**
+   * SENT, FOR A MOMENT: a chat sent to from somewhere that does not show it —
+   * the palette's quick send — says so on its row in **Chats** for
+   * {@link SENT_MS}, then its row goes back to saying how it stands. The
+   * timers are this activation's, and go with it.
+   */
+  const [sentMarks, setSentMarks] = createStore<Record<string, number | undefined>>({})
+  const sentTimers = new Set<ReturnType<typeof setTimeout>>()
+  onCleanup(() => { for (const timer of sentTimers) clearTimeout(timer); sentTimers.clear() })
+  const markSent = (key: string) => {
+    const mark = (sentMarks[key] ?? 0) + 1
+    setSentMarks((all) => { all[key] = mark })
+    const timer = setTimeout(() => {
+      sentTimers.delete(timer)
+      setSentMarks((all) => { if (all[key] === mark) delete all[key] })
+    }, SENT_MS)
+    sentTimers.add(timer)
+  }
   return {
     agents, ui, page, newChat, retainUI, conversation,
+    /** Whether this chat was just sent to from a place that does not show it. */
+    sent: (key: string) => sentMarks[key] !== undefined,
+    markSent,
     /** The unsent words for `owner`, and the setter that replaces them. */
     unsent: (owner: Unsent) => unsent[unsentKey(owner)] ?? "",
     /** ...and the same words read as a fact rather than as a subscription, for

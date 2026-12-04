@@ -198,6 +198,24 @@ export const TESTID = {
   /** What a verb pressed from that menu had to say — a refusal, in the alarm
    *  tone. Nothing at all when the verb simply worked. */
   chatRowMenuSaid: "chat-row-menu-said",
+  /** **Say** on a Chats row: the palette's quick send, aimed at that row's
+   *  chat (`./browser/agents/say.tsx`). `data-agent` is the row's item key. */
+  chatSayButton: "chat-say-button",
+  /** **Sent** on a Chats row, for a moment after a quick send to it. */
+  agentSent: "agent-sent",
+  /** The quick send's own face in the palette while it is aimed: the two
+   *  turns, the line above `Enter` and the way into the chat. `data-chat` is
+   *  the item key it is aimed at. */
+  chatSay: "chat-say",
+  /** The line above `Enter`. `data-meaning` is which of the seven it says
+   *  (`./browser/agents/say-line.ts`), `data-loud` whether it is drawn so it
+   *  cannot be missed. */
+  chatSayLine: "chat-say-line",
+  /** **Open this chat**, in the quick send's foot. */
+  chatSayOpen: "chat-say-open",
+  /** A chat's state dot where the quick send draws one: in its list, and in
+   *  front of its crumb. */
+  chatSayDot: "chat-say-dot",
   /** The DOOR under an agent-carrying outline row: what that agent is, and one
    *  line of what it last said. `data-agent` is the node's id, as on the roster
    *  row, so one scenario can press either. */

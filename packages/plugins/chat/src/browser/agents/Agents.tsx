@@ -23,7 +23,10 @@
  * what an address cannot: find the tab that already holds this chat.
  */
 import { ChatName } from "./ChatName.tsx"
-import { surfaceOf } from "./reading.ts"
+import { agentReadings, surfaceOf } from "./reading.ts"
+import { openSay } from "./say.tsx"
+import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
+import { awake } from "../../attention.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
@@ -85,6 +88,11 @@ function RowState(props: { readonly row: Row; readonly ago: () => number; readon
   const said = () => props.row.said?.at ?? props.row.changed
   return <Switch fallback={<Show when={said()}>{(at) =>
     <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), props.ago())}</span>}</Show>}>
+    {/* SENT, FOR A MOMENT, after a quick send to this chat from the palette
+        (`./say.tsx`) — then its state again, as it changes. */}
+    <Match when={agentReadings()?.sent(props.row.id)}>
+      <span class="shrink-0 text-caption font-medium text-ink" data-testid={TESTID.agentSent}>Sent</span>
+    </Match>
     <Match when={props.row.standing === "working" && props.row.since}>{(since) =>
       <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.agentWorkingFor}>{outFor(since(), props.ticking())}</span>}</Match>
     <Match when={props.row.standing === "needs-you"}>
@@ -135,6 +143,20 @@ function ChatRow(props: {
         hover or focus, and drawn on a screen with no hover
         (`./ChatRowMenu.tsx`). */}
     <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
+      {/* **SAY**: the palette's quick send, aimed at this chat — an awake one
+          only, since the box offers no other (`./say.tsx`). Revealed as the
+          `•••` is, and drawn on a screen with no hover, the phone's drawer
+          included. */}
+      <Show when={awake(props.row.standing) && props.row.session !== null && props.row.unopened !== true}>
+        <button type="button"
+          class={["inline-flex h-6 items-center rounded-control bg-desk px-2 text-caption text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100",
+            SHOWN_WITHOUT_HOVER]}
+          data-testid={TESTID.chatSayButton} data-agent={props.row.id}
+          aria-label={`Say to ${agents.named(props.row).name}`}
+          onClick={(event) => { event.stopPropagation(); event.preventDefault(); openSay(props.row.id) }}>
+          Say
+        </button>
+      </Show>
       <ChatRowMenu row={props.row} />
     </div>
   </li>

@@ -60,7 +60,8 @@
     "src/browser/agents/Agents.tsx": 3,
     "src/browser/agents/ChatRowMenu.tsx": 2,
     "src/browser/agents/ChatsRail.tsx": 2,
-    "src/browser/agents/focus.ts": 3
+    "src/browser/agents/focus.ts": 3,
+    "src/browser/agents/say.tsx": 2
   },
   "outlines": {
     "src/adapter.ts": 2,
@@ -74,7 +75,8 @@
     "src/browser/chat/Model.tsx": 1,
     "src/browser/chat/completion.ts": 1,
     "src/browser/chat/nodes.ts": 2,
-    "src/browser/search.ts": 2
+    "src/browser/search.ts": 2,
+    "src/browser/agents/say.tsx": 2
   },
   "settings": {
     "src/browser/agents/AgentLine.tsx": 2,

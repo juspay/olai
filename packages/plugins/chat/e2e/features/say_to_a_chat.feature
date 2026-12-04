@@ -1,0 +1,88 @@
+@scratch:chat
+Feature: Saying something to a chat without opening it
+  A person running several chats can say something to one of them from where
+  they are. **Say** on a row of **Chats**, the palette row **Say to a chat**,
+  and `Cmd`/`Ctrl` + `U` all open one step inside the palette. The palette row
+  and the key list the awake chats and light none of them, so nothing is aimed
+  until the person aims it; **Say** on a row arrives aimed at that row's chat.
+
+  While it is aimed the step names its chat in its crumb, in the line above
+  `Enter`, and on the send's hint. `Enter` sends and stays: the page, the tab in
+  front and the pane with the caret are what they were, the line empties, and
+  the chat's row says **Sent** before it goes back to saying how the chat
+  stands.
+
+  Background:
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+
+  # ── the doors, and nothing aimed until it is aimed ─────────────────────
+
+  Scenario: Say on a row arrives aimed at that row's chat, named in three places
+    When I press Say on the Chats row "order"
+    Then Say to a chat is aimed at "order"
+    And the Say crumb reads "order the new cabinets" with its state dot
+    And the line above Enter reads "Enter sends this to order the new cabinets."
+    And the line above Enter means "idle"
+    And the Enter hint reads "Send to order the new cabinets, stay here"
+
+  Scenario: The palette row lists the awake chats and lights none of them until one is chosen
+    When I press the palette shortcut
+    And I type "Say to a chat" into the palette
+    And I press "Enter"
+    Then Say to a chat lists "kitchen, order"
+    And no chat is lit in Say to a chat
+    # NOTHING LIT IS NOTHING CHOSEN: Enter does nothing, and closes nothing.
+    When I press "Enter"
+    Then Say to a chat is not aimed
+    And the command palette is open
+    # A LETTER NARROWS THE LIST AND LIGHTS THE FIRST MATCH.
+    When I type "order" into the palette
+    Then Say to a chat lists "order"
+    And the chat lit in Say to a chat is "order"
+    When I press "Enter"
+    Then Say to a chat is aimed at "order"
+
+  Scenario: The down arrow lights the first chat, and Backspace on an empty line goes back with nothing lit
+    When I press the palette shortcut
+    And I type "Say to a chat" into the palette
+    And I press "Enter"
+    And I press "ArrowDown"
+    Then the chat lit in Say to a chat is "kitchen"
+    When I press "Enter"
+    Then Say to a chat is aimed at "kitchen"
+    When I press "Backspace"
+    Then Say to a chat is not aimed
+    And Say to a chat lists "kitchen, order"
+    And no chat is lit in Say to a chat
+
+  # ── sending, and staying ──────────────────────────────────────────────
+
+  Scenario: Enter sends to an idle chat and stays where it is
+    When I note where I am
+    And I press Say on the Chats row "order"
+    And I type "hello from the palette" into the palette
+    And I press "Enter"
+    Then the Chats row "order" says Sent
+    And Say to a chat is aimed at "order"
+    And the Say box holds ""
+    And I am where I was
+    When I press "Escape"
+    And I press the Chats row "order"
+    Then the agent's answer mentions "hello from the palette"
+
+  Scenario: Enter with nothing typed sends nothing and keeps the step aimed
+    When I press Say on the Chats row "order"
+    And I press "Enter"
+    Then Say to a chat is aimed at "order"
+    And the Chats row "order" no longer says Sent
+
+  Scenario: Open this chat goes where a press on its row goes, and sends nothing
+    When I press Say on the Chats row "order"
+    And I press Open this chat
+    Then the command palette is closed
+    And the Chats row "order" is current

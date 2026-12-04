@@ -1,0 +1,250 @@
+/**
+ * SAY TO A CHAT — the palette's quick send: one step that says something to a
+ * chat without opening it.
+ *
+ * ## Three doors, one step
+ *
+ * **Say** on a row of **Chats** opens the step aimed at that row's chat; the
+ * palette row **Say to a chat** and `Cmd`/`Ctrl` + `U` open the CHOOSING step,
+ * which lists the awake chats in the list's order and lights none of them:
+ * nothing is aimed until the person aims it (`unchosen`). There is no second
+ * box: all three end in the step below.
+ *
+ * ## What it holds
+ *
+ * NO CONVERSATION OF ITS OWN AND NO SEAT. While it is aimed it holds a lease
+ * on the conversation chat's activation already holds for every awake chat
+ * (`./reading.ts`'s `awakeLeases`): asked for by the same key, so opening the
+ * box subscribes to nothing and fetches nothing. The lease is what lets a chat
+ * that falls asleep under the box still be sent to — the send asks for the
+ * conversation to be opened, which wakes it — and it goes when the step does.
+ *
+ * WHILE IT IS AIMED THE CHAT COUNTS AS WATCHED, as a conversation drawn on a
+ * page does: the box joins it as a view (`joinConversation`), so its reply is
+ * read and nothing chimes for it.
+ *
+ * ITS WORDS ARE THE CHAT'S. What is typed is the conversation's own draft,
+ * shared with the chat's own box (`../chat/message-draft.ts`'s `draftIn`).
+ */
+import { createEffect, createMemo, Show, untrack, type Accessor } from "solid-js"
+import type { PaletteGroup, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
+import { atOnce } from "@olai/web/client/settled.ts"
+import { DOT } from "@olai/web/client/readout.ts"
+import { agentIn, type AgentStanding } from "olai-plugin-chat/wire"
+
+import { awake } from "../../attention.ts"
+import { TESTID } from "../../testids.ts"
+import type { Conversing } from "../../sessions.ts"
+import { draftIn } from "../chat/message-draft.ts"
+import type { Chat } from "../chat/state.ts"
+import { navigation, palette } from "../navigation.ts"
+import type { Roster } from "./answered.tsx"
+import { chatsList } from "./chats-order.ts"
+import { focusAgent } from "./focus.ts"
+import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
+import { LOOK } from "./roster.ts"
+import { sayLine, sayMeaning } from "./say-line.ts"
+
+/** The palette row's id — the path `showAt` opens the choosing step by. */
+export const SAY_ROW = "chat-say"
+/** ...and the id of one chat's row in it, the second step of the path. */
+export const sayChoice = (key: string): string => `say-${key}`
+
+const NO_OPTIONS: Accessor<ReadonlyArray<PaletteOption>> = () => []
+
+/** The pair a chat's conversation is, while it has one. */
+const pairOf = (agents: Roster, key: string): Conversing | null => {
+  const row = agents.at(key)
+  return row === undefined || row.session === null || row.unopened === true ? null : { agent: row.engine, session: row.session }
+}
+const samePair = (a: Conversing | null, b: Conversing | null) => a?.agent === b?.agent && a?.session === b?.session
+/** The key a conversation's draft is filed under, as its composer files it. */
+const draftKey = (to: Conversing) => JSON.stringify([to.agent, to.session])
+
+/**
+ * THE HELD CONVERSATION, leased for as long as the calling owner stands: the
+ * same key `awakeLeases` holds it by, so this is the object chat's activation
+ * already has, and a second lease of it, not a second subscription.
+ */
+const leaseChat = (readings: Accessor<AgentReadings | undefined>, agents: Roster, key: string): Accessor<Chat | null> => {
+  const pair = createMemo(() => pairOf(agents, key), { equals: samePair, name: "say.pair" })
+  return createMemo(() => {
+    const held = readings()
+    const to = pair()
+    return held === undefined || to === null ? null : untrack(() => held.conversation({ ...to, current: true, kept: true }, to))
+  }, { name: "say.chat" })
+}
+
+/** What a chat is called, as its row in **Chats** calls it. */
+const nameOf = (agents: Roster, key: string): string => {
+  const row = agents.at(key)
+  return row === undefined ? key : agents.named(row).name
+}
+
+/** How a chat stands, as its dot in **Chats** says it. */
+function StateDot(props: { readonly standing: AgentStanding | undefined }) {
+  return <Show when={props.standing}>{(standing) =>
+    <span class={`${DOT} ${LOOK[standing()].dot} mr-1.5 inline-block align-middle`} role="img"
+      aria-label={LOOK[standing()].label} data-testid={TESTID.chatSayDot} data-standing={standing()} />}</Show>
+}
+
+/** Close the palette and go where a press on the chat's row goes. */
+const openChat = (agents: Roster, key: string): void => {
+  const nav = navigation()
+  const row = agents.at(key)
+  if (nav === undefined || row === undefined) return
+  palette()?.close()
+  focusAgent(nav, row)
+}
+
+/**
+ * THE STEP'S OWN FACE while it is aimed: the line above `Enter`, and the way
+ * into the chat. Drawn by the palette in its own owner, so the lease and the
+ * view it takes go when the step does.
+ */
+function SayBody(props: { readonly agents: Roster; readonly at: string }) {
+  const chat = leaseChat(agentReadings, props.agents, props.at)
+  // WATCHED while the box is open on it: its reply is read here.
+  joinConversation(agentReadings, () => props.at, chat, () => true)
+  const line = createMemo(() => {
+    const row = props.agents.at(props.at)
+    const held = chat()
+    const talking = held === null ? null : agentIn(held.state())
+    const meaning = sayMeaning(row?.standing, talking?.midTurn)
+    return sayLine(meaning, nameOf(props.agents, props.at), talking?.name ?? row?.engine ?? "The agent")
+  }, { name: "say.line" })
+  return <div class="flex shrink-0 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
+    <p class={["m-0 px-4 py-2 text-label text-ink", { "bg-doing/10": line().loud }]}
+      data-testid={TESTID.chatSayLine} data-meaning={line().meaning} data-loud={line().loud ? "true" : "false"}>
+      {line().before}<b class="font-semibold">{line().chat}</b>{line().after}
+    </p>
+    <div class="flex justify-end px-4 pb-2">
+      <button type="button" class="cursor-pointer text-caption text-accent hover:underline"
+        data-testid={TESTID.chatSayOpen}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => openChat(props.agents, props.at)}>
+        Open this chat ›
+      </button>
+    </div>
+  </div>
+}
+
+/**
+ * ONE CHAT'S STEP: a line typed to it, sent through the conversation chat's
+ * activation holds. `Enter` sends and stays, the line emptied; a refusal is
+ * said in the palette's own line and the words stay. With nothing typed it
+ * does nothing.
+ */
+const aimedLevel = (agents: Roster, key: string): PaletteValue => {
+  /** Each opening's lease, by the signal that ends it: the submit is handed
+   *  the signal and sends through the chat that opening holds. */
+  const opened = new WeakMap<AbortSignal, Accessor<Chat | null>>()
+  return {
+    kind: "value",
+    get placeholder() { return `Say something to ${nameOf(agents, key)}` },
+    mark: () => <StateDot standing={agents.at(key)?.standing} />,
+    /** THE CHAT'S OWN DRAFT, read when the step opens. */
+    get initial() {
+      const readings = agentReadings()
+      const to = pairOf(agents, key)
+      return readings === undefined || to === null ? "" : untrack(() => draftIn(readings.ui(to).messages, draftKey(to)).text())
+    },
+    options: (scope) => {
+      const readings = agentReadings()
+      if (readings === undefined) return NO_OPTIONS
+      const chat = leaseChat(() => readings, agents, key)
+      opened.set(scope.signal, chat)
+      // WHAT IS TYPED IS THE CHAT'S DRAFT, written as it is typed, so the
+      // chat's own box holds the same words.
+      createEffect(() => ({ text: scope.typed(), to: pairOf(agents, key) }), ({ text, to }) => {
+        if (to !== null) draftIn(readings.ui(to).messages, draftKey(to)).set(text)
+      }, { name: "say.draft" })
+      return NO_OPTIONS
+    },
+    get submitLabel() { return `Send to ${nameOf(agents, key)}, stay here` },
+    body: () => <SayBody agents={agents} at={key} />,
+    submit: async (text, _option, signal) => {
+      const words = text.trim()
+      if (words === "") return { keepOpen: true }
+      const chat = opened.get(signal)?.()
+      if (chat == null) return { keepOpen: true, said: { tone: "alarm", text: `${nameOf(agents, key)} has no conversation to send to.` } }
+      // A CHAT THAT FELL ASLEEP UNDER THE BOX is woken by this send: the held
+      // conversation asks for itself to be opened first (`../chat/state.ts`'s
+      // `askOpen`), and a wake that is refused is a refused send.
+      const sent = await chat.send(words, [], [])
+      if (signal.aborted) return {}
+      if (!sent) return { keepOpen: true, said: { tone: "alarm", text: chat.refused()?.message ?? "That wasn't sent." } }
+      agentReadings()?.markSent(key)
+      return { keepOpen: true, clear: true }
+    },
+  }
+}
+
+/** The rows the choosing step lists: the awake chats, in the list's order. */
+const awakeChats = (agents: Roster) =>
+  chatsList(agents.rows(), (row) => agents.named(row).name).seated
+    .filter((row) => awake(row.standing) && row.session !== null && row.unopened !== true)
+
+/**
+ * THE CHOOSING STEP: every awake chat, in the order of **Chats**, each with
+ * how it stands and the last line it said. NOTHING IS LIT when it opens; a
+ * letter narrows the list and lights the first match, `↓` lights the first.
+ */
+const choosingLevel = (agents: Roster): PaletteGroup => {
+  /** One step per chat, kept while this row is: a chat aimed at, gone back
+   *  from and aimed at again is the same step. */
+  const levels = new Map<string, PaletteValue>()
+  const levelFor = (key: string) => {
+    let level = levels.get(key)
+    if (level === undefined) { level = aimedLevel(agents, key); levels.set(key, level) }
+    return level
+  }
+  return {
+    kind: "group",
+    unchosen: true,
+    placeholder: "Which chat?",
+    get hint() {
+      const asleep = agents.rows().filter((row) => !awake(row.standing) && row.session !== null).length
+      if (awakeChats(agents).length === 0) return "No chat is awake. Only awake chats are offered."
+      return asleep === 0 ? "Awake chats only." : `Awake chats only. ${asleep} asleep ${asleep === 1 ? "is" : "are"} not offered.`
+    },
+    children: (scope) => createMemo<ReadonlyArray<PaletteItem>>((previous = []) => {
+      const typed = scope.typed().trim().toLowerCase()
+      return awakeChats(agents)
+        .filter((row) => typed === "" || agents.named(row).name.toLowerCase().includes(typed))
+        .map((row): PaletteItem => {
+          const label = agents.named(row).name
+          const hint = LOOK[row.standing].label
+          const place = row.said?.text
+          const was = previous.find((item) => item.id === sayChoice(row.id))
+          if (was !== undefined && was.label === label && was.hint === hint && was.place === place) return was
+          return {
+            id: sayChoice(row.id),
+            label,
+            mark: () => <StateDot standing={row.standing} />,
+            hint,
+            ...(place === undefined ? {} : { place }),
+            action: { kind: "level", level: levelFor(row.id) },
+            taking: atOnce,
+            search: label.toLowerCase(),
+          }
+        })
+    }, { name: "say.chats" }),
+  }
+}
+
+/** THE PALETTE ROW, **Say to a chat**: opens the choosing step. */
+export const sayRow = (agents: Roster): PaletteItem => ({
+  id: SAY_ROW,
+  label: "Say to a chat",
+  hint: "Send without opening it",
+  action: { kind: "level", level: choosingLevel(agents) },
+  taking: atOnce,
+  search: "say to a chat send message tell agent quick",
+})
+
+/** Open the quick send: the choosing step, or aimed at one chat. */
+export const openSay = (key?: string): void => {
+  // NO TEXT: an aimed step opens holding the chat's own draft.
+  palette()?.showAt(key === undefined ? [SAY_ROW] : [SAY_ROW, sayChoice(key)])
+}

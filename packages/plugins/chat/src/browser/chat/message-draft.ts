@@ -30,6 +30,20 @@ export const keepMessage = (memory: ReturnType<typeof createMessageMemory>, key:
   })
 }
 
+/** ONE CONVERSATION'S WORDS for a box that is not a composer — the palette's
+ *  quick send, which shares them with the chat's own box because a draft
+ *  belongs to the chat. `text` reads them, `set` replaces them, caret at the
+ *  end. */
+export const draftIn = (memory: ReturnType<typeof createMessageMemory>, key: string) => {
+  let value = memory.get(key)
+  if (value === undefined) { value = bin(); memory.set(key, value) }
+  const held = value
+  return {
+    text: () => held[0]().text,
+    set: (text: string) => held[1](before => before.text === text ? before : { ...before, text, caret: text.length }),
+  }
+}
+
 const restored = (failed: Draft, current: Draft): Draft => {
   if (current.text === "") return { ...failed, retry: true }
   const text = failed.text === "" ? current.text : `${failed.text}\n${current.text}`

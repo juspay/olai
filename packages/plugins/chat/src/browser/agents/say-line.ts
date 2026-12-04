@@ -1,0 +1,58 @@
+/**
+ * WHAT `Enter` WILL DO, said before it is pressed — the one line the palette's
+ * quick send draws above its foot while it is aimed at a chat
+ * (`./say.tsx`).
+ *
+ * Seven meanings, decided here as a pure function of how the chat stands and
+ * what its agent's plugin declared about a message sent while it works
+ * (`Talking`'s `midTurn`), so the table is a bun test rather than a face's
+ * guess. The chat is named in every one of them; the agent where what happens
+ * depends on it.
+ *
+ * TWO ARE DRAWN SO THEY CANNOT BE MISSED: an agent that ends the turn it is
+ * running, and one that has not said what it does. Both are a send whose
+ * effect a person could not have guessed.
+ */
+import type { AgentStanding, Talking } from "olai-plugin-chat/wire"
+
+import { awake } from "../../attention.ts"
+
+/** What a message sent while the agent works does, as its plugin declared. */
+export type MidTurn = NonNullable<Extract<Talking, { kind: "agent" }>["midTurn"]>
+
+export type SayMeaning = "idle" | "asking" | "kept" | "taken" | "ends" | "unsaid" | "asleep"
+
+/** Which of the seven this chat is in now. A chat that is not running at all —
+ *  asleep, or its process gone — is `asleep`: a send asks for it to be opened,
+ *  which wakes it. A chat still starting takes the message as an idle one does. */
+export const sayMeaning = (standing: AgentStanding | undefined, midTurn: MidTurn | undefined): SayMeaning => {
+  if (standing === undefined || !awake(standing)) return "asleep"
+  if (standing === "needs-you") return "asking"
+  if (standing !== "working") return "idle"
+  return midTurn === undefined ? "unsaid" : midTurn
+}
+
+export interface SayLine {
+  readonly meaning: SayMeaning
+  /** The chat's name, drawn in bold between {@link before} and {@link after}. */
+  readonly chat: string
+  /** The words before and after the chat's name. */
+  readonly before: string
+  readonly after: string
+  /** Drawn so it cannot be missed. */
+  readonly loud: boolean
+}
+
+/** The line for a chat called `chat` whose agent is called `agent`. */
+export const sayLine = (meaning: SayMeaning, chat: string, agent: string): SayLine => {
+  const line = (before: string, after: string, loud = false): SayLine => ({ meaning, chat, before, after, loud })
+  switch (meaning) {
+    case "idle": return line("Enter sends this to ", ".")
+    case "asking": return line("", " is waiting on your answer.")
+    case "kept": return line("", ` is working. ${agent} keeps your message and answers it when this turn is over.`)
+    case "taken": return line("", ` is working. Your message goes into what ${agent} is doing now.`)
+    case "ends": return line("", ` is working. ${agent} stops what it is doing and answers this instead.`, true)
+    case "unsaid": return line("", ` is working. ${agent} has not said what it does with a message while it works.`, true)
+    case "asleep": return line("", " is asleep. Enter wakes it and sends this.")
+  }
+}
