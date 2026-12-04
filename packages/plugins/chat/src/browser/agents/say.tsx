@@ -173,9 +173,22 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   })
   let area: HTMLDivElement | undefined
   /** Whether the area is following the newest line: true until the person
-   *  scrolls up, and again once they scroll back to the end. */
+   *  scrolls up, and again once they scroll back to the end.
+   *
+   *  ONLY A SCROLL UP STOPS IT. The area's own move to its end fires a scroll
+   *  event too, and a reply still growing can make the area taller between
+   *  that move and its event — read as "not at the end", which used to stop
+   *  the following for good while nobody had touched the area. */
   let follow = true
+  let lastTop = 0
+  const atEnd = (at: HTMLDivElement) => at.scrollTop + at.clientHeight >= at.scrollHeight - 4
   const toEnd = () => { if (area !== undefined && follow) area.scrollTop = area.scrollHeight }
+  const scrolled = () => {
+    if (area === undefined) return
+    if (area.scrollTop < lastTop) follow = atEnd(area)
+    else if (atEnd(area)) follow = true
+    lastTop = area.scrollTop
+  }
   const [inner, setInner] = createSignal<HTMLElement>()
   createEffect(inner, (element) => {
     if (element === undefined) return
@@ -192,7 +205,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
     <ElapsedProvider live={props.chat.state().status === "thinking"}>
       <div ref={(element) => { area = element }} class="max-h-[33vh] min-h-0 overflow-y-auto px-4 py-2"
         data-testid={TESTID.chatSayTurns}
-        onScroll={() => { if (area !== undefined) follow = area.scrollTop + area.clientHeight >= area.scrollHeight - 4 }}>
+        onScroll={scrolled}>
         <div ref={setInner} class="flex flex-col gap-2">
           <Show when={turns().earlier}>
             <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>
