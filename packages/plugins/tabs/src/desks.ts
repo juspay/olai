@@ -14,12 +14,12 @@
  * gated on there being an awake chat at all: a directory with every agent
  * asleep parses no tab's address.
  */
-import { type Accessor, createMemo, mapArray } from "solid-js"
+import { type Accessor, createMemo } from "solid-js"
 
-import { type Attention, awake } from "olai-plugin-chat/attention"
+import { type Attention, type AttentionRow, awake } from "olai-plugin-chat/attention"
 import type { Routing } from "olai-plugin-navigation/routes"
-import { panesOf, workspaceOf } from "olai-plugin-navigation/workspace"
 
+import { walkOver } from "./attention.ts"
 import type { Tab } from "./contract.ts"
 
 export const desksOver = (
@@ -27,17 +27,6 @@ export const desksOver = (
   routes: Routing,
   tabs: Accessor<ReadonlyArray<Tab>>,
 ): Accessor<ReadonlySet<string>> => {
-  const rows = createMemo(() => chat.agents.rows().filter((row) => awake(row.standing)), { name: "tabs.desks.awake" })
-  const parsed = mapArray(tabs, (tab) => {
-    const id = tab().id
-    const href = createMemo(() => tab().href, { name: "tabs.desks.href" })
-    const panes = createMemo(() => rows().length > 0 ? panesOf(workspaceOf(routes, href())) : [], { name: "tabs.desks.panes" })
-    return { id, panes }
-  }, { keyed: (tab) => tab.id })
-  return createMemo(() => {
-    const mine = rows()
-    if (mine.length === 0) return new Set<string>()
-    return new Set(parsed().filter((tab) => tab.panes().some(({ route }) =>
-      mine.some((row) => chat.isCurrent(route, row)))).map((tab) => tab.id))
-  }, { name: "tabs.desks" })
+  const ahead = (row: AttentionRow) => awake(row.standing)
+  return walkOver(chat, routes, tabs, createMemo(() => chat.agents.rows().some(ahead)))(ahead)
 }
