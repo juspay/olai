@@ -53,7 +53,7 @@ Feature: Agent activity is reachable from Chats and the palette
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
-    And I ask the agent "ask"
+    And I ask the agent "ask two"
     Then the chat shows a question
     When I open the "claude" agent on node "order"
     And the node agent's fold is ready
@@ -67,7 +67,9 @@ Feature: Agent activity is reachable from Chats and the palette
     # standing: one chat is waiting on an answer, and a stopped one is not
     # waiting for anything a person could give it.
     And the Chats count reads "1 needs you"
-    And the Chats row "install" has waiting questions
+    # THE ROW'S OWN COUNT, by its number: two questions are waiting on this
+    # chat, and a row that drew one of them would have lost the other.
+    And the Chats row "install" has 2 waiting questions
     And the Chats row "order" says "Not running"
     # ...AND EACH ROW'S STANDING IS DATA, while the ORDER is not: the list is
     # by the name each row shows, case-folded, so `install the cabinets`

@@ -20,8 +20,9 @@ const asleepFold = selector(PLUGIN_TESTID.agentAsleepFold);
  * from the list into that fold, and the fold itself only appears with the
  * first chat under it.
  *
- * It returns quietly when the row never comes — the step that asked has its
- * own claim to fail with, and a sentence about the fold would hide it.
+ * It FAILS when the row never comes, fold or no fold: a chat whose row the
+ * list never drew is not a chat this step may speak about, and a quiet
+ * return let every claim below it pass on an empty locator.
  *
  * The fold's own contract — shut at rest, its count, its memory across a
  * reload — belongs to the list's feature, where it is pressed by hand.
@@ -32,7 +33,22 @@ export const revealChat = async (world: OlaiWorld, key: string): Promise<void> =
     if (await one.count() > 0) return true;
     await openAsleep(world);
     return await one.count() > 0;
-  }, `the Chats list to draw a row for ${key}`).catch(() => undefined);
+  }, `the Chats list to draw a row for ${key}`);
+};
+/**
+ * ...AND THE ROW OF A CHAT THAT HOLDS A SEAT, which is a different claim.
+ *
+ * A step saying how a chat STANDS — its standing words, its waiting count,
+ * that its row is the current page — is a step about a chat the list draws
+ * among the seated ones. Opening the **Asleep** fold to find that row would
+ * answer the step with a chat that is asleep and folded away, which is the
+ * one answer it must not accept. So this waits for the row where the list
+ * keeps the seated ones and fails where the fold is the only place it is.
+ */
+export const seatedChat = async (world: OlaiWorld, key: string): Promise<void> => {
+  const one = world.page.locator(`${recent} ${row}${attr("data-agent", key)}`);
+  await world.waitUntil(async () => await one.count() > 0,
+    `the Chats list to draw a seated row for ${key} — a row under the shut Asleep fold is not one`);
 };
 /** ...and the same for a claim about the WHOLE list — how many chats it
  *  holds, or that it holds none for this item: a row hidden under a shut
@@ -70,16 +86,21 @@ When("I press the Chats count", async function(this: OlaiWorld) {
   await this.press(this.page.locator(count));
 });
 Then("the Chats list is absent", async function(this: OlaiWorld) { await this.page.locator(recent).waitFor({ state: "detached", timeout: POLL_TIMEOUT }); });
-Then("the Chats row {string} has waiting questions", async function(this: OlaiWorld, id: string) {
+/** HOW MANY QUESTIONS ARE WAITING, by the number the row draws. The count is
+ *  the whole claim: a row that said *1* where two were asked is a row that
+ *  lost one, and "more than none" could never see it. */
+Then("the Chats row {string} has {int} waiting questions", async function(this: OlaiWorld, id: string, asked: number) {
   await this.showSidebar();
-  await revealChat(this, this.nodeId(id));
+  await seatedChat(this, this.nodeId(id));
   const waiting = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))} ${selector(PLUGIN_TESTID.agentWaiting)}`);
   await waiting.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.ok(Number(await waiting.innerText()) > 0);
+  await this.waitUntil(async () => Number(await waiting.innerText()) === asked,
+    `the Chats row for ${id} to count ${asked} waiting question${asked === 1 ? "" : "s"}`);
+  assert.equal(Number(await waiting.innerText()), asked);
 });
 Then("the Chats row {string} says {string}", async function(this: OlaiWorld, id: string, words: string) {
   await this.showSidebar();
-  await revealChat(this, this.nodeId(id));
+  await seatedChat(this, this.nodeId(id));
   const one = this.page.locator(`${recent} ${row}${attr("data-agent", this.nodeId(id))}`);
   await this.waitUntil(async () => (await one.innerText()).includes(words), `the Chats row for ${id} to say "${words}"`);
 });

@@ -115,29 +115,51 @@ export const openAgentRowInOutline = async (world: OlaiWorld, node: string) => {
   await openRowInOutline(world, world.page.locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
 };
 
-/** THE CONVERSATION'S OWN PAGE, IN A PANE OF THE TAB IN FRONT — the other
- *  face a route can have drawn (a restored desk, an *Open beside*). Asked of
- *  the page itself rather than of its agent line: on a desktop column that
- *  line is the status bar on the composer, and the head above it is drawn
- *  hidden. */
-export const openFold = async (world: OlaiWorld, node: string) => {
-  world.activeAgent = node;
-  // A CONVERSATION IS DRAWN ONCE: where a pane of this tab already holds its
-  // page, the row's fold is one line saying so and there is nothing to
-  // unfold — that page IS the face, and the chat vocabulary addresses it.
-  const drawn = async () => await chatPageOf(world, node).count() > 0;
-  if (await drawn()) return;
-  // A newly opened browser can draw the outline before its agent property
-  // face arrives. Use the sidebar only when the target row is absent.
+/** The row's own standing control, pressed: the shared half of both doors
+ *  below. A newly opened browser can draw the outline before its agent
+ *  property face arrives, so the sidebar is used only when the row is
+ *  absent. */
+const pressTheFoldOpen = async (world: OlaiWorld, node: string) => {
   if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
-  if (await drawn()) return;
   const control = standing(world, node);
   await control.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
+};
+
+/** EITHER FACE OF THE CONVERSATION — the fold below its outline row, or its
+ *  own page in a pane of the tab in front (a restored desk, an *Open
+ *  beside*). For a step that only needs the conversation to be addressable:
+ *  a conversation is drawn once, so where a pane already holds its page the
+ *  row's fold is one line saying so and there is nothing to unfold.
+ *
+ *  Asked of the page itself rather than of its agent line: on a desktop
+ *  column that line is the status bar on the composer, and the head above it
+ *  is drawn hidden. */
+export const openFold = async (world: OlaiWorld, node: string) => {
+  world.activeAgent = node;
+  const drawn = async () => await chatPageOf(world, node).count() > 0;
+  if (await drawn()) return;
+  if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
+  if (await drawn()) return;
+  await pressTheFoldOpen(world, node);
   // EITHER FACE: a restored desk can arrive in the pane beside this row while
   // the press is in flight, and then the fold is that one line for good.
   await world.waitUntil(async () => await fold(world, node).isVisible() || await drawn(),
     `a face for ${node}'s conversation`, HYDRATION_TIMEOUT);
+};
+
+/** ...AND THE FOLD ITSELF, for a scenario that is ABOUT the fold — what it
+ *  holds, that it opens again mid-turn, what a sleeping pass wrote under the
+ *  row. Those claims are made of the fold's own transcript, so a page face
+ *  standing in for it would leave every one of them reading an empty
+ *  locator: this one fails there instead. */
+export const openFoldItself = async (world: OlaiWorld, node: string) => {
+  world.activeAgent = node;
+  await pressTheFoldOpen(world, node);
+  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+    .catch(() => {
+      throw new Error(`no agent fold under ${node}'s row — this scenario is about the fold, and the conversation's page is not one`);
+    });
 };
 Given("I open the {string} agent on node {string}", async function(this: OlaiWorld, engine: string, node: string) {
   this.activeAgent = node;
@@ -186,9 +208,20 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
   }
   await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
+/** BACK TO THE CONVERSATION, whichever face it has: most scenarios that say
+ *  this are on their way to the panel after a reload or a restart, and a
+ *  conversation whose page a restored tab already holds has no fold to
+ *  open. */
 When("I unfold node agent {string}", async function(this: OlaiWorld, node: string) {
   await returnToOutline(this, node);
   await openFold(this, node);
+});
+/** ...AND THE FOLD ITSELF, for a scenario that is about the fold: it must end
+ *  with a fold open under the row, and fails where the conversation's page
+ *  stands in for one. */
+When("I unfold node agent {string} under its row", async function(this: OlaiWorld, node: string) {
+  await returnToOutline(this, node);
+  await openFoldItself(this, node);
 });
 When("I use the fold on node {string}", async function(this: OlaiWorld, node: string) {
   await returnToOutline(this, node);

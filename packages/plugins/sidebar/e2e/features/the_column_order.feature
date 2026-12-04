@@ -68,7 +68,7 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     And I ask the agent "ask"
     Then the chat shows a question
     And the Chats count reads "1 needs you"
-    And the Chats row "install" has waiting questions
+    And the Chats row "install" has 1 waiting questions
     And the sidebar reads, top to bottom:
       | Agenda |
       | Chats  |

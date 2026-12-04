@@ -34,7 +34,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { TESTID } from "../../src/testids.ts";
-import { openAsleep, revealChat } from "./node_agent_sidebar_steps.ts";
+import { openAsleep, revealChat, seatedChat } from "./node_agent_sidebar_steps.ts";
 import {
   ASK_ENGINE,
   ASK_INPUT,
@@ -454,6 +454,10 @@ Then("there is no Chats row for the note {string}", async function (this: OlaiWo
     `the Chats list to drop the note ${note}`, HYDRATION_TIMEOUT);
 });
 
+/** THE DOOR, WHICHEVER CHAT: pressing a row is how a person opens a chat that
+ *  is asleep as much as one holding a seat, so this one opens the **Asleep**
+ *  fold to reach the row — and now fails when no row ever comes. What the
+ *  press OPENED is each scenario's own claim below it. */
 When("I press the Chats row {string}", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
   await revealChat(this, this.nodeId(name));
@@ -463,9 +467,12 @@ When("I press the Chats row {string}", async function (this: OlaiWorld, name: st
   await this.press(row);
 });
 
+/** ...AND WHICH ROW IS LIT, which is a claim about a chat holding a seat: the
+ *  row is read where the list keeps the seated ones, so a chat that went to
+ *  sleep and folded away cannot answer it (`seatedChat`). */
 Then("the Chats row {string} is current", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
+  await seatedChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === "page",
@@ -474,7 +481,7 @@ Then("the Chats row {string} is current", async function (this: OlaiWorld, name:
 
 Then("the Chats row {string} is not current", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
+  await seatedChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === null,

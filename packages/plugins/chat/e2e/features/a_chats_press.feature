@@ -56,6 +56,40 @@ Feature: A press in Chats opens the chat's own desk
     And pane 1 is showing "/zoom/#install"
     And there should be no page errors
 
+  # ...AND THE SAME WITH THREE COLUMNS ARRANGED, which is where overwriting
+  # one would be cheapest: the press opens its own tab, so a reader with three
+  # panes keeps all three of them, in their order, each showing what it showed
+  # — the one thing a press on a Chats row must never spend.
+  Scenario: A Chats press leaves a three-pane tab's panes untouched
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the outline "house.olai"
+    # THREE PANES A READER ARRANGED, none of them about this chat.
+    When I alt-click the zoom of "install"
+    And I alt-click the zoom of "hinges" in pane 1
+    Then there are 3 panes
+    And pane 0 is showing "/house.olai"
+    And pane 1 is showing "/zoom/#install"
+    And pane 2 is showing "/zoom/#hinges"
+    # THE PRESS LANDS WITH THE LEFTMOST PANE FOCUSED, which is the pane that
+    # would be overwritten by a press that opened in place.
+    When I focus pane 0
+    And I press the Chats row "plan-chat"
+    Then there are 2 tabs
+    And tab 1 is in front
+    And there are 2 panes
+    And pane 0 is showing "/notes/plan.md"
+    And pane 1 is showing "/chat/notes/plan.md"
+    And pane 1 is focused
+    And the chat page conversation is ready
+    # THE READER'S TAB, WHOLE: three panes, in the order they were in.
+    When I press tab 0
+    Then there are 3 panes
+    And pane 0 is showing "/house.olai"
+    And pane 1 is showing "/zoom/#install"
+    And pane 2 is showing "/zoom/#hinges"
+    And there should be no page errors
+
   # ...AND PRESSED AGAIN IT OPENS NOTHING AT ALL. The chat has a desk now, so
   # a second press brings that tab forward — a press that opened a second pair
   # each time grew a tab a press, which is the complaint this stands against.

@@ -13,7 +13,7 @@
  */
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface";
-import { onConversationPage, openFold, returnToOutline } from "./node_agent_folds_steps.ts";
+import { onConversationPage, openFold, openFoldItself, returnToOutline } from "./node_agent_folds_steps.ts";
 import * as assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -1341,7 +1341,7 @@ When("I close the agent fold", async function (this: OlaiWorld) {
 When("I open the agent fold again", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
   await returnToOutline(this, this.activeAgent);
-  await openFold(this, this.activeAgent);
+  await openFoldItself(this, this.activeAgent);
 });
 
 Then("the chat says the turn was cancelled", async function (this: OlaiWorld) {
@@ -4540,7 +4540,7 @@ Then("the pending attachment {string} shows size {string}", async function (this
 When("I reopen the agent fold during a turn", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
   await returnToOutline(this, this.activeAgent);
-  await openFold(this, this.activeAgent);
+  await openFoldItself(this, this.activeAgent);
   await this.chat(CHAT_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => await this.chat(CHAT_PANEL).getAttribute("data-status") === "thinking",
     "the reopened panel to show the running turn");

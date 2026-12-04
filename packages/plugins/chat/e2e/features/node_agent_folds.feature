@@ -101,7 +101,7 @@ Feature: A node agent's conversation unfolds in the outline
     And I close the agent fold
     And the agent is released
     Then a notification says "Waiting on your answer"
-    When I unfold node agent "install"
+    When I unfold node agent "install" under its row
     And I choose "birch"
     And I answer the question
     Then the question has been answered
