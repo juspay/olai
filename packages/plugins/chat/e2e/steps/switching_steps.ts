@@ -224,13 +224,30 @@ Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async functi
     `the Chats row for ${name} to stand ${standing}`, 60_000);
 });
 
-/** RELEASE {int} HELD TURNS, one at a time: a held turn takes the release
- *  marker for itself (`support/scripted.ts`'s `released`), so the next is
- *  written only once the last has been taken. */
+/**
+ * RELEASE {int} HELD TURNS, and stop asking once they have ended.
+ *
+ * The fake agent sees the release marker and removes it in two separate acts
+ * (`support/scripted.ts`'s `released`), so two held turns polling together can
+ * both end on ONE marker. Waiting for every marker to be taken then waits for
+ * something that already happened, with nobody left to take the next one. So
+ * what this counts is the turns: the Chats rows standing *working*. A marker is
+ * written while fewer than `count` of them have ended and none is waiting to be
+ * taken; the step is done when `count` have ended, and a marker nobody took —
+ * because the last two turns shared one — is taken back, so it cannot release
+ * a turn a later step holds.
+ */
 When("{int} held turns are released", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
+  await this.showSidebar();
   const marker = path.join(this.scratch(), MARKER.release);
-  for (let turn = 0; turn < count; turn++) {
-    fs.writeFileSync(marker, "");
-    await this.waitUntil(async () => !fs.existsSync(marker), `held turn ${turn + 1} of ${count} to take its release`, 60_000);
-  }
+  const working = this.page.locator(`${ROSTER} ${ROW}${attr("data-standing", "working")}`);
+  const before = await working.count();
+  assert.ok(before >= count, `${count} held turns to release, and ${before} chats are working`);
+  const ended = async () => before - await working.count() >= count;
+  await this.waitUntil(async () => {
+    if (await ended()) return true;
+    if (!fs.existsSync(marker)) fs.writeFileSync(marker, "");
+    return false;
+  }, `${count} held turns to end`, 60_000);
+  fs.rmSync(marker, { force: true });
 });
