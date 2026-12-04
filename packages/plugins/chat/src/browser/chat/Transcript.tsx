@@ -525,6 +525,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
               type="button"
               data-testid={TESTID.chatEarlier}
               data-earlier={hidden() + props.chat.earlier()}
+              data-earlier-unheld={props.chat.earlier()}
               disabled={props.chat.earlierLoading()}
               class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60"
               onClick={showEarlier}

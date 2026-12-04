@@ -114,9 +114,12 @@ Then(
   "the agents roster holds {int} agents",
   async function (this: OlaiWorld, many: number) {
     await this.showSidebar();
-    await openAsleep(this);
+    // THE FOLD IS OPENED ON EVERY LOOK, not once: rows the vault has only just
+    // tied arrive asleep, under a fold that may not have been drawn yet when
+    // the step began, and a shut fold would answer with a number that is not
+    // the list's.
     await this.waitUntil(
-      async () => (await this.page.locator(`${ROSTER} ${ROW}`).count()) === many,
+      async () => { await openAsleep(this); return (await this.page.locator(`${ROSTER} ${ROW}`).count()) === many },
       `the roster to hold ${many} agents, and it holds ${await this.page
         .locator(`${ROSTER} ${ROW}`)
         .count()}`,
@@ -780,7 +783,10 @@ When("I name the chat tie of remembered conversation {string} on {string}", asyn
 
 Then("all bound node agents are asleep", async function (this: OlaiWorld) {
   await this.showSidebar();
+  // EVERY ROW, the asleep ones included: they sit under the **Asleep** fold,
+  // and a shut fold holds none of them.
   await this.waitUntil(async () => {
+    await openAsleep(this);
     const standings = await this.page.locator(`${ROSTER} ${ROW}`).evaluateAll(rows =>
       rows.map(row => row.getAttribute("data-standing")).filter(value => value !== "unbound"));
     return standings.length > 0 && standings.every(value => value === "asleep");

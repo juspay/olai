@@ -401,10 +401,12 @@ export const TESTID = {
   chatMissingWhy: "chat-missing-why",
   chatTranscript: "chat-transcript",
   /** THE "earlier messages" DOOR above the transcript — drawn only while the
-   *  conversation has rows older than the window this tab was handed, which is
-   *  what a long chat does (juspay/olai#663). `data-earlier` is how many rows
-   *  are still older, as DATA, so a scenario reads the fact rather than parsing
-   *  the sentence around it; `disabled` is a page in flight. */
+   *  conversation has rows above the ones this view drew: rows the tab holds
+   *  and did not draw when it opened, and rows only the server has
+   *  (juspay/olai#663). `data-earlier` is how many rows are above in all, and
+   *  `data-earlier-unheld` how many of them only the server has, as DATA, so a
+   *  scenario reads the fact rather than parsing the sentence around it;
+   *  `disabled` is a page in flight. */
   chatEarlier: "chat-earlier",
   /** The panel saying a dragged file would land HERE: drawn over the
    *  transcript and the composer while a drag carrying files is over them,

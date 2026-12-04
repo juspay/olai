@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
-import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { HYDRATION_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts";
+import { CHAT_EARLIER, CHAT_ENTRY } from "../selectors.ts";
 import { TESTID } from "../../src/testids.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 
@@ -55,4 +56,40 @@ Then("the chat page holds every benchmark section once, in order", async functio
   const every = Array.from({ length: SECTIONS }, (_, at) => at);
   assert.deepEqual(numbered(/^\s*Section (\d+)\b/), every, "the sections the agent said, in the order drawn");
   assert.deepEqual(numbered(/benchmark-(\d+)\.md/), every, "the edits the agent made, in the order drawn");
+});
+
+// ── the same door, wherever the conversation is drawn (a fold or a page) ──
+
+/** HOW MANY ROWS THE CONVERSATION HOLDS for this reader: the rows drawn, and
+ *  the rows the door says are above them — the tab's own and the server's. */
+const held = async (world: OlaiWorld): Promise<number> => {
+  const drawn = await world.chat(CHAT_ENTRY).count();
+  const door = world.chat(CHAT_EARLIER);
+  const above = await door.count() === 0 ? 0 : Number(await door.first().getAttribute("data-earlier").catch(() => "0"));
+  return drawn + above;
+};
+
+Then("the conversation holds more than {int} rows, drawn or behind Earlier messages", async function (this: OlaiWorld, least: number) {
+  await this.waitUntil(async () => await held(this) > least, `the conversation to hold more than ${least} rows`, HYDRATION_TIMEOUT);
+});
+
+/** ...AND NONE OF THEM IS ONLY THE SERVER'S: the tab holds every row above
+ *  the ones drawn (or there is none above), so a re-seed took nothing back. */
+Then("the tab holds every earlier message itself", async function (this: OlaiWorld) {
+  const door = this.chat(CHAT_EARLIER);
+  if (await door.count() === 0) return;
+  assert.equal(await door.first().getAttribute("data-earlier-unheld"), "0", "the server holds earlier rows this tab does not");
+});
+
+When("I open every earlier message", { timeout: 120_000 }, async function (this: OlaiWorld) {
+  const door = this.chat(CHAT_EARLIER);
+  while (await door.count() > 0) {
+    const before = Number(await door.first().getAttribute("data-earlier"));
+    await door.first().click();
+    await this.waitUntil(async () => {
+      if (await door.count() === 0) return true;
+      const now = await door.first().getAttribute("data-earlier").catch(() => null);
+      return now === null || Number(now) < before;
+    }, "the earlier rows to be drawn");
+  }
 });
