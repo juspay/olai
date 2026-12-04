@@ -26,7 +26,7 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
-import { CHAT_INPUT, type OlaiWorld } from "@olai/tests/harness/world.ts";
+import { CHAT_INPUT, CHAT_PANEL, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 import { CHAT_TOOL_FOLD } from "../selectors.ts";
@@ -93,9 +93,16 @@ const summary = (samples: ReadonlyArray<number>) => {
 /**
  * A BOUND IS JUDGED ON THE BUILD A PERSON RUNS. The shipped build (`.#olai`)
  * is held to it; the development build, where Solid's own checks run and cost
- * time, prints its times and judges nothing (`OLAI_E2E_SOLID`).
+ * time, prints its times and judges nothing (`OLAI_E2E_SOLID`). A run that
+ * does not say which build it is would judge nothing and pass, so it fails.
  */
-const judging = (): boolean => expectedClient() === "production";
+const judging = (): boolean => {
+  const build = expectedClient();
+  if (build === undefined) {
+    throw new Error("these times are judged by build: set OLAI_E2E_SOLID=production for .#olai, or OLAI_E2E_SOLID=development for .#olai-solid-dev");
+  }
+  return build === "production";
+};
 
 /** Presses on each named row, timed, printed as one case, and — given a
  *  bound, on the shipped build — each held to it. */
@@ -120,13 +127,19 @@ When("I time one press on each of the Chats rows {string} as {string}, each at m
   await timeEach(this, list, label, bound);
 });
 
-/** THE MARK THE LIST WEARS for how many awake chats have their page drawn in
- *  some tab, in front or hidden: what a reload waits on before restored tabs
- *  count as drawn ahead of time. */
-Then("the Chats list has {int} awake chats drawn", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
-  await this.showSidebar();
-  await this.waitUntil(async () => await this.page.locator(ROSTER).getAttribute("data-drawn-chats") === String(count),
-    `the Chats list to have ${count} awake chats drawn`, 60_000);
+/**
+ * TABS DRAWN AHEAD, READY: lanes behind the one in front that say on their own
+ * element they are laid out (`olai-plugin-layout`'s `Panes.tsx`,
+ * `data-laid-out`), each holding a chat page whose conversation has arrived —
+ * its panel names its session, which comes with the conversation's rows. What
+ * a reload waits on before its first press counts as a switch.
+ */
+Then("the tabs drawn ahead and laid out with their conversations number {int}", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
+  const lanes = this.page.locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "false")}${attr("data-laid-out", "true")}`)
+  const ready = lanes.filter({ has: this.page.locator(`${selector(TESTID.chatPage)} ${CHAT_PANEL}[data-session-id]`) })
+  await this.waitUntil(async () => await ready.count() === count, `${count} tabs to be drawn ahead and laid out with their conversations`, 60_000);
+  // ...and one frame more, so what the browser laid out is behind it.
+  await this.waitForFrame();
 });
 
 /**
@@ -142,9 +155,16 @@ Then(
     await this.showSidebar();
     const order = names(list);
     const all = [];
+    /** Every press with the chat it went to, so a slow band can be named. */
+    const byChat = new Map<string, number[]>();
     for (let round = 0; round < rounds; round++) {
       const samples: number[] = [];
-      for (let press = 0; press < presses; press++) samples.push(await timePress(this, order[press % order.length]!));
+      for (let press = 0; press < presses; press++) {
+        const name = order[press % order.length]!;
+        const took = await timePress(this, name);
+        samples.push(took);
+        byChat.set(name, [...(byChat.get(name) ?? []), Math.round(took)]);
+      }
       all.push(summary(samples));
     }
     const judged = all.toSorted((a, b) => a.p95Ms - b.p95Ms)[0]!;
@@ -152,6 +172,7 @@ Then(
       case: label, build: expectedClient() ?? "unset", rows: 300, chats: order.length,
       medianMs: judged.medianMs, p95Ms: judged.p95Ms, boundMs: bound, judgedOnThisBuild: judging(), judged: judged.samples,
       rounds: all.map((one) => ({ medianMs: one.medianMs, p95Ms: one.p95Ms })),
+      byChat: Object.fromEntries(byChat),
     })}`);
     if (judging()) assert.ok(judged.p95Ms <= bound, `${label}: the fastest round's 19th-fastest press took ${judged.p95Ms.toFixed(1)} ms, over ${bound} ms`);
   },
@@ -173,18 +194,27 @@ Then("the chat in pane {int} still holds the words {string}", async function (th
   await this.waitUntil(async () => (await box.inputValue()) === text, `the chat in pane ${index} to still hold "${text}"`);
 });
 
+/** The tool row a scenario opened, by its transcript key, so the round trip
+ *  holds THAT one open rather than any. */
+const openedTool = new WeakMap<OlaiWorld, string>();
+
 When("I open the first tool detail in pane {int}", async function (this: OlaiWorld, index: number) {
   const fold = this.pane(index).locator(`${CHAT_TOOL_FOLD}${attr("aria-expanded", "false")}:not([disabled])`).first();
   await fold.waitFor({ state: "attached" });
   await fold.scrollIntoViewIfNeeded();
+  const id = await fold.evaluate((element) => element.closest("[data-entry-id]")?.getAttribute("data-entry-id") ?? null);
+  assert.ok(id, "the tool fold sits in no transcript row");
+  openedTool.set(this, id);
   await fold.click();
-  await this.waitUntil(async () => await this.pane(index).locator(`${CHAT_TOOL_FOLD}${attr("aria-expanded", "true")}`).count() > 0,
-    `a tool detail to open in pane ${index}`);
+  const opened = this.pane(index).locator(`${selector(TESTID.chatEntry)}${attr("data-entry-id", id)} ${CHAT_TOOL_FOLD}`);
+  await this.waitUntil(async () => await opened.getAttribute("aria-expanded") === "true", `the tool detail of ${id} to open in pane ${index}`);
 });
 
 Then("the first tool detail in pane {int} is still open", async function (this: OlaiWorld, index: number) {
-  assert.ok(await this.pane(index).locator(`${CHAT_TOOL_FOLD}${attr("aria-expanded", "true")}`).count() > 0,
-    `no tool detail is open in pane ${index}`);
+  const id = openedTool.get(this);
+  assert.ok(id, "open a tool detail first");
+  const opened = this.pane(index).locator(`${selector(TESTID.chatEntry)}${attr("data-entry-id", id)} ${CHAT_TOOL_FOLD}`);
+  assert.equal(await opened.getAttribute("aria-expanded"), "true", `the tool detail of ${id} is not open in pane ${index}`);
 });
 
 Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async function (this: OlaiWorld, name: string, standing: string) {

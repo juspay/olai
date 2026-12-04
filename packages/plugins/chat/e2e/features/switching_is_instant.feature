@@ -1,4 +1,4 @@
-@scratch:chat @shipped-build
+@scratch:chat @shipped-build @alone
 Feature: Switching between chats does not wait
   A person running several conversations moves between them from the
   sidebar's **Chats**. A press on a chat goes to that chat's own tab, and
@@ -42,19 +42,44 @@ Feature: Switching between chats does not wait
     And I ask the agent "benchmark-transcript"
     And the agent is idle
 
-  # THE FIRST PRESS on a chat with no tab of its own is the one that draws
-  # it, and it is reported rather than judged.
+  # THE FIRST PRESS on a chat with no tab of its own draws its page, and is
+  # held to what a press costs on master: 175 ms at the 19th of 20.
   Scenario: A switch between chats that have their own tab does not wait
-    When I time one press on each of the Chats rows "kitchen, order, install, hinges, chase-supplier" as "first press, no tab yet"
+    When I time one press on each of the Chats rows "kitchen, order, install, hinges, chase-supplier" as "first press, no tab yet", each at most 175 ms on the shipped build
     Then there are 2 panes
     And I time 3 rounds of 20 presses going round the Chats rows "kitchen, order, install, hinges, chase-supplier" as "between chats with tabs", the judged round at most 100 ms on the shipped build
     And there should be no page errors
 
+  # WITH NO STRIP DRAWING TABS every press draws the chat's page in place, so
+  # every press is a first press: held to master's 175 ms.
+  Scenario: With the tabs row off a press draws the chat in place, no slower than on master
+    When I open the plugins panel
+    And I switch the plugin "tabs" off
+    And I close the plugins panel
+    Then there is no tab strip
+    And I time 3 rounds of 20 presses going round the Chats rows "kitchen, order, install, hinges, chase-supplier" as "in place, tabs off", the judged round at most 175 ms on the shipped build
+    And there should be no page errors
+
+  # CHASE-SUPPLIER IS NOT PRESSED AFTER THE RELOAD: its tab was the last one
+  # pressed, so it is the tab in front, drawn by the reload itself.
   Scenario: After a reload the tabs of awake chats are drawn ahead, and the first press on each does not wait
     When I time one press on each of the Chats rows "kitchen, order, install, hinges, chase-supplier" as "first press, no tab yet"
     And I reload the page
-    Then the Chats list has 5 awake chats drawn
+    Then the tabs drawn ahead and laid out with their conversations number 4
     And I time one press on each of the Chats rows "kitchen, order, install, hinges" as "first press after a reload, drawn ahead", each at most 100 ms on the shipped build
+    And there should be no page errors
+
+  # ROWS THAT ARRIVE AFTER A TAB WAS DRAWN AHEAD: the two held turns end once
+  # the reload's tabs are built, so their replies land in lanes nobody has
+  # shown yet — and the first press on each is still held to the bound.
+  Scenario: After a reload, a reply that lands in a tab drawn ahead does not make its first press wait
+    When I time one press on each of the Chats rows "kitchen, order, install, hinges, chase-supplier" as "first press, no tab yet"
+    And I reload the page
+    Then the tabs drawn ahead and laid out with their conversations number 4
+    When 2 held turns are released
+    Then the Chats row "install" stands "idle"
+    And the Chats row "hinges" stands "idle"
+    And I time one press on each of the Chats rows "install, hinges" as "first press after a reload, reply landed while drawn ahead", each at most 100 ms on the shipped build
     And there should be no page errors
 
   Scenario: A round trip leaves the page as it was: the same pane, unsent words, an opened tool detail and the place it was read to

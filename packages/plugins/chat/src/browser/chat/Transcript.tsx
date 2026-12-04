@@ -86,8 +86,10 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, For, onCleanup, onSettled, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js"
 import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
+import { sameList } from "@olai/web/client/same.ts"
+import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
@@ -111,6 +113,10 @@ import type { Chat } from "./state.ts"
  *  flag still on. The one thing a press of the attention banner is looking
  *  for, spelled off the panel's own declared handles rather than off a class. */
 
+/** The rows a fold draws when it opens: more than its 24rem box shows at the
+ *  smallest row, and no more. */
+const FOLD_WINDOW = 20
+
 export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
    *  already honoured — a plain mark beside the count, so answering a request
@@ -126,6 +132,49 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   let honoured = 0
   const { previewing } = useConversationUI().previewing
   const shown = useShown()
+  /**
+   * WHAT THIS VIEW DRAWS: the newest rows the conversation holds when the view
+   * first has rows, and every row after them — {@link TRANSCRIPT_WINDOW} on a
+   * chat's page, what the server sends a fresh reading, and
+   * {@link FOLD_WINDOW} in a fold, whose box is 24rem tall. A conversation
+   * kept loaded for an awake agent holds every row it has been sent since it
+   * was opened — thousands, by the end of a day — and a view that drew them all
+   * on mount paid for each one, as did a page whose open folds each drew
+   * sixty rows nobody could see. The rows above the first one drawn are behind
+   * the **Earlier messages** door, with the rows the server still has: a press
+   * draws the next {@link TRANSCRIPT_PAGE} this tab holds, and asks the server
+   * for more only once it has drawn all it holds.
+   *
+   * `from` is the first key drawn; `null` draws them all. Set once, from the
+   * rows the view first sees, and moved only by the door.
+   */
+  const firstFrom = createMemo<string | null | undefined>((was) => {
+    if (was !== undefined) return was
+    const all = props.chat.rows()
+    if (all.length === 0) return undefined
+    const drawn = props.page ? TRANSCRIPT_WINDOW : FOLD_WINDOW
+    return all.length > drawn ? all[all.length - drawn]! : null
+  }, { name: "transcript.firstFrom" })
+  const [movedFrom, setMovedFrom] = createSignal<{ readonly key: string | null } | undefined>(undefined)
+  /** How many held rows are above the first one drawn. */
+  const hidden = createMemo(() => {
+    const moved = movedFrom()
+    const from = moved === undefined ? firstFrom() : moved.key
+    if (from === null || from === undefined) return 0
+    return Math.max(0, props.chat.rows().indexOf(from))
+  }, { name: "transcript.hidden" })
+  const drawnRows = createMemo(() => {
+    const above = hidden()
+    const all = props.chat.rows()
+    return above === 0 ? all : all.slice(above)
+  }, { name: "transcript.drawn", equals: sameList })
+  /** THE DOOR'S PRESS: the next page this tab holds, or the server's. */
+  const showEarlier = (): void => {
+    const above = hidden()
+    if (above > TRANSCRIPT_PAGE) { setMovedFrom({ key: props.chat.rows()[above - TRANSCRIPT_PAGE]! }); return }
+    setMovedFrom({ key: null })
+    if (above === 0) props.chat.loadEarlier()
+  }
   const router = useMaybeRouter()
   let grown: ResizeObserver | undefined
   let pane: HTMLDivElement | undefined
@@ -444,8 +493,11 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // this pane from moving the page beside it.
       // A FOLD caps the window, because a conversation under a row must not
       // push the rest of the outline off the screen; a chat PAGE is the pane,
-      // so its transcript takes whatever is left under the bar.
-      style={{ "max-height": props.page ? undefined : "24rem" }}
+      // so its transcript takes whatever is left under the bar. And a fold OFF
+      // SCREEN is not laid out until it nears the screen: a page with several
+      // conversations open under its rows paid for every one of them the
+      // moment it was drawn. It keeps the room it last had while skipped.
+      style={props.page ? undefined : { "max-height": "24rem", "content-visibility": "auto", "contain-intrinsic-size": "auto 24rem" }}
       class={["min-w-0 px-3 py-2 text-ink", {
         "olai-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-contain": !props.page,
         "min-h-0": previewing() === null,
@@ -459,25 +511,27 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
           whose HEIGHT can be observed: the pane's own size never changes, and
           it is the content inside it that grows. */}
       <div class="min-w-0" ref={content}>
-        {/* THE EARLIER MESSAGES, pulled by hand: the rows below the window this
-            tab was handed on subscribe ({@link ./state.ts}). One press fetches
-            the page immediately above what is on screen, so the conversation
-            grows backwards with no gaps; it is drawn only while the server says
-            something is still older, and it stops being pressable while a page
-            is in flight. Above the rows because that is where older is. */}
-        <Show when={props.chat.earlier() > 0}>
+        {/* THE EARLIER MESSAGES, pulled by hand: the rows this view did not
+            draw on mount, and below them the rows the server still has
+            ({@link ./state.ts}). One press draws the page immediately above
+            what is on screen, from this tab if it holds it and from the server
+            once it does not, so the conversation grows backwards with no gaps;
+            it is drawn only while something is still older, and it stops being
+            pressable while a page is in flight. Above the rows because that is
+            where older is. */}
+        <Show when={hidden() + props.chat.earlier() > 0}>
           <div class="flex justify-center py-1">
             <button
               type="button"
               data-testid={TESTID.chatEarlier}
-              data-earlier={props.chat.earlier()}
+              data-earlier={hidden() + props.chat.earlier()}
               disabled={props.chat.earlierLoading()}
               class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60"
-              onClick={() => props.chat.loadEarlier()}
+              onClick={showEarlier}
             >
               {props.chat.earlierLoading()
                 ? "Loading earlier messages…"
-                : `Earlier messages (${props.chat.earlier()})`}
+                : `Earlier messages (${hidden() + props.chat.earlier()})`}
             </button>
           </div>
         </Show>
@@ -490,7 +544,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             the wait is about a frame; a renderer that never comes stops being
             waited for, and the rows are drawn as source. */}
         <Show when={!markdownWaiting()}>
-        <For each={props.chat.rows()}>
+        <For each={drawnRows()}>
           {(key) => {
             const entry = props.chat.entry(key)
             /** The row drawn directly ABOVE this one, and the only thing a

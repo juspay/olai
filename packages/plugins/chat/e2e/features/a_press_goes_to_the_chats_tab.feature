@@ -205,7 +205,7 @@ Feature: A press on a chat goes to that chat's own tab
     And tab 2 is in front
     When I reload the page
     Then there are 3 tabs
-    And the Chats list has 2 awake chats drawn
+    And the tabs drawn ahead and laid out with their conversations number 1
     # THE DESK IN FRONT AND THE DESK BEHIND IT, and nothing else: the outline
     # tab is still an address.
     And there are 2 live lanes
