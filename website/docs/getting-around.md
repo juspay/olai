@@ -9,7 +9,7 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 | Section | What it lists |
 | --- | --- |
 | **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
-| **Chats** | Every chat whose agent holds a seat, by name, with the rest folded under **Asleep**[^chats] |
+| **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
 | **Pinned** | Pages you pinned |
 | **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
 | **olai** | Files olai keeps for itself, in `_olai/`[^olai] |
@@ -24,7 +24,7 @@ A pane is one page beside another in the same window. `Alt` + click a link opens
 
 ## Pin a page or a layout
 
-Pinned pages sit in a list between the calendar and the file tree. You can pin a row's page, a document, a page narrowed with a filter query ([filtering.md](filtering.md)), or a layout of panes.[^pins][^shelf][^layout]
+Pinned pages sit in a list between **Chats** and **Files**. You can pin a row's page, a document, a page narrowed with a filter query ([filtering.md](filtering.md)), or a layout of panes.[^pins][^shelf][^layout]
 
 ## Keep several pages open
 
@@ -34,7 +34,9 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 
 `Cmd` + `K` opens the palette, a search box with commands under it. It opens pages, searches the directory, runs commands on the row you are zoomed into, and reaches your chats ([search.md](search.md)).[^palette] Type `+` and a line, press `Enter`, and it goes to the directory's inbox; you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
-[^chats]: A press on a chat goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right. A phone, which draws no strip of tabs, opens that pair in place. `Cmd` + `J` goes to the next chat that needs you ([node agents](node-agents.md)).
+[^chats]: An awake agent holds one of the eight places olai keeps for running agents, and the top of the list is every chat holding one. A press on a chat goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right.
+
+    A phone, which draws no strip of tabs, opens that pair in place. `Cmd` + `J` goes to the next chat that needs you ([node agents](node-agents.md)).
 
 [^plus]: The `+` on the **Files** heading holds **New outline** and **New document** ([editing.md](editing.md)). Every `+` and arrow in the column appears when you point at the column or reach it with `Tab`, and stays drawn on a touch screen.
 

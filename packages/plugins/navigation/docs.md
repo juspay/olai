@@ -75,11 +75,13 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` opens an address as a link would. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
 
-[^tabdoors]: The plugin that keeps several tabs lends navigation two doors, `offerTabs({ open, bringForward })`, and withdraws them with the answer it gets; one owner at a time, and a second offer throws. Any plugin spends them through the navigation service: `openTab(workspace)` for a tab in front, and `bringForward(route)` for the tab already showing that page, brought to the front with that page's pane focused.
+[^tabdoors]: The plugin that keeps several tabs hands navigation two functions of its own, `offerTabs({ open, bringForward })`, and takes them back with the answer it gets; one owner at a time, and a second offer throws. Any plugin calls them through the navigation service: `openTab(workspace)` opens a tab in front, and `bringForward(route)` brings the tab already showing that page to the front, with that page's pane focused.
 
-[^lanes]: Both of those doors answer whether it happened. Each answers `false` with no tab owner, or with one whose tabs no strip is drawing, so the asker opens the page in place instead.
+[^lanes]: Both answer whether it happened: `false` with no tab owner, or with one whose tabs no strip is drawing, so the asker opens the page in place instead.
 
-    `warmLane(lane, workspace)` builds a lane holding `workspace` and draws it hidden, so a later switch to it finds its pages there. Such a lane is made only while a lane is in force, and it goes when its tab closes, through `forgetLane`, or when the tabs row withdraws by switching to `null`.
+    A lane is one tab's own line of Back and Forward entries, kept apart in the browser's single history.
+
+    `warmLane(lane, workspace)` makes a lane holding `workspace` and builds its pages off screen, so a later switch to that tab finds them ready. It is allowed only while another lane is in force, and the lane goes when its tab closes, through `forgetLane`, or when the tabs plugin takes its functions back.
 
 <details>
 <summary>What a pane says when it cannot open a page</summary>

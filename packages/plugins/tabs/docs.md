@@ -71,7 +71,7 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
     A hidden page answers no keyboard shortcuts and draws no menus, but it still updates its tab's title, and a hidden conversation can still notify you when it needs an answer. A tab that olai restored and you have not looked at yet holds only its address and title, and loads nothing until you click it.
 
-[^warm]: One restored tab is drawn before it is shown: a tab holding a chat whose agent is awake. olai draws it hidden while the browser is idle, so your first press on it shows the conversation at once. It draws one such tab at a time, and only while the strip is drawing the tabs on a desktop. A tab holding no awake chat waits for your press ([chat.md](chat.md)).
+[^warm]: One restored tab is loaded before you open it: a tab holding a chat whose agent is awake. While the browser is idle olai builds that tab's page off screen, so your first press on it shows the conversation at once. It prepares one such tab at a time, and only while the strip is drawing the tabs on a desktop. A tab holding no awake chat waits for your press ([chat.md](chat.md)).
 
 [^history]: Bringing a tab to the front is not a history step, and closing a tab throws its history away. Returning to a tab returns to where you had scrolled its page.
 

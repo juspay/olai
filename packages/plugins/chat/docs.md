@@ -42,11 +42,11 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     Nothing else in the chat waits with it: another agent picked while it downloads starts at once.
 
-[^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and the path on a desktop. That name is the door to the item ([node agents](../node-agents.md)). With no chat yet, a box reading **Ask about <name>…** stands in its place.
+[^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and the path. A window under 540 pixels tall moves the path to a line of its own. With no chat yet, a box reading **Ask about <name>…** stands in the conversation's place.
 
-    The box you type in is pinned at the foot. On a desktop the agent line is pinned on it, with a chip for the plan, the tools, the tasks still running and sleep. On a phone the agent line scrolls with the conversation.
+    The box you type in is pinned at the foot. On a desktop the agent line is pinned on it, with chips for the plan, the tools, running tasks and sleep.
 
-[^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no pane already open. Where a pane already holds that conversation, every other place draws one line reading **Shown beside**, which takes you to that pane. A link clicked inside a chat pane opens in the pane beside it.
+[^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no pane already open. Pressing the item's name on a chat page puts the item in a pane beside the conversation, or goes to the pane already showing it; a deleted document leaves that name as plain text. Where a pane already holds a conversation, every other place reads **Shown beside** and takes you to that pane.
 
 [^faces]: Chat draws in ten places, from inside a row to the phone's bottom bar. The closed block below says what it draws in each.
 
@@ -66,7 +66,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     The closed block below shows how to use column names of your own.
 
-[^notekeys]: A document's chat lives in the `---` block at the top of the file. `chat-agent-session` says which conversation the document is having. olai refuses a write by an agent that changes or drops it, so an agent rewriting the file through olai keeps that block as it is. An older olai kept a `chat-opens` key beside it; this one neither reads nor rewrites that line.
+[^notekeys]: A document's chat lives in the `---` block at the top of the file. `chat-agent-session` says which conversation the document is having. olai refuses a write by an agent that changes or drops it, so an agent rewriting the file through olai keeps that block as it is. A `chat-opens` key is yours: olai neither reads nor writes it, and an agent may change or remove it.
 
 [^outside]: A program editing the file outside olai is outside that fence. A `git pull` can restore the `---` block without the key. The chat page then says `plan no longer names this conversation`, that the conversation is untouched, and offers **Tie it to plan again**, which writes the key back. That offer stands while the pane stays open: a reload takes it away, and so does **Close the chat** in this tab. A second tab holding that page keeps it.
 
@@ -74,7 +74,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^named]: A chat is named after what it is about: a row's own title, or a file's name without its suffix, `plan` for `notes/plan.md`. A `README.md` takes the name of its folder, so `plugins/swatch/README.md` reads `swatch`. Rename the file or retitle the row and every place that names the chat says the new name.
 
-[^listed]: A conversation is listed only where a row or a document names it. **Close the chat** takes the key off, so olai lists that conversation nowhere afterwards, and a conversation you started outside olai is on no list for the same reason ([node agents](../node-agents.md)).
+[^listed]: A conversation is listed only where a row or a document names it. **Close the chat** takes that key off and leaves the conversation listed nowhere, as is one you started outside olai ([node agents](../node-agents.md)).
 
 [^sleepline]: The switch reads **On** or **Off**. The row menu's **Sleep when idle** and **Stop sleeping when idle** write the same property, and the palette offers the same choice for the conversation on screen. Asking for a pass while `sleep` is off is refused with `sleep is off in this directory's settings`. The closed blocks below list everything that line can say, and the settings behind it.
 
@@ -196,7 +196,7 @@ Changing a setting other than `on` restarts chat. A chat open under a row closes
 <details>
 <summary>What chat refuses to do</summary>
 
-Eight node agents are awake at once. Opening a ninth is refused in its own conversation with `All 8 agents are awake — put one to sleep in Chats.`, and that refusal offers no retry button, because the thing to press is **Put to sleep** on another chat. The attempt waits where it is and is retried the moment a place frees up. A browser tab that closes takes its waiting attempt with it.
+Eight node agents are awake at once. Opening a ninth is refused in its own conversation with `All 8 agents are awake — put one to sleep in Chats.`, and that refusal offers no retry button, because the thing to press is **Put to sleep** on another chat. The attempt waits and is retried the moment a place frees up; closing the tab drops it. Sending to a chat put to sleep wakes it.
 
 A conversation the engine cannot load is a different refusal. It names the machine, shows the engine's own sentence in a muted line, and offers one button to start a session. It does not heal on its own, and it never waits for a place.
 

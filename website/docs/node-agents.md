@@ -8,11 +8,11 @@ Hover or focus a row with no agent and **Start an agent** appears beside it.[^st
 
 ## Read a chat's own page
 
-The page is headed by the row or document the chat belongs to, with its path under it.[^page] Pressing that name puts the two in panes side by side.[^beside]
+The page is headed by the row or document the chat belongs to, with its path.[^page] Pressing that name takes you to the row or document, beside the conversation.[^beside][^doorsays]
 
 ## Find a chat again
 
-Each row says how its agent is doing.[^standings][^above] The sidebar's **Chats** lists every chat holding a seat, by name, with a folded **Asleep** line under it,[^chats][^asleep][^beyond] and a count beside the heading goes to the next chat waiting on you.[^count] A press opens that chat's own tab.[^opening][^menu]
+Each row says how its agent is doing.[^standings][^above] The sidebar's **Chats** lists every chat holding a seat, by name, with a folded **Asleep** line under it,[^chats][^asleep][^beyond] and a count beside the heading goes to the next chat waiting on you.[^count] A press goes to that chat.[^opening][^menu]
 
 ## Keep, close or replace a conversation
 
@@ -34,13 +34,15 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^zoom]: Zooming into a row means opening it so that it is the top of what you see. Sending from the box below it starts that row's agent and delivers what you typed to the new conversation, with the rows under it still in front of you. A row that already has a chat shows the conversation there instead.
 
-[^page]: The top line carries the row's title, or the document's name with its file mark, and how the chat stands. It stays in view as you scroll. The path sits beside the name on a desktop and under it on a phone.
+[^page]: The top line carries the row's title, or the document's name with its file mark, and how the chat stands. It stays in view as you scroll. The path sits beside the name on a desktop window taller than 540 pixels, and under the name on any smaller screen.
 
     The box you type in stays at the foot. On a desktop the agent line sits on it; on a phone it scrolls away under the top line. The page draws no trail of the pages above it. With no chat yet, an **Ask about plan…** box stands in the conversation's place.
 
-[^beside]: Pressing **Open beside ›** opens the conversation in the pane to the right. On a chat's own page the name at the top does the matching thing: the row or document takes the pane you are in, and the conversation moves to a new pane on its right. Below `md` the name opens that item in the next tab along.
+[^beside]: Pressing **Open beside ›** opens the conversation in the pane to the right. On a chat's own page, pressing the name puts the row or document in the pane you are in and moves the conversation to a new pane on its right. Where a pane already shows that row or document, nothing is opened: the press goes to that pane.
 
     A conversation is drawn in one place at a time: a row's fold, the row's page and a document's line each read **Shown beside** while a pane holds it, and take you there.
+
+[^doorsays]: The name at the top of a chat's page is a link to that row or document. A screen reader reads the chat's name, then what a click does: **Open plan beside**, or **plan is shown beside** where a pane shows it already. On a phone it says **Open plan** and opens the next tab along. `Cmd` + click opens it in a browser tab. A deleted document leaves the name as plain text.
 
 [^standings]: What a row can say about its agent. **Needs you**: it asked you something and is waiting for the answer. **Working…**: it is working on a reply, with the time it has been at it. **Starting…**: it is starting. **Idle**: it is ready for your next message.
 
@@ -56,13 +58,15 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     `Cmd` + `J` on a Mac, `Ctrl` + `J` elsewhere, does the same while you are typing, and so does **Go to the next chat that needs you** in the palette. A chat that is not running waits for nothing, so it is not counted.
 
-[^beyond]: Search for **Agents**, or for a title, in the palette to reach every chat. The palette puts the path under a document's chat, `Agents · notes/plan.md`, and the row of the chat you are reading is marked in **Chats**. With the column folded to its strip of icons, each seated chat keeps a mark there, in the same order, with its name as the label and its state's dot in the corner.
+[^beyond]: Search for **Agents**, or for a title, in the palette to reach every chat. The palette puts the path under a document's chat, `Agents · notes/plan.md`, and the row of the chat you are reading is marked in **Chats**. With the column folded to its strip of icons, each seated chat keeps a mark there, in the same order, labelled with its name and how it stands, with its state's dot in the corner.
 
 [^opening]: A press on a chat, in **Chats**, on the folded strip or in the palette, goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right.
 
     On a phone, and wherever no strip draws the tabs, that pair opens in place. A chat's address is `/chat/notes/plan.md` for a document and `/chat/<row id>` for a row.
 
 [^menu]: Each **Chats** row has a **•••** button of its own, revealed when you hover or focus it. Its first entry, **Open beside**, puts that conversation in the pane to the right of the one you are in, and `Alt` + click on the row does the same. Under it are **Put to sleep**, **Tidy memory** and **Close the chat**. A phone draws no **•••**: the row's menu in the outline carries the same entries.
+
+    Right-clicking a row offers **Open in new tab**, which opens the pair a plain click opens; `Cmd` + click and a middle click do the same.
 
 [^above]: The button on a row that sits under an agent's row reads `↑` with that agent's mark, the row's title and the agent's name. Pressing it opens that chat's own page.
 
@@ -132,7 +136,7 @@ The words you type stay in the box they were typed in, so a refusal leaves them 
 | --- | --- | --- |
 | **Fresh start** | agent line, row menu | replaces the conversation with a new one, keeping the old one in the earlier chats |
 | **Close** | agent line (**Close the chat** in the menus) | unties the chat from the row or document |
-| **Put to sleep** | row menu, **Chats** **•••**, palette | stops the turn, discards a question it was holding, frees the seat, leaves the chat where it is |
+| **Put to sleep** | row menu, **Chats** **•••**, palette | stops the turn, discards a question it was holding, frees the seat, leaves the chat where it is; sending to it wakes it, from the same page |
 | **Sleep when idle** | row menu, palette | marks this chat for tidying; it reads **Stop sleeping when idle** once set |
 | **Tidy memory** | row menu, **Chats** **•••**, palette, the sleep item | runs that pass now |
 | **Open the agent above** | row menu, palette | opens the conversation of the nearest row above that has one |
