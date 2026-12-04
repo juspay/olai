@@ -217,3 +217,20 @@ Then("the palette options are a radio group named {string}", async function (thi
   const roles = await this.page.locator(OPTION).evaluateAll((all) => all.map((one) => one.getAttribute("role")));
   assert.ok(roles.length > 0 && roles.every((role) => role === "radio"), `every option is a radio: ${roles.join(",")}`);
 });
+
+// ── a typed step's second way ───────────────────────────────────────────
+
+const SECOND = tid(TESTID.paletteSubmitSecond);
+
+Then("the palette offers no second way", async function (this: OlaiWorld) {
+  await this.page.locator(SUBMIT).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await this.page.locator(SECOND).count(), 0, "a step that declares no second way drew a second button");
+});
+
+/** A SCREEN WITH NO SUCH KEY SHOWS NONE: the second way's button is there, its
+ *  words are there, and the `⌘↵` / `Ctrl+↵` in front of them is not drawn. */
+Then("the palette's second way names no key", async function (this: OlaiWorld) {
+  await this.page.locator(SECOND).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await this.page.locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).count(), 1, "the key is in the button's markup");
+  assert.strictEqual(await this.page.locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).isVisible(), false, "the second way names a key this screen does not have");
+});

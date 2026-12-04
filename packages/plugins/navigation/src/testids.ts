@@ -22,6 +22,8 @@ export const TESTID = {
   paletteSubmit: "palette-submit",
   /** A typed step's second way to submit, where it offers one. */
   paletteSubmitSecond: "palette-submit-second",
+  /** …and the key that takes it, drawn only where the device has one. */
+  paletteSubmitSecondKey: "palette-submit-second-key",
   paletteFooter: "palette-footer",
   pane: "pane",
   searchRefusal: "search-refusal",

@@ -26,7 +26,7 @@
  * ITS WORDS ARE THE CHAT'S. What is typed is the conversation's own draft,
  * shared with the chat's own box (`../chat/message-draft.ts`'s `draftIn`).
  */
-import { createEffect, createMemo, createSignal, For, Show, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Accessor } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -95,13 +95,18 @@ function StateDot(props: { readonly standing: AgentStanding | undefined }) {
       aria-label={LOOK[standing()].label} data-testid={TESTID.chatSayDot} data-standing={standing()} />}</Show>
 }
 
-/** Close the palette and go where a press on the chat's row goes. */
-const openChat = (agents: Roster, key: string): void => {
+/** Go where a press on the chat's row goes. */
+const goToChat = (agents: Roster, key: string): void => {
   const nav = navigation()
   const row = agents.at(key)
   if (nav === undefined || row === undefined) return
-  palette()?.close()
   focusAgent(nav, row)
+}
+
+/** Close the palette and go where a press on the chat's row goes. */
+const openChat = (agents: Roster, key: string): void => {
+  palette()?.close()
+  goToChat(agents, key)
 }
 
 /** The newest question this conversation is still waiting on, read now. */
@@ -220,12 +225,19 @@ function SayBody(props: { readonly agents: Roster; readonly at: string }) {
     const row = props.agents.at(props.at)
     const held = chat()
     const talking = held === null ? null : agentIn(held.state())
-    const meaning = sayMeaning(row?.standing, talking?.midTurn)
+    const meaning = sayMeaning(row?.standing, talking ?? null)
     return sayLine(meaning, nameOf(props.agents, props.at), talking?.name ?? row?.engine ?? "The agent")
   }, { name: "say.line" })
   return <div class="flex shrink-0 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
     <Show when={chat()} keyed>{(held) => <Turns chat={held} open={() => openChat(props.agents, props.at)} />}</Show>
-    <p class={["m-0 px-4 py-2 text-label text-ink", { "bg-doing/10": line().loud }]}
+    {/* ANNOUNCED WHEN IT CHANGES (`role="status"`, polite): a reader who
+        cannot see the line still hears that the chat started working, fell
+        asleep or asked something. The loud lines are loud by more than a
+        colour: a warning glyph before them and a heavier weight, which a
+        reader with no colour still sees — the glyph drawn by CSS so the
+        line's words are the line's words. */}
+    <p role="status" aria-live="polite"
+      class={`m-0 px-4 py-2 text-label text-ink ${line().loud ? "bg-doing/10 font-medium before:mr-1.5 before:content-['⚠']" : ""}`}
       data-testid={TESTID.chatSayLine} data-meaning={line().meaning} data-loud={line().loud ? "true" : "false"}>
       {line().before}<b class="font-semibold">{line().chat}</b>{line().after}
     </p>
@@ -254,11 +266,14 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
     kind: "value",
     get placeholder() { return `Say something to ${nameOf(agents, key)}` },
     mark: () => <StateDot standing={agents.at(key)?.standing} />,
-    /** THE CHAT'S OWN DRAFT, read when the step opens. */
+    /** THE CHAT'S OWN DRAFT, read when the step opens — or the words a step
+     *  left for a chat that was not open when it closed (below). */
     get initial() {
       const readings = agentReadings()
       const to = pairOf(agents, key)
-      return readings === undefined || to === null ? "" : untrack(() => draftIn(readings.ui(to).messages, draftKey(to)).text())
+      if (readings === undefined) return ""
+      const drafted = to === null ? "" : untrack(() => draftIn(readings.ui(to).messages, draftKey(to)).text())
+      return drafted !== "" ? drafted : readings.unsentNow({ kind: "row", node: key })
     },
     options: (scope) => {
       const readings = agentReadings()
@@ -270,10 +285,31 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       // under the box still has the conversation a send wakes it through.
       createEffect(chat, () => {}, { name: "say.lease" })
       // WHAT IS TYPED IS THE CHAT'S DRAFT, written as it is typed, so the
-      // chat's own box holds the same words.
+      // chat's own box holds the same words. Words a step left for this chat
+      // while it was not open (below) are the box's again once it shows them:
+      // one home for them at a time, so nothing hands them over twice.
+      let last: Conversing | null = null
       createEffect(() => ({ text: scope.typed(), to: pairOf(agents, key) }), ({ text, to }) => {
-        if (to !== null) draftIn(readings.ui(to).messages, draftKey(to)).set(text)
+        if (to === null) return
+        last = to
+        draftIn(readings.ui(to).messages, draftKey(to)).set(text)
+        if (text !== "" && readings.unsentNow({ kind: "row", node: key }) === text) readings.setUnsent({ kind: "row", node: key }, "")
       }, { name: "say.draft" })
+      // ...AND WORDS LEFT IN A BOX AIMED AT A CHAT THAT IS NOT OPEN — asleep,
+      // or refused a seat — go to the activation, which keeps unsent words for
+      // a conversation that has none yet and hands them to the chat's own box
+      // when it opens (`./Page.tsx`). A draft held only in the conversation's
+      // UI would go with that UI, which nothing holds while the chat is shut.
+      onCleanup(() => untrack(() => {
+        const to = last
+        if (to === null) return
+        const words = draftIn(readings.ui(to).messages, draftKey(to)).text()
+        if (words === "") return
+        const state = chat()?.state()
+        if (state !== undefined && state.unopened === null && state.closed !== true && state.uploadScope !== null) return
+        draftIn(readings.ui(to).messages, draftKey(to)).set("")
+        readings.setUnsent({ kind: "row", node: key }, words)
+      }))
       return NO_OPTIONS
     },
     get submitLabel() { return `Send to ${nameOf(agents, key)}, stay here` },
@@ -285,9 +321,13 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       const words = text.trim()
       // WITH NOTHING TYPED, Enter does nothing, and the second way opens the
       // chat, sending nothing — as **Open this chat** does.
+      //
+      // THE SECOND WAY GOES, AND THE PALETTE CLOSES ON THE ANSWER, as it does
+      // for any submit that does not keep it open: one door shuts it, and the
+      // step's own cleanup runs after the send has answered.
       if (words === "") {
         if (!second) return { keepOpen: true }
-        openChat(agents, key)
+        goToChat(agents, key)
         return {}
       }
       const chat = opened.get(signal)?.()
@@ -313,11 +353,12 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       const to = pairOf(agents, key)
       const readings = agentReadings()
       if (took && to !== null && readings !== undefined) draftIn(readings.ui(to).messages, draftKey(to)).set("")
-      // THE SECOND WAY OPENS THE CHAT EITHER WAY: a refused send's words are
-      // in the chat's own box, since a draft belongs to the chat, and its
-      // reason is on the conversation, as for a send refused there.
+      // THE SECOND WAY OPENS THE CHAT EITHER WAY. A refused send's reason is on
+      // the conversation, as for a send refused there, and its words go to the
+      // chat's own box: the step's cleanup leaves them for a chat that is not
+      // open, and the chat's page takes them when it opens.
       if (second) {
-        openChat(agents, key)
+        goToChat(agents, key)
         return {}
       }
       if (!took) return { keepOpen: true, said: { tone: "alarm", text: chat.refused()?.message ?? "That wasn't sent." } }

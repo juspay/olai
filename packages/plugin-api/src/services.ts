@@ -2233,25 +2233,31 @@ export interface Registering extends ProtocolRegistering {
    */
   readonly toolNames?: "jointless"
   /**
-   * WHAT A PLAIN MESSAGE SENT WHILE THIS ENGINE IS WORKING DOES — the agent's
-   * own answer, which the protocol gives for nobody:
+   * WHAT A PLAIN MESSAGE SENT WHILE THIS ENGINE IS WORKING DOES, where the
+   * handshake cannot say it. Only one word today:
    *
-   * - `"kept"`: it is kept, and answered when the running turn is over;
-   * - `"taken"`: it goes into the turn the agent is running now;
    * - `"ends"`: the running turn ends, and the new message is answered instead.
    *
-   * ABSENT IS "NOT SAID", and is drawn as that: chat makes no promise for an
-   * engine that made none, and holds no table of engines to fill one in.
+   * WHAT THE HANDSHAKE SAYS COMES FIRST, and is not declared here: an agent
+   * that advertises a queue keeps a message for after its turn, and one that
+   * advertises steering without a queue takes it into the turn it is running
+   * (`@kolu/acp-harness`'s busy send). Those are facts of the running process,
+   * read per conversation, and a plugin's general word for them would be a
+   * second answer waiting to disagree with the first.
+   *
+   * ABSENT IS "NOT SAID", and is drawn as that wherever the handshake said
+   * nothing either: chat makes no promise for an engine that made none, and
+   * holds no table of engines to fill one in.
    *
    * A STATIC VALUE, like {@link compacting}: a word, and no live value of the
-   * engine's. Chat carries it to the browser on the conversation's state, where
-   * the composer and the palette's quick send both read it.
+   * engine's. Chat carries it to the browser on the conversation's state.
    */
   readonly midTurn?: MidTurn
 }
 
-/** {@link Registering.midTurn}: what a message sent during a turn does. */
-export type MidTurn = "kept" | "taken" | "ends"
+/** {@link Registering.midTurn}: what a message sent during a turn does, where
+ *  the handshake cannot say. */
+export type MidTurn = "ends"
 
 /** {@link Registering.compacting}: how one engine is told where to compact. */
 export interface Compacting {

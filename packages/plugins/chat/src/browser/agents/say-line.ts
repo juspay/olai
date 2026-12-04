@@ -4,10 +4,18 @@
  * (`./say.tsx`).
  *
  * Seven meanings, decided here as a pure function of how the chat stands and
- * what its agent's plugin declared about a message sent while it works
- * (`Talking`'s `midTurn`), so the table is a bun test rather than a face's
- * guess. The chat is named in every one of them; the agent where what happens
- * depends on it.
+ * what this conversation's agent said about itself, so the table is a bun
+ * test rather than a face's guess. The chat is named in every one of them;
+ * the agent where what happens depends on it.
+ *
+ * WHAT THE RUNNING AGENT SAID AT ITS HANDSHAKE DECIDES (`Talking`'s `queues`
+ * and `steers`): it keeps a message only where it advertised a queue, and a
+ * message goes into the running turn only where a busy send will in fact be
+ * steered — steering advertised, no queue, and not spent in this conversation
+ * (`@kolu/acp-harness`'s busy send; the box sends no files, which are never
+ * steered). The plugin's declared word (`midTurn`) decides only what a
+ * handshake cannot say, today that the turn ends. Anything else is "has not
+ * said", drawn loud.
  *
  * TWO ARE DRAWN SO THEY CANNOT BE MISSED: an agent that ends the turn it is
  * running, and one that has not said what it does. Both are a send whose
@@ -17,19 +25,21 @@ import type { AgentStanding, AskEntry, Talking } from "olai-plugin-chat/wire"
 
 import { awake } from "../../attention.ts"
 
-/** What a message sent while the agent works does, as its plugin declared. */
-export type MidTurn = NonNullable<Extract<Talking, { kind: "agent" }>["midTurn"]>
+/** What this conversation's agent said about a message sent while it works. */
+export type SaidMidTurn = Pick<Extract<Talking, { kind: "agent" }>, "queues" | "steers" | "midTurn">
 
 export type SayMeaning = "idle" | "asking" | "kept" | "taken" | "ends" | "unsaid" | "asleep"
 
 /** Which of the seven this chat is in now. A chat that is not running at all —
  *  asleep, or its process gone — is `asleep`: a send asks for it to be opened,
  *  which wakes it. A chat still starting takes the message as an idle one does. */
-export const sayMeaning = (standing: AgentStanding | undefined, midTurn: MidTurn | undefined): SayMeaning => {
+export const sayMeaning = (standing: AgentStanding | undefined, said: SaidMidTurn | null): SayMeaning => {
   if (standing === undefined || !awake(standing)) return "asleep"
   if (standing === "needs-you") return "asking"
   if (standing !== "working") return "idle"
-  return midTurn === undefined ? "unsaid" : midTurn
+  if (said?.queues === true) return "kept"
+  if (said?.steers === true) return "taken"
+  return said?.midTurn ?? "unsaid"
 }
 
 export interface SayLine {

@@ -110,7 +110,3 @@ describe("which pi this engine wraps", () => {
   })
 
 })
-
-test("a message sent while pi works is declared kept, answered after the turn", () => {
-  expect(ENGINE.midTurn).toBe("kept")
-})

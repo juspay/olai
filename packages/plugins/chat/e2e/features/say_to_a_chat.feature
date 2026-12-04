@@ -30,16 +30,22 @@ Feature: Saying something to a chat without opening it
     And the line above Enter means "idle"
     And the Enter hint reads "Send to order the new cabinets, stay here"
 
+  @wire
   Scenario: The palette row lists the awake chats and lights none of them until one is chosen
     When I press the palette shortcut
     And I type "Say to a chat" into the palette
     And I press "Enter"
     Then Say to a chat lists "kitchen, order"
     And no chat is lit in Say to a chat
-    # NOTHING LIT IS NOTHING CHOSEN: Enter does nothing, and closes nothing.
-    When I press "Enter"
-    Then Say to a chat is not aimed
-    And the command palette is open
+    And every chat Say to a chat lists wears its state dot
+    # NOTHING LIT IS NOTHING CHOSEN: Enter sends nothing, aims nothing, and
+    # closes nothing.
+    When I mark the wire
+    And I press "Enter"
+    Then the command palette is open
+    And Say to a chat lists "kitchen, order"
+    And Say to a chat is not aimed
+    And nothing was sent to a chat since the mark
     # A LETTER NARROWS THE LIST AND LIGHTS THE FIRST MATCH.
     When I type "order" into the palette
     Then Say to a chat lists "order"
@@ -75,11 +81,14 @@ Feature: Saying something to a chat without opening it
     And I press the Chats row "order"
     Then the agent's answer mentions "hello from the palette"
 
+  @wire
   Scenario: Enter with nothing typed sends nothing and keeps the step aimed
     When I press Say on the Chats row "order"
+    And I mark the wire
     And I press "Enter"
     Then Say to a chat is aimed at "order"
-    And the Chats row "order" no longer says Sent
+    And the Say box holds ""
+    And nothing was sent to a chat since the mark
 
   Scenario: Open this chat goes where a press on its row goes, and sends nothing
     When I press Say on the Chats row "order"
@@ -206,12 +215,14 @@ Feature: Saying something to a chat without opening it
     And the Chats row "order" is current
     And the agent's answer mentions "hello again"
 
+  @wire
   Scenario: Cmd/Ctrl + Enter with nothing typed opens the chat and sends nothing
     When I press Say on the Chats row "order"
+    And I mark the wire
     And I press "ControlOrMeta+Enter"
     Then the command palette is closed
     And the Chats row "order" is current
-    And the Chats row "order" no longer says Sent
+    And nothing was sent to a chat since the mark
 
   # ── the chat's name, everywhere it is said ────────────────────────────
 
@@ -229,19 +240,24 @@ Feature: Saying something to a chat without opening it
 
   # ── the line above Enter, said before Enter, and what the send then does ─
 
-  Scenario: A chat whose agent keeps a message: the line says so, and the message waits its turn
+  Scenario: A chat whose agent advertised a queue: the line says it keeps the message, which waits its turn
     When I ask the agent "hold"
     Then the agent is working
     When I press Say on the Chats row "order"
     Then the line above Enter means "kept"
+    And the line above Enter reads "order the new cabinets is working. Claude Code keeps your message and answers it when this turn is over."
+    And the line above Enter is drawn plain
     When I type "after this turn" into the palette
     And I press "Enter"
     Then the chat shows my message "after this turn" as waiting
     When the agent is released
     Then the agent's answer mentions "after this turn"
+    And the Say turns draw a tool call as one line
 
+  # THE AGENT'S OWN WORD AT ITS HANDSHAKE: the Codex stand-in advertises
+  # steering and no queue, so a busy send is steered into the running turn.
   @codex
-  Scenario: A chat whose agent takes a message into the running turn: the line says so
+  Scenario: A chat whose agent steers a busy send into its turn: the line says so, and the message goes in
     When I open the "Codex" agent on node "install"
     And the node agent's fold is ready
     And I ask the agent "hold"
@@ -249,7 +265,14 @@ Feature: Saying something to a chat without opening it
     When I press Say on the Chats row "install"
     Then the line above Enter means "taken"
     And the line above Enter reads "install the cabinets is working. Your message goes into what Codex is doing now."
+    And the line above Enter is drawn plain
+    When I type "second message" into the palette
+    And I press "Enter"
+    Then the agent's answer mentions "steered mid-turn: second message"
+    And the agent is working
 
+  # THE PLUGIN'S WORD, where the handshake says nothing: Oh My Pi advertises
+  # neither a queue nor steering, and its plugin declares the turn ends.
   @omp
   Scenario: A chat whose agent ends the running turn: the line says so, loudly, and the turn ends for the message
     When I open the "Oh My Pi" agent on node "install"
@@ -258,11 +281,32 @@ Feature: Saying something to a chat without opening it
     Then the chat shows a running tool call
     When I press Say on the Chats row "install"
     Then the line above Enter means "ends"
+    And the line above Enter reads "install the cabinets is working. Oh My Pi stops what it is doing and answers this instead."
     And the line above Enter is drawn so it cannot be missed
     When I type "hello" into the palette
     And I press "Enter"
     Then the chat says the turn was cancelled
     And the chat eventually shows "omp says: hello"
+
+  # NOTHING SAID, by the agent or its plugin: a Claude Code stand-in whose
+  # handshake advertises nothing. Its plugin declares nothing either, so the
+  # box makes no promise for it — the same rule the composer keeps.
+  Scenario: A chat whose agent said nothing about a message mid-turn: the line says so, loudly
+    When the agent advertises nothing about itself
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
+    And the composer says nothing about queueing
+    When I press Say on the Chats row "install"
+    Then the line above Enter means "unsaid"
+    And the line above Enter reads "install the cabinets is working. Claude Code has not said what it does with a message while it works."
+    And the line above Enter is drawn so it cannot be missed
+    When I type "after all that" into the palette
+    And I press "Enter"
+    Then the chat shows my message "after all that" as waiting
+    When the agent is released
+    Then the agent's answer mentions "after all that"
 
   @node-idle-fast
   Scenario: A chat that falls asleep under the box is said to be asleep, and Enter wakes it and sends
@@ -282,12 +326,39 @@ Feature: Saying something to a chat without opening it
     And the Chats row "order" stands "idle"
     And the page has not reloaded
 
+  # PUT TO SLEEP BY HAND while the box is open: from a second browser tab,
+  # which is how a person with two windows does it — the palette is modal in
+  # the one it is open in.
+  Scenario: A chat put to sleep from another window while the box is open on it is said to be asleep, and Enter wakes it and sends
+    Given I mark the page
+    When I ask the agent "remember the alcove"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    Then the line above Enter means "idle"
+    When I open another browser tab
+    And I open the Chats menu of "order"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "order" stands "asleep"
+    When I use the original browser tab
+    Then the line above Enter means "asleep"
+    And the line above Enter reads "order the new cabinets is asleep. Enter wakes it and sends this."
+    And Say to a chat is aimed at "order"
+    When I type "awake again" into the palette
+    And I press "Enter"
+    Then the Chats row "order" says Sent
+    And the agent's answer mentions "awake again"
+    And the Chats row "order" stands "idle"
+    And the page has not reloaded
+
   # ── what the box reads, and what it asks for ──────────────────────────
 
   @wire
-  Scenario: Opening the box asks the server for no conversation: it reads the one already held
-    When I press Say on the Chats row "order", marking the wire first
-    Then the box asked the server for no conversation
+  Scenario: Opening the box asks the server about no conversation and opens no subscription: it reads the one already held
+    When I ask the agent "the first of two"
+    And the agent is idle
+    And I press Say on the Chats row "order", marking the wire first
+    Then the Say turns show "the first of two"
+    And the box asked the server about no conversation
 
   Scenario: Asleep chats are not offered; a chat that wakes is, and one that sleeps is not
     When I open the Chats menu of "kitchen"
@@ -318,6 +389,197 @@ Feature: Saying something to a chat without opening it
 
   # ── the decisions, one each ───────────────────────────────────────────
 
+  @wire
+  Scenario: The box takes no file and offers no command list
+    When I press Say on the Chats row "order"
+    And I mark the wire
+    And I give the Say box a file, by a drop and by a paste
+    And I type "/" into the palette
+    Then the Say box offers no command list
+    And the Say box holds "/"
+    And nothing was uploaded since the mark
+    And nothing was sent to a chat since the mark
+
+  # A SEND REFUSED FOR WANT OF A SEAT. The chat the box is open on is put to
+  # sleep from a second browser tab, and eight agents are started there, each
+  # left holding a question so none can be put to sleep to make room. The
+  # first tab is on another outline, so nothing there holds a seat.
+  Scenario: A send refused for want of a seat says why in the box and keeps the words, and Enter sends them once a seat is free
+    When I ask the agent "remember the alcove"
+    And the agent is idle
+    And I rewrite "capacity.olai" as:
+      """
+      {"id":"task-1","ord":"a0","title":"capacity task 1"}
+      {"id":"task-2","ord":"a1","title":"capacity task 2"}
+      {"id":"task-3","ord":"a2","title":"capacity task 3"}
+      {"id":"task-4","ord":"a3","title":"capacity task 4"}
+      {"id":"task-5","ord":"a4","title":"capacity task 5"}
+      {"id":"task-6","ord":"a5","title":"capacity task 6"}
+      {"id":"task-7","ord":"a6","title":"capacity task 7"}
+      {"id":"task-8","ord":"a7","title":"capacity task 8"}
+      """
+    And I click the outline "yard.olai"
+    And I press Say on the Chats row "order"
+    When I open another browser tab
+    And I open the Chats menu of "order"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "order" stands "asleep"
+    When I open the outline "capacity.olai"
+    And I open the node menu of "task-1"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 1"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-2"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 2"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-3"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 3"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-4"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 4"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-5"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 5"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-6"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 6"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-7"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 7"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-8"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 8"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I use the original browser tab
+    Then the line above Enter means "asleep"
+    When I type "words for a full house" into the palette
+    And I press "Enter"
+    Then the palette says "All 8 agents are awake — put one to sleep in Chats. Your message was kept."
+    And the Say box holds "words for a full house"
+    And Say to a chat is aimed at "order"
+    And the agent "order" stands "asleep"
+    # A SEAT FREES, and the same words go with the next Enter.
+    When I use the other browser tab
+    And I open the Chats menu of "task-1"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "task-1" stands "asleep"
+    When I use the original browser tab
+    And I press "Enter"
+    Then the Chats row "order" says Sent
+    And the Say box holds ""
+    And the Say turns show "words for a full house"
+    And the agent "order" stands "idle"
+
+  Scenario: A send refused for want of a seat with Cmd/Ctrl + Enter still opens the chat, with the words in its box and the reason on the conversation
+    When I ask the agent "remember the alcove"
+    And the agent is idle
+    And I rewrite "capacity.olai" as:
+      """
+      {"id":"task-1","ord":"a0","title":"capacity task 1"}
+      {"id":"task-2","ord":"a1","title":"capacity task 2"}
+      {"id":"task-3","ord":"a2","title":"capacity task 3"}
+      {"id":"task-4","ord":"a3","title":"capacity task 4"}
+      {"id":"task-5","ord":"a4","title":"capacity task 5"}
+      {"id":"task-6","ord":"a5","title":"capacity task 6"}
+      {"id":"task-7","ord":"a6","title":"capacity task 7"}
+      {"id":"task-8","ord":"a7","title":"capacity task 8"}
+      """
+    And I click the outline "yard.olai"
+    And I press Say on the Chats row "order"
+    When I open another browser tab
+    And I open the Chats menu of "order"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "order" stands "asleep"
+    When I open the outline "capacity.olai"
+    And I open the node menu of "task-1"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 1"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-2"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 2"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-3"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 3"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-4"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 4"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-5"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 5"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-6"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 6"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-7"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 7"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I open the node menu of "task-8"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 8"
+    And the node agent's fold is ready
+    And I ask the agent "askstrict"
+    Then the chat shows a question
+    When I use the original browser tab
+    And I type "words for the chat itself" into the palette
+    And I press "ControlOrMeta+Enter"
+    Then the command palette is closed
+    And the Chats row "order" is current
+    And the panel is waiting for a seat, saying "All 8 agents are awake — put one to sleep in Chats."
+    And the chat refusal says "All 8 agents are awake — put one to sleep in Chats. Your message was kept."
+    And the agent "order" stands "asleep"
+    # THE WORDS ARE THE CHAT'S OWN: when a seat frees, the chat opens where it
+    # waited, and its box holds them.
+    When I use the other browser tab
+    And I open the Chats menu of "task-1"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "task-1" stands "asleep"
+    When I use the original browser tab
+    Then the agent "order" stands "idle"
+    And the chat input reads "words for the chat itself"
+
   Scenario: A draft belongs to the chat: words left in the box are in the chat's own box
     When I press Say on the Chats row "order"
     And I type "half a thought" into the palette
@@ -339,6 +601,16 @@ Feature: Saying something to a chat without opening it
     Then the Chats row "order" stands "idle"
     And the Chats row "order" is not unread
 
+  # THE CONTROL for the one above: a reply the box is not aimed at does mark
+  # its chat's row unread, so "not unread" there is the box's doing.
+  Scenario: A reply to a chat the box is not open on still marks that chat's row unread
+    When I ask the agent "hold"
+    Then the agent is working
+    When I close the agent fold
+    And I press Say on the Chats row "kitchen"
+    And the agent is released
+    Then the Chats row "order" is unread
+
   @alerts
   Scenario: A chat the box is not open on still raises its question
     Given the notification worker is ready
@@ -356,15 +628,18 @@ Feature: Saying something to a chat without opening it
     And I press "ControlOrMeta+Enter"
     Then the agent's answer mentions "sent with the other key"
 
-  Scenario: Ctrl + Enter in a row's completion list is not taken by the list or by the palette
+  Scenario: Ctrl + Enter in a row's completion list still marks the row done, and is not taken by the list or by the palette
     # The list layer answers the second way only to the palette's box, so a
-    # completion list inside a row reads the key as nothing, as it did: it
-    # neither takes the highlighted suggestion nor opens anything.
+    # completion list inside a row reads the key as it did: the row's mark,
+    # with the typed words kept as typed and the highlighted suggestion not
+    # taken.
+    Given I show the done nodes
     When I click the title of "install"
     And I type " #ho"
     Then the completions list "#home"
     When I press "Control+Enter"
-    Then the command palette is closed
+    Then the node "install" has status "done"
+    And the command palette is closed
     And "house.olai" holds a node titled "install the cabinets #ho"
 
   @phone
@@ -379,7 +654,8 @@ Feature: Saying something to a chat without opening it
     And I press the palette submit
     Then the Say turns show "from the phone"
     When I type "and open it" into the palette
-    And I press Send and open
+    Then the palette's second way names no key
+    When I press Send and open
     Then the command palette is closed
     And pane 1 is showing "/chat/order"
 

@@ -114,6 +114,7 @@ export function LevelView(props: {
                     href={actionHref(router.routes, item().action)}
                     onNavigate={props.onNavigate}
                     label={item().label}
+                    mark={item().mark}
                     from={item().from}
                     needles={props.needles}
                     hint={item().hint ?? (item().action.kind === "level" ? "›" : undefined)}
@@ -209,7 +210,9 @@ export function LevelView(props: {
                 <span hidden={!busy()}>Working…</span>
               </button>
               {/* THE SECOND WAY, where the level offers one: its own button,
-                  and the key that takes it, spelled for this machine. */}
+                  and the key that takes it, spelled for this machine — and
+                  drawn only where there is such a key: a touch screen with no
+                  pointer that hovers has no ⌘ or Ctrl to press. */}
               <Show when={level().second}>{(second) =>
                 <button
                   type="button"
@@ -219,7 +222,7 @@ export function LevelView(props: {
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => props.onSubmit(true)}
                 >
-                  <kbd>{isApplePlatform() ? "⌘↵" : "Ctrl+↵"}</kbd> {second().label}
+                  <span class="[@media(hover:none)_and_(pointer:coarse)]:hidden" data-testid={TESTID.paletteSubmitSecondKey}><kbd>{isApplePlatform() ? "⌘↵" : "Ctrl+↵"}</kbd>{" "}</span>{second().label}
                 </button>}
               </Show>
               <Show when={(props.options ?? []).length > 0}>

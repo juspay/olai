@@ -112,10 +112,10 @@ describe("who is offered", () => {
   })
 
   test("what a message mid-turn does travels from the registration to the row a person picks, and absent stays absent", () => {
-    const declared: Engine = { ...present("kept"), midTurn: "kept" }
+    const declared: Engine = { ...present("ends"), midTurn: "ends" }
     const found = table([declared, present("silent")])
     expect(pickable(found)).toEqual([
-      { id: "kept", name: "kept (a name)", midTurn: "kept" },
+      { id: "ends", name: "ends (a name)", midTurn: "ends" },
       { id: "silent", name: "silent (a name)" },
     ])
   })

@@ -539,10 +539,10 @@ describe("which rows have a task still out", () => {
   })
 })
 
-test("an agent's mid-turn word crosses the wire as one of three, and an unknown word is refused", () => {
+test("a plugin's mid-turn word crosses the wire as the one word a handshake cannot say, and the words it can say are refused", () => {
   const agent = { kind: "agent", id: "one", name: "One", steers: false, queues: false, methods: [] } as const
   const decode = Schema.decodeUnknownSync(Talking)
-  for (const word of ["kept", "taken", "ends"] as const) expect(decode({ ...agent, midTurn: word })).toEqual({ ...agent, midTurn: word })
+  expect(decode({ ...agent, midTurn: "ends" })).toEqual({ ...agent, midTurn: "ends" })
   expect(decode(agent)).toEqual(agent)
-  expect(() => decode({ ...agent, midTurn: "waits" })).toThrow()
+  for (const word of ["kept", "taken", "waits"]) expect(() => decode({ ...agent, midTurn: word })).toThrow()
 })

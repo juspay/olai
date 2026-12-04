@@ -1181,18 +1181,16 @@ export const Talking = Schema.Union([
      */
     queues: Schema.Boolean,
     /**
-     * ... and WHAT A PLAIN MESSAGE SENT WHILE IT IS WORKING DOES, in the agent
-     * plugin's own word (`@olai/plugin-api`'s `Registering.midTurn`): `kept`
-     * and answered after the turn, `taken` into the running turn, or the turn
-     * `ends` and the new message is answered. Absent is "not said": the
-     * plugin declared nothing, and nothing is promised for it.
+     * ... and what the agent PLUGIN declared about a plain message sent while
+     * it works, where the handshake cannot say it (`@olai/plugin-api`'s
+     * `Registering.midTurn`): today only that the running turn `ends` and the
+     * new message is answered. Absent is "not declared".
      *
-     * A STATIC fact of the plugin, where {@link queues} is what the agent
-     * advertised at its handshake. The composer's *Messages wait their turn*
-     * and the palette's quick send both read this one, so the two cannot
-     * disagree about one agent.
+     * Read only where {@link queues} and {@link steers} say nothing: what the
+     * running agent advertised decides first, so the palette's quick send never
+     * says more about a conversation than its own agent said.
      */
-    midTurn: Schema.optionalKey(Schema.Literals(["kept", "taken", "ends"])),
+    midTurn: Schema.optionalKey(Schema.Literal("ends")),
     /**
      * HOW TO SIGN IN, when the agent offers a way at all — the handshake's
      * `authMethods`, as `@kolu/acp/wire` spells it ({@link AuthMethod}).

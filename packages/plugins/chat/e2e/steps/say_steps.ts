@@ -15,6 +15,7 @@ import { TESTID } from "../../src/testids.ts";
 import { revealChat } from "./node_agent_sidebar_steps.ts";
 import { titleOf } from "@olai/tests/harness/dragging.ts";
 import { TITLE_EDITOR } from "@olai/tests/harness/world.ts";
+import { CHAT_TOOL, CHAT_TOOL_DETAIL, CHAT_TOOL_FOLD } from "../selectors.ts";
 
 const ROSTER = selector(TESTID.agentRoster);
 const ROW = selector(TESTID.agentRow);
@@ -27,13 +28,20 @@ const SUBMIT = selector(NAV.paletteSubmit);
 const chatsRow = (world: OlaiWorld, name: string) =>
   world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
 
-/** Where the window is: its address, which lane is in front and which pane
- *  has the caret — what a send that "stays" must leave as it was. */
-const whereAmI = async (world: OlaiWorld) => world.page.evaluate(() => ({
-  href: location.href,
-  front: [...document.querySelectorAll('[data-testid="lane"]')].findIndex((lane) => lane.getAttribute("data-lane-front") === "true"),
-  lanes: document.querySelectorAll('[data-testid="lane"]').length,
-}));
+/** Where the window is: its address, which lane is in front, how many lanes
+ *  there are, and which pane of the lane in front is focused — the pane the
+ *  caret goes back to — which is what a send that "stays" must leave as it
+ *  was. */
+const whereAmI = async (world: OlaiWorld) => world.page.evaluate(() => {
+  const lanes = [...document.querySelectorAll('[data-testid="lane"]')];
+  const front = lanes.find((lane) => lane.getAttribute("data-lane-front") === "true") ?? document.body;
+  return {
+    href: location.href,
+    front: lanes.indexOf(front),
+    lanes: lanes.length,
+    pane: front.querySelector('[data-pane][data-pane-focused="true"]')?.getAttribute("data-pane") ?? null,
+  };
+});
 const noted = new WeakMap<OlaiWorld, Awaited<ReturnType<typeof whereAmI>>>();
 
 When("I press Say on the Chats row {string}", async function (this: OlaiWorld, name: string) {
@@ -60,6 +68,15 @@ Then("Say to a chat lists {string}", async function (this: OlaiWorld, names: str
     const ids = await this.page.locator(`${PALETTE} ${PALETTE_ITEM}`).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-id")));
     return JSON.stringify(ids) === JSON.stringify(want);
   }, `Say to a chat to list ${names}`);
+});
+
+/** Each chat the choosing step lists wears its state dot, saying how it
+ *  stands as its row in **Chats** does. */
+Then("every chat Say to a chat lists wears its state dot", async function (this: OlaiWorld) {
+  const rows = this.page.locator(`${PALETTE} ${PALETTE_ITEM}`);
+  await rows.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const dots = await rows.evaluateAll((all, dot) => all.map((row) => row.querySelector(dot)?.getAttribute("data-standing") ?? null), selector(TESTID.chatSayDot));
+  assert.ok(dots.every((standing) => standing !== null), `a listed chat wears no state dot: ${JSON.stringify(dots)}`);
 });
 
 Then("no chat is lit in Say to a chat", async function (this: OlaiWorld) {
@@ -101,8 +118,24 @@ Then("the line above Enter means {string}", async function (this: OlaiWorld, mea
     `the line above Enter to mean ${meaning}`);
 });
 
+/** LOUD BY MORE THAN A COLOUR: the warning glyph drawn before the words, the
+ *  heavier weight, and the line announced when it changes. */
 Then("the line above Enter is drawn so it cannot be missed", async function (this: OlaiWorld) {
-  assert.equal(await this.page.locator(LINE).getAttribute("data-loud"), "true");
+  const line = this.page.locator(LINE);
+  assert.equal(await line.getAttribute("data-loud"), "true");
+  assert.equal(await line.getAttribute("aria-live"), "polite", "the line is announced when it changes");
+  const drawn = await line.evaluate((element) => ({
+    glyph: getComputedStyle(element, "::before").content,
+    weight: Number(getComputedStyle(element).fontWeight),
+  }));
+  assert.equal(drawn.glyph, '"⚠"', "a loud line wears a warning glyph, not only a colour");
+  assert.ok(drawn.weight >= 500, `a loud line is set heavier than the plain one (weight ${drawn.weight})`);
+});
+
+Then("the line above Enter is drawn plain", async function (this: OlaiWorld) {
+  const line = this.page.locator(LINE);
+  assert.equal(await line.getAttribute("data-loud"), "false");
+  assert.equal(await line.evaluate((element) => getComputedStyle(element, "::before").content), "none", "a plain line wears no warning glyph");
 });
 
 Then("the Enter hint reads {string}", async function (this: OlaiWorld, words: string) {
@@ -121,6 +154,7 @@ When("I note where I am", async function (this: OlaiWorld) {
 Then("I am where I was", async function (this: OlaiWorld) {
   const was = noted.get(this);
   assert.ok(was !== undefined, "nothing was noted");
+  assert.ok(was.pane !== null, "the note found no focused pane, so it holds nothing about one");
   assert.deepEqual(await whereAmI(this), was);
 });
 
@@ -129,8 +163,12 @@ Then("the Chats row {string} says Sent", async function (this: OlaiWorld, name: 
   await chatsRow(this, name).locator(selector(TESTID.agentSent)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
-Then("the Chats row {string} no longer says Sent", async function (this: OlaiWorld, name: string) {
-  await chatsRow(this, name).locator(selector(TESTID.agentSent)).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+/** NOTHING WENT TO ANY CHAT: no message and no answer left this tab since the
+ *  mark. Counted on the wire, because "nothing reached the chat" is not a
+ *  thing the page can show by leaving something out. */
+Then("nothing was sent to a chat since the mark", async function (this: OlaiWorld) {
+  assert.equal(this.socketAskedSince("conversation/send"), 0, "a message was sent");
+  assert.equal(this.socketAskedSince("conversation/answer"), 0, "an answer was sent");
 });
 
 When("I press Open this chat", async function (this: OlaiWorld) {
@@ -156,6 +194,18 @@ Then("the Say turns do not show {string}", async function (this: OlaiWorld, word
 
 Then("the Say turns say earlier messages are in the chat", async function (this: OlaiWorld) {
   await this.page.locator(`${TURNS} ${selector(TESTID.chatSayEarlier)}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+/** A TOOL CALL IN THE TWO TURNS IS ITS ONE-LINE HEAD: its line is drawn, what
+ *  it was called with is folded away, and it stands no taller than a line. */
+Then("the Say turns draw a tool call as one line", async function (this: OlaiWorld) {
+  const tool = this.page.locator(`${TURNS} ${CHAT_TOOL}`).first();
+  await tool.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const head = tool.locator(CHAT_TOOL_FOLD).first();
+  await head.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await this.page.locator(`${TURNS} ${CHAT_TOOL_DETAIL}`).count(), 0, "a tool call's detail is drawn open in the two turns");
+  const tall = await tool.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: parseFloat(getComputedStyle(element).lineHeight) || 20 }));
+  assert.ok(tall.height < tall.line * 2.5, `the tool call stands ${tall.height}px, more than one line of ${tall.line}px`);
 });
 
 Then("the Say turns scroll, and stand at their end", async function (this: OlaiWorld) {
@@ -229,9 +279,40 @@ Then("the second hint reads {string}", async function (this: OlaiWorld, words: s
   }, `the second hint to read "${words}"`);
 });
 
-Then("the palette offers no second way", async function (this: OlaiWorld) {
-  await this.page.locator(selector(NAV.paletteSubmit)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.equal(await this.page.locator(SECOND).count(), 0, "a step that declares no second way drew a second button");
+// ── what the box does not take ──────────────────────────────────────────
+
+/** A FILE GIVEN TO THE BOX, by a drop and by a paste — the two ways the
+ *  chat's own box takes one — built as the browser builds them. */
+When("I give the Say box a file, by a drop and by a paste", async function (this: OlaiWorld) {
+  await this.page.locator(PALETTE_INPUT).evaluate((box) => {
+    const transfer = () => {
+      const given = new DataTransfer();
+      given.items.add(new File([new Uint8Array(5).fill(97)], "notes.txt", { type: "text/plain" }));
+      return given;
+    };
+    for (const kind of ["dragenter", "dragover", "drop"]) {
+      box.dispatchEvent(new DragEvent(kind, { dataTransfer: transfer(), bubbles: true, cancelable: true }));
+    }
+    box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer(), bubbles: true, cancelable: true }));
+  });
+});
+
+Then("nothing was uploaded since the mark", async function (this: OlaiWorld) {
+  assert.equal(this.socketAskedSince("conversation/attach"), 0, "a file was uploaded through the box");
+});
+
+/** NO COMMAND LIST: a `/` typed in the box is a slash, offered nothing — no
+ *  completion list in the palette, and no rows of the palette's. (The words
+ *  are the chat's draft, so a composer of that chat open behind the palette
+ *  may offer its own list for them; that list is the composer's, not the
+ *  box's.) */
+Then("the Say box offers no command list", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await this.page.locator(PALETTE_INPUT).inputValue()).includes("/"), "the slash to be typed");
+  // READ AFTER TWO FRAMES, not polled: the absence has to be true once the
+  // keystroke has been drawn, and a poll would pass on a list that came late.
+  await this.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  assert.equal(await this.page.locator(`${PALETTE} ${selector(TESTID.chatCompletion)}`).count(), 0, "the box draws a command list");
+  assert.equal(await this.page.locator(`${PALETTE} ${PALETTE_ITEM}`).count(), 0, "the palette lists rows under the box");
 });
 
 When("I press Send and open", async function (this: OlaiWorld) {
@@ -283,22 +364,34 @@ Then("the caret is back where it was", async function (this: OlaiWorld) {
     `the caret to be back on ${JSON.stringify(was)}`);
 });
 
-/** OPENING THE BOX ASKS THE SERVER FOR NOTHING NEW: no subscription, no rows.
- *  Counted off what this tab sent on its socket after the mark: every frame
- *  about a conversation, less the one a reading that is watched sends to say
- *  it has read the reply (`conversation/seen`). */
+/** OPENING THE BOX ASKS THE SERVER FOR NO CONVERSATION. Counted off
+ *  EVERYTHING this tab sent on its socket after the mark — every subscription
+ *  and every call, whatever it is about (a conversation's state or transcript,
+ *  a link's card) — less two that are not about a conversation: the call a
+ *  reading that is watched sends to say it has read the reply
+ *  (`conversation/seen`), and the one a drawn message makes for the names of
+ *  the rows it is about (`nodes/named`), which the transcript's row makes
+ *  wherever it is drawn. */
+const wireFrom = new WeakMap<OlaiWorld, number>();
 When("I press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
-  this.markWire();
   await this.showSidebar();
   await revealChat(this, this.nodeId(name));
   const row = chatsRow(this, name);
   await row.hover();
-  await this.press(this.page.locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`));
+  const button = this.page.locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`);
+  await button.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  this.markWire();
+  wireFrom.set(this, this.socketAsks?.length ?? 0);
+  await this.press(button);
   await this.page.locator(`${SAY}${attr("data-chat", this.nodeId(name))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  // THE TWO TURNS ARE DRAWN before anything is counted: what the box shows is
+  // what it would have had to ask for.
+  await this.page.locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
-Then("the box asked the server for no conversation", async function (this: OlaiWorld) {
-  const about = this.socketAskedSince("conversation");
-  const read = this.socketAskedSince("conversation/seen");
-  assert.equal(about - read, 0, `opening the box asked the server about a conversation ${about - read} time(s)`);
+const ALLOWED = ["conversation/seen", "nodes/named"];
+Then("the box asked the server about no conversation", async function (this: OlaiWorld) {
+  const frames = (this.socketAsks ?? []).slice(wireFrom.get(this) ?? 0).filter((frame) => !ALLOWED.some((tag) => frame.includes(tag)));
+  const asked = this.socketAskedSince() - ALLOWED.reduce((sum, tag) => sum + this.socketAskedSince(tag), 0);
+  assert.equal(asked, 0, `opening the box asked the server ${asked} time(s): ${frames.map((frame) => frame.slice(0, 160)).join(" | ")}`);
 });

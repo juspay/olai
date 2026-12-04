@@ -74,6 +74,6 @@ describe("which Antigravity CLI this engine starts", () => {
   })
 })
 
-test("Antigravity CLI declares nothing about a message sent mid-turn, which reads as not said", () => {
+test("Antigravity CLI declares nothing beyond its handshake about a message sent mid-turn", () => {
   expect(ENGINE.midTurn).toBeUndefined()
 })

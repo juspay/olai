@@ -236,7 +236,3 @@ describe("telling Claude Code where to compact", () => {
     ])
   })
 })
-
-test("a message sent while Claude Code works is declared kept, answered after the turn", () => {
-  expect(ENGINE.midTurn).toBe("kept")
-})
