@@ -95,12 +95,18 @@ export const focusAgent = (nav: PressDoors, row: Row): void => {
  * caret, in the tab in front, reusing a pane already there — and where a pane
  * of this tab already shows it, that pane is focused instead, the drawn-once
  * rule (`./beside.ts`).
+ *
+ * `Alt` + `Shift` asks for a pane of its OWN — the app's "open in a new pane"
+ * everywhere else — so it skips the drawn-once rule and forces one. The row's
+ * press spends it: the row's href is the PAIR now (`../agents/Agents.tsx`),
+ * and a modifier the app owns must not be left to an address that would open
+ * the subject as well.
  */
 export type BesideDoors = Pick<NavigationRouter, "panes" | "focus" | "focusIndex" | "openRight">
-export const besideAgent = (nav: BesideDoors, row: Row): void => {
-  const at = drawnIn(nav.panes().map((pane) => pane.route()), row.id)
+export const besideAgent = (nav: BesideDoors, row: Row, forceNew = false): void => {
+  const at = forceNew ? null : drawnIn(nav.panes().map((pane) => pane.route()), row.id)
   if (at !== null) nav.focus(at)
-  else nav.openRight(nav.focusIndex(), chatRouteOf(itemOf(row.id)))
+  else nav.openRight(nav.focusIndex(), chatRouteOf(itemOf(row.id)), forceNew)
   agentReadings()?.visit(row.id)
 }
 /**

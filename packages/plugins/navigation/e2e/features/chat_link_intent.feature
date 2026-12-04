@@ -52,9 +52,10 @@ Feature: Chat references share the app link vocabulary
       | Alt | 1 |
       | Alt-Shift | 1 |
 
-  # A CHAT HAS ITS OWN ADDRESS, and the roster's rows are links to it like any
-  # other: the gestures are the pane vocabulary, unchanged.
-  Scenario Outline: The agent roster row opens the chat's own page
+  # A CHAT HAS ITS OWN ADDRESS, and the roster's rows carry the PAIR that
+  # address belongs in: the row or document on the left, the conversation on
+  # the right with the caret. The gestures are the pane vocabulary, unchanged.
+  Scenario Outline: The agent roster row opens the chat beside the row it is about
     When I activate the unified "roster" link with "<gesture>"
     Then pane <pane> is showing "/chat/kitchen"
     And there are <count> panes
@@ -62,14 +63,15 @@ Feature: Chat references share the app link vocabulary
 
     Examples:
       | gesture   | pane | count |
-      | click     | 0    | 1     |
-      | Enter     | 0    | 1     |
+      | click     | 1    | 2     |
+      | Enter     | 1    | 2     |
       | Alt       | 1    | 2     |
       | Alt-Shift | 1    | 2     |
 
   Scenario: A roster row lands on the conversation, not the file that holds it
     When I activate the unified "roster" link with "click"
-    Then the address is "/chat/kitchen"
+    Then pane 1 is showing "/chat/kitchen"
+    And pane 0 is showing "/zoom/#kitchen"
     # THE CHAT IS NOT INSIDE ANYTHING: its page is headed by the name of the
     # row it belongs to and draws no trail above it.
     And the chat page shows no breadcrumb
@@ -87,7 +89,9 @@ Feature: Chat references share the app link vocabulary
     Then the unified link menu offers Open in new tab
 
   Scenario: Roster anchors retain browser gestures, preview and the tab menu
-    Then the unified "roster" link leads to "/chat/kitchen"
+    # THE ROW CARRIES THE PAIR, so a gesture the browser keeps opens the node
+    # beside its conversation rather than the conversation on its own.
+    Then the unified "roster" link leads to the panes "/zoom/#kitchen" and "/chat/kitchen"
     And the unified "roster" link leaves "Ctrl" to the browser
     And the unified "roster" link leaves "Meta" to the browser
     And the unified "roster" link leaves "middle" to the browser

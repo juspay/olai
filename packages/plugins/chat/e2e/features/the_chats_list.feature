@@ -73,7 +73,7 @@ Feature: The Chats list is the first thing in the column
     And I ask the agent "ask"
     Then the chat shows a question
     And the agent "hinges" stands "needs-you"
-    And the Chats row "hinges" has waiting questions
+    And the Chats row "hinges" has 1 waiting questions
     # ...and the same number beside the heading, which is the column's alarm.
     And the Chats count reads "1 needs you"
     When the agent is released
@@ -170,18 +170,9 @@ Feature: The Chats list is the first thing in the column
     When I press the Asleep fold
     Then the agent "hinges" stands "asleep"
     # A SEAT IS A PROCESS, so what puts the row back among the seated ones is
-    # opening the conversation again — and then it is in its place by name,
-    # with nothing left to fold.
-    #
-    # THE RELOAD IS NOT DECORATION. Pressed in the same tab that handed the
-    # seat back, the row draws the stored conversation and seats nothing: the
-    # row stays under the fold and the first message typed there is refused
-    # with "the conversation changed; this action was not applied". That is
-    # reported rather than asserted here; what this scenario is about is the
-    # list, and a person coming back to the app is where the list has to be
-    # right.
-    When I reload the page
-    And I press the Chats row "hinges"
+    # opening the conversation again, in the same tab that put it to sleep —
+    # and then it is in its place by name, with nothing left to fold.
+    When I press the Chats row "hinges"
     Then the chat page conversation is ready
     And the agent "hinges" stands "idle"
     And Chats lists "install hinges"
@@ -291,8 +282,8 @@ Feature: The Chats list is the first thing in the column
     Then Chats lists "install hinges"
     When I collapse the sidebar
     Then the sidebar rail is showing
-    # THE LIST'S OWN ORDER, with each mark's standing readable as data rather
-    # than off the colour of a dot.
+    # THE LIST'S OWN ORDER, with each mark's standing in the name a reader
+    # hears — *pick the hinges, Idle* — rather than only in the dot's colour.
     And the Chats strip holds "install hinges"
     And the Chats strip mark "install" stands "working"
     And the Chats strip mark "hinges" stands "idle"
@@ -308,6 +299,44 @@ Feature: The Chats list is the first thing in the column
     And pane 1 is focused
     When the agent is released
     Then there should be no page errors
+
+  # ── every way of opening a row lands on the same pair ────────────────
+  #
+  # A row is a link, and a link has gestures a press handler never sees: the
+  # menu the right button opens, `Ctrl`/`Cmd` + click, the middle button. Each
+  # of them is the browser following the row's href, so the href must spell
+  # the PAIR the plain press opens. A row whose href were the conversation
+  # alone would leave a tab with no subject beside it, and every later press
+  # would bring that lone tab forward.
+
+  Scenario: Open in new tab on a row opens the subject beside the conversation
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "hinges"
+    And the node agent's fold is ready
+    Then there is 1 tab
+    When I open the link menu of the Chats row "hinges"
+    And I choose "Open in new tab" from the Chats row's link menu
+    Then there are 2 tabs
+    # BEHIND, as that entry always opens: the outline is still in front.
+    And tab 0 is in front
+    # ...AND WHAT IS IN IT is the desk a plain press opens, both panes.
+    When I press tab 1
+    Then there are 2 panes
+    And pane 0 is showing "/zoom/#hinges"
+    And pane 1 is showing "/chat/hinges"
+    And there should be no page errors
+
+  Scenario: A modifier click and a middle click open the same pair in a browser tab
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "hinges"
+    And the node agent's fold is ready
+    When I meta-click the Chats row "hinges" into a browser tab
+    Then the browser tab it opened shows "/zoom/#hinges" beside "/chat/hinges"
+    When I middle-click the Chats row "hinges" into a browser tab
+    Then the browser tab it opened shows "/zoom/#hinges" beside "/chat/hinges"
+    And there should be no page errors
 
   # ── the phone ────────────────────────────────────────────────────────
 

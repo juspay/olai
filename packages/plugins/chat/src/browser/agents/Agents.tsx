@@ -12,6 +12,15 @@
  * A press goes to the chat's own tab (`./focus.ts`'s `focusAgent`); `Alt` +
  * click, or *Open beside* in the row's `•••`, puts the conversation in the pane
  * to the right instead (`besideAgent`).
+ *
+ * THE ROW'S HREF IS THE PAIR, not the chat's page alone (`./focus.ts`'s
+ * `pairOf`, spelled as a workspace address). Every gesture a link has —
+ * *Open in new tab* in the `•••` and in the link menu, `Cmd`/`Ctrl` + click,
+ * a middle button — is the browser following that href in a tab of its own,
+ * and a door that landed on the conversation alone would leave the person
+ * with a lone tab every later press then brings forward, with no subject
+ * beside it. The plain press still goes through `focusAgent`, which can do
+ * what an address cannot: find the tab that already holds this chat.
  */
 import { ChatName } from "./ChatName.tsx"
 import { surfaceOf } from "./reading.ts"
@@ -30,13 +39,11 @@ import { createNow as createTicking, outFor } from "../chat/elapsed.ts"
 import { TESTID } from "../../testids.ts"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
-import { besideAgent, focusAgent, focusNextNeeding } from "./focus.ts"
-import { drawnIn } from "./beside.ts"
-import { chatRouteOf } from "./route.ts"
+import { besideAgent, focusAgent, focusNextNeeding, pairOf } from "./focus.ts"
 import { navigation } from "../navigation.ts"
+import { hrefOfWorkspace } from "olai-plugin-navigation/workspace"
 import { intentOf } from "@olai/surface"
 import { LOOK, seated, type Row } from "./roster.ts"
-import { awake } from "../../attention.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
 import { chatsList, needingYou } from "./chats-order.ts"
 import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
@@ -57,15 +64,18 @@ const createCurrent = () => {
 }
 
 /** A press on a row: a plain one goes to the chat's own tab, `Alt` + click to
- *  the pane on the right. Any other press — a middle button, a modifier the
- *  browser keeps — is the link's own. */
+ *  the pane on the right, `Alt` + `Shift` to a pane of its own. All three are
+ *  the app's, and all three are spelled here rather than left to the href —
+ *  the href is the PAIR, and the two `Alt` gestures ask for the conversation
+ *  alone. What is left is the browser's: a middle button, `Cmd`/`Ctrl` +
+ *  click, which open that pair in a tab of their own. */
 const press = (event: MouseEvent, row: Row): void => {
   const nav = navigation()
   const intent = intentOf(event)
-  if (nav === undefined || (intent !== "go" && intent !== "right")) return
+  if (nav === undefined || intent === null) return
   event.preventDefault()
   if (intent === "go") focusAgent(nav, row)
-  else besideAgent(nav, row)
+  else besideAgent(nav, row, intent === "new-pane")
 }
 
 /** WHAT MATTERS FOR THIS STANDING, at the row's right: how long it has been
@@ -94,11 +104,15 @@ function ChatRow(props: {
   readonly ticking: () => number
 }) {
   const agents = useAgents()
-  const router = useRouter()
+  /** THE PAIR, SPELLED — `hrefOfWorkspace` rather than the router's
+   *  `layoutHref`, which is the SAVED-layout spelling and drops the focus: a
+   *  tab opened from this row must land with the caret on the conversation,
+   *  as a plain press does. */
+  const href = () => hrefOfWorkspace(pairOf(itemOf(props.row.id)))
   return <li class="group/chat relative">
     {/* THE WHOLE TITLE under the pointer, because the row truncates it. */}
     <Tip text={agents.named(props.row).name}>
-    <a href={router.routes.href(chatRouteOf(itemOf(props.row.id)))} class={`${ENTRY_SHAPE} w-full gap-2 text-left`}
+    <a href={href()} class={`${ENTRY_SHAPE} w-full gap-2 text-left`}
       data-testid={TESTID.agentRow} data-agent={props.row.id} data-engine={props.row.engine}
       data-standing={props.row.standing} aria-current={props.current ? "page" : undefined}
       data-unread={props.row.unread ? "true" : undefined}
@@ -134,13 +148,6 @@ export function Chats() {
   const needing = createMemo(() => needingYou(list().seated).length, { name: "chats.needing" })
   const ago = createNow()
   const ticking = createTicking(() => list().seated.some((row) => row.standing === "working"))
-  /** HOW MANY AWAKE CHATS HAVE THEIR PAGE DRAWN in some lane, in front or
-   *  kept hidden — the count a scenario waits on for restored tabs to finish
-   *  being drawn ahead of time (`data-drawn-chats`). */
-  const drawnChats = createMemo(() => {
-    const pages = (navigation()?.lanes() ?? []).flatMap((lane) => lane.panes().map((pane) => pane.route()))
-    return agents.rows().filter((row) => awake(row.standing) && drawnIn(pages, row.id) !== null).length
-  }, { name: "chats.drawn" })
   /** THE COUNT'S PRESS: the next chat that needs you after the one in front. */
   const goToNext = () => {
     const nav = navigation()
@@ -152,8 +159,7 @@ export function Chats() {
   // element.
   let surface: HTMLElement | undefined
   surfaceOf(() => surface, shown)
-  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}
-    data-drawn-chats={drawnChats()}>
+  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
       <span class="flex-1" />

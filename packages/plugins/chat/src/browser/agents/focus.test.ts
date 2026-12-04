@@ -92,14 +92,14 @@ describe("the order a press tries its doors in", () => {
   })
 })
 
-describe("Alt + click, and Open beside", () => {
+describe("Alt + click, Alt + Shift + click, and Open beside", () => {
   const doors = (routes: ReadonlyArray<Route>, focused: number) => {
     const asked: Array<string> = []
     const nav: BesideDoors = {
       panes: () => routes.map((route) => ({ route: () => route })) as never,
       focus: (index) => { asked.push(`focus ${index}`) },
       focusIndex: () => focused,
-      openRight: (from, route) => { asked.push(`right of ${from}: ${JSON.stringify(route)}`) },
+      openRight: (from, route, forceNew) => { asked.push(`right of ${from}${forceNew === true ? " anew" : ""}: ${JSON.stringify(route)}`) },
     }
     return { nav, asked }
   }
@@ -114,6 +114,14 @@ describe("Alt + click, and Open beside", () => {
     const { nav, asked } = doors([HOUSE, CHAT], 0)
     besideAgent(nav, row())
     expect(asked).toEqual(["focus 1"])
+  })
+
+  /** `Alt` + `Shift` is "a pane of its own" everywhere in the app, so it
+   *  opens one even where the chat is already drawn beside. */
+  test("Alt + Shift forces a new pane, drawn once or not", () => {
+    const { nav, asked } = doors([HOUSE, CHAT], 0)
+    besideAgent(nav, row(), true)
+    expect(asked).toEqual([`right of 0 anew: ${JSON.stringify(CHAT)}`])
   })
 })
 

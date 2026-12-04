@@ -28,8 +28,9 @@ import path from "node:path";
 
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
-import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT, TITLE_EDITOR } from "@olai/tests/harness/world.ts";
+import { attr, HYDRATION_TIMEOUT, PANE, POLL_TIMEOUT, TITLE_EDITOR } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import type { Page } from "@olai/tests/harness/playwright.ts";
 
 import { TESTID } from "../../src/testids.ts";
 
@@ -171,21 +172,53 @@ Then("the Chats strip holds no chats", async function (this: OlaiWorld) {
   );
 });
 
+/** HOW A STANDING IS SAID, in the words the app draws (`roster.ts`'s `LOOK`)
+ *  — written out here rather than imported, because a test that read the same
+ *  table the page reads would pass whatever that table said. */
+const SAID: Record<string, string> = {
+  "needs-you": "Needs you",
+  working: "Working…",
+  waking: "Starting…",
+  idle: "Idle",
+  gone: "Not running",
+  asleep: "Asleep",
+  unbound: "No agent",
+};
+
+/** THE STANDING A READER WITH NO COLUMN GETS: the mark's own name carries it,
+ *  since the dot beside the glyph is the only other place it is said and a dot
+ *  is not read out. The dot must also be DRAWN — asserted off the painted box
+ *  rather than off `data-standing`, which a stylesheet that dropped the dot
+ *  would still satisfy. */
 Then("the Chats strip mark {string} stands {string}", async function (this: OlaiWorld, name: string, standing: string) {
   const mark = markOf(this, name);
   await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const said = SAID[standing];
+  assert.ok(said !== undefined, `no words for the standing ${standing}`);
   await this.waitUntil(
-    async () => (await mark.getAttribute("data-standing")) === standing,
-    `the strip's mark for ${name} to stand ${standing}, and it stands ${await mark.getAttribute("data-standing")}`,
+    async () => (await mark.getAttribute("aria-label"))?.endsWith(`, ${said}`) === true,
+    `the strip's mark for ${name} to be named "…, ${said}", and it is named ${JSON.stringify(await mark.getAttribute("aria-label"))}`,
   );
+  assert.strictEqual(await mark.getAttribute("data-standing"), standing, `the strip's mark for ${name}`);
+  const dot = mark.locator("span").last();
+  await dot.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const painted = await dot.evaluate((one) => {
+    const box = one.getBoundingClientRect();
+    const style = getComputedStyle(one);
+    return { width: box.width, height: box.height, background: style.backgroundColor, border: style.borderTopWidth };
+  });
+  assert.ok(painted.width > 0 && painted.height > 0, `the strip's dot for ${name} has no box: ${JSON.stringify(painted)}`);
+  const filled = painted.background !== "rgba(0, 0, 0, 0)" && painted.background !== "transparent";
+  assert.ok(filled || parseFloat(painted.border) > 0, `the strip's dot for ${name} is not painted: ${JSON.stringify(painted)}`);
 });
 
-/** ...and its name, which is what a reader with no column to read gets: the
+/** ...and the first half of that name, which is what the chat is called: the
  *  button's own label, and the tip the pointer finds. */
 Then("the Chats strip mark {string} is named {string}", async function (this: OlaiWorld, name: string, label: string) {
   const mark = markOf(this, name);
   await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  assert.strictEqual(await mark.getAttribute("aria-label"), label, `the strip's mark for ${name}`);
+  const said = await mark.getAttribute("aria-label");
+  assert.ok(said?.startsWith(`${label}, `) === true, `the strip's mark for ${name} is named ${JSON.stringify(said)}`);
 });
 
 When("I press the Chats strip mark {string}", async function (this: OlaiWorld, name: string) {
@@ -193,6 +226,69 @@ When("I press the Chats strip mark {string}", async function (this: OlaiWorld, n
   await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
   await this.press(mark);
+});
+
+// ── every way of opening a row ─────────────────────────────────────────
+//
+// A row is a LINK, so a person has four ways of spending it: a plain press,
+// *Open in new tab* in the menu a right button opens, `Ctrl`/`Cmd` + click and
+// the middle button. The last three are the browser following the row's own
+// href, so what that href SPELLS is the whole of whether they agree with the
+// press — and the href spells the pair (`../../src/browser/agents/focus.ts`'s
+// `pairOf`), which is what these steps read back off the page that opens.
+
+/** The page a gesture opened in a browser tab of its own, kept for the step
+ *  that reads it and closed there. */
+let openedTab: Page | null = null;
+
+When("I open the link menu of the Chats row {string}", async function (this: OlaiWorld, name: string) {
+  await this.showSidebar();
+  const row = rowOf(this, name);
+  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  this.activeAgent = name;
+  await row.click({ button: "right" });
+});
+
+When("I choose {string} from the Chats row's link menu", async function (this: OlaiWorld, entry: string) {
+  const item = this.page.getByRole("menuitem", { name: entry, exact: true });
+  await item.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await item.click();
+});
+
+/** `Ctrl`/`Cmd` + click and the middle button: the browser's own gestures, so
+ *  what they open is a PAGE of its own rather than a tab of this app's strip.
+ *  Both are left to the browser by the row's press handler, and both land on
+ *  whatever the href says. */
+When("I {word}-click the Chats row {string} into a browser tab", async function (this: OlaiWorld, gesture: string, name: string) {
+  await this.showSidebar();
+  const row = rowOf(this, name);
+  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  this.activeAgent = name;
+  const coming = this.page.context().waitForEvent("page", { timeout: HYDRATION_TIMEOUT });
+  if (gesture === "middle") await row.click({ button: "middle" });
+  else await row.click({ modifiers: ["ControlOrMeta"] });
+  openedTab = await coming;
+  await openedTab.waitForLoadState("domcontentloaded");
+});
+
+Then("the browser tab it opened shows {string} beside {string}", async function (this: OlaiWorld, left: string, right: string) {
+  const opened = openedTab;
+  assert.ok(opened !== null, "no browser tab was opened");
+  const paneAt = (index: number) => opened.locator(`${PANE}${attr("data-pane", String(index))}`).first();
+  const showing = async () => [
+    await paneAt(0).getAttribute("data-href"),
+    await paneAt(1).getAttribute("data-href"),
+  ];
+  await this.waitUntil(
+    async () => {
+      const [first, second] = await showing();
+      return first === left && second === right;
+    },
+    `the opened browser tab to show ${left} beside ${right}, and it shows ${JSON.stringify(await showing())}`,
+    HYDRATION_TIMEOUT,
+  );
+  await opened.close();
+  openedTab = null;
 });
 
 // ── a note carrying a key olai stopped reading ─────────────────────────

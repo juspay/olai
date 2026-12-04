@@ -104,6 +104,17 @@ Then("the unified {string} link leads to {string}", async function(this: OlaiWor
   const url = new URL(href, this.page.url())
   assert.equal(url.pathname + url.hash, place)
 })
+/** A LINK WHOSE DESTINATION IS A LAYOUT, read one pane at a time: a **Chats**
+ *  row carries the pair its press opens, so what the gestures the browser
+ *  keeps will land on is the two addresses under `/s/`. */
+Then("the unified {string} link leads to the panes {string} and {string}", async function(this: OlaiWorld, surface: string, left: string, right: string) {
+  const href = await link(this, surface).getAttribute("href")
+  assert.ok(href !== null, `the ${surface} surface has no href`)
+  const url = new URL(href, this.page.url())
+  assert.ok(url.pathname.startsWith("/s/"), `the ${surface} surface is not a layout address: ${href}`)
+  const panes = url.pathname.slice("/s/".length).split("/").map(segment => "/" + decodeURIComponent(segment))
+  assert.deepEqual(panes, [left, right])
+})
 Then("the unified {string} link leaves {string} to the browser", async function(this: OlaiWorld, surface: string, gesture: string) {
   const anchor = link(this, surface), before = this.page.url()
   const picked = await this.page.locator('[data-picked="true"]').count()

@@ -262,13 +262,17 @@ When("I press the chat's name on its page", async function (this: OlaiWorld) {
   await this.press(door);
 });
 
-/** What the name offers, read off the name a screen reader is given — the
- *  visible words are the chat's name alone. */
+/** What the name offers, read off the link's DESCRIPTION: the door is an
+ *  anchor whose own accessible name is the chat's name (the heading keeps its
+ *  title), and what a press does is said after it. The step also holds that
+ *  the name is not renamed after the verb. */
 const offers = async (world: OlaiWorld, said: string) => {
   const door = page(world).locator(CHAT_SUBJECT_DOOR);
   await door.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await world.waitUntil(async () => await door.getAttribute("aria-label") === said,
+  await world.waitUntil(async () => await door.getAttribute("aria-description") === said,
     `the chat's name to say "${said}"`, HYDRATION_TIMEOUT);
+  assert.equal(await door.getAttribute("aria-label"), null, "the chat's name is renamed after an action");
+  assert.equal((await door.innerText()).trim().length > 0, true, "the chat's name draws no words");
   return door;
 };
 

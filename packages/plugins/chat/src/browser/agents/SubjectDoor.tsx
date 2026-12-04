@@ -14,6 +14,15 @@
  * (`data-beside`, and the tip). Two panes on one note is a thing a person can
  * ask for by hand, never a thing a press should do by surprise.
  *
+ * IT IS A LINK, NOT A BUTTON, because it goes to a page: an anchor carrying
+ * the ITEM'S OWN ADDRESS, exactly as a **Chats** row carries its chat's. So
+ * the gestures a link has are the browser's — `Cmd`/`Ctrl` + click and the
+ * middle button open the item in a tab of its own — and the plain press is
+ * the pair above. The heading it sits in is named by the CHAT'S NAME and
+ * nothing else; what the press does is the link's DESCRIPTION
+ * (`aria-description`), so a reader is told the name first and the verb
+ * after, rather than hearing an action where a title belongs.
+ *
  * ## On a phone it puts the item in the next tab
  *
  * Below `md` the panes are a strip of tabs, one at a time
@@ -24,6 +33,7 @@
 
 import { createMemo } from "solid-js"
 import type { AgentItem } from "@olai/format"
+import { intentOf } from "@olai/surface"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { usePane } from "olai-plugin-navigation/pane"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -42,7 +52,12 @@ export function SubjectDoor(props: { readonly item: AgentItem; readonly name: st
    *  "same page" reading, so a pane narrowed by a filter still counts as
    *  showing it. */
   const shown = createMemo(() => router.panes().find((one) => router.routes.samePage(one.route(), target())))
-  const press = () => {
+  const press = (event: MouseEvent) => {
+    // A MODIFIED PRESS IS THE BROWSER'S: `Cmd`/`Ctrl` + click and the middle
+    // button open the subject's own address in a tab of its own, which is
+    // what the href is for. Only the plain primary press is ours.
+    if (intentOf(event) !== "go") return
+    event.preventDefault()
     const already = shown()
     if (already !== undefined) { showPane(router, already.index()); return }
     const here = pane?.index ?? router.focusIndex()
@@ -54,14 +69,20 @@ export function SubjectDoor(props: { readonly item: AgentItem; readonly name: st
     : `Open ${props.name}`
   return (
     <Tip text={said()}>
-      <button
-        type="button"
-        class="cursor-pointer rounded-control border-0 bg-transparent p-0 text-left text-inherit [font:inherit] hover:underline focus-visible:underline"
+      <a
+        href={router.routes.href(target())}
+        class="cursor-pointer rounded-control text-left text-inherit [font:inherit] hover:underline focus-visible:underline"
         data-testid={TESTID.chatSubjectDoor}
         data-beside={String(desktop() && shown() !== undefined)}
-        aria-label={said()}
+        // THE NAME OF THE HEADING IS THE CHAT'S NAME, which is why there is no
+        // `aria-label` here: this link IS the `<h1>`'s text, and a label saying
+        // *Open the hinges beside* would rename the heading after an action.
+        // What the press does is the DESCRIPTION instead — read after the name,
+        // by the readers who ask for it — and the tip draws the same sentence
+        // for a pointer.
+        aria-description={said()}
         onClick={press}
-      >{props.name}</button>
+      >{props.name}</a>
     </Tip>
   )
 }
