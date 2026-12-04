@@ -93,3 +93,7 @@ describe("which opencode this engine starts", () => {
     expect(ENGINE.at({ env: { KOLU_ACP_AGENT: "/adapter" }, cwd: CWD, found: () => null })).toBe(INSTALL)
   })
 })
+
+test("a message sent while opencode works is declared taken into the running turn", () => {
+  expect(ENGINE.midTurn).toBe("taken")
+})

@@ -1125,6 +1125,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       ...(version === null ? {} : { version }),
       queues: conversation?.queues ?? false,
       steers: conversation?.steers ?? false,
+      // ... AND WHAT A MESSAGE MID-TURN DOES, which is not the handshake's to
+      // say: the engine plugin declared it on its registration, and the row
+      // carries it as is. Absent stays absent — "not said".
+      ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }),
       // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
       // member answers for and the only one a person PRESSES rather than reads:
       // an agent that offered no way in shows no `/login` at all, exactly as an

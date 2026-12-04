@@ -89,6 +89,9 @@ export { name } from "./index.ts"
 export const ENGINE: Registering = {
   name: NAME,
   leg: CLAUDE,
+  // A message sent while Claude Code works waits at the agent, marked queued,
+  // and is answered when the running turn is over.
+  midTurn: "kept",
   harness: { name: HARNESS, variable: CLAUDE_ENV },
   // The ADAPTER first: an absent or empty pin is an absence rather than a
   // fault, answered with its own sentence so the roster publishes the row.

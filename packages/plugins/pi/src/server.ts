@@ -68,6 +68,9 @@ const HARNESS = "pi"
 export const ENGINE: Registering = {
   name: NAME,
   leg: PI,
+  // A message sent while Pi works waits at the agent, which says its place in
+  // the queue, and is answered when the running turn is over.
+  midTurn: "kept",
   harness: { name: HARNESS, variable: PI_ENV },
   at: (where): Adapter | NotHere => {
     // The ADAPTER first: like the claude row, it is shipped and not found, so

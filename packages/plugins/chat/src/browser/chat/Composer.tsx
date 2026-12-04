@@ -295,11 +295,12 @@ export function Composer(props: {
    */
   const interruptible = () => working() && agentIn(props.chat.state())?.steers === true
 
-  /** ... and whether there is a PROMISE to make: this agent holds what it is
+  /** ... and whether there is a PROMISE to make: this agent keeps what it is
    *  sent while it is busy, and it is busy. The other half of the pair, and the
    *  half that is true of an agent with no interruption at all — which is what
-   *  makes them two questions rather than one. */
-  const promised = () => working() && agentIn(props.chat.state())?.queues === true
+   *  makes them two questions rather than one. Read off what the agent plugin
+   *  DECLARED (`midTurn`), the fact the palette's quick send reads too. */
+  const promised = () => working() && agentIn(props.chat.state())?.midTurn === "kept"
 
   /** WHETHER THIS AGENT HAS A WAY IN — the handshake's own advertisement, read
    *  by the two places `/login` exists: the completion row and the send. */
@@ -1161,12 +1162,11 @@ export function Composer(props: {
               changed. What has is that the words go out as an ordinary message
               on every agent — this line is the promise that the agent GETS to
               them when the turn it is working on is over, so it is drawn only
-              where that queue is a fact somebody established (`queues`, per
-              agent: the Claude adapter advertises it at the handshake and pi's
-              was verified on the wire), because a promise about an agent
-              nobody has checked is not olai's to make — and two engines do
-              something else entirely with a busy send, which is why neither of
-              them draws it.
+              where the agent's own plugin declared that it keeps a message sent
+              mid-turn (`midTurn`, the fact the palette's quick send reads too),
+              because a promise about an agent nobody has checked is not olai's
+              to make — and other engines do something else entirely with a
+              busy send, which is why they do not draw it.
 
               Only while a turn RUNS, because that is the only time it says
               anything: an idle agent starts on what you type at once, and that

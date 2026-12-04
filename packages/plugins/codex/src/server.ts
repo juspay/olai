@@ -72,6 +72,9 @@ const objectOf = (value: unknown): Record<string, unknown> =>
 export const ENGINE: Registering = {
   name: NAME,
   leg: CODEX,
+  // A message sent while Codex works reaches it during the turn and changes
+  // what it is doing.
+  midTurn: "taken",
   harness: { name: HARNESS, variable: CODEX_ENV },
   // The ADAPTER first: an absent or empty pin is an absence rather than a
   // fault, answered with its own sentence so the roster publishes the row.

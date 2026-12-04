@@ -2232,7 +2232,26 @@ export interface Registering extends ProtocolRegistering {
    * and no live value of the engine's. Absent is the ordinary address.
    */
   readonly toolNames?: "jointless"
+  /**
+   * WHAT A PLAIN MESSAGE SENT WHILE THIS ENGINE IS WORKING DOES — the agent's
+   * own answer, which the protocol gives for nobody:
+   *
+   * - `"kept"`: it is kept, and answered when the running turn is over;
+   * - `"taken"`: it goes into the turn the agent is running now;
+   * - `"ends"`: the running turn ends, and the new message is answered instead.
+   *
+   * ABSENT IS "NOT SAID", and is drawn as that: chat makes no promise for an
+   * engine that made none, and holds no table of engines to fill one in.
+   *
+   * A STATIC VALUE, like {@link compacting}: a word, and no live value of the
+   * engine's. Chat carries it to the browser on the conversation's state, where
+   * the composer and the palette's quick send both read it.
+   */
+  readonly midTurn?: MidTurn
 }
+
+/** {@link Registering.midTurn}: what a message sent during a turn does. */
+export type MidTurn = "kept" | "taken" | "ends"
 
 /** {@link Registering.compacting}: how one engine is told where to compact. */
 export interface Compacting {

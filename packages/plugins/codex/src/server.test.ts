@@ -106,3 +106,7 @@ describe("which Codex this engine starts", () => {
     })).toMatchObject({ env: { [CODEX_PATH_ENV]: "/home/alice/bin/codex" } })
   })
 })
+
+test("a message sent while Codex works is declared taken into the running turn", () => {
+  expect(ENGINE.midTurn).toBe("taken")
+})

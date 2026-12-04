@@ -61,6 +61,8 @@ const HARNESS = antigravityVocab.cli.basename
 export const ENGINE: Registering = {
   name: NAME,
   leg: ANTIGRAVITY,
+  // NO `midTurn`: what a message sent mid-turn does has not been tried with
+  // this agent, so it declares nothing and is drawn as "not said".
   harness: { name: HARNESS, variable: AGY_ENV },
   // Every tool reaches this engine as `markdownRead`, so `mcp_<server>_<tool>`
   // has one reading and the leg can answer for olai's own tools.

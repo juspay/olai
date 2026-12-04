@@ -46,6 +46,9 @@ const HARNESS = "opencode"
 export const ENGINE: Registering = {
   name: NAME,
   leg: OPENCODE,
+  // A message sent while OpenCode works reaches it during the turn and changes
+  // what it is doing.
+  midTurn: "taken",
   harness: { name: HARNESS, variable: OPENCODE_ENV },
   at: (where): Adapter | NotHere => {
     // TRIMMED: a variable holding nothing but spaces is a person's empty and
