@@ -110,15 +110,24 @@ export interface PaletteValue extends LevelBase {
    *  the drawing's owner: what the text is about to go to, read live. A level
    *  without one draws its options and nothing more. */
   readonly body?: () => JSX.Element
+  /**
+   * A SECOND WAY TO SUBMIT, named: drawn as a second button beside the first
+   * and taken by `⌘Enter` / `Ctrl+Enter` in the box (`@olai/web`'s `listKey`,
+   * its `second` answer). `submit` is told which way was used. A level without
+   * one has one button, and the key does nothing in its box.
+   */
+  readonly second?: { readonly label: string }
   /** A sentence refuses the submit and keeps the level up. */
   readonly validate?: (text: string, option: PaletteOption | undefined) => string | null
   /** Asynchronous; answers like a `run` row. A second submit while this is in
    *  flight is refused. Check `signal.aborted` before acting on anything the
-   *  palette no longer shows. */
+   *  palette no longer shows. `second` is whether it came by the
+   *  {@link second} way. */
   readonly submit: (
     text: string,
     option: PaletteOption | undefined,
     signal: AbortSignal,
+    second: boolean,
   ) => Promise<PaletteRunResult>
 }
 

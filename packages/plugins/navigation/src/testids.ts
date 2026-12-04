@@ -20,6 +20,8 @@ export const TESTID = {
   paletteHint: "palette-hint",
   paletteOption: "palette-option",
   paletteSubmit: "palette-submit",
+  /** A typed step's second way to submit, where it offers one. */
+  paletteSubmitSecond: "palette-submit-second",
   paletteFooter: "palette-footer",
   pane: "pane",
   searchRefusal: "search-refusal",

@@ -1194,7 +1194,16 @@ export function Palette(props: {
                 levels.pop(depth() - 1)
                 return
               }
-              const action = listKey(e, true)
+              const action = listKey(e, true, true)
+              // THE SECOND WAY, taken only where the step on top offers one;
+              // anywhere else `⌘Enter` / `Ctrl+Enter` does nothing here.
+              if (action === "second") {
+                if (inLevel() && valueTop()?.level.second !== undefined) {
+                  e.preventDefault()
+                  levels.submit(undefined, true)
+                }
+                return
+              }
               if (action === "cycle") {
                 const face = listing() ? below() : undefined
                 if (face !== undefined) { e.preventDefault(); e.stopPropagation(); face.cycle() }
@@ -1369,7 +1378,7 @@ export function Palette(props: {
                     levels.choose(option)
                     levels.submit(option)
                   }}
-                  onSubmit={() => levels.submit()}
+                  onSubmit={(second) => levels.submit(undefined, second === true)}
                 />
               )}
             </Match>

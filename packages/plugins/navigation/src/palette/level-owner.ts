@@ -163,8 +163,9 @@ export interface LevelOwner {
   readonly choose: (option: PaletteOption | undefined) => void
   /** Submit the top value level, with `option` when the press that submits
    *  is also the one that chose it: the choice it just wrote is not read
-   *  back until the next flush. */
-  readonly submit: (option?: PaletteOption) => void
+   *  back until the next flush. `second` is the level's second way — nothing
+   *  at a level that offers none. */
+  readonly submit: (option?: PaletteOption, second?: boolean) => void
 }
 
 /** Call inside the drawing's owner: the rows' roots are disposed with it. */
@@ -498,9 +499,10 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * out, so a send that takes its own row away still gets to answer (`stands`
    * above); lowering it hands the level back to the ordinary rule.
    */
-  const submit = (option?: PaletteOption) => {
+  const submit = (option?: PaletteOption, second = false) => {
     const at = valueTopNow()
     if (at === undefined) return
+    if (second && at.level.second === undefined) return
     const step = option === undefined ? at.step : { ...at.step, option: option.id }
     const verdict = submitting(at.level, step, at.options)
     if (verdict.kind === "busy") return
@@ -513,7 +515,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     putPath(updateStep(openNow, serial, (step) => ({ ...step, busy: true })))
     host.hush()
     void Promise.resolve()
-      .then(() => at.level.submit(verdict.text, verdict.option, controller.signal))
+      .then(() => at.level.submit(verdict.text, verdict.option, controller.signal, second))
       .then(
         (result) => {
           if (controller.signal.aborted) return

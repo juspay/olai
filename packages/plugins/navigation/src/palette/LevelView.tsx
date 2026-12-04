@@ -15,6 +15,7 @@ import type { PaletteItem } from "./items.ts"
 import type { Crumb, Live } from "./level-owner.ts"
 import type { PaletteOption } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
+import { isApplePlatform } from "@olai/web/client/keys.ts"
 
 /**
  * WHICH ROWS START A SECTION — a heading per row id, kept per key.
@@ -65,7 +66,7 @@ export function LevelView(props: {
   readonly onSelect: (item: PaletteItem) => void
   readonly onNavigate: () => void
   readonly onOption: (option: PaletteOption) => void
-  readonly onSubmit: () => void
+  readonly onSubmit: (second?: boolean) => void
 }) {
   const router = useRouter()
   const rowHeading = createHeadings(() => props.items)
@@ -207,6 +208,20 @@ export function LevelView(props: {
                 <span hidden={busy()}><kbd>↵</kbd> {level().submitLabel ?? "Submit"}</span>
                 <span hidden={!busy()}>Working…</span>
               </button>
+              {/* THE SECOND WAY, where the level offers one: its own button,
+                  and the key that takes it, spelled for this machine. */}
+              <Show when={level().second}>{(second) =>
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-control bg-pill px-2 py-0.5 font-medium text-ink hover:bg-rule disabled:cursor-default disabled:opacity-60"
+                  data-testid={TESTID.paletteSubmitSecond}
+                  disabled={busy()}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => props.onSubmit(true)}
+                >
+                  <kbd>{isApplePlatform() ? "⌘↵" : "Ctrl+↵"}</kbd> {second().label}
+                </button>}
+              </Show>
               <Show when={(props.options ?? []).length > 0}>
                 <span><kbd class="text-ink">↑↓</kbd> choose</span>
               </Show>
