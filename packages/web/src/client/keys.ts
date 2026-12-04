@@ -630,14 +630,14 @@ export const paneKey = (
 
 /**
  * `second` — `⌘Enter` / `Ctrl+Enter`, the OTHER way to take: answered only to
- * a box that asks for it (the palette's, whose typed steps may offer a second
- * way to submit), as `cycle` is answered only to one that asks for Tab. Every
- * other list — a row's completions above all — goes on reading it as nothing,
- * so `⌘Enter` there is still the row's mark.
+ * a box that offers one now (the palette's, while the typed step on top
+ * declares a second way to submit), as `cycle` is answered only to one that
+ * asks for Tab. Everywhere else — a row's completions above all — it reads as
+ * nothing, so `⌘Enter` there is still the row's mark.
  */
 export function listKey(event: KeyboardEvent): ListAction | null
 export function listKey(event: KeyboardEvent, tabs: true): ListAction | "cycle" | null
-export function listKey(event: KeyboardEvent, tabs: true, second: true, platform?: string): ListAction | "cycle" | "second" | null
+export function listKey(event: KeyboardEvent, tabs: true, second: boolean, platform?: string): ListAction | "cycle" | "second" | null
 export function listKey(event: KeyboardEvent, tabs = false, second = false, platform?: string): ListAction | "cycle" | "second" | null {
   if (event.key === "Escape") return "dismiss"
   if (second && event.key === "Enter" && !event.altKey && !event.shiftKey
@@ -649,6 +649,10 @@ export function listKey(event: KeyboardEvent, tabs = false, second = false, plat
   if (event.key === "Enter") return "take"
   return null
 }
+
+/** ...and how that chord is written for this machine, beside the matcher that
+ *  reads it: the second way's button names it (`olai-plugin-navigation`). */
+export const secondChord = (platform?: string): string => onApple(platform) ? "⌘↵" : "Ctrl+↵"
 
 /**
  * The keys, written down for a PERSON.

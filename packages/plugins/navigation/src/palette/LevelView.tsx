@@ -15,7 +15,7 @@ import type { PaletteItem } from "./items.ts"
 import type { Crumb, Live } from "./level-owner.ts"
 import type { PaletteOption } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
-import { isApplePlatform } from "@olai/web/client/keys.ts"
+import { secondChord } from "@olai/web/client/keys.ts"
 
 /**
  * WHICH ROWS START A SECTION — a heading per row id, kept per key.
@@ -222,7 +222,7 @@ export function LevelView(props: {
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => props.onSubmit(true)}
                 >
-                  <span class="[@media(hover:none)_and_(pointer:coarse)]:hidden" data-testid={TESTID.paletteSubmitSecondKey}><kbd>{isApplePlatform() ? "⌘↵" : "Ctrl+↵"}</kbd>{" "}</span>{second().label}
+                  <span class="[@media(hover:none)_and_(pointer:coarse)]:hidden" data-testid={TESTID.paletteSubmitSecondKey}><kbd>{secondChord()}</kbd>{" "}</span>{second().label}
                 </button>}
               </Show>
               <Show when={(props.options ?? []).length > 0}>

@@ -1194,14 +1194,12 @@ export function Palette(props: {
                 levels.pop(depth() - 1)
                 return
               }
-              const action = listKey(e, true, true)
-              // THE SECOND WAY, taken only where the step on top offers one;
-              // anywhere else `⌘Enter` / `Ctrl+Enter` does nothing here.
+              // THE SECOND WAY, asked for only while the step on top offers
+              // one; anywhere else `⌘Enter` / `Ctrl+Enter` reads as nothing.
+              const action = listKey(e, true, inLevel() && valueTop()?.level.second !== undefined)
               if (action === "second") {
-                if (inLevel() && valueTop()?.level.second !== undefined) {
-                  e.preventDefault()
-                  levels.submit(undefined, true)
-                }
+                e.preventDefault()
+                levels.submit(undefined, true)
                 return
               }
               if (action === "cycle") {
