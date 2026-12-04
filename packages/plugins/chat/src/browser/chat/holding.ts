@@ -131,8 +131,14 @@ export const createHolding = (chat: Chat): Holding => {
     take: async (files) => {
       // A CONVERSATION CLOSED UNDER THE PAGE is asked to open first, and the
       // files are filed under the lifetime it gets — not the empty one it had
-      // while asleep, where their chips would never be drawn.
-      const scope = chat.state().closed === true ? await chat.lifetime() : chat.state().uploadScope
+      // while asleep, where their chips would never be drawn. An open that is
+      // refused takes none of them, and says why in its own words.
+      let scope = chat.state().uploadScope
+      if (chat.state().closed === true) {
+        const opened = await chat.lifetime()
+        if ("why" in opened) return chat.refuse([opened.why])
+        scope = opened.scope
+      }
       const owner = binOf(scope)
       const { taking, refusals } = sorting(files)
       // One gesture, one answer: the last one's is cleared as this one starts,

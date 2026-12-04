@@ -91,6 +91,61 @@ test("a send waits for its keyed opening, and disposal settles a queued gesture 
   }
 })
 
+/** A SEND THAT COULD NOT OPEN SAYS THE OPEN'S OWN REASON, and a kept reading —
+ *  which opens nothing, so the refusal it carries is the last open somebody
+ *  asked for — asks again when acted on again; a reading of its own answers at
+ *  once, since its own attempt waits for a seat by itself. */
+test("a refused open is said in its own words, and only a kept reading acted on again asks again", async () => {
+  const FULL = "All 8 agents are awake — put one to sleep in Chats."
+  const asleep = (session: string): ChatState => ({ ...CHAT_OFF, status: "idle", closed: true, session: { id: session, title: null, updatedAt: null } })
+  const refusal = (session: string): ChatState => ({ ...CHAT_OFF, status: "idle", unopened: { what: session, why: FULL } })
+  const states = new Map<string, Queue.Enqueue<unknown>>()
+  const opens: Array<string> = []
+  const sent: Array<unknown> = []
+  let full = true
+  const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
+    unary: (tag, input) => Effect.sync(() => {
+      if (tag.split("/").at(-1) !== "open") { sent.push(input); return undefined }
+      const session = (input as { conv: Conversing }).conv.session
+      opens.push(session)
+      return full ? refusal(session) : { ...CHAT_OFF, status: "idle", uploadScope: `woken-${session}`, session: { id: session, title: null, updatedAt: null } }
+    }),
+    stream: (tag, input) => Stream.callback<unknown>(queue => Effect.sync(() => {
+      const to = input as Conversing
+      if (tag.split("/").at(-2) === "state") {
+        states.set(to.session, queue)
+        Queue.offerUnsafe(queue, asleep(to.session))
+      } else Queue.offerUnsafe(queue, { kind: "snapshot", entries: [] })
+    })),
+  }, () => true) }))
+  const activation = Scope.makeUnsafe()
+  await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
+  const kept = createRoot(dispose => ({ dispose, chat: createChat({ agent: "alpha", session: "kept", current: true, kept: true }) }))
+  const own = createRoot(dispose => ({ dispose, chat: createChat({ agent: "alpha", session: "own" }) }))
+  try {
+    await settle()
+    expect(await kept.chat.send("first words", [], [])).toBe(false)
+    expect(kept.chat.refused()?.message).toBe(`${FULL} Your message was kept.`)
+    expect(await own.chat.send("first words", [], [])).toBe(false)
+    expect(own.chat.refused()?.message).toBe(`${FULL} Your message was kept.`)
+    expect(opens).toEqual(["kept", "own"])
+    // THE REFUSAL IS ON THE STATE NOW, as the server tells both readings.
+    Queue.offerUnsafe(states.get("kept")!, refusal("kept"))
+    Queue.offerUnsafe(states.get("own")!, refusal("own"))
+    await settle()
+    full = false
+    expect(await own.chat.send("again", [], [])).toBe(false)
+    expect(own.chat.refused()?.message).toBe(`${FULL} Your message was kept.`)
+    expect(opens).toEqual(["kept", "own"])
+    expect(await kept.chat.send("again", [], [])).toBe(true)
+    expect(opens).toEqual(["kept", "own", "kept"])
+    expect(sent).toEqual([{ conv: { agent: "alpha", session: "kept", current: true, kept: true }, scope: "woken-kept", text: "again", attachments: [], context: [] }])
+  } finally {
+    kept.dispose(); own.dispose(); wire.dispose()
+    await Effect.runPromise(Scope.close(activation, Exit.void))
+  }
+})
+
 test("a paragraph opening wakes the row that grows and the row that stopped, not every row", async () => {
   // Every row asks "am I the one growing" of one shared memo, and each message
   // that opens a paragraph moves it: read directly, that woke every row in the
