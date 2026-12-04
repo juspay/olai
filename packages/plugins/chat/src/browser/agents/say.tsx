@@ -26,7 +26,7 @@
  * ITS WORDS ARE THE CHAT'S. What is typed is the conversation's own draft,
  * shared with the chat's own box (`../chat/message-draft.ts`'s `draftIn`).
  */
-import { createEffect, createMemo, Show, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show, untrack, type Accessor } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -36,14 +36,17 @@ import { awake } from "../../attention.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { draftIn } from "../chat/message-draft.ts"
+import { Entry } from "../chat/Entry.tsx"
+import { ElapsedProvider } from "../chat/elapsing.tsx"
 import type { Chat } from "../chat/state.ts"
+import { ConversationUIProvider } from "../chat/ui.tsx"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
 import { chatsList } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
 import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
 import { LOOK } from "./roster.ts"
-import { sayLine, sayMeaning } from "./say-line.ts"
+import { lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
 export const SAY_ROW = "chat-say"
@@ -98,9 +101,52 @@ const openChat = (agents: Roster, key: string): void => {
 }
 
 /**
- * THE STEP'S OWN FACE while it is aimed: the line above `Enter`, and the way
- * into the chat. Drawn by the palette in its own owner, so the lease and the
- * view it takes go when the step does.
+ * THE LAST TWO TURNS, IN FULL, drawn by the transcript's own row, live: a
+ * message sent appears at once, a reply is drawn as it is written, and the
+ * area follows the newest line unless the person has scrolled up. It reads
+ * the held conversation and asks the server for nothing.
+ */
+function Turns(props: { readonly chat: Chat }) {
+  const turns = createMemo(() => lastTwoTurns(props.chat.rows(), (key) => props.chat.entry(key)()?.kind, props.chat.earlier()), {
+    equals: (a, b) => a.earlier === b.earlier && a.keys.length === b.keys.length && a.keys.every((key, at) => key === b.keys[at]),
+    name: "say.turns",
+  })
+  let area: HTMLDivElement | undefined
+  /** Whether the area is following the newest line: true until the person
+   *  scrolls up, and again once they scroll back to the end. */
+  let follow = true
+  const toEnd = () => { if (area !== undefined && follow) area.scrollTop = area.scrollHeight }
+  const [inner, setInner] = createSignal<HTMLElement>()
+  createEffect(inner, (element) => {
+    if (element === undefined) return
+    const grown = new ResizeObserver(toEnd)
+    grown.observe(element)
+    toEnd()
+    return () => grown.disconnect()
+  }, { name: "say.follow" })
+  return <ConversationUIProvider value={props.chat.ui}>
+    <ElapsedProvider live={props.chat.state().status === "thinking"}>
+      <div ref={(element) => { area = element }} class="max-h-[33vh] min-h-0 overflow-y-auto px-4 py-2"
+        data-testid={TESTID.chatSayTurns}
+        onScroll={() => { if (area !== undefined) follow = area.scrollTop + area.clientHeight >= area.scrollHeight - 4 }}>
+        <div ref={setInner} class="flex flex-col gap-2">
+          <Show when={turns().earlier}>
+            <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>
+          </Show>
+          <For each={turns().keys}>{(key) => {
+            const entry = props.chat.entry(key)
+            return <Show when={entry()}>{(row) => <Entry entry={row()} chat={props.chat} />}</Show>
+          }}</For>
+        </div>
+      </div>
+    </ElapsedProvider>
+  </ConversationUIProvider>
+}
+
+/**
+ * THE STEP'S OWN FACE while it is aimed: the last two turns, the line above
+ * `Enter`, and the way into the chat. Drawn by the palette in its own owner,
+ * so the lease and the view it takes go when the step does.
  */
 function SayBody(props: { readonly agents: Roster; readonly at: string }) {
   const chat = leaseChat(agentReadings, props.agents, props.at)
@@ -114,6 +160,7 @@ function SayBody(props: { readonly agents: Roster; readonly at: string }) {
     return sayLine(meaning, nameOf(props.agents, props.at), talking?.name ?? row?.engine ?? "The agent")
   }, { name: "say.line" })
   return <div class="flex shrink-0 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
+    <Show when={chat()} keyed>{(held) => <Turns chat={held} />}</Show>
     <p class={["m-0 px-4 py-2 text-label text-ink", { "bg-doing/10": line().loud }]}
       data-testid={TESTID.chatSayLine} data-meaning={line().meaning} data-loud={line().loud ? "true" : "false"}>
       {line().before}<b class="font-semibold">{line().chat}</b>{line().after}

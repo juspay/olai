@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { sayLine, sayMeaning } from "./say-line.ts"
+import { lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
 
 test("the line above Enter has seven meanings, from how the chat stands and what its agent declared", () => {
   expect(sayMeaning("idle", "kept")).toBe("idle")
@@ -26,4 +26,13 @@ test("every line names the chat, the working ones name the agent, and two cannot
   expect(said("ends")).toEqual({ text: "Garden beds is working. Codex stops what it is doing and answers this instead.", loud: true })
   expect(said("unsaid")).toEqual({ text: "Garden beds is working. Codex has not said what it does with a message while it works.", loud: true })
   expect(said("asleep")).toEqual({ text: "Garden beds is asleep. Enter wakes it and sends this.", loud: false })
+})
+
+test("the last two turns start at the person's second-to-last message, and say whether anything is older", () => {
+  const kinds: Record<string, string> = { u1: "user", a1: "agent", u2: "user", t2: "tool", a2: "agent", u3: "user", a3: "agent" }
+  const kindOf = (key: string) => kinds[key]
+  expect(lastTwoTurns(["u1", "a1", "u2", "t2", "a2", "u3", "a3"], kindOf, 0)).toEqual({ keys: ["u2", "t2", "a2", "u3", "a3"], earlier: true })
+  expect(lastTwoTurns(["u2", "a2", "u3", "a3"], kindOf, 0)).toEqual({ keys: ["u2", "a2", "u3", "a3"], earlier: false })
+  expect(lastTwoTurns(["u2", "a2", "u3", "a3"], kindOf, 40)).toEqual({ keys: ["u2", "a2", "u3", "a3"], earlier: true })
+  expect(lastTwoTurns(["u3", "a3"], kindOf, 0)).toEqual({ keys: ["u3", "a3"], earlier: false })
 })

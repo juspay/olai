@@ -216,6 +216,12 @@ export const TESTID = {
   /** A chat's state dot where the quick send draws one: in its list, and in
    *  front of its crumb. */
   chatSayDot: "chat-say-dot",
+  /** The quick send's scrolling area of the chat's last two turns, drawn by
+   *  the transcript's own rows. */
+  chatSayTurns: "chat-say-turns",
+  /** ...and its line above the oldest row shown, when there is anything
+   *  older: earlier messages are in the chat itself. */
+  chatSayEarlier: "chat-say-earlier",
   /** The DOOR under an agent-carrying outline row: what that agent is, and one
    *  line of what it last said. `data-agent` is the node's id, as on the roster
    *  row, so one scenario can press either. */

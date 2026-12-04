@@ -134,3 +134,50 @@ Then("the Chats row {string} no longer says Sent", async function (this: OlaiWor
 When("I press Open this chat", async function (this: OlaiWorld) {
   await this.press(this.page.locator(selector(TESTID.chatSayOpen)));
 });
+
+// ── the last two turns ──────────────────────────────────────────────────
+
+const TURNS = selector(TESTID.chatSayTurns);
+const turnsText = async (world: OlaiWorld) => (await world.page.locator(TURNS).innerText().catch(() => "")).replace(/\s+/g, " ");
+/** The area's scroll, read off the element. */
+const scrollOf = async (world: OlaiWorld) => world.page.locator(TURNS).evaluate((area) =>
+  ({ top: area.scrollTop, height: area.scrollHeight, client: area.clientHeight }));
+
+Then("the Say turns show {string}", async function (this: OlaiWorld, words: string) {
+  await this.waitUntil(async () => (await turnsText(this)).includes(words), `the last two turns to show "${words}"`);
+});
+
+Then("the Say turns do not show {string}", async function (this: OlaiWorld, words: string) {
+  await this.page.locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.ok(!(await turnsText(this)).includes(words), `the last two turns show "${words}"`);
+});
+
+Then("the Say turns say earlier messages are in the chat", async function (this: OlaiWorld) {
+  await this.page.locator(`${TURNS} ${selector(TESTID.chatSayEarlier)}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+Then("the Say turns scroll, and stand at their end", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => {
+    const at = await scrollOf(this);
+    return at.height > at.client + 20 && at.top + at.client >= at.height - 4;
+  }, "the last two turns to overflow their area and stand at its end");
+});
+
+Then("the Say turns stand at their end", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => {
+    const at = await scrollOf(this);
+    return at.top + at.client >= at.height - 4;
+  }, "the last two turns to stand at their end");
+});
+
+const scrolledTo = new WeakMap<OlaiWorld, number>();
+When("I scroll the Say turns up", async function (this: OlaiWorld) {
+  await this.page.locator(TURNS).evaluate((area) => { area.scrollTop = 0; area.dispatchEvent(new Event("scroll")); });
+  scrolledTo.set(this, (await scrollOf(this)).top);
+});
+
+Then("the Say turns stay where I left them", async function (this: OlaiWorld) {
+  const at = await scrollOf(this);
+  assert.equal(at.top, scrolledTo.get(this), "the area moved while the person had scrolled up");
+  assert.ok(at.top + at.client < at.height - 4, "the area followed to its end although the person had scrolled up");
+});

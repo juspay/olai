@@ -86,3 +86,37 @@ Feature: Saying something to a chat without opening it
     And I press Open this chat
     Then the command palette is closed
     And the Chats row "order" is current
+
+  # ── the last two turns, live ──────────────────────────────────────────
+
+  Scenario: The box shows the chat's last two turns in full, and says the earlier ones are in the chat
+    When I ask the agent "the first of three"
+    And the agent is idle
+    And I ask the agent "the second of three"
+    And the agent is idle
+    And I ask the agent "the third of three"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    Then the Say turns show "the second of three"
+    And the Say turns show "the third of three"
+    And the Say turns do not show "the first of three"
+    And the Say turns say earlier messages are in the chat
+
+  Scenario: A long reply scrolls, and the area opens at its end
+    When I ask the agent "flood"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    Then the Say turns show "line 39"
+    And the Say turns scroll, and stand at their end
+
+  Scenario: A reply written while the box is open is drawn as it comes and followed, unless the person scrolled up
+    When I ask the agent "flood"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    And I type "talkative" into the palette
+    And I press "Enter"
+    Then the Say turns show "still working 2"
+    And the Say turns stand at their end
+    When I scroll the Say turns up
+    Then the Say turns show "still working 6"
+    And the Say turns stay where I left them
