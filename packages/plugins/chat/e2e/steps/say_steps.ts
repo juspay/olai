@@ -13,6 +13,8 @@ import { PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT, type OlaiWorld } fr
 import { TESTID as NAV } from "olai-plugin-navigation/testids";
 import { TESTID } from "../../src/testids.ts";
 import { revealChat } from "./node_agent_sidebar_steps.ts";
+import { titleOf } from "@olai/tests/harness/dragging.ts";
+import { TITLE_EDITOR } from "@olai/tests/harness/world.ts";
 
 const ROSTER = selector(TESTID.agentRoster);
 const ROW = selector(TESTID.agentRow);
@@ -213,4 +215,47 @@ Then("the Say box asks nothing", async function (this: OlaiWorld) {
 
 When("I press Open this chat on the question", async function (this: OlaiWorld) {
   await this.press(this.page.locator(`${QUESTION} ${selector(TESTID.chatSayQuestionOpen)}`));
+});
+
+// ── the second way ──────────────────────────────────────────────────────
+
+const SECOND = selector(NAV.paletteSubmitSecond);
+
+/** The second way's hint, its key spelled for this machine and the words. */
+Then("the second hint reads {string}", async function (this: OlaiWorld, words: string) {
+  await this.waitUntil(async () => {
+    const said = (await this.page.locator(SECOND).innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    return said.endsWith(` ${words}`) && /^(⌘↵|Ctrl\+↵) /.test(said);
+  }, `the second hint to read "${words}"`);
+});
+
+Then("the palette offers no second way", async function (this: OlaiWorld) {
+  await this.page.locator(selector(NAV.paletteSubmit)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await this.page.locator(SECOND).count(), 0, "a step that declares no second way drew a second button");
+});
+
+When("I press Send and open", async function (this: OlaiWorld) {
+  await this.press(this.page.locator(SECOND));
+});
+
+Then("no new tab was opened", async function (this: OlaiWorld) {
+  const was = noted.get(this);
+  assert.ok(was !== undefined, "nothing was noted");
+  assert.equal((await whereAmI(this)).lanes, was.lanes, "a tab was opened");
+});
+
+Then("a new tab was opened", async function (this: OlaiWorld) {
+  const was = noted.get(this);
+  assert.ok(was !== undefined, "nothing was noted");
+  await this.waitUntil(async () => (await whereAmI(this)).lanes === was.lanes + 1, "one new tab to open");
+});
+
+/** A row's own words, read where they are drawn once nobody is typing them —
+ *  or off the editor while somebody still is. */
+Then("the row {string} still reads {string}", async function (this: OlaiWorld, id: string, words: string) {
+  await this.waitUntil(async () => {
+    const editor = this.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
+    if (await editor.count() > 0) return await editor.inputValue() === words;
+    return (await titleOf(this.frontLane(), this.nodeId(id)).innerText().catch(() => "")).trim() === words;
+  }, `the row ${id} to read "${words}"`);
 });

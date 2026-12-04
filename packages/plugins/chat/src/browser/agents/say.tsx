@@ -270,10 +270,19 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       return NO_OPTIONS
     },
     get submitLabel() { return `Send to ${nameOf(agents, key)}, stay here` },
+    /** THE SECOND WAY, `⌘Enter` / `Ctrl+Enter` or its button: send, then go
+     *  where a press on the chat's row goes. */
+    second: { get label() { return `Send and open ${nameOf(agents, key)}` } },
     body: () => <SayBody agents={agents} at={key} />,
-    submit: async (text, _option, signal) => {
+    submit: async (text, _option, signal, second) => {
       const words = text.trim()
-      if (words === "") return { keepOpen: true }
+      // WITH NOTHING TYPED, Enter does nothing, and the second way opens the
+      // chat, sending nothing — as **Open this chat** does.
+      if (words === "") {
+        if (!second) return { keepOpen: true }
+        openChat(agents, key)
+        return {}
+      }
       const chat = opened.get(signal)?.()
       if (chat == null) return { keepOpen: true, said: { tone: "alarm", text: `${nameOf(agents, key)} has no conversation to send to.` } }
       // A QUESTION THE BOX HOLDS WHOLE IS ANSWERED BY WHAT IS TYPED, in the
@@ -281,19 +290,30 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       // paired with the choices, or the choice field itself where it paired none.
       const asked = waitingQuestion(chat)
       const whole = asked === undefined ? null : heldWhole(asked.ask)
+      let took: boolean
       if (asked !== undefined && whole !== null) {
         await new Promise<void>((done) => chat.answer(asked.id, [{ key: (whole.own ?? whole.field).key, values: [words] }], done))
-        if (signal.aborted) return {}
-        const refused = chat.refused()
-        return refused === null ? { keepOpen: true, clear: true } : { keepOpen: true, said: { tone: "alarm", text: refused.message } }
+        took = chat.refused() === null
+      } else {
+        // A CHAT THAT FELL ASLEEP UNDER THE BOX is woken by this send: the held
+        // conversation asks for itself to be opened first (`../chat/state.ts`'s
+        // `askOpen`), and a wake that is refused is a refused send.
+        took = await chat.send(words, [], [])
+        if (took) agentReadings()?.markSent(key)
       }
-      // A CHAT THAT FELL ASLEEP UNDER THE BOX is woken by this send: the held
-      // conversation asks for itself to be opened first (`../chat/state.ts`'s
-      // `askOpen`), and a wake that is refused is a refused send.
-      const sent = await chat.send(words, [], [])
       if (signal.aborted) return {}
-      if (!sent) return { keepOpen: true, said: { tone: "alarm", text: chat.refused()?.message ?? "That wasn't sent." } }
-      agentReadings()?.markSent(key)
+      // WHAT WENT IS NO LONGER A DRAFT; what did not go stays the chat's own.
+      const to = pairOf(agents, key)
+      const readings = agentReadings()
+      if (took && to !== null && readings !== undefined) draftIn(readings.ui(to).messages, draftKey(to)).set("")
+      // THE SECOND WAY OPENS THE CHAT EITHER WAY: a refused send's words are
+      // in the chat's own box, since a draft belongs to the chat, and its
+      // reason is on the conversation, as for a send refused there.
+      if (second) {
+        openChat(agents, key)
+        return {}
+      }
+      if (!took) return { keepOpen: true, said: { tone: "alarm", text: chat.refused()?.message ?? "That wasn't sent." } }
       return { keepOpen: true, clear: true }
     },
   }

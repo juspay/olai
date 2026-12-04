@@ -58,6 +58,7 @@ import { holdPages } from "./browser/pages.ts"
 import { agentReadings, createAgentReadings, holdAgentReadings } from "./browser/agents/reading.ts"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createAgentPalette } from "./browser/agents/AgentPalette.ts"
+import { openSay } from "./browser/agents/say.tsx"
 import { navigation as navigationService, paletteAdapters, paletteControl } from "olai-plugin-navigation/contract"
 import { holdNavigation, holdPalette, navigation as heldNavigation } from "./browser/navigation.ts"
 import { holdFaces } from "./browser/faces.ts"
@@ -187,6 +188,11 @@ export default definePlugin({
         focusNextNeeding(nav, seated, row => state.isCurrent(nav.route(), row))
       },
     })
+    // `Cmd`/`Ctrl` + `U`: SAY TO A CHAT, the palette's quick send, opened at
+    // its choosing step with nothing chosen (`./browser/agents/say.tsx`).
+    // Works while typing, and goes with chat; the shortcuts sheet lists it
+    // under what plugins add.
+    yield* slots.register("app.keys", { key: "u", whileEditing: true, said: "Say to a chat", press: () => openSay() })
     // The palette is handed the roster it reads. A provider around it would
     // not do: Solid 2 reads a provider's children only where they are drawn,
     // and these are drawn nowhere.

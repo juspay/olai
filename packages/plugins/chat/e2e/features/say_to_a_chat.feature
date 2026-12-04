@@ -158,3 +158,57 @@ Feature: Saying something to a chat without opening it
     When I press Open this chat on the question
     Then the command palette is closed
     And the Chats row "order" is current
+
+  # ── the key, and the second way ───────────────────────────────────────
+
+  Scenario: Cmd/Ctrl + U opens the choosing step with nothing chosen, and works while typing in a row without touching it
+    When I press "ControlOrMeta+u"
+    Then Say to a chat lists "kitchen, order"
+    And no chat is lit in Say to a chat
+    When I press "Escape"
+    And I click the title of "install"
+    And I press "ControlOrMeta+u"
+    Then Say to a chat lists "kitchen, order"
+    When I press "Escape"
+    Then the row "install" still reads "install the cabinets"
+    When I press the palette shortcut
+    And I type "keyboard shortcuts" into the palette
+    And I choose "Keyboard shortcuts" from the palette
+    Then the shortcuts are showing
+    And the shortcuts list "Say to a chat" as "⌘U / Ctrl+U"
+    And the shortcuts list "Take a step's second way, where it offers one: send and open" as "⌘Enter / Ctrl+Enter"
+
+  Scenario: Both send hints are drawn while the step is aimed, each naming the chat
+    When I press Say on the Chats row "order"
+    Then the Enter hint reads "Send to order the new cabinets, stay here"
+    And the second hint reads "Send and open order the new cabinets"
+
+  Scenario: Cmd/Ctrl + Enter sends and opens a chat that has no tab of its own yet
+    When I note where I am
+    And I press Say on the Chats row "order"
+    And I type "hello, and open" into the palette
+    And I press "ControlOrMeta+Enter"
+    Then the command palette is closed
+    And a new tab was opened
+    And the Chats row "order" is current
+    And the agent's answer mentions "hello, and open"
+
+  Scenario: Cmd/Ctrl + Enter brings forward the tab a chat already has
+    When I press the Chats row "order"
+    Then the Chats row "order" is current
+    When I press tab 0
+    And I note where I am
+    And I press Say on the Chats row "order"
+    And I type "hello again" into the palette
+    And I press "ControlOrMeta+Enter"
+    Then the command palette is closed
+    And no new tab was opened
+    And the Chats row "order" is current
+    And the agent's answer mentions "hello again"
+
+  Scenario: Cmd/Ctrl + Enter with nothing typed opens the chat and sends nothing
+    When I press Say on the Chats row "order"
+    And I press "ControlOrMeta+Enter"
+    Then the command palette is closed
+    And the Chats row "order" is current
+    And the Chats row "order" no longer says Sent

@@ -1278,14 +1278,19 @@ Feature: Talking to a node agent
     Then the agent is idle
 
   @scratch:chat
-  Scenario: An agent that advertises nothing is offered nothing, and still works
+  Scenario: An agent that advertises nothing at its handshake is offered no interruption, and its plugin's word still stands
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     # The losing direction, chosen and walked. Whether a person is OFFERED an
     # interruption is read off what the agent said about itself at the
     # handshake — a control drawn for an extension nobody claimed is a control
-    # that refuses when pressed, and a promise made for an agent that never said
-    # it queues is olai speaking for somebody else.
+    # that refuses when pressed.
+    #
+    # WHAT A MESSAGE SENT MID-TURN DOES is not the handshake's to say: it is
+    # the agent PLUGIN's declaration on its registration (`midTurn`), and
+    # Claude Code's plugin declares that it keeps one. So the promise stands
+    # however little the handshake said, and it is the same promise the
+    # palette's quick send makes about this agent.
     #
     # And what it costs is nothing that matters: the send is the send it always
     # was, the row says it is waiting because that is olai's own fact about its
@@ -1298,7 +1303,7 @@ Feature: Talking to a node agent
     And I ask the agent "hold"
     Then the agent is working
     And the composer offers no interruption
-    And the composer says nothing about queueing
+    And the composer says a message would queue
     When I ask the agent "done order"
     Then the chat shows my message "done order" as waiting
     When the agent is released
