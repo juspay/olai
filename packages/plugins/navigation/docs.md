@@ -24,20 +24,21 @@ A link to a row is `/#<id>`; the bullet and **Zoom in** open `/zoom/#<id>`.[^rev
 
 | Gesture | Where the page opens |
 | --- | --- |
-| a click, or `Enter` | in place |
+| a link inside a page | in the pane it is drawn in[^pane][^chat] |
+| a click in the sidebar or palette, a plugin's key | its tab comes forward, or a new tab opens[^places] |
 | `Alt` and a click | in a pane on the right |
 | `Alt` + `Shift` and a click | in a new pane beside this one |
 | `Ctrl`, `Cmd`, `Shift` or a middle-click | the browser's own, untouched |
 
-A link opens in the pane it is drawn in.[^pane][^chat] Back and Forward walk the window's history.[^back]
+Back and Forward walk the window's history.[^back]
 
 ## When a page cannot be opened
 
-A pane says `Loading…` while the directory is read, and `Finding…` while olai looks for the file a row lives in.[^answering] The closed block below lists the refusals.
+A pane says `Loading…` while the directory is read, and `Finding…` while olai looks for the file a row lives in.[^answering]
 
 ## The command palette
 
-`Cmd` + `K` opens the palette, a box labelled **Command palette**; `Cmd` is the key on a Mac and `Ctrl` elsewhere. Typing filters the rows.[^rows] The empty box names the prefixes it takes.[^prefix] A row can open a further step instead of acting at once.[^levels]
+`Cmd` + `K` opens the palette, a box labelled **Command palette**; `Cmd` is the key on a Mac and `Ctrl` elsewhere. Typing filters the rows.[^rows] The empty box names the prefixes it takes.[^prefix] A row can open a further step.[^levels]
 
 ## What other plugins add
 
@@ -51,6 +52,8 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^leaving]: When a plugin is switched off, its page is removed from the screen and every open address is read again against the plugins that remain. The address stays in the bar and in the history, so the page comes back when the plugin does. An address nothing can read shows the front page rather than nothing.
 
+[^places]: A tab already showing the page counts when the page is one of several panes in it, and that pane takes the focus. A page already in the tab in front only takes the focus. Where no strip of tabs is drawn (on a phone, or with the tabs plugin off) the page opens in place instead. The sidebar marks its whole column for this, so a section another plugin adds to it behaves the same way.
+
 [^pane]: Anything outside every pane, such as the header, acts on the pane you last used. A link to a place on the page you are already on stays with the content that drew it, and so do `download` links and links aimed at another window.
 
     A hover preview ([link-preview.md](link-preview.md)) and the tab strip's link menu ([tabs.md](tabs.md)) read the same rules, so all three agree about where a link goes.
@@ -61,7 +64,7 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
     History belongs to the loaded document: after a reload every earlier entry is dead, and each browser tab starts with an empty history. Bringing a layout to the front is not a history step.
 
-[^answering]: A pane keeps showing the page it has until the next one answers, with `Loading…` as the sign. Links, Back and search stay usable meanwhile, so you can leave a request that failed or is being held.
+[^answering]: A pane keeps showing the page it has until the next one answers, with `Loading…` as the sign. Links, Back and search stay usable meanwhile, so you can leave a request that failed or is being held. The closed block below lists the refusals.
 
     Keystrokes are never saved up across pages: an edit aimed at a row of the page you have left is declined until the new page arrives, and olai does not guess what you meant for the new one. Undo stays available throughout, because each undo names the row it acts on.
 
@@ -73,11 +76,11 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^locations]: The nine places a plugin can add to are `app.route`, `navigation.pages`, `file.page`, `navigation.content`, `navigation.palette-adapters`, `navigation.link-previews`, `app.keys`, `app.palette` and `app.command`. The closed block below says what each takes, and how a keyboard shortcut is registered.
 
-[^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` opens an address as a link would. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
+[^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` goes to an address the way a click in the sidebar does. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
 
-[^tabdoors]: The plugin that keeps several tabs hands navigation two functions of its own, `offerTabs({ open, bringForward })`, and takes them back with the answer it gets; one owner at a time, and a second offer throws. Any plugin calls them through the navigation service: `openTab(workspace)` opens a tab in front, and `bringForward(route)` brings the tab already showing that page to the front, with that page's pane focused.
+[^tabdoors]: The plugin that keeps several tabs hands navigation two functions of its own, `offerTabs({ open, bringForward })`, and takes them back with the answer it gets; one owner at a time, and a second offer throws. Navigation is their one caller. Any plugin asks navigation instead: `goTo(found, open?)` brings forward the tab that shows `found` (a page, or a whole layout), or opens `open` in a new tab, or opens it in place.
 
-[^lanes]: Both answer whether it happened: `false` with no tab owner, or with one whose tabs no strip is drawing, so the asker opens the page in place instead.
+[^lanes]: `open` and `bringForward` answer whether they did it: `false` from an owner whose tabs no strip is drawing. Then, and with no owner at all, `goTo` opens the page in place.
 
     A lane is one tab's own line of Back and Forward entries, kept apart in the browser's single history.
 

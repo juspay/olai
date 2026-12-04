@@ -8,7 +8,7 @@ A tab shows a symbol for its kind of page,[^glyphs] the title and a close button
 
 ## Work the strip
 
-- Click a tab to bring its page to the front; middle-click it, or click its ×, to close it.[^closing][^forward]
+- Click a tab to bring its page to the front; middle-click it, or click its ×, to close it.[^closing]
 - Drag a tab to move it along the strip.[^drag]
 - Right-click a tab for **Duplicate tab**, **Close other tabs**, **Copy address** and **Close**.[^copy]
 - Click **+**, named **New tab**, for a tab on the front page.
@@ -16,7 +16,7 @@ A tab shows a symbol for its kind of page,[^glyphs] the title and a close button
 
 ## Open a page in a new tab
 
-Right-click a link olai can open and choose **Open** or **Open in new tab**.[^newtab][^menu] Clicking a pinned set of pages opens it in a new tab in front ([pins.md](pins.md)).[^pins]
+A click in the sidebar or the palette opens a new tab, unless a tab already shows that page.[^forward][^pins] Right-click a link olai can open and choose **Open** or **Open in new tab**.[^newtab][^menu]
 
 ## Keys
 
@@ -35,7 +35,7 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 [^workspace]: What one tab holds: a single page, or a whole set of panes side by side, with its own focused pane, its own Back and Forward history, and its own filter on what an outline shows. Every tab shares the header, the sidebar, the command palette, the appearance settings and which branches of an outline are folded open.
 
-    Clicking an entry in the sidebar changes the page in the tab you are looking at rather than opening another tab. The tab in front meets its page below it ([layout.md](layout.md)).
+    A link inside a page changes the page in the tab you are looking at, while a click in the sidebar goes to the tab showing that page. The tab in front meets its page below it ([layout.md](layout.md)).
 
 [^glyphs]: The symbol on a tab says what kind of page the tab holds. The kinds are the front page, a file, a row (one line of an outline), the Trash, a plugin's page shown over a row's text, a page a plugin draws itself, and a set of split panes. All seven symbols are listed in the closed block at the foot of this page.
 
@@ -51,7 +51,7 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 [^closing]: Closing the tab in front brings the tab to its right forward, or the tab to its left when it was the rightmost one. Closing the last tab leaves one tab open on the front page.
 
-[^forward]: A press on a chat in the sidebar's **Chats** brings forward the tab that already shows that conversation, rather than opening a second one ([chat.md](chat.md)).
+[^forward]: A page already in the tab in front only takes the focus, and one shown beside other pages in another tab brings that tab forward with its pane focused. A press on a chat in **Chats** goes to the chat's own tab the same way ([chat.md](chat.md)). With no strip drawn, on a phone or with this plugin off, the page opens in place.
 
 [^drag]: While you drag a tab, a bar shows where it will land.
 
@@ -63,7 +63,7 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
     `Shift` with a right-click always shows the browser's menu, and `Cmd` with a click, or a middle-click, still opens a browser tab.
 
-[^pins]: A pinned set of pages is listed under **Pinned** in the sidebar, and clicking it there is what opens it. Holding `Alt`, or `Alt` + `Shift`, still opens its pages beside the pages you already have. With the tabs plugin switched off, a pinned set opens in the page you are looking at.
+[^pins]: A pinned set of pages is listed under **Pinned** in the sidebar ([pins.md](pins.md)), and clicking it there brings forward the tab showing that set, or opens it in a new tab in front. Holding `Alt`, or `Alt` + `Shift`, still opens its pages beside the pages you already have. With the tabs plugin switched off, a pinned set opens in the page you are looking at.
 
 [^browserkeys]: These stay with the browser's own tabs, and olai leaves them alone: `Cmd` + `T`, `Cmd` + `W`, and `Cmd` + `1` to `Cmd` + `9`. So do `Cmd` + `Shift` + `[` and `Cmd` + `Shift` + `]`. olai's four keys work while you are typing, are listed in the keyboard shortcuts sheet under `Added by plugins`, and do nothing on a screen narrower than a desktop.
 
@@ -119,6 +119,8 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 The tabs plugin needs only `navigation.state`. It names a history lane for the tab in front ([navigation.md](navigation.md)) while the strip reports that it is drawn, and gives the window its history back when it stops. A tab's name is read from navigation too, so tabs asks no page plugin what to call it.
 
-Tabs lends navigation two doors, `open` and `bringForward`, for as long as the plugin is on. `bringForward` is what a press on a chat spends: the tab that already shows that page comes to the front with its pane focused. Both answer `false` while no strip draws the tabs on a desktop, and the asker then opens the page in place.
+Tabs lends navigation two doors, `open` and `bringForward`, for as long as the plugin is on. Navigation spends them when you go to a place: a click in the sidebar, a page chosen in the palette, or a press on a chat.
+
+`bringForward` brings the tab that already shows the page, or the same whole layout, to the front with its pane focused. `open` opens a new tab in front. Both answer `false` while no strip draws the tabs on a desktop, and navigation then opens the page in place.
 
 </details>

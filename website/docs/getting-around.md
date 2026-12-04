@@ -16,19 +16,19 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 | **Plugins** | The plugins this directory has |
 | **Trash** | Rows you put away |
 
-`Cmd` + `\` shows or hides the column.
+`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings forward the tab showing it.[^places]
 
 ## Move between panes
 
-A pane is one page beside another in the same window. `Alt` + click a link opens it in the pane to the right.[^panes] A chat is a pane too.[^chatpane]
+A pane is one page beside another. `Alt` + click a link opens it in the pane to the right.[^panes] A chat is a pane too.[^chatpane]
 
 ## Pin a page or a layout
 
-Pinned pages sit in a list between **Chats** and **Files**. You can pin a row's page, a document, a page narrowed with a filter query ([filtering.md](filtering.md)), or a layout of panes.[^pins][^shelf][^layout]
+Pinned pages sit between **Chats** and **Files**. You can pin a row's page, a document, a narrowed page ([filtering.md](filtering.md)), or a layout of panes.[^pins][^shelf][^layout]
 
 ## Keep several pages open
 
-On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + `O` opens a new one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
+On a desktop, tabs stand in the header and `Cmd` + `Shift` + `O` opens a new one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
 
 ## Use the palette, and capture a line
 
@@ -45,6 +45,8 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 [^olai]: The **olai** section is drawn only when the `_olai/` folder has files in it. Those files are part of the directory either way: search finds them, an agent lists them, and git records them. What changes is only whether this list of rows is drawn. An outline olai cannot read shows a ⚠ here, as it does everywhere else.
 
 [^inbox]: The inbox is an ordinary outline that captured lines land in, and you can type into it. The **Inbox** badge counts the rows in it marked **To do** or **Doing**, at any depth. A row marked done or cancelled leaves the count, a row with no mark was never in it, and the badge is hidden when the count is zero.
+
+[^places]: A page already in the tab in front only takes the focus, and a tab that shows it beside other pages comes to the front with that pane focused. Nothing in a tab you leave is replaced. `Alt` + click and `Alt` + `Shift` + click add a pane to the tab in front instead. A phone, or the tabs plugin switched off, opens the page in place. The folded column's icons do the same as its entries.
 
 [^panes]: The pane you are in has an accent line along its top. The layout plugin's page says what else a pane draws ([plugins/layout.md](plugins/layout.md)).
 
@@ -64,13 +66,17 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 
     A layout pin shows a split mark, and its tooltip lists its pages. Only the pages are saved, so it reopens with the panes equally wide and the first one focused.
 
-[^tabs]: The other ways to open a tab are the `+` at the end of the strip and **Open in new tab** from a link's menu. `Cmd` + `Shift` + `.` and `Cmd` + `Shift` + `,` move to the next and previous tab, and `Cmd` + `Shift` + `X` closes the tab in front, as do its `×` and a middle-click. Right-click a tab for **Duplicate tab** and **Close other tabs**, and drag a tab along the strip to reorder it.
+[^tabs]: The other ways to open a tab are a click in the sidebar or the palette on a page no tab shows, the `+` at the end of the strip, and **Open in new tab** from a link's menu.
 
-[^tabstate]: The tab in front is the one the address bar, the sidebar, Back and every pane gesture act on, while the sidebar and the palette are shared by every tab. A tab opened from a link opens behind the one in front, and closing the last tab leaves one tab on the front page. Back and Forward move within the tab in front, and closing a tab takes its pages out of them.
+    `Cmd` + `Shift` + `.` and `Cmd` + `Shift` + `,` move to the next and previous tab, and `Cmd` + `Shift` + `X` closes the tab in front, as do its `×` and a middle-click. Right-click a tab for **Duplicate tab** and **Close other tabs**, and drag a tab along the strip to reorder it.
+
+[^tabstate]: The tab in front is the one the address bar, Back and every pane gesture act on, while the sidebar and the palette are shared by every tab. A tab opened from a link opens behind the one in front, and closing the last tab leaves one tab on the front page. Back and Forward move within the tab in front, and closing a tab takes its pages out of them.
 
 [^tabsback]: The open tabs are remembered in this browser, so a reload brings them back, though each tab's Back history starts fresh. A phone has no strip of tabs: **Open in new tab** shows the page straight away, and the tabs from your desk are kept for when you come back to it ([plugins/tabs.md](plugins/tabs.md)).
 
-[^palette]: A palette you have just opened has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type is what chooses, and `↓` is the other way in. **Keyboard shortcuts** in the palette lists every key the app answers. What the palette offers on a zoomed row, and how its levels and refusals work, are in the closed block at the foot of this page.
+[^palette]: A page you choose in the palette opens as a click in the sidebar does. A palette you have just opened has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type is what chooses, and `↓` is the other way in.
+
+    The palette's **Keyboard shortcuts** row lists every key the app answers. What the palette offers on a zoomed row, and how its levels and refusals work, are in the closed block at the foot of this page.
 
 [^capture]: A capture moves you nowhere: the page you were reading, your scroll position and the address stay as they were, the line becomes a row, and the box empties for the next line. The palette says afterwards which line landed, and `Cmd` + `Z` takes a capture back. The **Capture to the Inbox** row in the palette does the same thing: it types the `+` and leaves the caret after it.
 
@@ -103,7 +109,7 @@ Drag a pin to reorder the list: press, move, and a line shows where it will land
 
 | Click on a layout pin | What opens |
 | --- | --- |
-| A plain click | The layout, in a new tab in front |
+| A plain click | The tab already showing the layout, or the layout in a new tab in front |
 | `Alt` + click | Its pages to the right of the pane you are in |
 | `Alt` + `Shift` + click | Its pages as new panes |
 | `Cmd` + click or middle-click | Its address in a new browser tab |
@@ -124,7 +130,7 @@ Drag a pin to reorder the list: press, move, and a line shows where it will land
 
 | What you want | How |
 | --- | --- |
-| A new tab | `Cmd` + `Shift` + `O`, the `+` at the end of the strip, or **Open in new tab** from a link's menu |
+| A new tab | A click in the sidebar on a page no tab shows, `Cmd` + `Shift` + `O`, the `+` at the end of the strip, or **Open in new tab** from a link's menu |
 | The next or previous tab | `Cmd` + `Shift` + `.` and `Cmd` + `Shift` + `,`, or click one |
 | Close the tab in front | `Cmd` + `Shift` + `X`, the `×` on it, or a middle-click |
 | A copy of a tab, or only this one | Right-click a tab for **Duplicate tab** and **Close other tabs** |
