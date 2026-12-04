@@ -162,8 +162,7 @@ export const TESTID = {
   agentPlainRefused: "agent-plain-refused",
   // ── the sidebar's Chats list, and the door on a chat's row ─────────────
   /** THE CHATS LIST — every chat holding a seat, by name, and the rest folded
-   *  under **Asleep**. `data-drawn-chats` is how many awake chats have their
-   *  page drawn in some tab, in front or kept hidden. */
+   *  under **Asleep**. */
   agentRoster: "agent-roster",
   /** One chat on it. `data-agent` is the chat's key (a node's id, or `/` and a
    *  note's path) and `data-standing` is how it stands — the two facts a
@@ -238,8 +237,9 @@ export const TESTID = {
    *  state rather than on a spinner's styling. `data-drawn` says which of the
    *  two arrangements it is: `page` or `fold`. */
   chatPanel: "chat-panel",
-  /** The phone's thumb to the chats: opens the drawer on Needs you, and
-   *  carries `data-waiting`, the count of conversations that need somebody. */
+  /** The phone's thumb to the chats: opens the drawer and puts the caret on
+   *  the sidebar's **Chats** list, and carries `data-waiting`, the count of
+   *  conversations that need somebody. */
   thumbChats: "thumb-chats",
 
   // ── the conversation's header, and the transcript drawn under it ──

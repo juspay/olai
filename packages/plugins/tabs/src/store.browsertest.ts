@@ -383,3 +383,59 @@ test("named tabs are drawn hidden one at a time while a strip draws on a desk, a
     for (const stop of stops.reverse()) stop()
   } finally { dispose(); saved.restore() }
 })
+
+/** The browser's idle queue, held: every wait asked for is kept until this
+ *  test runs it, and a cancelled one is counted rather than dropped quietly. */
+const heldIdle = () => {
+  const asked: Array<() => void> = []
+  const cancelled: Array<number> = []
+  const saved = ["requestIdleCallback", "cancelIdleCallback"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const)
+  Object.defineProperty(globalThis, "requestIdleCallback", { configurable: true, value: (run: () => void) => asked.push(run) })
+  Object.defineProperty(globalThis, "cancelIdleCallback", { configurable: true, value: (handle: number) => { cancelled.push(handle) } })
+  return {
+    asked,
+    cancelled,
+    /** The oldest wait still unspent, run as the browser would run it. */
+    run: () => { asked[cancelled.length]!(); flush() },
+    restore: () => {
+      for (const [name, was] of saved) was ? Object.defineProperty(globalThis, name, was) : Reflect.deleteProperty(globalThis, name)
+    },
+  }
+}
+
+test("a frame that leaves the next tab to draw where it was keeps the idle wait already asked for", () => {
+  const idle = heldIdle()
+  try {
+    withStore("/house.olai", ({ tabs, said, go, desk }) => {
+      desk(true)
+      // [t1 in front, t3 /yard.olai, t2 /garden.olai] — each opened right
+      // after the front — and the two behind are the ones a reading named.
+      for (const file of ["garden.olai", "yard.olai"]) {
+        tabs.open(lone(atFile(file)), { behind: true })
+        flush()
+      }
+      const release = tabs.warm(() => new Set(["t2", "t3"]))
+      flush()
+      expect(idle.asked.length).toBe(1)
+      // A TITLE MIRRORED and A TAB NOBODY NAMED OPENED: the list is a new
+      // list both times, and neither moves the next tab to draw, so the wait
+      // standing is neither cancelled nor asked for again.
+      go(atFile("study.olai"))
+      flush()
+      expect(tabs.tabs()[0]!.href).toBe("/study.olai")
+      tabs.open(lone(atFile("shed.olai")), { behind: true })
+      flush()
+      expect(tabs.tabs().map(tab => tab.id)).toEqual(["t1", "t4", "t3", "t2"])
+      expect(idle.asked.length).toBe(1)
+      expect(idle.cancelled).toEqual([])
+      // The wait kept is the one that draws the tab it was asked for, and the
+      // lane arriving is what asks for the next.
+      idle.run()
+      expect(said.filter(line => line.startsWith("warm"))).toEqual(["warm t3 /yard.olai"])
+      expect(idle.asked.length).toBe(2)
+      idle.run()
+      expect(said.filter(line => line.startsWith("warm"))).toEqual(["warm t3 /yard.olai", "warm t2 /garden.olai"])
+      release()
+    })
+  } finally { idle.restore() }
+})

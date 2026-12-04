@@ -92,9 +92,9 @@ export function Sidebar(props: SidebarRegionProps) {
           <Regions at="shelf" props={props} />
           <Regions at="files" props={props} />
           {/* ...AND BELOW THEM, what a reader goes to on purpose rather than
-              what needs them now: the chats, the directory's own plugins. The
-              column reads where to go, what needs you, your things, then
-              conversations, then plugins. */}
+              what needs them now: the directory's own plugins. The column
+              reads where to go, what needs you (the chats among them), your
+              things, then plugins. */}
           <PluginSections place="bottom" />
         </div>
         {/* THE FOOT: entries placed `foot` (Trash), pinned under the scrolling

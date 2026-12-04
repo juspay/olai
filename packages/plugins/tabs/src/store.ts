@@ -237,14 +237,18 @@ export const createTabs = (router: Navigation): TabsStore => {
       )
       /**
        * TABS DRAWN BEFORE THEY ARE SHOWN, one at a time when the browser is
-       * idle. The compute names the next tab to draw: one a reading asked
-       * for, not the tab in front, with no lane yet — and only while a lane
-       * is in force, which is while a strip draws the tabs on a desktop. The
-       * apply waits for an idle moment and has navigation build that tab's
-       * lane hidden (`warmLane`); the lane arriving is what names the next.
-       * A frame that moves the answer cancels the wait it no longer wants.
+       * idle. The next tab to draw is NAMED BY A MEMO whose equality is that
+       * tab's id and address: one a reading asked for, not the tab in front,
+       * with no lane yet — and only while a lane is in force, which is while
+       * a strip draws the tabs on a desktop. A frame that leaves the answer
+       * where it was (a title mirrored, a tab nobody named opened, others
+       * reordered) never reaches the effect, so the idle wait it is already
+       * holding stands; only a MOVED answer cancels the wait it no longer
+       * wants. The apply waits for an idle moment and has navigation build
+       * that tab's lane hidden (`warmLane`); the lane arriving is what names
+       * the next.
        */
-      createEffect(
+      const nextWarm = createMemo(
         () => {
           const wanted = new Set(warms().flatMap((row) => [...row.ids()]))
           if (wanted.size === 0) return undefined
@@ -254,6 +258,13 @@ export const createTabs = (router: Navigation): TabsStore => {
           const next = tabs.find((tab) => tab.id !== front && wanted.has(tab.id) && !live.has(tab.id))
           return next === undefined ? undefined : { id: next.id, href: next.href }
         },
+        {
+          name: "tabs.warm.next",
+          equals: (was, now) => was?.id === now?.id && was?.href === now?.href,
+        },
+      )
+      createEffect(
+        nextWarm,
         (next) => {
           if (next === undefined) return
           const warm = () => router.warmLane(next.id, workspaceOf(router.routes, next.href))
