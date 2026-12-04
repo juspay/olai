@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,718 entries in 350 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,727 entries in 351 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,718 entries as about 2,888 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,727 entries as about 2,897 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -114,7 +114,7 @@ One row per group of feature files.
 | Search and filtering | 68 | Queries through the real boxes, results that change while the query is open, and narrowing a page in place. |
 | The palette | 70 | Levels and crumbs, value levels, validation, a refused second submit, modality, and a write whose answer is late. |
 | Tabs | 78 | Opening, closing, reordering, pinning, per-tab history and scroll, phones, and panes retained across a switch. |
-| Panes, the sidebar and pins | 87 | A second pane with its own navigation, resizing, pinning a file, and renaming or removing a pinned file. |
+| Panes, the sidebar and pins | 88 | A second pane with its own navigation, resizing, pinning a file, and renaming or removing a pinned file. |
 | Addresses and links | 74 | What a click, a modifier click and the link menu do with every kind of link, missing targets, and plugin routes in history. |
 | Documents | 196 | Editing markdown, headings and fragments, wikilinks, drafts across a plugin rebuild, dead links, and a document that will not read. |
 | Saved pages | 50 | A `.html` file drawn in a locked-down frame: what it may load, what its own scripts do, how it is sized, and what an unreadable file says. |
@@ -128,7 +128,7 @@ One row per group of feature files.
 | Drafts, completions and context | 83 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
 | Questions and attention | 22 | A question with choices or free text, drafts kept per node, unread conversations, and what rings and what does not. |
-| Node agents | 249 | A conversation bound to a node: folds, the node's page, the sidebar's **Chats** list, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
+| Node agents | 257 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
 | Tool servers | 14 | Which servers a conversation names, one that fails to start, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |

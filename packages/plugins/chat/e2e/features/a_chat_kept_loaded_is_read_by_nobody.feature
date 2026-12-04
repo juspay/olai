@@ -160,3 +160,177 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And the agent "install" remains "asleep" across two idle deadlines
     And the agent "order" remains "asleep" across two idle deadlines
     And there should be no page errors
+
+  # ── a chat whose own tab is behind ───────────────────────────────────
+  #
+  # A Chats press makes a tab for the chat it goes to. A tab that is not in
+  # front keeps its conversation loaded and holds no seat: only a chat on
+  # screen, work that is running or a question waiting keeps an agent awake.
+  # The outline a chat was started in is left, as a person leaves it, so that
+  # its folded conversation is not on screen either.
+
+  @node-idle-fast
+  Scenario: A chat whose own tab is behind sleeps at its deadline, and its tab answers a send
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "before the deadline"
+    Then the agent has answered "before the deadline" exactly once
+    When I close the agent fold
+    And I press the Chats row "install"
+    Then the chat page conversation is ready
+    And there are 2 tabs
+    When I press tab 0
+    And I click the outline "yard.olai"
+    Then the Asleep fold is folded over 1 chat
+    And the agent "install" stands "asleep"
+    # ITS TAB STILL SHOWS THE CONVERSATION, and a send from it wakes the chat.
+    When I press tab 1
+    Then the agent has answered "before the deadline" exactly once
+    When I ask the agent "after the deadline"
+    Then the agent has answered "after the deadline" exactly once
+    And the agent has answered "before the deadline" exactly once
+    And there should be no page errors
+
+  Scenario: Eight chats each in a tab of their own: a ninth starts and the one used longest ago sleeps
+    Given the harness keeps distinct sessions on disk
+    And I rewrite "capacity.olai" as:
+      """
+      {"id":"task-1","ord":"a0","title":"capacity task 1"}
+      {"id":"task-2","ord":"a1","title":"capacity task 2"}
+      {"id":"task-3","ord":"a2","title":"capacity task 3"}
+      {"id":"task-4","ord":"a3","title":"capacity task 4"}
+      {"id":"task-5","ord":"a4","title":"capacity task 5"}
+      {"id":"task-6","ord":"a5","title":"capacity task 6"}
+      {"id":"task-7","ord":"a6","title":"capacity task 7"}
+      {"id":"task-8","ord":"a7","title":"capacity task 8"}
+      {"id":"task-9","ord":"a8","title":"capacity task 9"}
+      """
+    And I open the outline "capacity.olai"
+    When I open the node menu of "task-1"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 1"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 1"
+    Then the agent has answered "message for task 1" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-1"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-2"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 2"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 2"
+    Then the agent has answered "message for task 2" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-2"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-3"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 3"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 3"
+    Then the agent has answered "message for task 3" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-3"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-4"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 4"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 4"
+    Then the agent has answered "message for task 4" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-4"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-5"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 5"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 5"
+    Then the agent has answered "message for task 5" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-5"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-6"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 6"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 6"
+    Then the agent has answered "message for task 6" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-6"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-7"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 7"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 7"
+    Then the agent has answered "message for task 7" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-7"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    When I open the node menu of "task-8"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 8"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 8"
+    Then the agent has answered "message for task 8" exactly once
+    When I close the agent fold
+    And I click the outline "yard.olai"
+    And I press the Chats row "task-8"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "capacity.olai"
+    Then there are 9 tabs
+    And the agent "task-1" stands "idle"
+    And the agent "task-8" stands "idle"
+    When I open the node menu of "task-9"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 9"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 9"
+    Then the agent has answered "message for task 9" exactly once
+    And the agent "task-1" stands "asleep"
+    And the agent "task-2" stands "idle"
+    And the agent "task-9" stands "idle"
+    And there should be no page errors
+
+  @node-idle-fast
+  Scenario: A chat working in a tab behind is not put to sleep
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
+    When I close the agent fold
+    And I press the Chats row "install"
+    Then the chat page conversation is ready
+    When I press tab 0
+    And I click the outline "yard.olai"
+    Then the agent "install" stands "working"
+    And the agent "install" remains "working" across two idle deadlines
+    And there should be no page errors
