@@ -283,9 +283,11 @@ test("a refused fresh start signs in through the node while keeping the previous
 
 /** WHAT A PAGE ASKS FOR SAYS WHETHER IT FOLLOWS THE NODE. The node's chat —
  *  read off the roster, or visited by hand while the node is bound to it — is
- *  asked for as the node's current chat, which the server serves only while
- *  it still is; an earlier chat is asked for as a plain visit. */
-test("a page asks for the node's chat as current and for an earlier chat as a visit", async () => {
+ *  read from the reading that only KEEPS it loaded, and claimed as the node's
+ *  current chat, which the server serves only while it still is and which is
+ *  the page saying somebody is reading it; an earlier chat is asked for as a
+ *  plain visit, neither kept nor current. */
+test("a page keeps the node's chat, claims it as current, and asks for an earlier chat as a visit", async () => {
   const asked: Array<unknown> = []
   const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
     unary: () => Effect.void,
@@ -300,18 +302,24 @@ test("a page asks for the node's chat as current and for an earlier chat as a vi
   const row: Row = { id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "now", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
   const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
   const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true) }))
+  const followed = [
+    { agent: "alpha", session: "now", current: true, kept: true },
+    { agent: "alpha", session: "now", current: true },
+  ]
   try {
     await settle()
-    expect(asked).toEqual([{ agent: "alpha", session: "now", current: true }])
+    expect(asked).toEqual(expect.arrayContaining(followed))
+    expect(asked).toHaveLength(followed.length)
     // Visiting the chat the node is bound to is still following it: the
-    // same reading, nothing asked again.
+    // same readings, nothing asked again.
     owner.reading.visit("one", { agent: "alpha", session: "now" })
     await settle()
-    expect(asked).toEqual([{ agent: "alpha", session: "now", current: true }])
+    expect(asked).toHaveLength(followed.length)
     owner.reading.visit("one", { agent: "alpha", session: "earlier" })
     await settle()
     expect(asked.at(-1)).toEqual({ agent: "alpha", session: "earlier" })
     expect(Object.hasOwn(asked.at(-1) as object, "current")).toBe(false)
+    expect(Object.hasOwn(asked.at(-1) as object, "kept")).toBe(false)
   } finally {
     view.dispose(); owner.dispose(); wire.dispose()
     await Effect.runPromise(Scope.close(activation, Exit.void))

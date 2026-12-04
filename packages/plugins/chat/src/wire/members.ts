@@ -1413,6 +1413,17 @@ export const ChatState = Schema.Struct({
   /** Live attachment lifetime, distinct from the harness's durable session ID. */
   uploadScope: Schema.NullOr(Schema.String),
   /**
+   * THE SEAT THIS CONVERSATION HAD HAS CLOSED — put to sleep, slept when idle,
+   * or given up for a ninth agent — and nobody has opened it since. Told to
+   * every reading of it by the scheduler that closed it (`../scoped.ts`'s
+   * `close`), with {@link uploadScope} `null`, so a page keeps the rows it has
+   * and sends nothing with a lifetime that is gone. A send, an attachment or a
+   * resend from such a page first asks for the conversation to be opened again
+   * (`conversation.open`); absent on every state of a conversation that is
+   * open, or has never been.
+   */
+  closed: Schema.optionalKey(Schema.Literal(true)),
+  /**
    * WHICH NODE AGENT this conversation belongs to, by the node's own id — or
    * `null` for a conversation no node claims, which is nearly every one.
    *

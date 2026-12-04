@@ -25,6 +25,7 @@ import { make, recordable } from "./scoped.ts"
 import { forLocalState as sessionsIn } from "./sessions.ts"
 import { forLocalState as scopesIn } from "./scopes.ts"
 import { makePanel } from "./chat.ts"
+import type { ChatState } from "./wire.ts"
 
 const ACTIVATION = {}
 
@@ -1599,4 +1600,123 @@ test("an open given up on over a refusal puts the retry and its face back", asyn
     }
     expect(refused.state().unopened?.what).toBe("stored")
   }, ["--refuse-load"])
+})
+
+/**
+ * A KEPT READING IS NOBODY READING. The browser keeps an awake chat loaded on
+ * one; it must open and wake nothing, be handed the conversation once a seat
+ * holds it, and leave the idle timer and the capacity reaper as if it were
+ * not there.
+ */
+test("a kept reading opens nothing, is handed the chat a seat holds, and keeps nothing awake", async () => {
+  const released: Array<string> = []
+  const it = await restartable({
+    local: ephemeralLocalState(),
+    nodes: () => [NODE_ONE],
+    roster: () => [installed("alpha")],
+    idle: "150 millis",
+    released,
+  })
+  const keep = Scope.makeUnsafe()
+  const tab = Scope.makeUnsafe()
+  const kept = { agent: "alpha", session: "remembered", current: true as const, kept: true as const }
+  const told: Array<string> = []
+  try {
+    await it.run(it.chat.start)
+    const before = opened(it.said)
+    // NOTHING HOLDS IT, so the keeper is answered with nothing and nothing opens.
+    const answer = await it.run(it.chat.reading(kept, {
+      state: (state) => { told.push(state.status) },
+      transcript: () => {},
+    }).pipe(Effect.provideService(Scope.Scope, keep)))
+    expect(answer).toBe(null)
+    expect(opened(it.said)).toBe(before)
+    expect(it.chat.live().has("one")).toBe(false)
+    // SOMEBODY READS IT, and the keeper is told what the seat says.
+    await it.run(it.chat.reading({ node: "one" }, { state: () => {}, transcript: () => {} })
+      .pipe(Effect.provideService(Scope.Scope, tab)))
+    await until("the read conversation to be live", () => it.chat.live().has("one"))
+    await until("the keeper to be told the seat's frames", () => told.length > 0)
+    // ...AND WHEN THE READER LEAVES, the keeper holds nothing: the idle timer
+    // reaps the seat on its own.
+    await it.run(Scope.close(tab, Exit.void))
+    await until("the kept conversation to be reaped on idle", () => released.length > 0, 2000)
+    expect(it.chat.live().has("one")).toBe(false)
+    expect(released).toEqual(["one"])
+  } finally {
+    await it.run(Scope.close(tab, Exit.void))
+    await it.run(Scope.close(keep, Exit.void))
+    await it.run(it.chat.stop)
+  }
+})
+
+test("a kept conversation gives its seat to a ninth agent like one nobody holds", async () => {
+  const released: Array<string> = []
+  const TWO: NodeAgent = { ...NODE_ONE, id: "two", title: "two", session: "other" }
+  const it = await restartable({
+    local: ephemeralLocalState(),
+    nodes: () => [NODE_ONE, TWO],
+    roster: () => [installed("alpha")],
+    capacity: 1,
+    released,
+  })
+  const keep = Scope.makeUnsafe()
+  const tab = Scope.makeUnsafe()
+  const opening = Scope.makeUnsafe()
+  try {
+    await it.run(it.chat.start)
+    await it.run(it.chat.reading({ node: "one" }, { state: () => {}, transcript: () => {} })
+      .pipe(Effect.provideService(Scope.Scope, opening)))
+    await until("the first conversation to be live", () => it.chat.live().has("one"))
+    const panel = await it.run(it.chat.reading({ agent: "alpha", session: "remembered", current: true, kept: true }, {
+      state: () => {}, transcript: () => {},
+    }).pipe(Effect.provideService(Scope.Scope, keep)))
+    expect(panel).not.toBe(null)
+    // THE PAGE THAT OPENED IT LEAVES; only the keeper is left on it.
+    await it.run(Scope.close(opening, Exit.void))
+    await it.run(it.chat.reading({ node: "two" }, { state: () => {}, transcript: () => {} })
+      .pipe(Effect.provideService(Scope.Scope, tab)))
+    await until("the second conversation to take the one seat", () => it.chat.live().has("two"))
+    expect(it.chat.live().has("one")).toBe(false)
+    expect(released).toContain("one")
+  } finally {
+    await it.run(Scope.close(opening, Exit.void))
+    await it.run(Scope.close(tab, Exit.void))
+    await it.run(Scope.close(keep, Exit.void))
+    await it.run(it.chat.stop)
+  }
+})
+
+test("a reader held across a sleep is told the conversation closed, and the old token is still refused", async () => {
+  const it = await restartable({
+    local: ephemeralLocalState(),
+    nodes: () => [NODE_ONE],
+    roster: () => [installed("alpha")],
+  })
+  const tab = Scope.makeUnsafe()
+  const to = { agent: "alpha", session: "remembered", current: true as const }
+  const told: Array<ChatState> = []
+  try {
+    await it.run(it.chat.start)
+    await it.run(it.chat.reading(to, { state: (state) => { told.push(state) }, transcript: () => {} })
+      .pipe(Effect.provideService(Scope.Scope, tab)))
+    await until("the read conversation to have its upload lifetime", () => told.at(-1)?.uploadScope != null)
+    const token = told.at(-1)!.uploadScope!
+    await it.run(it.chat.sleep("one"))
+    // THE READER IS TOLD, with the rows' state it had, no lifetime and the
+    // conversation said to be closed — and nothing opens it again.
+    const last = told.at(-1)!
+    expect(last.closed).toBe(true)
+    expect(last.uploadScope).toBe(null)
+    expect(last.session?.id).toBe("remembered")
+    expect(it.chat.live().has("one")).toBe(false)
+    // ...AND THE CHECK STANDS: a send carrying the token of the process that
+    // is gone is refused, as it always was.
+    const sent = await it.run(Effect.result(it.chat.inConversation(to, token, () => Effect.void)))
+    expect(sent._tag).toBe("Failure")
+    if (sent._tag === "Failure") expect(sent.failure.message).toContain("the conversation changed")
+  } finally {
+    await it.run(Scope.close(tab, Exit.void))
+    await it.run(it.chat.stop)
+  }
 })

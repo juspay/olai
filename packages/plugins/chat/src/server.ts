@@ -1022,6 +1022,11 @@ export default definePlugin({
        */
       earlier: ({ input }: { input: { conv: PanelAddress; before: number; limit: number } }) =>
         withChat(() => streams.page(input.conv, input.before, input.limit)),
+      /** A CONVERSATION CLOSED UNDER THE PAGE, OPENED BECAUSE SOMEBODY ACTS ON
+       *  IT — through the reading that opens it (`./server/readings.ts`), which
+       *  owns the attempt and its scope; the scheduler is not reached past it. */
+      open: ({ input }: { input: { conv: PanelAddress } }) =>
+        withChat(() => Effect.asVoid(streams.open(input.conv))),
     }
 
     // ── the fifth door, and the one a row that is not chat reaches a chat by ──

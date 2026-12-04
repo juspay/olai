@@ -609,6 +609,18 @@ export const surface = defineSurface({
         output: Schema.Array(ChatEntry),
         error: ChatFailure,
       },
+      /**
+       * OPEN A CONVERSATION WHOSE SEAT CLOSED UNDER THE PAGE — the ask a send,
+       * an attachment or a resend makes before it goes, when the state it holds
+       * says {@link ChatState}'s `closed`. Answered once the reading has the new
+       * upload lifetime or the refusal, which then arrive on the state like any
+       * other frame; the answer itself carries nothing a caller reads.
+       */
+      open: {
+        input: Schema.Struct({ conv: PanelAddress }),
+        output: Schema.Void,
+        error: ChatFailure,
+      },
     },
   },
 })
@@ -673,6 +685,7 @@ export const faces = {
     "conversation.decline": "tool",
     "conversation.scope": "tool",
     "conversation.earlier": "tool",
+    "conversation.open": "tool",
   },
 } as const
 

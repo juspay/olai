@@ -693,10 +693,34 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   }, ready => {
     if (ready !== null) drain(ready.scope)
   })
+  /**
+   * A CONVERSATION CLOSED UNDER THIS PAGE IS OPENED BY ACTING ON IT. The
+   * server told this reading its seat closed — put to sleep, slept when idle,
+   * given up for a ninth agent — and took the upload lifetime with it
+   * ({@link ChatState}'s `closed`), so a gesture that needs one asks for the
+   * conversation to be opened, once however many are waiting, and parks until
+   * the new lifetime or the refusal arrives on the state. Nothing asks while
+   * nobody acts: a chat put to sleep stays asleep.
+   */
+  let opening = false
+  const askOpen = (): void => {
+    if (opening) return
+    opening = true
+    run(
+      chatWire().procedures.conversation.open({ conv }),
+      (failure) => {
+        opening = false
+        setRefused(failure)
+        drain(null)
+      },
+      () => { opening = false },
+    )
+  }
   const sendingScope = (): Promise<string | null> => {
     const current = served()
     if (disposed || current.unopened !== null) return Promise.resolve(null)
     if (("session" in conv ? current.session?.id === conv.session : current.session !== null) && current.uploadScope !== null) return Promise.resolve(current.uploadScope)
+    if (current.closed === true) askOpen()
     const { promise, resolve } = Promise.withResolvers<string | null>()
     awaiting.push(resolve)
     return promise
@@ -832,26 +856,32 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
         // below has cleared what belonged to it. Answering `gone` then is the
         // honest thing: the file is gone, and a chip for it would offer a send
         // the server would refuse.
-        const asked = state().uploadScope
-        if (asked === null) return resolve({ _tag: "gone" })
-        run(
-          attaching(file, (chunk) => chatWire().procedures.conversation.attach({ ...chunk, conv, uploadScope: asked }), {
-            progress: (bytes) => {
-              if (state().uploadScope === asked) progress?.(bytes)
+        void sendingScope().then((asked) => {
+          if (asked === null) return resolve({ _tag: "gone" })
+          run(
+            attaching(file, (chunk) => chatWire().procedures.conversation.attach({ ...chunk, conv, uploadScope: asked }), {
+              progress: (bytes) => {
+                if (state().uploadScope === asked) progress?.(bytes)
+              },
+            }),
+            (failure) => resolve({ _tag: "refused", failure }),
+            (stored) => {
+              if (state().uploadScope !== asked) return resolve({ _tag: "gone" })
+              // The Blob is the one already in hand — this tab is the only
+              // reader that will ever have it, and the name it is filed under is
+              // the SERVER's, which is what the transcript row will carry.
+              ui.previews.remember(stored.name, file, asked)
+              resolve({ _tag: "stored", stored })
             },
-          }),
-          (failure) => resolve({ _tag: "refused", failure }),
-          (stored) => {
-            if (state().uploadScope !== asked) return resolve({ _tag: "gone" })
-            // The Blob is the one already in hand — this tab is the only
-            // reader that will ever have it, and the name it is filed under is
-            // the SERVER's, which is what the transcript row will carry.
-            ui.previews.remember(stored.name, file, asked)
-            resolve({ _tag: "stored", stored })
-          },
-        )
+          )
+        })
       }),
-    resend: (id) => verb(chatWire().procedures.conversation.resend({ conv, scope: state().uploadScope, id })),
+    resend: (id) => {
+      void sendingScope().then((scope) => {
+        if (scope === null) setRefused(new UsageFailure({ reason: "The chat didn't open." }))
+        else verb(chatWire().procedures.conversation.resend({ conv, scope, id }))
+      })
+    },
     signIn: (method) => verb(chatWire().procedures.conversation.signIn({ conv, scope: state().uploadScope, method })),
     signInInput: (text) => verb(chatWire().procedures.conversation.signInInput({ conv, scope: state().uploadScope, text })),
     signInCancel: () => verb(chatWire().procedures.conversation.signInCancel({ conv, scope: state().uploadScope })),

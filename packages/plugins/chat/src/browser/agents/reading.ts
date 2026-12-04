@@ -183,7 +183,7 @@ export const createAgentReadings = (agents: Roster) => {
     // FOLLOWED AND VISITED ARE TWO READINGS of one pair, since the server
     // answers them differently; the `ui` below stays keyed by the pair, so
     // a draft stays with the conversation whichever way it is read.
-    const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true] : ["node", to.node])
+    const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true, to.kept === true] : ["node", to.node])
     let entry = conversations.get(key)
     if (entry === undefined) {
       entry = runWithOwner(owner, () => createRoot(dispose => {
@@ -209,8 +209,15 @@ export const createAgentReadings = (agents: Roster) => {
    * dropped the last lease, the conversation was disposed, and the page it
    * went to subscribed afresh and was sent its newest rows again. So this
    * activation holds one lease of its own per awake chat, asked for by the
-   * same key a page following that chat asks for — the node's CURRENT
-   * session — so the page finds it held and subscribes to nothing.
+   * same key a page following that chat asks for its rows by — the node's
+   * CURRENT session, KEPT — so the page finds it held and is sent nothing.
+   *
+   * A KEEPER, NOT A READER. The server hands a kept conversation over only if
+   * a seat already holds it, and does not count it as somebody reading when it
+   * decides who sleeps on idle or who gives a ninth agent a seat
+   * (`../../wire/session.ts`'s `PanelAddress`). So holding it wakes nothing
+   * and keeps nothing awake; what keeps an agent awake is a page showing it,
+   * which reads the same pair without `kept` (`./conversation-reading.ts`).
    *
    * TAKEN when the roster says the agent is awake and has a session, and
    * RELEASED when it is not any more: it went to sleep, it was closed, or its
@@ -228,7 +235,7 @@ export const createAgentReadings = (agents: Roster) => {
   { name: "agents.awakePairs", equals: (a, b) => a.length === b.length && a.every((one, at) => one === b[at]) })
   const awakeLeases = mapArray(awakePairs, (pair) => {
     const [agent, session] = JSON.parse(pair) as [string, string]
-    conversation({ agent, session, current: true }, { agent, session })
+    conversation({ agent, session, current: true, kept: true }, { agent, session })
   })
   createEffect(awakeLeases, () => {}, { name: "agents.awakeLeases" })
   return {
