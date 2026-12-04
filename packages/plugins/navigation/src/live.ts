@@ -50,7 +50,7 @@ const samePageInfo = (a: PageInfo | undefined, b: PageInfo | undefined) =>
 
 /** One workspace and its reports. Its root belongs to navigation, not to the
  * tab strip or to a particular layout mode. Only the front lane writes history. */
-export function createLane(seed: Workspace, shared: Pick<Router, "lane">,
+export function createLane(seed: Workspace, shared: Pick<Router, "lane" | "goTo">,
   shown: () => boolean, write: (next: Workspace, how: "push" | "replace", apply: () => void) => void, initialAddress?: string) {
   // WHERE EACH PANE IS is the pane's own, and what it SHOWS is the reading of
   // that address under the claim table as it stands (`./pane/state.ts`). A

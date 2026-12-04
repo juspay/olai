@@ -112,7 +112,19 @@ export interface Router {
   readonly resize: (widths: ReadonlyArray<number>) => void
   readonly reorder: (from: number, to: number) => void
   readonly lane: Accessor<string | null>
-
+  /**
+   * GO TO A PLACE — found by `found`, opened as `open` (the page alone, or
+   * the layout, when not named). The tab that already shows it comes
+   * forward, else it opens in a tab of its own, else — no tab owner, or no
+   * strip drawn — it goes in place. The one rule, and the one door every
+   * asker goes through (`./places.ts`).
+   *
+   * THE WINDOW'S RULE, WHICHEVER ROUTER IS ASKED: a lane's router hands the
+   * question to the window's navigation, so a face that holds only the
+   * router it is drawn under — a box in the sidebar, a button on a page —
+   * goes to a place by the same rule as a press in the sidebar.
+   */
+  readonly goTo: (found: Finding, open?: Workspace) => void
 }
 
 /**
@@ -138,14 +150,6 @@ export interface NavigationRouter extends Router {
   /** The tab owner's doors, lent for as long as the answer is not called. One
    *  owner at a time: a second offer throws. */
   readonly offerTabs: (owner: TabOwner) => () => void
-  /**
-   * GO TO A PLACE — found by `found`, opened as `open` (the page alone, or
-   * the layout, when not named). The tab that already shows it comes
-   * forward, else it opens in a tab of its own, else — no tab owner, or no
-   * strip drawn — it goes in place. The one rule, and the one door every
-   * asker goes through (`./places.ts`).
-   */
-  readonly goTo: (found: Finding, open?: Workspace) => void
   readonly lanes: Accessor<readonly Lane[]>
   /** Layouts register content visibility independently. Any shown registration draws
    * the front lane; with no registrations the front lane is shown. */

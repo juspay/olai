@@ -23,6 +23,7 @@
     "@olai/web": "workspace:*",
     "@olai/format": "workspace:*",
     "olai-plugin-layout": "workspace:*",
+    "olai-plugin-navigation": "workspace:*",
     "@olai/surface": "workspace:*",
     "@olai/ui-primitives": "workspace:*"
   },

@@ -404,7 +404,9 @@ export const createRouter = (): NavigationRouter => {
       // wakes the two lanes whose answer changed and no other. Lazy, because
       // the lane it asks about is the one this call is still building.
       const inFront = createMemo(() => front() === result, { lazy: true })
-      const state = createLane(seed, { lane: nameSignal[0] },
+      // GOING TO A PLACE is the window's, whichever lane is asked
+      // (`./routing.tsx`'s `Router.goTo`).
+      const state = createLane(seed, { lane: nameSignal[0], goTo: (found, open) => goTo(found, open) },
         () => inFront() && drawn(), (next, how, apply) => {
           if (frontNow === result) commit(next, how, apply)
           else apply()
@@ -441,15 +443,16 @@ export const createRouter = (): NavigationRouter => {
   // flush — the navigation would be written into the lane left behind.
   const current = (): Lane => front().value
   const now = (): Lane => frontNow.value
+  // THE ONE RULE (`./places.ts`), asked of the lane in front as it stands and
+  // of whichever tab owner is lending its doors right now.
+  const goTo: NavigationRouter["goTo"] = (found, open) => { goToPlace({ owner: tabOwner, here: now() }, found, open) }
   return {
     offerTabs(owner) {
       if (tabOwner) throw new Error("navigation already has a tab owner")
       tabOwner = owner
       return () => { if (tabOwner === owner) tabOwner = undefined }
     },
-    // THE ONE RULE (`./places.ts`), asked of the lane in front as it stands
-    // and of whichever tab owner is lending its doors right now.
-    goTo: (found, open) => { goToPlace({ owner: tabOwner, here: now() }, found, open) },
+    goTo,
     warmLane,
     drawContent(shown) {
       const row = { shown }

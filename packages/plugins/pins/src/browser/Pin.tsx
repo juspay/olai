@@ -30,7 +30,6 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { ENTRY_SHAPE,ROW_GAP } from "olai-plugin-layout/entry"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { Link } from "olai-plugin-navigation/routing"
-import { GOES_TO_PLACES } from "olai-plugin-navigation/places"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import type { Pin } from "./pins.ts"
 import { listen } from "@olai/ui-primitives/listen.ts"
@@ -108,7 +107,7 @@ export function Pin(props: {
         // else's. The name opens with the words the face draws, so the two
         // cannot come apart.
         <Tip text={props.pin.bare}>
-          <a {...(props.pin.target.kind === "layout" ? { [GOES_TO_PLACES]: "" } : {})} href={href()} class={ROW} data-testid={TESTID.pinLink}
+          <a href={href()} class={ROW} data-testid={TESTID.pinLink}
             aria-current={props.current ? "page" : undefined} aria-label={`${props.pin.name}, ${props.pin.bare}`}>
             <Face target={props.pin.target} name={props.pin.name} />
           </a>
