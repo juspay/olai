@@ -167,7 +167,14 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
        * interrupts it where it stands.
        */
       const observer: ReadingObserver = {
-        state: (value) => { state = value; for (const send of states) send(value) },
+        state: (value) => {
+          state = value
+          for (const send of states) send(value)
+          // SOMEBODY ELSE OPENED IT: a reading that was told it closed, and is
+          // waiting to be asked, is handed the open conversation's frames by
+          // the seat that opened it, and whoever asked has their answer.
+          if (answered && value.closed !== true) answer()
+        },
         transcript: clock.publish,
       }
       if (pair !== null && key.kept) {
@@ -249,21 +256,22 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
           yield* Queue.take(freed)
         }
       }))
-      /** THE ASK, from somebody acting on the conversation: the state once
-       *  the attempt it is waiting on has ended and the conversation is not
-       *  closed — the new upload lifetime, or the refusal, which is answered
-       *  as one. A reading still on its first attempt is waited for; one told
-       *  closed is asked to open again. */
+      /** THE ASK, from somebody acting on the conversation, and it always
+       *  ends: with the state the attempt it waited on left — the new upload
+       *  lifetime, the refusal, or a conversation still closed when the
+       *  attempt opened nothing (a pair that is no longer its node's chat) —
+       *  or with the open state another reader's open brought. A reading still
+       *  on its first attempt is waited for; one told closed is asked to open
+       *  again; one that is open answers at once. */
       const open: Effect.Effect<ChatState> = Effect.suspend(() => {
         if (answered && state.closed !== true) return Effect.succeed(state)
         return Effect.callback<ChatState>((resume) => {
           const done = (): void => {
-            if (!answered || state.closed === true) return
             answers.delete(done)
             resume(Effect.succeed(state))
           }
           answers.add(done)
-          if (state.closed === true) Queue.offerUnsafe(asked, undefined)
+          if (answered) Queue.offerUnsafe(asked, undefined)
           return Effect.sync(() => { answers.delete(done) })
         })
       })

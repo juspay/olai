@@ -169,6 +169,11 @@ export interface Chat {
    *  rub out the last one's. The caller collects them and says them once
    *  ({@link Chat.refuse}). */
   readonly attach: (file: File, progress?: UploadProgress) => Promise<Uploaded>
+  /** THE UPLOAD LIFETIME A GESTURE WILL USE: the one the state holds, or —
+   *  for a conversation closed under the page — the one it gets once it is
+   *  asked to open, or `null` when it does not open. What an attachment's
+   *  chips are filed under is decided before the first chunk goes. */
+  readonly lifetime: () => Promise<string | null>
   /** Try a message the agent would not take again — `id` is the row's own key,
    *  and the SERVER still holds the prompt behind it. Nothing is rebuilt here:
    *  the row carries its pictures by name, and a retry assembled from what is
@@ -713,7 +718,14 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
         setRefused(failure)
         drain(null)
       },
-      () => { opening = false },
+      // THE ANSWER SETTLES WHAT WAITED, whatever it says: the new lifetime
+      // sends them on at once, and a conversation still closed, or refused,
+      // gives them back with their words kept — nothing is left parked on an
+      // open that will not come.
+      (answer) => {
+        opening = false
+        drain(answer.closed !== true && answer.unopened === null ? answer.uploadScope : null)
+      },
     )
   }
   const sendingScope = (): Promise<string | null> => {
@@ -846,6 +858,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     // The chunk loop is a composed effect ({@link ./attach.ts}) rather than a
     // verb of its own: what a caller waits for is the path, because it is what
     // the next `send` carries.
+    lifetime: sendingScope,
     attach: (file, progress) =>
       new Promise<Uploaded>((resolve) => {
         // WHICH conversation this is being attached to, read before the first

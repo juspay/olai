@@ -612,13 +612,15 @@ export const surface = defineSurface({
       /**
        * OPEN A CONVERSATION WHOSE SEAT CLOSED UNDER THE PAGE — the ask a send,
        * an attachment or a resend makes before it goes, when the state it holds
-       * says {@link ChatState}'s `closed`. Answered once the reading has the new
-       * upload lifetime or the refusal, which then arrive on the state like any
-       * other frame; the answer itself carries nothing a caller reads.
+       * says {@link ChatState}'s `closed`. It always ends, answered with the
+       * state the reading was left in: the new upload lifetime, the refusal, or
+       * a conversation still closed, on which the page gives its waiting
+       * gestures back with their words kept. The new lifetime also arrives on
+       * the state like any other frame.
        */
       open: {
         input: Schema.Struct({ conv: PanelAddress }),
-        output: Schema.Void,
+        output: ChatState,
         error: ChatFailure,
       },
     },
