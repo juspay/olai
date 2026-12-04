@@ -1437,7 +1437,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         const apply = (panel: Panel) => matches(panel) && (scope === undefined || scope === panel.state().uploadScope)
           ? use(panel)
           : refuse()
-        const held = [...nodes.values()].find(slot => matches(slot.panel))
+        // A CALL CARRYING A SCOPE names the very seat it acquired, and the
+        // scope is that seat's own: two seats can hold one pair — two items
+        // tied to the same conversation — and the first of them is not the one
+        // a send from the second was written in.
+        const held = [...nodes.values()].find(slot => matches(slot.panel) && scope !== undefined && scope === slot.panel.state().uploadScope)
+          ?? [...nodes.values()].find(slot => matches(slot.panel))
         if (held !== undefined) return working(held.node, held.history ? to : undefined, ({ slot }) =>
           // A slot that is on its way OUT is not one a caller that has nothing
           // to say to it — a read — may hold, and the acquisition this runs
