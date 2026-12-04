@@ -13,7 +13,7 @@
  * running, and one that has not said what it does. Both are a send whose
  * effect a person could not have guessed.
  */
-import type { AgentStanding, Talking } from "olai-plugin-chat/wire"
+import type { AgentStanding, AskEntry, Talking } from "olai-plugin-chat/wire"
 
 import { awake } from "../../attention.ts"
 
@@ -66,4 +66,19 @@ export const lastTwoTurns = (keys: ReadonlyArray<string>, kindOf: (key: string) 
     if (kindOf(keys[at]!) === "user" && ++users === 2) return { keys: keys.slice(at), earlier: at > 0 || earlierOnServer > 0 }
   }
   return { keys, earlier: earlierOnServer > 0 }
+}
+
+/**
+ * A QUESTION THE BOX CAN HOLD WHOLE: one set of choices, and at most the box
+ * the agent paired with it for an answer in the person's own words. Anything
+ * more — several parts, typed fields, a place to go instead — is `null`, and
+ * the box shows its words and the way into the chat rather than cutting it
+ * down.
+ */
+export const heldWhole = (ask: AskEntry["ask"]) => {
+  if (ask.link !== null) return null
+  const blocks = ask.fields.filter((field) => field.attachedTo === null)
+  const field = blocks[0]
+  if (blocks.length !== 1 || field === undefined || field.kind !== "choice" || field.choices.length === 0) return null
+  return { field, own: ask.fields.find((each) => each.attachedTo === field.key) ?? null }
 }

@@ -120,3 +120,41 @@ Feature: Saying something to a chat without opening it
     When I scroll the Say turns up
     Then the Say turns show "still working 6"
     And the Say turns stay where I left them
+
+  # ── answers ───────────────────────────────────────────────────────────
+
+  Scenario: A press on a question's choice answers it and stays in the box
+    When I ask the agent "ask"
+    Then the Chats row "order" stands "needs-you"
+    When I note where I am
+    And I press Say on the Chats row "order"
+    Then the line above Enter means "asking"
+    And the line above Enter reads "order the new cabinets is waiting on your answer."
+    And the Say box asks "Which cabinets should I order?" with the choices "oak, birch"
+    When I press the Say choice "oak"
+    Then the Chats row "order" stands "idle"
+    And the Say turns show "you answered"
+    And the Say turns show "oak"
+    And the Say box asks nothing
+    And Say to a chat is aimed at "order"
+    And I am where I was
+
+  Scenario: A typed line answers a waiting question in the person's own words
+    When I ask the agent "ask"
+    Then the Chats row "order" stands "needs-you"
+    When I press Say on the Chats row "order"
+    And I type "walnut, please" into the palette
+    And I press "Enter"
+    Then the Chats row "order" stands "idle"
+    And the Say turns show "walnut, please"
+    And the Say box asks nothing
+    And the Say box holds ""
+
+  Scenario: A question with several parts is not cut down: its words, and the way into the chat
+    When I ask the agent "askstrict"
+    Then the Chats row "order" stands "needs-you"
+    When I press Say on the Chats row "order"
+    Then the Say box asks "How many cabinets?" and offers to open the chat instead of a form
+    When I press Open this chat on the question
+    Then the command palette is closed
+    And the Chats row "order" is current

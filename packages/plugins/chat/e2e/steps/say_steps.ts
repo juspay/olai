@@ -181,3 +181,36 @@ Then("the Say turns stay where I left them", async function (this: OlaiWorld) {
   assert.equal(at.top, scrolledTo.get(this), "the area moved while the person had scrolled up");
   assert.ok(at.top + at.client < at.height - 4, "the area followed to its end although the person had scrolled up");
 });
+
+// ── answers ─────────────────────────────────────────────────────────────
+
+const QUESTION = selector(TESTID.chatSayQuestion);
+const CHOICE = selector(TESTID.chatSayChoice);
+
+Then("the Say box asks {string} with the choices {string}", async function (this: OlaiWorld, words: string, choices: string) {
+  const question = this.page.locator(`${QUESTION}[data-whole="true"]`);
+  await question.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => (await question.innerText()).includes(words), `the box to ask "${words}"`);
+  const values = await question.locator(CHOICE).evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-value")));
+  assert.deepEqual(values, choices.split(",").map((one) => one.trim()));
+});
+
+Then("the Say box asks {string} and offers to open the chat instead of a form", async function (this: OlaiWorld, words: string) {
+  const question = this.page.locator(`${QUESTION}[data-whole="false"]`);
+  await question.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => (await question.innerText()).includes(words), `the box to ask "${words}"`);
+  assert.equal(await question.locator(CHOICE).count(), 0, "a question with several parts is drawn with no choices");
+  await question.locator(selector(TESTID.chatSayQuestionOpen)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+When("I press the Say choice {string}", async function (this: OlaiWorld, value: string) {
+  await this.press(this.page.locator(`${QUESTION} ${CHOICE}${attr("data-value", value)}`));
+});
+
+Then("the Say box asks nothing", async function (this: OlaiWorld) {
+  await this.page.locator(QUESTION).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+});
+
+When("I press Open this chat on the question", async function (this: OlaiWorld) {
+  await this.press(this.page.locator(`${QUESTION} ${selector(TESTID.chatSayQuestionOpen)}`));
+});

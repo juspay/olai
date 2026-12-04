@@ -222,6 +222,13 @@ export const TESTID = {
   /** ...and its line above the oldest row shown, when there is anything
    *  older: earlier messages are in the chat itself. */
   chatSayEarlier: "chat-say-earlier",
+  /** A question the chat is waiting on, as the quick send draws it.
+   *  `data-whole` is whether the box holds it whole (one set of choices). */
+  chatSayQuestion: "chat-say-question",
+  /** One choice of it: a press answers. `data-value` is what travels back. */
+  chatSayChoice: "chat-say-choice",
+  /** **Open this chat**, on a question the box cannot hold whole. */
+  chatSayQuestionOpen: "chat-say-question-open",
   /** The DOOR under an agent-carrying outline row: what that agent is, and one
    *  line of what it last said. `data-agent` is the node's id, as on the roster
    *  row, so one scenario can press either. */

@@ -30,7 +30,7 @@ import { createEffect, createMemo, createSignal, For, Show, untrack, type Access
 import type { PaletteGroup, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
-import { agentIn, type AgentStanding } from "olai-plugin-chat/wire"
+import { agentIn, type AgentStanding, type AskEntry } from "olai-plugin-chat/wire"
 
 import { awake } from "../../attention.ts"
 import { TESTID } from "../../testids.ts"
@@ -40,13 +40,14 @@ import { Entry } from "../chat/Entry.tsx"
 import { ElapsedProvider } from "../chat/elapsing.tsx"
 import type { Chat } from "../chat/state.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
+import { createWaitingForms, WaitingFormsProvider } from "../chat/waiting-forms.ts"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
 import { chatsList } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
 import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
 import { LOOK } from "./roster.ts"
-import { lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
+import { heldWhole, lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
 export const SAY_ROW = "chat-say"
@@ -100,13 +101,64 @@ const openChat = (agents: Roster, key: string): void => {
   focusAgent(nav, row)
 }
 
+/** The newest question this conversation is still waiting on, read now. */
+const waitingQuestion = (chat: Chat): AskEntry | undefined => untrack(() => {
+  const keys = chat.rows()
+  for (let at = keys.length - 1; at >= 0; at--) {
+    const row = chat.entry(keys[at]!)()
+    if (row?.kind === "ask" && row.ask.outcome === null) return row
+  }
+  return undefined
+})
+
+/**
+ * A QUESTION THE CHAT IS WAITING ON, as the box draws it: its words, and —
+ * when it is one set of choices — the choices, one press each, answered
+ * through the held conversation's own `answer`, the path the form uses. A
+ * press answers and the box stays. A question with several parts is not cut
+ * down: its words, and the way into the chat.
+ */
+function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; readonly open: () => void }) {
+  const whole = createMemo(() => heldWhole(props.entry.ask), { name: "say.question" })
+  const [sending, setSending] = createSignal(false)
+  const choose = (field: string, value: string) => {
+    if (sending()) return
+    setSending(true)
+    props.chat.answer(props.entry.id, [{ key: field, values: [value] }], () => setSending(false))
+  }
+  return <div class="rounded-control border border-rule p-2" data-testid={TESTID.chatSayQuestion}
+    data-entry-id={props.entry.id} data-whole={whole() === null ? "false" : "true"}>
+    <p class="m-0 text-body font-medium text-ink">{props.entry.text}</p>
+    <Show when={whole()} fallback={
+      <p class="m-0 mt-1 text-label text-muted">
+        This question has more than one part.{" "}
+        <button type="button" class="cursor-pointer text-accent hover:underline" data-testid={TESTID.chatSayQuestionOpen}
+          onMouseDown={(event) => event.preventDefault()} onClick={() => props.open()}>Open this chat</button>{" "}
+        to answer it.
+      </p>}>{(held) =>
+      <>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <For each={held().field.choices}>{(choice) =>
+            <button type="button"
+              class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-ink hover:bg-ink/5 disabled:opacity-60"
+              data-testid={TESTID.chatSayChoice} data-value={choice.value} disabled={sending()}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(held().field.key, choice.value)}>
+              {choice.label}
+            </button>}</For>
+        </div>
+        <p class="m-0 mt-1 text-caption text-muted">Press one, or type your own answer and press Enter.</p>
+      </>}</Show>
+  </div>
+}
+
 /**
  * THE LAST TWO TURNS, IN FULL, drawn by the transcript's own row, live: a
  * message sent appears at once, a reply is drawn as it is written, and the
  * area follows the newest line unless the person has scrolled up. It reads
  * the held conversation and asks the server for nothing.
  */
-function Turns(props: { readonly chat: Chat }) {
+function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   const turns = createMemo(() => lastTwoTurns(props.chat.rows(), (key) => props.chat.entry(key)()?.kind, props.chat.earlier()), {
     equals: (a, b) => a.earlier === b.earlier && a.keys.length === b.keys.length && a.keys.every((key, at) => key === b.keys[at]),
     name: "say.turns",
@@ -124,7 +176,11 @@ function Turns(props: { readonly chat: Chat }) {
     toEnd()
     return () => grown.disconnect()
   }, { name: "say.follow" })
+  // WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, given here as the
+  // transcript gives it: the conversation's own UI, an elapsed clock that
+  // ticks only while a turn runs, and the register of forms still waiting.
   return <ConversationUIProvider value={props.chat.ui}>
+    <WaitingFormsProvider value={createWaitingForms()}>
     <ElapsedProvider live={props.chat.state().status === "thinking"}>
       <div ref={(element) => { area = element }} class="max-h-[33vh] min-h-0 overflow-y-auto px-4 py-2"
         data-testid={TESTID.chatSayTurns}
@@ -135,11 +191,16 @@ function Turns(props: { readonly chat: Chat }) {
           </Show>
           <For each={turns().keys}>{(key) => {
             const entry = props.chat.entry(key)
-            return <Show when={entry()}>{(row) => <Entry entry={row()} chat={props.chat} />}</Show>
+            return <Show when={entry()}>{(row) =>
+              <Show when={row().kind === "ask" && (row() as AskEntry).ask.outcome === null ? row() as AskEntry : undefined}
+                fallback={<Entry entry={row()} chat={props.chat} />}>
+                {(asked) => <SayQuestion entry={asked()} chat={props.chat} open={props.open} />}
+              </Show>}</Show>
           }}</For>
         </div>
       </div>
     </ElapsedProvider>
+    </WaitingFormsProvider>
   </ConversationUIProvider>
 }
 
@@ -160,7 +221,7 @@ function SayBody(props: { readonly agents: Roster; readonly at: string }) {
     return sayLine(meaning, nameOf(props.agents, props.at), talking?.name ?? row?.engine ?? "The agent")
   }, { name: "say.line" })
   return <div class="flex shrink-0 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
-    <Show when={chat()} keyed>{(held) => <Turns chat={held} />}</Show>
+    <Show when={chat()} keyed>{(held) => <Turns chat={held} open={() => openChat(props.agents, props.at)} />}</Show>
     <p class={["m-0 px-4 py-2 text-label text-ink", { "bg-doing/10": line().loud }]}
       data-testid={TESTID.chatSayLine} data-meaning={line().meaning} data-loud={line().loud ? "true" : "false"}>
       {line().before}<b class="font-semibold">{line().chat}</b>{line().after}
@@ -215,6 +276,17 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       if (words === "") return { keepOpen: true }
       const chat = opened.get(signal)?.()
       if (chat == null) return { keepOpen: true, said: { tone: "alarm", text: `${nameOf(agents, key)} has no conversation to send to.` } }
+      // A QUESTION THE BOX HOLDS WHOLE IS ANSWERED BY WHAT IS TYPED, in the
+      // person's own words, as the form's own box does: into the box the agent
+      // paired with the choices, or the choice field itself where it paired none.
+      const asked = waitingQuestion(chat)
+      const whole = asked === undefined ? null : heldWhole(asked.ask)
+      if (asked !== undefined && whole !== null) {
+        await new Promise<void>((done) => chat.answer(asked.id, [{ key: (whole.own ?? whole.field).key, values: [words] }], done))
+        if (signal.aborted) return {}
+        const refused = chat.refused()
+        return refused === null ? { keepOpen: true, clear: true } : { keepOpen: true, said: { tone: "alarm", text: refused.message } }
+      }
       // A CHAT THAT FELL ASLEEP UNDER THE BOX is woken by this send: the held
       // conversation asks for itself to be opened first (`../chat/state.ts`'s
       // `askOpen`), and a wake that is refused is a refused send.
