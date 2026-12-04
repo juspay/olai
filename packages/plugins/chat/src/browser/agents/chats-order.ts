@@ -53,6 +53,11 @@ export const chatsList = (rows: ReadonlyArray<Row>, nameOf: (row: Row) => string
 export const needingYou = (rows: ReadonlyArray<Row>): ReadonlyArray<Row> =>
   rows.filter((row) => row.standing === "needs-you")
 
+/** WHERE A NOTIFICATION THAT NAMES NO CONVERSATION LANDS: of the chats waiting
+ *  on an answer, the one that spoke most recently. */
+export const newestNeeding = (rows: ReadonlyArray<Row>): Row | undefined =>
+  needingYou(rows).toSorted((a, b) => newestFirst(a.said?.at, b.said?.at))[0]
+
 /**
  * THE NEXT CHAT THAT NEEDS YOU after the one in front, in the list's order,
  * wrapping — or the first that does when no listed chat is in front. With none

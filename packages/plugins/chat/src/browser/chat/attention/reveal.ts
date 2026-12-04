@@ -1,6 +1,6 @@
 import type { Router } from "olai-plugin-navigation/routing"
 import { agentReadings } from "../../agents/reading.ts"
-import { needing } from "../../agents/attention-order.ts"
+import { newestNeeding } from "../../agents/chats-order.ts"
 import { zoomNode } from "olai-plugin-navigation/routes"
 import { unfold } from "../../agents/folding.ts"
 
@@ -11,7 +11,7 @@ import { unfold } from "../../agents/folding.ts"
 export const createReveal = (router: Router) => {
   return () => {
     const held = agentReadings()
-    const first = needing(held?.agents.rows() ?? []).find(row => row.standing === "needs-you")
+    const first = newestNeeding(held?.agents.rows() ?? [])
     if (first === undefined) {
       held?.focusConversations()
       return
