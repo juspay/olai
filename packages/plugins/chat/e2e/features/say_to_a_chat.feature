@@ -660,6 +660,13 @@ Feature: Saying something to a chat without opening it
     And pane 1 is showing "/chat/order"
 
   Scenario: With chat off there is no Say, no palette row and no key; switching it back restores all three without a reload
+    # SOMETHING SAID TO EACH CHAT FIRST, so each conversation is one the agent
+    # can load again when chat comes back on.
+    When I ask the agent "remember the order"
+    And the agent is idle
+    And I unfold node agent "kitchen" under its row
+    And I ask the agent "remember the kitchen"
+    And the agent is idle
     Given I mark the page
     When I open the plugins panel
     And I switch the plugin "chat" off
@@ -677,12 +684,7 @@ Feature: Saying something to a chat without opening it
     Then Say to a chat is aimed at "order"
     When I press "Escape"
     And I press "ControlOrMeta+u"
-    # THE KEY IS BACK: it opens the choosing step. Which chats it lists then is
-    # the server's — switching chat off put every agent to sleep, and one woken
-    # since may sleep again with nothing holding it — so the claim is that the
-    # step lists exactly what Chats offers Say on.
-    Then the palette path is "chat-say"
-    And Say to a chat lists every chat Chats offers Say on
+    Then Say to a chat lists "kitchen, order"
     And the page has not reloaded
 
   Scenario: With the sidebar off the palette row and the key still open the box
