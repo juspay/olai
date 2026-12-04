@@ -50,7 +50,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^steer]: When olai and opencode first connect, opencode answers `_meta.steering.supported: true`, so the box you type in shows **Interrupt**, which adds your message to the reply already running. olai draws that control on what opencode said rather than on a guess.
 
-[^noqueue]: A second message sent while a reply is running is refused with `-32603 "Session already has an active ACP prompt: <sessionId>"`, so nothing here promises that a message sent mid-reply is kept and answered when that reply ends.
+[^noqueue]: A second message sent while a reply is running is refused with `-32603 "Session already has an active ACP prompt: <sessionId>"`, so nothing here promises that a message sent mid-reply is kept and answered when that reply ends. The plugin tells olai that such a message goes into the running reply, and the palette's **Say to a chat** box says that before you send ([giving an agent work](../giving-an-agent-work.md)).
 
 [^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The message joining the subagent to the line that started it arrives only once the subagent has finished, so while one is working you see two live lines for it.
 

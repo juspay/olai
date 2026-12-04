@@ -31,6 +31,8 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
+Each agent tells olai what it does with a message sent while it works, and olai says so before you send. While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+
 Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
 
 </details>

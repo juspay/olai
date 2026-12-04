@@ -42,7 +42,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
 [^steer]: A message sent mid-reply is delivered through `_session/steering`, and the box you type in offers **Interrupt** only because the adapter says it accepts such a message. The reply you first asked for is still the one that ends when the working indicator stops. olai asks for `idleBehavior: "promptRequired"`. If the reply finishes before your message arrives, the adapter leaves it unused, and olai sends it as an ordinary new message instead. Cancelling while that is happening starts no second reply.
 
-[^noqueue]: Codex says it accepts a message mid-reply but says nothing about holding one, so nothing here promises that a message you send while it works is kept and answered after the running reply ends.
+[^noqueue]: Codex says it accepts a message mid-reply but says nothing about holding one, so nothing here promises that a message you send while it works is kept and answered after the running reply ends. The plugin tells olai that such a message goes into the running reply, and the palette's **Say to a chat** box says that before you send ([giving an agent work](../giving-an-agent-work.md)).
 
 [^children]: A subagent says what it is and which conversation started it, including a subagent started by another subagent. Opening one replaces the work panel, and its back button takes you to the one above. A subagent's tool calls appear inside its own work, and its prose stays folded inside its panel. Permission questions stay in the main conversation and name the subagent asking. A subagent's settings, title and usage figures never replace the main conversation's.
 

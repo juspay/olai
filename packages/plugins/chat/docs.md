@@ -50,7 +50,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^faces]: Chat draws in ten places, from inside a row to the phone's bottom bar. The closed block below says what it draws in each.
 
-[^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows.
+[^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows. It reads nothing, so opening the document wakes no agent.
 
     Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends, and an agent picker where more than one agent can start.
 
@@ -58,7 +58,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^list]: The **Chats** section stands above the pinned pages and the files. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press goes to the chat's own tab; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
 
-[^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go.
+[^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go. The **Say to a chat** step reads and sends through that same conversation, taking no seat of its own, so a chat can fall asleep under the step; a send then wakes it.
 
 [^charter]: The paragraph chat adds to every conversation tells the agent three things. A person reads the answer in the pane beside the outline. An id in backticks is clickable, while one in a code fence is a quotation. A link to an address inside olai is opened in place. The [mcp](mcp.md) plugin puts this paragraph into the instructions an agent receives when it starts.
 
@@ -96,8 +96,8 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
-| the sidebar | **Chats** above the pinned pages and the files, with a `+` beside its heading for **New chat**, and one mark per seated chat on the folded strip of icons. |
-| the palette | Every agent, the **New chat** row and **Chat about this page**, while an engine can start. |
+| the sidebar | **Chats** above the pinned pages and the files, with a `+` beside its heading for **New chat**, a **Say** button on each awake chat's row, and one mark per seated chat on the folded strip of icons. |
+| the palette | Every agent, the **New chat** row, **Chat about this page** and **Say to a chat**, while an engine can start. |
 | a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer and puts the caret on the **Chats** list. |
 
 Where a pane already holds a conversation, the fold under its row and that row's page take you to it.
@@ -117,9 +117,7 @@ Sending writes `chat-agent-session` into the document's own frontmatter, starts 
 
 A start the agent refuses keeps your words in the box you typed them in, with the reason beside them, and writes no session into the document. Sending again starts on the same document. A start that stops at sign-in leaves your words waiting for the conversation the sign-in opens.
 
-With a chat about the document, the line says how that chat stands: the agent's mark and its standing word. It reads nothing, so opening the document wakes no agent.
-
-Pressing the line, or **Open beside ›** at its end, opens the conversation in the pane to the right. While a pane holds it, both read **Shown beside** and take you to that pane instead.
+With a chat about the document, the line says how that chat stands: the agent's mark and its standing word.
 
 | Where a document's chat is named | What you read |
 | --- | --- |
@@ -127,9 +125,7 @@ Pressing the line, or **Open beside ›** at its end, opens the conversation in 
 | the palette | that name, with the document's path on the second line, `Agents · notes/plan.md` |
 | a pane's header, a tab and the phone's strip | that name and the word chat, `plan · chat`, so the chat's column is not the document's column |
 
-The agent is told in its first message that the conversation belongs to `notes/plan.md`. It is told that the document is its only memory, and to read it before it answers from it or changes it. After that, it is told to check the document's version and to read it again only when that changed. It is also told to change it only when you ask, and to leave the `---` block at its top exactly as it is.
-
-A chat on a row is told what a node agent is told: the rows under that row are its memory.
+What the agent is told about the document it belongs to, and what a chat on a row is told about the rows under it, are on [node agents](../node-agents.md).
 
 > A file's address is its path. Rename the document outside olai and its chat moves with the file, because the tie is written inside the file rather than anywhere else.
 

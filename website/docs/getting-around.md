@@ -20,7 +20,7 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 
 ## Move between panes
 
-A pane is one page beside another in the same window. `Alt` + click a link opens it in the pane to the right; `Cmd` + `Shift` + `W` closes one.[^panes] A chat is a pane too.[^chatpane]
+A pane is one page beside another in the same window. `Alt` + click a link opens it in the pane to the right.[^panes] A chat is a pane too.[^chatpane]
 
 ## Pin a page or a layout
 
@@ -32,7 +32,7 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 
 ## Use the palette, and capture a line
 
-`Cmd` + `K` opens the palette, a search box with commands under it. It opens pages, searches the directory, runs commands on the row you are zoomed into, and reaches your chats ([search.md](search.md)).[^palette] Type `+` and a line, press `Enter`, and it goes to the directory's inbox; you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
+`Cmd` + `K` opens the palette, a search box with commands under it. It opens pages, searches the directory, runs commands on the row you are zoomed into, and says something to a chat without opening it ([search.md](search.md)).[^palette][^say] Type `+` and a line, press `Enter`, and it goes to the directory's inbox; you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
 [^chats]: An awake agent holds one of the eight places olai keeps for running agents, and the top of the list is every chat holding one. A press on a chat goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right.
 
@@ -77,6 +77,8 @@ On a desktop the tabs stand in the header, over the page, and `Cmd` + `Shift` + 
 [^inboxfile]: The line lands at the top level of the `Inbox.olai` the directory already has, wherever that file sits, or in a new `_olai/Inbox.olai` if there is none. Creating that file is part of the same operation as writing the line, so a capture that is refused leaves no file behind. The **Inbox** entry in the sidebar opens whichever file that is.
 
 [^terminal]: `olai surface capture` sends a line from outside the browser: from a shell, from a Raycast script pointed at Mail.app, or from a cron job that noticed something ([connecting-agents.md](connecting-agents.md)). It writes to the same inbox, and the **Inbox** entry in the sidebar lights up for it. What it can carry that a palette capture cannot is in the closed block at the foot of this page.
+
+[^say]: The palette's **Say to a chat** row opens a box aimed at one awake chat: `Enter` sends and leaves you where you are, and `Cmd` + `Enter` sends and opens that chat. `Cmd` + `U` opens the same step while you are typing, as **Say** on a chat's row in **Chats** does aimed at that chat ([giving an agent work](giving-an-agent-work.md)).
 
 <details>
 <summary>Keep the list of pins in order, and what the naming question takes</summary>
@@ -142,6 +144,8 @@ The palette asks **Move to Trash**'s question in its own box, with the same sent
 Some rows open a level of their own, marked `›`: choosing one replaces the list with that row's choices and puts its name in front of the box as a crumb. `Backspace` in an empty box goes back a level, clicking the crumb goes back to the list before it, and `Escape` closes the palette, which opens at the top level next time.
 
 A second `Enter` while a write is still in flight is ignored rather than sent. A refusal, or a note from a write that landed, is drawn in the palette and the palette stays open; a write with nothing to add closes it. Either way `Cmd` + `Z` takes the edit back.
+
+A step that offers a second way to submit draws a second button for it, and `Cmd` + `Enter` in the box takes that way: in **Say to a chat** it sends and opens the chat. A step with one button ignores the key, and the shortcuts sheet lists it under **In the palette**.
 
 </details>
 

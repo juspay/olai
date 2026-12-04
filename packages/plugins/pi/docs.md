@@ -12,7 +12,7 @@ pi cannot reach MCP servers on its own, so the adapter loads a small extension i
 
 ## Sending a message while it works
 
-A message you send while pi is working waits its turn: pi answers *Queued message (position n).* and replies when the running reply ends. There is no way to interrupt pi mid-reply,[^steering] and no mode that turns its permission questions off.[^bypass]
+A message you send while pi is working waits its turn: pi answers *Queued message (position n).* and replies when the running reply ends.[^kept] There is no way to interrupt pi mid-reply,[^steering] and no mode that turns its permission questions off.[^bypass]
 
 ## What you see while it answers
 
@@ -38,6 +38,8 @@ You sign in and configure pi in a terminal; olai draws no sign-in.[^login] If ei
 [^bridge]: The extension carries that conversation's MCP servers in its environment, and pi's own extension interface registers them as ordinary pi tools. They answer to the same names the other agents use, `olai_*` and `kolu_*`.
 
 [^permissions]: Which actions need permission is pi's own setting, just as each other agent's permissions are its own. The strip of servers lists every server olai handed over, and no tick appears beside a server to say it is connected.
+
+[^kept]: The plugin tells olai that a message sent while pi works is kept. That is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
 
 [^steering]: pi offers no way to interrupt a reply in progress. The `_session/steering` method does not exist here, and the `/steering` entry in pi's own slash menu is about how pi delivers messages, not about interrupting.
 

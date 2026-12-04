@@ -52,6 +52,8 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
 [^clears]: The moment the conversation is on screen in a focused window, the mark comes off in every tab of this olai at once, and stays off across a reload, because the server records that you saw it. A conversation you are already reading never shows the mark.
 
+    A chat the palette's **Say to a chat** box is aimed at counts as read the same way, so nothing rings for it and it leaves no mark while the box is open on it ([giving an agent work](giving-an-agent-work.md)).
+
 [^limits]: olai marks only what it heard, so a conversation driven from a terminal, and a conversation no row claims, have no line to be unread about. A turn that adds no prose of its own shows the line before it again, so an agent that repeats itself word for word does not make its row unread a second time.
 
 [^private]: What you read is not reported to the agent, to another machine or to a plugin. It is one record on the machine that did the looking.

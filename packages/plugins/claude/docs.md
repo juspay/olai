@@ -64,6 +64,8 @@ No other agent is affected.[^missing]
 
 [^queue]: The adapter says it holds on to a message sent while it is busy, so your message waits until the running reply is finished and is then answered. The adapter also says whether it accepts a message sent into a reply already running, and olai shows **Interrupt** only when it does.
 
+    The plugin tells olai that such a message is kept. That is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
+
 [^steer]: An interrupting message cuts off the text being written and lands between the steps of the reply, so work in progress that cannot survive that is lost. Interrupting a `/compact` ends it with *Compacting failed: API Error: Request was aborted*.
 
     olai asks the adapter for `idleBehavior: "promptRequired"`, so an interrupting message that arrives after the reply is already over is handed back and sent as an ordinary message instead. If nothing answers it for 30 seconds, olai gives you your words back, in a row that keeps them.

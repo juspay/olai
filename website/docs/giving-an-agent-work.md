@@ -1,10 +1,10 @@
 # Giving an agent work
 
-Hand a conversation a row, a file, a quote or a picture, and read what the agent changed.
+Hand a conversation a row, a file, a quote or a picture, say something to a chat without opening it,[^say] and read what the agent changed.
 
 ## What an agent may touch
 
-olai gives an agent no access to your files, only a fixed set of tools, each naming one row of an outline, one whole document or the Trash.[^tools] Every write it makes is checked the way your own edits are.[^validator] It can still edit files by itself,[^own] and can ask you a question.[^ask] **Tools**, above the conversation, lists its tool servers.[^servers]
+olai gives an agent no access to your files, only a fixed set of tools.[^tools] Every write it makes is checked the way your own edits are.[^validator] It can still edit files by itself,[^own] and can ask you a question.[^ask] **Tools**, above the conversation, lists its tool servers.[^servers]
 
 ## Hand it a row, a file or a quote
 
@@ -25,6 +25,8 @@ Each tool call is one line you can unfold.[^fold] A file the agent rewrote shows
 ## Attach a file
 
 Paste a file into the box, drag one onto the panel, or press **Attach a file**.[^camera][^kinds] While a file goes up the box says **attaching…**.[^progress] The file is stored outside the directory olai serves.[^temp]
+
+[^say]: The three doors are **Say** on each awake chat's row in **Chats**, the palette's **Say to a chat** row, and `Cmd` + `U`, which works while you are typing. `Cmd` is the key on a Mac and `Ctrl` elsewhere. What the box shows, and how it sends, are in the closed block at the foot of this page.
 
 [^tools]: The tools an agent is given are a fixed list it cannot add to. The outline tools each name one row, or one row with everything under it. The document tools read one `.md` file, replace it whole, or replace one exact passage of it, and `trash_empty` empties the Trash.
 
@@ -71,6 +73,30 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 [^progress]: The **attaching…** message carries the share of the bytes the server has acknowledged. A picture shows itself in the strip above the box; any other file shows its name and size. Several files in one drop attach in the order you dropped them, and a file olai will not take is named where you dropped it while the rest of the drop goes on attaching.
 
 [^temp]: The attached file is written to a temporary directory of that conversation's own, which is never inside the directory olai serves, so nothing you attach here can be committed with your outlines. The bytes are deleted when you start a new conversation or stop the server.
+
+<details>
+<summary>Say something to a chat without opening it</summary>
+
+Three doors open one box inside the palette: **Say** on a chat's row in **Chats**, the palette's **Say to a chat** row, and `Cmd` + `U`. **Say** shows when you hover or focus the row, and stays drawn on a touch screen; it arrives aimed at that row's chat. The other two list the awake chats in the order **Chats** shows them, with nothing chosen, so a letter or `↓` chooses one first.
+
+While the box is aimed, the chat's name stands in front of what you type, in the line above `Enter`, and on both send buttons. Under the line you type on, a scrolling area draws that chat's last two turns in full, and follows a reply as it is written. Above the oldest of them it says **Earlier messages are in the chat itself.**
+
+The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says what that agent does with a message sent while it works ([talking to an agent](chat.md)). An agent that ends its turn for your message, or that has not said what it does, is drawn so you cannot miss it.
+
+| Gesture | What it does |
+| --- | --- |
+| `Enter`, or **Send to cabinets, stay here** | Sends, empties the line and stays aimed. The page, the tab in front and the pane you were in do not change, and the chat's row says **Sent** for a moment. |
+| `Cmd` + `Enter`, or **Send and open cabinets** | Sends, closes the palette and goes where a press on that chat's row goes. With nothing typed it opens the chat and sends nothing. |
+| A press on a choice | Answers a question the chat is waiting on, and the box stays open and aimed. |
+| **Open this chat ›** | Goes where a press on the chat's row goes. |
+
+A chat that fell asleep while the box was open on it says so, and `Enter` wakes it and sends. A refused send keeps your words and gives the reason in the palette's own line. Refused with `Cmd` + `Enter`, the chat opens all the same: the words are in its own box, because unsent words belong to the chat, and the reason is on the conversation.
+
+While the box is aimed at a chat, that chat's replies count as read ([attention](attention.md)). The box offers the awake chats only, one chat at a time. It takes no files, no slash commands and no attached rows, and a question with more than one part shows its words and **Open this chat** instead of a form.
+
+With the chat plugin switched off, the button, the palette row and the key go with it.
+
+</details>
 
 <details>
 <summary>Every tool an agent is handed</summary>

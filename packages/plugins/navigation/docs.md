@@ -128,6 +128,16 @@ Every one of them but `Loading…` offers **Go home**.
 
 A value step's `validate` returns a sentence, which the palette draws in its refusal line with the step still open. While a submission is in flight the step says it is busy and refuses a second one.
 
+| What a level may also declare | What it does |
+| --- | --- |
+| `unchosen`, on a group | It opens with nothing lit, as the top level does: `Enter` does nothing until a character or `↓` chooses a row |
+| `mark` | A mark drawn in front of that step's crumb, such as a chat's state dot; the crumb's words stay the row's label |
+| `body`, on a value | The step's own face, drawn under the options and above the footer, and read live while the step stands |
+| `second`, on a value | A second way to submit, under a label of its own: a second button, and `Cmd` + `Enter` in the box. `submit` is told which way was used |
+| `clear`, from a submit | Empties the box with the step still open, for words that went. Without it the text stays, which is what a refusal wants |
+
+A step that declares no `second` draws one button and ignores the key.
+
 ```ts
 yield* slots.contribute(paletteAdapters, { items: () => [{
   id: "notes-new", label: "New note", taking: atOnce, search: "new note",
@@ -181,6 +191,8 @@ Each address carries which of the two kinds it is, so tabs, pane labels, breadcr
 A shortcut whose key and `Shift` olai's own table already answers is refused with a console warning naming both, and between two plugins the first keeps it. Registered shortcuts are listed in the shortcuts sheet under `Added by plugins`, in their own words. They work only while the palette's component is drawn, so with the layout plugin off a registered shortcut does nothing.
 
 An `app.command`'s shortcut follows the same rule, after those in `app.keys`, and is listed under its row's label. The chat plugin registers one: the palette row **Go to the next chat that needs you**, with `Cmd` + `J` on a Mac and `Ctrl` + `J` elsewhere, which answers while you are typing ([chat.md](chat.md)).
+
+Chat registers one in `app.keys` too: `Cmd` + `U` on a Mac and `Ctrl` + `U` elsewhere, which opens its **Say to a chat** step while you are typing. The palette's own box answers `Cmd` + `Enter` for a step's second way, and the sheet lists that under **In the palette** rather than under the plugins.
 
 </details>
 
