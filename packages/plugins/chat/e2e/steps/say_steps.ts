@@ -259,3 +259,46 @@ Then("the row {string} still reads {string}", async function (this: OlaiWorld, i
     return (await titleOf(this.frontLane(), this.nodeId(id)).innerText().catch(() => "")).trim() === words;
   }, `the row ${id} to read "${words}"`);
 });
+
+// ── where the caret was, and what crossed the wire ──────────────────────
+
+/** What has the caret: its test id, the node it is about, and its tag. */
+const caretAt = async (world: OlaiWorld) => world.page.evaluate(() => {
+  const at = document.activeElement as HTMLElement | null;
+  return at === null ? null : {
+    tag: at.tagName,
+    testid: at.getAttribute("data-testid"),
+    node: at.closest("[data-node-id]")?.getAttribute("data-node-id") ?? null,
+  };
+});
+const caret = new WeakMap<OlaiWorld, Awaited<ReturnType<typeof caretAt>>>();
+
+When("I note where the caret is", async function (this: OlaiWorld) {
+  caret.set(this, await caretAt(this));
+});
+
+Then("the caret is back where it was", async function (this: OlaiWorld) {
+  const was = caret.get(this);
+  await this.waitUntil(async () => JSON.stringify(await caretAt(this)) === JSON.stringify(was),
+    `the caret to be back on ${JSON.stringify(was)}`);
+});
+
+/** OPENING THE BOX ASKS THE SERVER FOR NOTHING NEW: no subscription, no rows.
+ *  Counted off what this tab sent on its socket after the mark: every frame
+ *  about a conversation, less the one a reading that is watched sends to say
+ *  it has read the reply (`conversation/seen`). */
+When("I press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
+  this.markWire();
+  await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
+  const row = chatsRow(this, name);
+  await row.hover();
+  await this.press(this.page.locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`));
+  await this.page.locator(`${SAY}${attr("data-chat", this.nodeId(name))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+Then("the box asked the server for no conversation", async function (this: OlaiWorld) {
+  const about = this.socketAskedSince("conversation");
+  const read = this.socketAskedSince("conversation/seen");
+  assert.equal(about - read, 0, `opening the box asked the server about a conversation ${about - read} time(s)`);
+});

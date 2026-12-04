@@ -54,7 +54,10 @@ export const SAY_ROW = "chat-say"
 /** ...and the id of one chat's row in it, the second step of the path. */
 export const sayChoice = (key: string): string => `say-${key}`
 
-const NO_OPTIONS: Accessor<ReadonlyArray<PaletteOption>> = () => []
+/** ONE empty list, the same array every read: a fresh `[]` each time is a
+ *  value the palette's options memo can never call unchanged. */
+const NONE: ReadonlyArray<PaletteOption> = []
+const NO_OPTIONS: Accessor<ReadonlyArray<PaletteOption>> = () => NONE
 
 /** The pair a chat's conversation is, while it has one. */
 const pairOf = (agents: Roster, key: string): Conversing | null => {
@@ -262,6 +265,10 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       if (readings === undefined) return NO_OPTIONS
       const chat = leaseChat(() => readings, agents, key)
       opened.set(scope.signal, chat)
+      // THE LEASE IS HELD WHILE THE STEP IS OPEN, drawn or not: a memo nobody
+      // reads is never run, so the step reads it, and a chat that falls asleep
+      // under the box still has the conversation a send wakes it through.
+      createEffect(chat, () => {}, { name: "say.lease" })
       // WHAT IS TYPED IS THE CHAT'S DRAFT, written as it is typed, so the
       // chat's own box holds the same words.
       createEffect(() => ({ text: scope.typed(), to: pairOf(agents, key) }), ({ text, to }) => {

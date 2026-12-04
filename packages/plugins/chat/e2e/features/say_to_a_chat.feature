@@ -212,3 +212,208 @@ Feature: Saying something to a chat without opening it
     Then the command palette is closed
     And the Chats row "order" is current
     And the Chats row "order" no longer says Sent
+
+  # ── the chat's name, everywhere it is said ────────────────────────────
+
+  Scenario: Choosing another chat changes the crumb, the line above Enter and the hints together
+    When I press Say on the Chats row "order"
+    Then the Say crumb reads "order the new cabinets" with its state dot
+    When I press "Backspace"
+    And I type "kitchen" into the palette
+    And I press "Enter"
+    Then Say to a chat is aimed at "kitchen"
+    And the Say crumb reads "kitchen remodel #home" with its state dot
+    And the line above Enter reads "Enter sends this to kitchen remodel #home."
+    And the Enter hint reads "Send to kitchen remodel #home, stay here"
+    And the second hint reads "Send and open kitchen remodel #home"
+
+  # ── the line above Enter, said before Enter, and what the send then does ─
+
+  Scenario: A chat whose agent keeps a message: the line says so, and the message waits its turn
+    When I ask the agent "hold"
+    Then the agent is working
+    When I press Say on the Chats row "order"
+    Then the line above Enter means "kept"
+    When I type "after this turn" into the palette
+    And I press "Enter"
+    Then the chat shows my message "after this turn" as waiting
+    When the agent is released
+    Then the agent's answer mentions "after this turn"
+
+  @codex
+  Scenario: A chat whose agent takes a message into the running turn: the line says so
+    When I open the "Codex" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
+    When I press Say on the Chats row "install"
+    Then the line above Enter means "taken"
+    And the line above Enter reads "install the cabinets is working. Your message goes into what Codex is doing now."
+
+  @omp
+  Scenario: A chat whose agent ends the running turn: the line says so, loudly, and the turn ends for the message
+    When I open the "Oh My Pi" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "slow"
+    Then the chat shows a running tool call
+    When I press Say on the Chats row "install"
+    Then the line above Enter means "ends"
+    And the line above Enter is drawn so it cannot be missed
+    When I type "hello" into the palette
+    And I press "Enter"
+    Then the chat says the turn was cancelled
+    And the chat eventually shows "omp says: hello"
+
+  @node-idle-fast
+  Scenario: A chat that falls asleep under the box is said to be asleep, and Enter wakes it and sends
+    Given I mark the page
+    # SOMETHING SAID FIRST, so the conversation is one the agent can load
+    # again when it is woken.
+    When I ask the agent "remember the alcove"
+    And the agent is idle
+    And I click the outline "yard.olai"
+    And I press Say on the Chats row "order"
+    Then the line above Enter means "asleep"
+    And the line above Enter reads "order the new cabinets is asleep. Enter wakes it and sends this."
+    And Say to a chat is aimed at "order"
+    When I type "wake up and answer" into the palette
+    And I press "Enter"
+    Then the Say turns show "wake up and answer"
+    And the Chats row "order" stands "idle"
+    And the page has not reloaded
+
+  # ── what the box reads, and what it asks for ──────────────────────────
+
+  @wire
+  Scenario: Opening the box asks the server for no conversation: it reads the one already held
+    When I press Say on the Chats row "order", marking the wire first
+    Then the box asked the server for no conversation
+
+  Scenario: Asleep chats are not offered; a chat that wakes is, and one that sleeps is not
+    When I open the Chats menu of "kitchen"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "kitchen" stands "asleep"
+    When I press the palette shortcut
+    And I type "Say to a chat" into the palette
+    And I press "Enter"
+    Then Say to a chat lists "order"
+    When I press "Escape"
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "awake now"
+    Then the agent is idle
+    When I press "ControlOrMeta+u"
+    Then Say to a chat lists "install, order"
+
+  Scenario: Escape closes the box and puts the caret back where it was
+    When I type "half typed" into the chat
+    Then the chat input still has the caret
+    When I note where the caret is
+    And I press "ControlOrMeta+u"
+    Then the command palette is open
+    When I press "Escape"
+    Then the command palette is closed
+    And the caret is back where it was
+    And the chat input still has the caret
+
+  # ── the decisions, one each ───────────────────────────────────────────
+
+  Scenario: A draft belongs to the chat: words left in the box are in the chat's own box
+    When I press Say on the Chats row "order"
+    And I type "half a thought" into the palette
+    And I press "Escape"
+    And I press the Chats row "order"
+    Then the chat input reads "half a thought"
+
+  @alerts
+  Scenario: A chat the box is open on counts as watched: its question raises nothing, and its reply is read
+    Given the notification worker is ready
+    When I ask the agent "ask later"
+    And I close the agent fold
+    And I press Say on the Chats row "order"
+    And the agent is released
+    Then the Chats row "order" stands "needs-you"
+    And no notification has been raised
+    And no chime rang
+    When I press the Say choice "oak"
+    Then the Chats row "order" stands "idle"
+    And the Chats row "order" is not unread
+
+  @alerts
+  Scenario: A chat the box is not open on still raises its question
+    Given the notification worker is ready
+    When I ask the agent "ask later"
+    And I close the agent fold
+    And I press Say on the Chats row "kitchen"
+    And the agent is released
+    Then a notification says "Waiting on your answer"
+    And the chime rang
+
+  # ── a typed step of another plugin, a phone, and chat switched off ───
+
+  Scenario: Cmd/Ctrl + Enter in the chat's own box still sends
+    When I type "sent with the other key" into the chat
+    And I press "ControlOrMeta+Enter"
+    Then the agent's answer mentions "sent with the other key"
+
+  Scenario: Ctrl + Enter in a row's completion list is not taken by the list or by the palette
+    # The list layer answers the second way only to the palette's box, so a
+    # completion list inside a row reads the key as nothing, as it did: it
+    # neither takes the highlighted suggestion nor opens anything.
+    When I click the title of "install"
+    And I type " #ho"
+    Then the completions list "#home"
+    When I press "Control+Enter"
+    Then the command palette is closed
+    And "house.olai" holds a node titled "install the cabinets #ho"
+
+  @phone
+  Scenario: On a phone, Say on a row in the drawer opens the step, which sends and answers, and Send and open opens the chat
+    When I ask the agent "ask"
+    And I tap the thumb "Chats"
+    And I press Say on the Chats row "order"
+    Then Say to a chat is aimed at "order"
+    When I press the Say choice "birch"
+    Then the Say turns show "birch"
+    When I type "from the phone" into the palette
+    And I press the palette submit
+    Then the Say turns show "from the phone"
+    When I type "and open it" into the palette
+    And I press Send and open
+    Then the command palette is closed
+    And pane 1 is showing "/chat/order"
+
+  Scenario: With chat off there is no Say, no palette row and no key; switching it back restores all three without a reload
+    Given I mark the page
+    When I open the plugins panel
+    And I switch the plugin "chat" off
+    And I close the plugins panel
+    And I press "ControlOrMeta+u"
+    Then the command palette is closed
+    When I press the palette shortcut
+    And I type "Say to a chat" into the palette
+    Then the palette does not offer "Say to a chat"
+    When I press "Escape"
+    And I open the plugins panel
+    And I switch the plugin "chat" on
+    And I close the plugins panel
+    And I press Say on the Chats row "order"
+    Then Say to a chat is aimed at "order"
+    When I press "Escape"
+    And I press "ControlOrMeta+u"
+    # Switching chat off put every agent to sleep; the one whose fold is open
+    # in front woke for it, and the other did not.
+    Then Say to a chat lists "order"
+    And the page has not reloaded
+
+  Scenario: With the sidebar off the palette row and the key still open the box
+    When I open the plugins panel
+    And I switch the plugin "sidebar" off
+    And I close the plugins panel
+    And I press "ControlOrMeta+u"
+    Then Say to a chat lists "kitchen, order"
+    When I press "Escape"
+    And I press the palette shortcut
+    And I type "Say to a chat" into the palette
+    And I press "Enter"
+    Then Say to a chat lists "kitchen, order"
