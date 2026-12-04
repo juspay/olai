@@ -1332,10 +1332,16 @@ Then(
   },
 );
 
+/** THE FOLD CLOSED. Coming back from a chat's own page, the row's fold may
+ *  already be shut in the outline that is left (a Chats press opens the chat
+ *  beside its subject rather than in place), so the standing is pressed only
+ *  when it says the fold is open; the claim is the panel gone either way. */
 When("I close the agent fold", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
   await returnToOutline(this, this.activeAgent);
-  await this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent))}`).click();
+  const standing = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent))}`);
+  await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if (await standing.getAttribute("aria-expanded") === "true") await standing.click();
   await this.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I open the agent fold again", async function (this: OlaiWorld) {

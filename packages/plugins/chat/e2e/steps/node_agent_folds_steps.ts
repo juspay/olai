@@ -15,6 +15,7 @@ import {
   PANE,
   PANE_CLOSE,
   PANE_HEADER,
+  PANE_TAB,
   ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
 import {
@@ -86,19 +87,27 @@ const conversationFace = (world: OlaiWorld, node: string) =>
  * the outline on purpose is left where it is — and never the LAST pane, which
  * the app refuses to close: the one that survives is the one the press below
  * takes back to the outline.
+ *
+ * A PHONE draws one pane at a time under a strip of pane tabs, with no × on a
+ * header; there the pane is brought in front with its pane tab and closed
+ * with the close chord, which is that layout's verb for it.
  */
 const closeTheFacesBeside = async (world: OlaiWorld, node: string) => {
-  const panes = world.frontLane().locator(`${PANE}:visible`);
+  const panes = world.frontLane().locator(PANE);
   for (let left = await panes.count(); left > 1; left = await panes.count()) {
     const face = panes.filter({ has: world.page.locator(conversationFace(world, node)) }).first();
     if (await face.count() === 0) return;
     const index = await face.getAttribute("data-pane");
     assert.ok(index !== null, `the pane drawing ${node}'s conversation does not say which it is`);
-    // A phone draws its split without headers, and has no × to press; there
-    // the pane beside is not drawn at all, so there is nothing to put away.
     const close = world.frontLane().locator(`${PANE_HEADER}${attr("data-pane", index)} ${PANE_CLOSE}`);
-    if (await close.count() === 0) return;
-    await close.first().click();
+    if (await close.count() > 0) {
+      await close.first().click();
+    } else {
+      const tab = world.frontLane().locator(`${PANE_TAB}${attr("data-pane", index)}`);
+      if (await tab.count() === 0) return;
+      await tab.click();
+      await world.page.keyboard.press("ControlOrMeta+Shift+w");
+    }
     await world.waitUntil(async () => await panes.count() < left,
       `the pane beside ${node}'s outline to close`);
   }
@@ -299,10 +308,18 @@ When("I use the fold on node {string}", async function(this: OlaiWorld, node: st
   this.activeAgent = node;
 });
 /** The face switch itself, named: fold verbs already say it; a scenario that
- *  needs a row (a menu, a sibling, a property) says it here. */
+ *  needs a row (a menu, a sibling, a property) says it here. THE
+ *  CONVERSATION'S outline, so the conversation is under its row when it
+ *  ends: an outline reached from a chat's own tab may never have had the
+ *  row's fold open. */
 When("I return to the conversation's outline", async function(this: OlaiWorld) {
   assert.ok(this.activeAgent, "open a named node agent first");
-  await returnToOutline(this, this.activeAgent);
+  const node = this.activeAgent;
+  await returnToOutline(this, node);
+  const control = standing(this, node);
+  if (await control.count() === 0 || await control.getAttribute("data-standing") === "unbound") return;
+  if (await control.getAttribute("aria-expanded") !== "true") await this.press(control);
+  await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 Then("the history picker on {string} is still open", async function(this: OlaiWorld, node: string) {
   const fold = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);

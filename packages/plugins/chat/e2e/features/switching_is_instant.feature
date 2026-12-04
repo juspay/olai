@@ -51,9 +51,13 @@ Feature: Switching between chats does not wait
     And there should be no page errors
 
   # WITH NO STRIP DRAWING TABS every press draws the chat's page in place, so
-  # every press is a first press: held to master's 175 ms.
+  # every press is a first press: held to master's 175 ms. The outline with
+  # the five long conversations open under its rows is left first: turning a
+  # plugin off writes the settings file, and a vault change redraws every row
+  # of every conversation on screen, which is the setup and not the press.
   Scenario: With the tabs row off a press draws the chat in place, no slower than on master
-    When I open the plugins panel
+    When I click the outline "yard.olai"
+    And I open the plugins panel
     And I switch the plugin "tabs" off
     And I close the plugins panel
     Then there is no tab strip

@@ -131,7 +131,11 @@ Then(
   "the agent {string} stands {string}",
   async function (this: OlaiWorld, node: string, standing: string) {
     await this.showSidebar();
-    await untilRow(this, node, async (row) => await row.getAttribute("data-standing") === standing,
+    // A ROW CAN LEAVE BETWEEN THE COUNT AND THE READ: a chat falling asleep
+    // moves under the **Asleep** fold, and a read that waited out the whole
+    // action timeout for the row it was handed would outlast this step's own
+    // wait. Asked again on the next look instead.
+    await untilRow(this, node, async (row) => await row.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing,
       `the agent ${node} to stand ${standing}`);
   },
 );
