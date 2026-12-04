@@ -336,7 +336,12 @@ export function Palette(props: {
    * it and lit a row of the next opening, and a release that wrote `false`
    * instead put derived state down a flush late (EFFECT_RELAY_TEAR again).
    */
-  const [chosen, setChosen] = createSignal(() => paletteOpen() && depth() > 0, { name: "palette.chosen" })
+  /** The level on top opens with nothing chosen ({@link PaletteGroup}'s `unchosen`). */
+  const topUnchosen = () => {
+    const at = levels.topLive()
+    return at?.level.kind === "group" && at.level.unchosen === true
+  }
+  const [chosen, setChosen] = createSignal(() => paletteOpen() && depth() > 0 && !topUnchosen(), { name: "palette.chosen" })
   /**
    * WHICH ROW IS LIT, asked per row — Solid's own primitive for exactly this
    * shape, the way the sidebar already asks which entry is the open one.
@@ -1124,7 +1129,7 @@ export function Palette(props: {
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => levels.pop(index())}
                   >
-                    {crumb.label} ›
+                    {crumb.mark?.()}{crumb.label} ›
                   </button>
                 )}
               </For>
@@ -1155,7 +1160,7 @@ export function Palette(props: {
               // The first character typed IS the choice — it lights the best
               // match, which is what a type-ahead is. An emptied box goes back
               // to having chosen nothing; inside a level, opening it was.
-              setChosen(inLevel() || e.currentTarget.value.trim() !== "")
+              setChosen((inLevel() && !topUnchosen()) || e.currentTarget.value.trim() !== "")
               setAskError(null)
             }}
             // WHICH key is the registry's (`../keys.ts`'s list layer, the same

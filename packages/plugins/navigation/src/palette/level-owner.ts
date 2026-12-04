@@ -19,6 +19,7 @@
  *   `onCleanup`, here.
  */
 import { createEffect, createMemo, createRoot, createSignal, getOwner, mapArray, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Said } from "@olai/web/client/saying.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import type { PaletteAdapter } from "../index.ts"
@@ -106,7 +107,13 @@ export interface ValueTop extends TopLevel {
   readonly options: ReadonlyArray<PaletteOption>
   readonly chosen: PaletteOption | undefined
 }
-export interface Crumb { readonly serial: number; readonly id: string; readonly label: string }
+export interface Crumb {
+  readonly serial: number
+  readonly id: string
+  readonly label: string
+  /** The level's own mark, drawn in front of the label ({@link PaletteLevel}'s `mark`). */
+  readonly mark?: () => JSX.Element
+}
 
 /** The deepest live level, paired with the step that opened it. The steps are
  *  read only when a level stands, as the memo over them always did. */
@@ -282,7 +289,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   })
   const crumbs = createMemo(mapArray(serials, (serial): Crumb => {
     const step = untrack(shape).find((one) => one.serial === serial)!
-    return { serial, id: step.id, label: step.label }
+    return { serial, id: step.id, label: step.label, ...(step.level.mark === undefined ? {} : { mark: step.level.mark }) }
   }), { name: "levels.crumbs" })
   const top = createMemo(() => topOf(standingLives(), path), { name: "levels.top" })
   const valueTop = (): ValueTop | undefined => valueOf(top())
@@ -511,6 +518,9 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
         (result) => {
           if (controller.signal.aborted) return
           settle()
+          // A box that stays open after what was typed went starts the next
+          // line blank; a refusal keeps the words where they were.
+          if (result.clear) putPath(updateStep(openNow, serial, (step) => ({ ...step, text: "" })))
           if (result.said) host.say(result.said)
           else if (!result.keepOpen) host.close()
         },

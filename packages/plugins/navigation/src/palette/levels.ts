@@ -35,6 +35,7 @@
  * answer is ignored once it has.
  */
 import type { Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Said } from "@olai/web/client/saying.ts"
 import type { PaletteItem } from "./items.ts"
 
@@ -43,6 +44,10 @@ import type { PaletteItem } from "./items.ts"
 export interface PaletteRunResult {
   readonly keepOpen?: boolean
   readonly said?: Said
+  /** A value level that stays open EMPTIES ITS BOX: what was typed went, and
+   *  the next line starts blank. Without it the text stays, which is what a
+   *  refusal wants. */
+  readonly clear?: boolean
 }
 
 /** What a level's own function is handed, once, when the level opens. */
@@ -72,6 +77,10 @@ interface LevelBase {
   readonly placeholder?: string
   /** A non-interactive line under the rows ("Type to find any node"). */
   readonly hint?: string
+  /** Drawn in front of this level's crumb — a mark that says what the level
+   *  is about at a glance (a chat's state dot). The crumb's words are the
+   *  row's label either way. */
+  readonly mark?: () => JSX.Element
 }
 
 /** A level that lists rows. */
@@ -80,6 +89,11 @@ export interface PaletteGroup extends LevelBase {
   /** Static rows are filtered by the typed text; a function does its own
    *  matching. Rows may carry a `section` heading and a second-line `place`. */
   readonly children: LevelRows<PaletteItem>
+  /** OPENS WITH NOTHING CHOSEN, as the root list does: no row is lit and
+   *  Enter does nothing until a character or an arrow chooses one. For a
+   *  level whose rows are things a person must aim at on purpose. Absent, the
+   *  first row is lit, as every level's has been. */
+  readonly unchosen?: boolean
 }
 
 /** A level that takes a line of text and exactly one option. */
@@ -92,6 +106,10 @@ export interface PaletteValue extends LevelBase {
   readonly chosen?: string
   /** The word on the submit button and the footer's Enter hint. */
   readonly submitLabel?: string
+  /** THE LEVEL'S OWN FACE, drawn under the options and above the footer, in
+   *  the drawing's owner: what the text is about to go to, read live. A level
+   *  without one draws its options and nothing more. */
+  readonly body?: () => JSX.Element
   /** A sentence refuses the submit and keeps the level up. */
   readonly validate?: (text: string, option: PaletteOption | undefined) => string | null
   /** Asynchronous; answers like a `run` row. A second submit while this is in

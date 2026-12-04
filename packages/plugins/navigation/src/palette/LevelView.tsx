@@ -179,6 +179,11 @@ export function LevelView(props: {
           </div>
         )}
       </Show>
+      {/* THE LEVEL'S OWN FACE, under its options and above the footer, in this
+          drawing's owner: it goes when the level does. */}
+      <Show when={props.live.level.kind === "value" ? props.live.level.body : undefined} keyed>
+        {(body) => body()}
+      </Show>
       <div
         class="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-rule px-4 py-2 text-caption text-muted"
         data-testid={TESTID.paletteFooter}
@@ -202,7 +207,9 @@ export function LevelView(props: {
                 <span hidden={busy()}><kbd>↵</kbd> {level().submitLabel ?? "Submit"}</span>
                 <span hidden={!busy()}>Working…</span>
               </button>
-              <span><kbd class="text-ink">↑↓</kbd> choose</span>
+              <Show when={(props.options ?? []).length > 0}>
+                <span><kbd class="text-ink">↑↓</kbd> choose</span>
+              </Show>
             </>
           )}
         </Show>
