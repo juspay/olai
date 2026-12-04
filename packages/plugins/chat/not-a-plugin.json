@@ -57,7 +57,7 @@
     "src/browser/navigation.ts": 3,
     "src/browser/agents/above.ts": 2,
     "src/browser/agents/AgentAbove.tsx": 2,
-    "src/browser/agents/Agents.tsx": 4,
+    "src/browser/agents/Agents.tsx": 3,
     "src/browser/agents/ChatRowMenu.tsx": 2,
     "src/browser/agents/ChatsRail.tsx": 2,
     "src/browser/agents/focus.ts": 3

@@ -1,5 +1,6 @@
 {
   "//files": "`memoryFiles` and the local `files` in derive.ts name the FILES a node's memory lives in, and the references table's `files` part is the part keyed by a PATH — a path, or a path and an element — beside its rows, names and tags: the set's own word, not the files row.",
+  "//chat": "typing.ts's `chat-opens` is a word the FILE FORMAT once told vaults they could declare and now only keeps legal (`RETIRED_KINDS`): a promise of the format's, not a reading of the chat row.",
   "capture": {
     "src/inbox.ts": 10,
     "src/index.ts": 3,
@@ -7,7 +8,8 @@
     "src/writing.ts": 22
   },
   "chat": {
-    "src/committing.ts": 1
+    "src/committing.ts": 1,
+    "src/typing.ts": 1
   },
   "claude": {
     "src/filter.ts": 1,
