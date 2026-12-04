@@ -68,7 +68,7 @@ Then("the day open is {string}", async function (this: OlaiWorld, date: string) 
 });
 
 Then("the day is empty", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(DAY_EMPTY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -113,11 +113,13 @@ Then("no journal page is drawn", async function (this: OlaiWorld) {
 
 // ── what a day holds ───────────────────────────────────────────────────
 
-/** The outlines that had something on this day, in the order they are drawn. */
+/** The outlines that had something on this day, in the order they are drawn
+ *  — in the tab in front: a day pressed in the calendar opens in a tab of its
+ *  own, and the day it was pressed from stays drawn behind. */
 Then(
   "the day groups are {string}",
   async function (this: OlaiWorld, expected: string) {
-    await expectDrawn(this, this.page.locator(DAY_GROUP), "data-file", expected);
+    await expectDrawn(this, this.frontLane().locator(DAY_GROUP), "data-file", expected);
   },
 );
 
@@ -128,7 +130,7 @@ Then(
   async function (this: OlaiWorld, expected: string) {
     await expectDrawn(
       this,
-      this.page.locator(`${DAY_PAGE} ${NODE}`),
+      this.frontLane().locator(`${DAY_PAGE} ${NODE}`),
       "data-node-id",
       expected,
     );

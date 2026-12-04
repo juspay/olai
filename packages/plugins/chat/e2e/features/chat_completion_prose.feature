@@ -67,6 +67,10 @@ Feature: Enter preserves prose that happens to match a node's note
     Then the chat shows my message "look at @review-hinges"
     And there should be no page errors
 
+  # LEAVING THE PAGE IN ITS PANE is what unmounts the conversation, so the
+  # tabs row is off: with it on, a press in the sidebar goes to the yard in a
+  # tab of its own and the outline's tab keeps the conversation mounted.
+  @rows-off:tabs
   Scenario: A real conversation remount clears its explicit completion selection
     When I type "look at @Review hinges" into the chat
     Then the completion offers "review-hinges"

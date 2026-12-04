@@ -144,10 +144,16 @@ export const consentOf = (world: OlaiWorld, word: string): Record<string, unknow
   return (node["custom"] as Record<string, unknown> | undefined) ?? {}
 }
 
-/** One plugin's page, by the word in `data-plugin` — never "the page", because
- *  a scenario that opens a second plugin's page while the first is still in
- *  the history has two of them to tell apart. */
+/** One plugin's page IN THE TAB IN FRONT, by the word in `data-plugin` —
+ *  never "the page", because a scenario that opens a second plugin's page
+ *  while the first is still in the history has two of them to tell apart; and
+ *  in front, because a plugin's page is a place that opens in a tab of its
+ *  own, and the tab it was opened in last time keeps it drawn behind. */
 export const pageFor = (world: OlaiWorld, word: string): Locator =>
+  world.frontLane().locator(`${PAGE}${attr("data-plugin", word)}`)
+
+/** ...and anywhere in the window, for the claim that none is drawn at all. */
+export const anyPageFor = (world: OlaiWorld, word: string): Locator =>
   world.page.locator(`${PAGE}${attr("data-plugin", word)}`)
 
 /** One row of the sidebar's Plugins section. */

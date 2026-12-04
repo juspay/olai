@@ -228,21 +228,22 @@ Then(
   },
 );
 
+/**
+ * WHERE A SCENARIO STARTS: the outline's own address, opened cold — one tab
+ * holding that page, the way a bookmark arrives.
+ *
+ * It used to open `/` and press the sidebar's entry. A press in the sidebar
+ * GOES TO A PLACE now (`olai-plugin-navigation/places`): it would leave `/` in
+ * a tab of its own behind the outline, and the start of every scenario would
+ * be two tabs where it means one. The press itself is `I click the outline`,
+ * and what it does is the subject of the features that use that.
+ */
 Given(
   "I open the outline {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.open("/");
-    // On a phone the list is behind the burger; on a laptop this does nothing.
-    await this.showSidebar();
-    const link = this.outlineLink(file);
-    await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await link.click();
-    // A ROW OF THIS FILE, not any outline-tree. `/` is the first outline
-    // (`Daily/2026-08.olai` in the good corpus); createReading HOLDS that
-    // tree while the named outline is in flight, so waiting for the
-    // container matches the previous page. One rAF is vsync, not the swap
-    // — darwin + parallel workers loses that window (#445's row-jump), and
-    // the next step's Done flip is then the held page's prefs-choice.
+    await this.openDocument(file);
+    // A ROW OF THIS FILE, not any outline-tree: the shape `open` waits for is
+    // the chrome, and the tree arrives after it.
     await treeOf(this, file).waitFor({
       state: "visible",
       timeout: POLL_TIMEOUT,

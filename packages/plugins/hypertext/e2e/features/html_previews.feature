@@ -612,7 +612,7 @@ Feature: A `.html` in the vault
     # the page's own scroll rather than as the address, since the address is
     # what the two lines above already say.
     And the document is scrolled to the heading "Slats"
-  @scratch:good @own-scratch
+  @scratch:good @own-scratch @rows-off:tabs
   Scenario: Coming back to a section restores where the reader was, not the section
     # A LANDING HAPPENS ONCE, and this is the scenario that says so. A browser
     # applies a hash when you follow a link and does NOT re-apply it when you
@@ -624,7 +624,9 @@ Feature: A `.html` in the vault
     #
     # So: land on a section, scroll AWAY from it, go somewhere else, come back.
     # What is owed is the scroll position, and the fragment in the address —
-    # still there, still copyable — must not be spent a second time.
+    # still there, still copyable — must not be spent a second time. One pane's
+    # history is the subject, so the tabs row is off: with it on, the press on
+    # the index goes to a tab of its own and there is no entry to come back to.
     Given I open the app
     And I mark the page
     When I rewrite "notes/beds.md" as:
@@ -940,7 +942,7 @@ Feature: A `.html` in the vault
     And the address carries the anchor "#beds"
     And the page has not reloaded
 
-  @scratch:good @own-scratch
+  @scratch:good @own-scratch @rows-off:tabs
   Scenario: Coming back to a previewed section restores where the reader was
     # THE OTHER HALF OF ONCE, one face over from the scenario the notes have.
     # A browser applies a hash when you follow a link and does NOT re-apply it
@@ -953,7 +955,8 @@ Feature: A `.html` in the vault
     # It is the height that made this hard rather than the fragment: a frame
     # re-pointed used to drop back to the `70dvh` guess until the fetch landed,
     # which took the page around it down to less than a screen and clamped the
-    # restore to the top. A height belongs to the FILE, so it stands.
+    # restore to the top. A height belongs to the FILE, so it stands. One
+    # pane's history is the subject, so the tabs row is off.
     Given I open the app
     And I mark the page
     When I rewrite "notes/deep.html" as:
@@ -1404,7 +1407,7 @@ Feature: A `.html` in the vault
     # click this app claimed and could not answer is one.
     And the preview says it cannot open that link
 
-  @scratch:good
+  @scratch:good @rows-off:tabs
   Scenario: A page asking for its own address moves nothing
     # THE GUARD THE HUMAN PICKED, and the reason it is the one that was needed.
     #
@@ -1421,7 +1424,9 @@ Feature: A `.html` in the vault
     # So the file being shown is not a file this can open. Both halves are read:
     # the script asking twelve times, and a reader clicking a link to the page
     # they are already on — an ordinary thing to find in a saved page, and not
-    # covered by the seal's in-page rule, which is about a fragment.
+    # covered by the seal's in-page rule, which is about a fragment. The tabs
+    # row is off: the press that opens the page is the one entry the history
+    # grows by, which a press that goes to a tab of its own does not add.
     Given I open the app
     And I mark the page
     When I rewrite "itself.html" as a page that asks for itself

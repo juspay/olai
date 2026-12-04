@@ -1,4 +1,7 @@
-@scratch:good
+# ONE PANE'S HISTORY, walked by Back and Forward, so the tabs row is off: with
+# it on, a press in the sidebar goes to a tab of its own, whose history starts
+# empty. Back inside a tab is `tabs/e2e/features/history.feature`'s.
+@scratch:good @rows-off:tabs
 Feature: Browser history restores positions across outline and document rendering
   Background:
     Given an outline and a taller document for scroll history

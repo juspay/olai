@@ -43,6 +43,10 @@ Feature: Prepared links survive rebuilding the same node
     And the page has not reloaded
     And there should be no page errors
 
+  # NAVIGATION CLEARS THE PANEL when the pane it is in moves on, so the tabs
+  # row is off: with it on, the press in the sidebar goes to a tab of its own
+  # and the tab left behind keeps its panel, as every tab keeps its state.
+  @rows-off:tabs
   Scenario: Cancelling a retained panel clears the next relation and navigation clears the panel
     Given I open the node "handles"
     And I mark the page

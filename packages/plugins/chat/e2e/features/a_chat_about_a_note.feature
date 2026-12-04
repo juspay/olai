@@ -276,10 +276,11 @@ Feature: A chat about a note
     And the line stands on the chat "theirs"
     And the line stands "asleep"
     And the agent "theirs" stands "asleep"
-    # AWAY AND BACK, with nothing woken in between.
+    # AWAY AND BACK, with nothing woken in between. The other document opens
+    # in a tab of its own, and the note's tab is the way back.
     When I click the document "finishes.md"
     Then the document open is "finishes.md"
-    When I go back
+    When I press tab 0
     Then the document open is "notes/plan.md"
     And the agent "theirs" stands "asleep"
     # ...and the press is what opens it, in the pane beside the note.

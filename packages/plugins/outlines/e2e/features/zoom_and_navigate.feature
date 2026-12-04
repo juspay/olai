@@ -385,6 +385,7 @@ Feature: Zoom and navigate
     And the landing's sentence has gone
     And there should be no page errors
 
+  @scratch:good @rows-off:tabs
   Scenario: The sentence belongs to its page -- an in-page navigation takes it down
     # The notice and its page used to be keyable apart: the line minted for
     # one file could ride its six seconds over the next page's tree, the
@@ -392,7 +393,9 @@ Feature: Zoom and navigate
     # matters just as much as the bound: a fresh GOTO would throw the line
     # overboard with the whole document and ask nothing of the boundary, so
     # it goes the SPA way — a directory click, the drawer's own link — the
-    # component stays, and only the stretch's own ending may answer.
+    # component stays, and only the stretch's own ending may answer. The tabs
+    # row is off: with it on, the directory click goes to a tab of its own
+    # and the page the line belongs to stays, line and all, behind it.
     When I open the address "/house.olai#no-such-row"
     Then the tree is shown
     And the landing says "no-such-row — not found"

@@ -1,5 +1,7 @@
 Feature: Browser history survives changes to the plugins serving its pages
-  @scratch:journal
+  # ONE PANE'S HISTORY, so the tabs row is off: with it on, the press in the
+  # sidebar goes to a tab of its own, whose history starts empty.
+  @scratch:journal @rows-off:tabs
   Scenario: Back reaches an unavailable journal route and Forward survives its restoration
     Given I open the day "2019-11-05"
     And I mark the page

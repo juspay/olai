@@ -167,7 +167,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
   # front keeps its conversation loaded and holds no seat: only a chat on
   # screen, work that is running or a question waiting keeps an agent awake.
   # The outline a chat was started in is left, as a person leaves it, so that
-  # its folded conversation is not on screen either.
+  # its folded conversation is not on screen either: a press in the sidebar
+  # goes to another page in a tab of its own, and a Chats press puts the
+  # outline's tab behind.
 
   @node-idle-fast
   Scenario: A chat whose own tab is behind sleeps at its deadline, and its tab answers a send
@@ -183,10 +185,13 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And there are 2 tabs
     When I press tab 0
     And I click the outline "yard.olai"
+    Then there are 3 tabs
+    And tab 1 is in front
     Then the Asleep fold is folded over 1 chat
     And the agent "install" stands "asleep"
     # ITS TAB STILL SHOWS THE CONVERSATION, and a send from it wakes the chat.
-    When I press tab 1
+    # The yard opened right after the outline's tab, so the chat's is third.
+    When I press tab 2
     Then the agent has answered "before the deadline" exactly once
     When I ask the agent "after the deadline"
     Then the agent has answered "after the deadline" exactly once
@@ -215,11 +220,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 1"
     Then the agent has answered "message for task 1" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-1"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-2"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 2"
@@ -227,11 +230,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 2"
     Then the agent has answered "message for task 2" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-2"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-3"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 3"
@@ -239,11 +240,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 3"
     Then the agent has answered "message for task 3" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-3"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-4"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 4"
@@ -251,11 +250,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 4"
     Then the agent has answered "message for task 4" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-4"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-5"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 5"
@@ -263,11 +260,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 5"
     Then the agent has answered "message for task 5" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-5"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-6"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 6"
@@ -275,11 +270,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 6"
     Then the agent has answered "message for task 6" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-6"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-7"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 7"
@@ -287,11 +280,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 7"
     Then the agent has answered "message for task 7" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-7"
     Then the chat page conversation is ready
     When I press tab 0
-    And I click the outline "capacity.olai"
     When I open the node menu of "task-8"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 8"
@@ -299,10 +290,13 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 8"
     Then the agent has answered "message for task 8" exactly once
     When I close the agent fold
-    And I click the outline "yard.olai"
     And I press the Chats row "task-8"
     Then the chat page conversation is ready
-    When I press tab 0
+    # THE OUTLINE IS LEFT AND COME BACK TO, as a person leaves it: a fold
+    # folded on the page in front still holds its chat's seat
+    # (`node_agent_idle_lifecycle.feature`), so the outline's tab is closed
+    # and the outline opened afresh from the sidebar, in a tab of its own.
+    When I close tab 0 with its button
     And I click the outline "capacity.olai"
     Then there are 9 tabs
     And the agent "task-1" stands "idle"

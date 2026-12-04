@@ -123,8 +123,10 @@ Feature: Documents
   # keyed block in `Toc.tsx`, and the frame a new body has not arrived in yet)
   # — it stays green while at least one of them holds, and says so when
   # neither does. Asked in both directions, because coming BACK to the document
-  # you opened it on is the sharp half.
-  @scratch:good
+  # you opened it on is the sharp half. ONE PANE moving between documents is
+  # the subject, so the tabs row is off: with it on, a press in the sidebar
+  # goes to a place, each document has a tab of its own, and nothing moves.
+  @scratch:good @rows-off:tabs
   Scenario: A contents opened on one document does not follow you to the next
     Given I open the document "kitchen-sink.md"
     And I open the contents

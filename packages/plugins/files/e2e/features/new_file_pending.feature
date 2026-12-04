@@ -1,5 +1,9 @@
 @scratch:good
 Feature: New-file forms keep the next filename while an earlier write is pending
+  # ONE PANE'S HISTORY is the subject, so the tabs row is off: with it on, the
+  # sidebar's press goes to a place in a tab of its own, whose history starts
+  # empty, and there would be no entry to go back to.
+  @rows-off:tabs
   Scenario Outline: Browser Back during creation keeps the restored history entry
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"

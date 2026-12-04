@@ -14,6 +14,10 @@ Feature: Prerequisites remain usable when their target changes live
     Then the node "dependent" is blocked by exactly "prerequisite"
     And the node "dependent" comes after "original prerequisite"
 
+  # Both of these walk ONE PANE'S HISTORY back to the dependent, through the
+  # sidebar's press on the prerequisite's file, so the tabs row is off: with it
+  # on, that press finds the page already in front and adds no entry.
+  @rows-off:tabs
   Scenario: A renamed prerequisite updates its link and completing it clears the dependent
     When I rewrite "prerequisite.olai" as:
       """
@@ -39,6 +43,7 @@ Feature: Prerequisites remain usable when their target changes live
     And the page has not reloaded
     And there should be no page errors
 
+  @rows-off:tabs
   Scenario: A prerequisite relocated to another file keeps its blocker link usable
     When I remove the served file "prerequisite.olai"
     And I rewrite "relocated.olai" as:

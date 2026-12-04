@@ -70,6 +70,7 @@ import {
   PAGE_TRUST_STOP,
   PAGE_USES,
   PAGE_VERB,
+  anyPageFor,
   pageFor,
   SETTINGS_FILE,
   shownPage,
@@ -111,7 +112,7 @@ Then("the plugin page is about {string}", async function (this: OlaiWorld, word:
  *  to it, rather than a route that falls through to a not-found. */
 Then("there is no plugin called {string}", async function (this: OlaiWorld, word: string) {
   await this.page.locator(PAGE_MISSING).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  assert.equal(await pageFor(this, word).count(), 0, `a page was drawn for "${word}", which this vault has no folder for`)
+  assert.equal(await anyPageFor(this, word).count(), 0, `a page was drawn for "${word}", which this vault has no folder for`)
 })
 
 // ── which of the six ───────────────────────────────────────────────────
@@ -190,8 +191,10 @@ Then("the plugin page says what running it costs", async function (this: OlaiWor
  *
  * It walks to the page and back, so a scenario whose subject is the OUTLINE
  * (the chip the plugin draws) can say *approve it* in one line and go on
- * looking at the rows. Going back is a history move rather than an open: the
- * document is the same document, which is the thing those scenarios assert.
+ * looking at the rows. The plugin's page is a place, so it opens in a tab of
+ * its own where a strip draws tabs, and the way back is the tab that was left
+ * (`returnTo`): the document is the same document, which is the thing those
+ * scenarios assert.
  */
 When("I approve the plugin {string}", async function (this: OlaiWorld, word: string) {
   const was = this.place()
@@ -254,10 +257,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     if (await armed.isEnabled().catch(() => false)) await tap(armed)
     return false
   }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
-  if (this.place() !== was) {
-    await this.page.goBack()
-    await this.waitUntil(() => Promise.resolve(this.place() === was), `to be back at ${was}`)
-  }
+  await this.returnTo(was)
 })
 
 /** ...and the second of the three, under `•••`: a plugin somebody is

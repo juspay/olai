@@ -1,5 +1,8 @@
-@scratch:good
+@scratch:good @rows-off:tabs
 Feature: Document history reads current files after leaving the page
+  # Leaving is ONE PANE moving on and coming back by Back, so the tabs row is
+  # off: with it on, the press in the sidebar goes to a tab of its own and the
+  # document's pane never leaves.
   Background:
     Given I rewrite "history.md" as:
       """

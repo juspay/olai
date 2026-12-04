@@ -84,9 +84,11 @@ Then("the vault group does not link to {string}", async function(this: OlaiWorld
   )
 })
 
+/** A press in the sidebar: the file opens as a place, in a tab of its own,
+ *  so its tree is the one in the tab in front. */
 When("I open {string} from the vault group", async function(this: OlaiWorld, file: string) {
   await this.press(this.page.locator(vaultFile(file)).first())
-  await visible(this, OUTLINE_TREE)
+  await this.frontLane().locator(OUTLINE_TREE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 Then(

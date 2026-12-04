@@ -2068,6 +2068,25 @@ export class OlaiWorld extends World {
     return addressOf(new URL(this.page.url()));
   }
 
+  /**
+   * BACK TO A PLACE the reader left by going somewhere else — the way a
+   * person would get there, which depends on where the going landed.
+   *
+   * Going to a place opens or brings forward a tab
+   * (`olai-plugin-navigation/places`), so where a strip draws tabs the place
+   * left behind is still in its own tab, and pressing that tab is the way
+   * back: Back would stay inside the tab that was opened. Where no strip is
+   * drawn (a phone, the tabs plugin off) the going replaced the pane, and Back
+   * is the way.
+   */
+  async returnTo(place: string): Promise<void> {
+    if (this.place() === place) return;
+    const tab = this.page.locator(`${selector(PLUGIN_TESTID.tabsTab)}${attr("data-href", place)}`);
+    if (await tab.count() > 0) await this.press(tab.first());
+    else await this.page.goBack();
+    await this.waitUntil(() => Promise.resolve(this.place() === place), `to be back at ${place}`);
+  }
+
   /** One sidebar entry, by the relative path it stands for. */
   outlineLink(file: string): Locator {
     return this.fileLink(OUTLINE_LINK, file);

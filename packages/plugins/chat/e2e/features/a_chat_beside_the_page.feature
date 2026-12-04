@@ -171,8 +171,9 @@ Feature: A chat opens in the pane beside what it is about
     And there should be no page errors
 
   # A PIN IS NOT A LINK IN THE CONVERSATION: it is pressed in the sidebar, and
-  # it lands where every pin lands — the focused pane, chat or not.
-  Scenario: A pin pressed with the chat pane focused lands in that pane
+  # it goes where every press there goes — to a place, in a tab of its own.
+  # The tab with the chat beside is left as it was, the chat still focused.
+  Scenario: A pin pressed with the chat pane focused opens its page in a tab of its own
     Given the directory has the pins:
       | /yard.olai |
     And I open the outline "house.olai"
@@ -182,11 +183,14 @@ Feature: A chat opens in the pane beside what it is about
     Then pane 1 is showing "/chat/install"
     And pane 1 is focused
     When I follow the pin "/yard.olai"
+    Then there are 2 tabs
+    And tab 1 is in front
+    And there are 1 panes
+    And pane 0 is showing "/yard.olai"
+    When I press tab 0
     Then there are 2 panes
-    And pane 1 is showing "/yard.olai"
+    And pane 1 is showing "/chat/install"
     And pane 1 is focused
-    # ...and the fold is a fold again, because nothing is drawing it beside.
-    And the fold on "install" offers to open the chat beside
     And there should be no page errors
 
   # THE OTHER TWO PLACES A CONVERSATION USED TO BE DRAWN, each saying where it

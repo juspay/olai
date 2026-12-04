@@ -164,17 +164,20 @@ When(
   async function (this: OlaiWorld, file: string) {
     // Not "I open the outline": that step waits for a TREE, and an outline
     // that holds nothing has no rows to draw one from — what it has instead is
-    // the line this feature is about.
+    // the line this feature is about. In the tab in front: a press in the
+    // sidebar opens the file in a tab of its own.
     await this.showSidebar();
     await this.outlineLink(file).click();
-    await this.page
+    await this.frontLane()
       .locator(START_LINE)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 
+/** The empty outline's line in the tab in front: a tab behind may draw the
+ *  same empty outline (the front page is the first outline there is). */
 When("I start the first line", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(START_LINE).first());
+  await this.press(this.frontLane().locator(START_LINE).first());
   await this.page
     .locator(`${TITLE_EDITOR}:visible`)
     .first()
@@ -406,11 +409,12 @@ When("I click away from the editor", async function (this: OlaiWorld) {
   // Somewhere in the pane that is not a row: a blur, and nothing else — and
   // then the caret LEAVES, which is the same receipt the keys wait for and for
   // the same reason: a blur commits through the same queue, so a draft still
-  // open on that line is this tab still waiting to hear.
+  // open on that line is this tab still waiting to hear. THE TAB IN FRONT'S
+  // pane: a tab behind keeps its own panes drawn.
   await leavingTheLine(
     this,
     async () => {
-      await this.page.locator("main").click({ position: { x: 4, y: 4 } });
+      await this.frontLane().locator("main").first().click({ position: { x: 4, y: 4 } });
       await this.waitForFrame();
     },
     "the caret to leave the line the click was away from",
