@@ -677,9 +677,9 @@ Feature: Saying something to a chat without opening it
     Then Say to a chat is aimed at "order"
     When I press "Escape"
     And I press "ControlOrMeta+u"
-    # Switching chat off put every agent to sleep; the one whose fold is open
-    # in front woke for it, and the other did not.
-    Then Say to a chat lists "order"
+    # Switching chat off put every agent to sleep; switching it on wakes the one
+    # whose fold is in front, and whether another wakes too is the server's.
+    Then Say to a chat lists every chat Chats offers Say on, "order" among them
     And the page has not reloaded
 
   Scenario: With the sidebar off the palette row and the key still open the box

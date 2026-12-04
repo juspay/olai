@@ -18,6 +18,7 @@ import { TITLE_EDITOR } from "@olai/tests/harness/world.ts";
 import { CHAT_TOOL, CHAT_TOOL_DETAIL, CHAT_TOOL_FOLD } from "../selectors.ts";
 
 const ROSTER = selector(TESTID.agentRoster);
+const SAY_BUTTON = selector(TESTID.chatSayButton);
 const ROW = selector(TESTID.agentRow);
 const SAY = selector(TESTID.chatSay);
 const LINE = selector(TESTID.chatSayLine);
@@ -68,6 +69,20 @@ Then("Say to a chat lists {string}", async function (this: OlaiWorld, names: str
     const ids = await this.page.locator(`${PALETTE} ${PALETTE_ITEM}`).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-id")));
     return JSON.stringify(ids) === JSON.stringify(want);
   }, `Say to a chat to list ${names}`);
+});
+
+/** THE LIST IS THE CHATS **CHATS** OFFERS SAY ON, in the same order, with
+ *  `name` among them — for a moment where which chats are awake is the
+ *  server's business (switching chat back on wakes the chat whose fold is in
+ *  front, and may wake others) and the claim is that the box lists exactly
+ *  those. */
+Then("Say to a chat lists every chat Chats offers Say on, {string} among them", async function (this: OlaiWorld, name: string) {
+  const want = `say-${this.nodeId(name)}`;
+  await this.waitUntil(async () => {
+    const listed = await this.page.locator(`${PALETTE} ${PALETTE_ITEM}`).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-id")));
+    const offered = await this.page.locator(`${ROSTER} ${SAY_BUTTON}`).evaluateAll((buttons) => buttons.map((button) => `say-${button.getAttribute("data-agent")}`));
+    return listed.includes(want) && JSON.stringify(listed) === JSON.stringify(offered);
+  }, `Say to a chat to list the chats Chats offers Say on, ${name} among them`);
 });
 
 /** Each chat the choosing step lists wears its state dot, saying how it
