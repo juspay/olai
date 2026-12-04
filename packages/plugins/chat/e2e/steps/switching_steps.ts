@@ -246,7 +246,11 @@ When("{int} held turns are released", { timeout: 90_000 }, async function (this:
   const ended = async () => before - await working.count() >= count;
   await this.waitUntil(async () => {
     if (await ended()) return true;
-    if (!fs.existsSync(marker)) fs.writeFileSync(marker, "");
+    // ONE ACT, not a look and then a write: `wx` creates the marker only when
+    // none is waiting, and a marker already there is left to be taken.
+    try { fs.writeFileSync(marker, "", { flag: "wx" }); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
     return false;
   }, `${count} held turns to end`, 60_000);
   fs.rmSync(marker, { force: true });
