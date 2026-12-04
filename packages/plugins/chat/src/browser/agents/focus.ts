@@ -2,22 +2,22 @@
  * WHERE A CHAT GOES WHEN SOMEBODY PRESSES IT — its desk.
  *
  * A DESK is a tab whose workspace holds a chat's page. It is not a new kind of
- * thing: it is a tab, found by what it shows. A press goes to the chat's desk,
- * and the four cases are, in order:
+ * thing: it is a tab, found by what it shows. A press on a chat is going to a
+ * place, by navigation's one rule (`olai-plugin-navigation/places`), and all
+ * chat says is WHAT the place is:
  *
- * 1. a pane of the tab in front already shows the chat: that pane is focused
- *    (`./beside.ts`'s `drawnIn`, the drawn-once rule);
- * 2. another tab shows it: that tab comes to the front, through navigation's
- *    `bringForward` — nothing is mounted, fetched or drawn again;
- * 3. no tab does: a new tab opens in front holding the chat's subject on the
- *    left and the chat on the right, the chat focused ({@link pairOf});
- * 4. no strip draws tabs (a phone, the tabs plugin off, no layout): that same
- *    pair opens in place, in the window's own history.
+ * - it is FOUND by the chat's own page — wherever a pane already draws the
+ *   conversation, in the tab in front or another, that pane is where the
+ *   press goes (the drawn-once rule);
+ * - it is OPENED as the pair: the chat's subject on the left and the chat on
+ *   the right with the caret ({@link pairOf}).
  *
- * CHAT DOES NOT IMPORT THE TABS PLUGIN. The second and third cases are
- * navigation's doors (`bringForward`, `openTab`), which the tab owner lends
- * and which answer `false` without one — so the fourth case is simply what is
- * left when both said no.
+ * Which of the rule's three answers it gets — that tab brought forward, a new
+ * tab, or in place where no strip draws tabs — is navigation's to say, and
+ * chat holds none of the router's verbs to say it with.
+ *
+ * CHAT DOES NOT IMPORT THE TABS PLUGIN, and does not reach the doors it lends
+ * navigation: only navigation asks them.
  *
  * ## One door for every press
  *
@@ -32,7 +32,7 @@
  */
 import { type AgentItem, itemOf } from "@olai/format"
 import type { NavigationRouter } from "olai-plugin-navigation/routing"
-import type { Route } from "olai-plugin-navigation/routes"
+import type { Finding } from "olai-plugin-navigation/places"
 import { lone, navigateIn, openRight, type Workspace } from "olai-plugin-navigation/workspace"
 import { drawnIn } from "./beside.ts"
 import { talking, type Row } from "./roster.ts"
@@ -62,31 +62,20 @@ export const asideOf = (workspace: Workspace, index: number, item: AgentItem): W
 /** THE PAIR A NEW DESK HOLDS: the chat's subject on the left, the chat on the
  *  right with the caret. */
 export const pairOf = (item: AgentItem): Workspace => asideOf(lone(routeOfItem(item)), 0, item)
-/**
- * WHAT A PRESS DOES WITH THE PANES IN FRONT: focus the one already showing
- * the chat, or go to the chat's desk — its page, to bring forward where it is
- * kept, and the pair to open where it is not. A table over the pane routes
- * (`./focus.test.ts`).
- */
-export type Press =
-  | { readonly kind: "focus"; readonly index: number }
-  | { readonly kind: "desk"; readonly page: Route; readonly pair: Workspace }
-export const pressOf = (row: Row, routes: ReadonlyArray<Route>): Press => {
-  const at = drawnIn(routes, row.id)
-  if (at !== null) return { kind: "focus", index: at }
+/** THE PLACE A PRESS ON A CHAT GOES TO: found by its own page, opened as the
+ *  pair. A table (`./focus.test.ts`). */
+export const placeOf = (row: Row): { readonly found: Finding; readonly open: Workspace } => {
   const item = itemOf(row.id)
-  return { kind: "desk", page: chatRouteOf(item), pair: pairOf(item) }
+  return { found: { page: chatRouteOf(item) }, open: pairOf(item) }
 }
-/** The window-wide doors a press spends: the panes in front and the four ways
- *  a press can end ({@link pressOf}). */
-export type PressDoors = Pick<NavigationRouter, "panes" | "focus" | "bringForward" | "openTab" | "open">
+/** The one door a press spends: navigation's, for going to a place. */
+export type PressDoors = Pick<NavigationRouter, "goTo">
 /** THE PRESS, and the visit it marks. It unfolds nothing under the chat's
  *  row: the conversation is on its own page in its own tab, and a fold left
  *  open in the subject's outline would draw it a second time there. */
 export const focusAgent = (nav: PressDoors, row: Row): void => {
-  const press = pressOf(row, nav.panes().map((pane) => pane.route()))
-  if (press.kind === "focus") nav.focus(press.index)
-  else if (!nav.bringForward(press.page) && !nav.openTab(press.pair)) nav.open(press.pair)
+  const place = placeOf(row)
+  nav.goTo(place.found, place.open)
   agentReadings()?.visit(row.id)
 }
 /**

@@ -26,6 +26,7 @@ import { readPreference, writePreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { HOME_ROUTE, type Route } from "olai-plugin-navigation/routes"
 import type { TabOwner } from "olai-plugin-navigation/routing"
+import { shownIn, type Finding } from "olai-plugin-navigation/places"
 import { hrefOfWorkspace, lone, panesOf, type Workspace, workspaceOf } from "olai-plugin-navigation/workspace"
 
 import type { Dots, Mark, Tab, TabsState } from "./contract.ts"
@@ -146,21 +147,21 @@ export const createTabs = (router: Navigation): TabsStore => {
   }
 
   /**
-   * THE TAB THAT ALREADY SHOWS A PAGE, brought forward with that page's pane
-   * focused — navigation's `bringForward`, lent through `offerTabs`.
+   * THE TAB THAT ALREADY SHOWS A PLACE, brought forward with that pane
+   * focused — the first of the two doors this store lends navigation's rule
+   * for going to a place (`olai-plugin-navigation/places`).
    *
-   * A PAGE IS ITS ADDRESS: two routes are the same page when they print the
-   * same href. Each tab's address is parsed the way the dots parse it
-   * (`./attention.ts`), at the press rather than kept; the tab in front is
-   * asked first, and from the router itself, whose panes are newer than the
-   * address the list last mirrored.
+   * "SHOWS" IS NAVIGATION'S READING (`shownIn`): a page is its address, in any
+   * pane of a tab; a layout is the same pages in the same order. Each tab's
+   * address is parsed at the press rather than kept, so a tab remembered
+   * across a reload and not drawn yet is found by what it will show. The tab
+   * in front is asked first, and from the router itself, whose panes are
+   * newer than the address the list last mirrored.
    */
-  const bringForward = (route: Route): boolean => {
+  const bringForward = (found: Finding): boolean => {
     if (!untrack(drawn)) return false
-    const page = router.routes.href(route)
     const from = untrack(list)
-    const shows = (workspace: Workspace) =>
-      panesOf(workspace).findIndex((pane) => router.routes.href(pane.route) === page)
+    const shows = (workspace: Workspace) => shownIn(router.routes.href, workspace, found)
     const here = shows(untrack(router.workspace))
     if (here >= 0) {
       router.focus(here)

@@ -1,15 +1,17 @@
-/** WHERE A CHAT PRESS LANDS — `./focus.ts`'s `pressOf` as a table over the
- *  panes in front, and `focusAgent` as the order its four cases are tried in.
+/** WHERE A CHAT PRESS GOES — `./focus.ts`'s `placeOf` as a table, and
+ *  `focusAgent` as a caller of navigation's one rule for going to a place,
+ *  holding no verb of the router's but that one.
  *
- *  A press is a thing a person repeats, so the table is about what a SECOND
- *  press does too: a conversation is drawn once, so a chat already in a pane
- *  is where the press goes, and a chat kept in another tab is brought forward
- *  rather than opened again. */
+ *  WHICH of the rule's answers a press gets — the pane in front focused, a
+ *  tab brought forward, a new tab, or in place — is navigation's own table
+ *  (`olai-plugin-navigation`'s `places.test.ts`). What is chat's is what the
+ *  place IS: found by the chat's own page, opened as the pair. */
 import { describe, expect, test } from "bun:test"
+import type { Finding } from "olai-plugin-navigation/places"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 import { panesOf, type Workspace } from "olai-plugin-navigation/workspace"
 
-import { besideAgent, type BesideDoors, focusAgent, focusNextNeeding, pressOf, type PressDoors } from "./focus.ts"
+import { besideAgent, type BesideDoors, focusAgent, focusNextNeeding, placeOf, type PressDoors } from "./focus.ts"
 import { chatRouteOf } from "./route.ts"
 import type { Row } from "./roster.ts"
 
@@ -29,66 +31,37 @@ const row = (over: Partial<Row> = {}): Row => ({
 /** A workspace's panes, left to right, and the one with the caret. */
 const shape = (workspace: Workspace) => ({ routes: panesOf(workspace).map((pane) => pane.route), focus: workspace.focus })
 
-describe("what a press does with the panes in front", () => {
-  test("a chat already in a pane is focused there, wherever in the layout it is", () => {
-    expect(pressOf(row(), [PLAN, CHAT])).toEqual({ kind: "focus", index: 1 })
-    expect(pressOf(row(), [HOUSE, CHAT, INSTALL])).toEqual({ kind: "focus", index: 1 })
-  })
-
-  test("a chat in no pane goes to its desk: the page to look for, and the pair to open", () => {
-    const press = pressOf(row(), [HOUSE, PLAN])
-    if (press.kind !== "desk") throw new Error("this press focused a pane")
-    expect(press.page).toEqual(CHAT)
-    // THE PAIR IS THE NOTE AND ITS CHAT, the chat focused, whatever was open:
-    // a desk is a tab of its own, so nothing in front is overwritten.
-    expect(shape(press.pair)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
+describe("the place a press on a chat goes to", () => {
+  test("a note's chat is found by its own page and opened as the note and its chat", () => {
+    const place = placeOf(row())
+    expect(place.found).toEqual({ page: CHAT })
+    // THE PAIR IS THE NOTE AND ITS CHAT, the chat focused: a desk is a tab of
+    // its own, so nothing in front is overwritten.
+    expect(shape(place.open)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
   })
 
   test("a node's chat opens beside the node's own page", () => {
-    const press = pressOf(row({ id: "install", kind: "node", file: "house.olai", title: "install" }), [HOUSE])
-    if (press.kind !== "desk") throw new Error("this press focused a pane")
-    expect(press.page).toEqual(NODE_CHAT)
-    expect(shape(press.pair)).toEqual({ routes: [INSTALL, NODE_CHAT], focus: 1 })
+    const place = placeOf(row({ id: "install", kind: "node", file: "house.olai", title: "install" }))
+    expect(place.found).toEqual({ page: NODE_CHAT })
+    expect(shape(place.open)).toEqual({ routes: [INSTALL, NODE_CHAT], focus: 1 })
   })
 })
 
-describe("the order a press tries its doors in", () => {
-  /** Navigation's doors, answering as told, recording what was asked. */
-  const doors = (routes: ReadonlyArray<Route>, answers: { readonly forward: boolean; readonly tab: boolean }) => {
-    const asked: Array<string> = []
-    const nav: PressDoors = {
-      // Only the route of each pane is read.
-      panes: () => routes.map((route) => ({ route: () => route })) as never,
-      focus: (index) => { asked.push(`focus ${index}`) },
-      bringForward: () => { asked.push("bring forward"); return answers.forward },
-      openTab: () => { asked.push("open a tab"); return answers.tab },
-      open: () => { asked.push("open in place") },
-    }
+describe("a press is a caller of navigation's rule", () => {
+  /** The one door a press may spend. Typed as chat's `PressDoors`, so a press
+   *  that reached for any other verb of the router's would not compile. */
+  const doors = () => {
+    const asked: Array<{ readonly found: Finding; readonly open: Workspace | undefined }> = []
+    const nav: PressDoors = { goTo: (found, open) => { asked.push({ found, open }) } }
     return { nav, asked }
   }
 
-  test("a chat in front is focused and no tab is asked for", () => {
-    const { nav, asked } = doors([HOUSE, CHAT], { forward: true, tab: true })
+  test("a press asks navigation to go to the chat's place, once, and does nothing else", () => {
+    const { nav, asked } = doors()
     focusAgent(nav, row())
-    expect(asked).toEqual(["focus 1"])
-  })
-
-  test("a chat kept in another tab is brought forward and nothing opens", () => {
-    const { nav, asked } = doors([HOUSE], { forward: true, tab: true })
-    focusAgent(nav, row())
-    expect(asked).toEqual(["bring forward"])
-  })
-
-  test("a chat with no tab gets a new one", () => {
-    const { nav, asked } = doors([HOUSE], { forward: false, tab: true })
-    focusAgent(nav, row())
-    expect(asked).toEqual(["bring forward", "open a tab"])
-  })
-
-  test("with no tabs drawn the pair opens in place", () => {
-    const { nav, asked } = doors([HOUSE], { forward: false, tab: false })
-    focusAgent(nav, row())
-    expect(asked).toEqual(["bring forward", "open a tab", "open in place"])
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.found).toEqual({ page: CHAT })
+    expect(shape(asked[0]!.open!)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
   })
 })
 
@@ -131,11 +104,7 @@ describe("the next chat that needs you", () => {
   const pressed = (seated: ReadonlyArray<Row>, front: string | undefined) => {
     const asked: Array<string> = []
     const nav: PressDoors = {
-      panes: () => [] as never,
-      focus: () => {},
-      bringForward: (route) => { asked.push(JSON.stringify(route)); return true },
-      openTab: () => true,
-      open: () => {},
+      goTo: (found) => { if ("page" in found) asked.push(JSON.stringify(found.page)) },
     }
     focusNextNeeding(nav, seated, (one) => one.id === front)
     return asked

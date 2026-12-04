@@ -308,5 +308,11 @@ Feature: Pinning layouts
     When I open the plugins panel
     And I switch the plugin "tabs" on
     And I close the plugins panel
-    And I follow the pin "/s/house.olai/garden.olai"
+    # THE WINDOW STILL SHOWS THE LAYOUT, and a pinned layout pressed again
+    # brings forward what shows it rather than opening it twice. So the press
+    # that proves the tabs are back is made from a window that shows
+    # something else.
+    And I close the focused pane
+    Then there are 1 panes
+    When I follow the pin "/s/house.olai/garden.olai"
     Then there are 2 tabs

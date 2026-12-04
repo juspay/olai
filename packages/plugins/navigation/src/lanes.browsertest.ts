@@ -453,20 +453,29 @@ test("with no lane in force nothing is drawn ahead", async () => {
   })
 })
 
-test("the tab doors answer false with no owner, pass an owner's answer through, and take one owner", async () => {
+test("going to a place asks a tab owner's two doors in order, goes in place with none, and takes one owner", async () => {
   await withRouter(async router => {
-    expect(router.openTab(lone(atFile("garden.olai")))).toBe(false)
-    expect(router.bringForward(atFile("garden.olai"))).toBe(false)
+    // NO OWNER: the page goes into the pane with the caret.
+    router.goTo({ page: atFile("garden.olai") })
+    flush()
+    expect(router.routes.href(router.route())).toBe("/garden.olai")
     const asked: Array<string> = []
     const release = router.offerTabs({
       open: (workspace) => { asked.push(`open ${router.routes.href(panesOf(workspace)[0]!.route)}`); return true },
-      bringForward: (route) => { asked.push(`forward ${router.routes.href(route)}`); return false },
+      bringForward: (found) => { asked.push(`forward ${"page" in found ? router.routes.href(found.page) : "a layout"}`); return false },
     })
-    expect(router.openTab(lone(atFile("garden.olai")))).toBe(true)
-    expect(router.bringForward(atFile("yard.olai"))).toBe(false)
-    expect(asked).toEqual(["open /garden.olai", "forward /yard.olai"])
+    // AN OWNER: asked to bring forward, then to open — and the window is left
+    // as it was, the place being the owner's now.
+    router.goTo({ page: atFile("yard.olai") })
+    flush()
+    expect(asked).toEqual(["forward /yard.olai", "open /yard.olai"])
+    expect(router.routes.href(router.route())).toBe("/garden.olai")
     expect(() => router.offerTabs({ open: () => true, bringForward: () => true })).toThrow()
+    // WITHDRAWN: in place again.
     release()
-    expect(router.openTab(lone(atFile("garden.olai")))).toBe(false)
+    router.goTo({ page: atFile("yard.olai") })
+    flush()
+    expect(router.routes.href(router.route())).toBe("/yard.olai")
+    expect(asked).toHaveLength(2)
   })
 })

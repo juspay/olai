@@ -32,6 +32,7 @@ onCleanup
 
 import { type Landings, landingsOf, nowhere } from "./landing.ts"
 import { adopted, forgotten, type LaneRows, pushedAt, seek } from "./lanes.ts"
+import { goToPlace } from "./places.ts"
 import { routing } from "./pages.ts"
 import { createScrollMemory } from "./scroll.ts"
 import { legacyZoomHref, hrefOfWorkspace, isLone, focusedRoute, type Workspace, workspaceOf } from "./workspace.ts"
@@ -446,8 +447,9 @@ export const createRouter = (): NavigationRouter => {
       tabOwner = owner
       return () => { if (tabOwner === owner) tabOwner = undefined }
     },
-    openTab: workspace => tabOwner?.open(workspace) ?? false,
-    bringForward: route => tabOwner?.bringForward(route) ?? false,
+    // THE ONE RULE (`./places.ts`), asked of the lane in front as it stands
+    // and of whichever tab owner is lending its doors right now.
+    goTo: (found, open) => { goToPlace({ owner: tabOwner, here: now() }, found, open) },
     warmLane,
     drawContent(shown) {
       const row = { shown }

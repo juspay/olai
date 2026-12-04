@@ -10,6 +10,7 @@
     "./*": "./src/*",
     "./routing": "./src/routing.tsx",
     "./elsewhere": "./src/elsewhere.ts",
+    "./places": "./src/places.ts",
     "./routes": "./src/routes.ts",
     "./workspace": "./src/workspace.ts",
     "./landing": "./src/landing.ts",
@@ -47,6 +48,7 @@
     "contracts": [
       "./routing",
       "./elsewhere",
+      "./places",
       "./routes",
       "./workspace",
       "./landing",

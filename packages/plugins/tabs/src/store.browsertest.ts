@@ -308,18 +308,57 @@ test("the tab already showing a page is brought forward with that pane focused, 
     tabs.open(pair("notes/plan.md", "garden.olai"), { behind: true })
     flush()
     said.length = 0
-    expect(tabs.owner.bringForward(atFile("notes/plan.md"))).toBe(true)
+    expect(tabs.owner.bringForward({ page: atFile("notes/plan.md") })).toBe(true)
     flush()
     expect(tabs.front()).toBe("t2")
     expect(tabs.tabs().length).toBe(2)
     expect(said.at(-1)).toBe("focus 0")
     // A PAGE THE TAB IN FRONT SHOWS needs only its pane focused.
     said.length = 0
-    expect(tabs.owner.bringForward(atFile("garden.olai"))).toBe(true)
+    expect(tabs.owner.bringForward({ page: atFile("garden.olai") })).toBe(true)
     expect(said).toEqual(["focus 1"])
     // ...AND A PAGE NO TAB SHOWS is not opened by this door.
-    expect(tabs.owner.bringForward(atFile("yard.olai"))).toBe(false)
+    expect(tabs.owner.bringForward({ page: atFile("yard.olai") })).toBe(false)
     expect(tabs.tabs().length).toBe(2)
+  })
+})
+
+/** A TAB REMEMBERED ACROSS A RELOAD AND NOT DRAWN YET is found by the address
+ *  it will show: nothing has made its lane, and the press brings it forward
+ *  all the same rather than opening a second tab on the same page. */
+test("a tab not drawn yet is brought forward by the page it will show", () => {
+  const stored = JSON.stringify({ v: 1, front: "t1", tabs: [
+    { id: "t1", href: "/house.olai", title: "house" },
+    { id: "t2", href: "/garden.olai", title: "garden" },
+  ] })
+  withStore("/house.olai", ({ tabs, said, desk }) => {
+    desk(true)
+    flush()
+    expect(said.filter((one) => one.startsWith("warm"))).toEqual([])
+    said.length = 0
+    expect(tabs.owner.bringForward({ page: atFile("garden.olai") })).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(tabs.tabs().length).toBe(2)
+    expect(said.at(-1)).toBe("focus 0")
+  }, stored)
+})
+
+/** A PINNED LAYOUT IS FOUND BY ITS WHOLE ADDRESS: the same pages in the same
+ *  order, whichever pane has the caret — and only that. */
+test("a layout is brought forward by the tab whose pages are the same, in the same order", () => {
+  withStore("/house.olai", ({ tabs, said, desk }) => {
+    desk(true)
+    tabs.open(pair("notes/plan.md", "garden.olai"), { behind: true })
+    flush()
+    said.length = 0
+    expect(tabs.owner.bringForward({ whole: pair("garden.olai", "notes/plan.md") })).toBe(false)
+    expect(tabs.owner.bringForward({ whole: { ...pair("notes/plan.md", "garden.olai"), focus: 0 } })).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(tabs.tabs().length).toBe(2)
+    // ...KEEPING THE PANE IT HAD FOCUSED: a layout is all its panes.
+    expect(said.at(-1)).toBe("focus 1")
   })
 })
 
@@ -328,7 +367,7 @@ test("with no strip drawing the tabs, both doors answer false and the set is unt
     tabs.open(lone(atFile("garden.olai")), { behind: true })
     flush()
     said.length = 0
-    expect(tabs.owner.bringForward(atFile("garden.olai"))).toBe(false)
+    expect(tabs.owner.bringForward({ page: atFile("garden.olai") })).toBe(false)
     expect(tabs.owner.open(lone(atFile("yard.olai")))).toBe(false)
     flush()
     expect(said).toEqual([])
