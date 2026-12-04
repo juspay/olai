@@ -146,23 +146,26 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    * for more only once it has drawn all it holds.
    *
    * `from` is the first key drawn; `null` draws them all. Set once, from the
-   * rows the view first sees, and moved only by the door.
+   * rows the view first sees, and moved only by the door (`moved`).
    */
-  const firstFrom = createMemo<string | null | undefined>((was) => {
+  const [moved, setMoved] = createSignal<{ readonly key: string | null } | undefined>(undefined)
+  const from = createMemo<string | null | undefined>((was) => {
+    const door = moved()
+    if (door !== undefined) return door.key
     if (was !== undefined) return was
     const all = props.chat.rows()
     if (all.length === 0) return undefined
     const drawn = props.page ? TRANSCRIPT_WINDOW : FOLD_WINDOW
     return all.length > drawn ? all[all.length - drawn]! : null
-  }, { name: "transcript.firstFrom" })
-  const [movedFrom, setMovedFrom] = createSignal<{ readonly key: string | null } | undefined>(undefined)
+  }, { name: "transcript.from" })
   /** How many held rows are above the first one drawn. */
   const hidden = createMemo(() => {
-    const moved = movedFrom()
-    const from = moved === undefined ? firstFrom() : moved.key
-    if (from === null || from === undefined) return 0
-    return Math.max(0, props.chat.rows().indexOf(from))
+    const first = from()
+    if (first === null || first === undefined) return 0
+    return Math.max(0, props.chat.rows().indexOf(first))
   }, { name: "transcript.hidden" })
+  /** ...and how many the door says are earlier: those, and the server's. */
+  const earlier = () => hidden() + props.chat.earlier()
   const drawnRows = createMemo(() => {
     const above = hidden()
     const all = props.chat.rows()
@@ -171,8 +174,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   /** THE DOOR'S PRESS: the next page this tab holds, or the server's. */
   const showEarlier = (): void => {
     const above = hidden()
-    if (above > TRANSCRIPT_PAGE) { setMovedFrom({ key: props.chat.rows()[above - TRANSCRIPT_PAGE]! }); return }
-    setMovedFrom({ key: null })
+    if (above > TRANSCRIPT_PAGE) { setMoved({ key: props.chat.rows()[above - TRANSCRIPT_PAGE]! }); return }
+    setMoved({ key: null })
     if (above === 0) props.chat.loadEarlier()
   }
   const router = useMaybeRouter()
@@ -519,12 +522,12 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             it is drawn only while something is still older, and it stops being
             pressable while a page is in flight. Above the rows because that is
             where older is. */}
-        <Show when={hidden() + props.chat.earlier() > 0}>
+        <Show when={earlier() > 0}>
           <div class="flex justify-center py-1">
             <button
               type="button"
               data-testid={TESTID.chatEarlier}
-              data-earlier={hidden() + props.chat.earlier()}
+              data-earlier={earlier()}
               data-earlier-unheld={props.chat.earlier()}
               disabled={props.chat.earlierLoading()}
               class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60"
@@ -532,7 +535,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             >
               {props.chat.earlierLoading()
                 ? "Loading earlier messages…"
-                : `Earlier messages (${hidden() + props.chat.earlier()})`}
+                : `Earlier messages (${earlier()})`}
             </button>
           </div>
         </Show>
