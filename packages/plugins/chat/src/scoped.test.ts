@@ -1720,3 +1720,40 @@ test("a reader held across a sleep is told the conversation closed, and the old 
     await it.run(it.chat.stop)
   }
 })
+
+/**
+ * TWO SEATS ON ONE PAIR: two items tied to the same conversation each hold a
+ * seat, and both seats answer to the same agent and session. A call carrying
+ * an upload token names one of them — the one whose lifetime the token is —
+ * and lands there, whichever seat the pair alone would have found first.
+ */
+test("with two seats on one conversation, a call carrying a token lands on the seat that token names", async () => {
+  const TWO: NodeAgent = { ...NODE_ONE, id: "two", title: "two" }
+  const it = await restartable({
+    local: ephemeralLocalState(),
+    nodes: () => [NODE_ONE, TWO],
+    roster: () => [installed("alpha")],
+  })
+  const tab = Scope.makeUnsafe()
+  const toldOne: Array<ChatState> = []
+  const toldTwo: Array<ChatState> = []
+  try {
+    await it.run(it.chat.start)
+    const one = await it.run(it.chat.reading({ node: "one" }, { state: (state) => { toldOne.push(state) }, transcript: () => {} })
+      .pipe(Effect.provideService(Scope.Scope, tab)))
+    const two = await it.run(it.chat.reading({ node: "two" }, { state: (state) => { toldTwo.push(state) }, transcript: () => {} })
+      .pipe(Effect.provideService(Scope.Scope, tab)))
+    await until("both seats to have their upload lifetimes",
+      () => toldOne.at(-1)?.uploadScope != null && toldTwo.at(-1)?.uploadScope != null)
+    expect(toldOne.at(-1)!.session?.id).toBe(toldTwo.at(-1)!.session?.id)
+    const pair = { agent: "alpha", session: toldTwo.at(-1)!.session!.id }
+    const landed = await it.run(it.chat.inConversation(pair, toldTwo.at(-1)!.uploadScope!, (panel) => Effect.succeed(panel)))
+    expect(landed).toBe(two!)
+    expect(landed).not.toBe(one!)
+    // ...and the first seat's own token still lands on the first seat.
+    expect(await it.run(it.chat.inConversation(pair, toldOne.at(-1)!.uploadScope!, (panel) => Effect.succeed(panel)))).toBe(one!)
+  } finally {
+    await it.run(Scope.close(tab, Exit.void))
+    await it.run(it.chat.stop)
+  }
+})

@@ -77,6 +77,12 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
   // the empty box (Solid's EFFECT_RELAY_TEAR); woken by the roster, the
   // words are in the chat's memory whichever of the two arrives first.
   //
+  // WHAT THAT RELIES ON: a session is written to the row only after an open
+  // has succeeded — a fresh start writes its binding once the agent answered
+  // with a session, and a start that stopped at a sign-in leaves the row
+  // naming none (or `unopened`). A row that named a session before its open
+  // succeeded would hand the words to a conversation that may never open.
+  //
   // The words are read as a fact in the apply (`./reading.ts`'s `unsentNow`)
   // rather than tracked in the compute. They are what this effect CLEARS:
   // reading them was reading its own input, so the clear woke it a second
