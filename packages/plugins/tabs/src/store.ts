@@ -238,7 +238,7 @@ export const createTabs = (router: Navigation): TabsStore => {
       /**
        * TABS DRAWN BEFORE THEY ARE SHOWN, one at a time when the browser is
        * idle. The next tab to draw is NAMED BY A MEMO whose equality is that
-       * tab's id and address: one a reading asked for, not the tab in front,
+       * tab's id: one a reading asked for, not the tab in front,
        * with no lane yet — and only while a lane is in force, which is while
        * a strip draws the tabs on a desktop. A frame that leaves the answer
        * where it was (a title mirrored, a tab nobody named opened, others
@@ -247,27 +247,41 @@ export const createTabs = (router: Navigation): TabsStore => {
        * wants. The apply waits for an idle moment and has navigation build
        * that tab's lane hidden (`warmLane`); the lane arriving is what names
        * the next.
+       *
+       * ...READ IN THREE MEMOS, so no one computation reads both the lanes
+       * and the list the lanes are mirrored into (`follow`'s `tabs.mirror`): a
+       * lane arriving would otherwise run the answer once for the lane and
+       * again for the mirror's write, a frame that disagreed with itself
+       * (Solid's EFFECT_RELAY_TEAR). `asked` is the readings' ids and `waiting`
+       * the list's tabs behind the front, as ids, which a mirror's write never
+       * moves; the address is read when the idle moment comes, so it is the
+       * tab's address then.
        */
+      const sameIds = (was: ReadonlyArray<string>, now: ReadonlyArray<string>) =>
+        was.length === now.length && was.every((id, at) => id === now[at])
+      const asked = createMemo(() => [...new Set(warms().flatMap((row) => [...row.ids()]))].toSorted(),
+        { name: "tabs.warm.asked", equals: sameIds })
+      const waiting = createMemo(() => {
+        const { tabs, front } = list()
+        return tabs.filter((tab) => tab.id !== front).map((tab) => tab.id)
+      }, { name: "tabs.warm.waiting", equals: sameIds })
       const nextWarm = createMemo(
         () => {
-          const wanted = new Set(warms().flatMap((row) => [...row.ids()]))
-          if (wanted.size === 0) return undefined
-          const { tabs, front } = list()
-          if (router.lane() === null) return undefined
+          const wanted = new Set(asked())
+          if (wanted.size === 0 || router.lane() === null) return undefined
           const live = new Set(router.lanes().map((lane) => lane.lane()))
-          const next = tabs.find((tab) => tab.id !== front && wanted.has(tab.id) && !live.has(tab.id))
-          return next === undefined ? undefined : { id: next.id, href: next.href }
+          return waiting().find((id) => wanted.has(id) && !live.has(id))
         },
-        {
-          name: "tabs.warm.next",
-          equals: (was, now) => was?.id === now?.id && was?.href === now?.href,
-        },
+        { name: "tabs.warm.next" },
       )
       createEffect(
         nextWarm,
         (next) => {
           if (next === undefined) return
-          const warm = () => router.warmLane(next.id, workspaceOf(router.routes, next.href))
+          const warm = () => {
+            const tab = untrack(list).tabs.find((one) => one.id === next)
+            if (tab !== undefined) router.warmLane(next, workspaceOf(router.routes, tab.href))
+          }
           if (typeof requestIdleCallback === "function") {
             const handle = requestIdleCallback(warm)
             return () => cancelIdleCallback(handle)
