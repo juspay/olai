@@ -268,9 +268,11 @@ export const createTabs = (router: Navigation): TabsStore => {
       const nextWarm = createMemo(
         () => {
           const wanted = new Set(asked())
-          if (wanted.size === 0 || router.lane() === null) return undefined
+          if (wanted.size === 0) return undefined
+          const behind = waiting()
+          if (router.lane() === null) return undefined
           const live = new Set(router.lanes().map((lane) => lane.lane()))
-          return waiting().find((id) => wanted.has(id) && !live.has(id))
+          return behind.find((id) => wanted.has(id) && !live.has(id))
         },
         { name: "tabs.warm.next" },
       )
