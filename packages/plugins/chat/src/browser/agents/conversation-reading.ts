@@ -10,11 +10,16 @@ import { chatWire } from "../wire.ts"
  *  its address says which: a pair the node is bound to is asked for as the
  *  node's CURRENT chat, which the server serves only while it still is — so a
  *  page whose roster is a frame behind starts nothing for the chat just
- *  replaced — and an earlier chat is asked for as a visit. */
+ *  replaced — and an earlier chat is asked for as a visit.
+ *
+ *  `shown` is whether this view is drawn (a folded fold is not); `front` is
+ *  whether the tab it stands in is the one in front, which is what decides
+ *  the seat ({@link claim}). */
 export const createConversation = (
   reading: Accessor<AgentReadings | undefined>,
   node: Accessor<string>,
   shown: Accessor<boolean>,
+  front: Accessor<boolean>,
 ) => {
   const pair = createMemo(() => {
     const held = reading()
@@ -77,15 +82,19 @@ export const createConversation = (
     return view
   })
   /**
-   * THE PAGE SAYS IT IS READING. The rows above are the followed pair's kept
-   * reading, which asks the server for nothing; this is the same pair asked
-   * for as the node's current chat, which opens or wakes it and holds its seat
-   * for as long as this view lives, in front or kept in a tab behind. Only its
+   * THE PAGE SAYS IT IS READING — WHILE ITS TAB IS IN FRONT. The rows above
+   * are the followed pair's kept reading, which asks the server for nothing;
+   * this is the same pair asked for as the node's current chat, which opens or
+   * wakes it and holds its seat. A view in a tab behind gives the claim up and
+   * keeps the rows: a Chats press makes a tab for every chat it goes to, and a
+   * seat held by each of them would keep every chat a person has visited awake
+   * and fill the eight. Coming back to the tab takes the claim again, which
+   * wakes a chat that slept meanwhile, as opening its page does. Only its
    * state is subscribed, and nothing reads it: its subscription is the claim.
    */
   const claim = createMemo<PanelAddress | null>(() => {
     const to = pair()
-    return to !== null && reading() !== undefined && hasPanel() && following() ? { ...to, current: true } : null
+    return to !== null && front() && reading() !== undefined && hasPanel() && following() ? { ...to, current: true } : null
   }, {
     name: "chat.claim",
     equals: (a, b) => a === b || (a !== null && b !== null && "session" in a && "session" in b && a.agent === b.agent && a.session === b.session),

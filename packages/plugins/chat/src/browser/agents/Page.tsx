@@ -4,7 +4,7 @@ import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
 import { Result } from "effect"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, runWithOwner, Show } from "solid-js"
 import { usePane } from "olai-plugin-navigation/pane"
-import { useShown } from "olai-plugin-navigation/routing"
+import { useMaybeRouter, useShown } from "olai-plugin-navigation/routing"
 import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
@@ -40,7 +40,7 @@ const same = (a: Conversing | null | undefined, b: Conversing | null | undefined
  * `shown` is handed in rather than read here: the session is held by a lease
  * (`./page-owners.ts`), so it is made outside every drawing's owner and reads
  * no drawing's context. */
-function createPageSession(node: string, shown: Accessor<boolean>): PageSession {
+function createPageSession(node: string, shown: Accessor<boolean>, front: Accessor<boolean>): PageSession {
   const reading = agentReadings()!
   let alive = true
   const waits = new Set<() => void>()
@@ -48,7 +48,7 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
   // PINNED TO THE ACTIVATION THAT MADE IT, which is what the guards below
   // already say: a session that outlived its readings answers for nothing, so
   // the accessor is this one rather than whichever is held later.
-  const { pair, chat } = createConversation(() => reading, () => node, shown)
+  const { pair, chat } = createConversation(() => reading, () => node, shown, front)
   // THE CHAT'S UNSENT WORDS are the activation's, not this session's
   // (`./reading.ts`'s `unsent`): a seat is taken down and put back whenever one
   // roster frame cannot read the chat on its note, and a start waiting at a
@@ -156,11 +156,13 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
  *  SAME read, in this compute, where the read is tracked. */
 export function usePage(node: Accessor<string>) {
   const pane = usePane()
-  // Read in this drawing, handed to a session that outlives it.
+  // Read in this drawing, handed to a session that outlives it: whether the
+  // page is drawn, and whether the tab it stands in is in front.
   const shown = useShown()
+  const front = useMaybeRouter()?.shown ?? shown
   return createMemo(() => {
     const id = node()
-    return pane === undefined ? undefined : agentReadings()?.page(pane, id, () => createPageSession(id, shown))
+    return pane === undefined ? undefined : agentReadings()?.page(pane, id, () => createPageSession(id, shown, front))
   })
 }
 

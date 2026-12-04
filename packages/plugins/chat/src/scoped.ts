@@ -1333,9 +1333,10 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           observer.transcript(whole(live.panel))
           return live.panel
         }
-        const into = (slot: NodeSlot) => Effect.gen(function*() {
+        const into = (slot: NodeSlot, fresh = false) => Effect.gen(function*() {
           const state = slot.panel.state()
-          if (state.session?.id !== to.session || agentIn(state)?.id !== to.agent || state.status === "gone") {
+          const loads = state.session?.id !== to.session || agentIn(state)?.id !== to.agent || state.status === "gone"
+          if (loads) {
             // An agent's refusal is conversation state, not a broken wire.
             // Keep the reader so Unopened can show it and retry explicitly.
             slot.openingFor = to
@@ -1346,12 +1347,17 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           if (!slot.history) yield* flush(slot)
           observer.state(slot.panel.state())
           observer.transcript(whole(slot.panel))
-          // ...AND THE KEEPERS OF THIS PAIR are handed it whole too: one that
-          // arrived while nothing held it has had only the frames since.
-          for (const keeper of readers.get(readingKey(to)) ?? []) {
-            if (!keepers.has(keeper) || keeper === observer) continue
-            keeper.state(slot.panel.state())
-            keeper.transcript(whole(slot.panel))
+          // ...AND THE KEEPERS OF THIS PAIR are handed it whole too, when this
+          // is what opened it: one that arrived while nothing held it has had
+          // only the frames since. A seat that already held the pair has sent
+          // them every frame, and a claim taken again each time a tab comes
+          // forward would otherwise resend the whole conversation on a switch.
+          if (loads || fresh) {
+            for (const keeper of readers.get(readingKey(to)) ?? []) {
+              if (!keepers.has(keeper) || keeper === observer) continue
+              keeper.state(slot.panel.state())
+              keeper.transcript(whole(slot.panel))
+            }
           }
           return slot.panel
         })
@@ -1374,7 +1380,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             const binding = settledBinding(slot, nodeAt(node.id))
             if (binding !== readingKey(to) || slot.lagging.has(binding)) return { panel: null, unused: fresh ? slot : null }
             readerNodes.set(observer, node.id)
-            return { panel: yield* into(slot), unused: null }
+            return { panel: yield* into(slot, fresh), unused: null }
           })))
           // A SEAT MADE ONLY TO SAY NO GOES AGAIN: the binding moved while it
           // was being acquired, so nothing asked for it. Unless somebody has
@@ -1396,7 +1402,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           return panel
         }
         readerNodes.set(observer, place.node.id)
-        return yield* inNodeConversation(place, to, into)
+        return yield* inNodeConversation(place, to, (slot) => into(slot))
       })
 
     /**

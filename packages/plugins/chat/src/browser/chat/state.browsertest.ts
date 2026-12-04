@@ -253,7 +253,7 @@ test("a refused fresh start signs in through the node while keeping the previous
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const [row, setRow] = createSignal<Row>({ id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "old", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null })
   const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row(), chatOf: () => row(), named: one => ({ name: one.title }), rows: () => [row()], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
-  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true) }))
+  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true, () => true) }))
   try {
     await settle()
     const previous = view.reading.chat()!.ui
@@ -301,7 +301,7 @@ test("a page keeps the node's chat, claims it as current, and asks for an earlie
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const row: Row = { id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "now", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
   const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
-  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true) }))
+  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true, () => true) }))
   const followed = [
     { agent: "alpha", session: "now", current: true, kept: true },
     { agent: "alpha", session: "now", current: true },
