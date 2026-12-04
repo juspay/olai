@@ -92,6 +92,11 @@ export type Lifetime = { readonly scope: string } | { readonly why: string }
  *  open answered with a conversation still closed. */
 const DID_NOT_OPEN = "The chat didn't open."
 
+/** The upload lifetime a conversation is open under, or `null` while it is
+ *  refused, closed, or not yet given one. */
+export const openScope = (state: Pick<ChatState, "unopened" | "closed" | "uploadScope">): string | null =>
+  state.unopened === null && state.closed !== true ? state.uploadScope : null
+
 export interface Chat {
   readonly ui: ConversationUI
   /** Where the conversation stands: session, model, commands, whether a turn
@@ -739,8 +744,9 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
       // nothing is left parked on an open that will not come.
       (answer) => {
         opening = false
+        const scope = openScope(answer)
         drain(answer.unopened !== null ? { why: answer.unopened.why }
-          : answer.closed !== true && answer.uploadScope !== null ? { scope: answer.uploadScope }
+          : scope !== null ? { scope }
           : { why: DID_NOT_OPEN })
       },
     )

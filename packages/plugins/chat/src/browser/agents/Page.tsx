@@ -10,11 +10,11 @@ import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { type Chat } from "../chat/state.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
-import { keepMessage } from "../chat/message-draft.ts"
+import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
 import { pageReadings } from "../pages.ts"
 import { chatWire } from "../wire.ts"
 import { useAgents } from "./answered.tsx"
-import { agentReadings } from "./reading.ts"
+import { agentReadings, rowUnsent } from "./reading.ts"
 import { createConversation } from "./conversation-reading.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
@@ -53,8 +53,9 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
   // (`./reading.ts`'s `unsent`): a seat is taken down and put back whenever one
   // roster frame cannot read the chat on its note, and a start waiting at a
   // sign-in spends several, so words held here would die with the session.
-  const draft = () => reading.unsent({ kind: "row", node })
-  const setDraft = (text: string) => reading.setUnsent({ kind: "row", node }, text)
+  const unsent = rowUnsent(node)
+  const draft = () => reading.unsent(unsent)
+  const setDraft = (text: string) => reading.setUnsent(unsent, text)
   /** Words put in front of what the box already holds. */
   const before = (words: string) => setDraft(draft() === "" ? words : `${words}\n${draft()}`)
   const [starting, setStarting] = createSignal(false)
@@ -92,10 +93,10 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
     const value = chat()
     const to = pair()
     if (value === null || to === null || reading.agents.at(node)?.unopened === true) return null
-    return { ui: value.ui, key: JSON.stringify([to.agent, to.session]) }
+    return { ui: value.ui, key: draftKeyOf(to) }
   }, handover => {
     if (handover === null) return
-    const text = reading.unsentNow({ kind: "row", node })
+    const text = reading.unsentNow(unsent)
     if (text === "") return
     keepMessage(handover.ui.messages, handover.key, text, true)
     setDraft("")
@@ -118,7 +119,7 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
     // The send is work that keeps this conversation's UI, whoever is reading.
     const releaseUI = reading.retainUI(ui)
     try {
-      const key = JSON.stringify([to.agent, to.session])
+      const key = draftKeyOf(to)
       keepMessage(ui.messages, key, later)
       const value = await ready(to)
       if (value === null) {

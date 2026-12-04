@@ -2,7 +2,7 @@ import { createMemo, untrack, type Accessor } from "solid-js"
 import type { PanelAddress } from "../../wire/session.ts"
 import type { Chat } from "../chat/state.ts"
 import { isPast } from "./past.ts"
-import { type AgentReadings, joinConversation } from "./reading.ts"
+import { type AgentReadings, joinConversation, keptAddress } from "./reading.ts"
 import { talking } from "./roster.ts"
 import { chatWire } from "../wire.ts"
 
@@ -68,7 +68,7 @@ export const createConversation = (
     // subscription. A FOLLOWED pair's rows are the KEPT reading, the one the
     // activation already holds for an awake chat (`./reading.ts`), so the page
     // is handed rows it has; the page's own claim to be reading is {@link claim}.
-    const at = to === null ? address() : following() ? { ...to, current: true as const, kept: true as const } : to
+    const at = to === null ? address() : following() ? keptAddress(to) : to
     return untrack(() => ({ shared: held.conversation(at, to), node: node() }))
   }, {
     equals: (a, b) => a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node),

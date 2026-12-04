@@ -25,9 +25,9 @@
  */
 import { type AgentItem, UsageFailure } from "@olai/format"
 
-import { keepMessage } from "../chat/message-draft.ts"
+import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
 import { unfold } from "./folding.ts"
-import { agentReadings } from "./reading.ts"
+import { agentReadings, rowUnsent } from "./reading.ts"
 
 /** The words under the box, which say what sending does — one sentence per
  *  kind of item, because what carries the tie and what the memory IS are
@@ -67,12 +67,12 @@ export const sendAbout = async (input: { readonly item: AgentItem; readonly engi
   if (typeof made === "string") return { started: null, talking: false, said: made }
   if (made.to === null && made.refusal !== null) return { started: null, talking: false, said: made.refusal }
   if (made.to === null) {
-    const row = { kind: "row", node: made.node } as const
+    const row = rowUnsent(made.node)
     const waiting = reading.unsent(row)
     reading.setUnsent(row, waiting === "" ? input.text : `${input.text}\n${waiting}`)
   } else if (made.refusal !== null) {
     const ui = reading.ui(made.to)
-    keepMessage(ui.messages, JSON.stringify([made.to.agent, made.to.session]), input.text, true)
+    keepMessage(ui.messages, draftKeyOf(made.to), input.text, true)
     ui.refused[1](new UsageFailure({ reason: made.refusal }))
   }
   unfold(made.node)

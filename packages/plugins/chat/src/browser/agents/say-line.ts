@@ -21,7 +21,7 @@
  * running, and one that has not said what it does. Both are a send whose
  * effect a person could not have guessed.
  */
-import type { AgentStanding, AskEntry, Talking } from "olai-plugin-chat/wire"
+import type { AgentStanding, AskEntry, ChatEntry, Talking } from "olai-plugin-chat/wire"
 
 import { awake } from "../../attention.ts"
 
@@ -92,3 +92,9 @@ export const heldWhole = (ask: AskEntry["ask"]) => {
   if (blocks.length !== 1 || field === undefined || field.kind !== "choice" || field.choices.length === 0) return null
   return { field, own: ask.fields.find((each) => each.attachedTo === field.key) ?? null }
 }
+
+/** A ROW THAT IS A QUESTION STILL WAITING ON AN ANSWER, or `undefined` — one
+ *  test for the box's two readers: the question a typed line answers, and the
+ *  row the last two turns draw as choices. */
+export const liveAsk = (row: ChatEntry | undefined): AskEntry | undefined =>
+  row?.kind === "ask" && row.ask.outcome === null ? row : undefined

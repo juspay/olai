@@ -10,7 +10,7 @@ import { createAsked } from "../chat/attention/asked.ts"
 import type { Roster } from "./answered.tsx"
 import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
-import { awake } from "../../attention.ts"
+import { sendable } from "./roster.ts"
 
 /** WHO UNSENT WORDS ARE FOR: a chat (its page's plain composer, and the chat
  *  a door's start left waiting at sign-in), or one door's box on an item —
@@ -19,6 +19,13 @@ import { awake } from "../../attention.ts"
 export type Unsent =
   | { readonly kind: "row"; readonly node: string }
   | { readonly kind: "door"; readonly where: "line" | "page"; readonly item: string }
+
+/** ...the first of them, by the chat's node. */
+export const rowUnsent = (node: string): Unsent => ({ kind: "row", node })
+
+/** The address every awake chat is held by: one spelling, since the lease,
+ *  a page following the chat and the quick send share a reading only by it. */
+export const keptAddress = (to: Conversing): PanelAddress => ({ ...to, current: true, kept: true })
 
 /** How long a chat's row says **Sent** after a quick send, before it goes back
  *  to saying how the chat stands. */
@@ -234,12 +241,12 @@ export const createAgentReadings = (agents: Roster) => {
    * that moved no awake chat's session takes and releases nothing.
    */
   const awakePairs = createMemo(() => agents.rows()
-    .filter((row) => awake(row.standing) && row.session !== null && row.unopened !== true)
+    .filter(sendable)
     .map((row) => JSON.stringify([row.engine, row.session])),
   { name: "agents.awakePairs", equals: (a, b) => a.length === b.length && a.every((one, at) => one === b[at]) })
   const awakeLeases = mapArray(awakePairs, (pair) => {
     const [agent, session] = JSON.parse(pair) as [string, string]
-    conversation({ agent, session, current: true, kept: true }, { agent, session })
+    conversation(keptAddress({ agent, session }), { agent, session })
   })
   createEffect(awakeLeases, () => {}, { name: "agents.awakeLeases" })
   /**

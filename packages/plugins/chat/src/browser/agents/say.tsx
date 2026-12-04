@@ -38,16 +38,16 @@ import type { Conversing } from "../../sessions.ts"
 import { draftIn } from "../chat/message-draft.ts"
 import { Entry } from "../chat/Entry.tsx"
 import { ElapsedProvider } from "../chat/elapsing.tsx"
-import type { Chat } from "../chat/state.ts"
+import { openScope, type Chat } from "../chat/state.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
 import { createWaitingForms, WaitingFormsProvider } from "../chat/waiting-forms.ts"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
 import { chatsList } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
-import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
-import { LOOK } from "./roster.ts"
-import { heldWhole, lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
+import { agentReadings, joinConversation, keptAddress, rowUnsent, type AgentReadings } from "./reading.ts"
+import { conversingOf, LOOK, sendable } from "./roster.ts"
+import { heldWhole, lastTwoTurns, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
 export const SAY_ROW = "chat-say"
@@ -59,14 +59,14 @@ export const sayChoice = (key: string): string => `say-${key}`
 const NONE: ReadonlyArray<PaletteOption> = []
 const NO_OPTIONS: Accessor<ReadonlyArray<PaletteOption>> = () => NONE
 
-/** The pair a chat's conversation is, while it has one. */
-const pairOf = (agents: Roster, key: string): Conversing | null => {
+/** The conversation a chat has to send into, while it has one. */
+const conversingAt = (agents: Roster, key: string): Conversing | null => {
   const row = agents.at(key)
-  return row === undefined || row.session === null || row.unopened === true ? null : { agent: row.engine, session: row.session }
+  return row === undefined ? null : conversingOf(row)
 }
 const samePair = (a: Conversing | null, b: Conversing | null) => a?.agent === b?.agent && a?.session === b?.session
-/** The key a conversation's draft is filed under, as its composer files it. */
-const draftKey = (to: Conversing) => JSON.stringify([to.agent, to.session])
+/** A conversation's draft, the one its own box reads. */
+const draftOf = (readings: AgentReadings, to: Conversing) => draftIn(readings.ui(to).messages, to)
 
 /**
  * THE HELD CONVERSATION, leased for as long as the calling owner stands: the
@@ -74,11 +74,11 @@ const draftKey = (to: Conversing) => JSON.stringify([to.agent, to.session])
  * already has, and a second lease of it, not a second subscription.
  */
 const leaseChat = (readings: Accessor<AgentReadings | undefined>, agents: Roster, key: string): Accessor<Chat | null> => {
-  const pair = createMemo(() => pairOf(agents, key), { equals: samePair, name: "say.pair" })
+  const pair = createMemo(() => conversingAt(agents, key), { equals: samePair, name: "say.pair" })
   return createMemo(() => {
     const held = readings()
     const to = pair()
-    return held === undefined || to === null ? null : untrack(() => held.conversation({ ...to, current: true, kept: true }, to))
+    return held === undefined || to === null ? null : untrack(() => held.conversation(keptAddress(to), to))
   }, { name: "say.chat" })
 }
 
@@ -113,8 +113,8 @@ const openChat = (agents: Roster, key: string): void => {
 const waitingQuestion = (chat: Chat): AskEntry | undefined => untrack(() => {
   const keys = chat.rows()
   for (let at = keys.length - 1; at >= 0; at--) {
-    const row = chat.entry(keys[at]!)()
-    if (row?.kind === "ask" && row.ask.outcome === null) return row
+    const asked = liveAsk(chat.entry(keys[at]!)())
+    if (asked !== undefined) return asked
   }
   return undefined
 })
@@ -200,7 +200,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
           <For each={turns().keys}>{(key) => {
             const entry = props.chat.entry(key)
             return <Show when={entry()}>{(row) =>
-              <Show when={row().kind === "ask" && (row() as AskEntry).ask.outcome === null ? row() as AskEntry : undefined}
+              <Show when={liveAsk(row())}
                 fallback={<Entry entry={row()} chat={props.chat} />}>
                 {(asked) => <SayQuestion entry={asked()} chat={props.chat} open={props.open} />}
               </Show>}</Show>
@@ -270,10 +270,10 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
      *  left for a chat that was not open when it closed (below). */
     get initial() {
       const readings = agentReadings()
-      const to = pairOf(agents, key)
+      const to = conversingAt(agents, key)
       if (readings === undefined) return ""
-      const drafted = to === null ? "" : untrack(() => draftIn(readings.ui(to).messages, draftKey(to)).text())
-      return drafted !== "" ? drafted : readings.unsentNow({ kind: "row", node: key })
+      const drafted = to === null ? "" : untrack(() => draftOf(readings, to).text())
+      return drafted !== "" ? drafted : readings.unsentNow(rowUnsent(key))
     },
     options: (scope) => {
       const readings = agentReadings()
@@ -288,12 +288,13 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       // chat's own box holds the same words. Words a step left for this chat
       // while it was not open (below) are the box's again once it shows them:
       // one home for them at a time, so nothing hands them over twice.
+      const left = rowUnsent(key)
       let last: Conversing | null = null
-      createEffect(() => ({ text: scope.typed(), to: pairOf(agents, key) }), ({ text, to }) => {
+      createEffect(() => ({ text: scope.typed(), to: conversingAt(agents, key) }), ({ text, to }) => {
         if (to === null) return
         last = to
-        draftIn(readings.ui(to).messages, draftKey(to)).set(text)
-        if (text !== "" && readings.unsentNow({ kind: "row", node: key }) === text) readings.setUnsent({ kind: "row", node: key }, "")
+        draftOf(readings, to).set(text)
+        if (text !== "" && readings.unsentNow(left) === text) readings.setUnsent(left, "")
       }, { name: "say.draft" })
       // ...AND WORDS LEFT IN A BOX AIMED AT A CHAT THAT IS NOT OPEN — asleep,
       // or refused a seat — go to the activation, which keeps unsent words for
@@ -303,12 +304,12 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       onCleanup(() => untrack(() => {
         const to = last
         if (to === null) return
-        const words = draftIn(readings.ui(to).messages, draftKey(to)).text()
+        const words = draftOf(readings, to).text()
         if (words === "") return
         const state = chat()?.state()
-        if (state !== undefined && state.unopened === null && state.closed !== true && state.uploadScope !== null) return
-        draftIn(readings.ui(to).messages, draftKey(to)).set("")
-        readings.setUnsent({ kind: "row", node: key }, words)
+        if (state !== undefined && openScope(state) !== null) return
+        draftOf(readings, to).set("")
+        readings.setUnsent(left, words)
       }))
       return NO_OPTIONS
     },
@@ -350,9 +351,9 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       }
       if (signal.aborted) return {}
       // WHAT WENT IS NO LONGER A DRAFT; what did not go stays the chat's own.
-      const to = pairOf(agents, key)
+      const to = conversingAt(agents, key)
       const readings = agentReadings()
-      if (took && to !== null && readings !== undefined) draftIn(readings.ui(to).messages, draftKey(to)).set("")
+      if (took && to !== null && readings !== undefined) draftOf(readings, to).set("")
       // THE SECOND WAY OPENS THE CHAT EITHER WAY. A refused send's reason is on
       // the conversation, as for a send refused there, and its words go to the
       // chat's own box: the step's cleanup leaves them for a chat that is not
@@ -369,8 +370,7 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
 
 /** The rows the choosing step lists: the awake chats, in the list's order. */
 const awakeChats = (agents: Roster) =>
-  chatsList(agents.rows(), (row) => agents.named(row).name).seated
-    .filter((row) => awake(row.standing) && row.session !== null && row.unopened !== true)
+  chatsList(agents.rows(), (row) => agents.named(row).name).seated.filter(sendable)
 
 /**
  * THE CHOOSING STEP: every awake chat, in the order of **Chats**, each with

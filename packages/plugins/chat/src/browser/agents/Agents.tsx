@@ -26,7 +26,6 @@ import { ChatName } from "./ChatName.tsx"
 import { agentReadings, surfaceOf } from "./reading.ts"
 import { openSay } from "./say.tsx"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
-import { awake } from "../../attention.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
@@ -46,7 +45,7 @@ import { besideAgent, focusAgent, focusNextNeeding, pairOf } from "./focus.ts"
 import { navigation } from "../navigation.ts"
 import { hrefOfWorkspace } from "olai-plugin-navigation/workspace"
 import { intentOf } from "@olai/surface"
-import { LOOK, seated, type Row } from "./roster.ts"
+import { LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
 import { chatsList, needingYou } from "./chats-order.ts"
 import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
@@ -147,7 +146,7 @@ function ChatRow(props: {
           only, since the box offers no other (`./say.tsx`). Revealed as the
           `•••` is, and drawn on a screen with no hover, the phone's drawer
           included. */}
-      <Show when={awake(props.row.standing) && props.row.session !== null && props.row.unopened !== true}>
+      <Show when={sendable(props.row)}>
         <button type="button"
           class={["inline-flex h-6 items-center rounded-control bg-desk px-2 text-caption text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100",
             SHOWN_WITHOUT_HOVER]}
