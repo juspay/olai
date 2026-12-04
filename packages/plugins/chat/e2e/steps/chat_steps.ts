@@ -1371,12 +1371,40 @@ Then("the chat says it once", async function (this: OlaiWorld) {
 /** How far the pane is from the bottom, and how far it could be. Both, because
  *  "at the bottom" is only a claim worth making about a pane that HAS a
  *  bottom to be away from — a transcript shorter than its own window is at the
- *  bottom by construction and would pass every assertion here saying nothing. */
-const scrollOf = (world: OlaiWorld) =>
-  world.chat(CHAT_TRANSCRIPT).evaluate((pane) => ({
-    fromBottom: pane.scrollHeight - pane.scrollTop - pane.clientHeight,
-    overflow: pane.scrollHeight - pane.clientHeight,
-  }));
+ *  bottom by construction and would pass every assertion here saying nothing.
+ *
+ *  AND OF WHATEVER SCROLLS ON THE FACE THIS IS ASKED OF. A fold caps its
+ *  transcript and scrolls it; a chat PAGE *is* the pane, so its transcript
+ *  takes whatever room is left under the bar and the pane's own scrollport
+ *  moves instead (`chat/src/browser/chat/Transcript.tsx:488-508` spells the
+ *  difference out, and `node_agent_page.feature` is the face it was written
+ *  for). Measuring the transcript element on a page measures something that
+ *  never scrolls: `0` from a bottom it does not have. So the scroller is the
+ *  nearest box at or above the transcript that the browser says can scroll —
+ *  the transcript itself in a fold, the pane's scrollport on a page, and the
+ *  document where a lone page has no scrollport of its own.
+ *
+ *  `to` is a place to put it first, so that a step which scrolls and a step
+ *  which reads agree about WHICH box they mean, in one pass through the
+ *  page. */
+const scrollOf = (world: OlaiWorld, to: number | null = null) =>
+  world.chat(CHAT_TRANSCRIPT).evaluate((pane, place: number | null) => {
+    const scrolls = (box: Element): boolean => {
+      const how = box.ownerDocument.defaultView?.getComputedStyle(box).overflowY;
+      return how === "auto" || how === "scroll" || how === "overlay";
+    };
+    let scroller: Element = pane.ownerDocument.scrollingElement ?? pane;
+    for (let box: Element | null = pane; box !== null; box = box.parentElement) {
+      if (!scrolls(box)) continue;
+      scroller = box;
+      break;
+    }
+    if (place !== null) scroller.scrollTop = place;
+    return {
+      fromBottom: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
+      overflow: scroller.scrollHeight - scroller.clientHeight,
+    };
+  }, to);
 
 Then(
   "the transcript is scrolled to the newest line",
@@ -1393,10 +1421,7 @@ Then(
 );
 
 When("I scroll the transcript to the top", async function (this: OlaiWorld) {
-  await this.chat(CHAT_TRANSCRIPT)
-    .evaluate((pane) => {
-      pane.scrollTop = 0;
-    });
+  await scrollOf(this, 0);
   await this.waitUntil(
     async () => (await scrollOf(this)).fromBottom > NEAR,
     "the transcript to be scrolled away from the bottom",

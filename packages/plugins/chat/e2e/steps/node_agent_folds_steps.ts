@@ -13,6 +13,8 @@ import {
   CHAT_PANEL,
   CHAT_INPUT,
   PANE,
+  PANE_CLOSE,
+  PANE_HEADER,
   ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
 import {
@@ -41,8 +43,11 @@ const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`$
 const chatPageOf = (world: OlaiWorld, node: string) =>
   world.frontLane().locator(`${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", world.nodeId(node))}`);
 
+/** IN THE TAB IN FRONT, like every other face step: a press on a chat leaves
+ *  the tab it was pressed from drawn behind, and a conversation found there
+ *  is one nobody is looking at. */
 export const onConversationPage = async (world: OlaiWorld, node: string) =>
-  (await world.page.locator(`${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}`).count()) > 0
+  (await world.frontLane().locator(`${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}`).count()) > 0
   || (await chatPageOf(world, node).count()) > 0;
 
 /** The file the page in front says it is about: the pane's own drawn file on a
@@ -56,23 +61,79 @@ const fileBehind = async (world: OlaiWorld, node: string): Promise<string | null
   return await world.frontLane().locator(`${PANE}[data-pane-focused="true"]`).first().getAttribute("data-drawn-file");
 };
 
+/** EITHER FACE OF THE PAIR a press on a chat opens, as a selector: the
+ *  subject's zoom page and the chat's own page. */
+const conversationFace = (world: OlaiWorld, node: string) =>
+  `:is(${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}, ${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", world.nodeId(node))})`;
+
+/**
+ * THE PAIR A PRESS ON A CHAT MADE, PUT AWAY — so that the outline can be what
+ * the tab in front SHOWS, rather than a third thing beside it.
+ *
+ * That press opens a tab holding two panes: the node's zoom page beside the
+ * chat's own page. A press in the sidebar moves ONE PANE, so the other half
+ * would be left standing there — and the node's zoom page draws the same row,
+ * with the same standing control and the same fold under it. The tab in front
+ * would hold the row twice, and every step asking for "the fold of kitchen"
+ * would be asking a question with two answers.
+ *
+ * THE × ON THE PANE'S HEADER is what a person has for a pane they are done
+ * with, and it is the gesture to use here rather than opening the outline in
+ * a tab of its own: a fold is remembered by the tab it was opened in, and the
+ * scenarios this door serves go on to press the fold the press left open.
+ *
+ * Only the conversation's OWN faces are closed — a pane a scenario put beside
+ * the outline on purpose is left where it is — and never the LAST pane, which
+ * the app refuses to close: the one that survives is the one the press below
+ * takes back to the outline.
+ */
+const closeTheFacesBeside = async (world: OlaiWorld, node: string) => {
+  const panes = world.frontLane().locator(`${PANE}:visible`);
+  for (let left = await panes.count(); left > 1; left = await panes.count()) {
+    const face = panes.filter({ has: world.page.locator(conversationFace(world, node)) }).first();
+    if (await face.count() === 0) return;
+    const index = await face.getAttribute("data-pane");
+    assert.ok(index !== null, `the pane drawing ${node}'s conversation does not say which it is`);
+    // A phone draws its split without headers, and has no × to press; there
+    // the pane beside is not drawn at all, so there is nothing to put away.
+    const close = world.frontLane().locator(`${PANE_HEADER}${attr("data-pane", index)} ${PANE_CLOSE}`);
+    if (await close.count() === 0) return;
+    await close.first().click();
+    await world.waitUntil(async () => await panes.count() < left,
+      `the pane beside ${node}'s outline to close`);
+  }
+};
+
 export const returnToOutline = async (world: OlaiWorld, node: string) => {
   if (!(await onConversationPage(world, node))) return;
+  // Read where the node lives while the chat's page is still there to say so.
   const file = await fileBehind(world, node);
   assert.ok(file, `the page in front says nothing about where ${node} is`);
+  // THE PAIR IS PUT AWAY FIRST, so that one pane is left to move. Closing
+  // after the press below would be a race against it: the press lands a frame
+  // or two later, and the pane closed in between is whichever half had not
+  // changed yet — which left the chat's page alone in the tab.
+  await closeTheFacesBeside(world, node);
   // THE SIDEBAR'S OWN ROW for that file, rather than a crumb: a chat page has
   // no breadcrumb — it belongs to one item, and the trail above a file it is
   // not drawing would be a trail to somewhere else. The press is in-app, so
-  // this tab keeps its folds and its drafts.
-  if (await world.crumbs().getByText(file, { exact: true }).count() > 0) {
-    await world.crumbs().getByText(file, { exact: true }).first().click();
-  } else {
-    await world.showSidebar();
-    const link = world.outlineLink(file);
-    await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await link.click();
+  // this tab keeps its folds and its drafts. A tab that already held the
+  // outline beside the chat needs no press at all — closing the chat's pane
+  // left it showing — and the conversation's own face going is what says the
+  // press landed.
+  if (await onConversationPage(world, node)) {
+    if (await world.crumbs().getByText(file, { exact: true }).count() > 0) {
+      await world.crumbs().getByText(file, { exact: true }).first().click();
+    } else {
+      await world.showSidebar();
+      const link = world.outlineLink(file);
+      await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+      await link.click();
+    }
+    await world.waitUntil(async () => !(await onConversationPage(world, node)),
+      `the outline to take the place of ${node}'s conversation in the tab in front`,
+      HYDRATION_TIMEOUT);
   }
-  await world.waitForFrame();
   // THE DOOR PROMISES THE OUTLINE, not just an address: a step that presses
   // the row's history a frame later used to meet a tree (and a fold) still
   // being built. Wait for the row to be drawn, and — when the row says its
@@ -93,10 +154,14 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
   }
 };
 
-/** Press a row that opens a conversation, then come back to its outline row so
- *  a fold verb has something to press. The page's own HEAD, not its
- *  conversation: an unbound agent has no conversation face, and this door
- *  still gets back. */
+/** Press a row that opens a conversation, then come back to its outline row
+ *  with that conversation open under it — which is what the press did before
+ *  a chat had a tab of its own, and what every scenario using this door goes
+ *  on to read. The row's own fold is pressed open where the press left it
+ *  folded: the face the press itself made went away with the pair.
+ *
+ *  A row whose agent is not bound has no conversation and no fold; this door
+ *  still gets back to it, which is what the palette and menu steps want. */
 export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: string) => {
   await world.showSidebar();
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -104,6 +169,11 @@ export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: str
   await world.waitUntil(() => onConversationPage(world, node),
     `the conversation's own page for ${node}`, POLL_TIMEOUT);
   await returnToOutline(world, node);
+  const control = standing(world, node);
+  if (await control.count() === 0) return;
+  if (await control.getAttribute("data-standing") === "unbound") return;
+  if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
+  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 };
 
 /** ...BY ITS ROSTER ROW, wherever **Chats** keeps it: a chat holding no seat

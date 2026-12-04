@@ -706,10 +706,16 @@ Then("the agent {string} remains {string} across two idle deadlines", async func
   } while (Date.now() < until);
 });
 
+/** THE ROW'S FOLD, FOLDED. On master the press opened the chat in the same
+ *  tab, so coming back to the outline found the fold the scenario had opened;
+ *  a Chats press now opens the chat's own tab, whose outline may never have
+ *  had the fold open. The standing is pressed only when it says the fold is
+ *  open, and the claim is the fold gone either way. */
 When("I fold node agent {string}", async function (this: OlaiWorld, node: string) {
   await returnToOutline(this, node);
   const standing = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(node))}`);
-  await this.press(standing);
+  await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if (await standing.getAttribute("aria-expanded") === "true") await this.press(standing);
   await this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`).waitFor({ state: "hidden" });
 });
 
