@@ -33,7 +33,7 @@ const shape = (workspace: Workspace) => ({ routes: panesOf(workspace).map((pane)
 
 describe("the place a press on a chat goes to", () => {
   test("a note's chat is found by its own page and opened as the note and its chat", () => {
-    const place = placeOf(row())
+    const place = placeOf(NOTE)
     expect(place.found).toEqual({ page: CHAT })
     // THE PAIR IS THE NOTE AND ITS CHAT, the chat focused: a desk is a tab of
     // its own, so nothing in front is overwritten.
@@ -41,7 +41,7 @@ describe("the place a press on a chat goes to", () => {
   })
 
   test("a node's chat opens beside the node's own page", () => {
-    const place = placeOf(row({ id: "install", kind: "node", file: "house.olai", title: "install" }))
+    const place = placeOf({ kind: "node", id: "install" })
     expect(place.found).toEqual({ page: NODE_CHAT })
     expect(shape(place.open)).toEqual({ routes: [INSTALL, NODE_CHAT], focus: 1 })
   })

@@ -63,18 +63,18 @@ export const asideOf = (workspace: Workspace, index: number, item: AgentItem): W
  *  right with the caret. */
 export const pairOf = (item: AgentItem): Workspace => asideOf(lone(routeOfItem(item)), 0, item)
 /** THE PLACE A PRESS ON A CHAT GOES TO: found by its own page, opened as the
- *  pair. A table (`./focus.test.ts`). */
-export const placeOf = (row: Row): { readonly found: Finding; readonly open: Workspace } => {
-  const item = itemOf(row.id)
-  return { found: { page: chatRouteOf(item) }, open: pairOf(item) }
-}
+ *  pair. Said by the item, so a door that has the item before the roster has
+ *  its row (the palette's new chat) goes to the same place. A table
+ *  (`./focus.test.ts`). */
+export const placeOf = (item: AgentItem): { readonly found: Finding; readonly open: Workspace } =>
+  ({ found: { page: chatRouteOf(item) }, open: pairOf(item) })
 /** The one door a press spends: navigation's, for going to a place. */
 export type PressDoors = Pick<NavigationRouter, "goTo">
 /** THE PRESS, and the visit it marks. It unfolds nothing under the chat's
  *  row: the conversation is on its own page in its own tab, and a fold left
  *  open in the subject's outline would draw it a second time there. */
 export const focusAgent = (nav: PressDoors, row: Row): void => {
-  const place = placeOf(row)
+  const place = placeOf(itemOf(row.id))
   nav.goTo(place.found, place.open)
   agentReadings()?.visit(row.id)
 }

@@ -80,10 +80,12 @@ export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*
   }}))
   yield* offers.own("links", () => ({ File }))
   yield* offers.own("gestures", () => ({ swallowGhost: ghosts.swallow }))
-  // OPEN AN ADDRESS, as a link to it opens and as the palette opens an
-  // `app.palette` row: the router's own grammar reads it (`@olai/plugin-api`'s
-  // `Navigate`), so a key or a command moves the pane with no link of its own.
-  yield* offers.own("open", (): Navigate => ({ open: (address) => state.value.go(routing.routeOf(address)) }))
+  // OPEN AN ADDRESS, as the palette opens an `app.palette` row: the router's
+  // own grammar reads it (`@olai/plugin-api`'s `Navigate`), and the page is
+  // GONE TO AS A PLACE (`./places.ts`), whoever calls — a key, a command, a
+  // button on a plugin's own page: the tab that shows it comes forward, else
+  // a tab of its own, else in place where no strip draws tabs.
+  yield* offers.own("open", (): Navigate => ({ open: (address) => state.value.goTo({ page: routing.routeOf(address) }) }))
 }) })
 /**
  * WHAT THIS ROW READS OF THE RENDERER — a COMPONENT, because the row is not
@@ -156,5 +158,5 @@ export const components = {
  const clock=yield* Clocks
  yield* Effect.acquireRelease(Effect.sync(()=>holdClocks(clock)),stop=>Effect.sync(stop))
  const nav=yield* navigation
- yield* (yield* rendererSlots).contribute(overlays,props=><RouterProvider router={nav}><Palette go={nav.go} toggleDirectory={props.toggleDirectory}/></RouterProvider>)
+ yield* (yield* rendererSlots).contribute(overlays,props=><RouterProvider router={nav}><Palette goTo={nav.goTo} toggleDirectory={props.toggleDirectory}/></RouterProvider>)
 })}),}
