@@ -18,14 +18,32 @@ import {
 } from "../selectors.ts";
 import { aimAtVisible, carryPointer, titleOf, pressBullet } from "@olai/tests/harness/dragging.ts";
 
+/** WHERE THE COMPOSER IS once the conversation has arrived and the composer
+ *  has stopped moving. A fold opened a moment ago is still taking its rows,
+ *  and each one pushes the composer down: a box measured before they landed
+ *  was the place it had left by the time the pointer got there, and the carry
+ *  landed on the conversation's header. */
+const settledComposer = async (world: OlaiWorld) => {
+  await world.waitUntil(async () => await world.chat(CHAT_PANEL).first().getAttribute("data-session-id") !== null,
+    "the conversation to arrive");
+  let box = await world.box(world.chat(CHAT_INPUT), "composer");
+  await world.waitUntil(async () => {
+    await world.waitForFrame();
+    const now = await world.box(world.chat(CHAT_INPUT), "composer");
+    const still = now.x === box.x && now.y === box.y && now.width === box.width && now.height === box.height;
+    box = now;
+    return still;
+  }, "the composer to hold still");
+  return box;
+};
 When("I carry row {string} over the conversation", async function(this: OlaiWorld, id: string) {
-  const box = await this.box(this.chat(CHAT_INPUT), "composer");
+  const box = await settledComposer(this);
   await pressBullet(this, this.everywhere(), id);
   await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I drop row {string} into the conversation", async function(this: OlaiWorld, id: string) {
-  const box = await this.box(this.chat(CHAT_INPUT), "composer");
+  const box = await settledComposer(this);
   await pressBullet(this, this.everywhere(), id);
   await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
