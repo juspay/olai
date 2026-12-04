@@ -200,7 +200,7 @@ Then("the Chats strip mark {string} stands {string}", async function (this: Olai
     `the strip's mark for ${name} to be named "…, ${said}", and it is named ${JSON.stringify(await mark.getAttribute("aria-label"))}`,
   );
   assert.strictEqual(await mark.getAttribute("data-standing"), standing, `the strip's mark for ${name}`);
-  const dot = mark.locator("span").last();
+  const dot = mark.locator(selector(TESTID.railChatDot));
   await dot.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const painted = await dot.evaluate((one) => {
     const box = one.getBoundingClientRect();

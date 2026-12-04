@@ -182,6 +182,9 @@ export const TESTID = {
   /** One seated chat's mark on the folded sidebar's strip of icons;
    *  `data-agent` and `data-standing` as on its row. */
   railChat: "chat-rail-chat",
+  /** The state dot at the corner of a strip mark (`railChat`). `aria-hidden`:
+   *  the mark's own name says the standing, and this is how it is SEEN. */
+  railChatDot: "chat-rail-dot",
   /** The `•••` on a Chats row — chat's own verbs where a person is LOOKING at
    *  what is awake (`./browser/agents/ChatRowMenu.tsx`). `data-agent` is the
    *  node's id, as on the row itself. */

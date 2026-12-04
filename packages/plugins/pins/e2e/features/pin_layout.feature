@@ -46,6 +46,20 @@ Feature: Pinning layouts
     And the pin "/s/house.olai/garden.olai" says its address "house.olai · garden.olai"
     And there should be no page errors
 
+  Scenario: A layout pin's card draws the page its caret will land on
+    # A pin's destination is a whole workspace, not one page, and a card can
+    # only draw one page: the one the layout opens WITH THE CARET IN, which
+    # is the page the press leaves you reading. A pin opens its pages with
+    # the first one focused — the scenario below says so of the press, and
+    # the saved `f=1` does not change it — so the card draws the house and
+    # not the garden beside it.
+    Given the directory has the pins:
+      | [Planning](/s/house.olai/garden.olai?w=25,75&f=1) |
+    When I hover the pin "/s/house.olai/garden.olai"
+    Then the link preview contains "kitchen remodel"
+    And the link preview does not contain "the herb bed by the door"
+    And there should be no page errors
+
   Scenario: A saved workspace opens a new front tab on a plain click
     Given the directory has the pins:
       | [Planning](/s/house.olai/garden.olai?w=10,90&f=1) |

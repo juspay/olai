@@ -47,7 +47,7 @@ export function ChatsRail() {
         {/* THE STANDING'S DOT, from the one table, at the mark's corner. It
             is `aria-hidden` because the button's own name already says the
             standing in those same words. */}
-        <span class={`${DOT} ${LOOK[row().standing].dot} absolute right-1 top-1`} aria-hidden="true" />
+        <span data-testid={TESTID.railChatDot} class={`${DOT} ${LOOK[row().standing].dot} absolute right-1 top-1`} aria-hidden="true" />
       </RailButton>
     </Tip>
   }</For>
