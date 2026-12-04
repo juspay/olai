@@ -677,9 +677,12 @@ Feature: Saying something to a chat without opening it
     Then Say to a chat is aimed at "order"
     When I press "Escape"
     And I press "ControlOrMeta+u"
-    # Switching chat off put every agent to sleep; switching it on wakes the one
-    # whose fold is in front, and whether another wakes too is the server's.
-    Then Say to a chat lists every chat Chats offers Say on, "order" among them
+    # THE KEY IS BACK: it opens the choosing step. Which chats it lists then is
+    # the server's — switching chat off put every agent to sleep, and one woken
+    # since may sleep again with nothing holding it — so the claim is that the
+    # step lists exactly what Chats offers Say on.
+    Then the palette path is "chat-say"
+    And Say to a chat lists every chat Chats offers Say on
     And the page has not reloaded
 
   Scenario: With the sidebar off the palette row and the key still open the box

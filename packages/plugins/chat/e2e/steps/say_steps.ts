@@ -71,18 +71,16 @@ Then("Say to a chat lists {string}", async function (this: OlaiWorld, names: str
   }, `Say to a chat to list ${names}`);
 });
 
-/** THE LIST IS THE CHATS **CHATS** OFFERS SAY ON, in the same order, with
- *  `name` among them — for a moment where which chats are awake is the
- *  server's business (switching chat back on wakes the chat whose fold is in
- *  front, and may wake others) and the claim is that the box lists exactly
- *  those. */
-Then("Say to a chat lists every chat Chats offers Say on, {string} among them", async function (this: OlaiWorld, name: string) {
-  const want = `say-${this.nodeId(name)}`;
+/** THE LIST IS THE CHATS **CHATS** OFFERS SAY ON, in the same order — for a
+ *  moment where which chats are awake is the server's business (switching
+ *  chat back on, after which a chat may wake, or sleep again with nothing
+ *  holding it), and the claim is only that the box and the list agree. */
+Then("Say to a chat lists every chat Chats offers Say on", async function (this: OlaiWorld) {
   await this.waitUntil(async () => {
     const listed = await this.page.locator(`${PALETTE} ${PALETTE_ITEM}`).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-id")));
     const offered = await this.page.locator(`${ROSTER} ${SAY_BUTTON}`).evaluateAll((buttons) => buttons.map((button) => `say-${button.getAttribute("data-agent")}`));
-    return listed.includes(want) && JSON.stringify(listed) === JSON.stringify(offered);
-  }, `Say to a chat to list the chats Chats offers Say on, ${name} among them`);
+    return JSON.stringify(listed) === JSON.stringify(offered);
+  }, "Say to a chat to list the chats Chats offers Say on");
 });
 
 /** Each chat the choosing step lists wears its state dot, saying how it
