@@ -65,23 +65,27 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
   //
   // INTO THE CHAT'S OWN MEMORY (`value.ui`), and not before it is OPEN. A
   // start held at a sign-in has a conversation that could not be opened: its
-  // row names no session, nobody is reading it, and the UI that answers for
-  // that pair is evicted the moment the sign-in replaces it
-  // (`./reading.ts`'s `belongs`). Words moved into that one are words the
-  // composer that finally opens never sees.
+  // row names no session (or is marked `unopened`), nobody is reading it, and
+  // the UI that answers for that pair is evicted the moment the sign-in
+  // replaces it (`./reading.ts`'s `belongs`). Words moved into that one are
+  // words the composer that finally opens never sees.
   //
-  // THE CONVERSATION OPENING IS WHAT WAKES THIS, and the words are read as a
-  // fact in the apply (`./reading.ts`'s `unsentNow`) rather than tracked in
-  // the compute. They are what this effect CLEARS: reading them was reading
-  // its own input, so the clear woke it a second time and the frame between
-  // the two had the same words in the box and in the composer below it
-  // (Solid's EFFECT_WRITES_OWN_SOURCE).
+  // THE ROSTER NAMING THE OPENED CHAT IS WHAT WAKES THIS — its pair, and the
+  // row no longer `unopened` — and not the conversation's own state. A
+  // composer drawing this chat keys its words by that state, so a handover
+  // woken by the same state would land a frame after the composer had drawn
+  // the empty box (Solid's EFFECT_RELAY_TEAR); woken by the roster, the
+  // words are in the chat's memory whichever of the two arrives first.
+  //
+  // The words are read as a fact in the apply (`./reading.ts`'s `unsentNow`)
+  // rather than tracked in the compute. They are what this effect CLEARS:
+  // reading them was reading its own input, so the clear woke it a second
+  // time and the frame between the two had the same words in the box and in
+  // the composer below it (Solid's EFFECT_WRITES_OWN_SOURCE).
   createEffect(() => {
     const value = chat()
-    const state = value?.state()
     const to = pair()
-    if (value === null || to === null || state?.talking?.kind !== "agent" || state.unopened != null
-      || state.session?.id !== to.session || state.talking.id !== to.agent) return null
+    if (value === null || to === null || reading.agents.at(node)?.unopened === true) return null
     return { ui: value.ui, key: JSON.stringify([to.agent, to.session]) }
   }, handover => {
     if (handover === null) return
@@ -89,7 +93,7 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
     if (text === "") return
     keepMessage(handover.ui.messages, handover.key, text, true)
     setDraft("")
-  })
+  }, { name: "chat.page.handover" })
   const ready = (to: Conversing): Promise<Chat | null> => new Promise(resolve => {
     if (!alive) { resolve(null); return }
     runWithOwner(null, () => createRoot(dispose => {
