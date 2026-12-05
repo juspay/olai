@@ -37,10 +37,8 @@ import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { draftIn } from "../chat/message-draft.ts"
 import { Entry } from "../chat/Entry.tsx"
-import { ElapsedProvider } from "../chat/elapsing.tsx"
 import { openScope, type Chat } from "../chat/state.ts"
-import { ConversationUIProvider } from "../chat/ui.tsx"
-import { createWaitingForms, WaitingFormsProvider } from "../chat/waiting-forms.ts"
+import { AroundRows } from "../chat/Around.tsx"
 import { createFollower } from "../chat/follow.ts"
 import { READING_AREA } from "../chat/reading-area.ts"
 import { navigation, palette } from "../navigation.ts"
@@ -164,33 +162,28 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   let rows: HTMLElement | undefined
   const [inner, setInner] = createSignal<HTMLElement>()
   createFollower({ scroller: () => area, rows: () => rows, content: inner, shown: () => true })
-  // WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, given here as the
-  // transcript gives it: the conversation's own UI, an elapsed clock that
-  // ticks only while a turn runs, and the register of forms still waiting.
-  return <ConversationUIProvider value={props.chat.ui}>
-    <WaitingFormsProvider value={createWaitingForms()}>
-    <ElapsedProvider live={props.chat.state().status === "thinking"}>
-      {/* NO FLOOR: the area takes what the box has left and gives all of it
-          in a short window, so its padding is the rows', not its own. */}
-      <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4`}
-        data-testid={TESTID.chatSayTurns}>
-        <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2 py-2">
-          <Show when={turns().earlier}>
-            <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>
-          </Show>
-          <For each={turns().keys}>{(key) => {
-            const entry = props.chat.entry(key)
-            return <Show when={entry()}>{(row) =>
-              <Show when={liveAsk(row())}
-                fallback={<Entry entry={row()} chat={props.chat} />}>
-                {(asked) => <SayQuestion entry={asked()} chat={props.chat} open={props.open} />}
-              </Show>}</Show>
-          }}</For>
-        </div>
+  // WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, opened as every host of
+  // them opens it (`../chat/Around.tsx`).
+  return <AroundRows chat={props.chat}>
+    {/* NO FLOOR: the area takes what the box has left and gives all of it
+        in a short window, so its padding is the rows', not its own. */}
+    <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4`}
+      data-testid={TESTID.chatSayTurns}>
+      <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2 py-2">
+        <Show when={turns().earlier}>
+          <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>
+        </Show>
+        <For each={turns().keys}>{(key) => {
+          const entry = props.chat.entry(key)
+          return <Show when={entry()}>{(row) =>
+            <Show when={liveAsk(row())}
+              fallback={<Entry entry={row()} chat={props.chat} />}>
+              {(asked) => <SayQuestion entry={asked()} chat={props.chat} open={props.open} />}
+            </Show>}</Show>
+        }}</For>
       </div>
-    </ElapsedProvider>
-    </WaitingFormsProvider>
-  </ConversationUIProvider>
+    </div>
+  </AroundRows>
 }
 
 /**

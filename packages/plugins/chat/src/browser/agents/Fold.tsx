@@ -9,7 +9,7 @@ import { quoted, type Insertion } from "../chat/insertion.ts"
 import { inserted } from "../chat/completion.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { CLEARANCE } from "olai-plugin-layout/clearance"
-import { ConversationUIProvider } from "../chat/ui.tsx"
+import { AroundRows } from "../chat/Around.tsx"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
 import { unfolded } from "./folding.ts"
@@ -26,7 +26,6 @@ import { Busy } from "../chat/Busy.tsx"
 import { Composer } from "../chat/Composer.tsx"
 import { DropTarget } from "../chat/DropTarget.tsx"
 import { createHolding } from "../chat/holding.ts"
-import { ElapsedProvider } from "../chat/elapsing.tsx"
 import { Unopened } from "../chat/Unopened.tsx"
 import { SignIn } from "../chat/SignIn.tsx"
 import { Fetching } from "../chat/Fetching.tsx"
@@ -62,9 +61,9 @@ export function Fold(props: { readonly node: string; readonly record?: string })
     return <Show when={conversation()}>{current =>
     <section style={{ display: open() ? undefined : "none" }} class="my-2 rounded-surface border border-rule bg-panel shadow-raised" data-testid={TESTID.agentFold} data-agent={props.node} data-chat={id} aria-label={agents.at(id)?.title}>
       <AgentLine chat={current()} node={id} />
-      <Show when={conversation()} keyed>{chat => <ConversationUIProvider value={chat.ui}>
+      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat}>
         <Conversation chat={chat} node={id} />
-      </ConversationUIProvider>}</Show>
+      </AroundRows>}</Show>
     </section>
     }</Show>
   }}</Show></ShownProvider>
@@ -101,40 +100,37 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
     return forget
   })
   const holding = createHolding(props.chat)
-  const live = () => props.chat.state().status === "thinking" || props.chat.state().watching.length > 0
   return <div class="flex min-h-0 flex-col" data-testid={TESTID.chatPanel}
     data-drawn={props.page === true ? "page" : "fold"}
     data-session-id={props.chat.state().session?.id} data-session-title={props.chat.state().session?.title ?? undefined} data-status={props.chat.state().status} data-pending-sends={props.chat.pendingSends()}>
-    <ElapsedProvider live={live()}>
-      {/* A page's strips are in its pinned head, where its scroll cannot
-          carry them off (`../chat/Strips.tsx`). */}
-      <Show when={!props.page}><Strips chat={props.chat} /></Show>
-      <History chat={props.chat} node={props.node} />
-      {/* A SIGN-IN IS THE PANEL'S, not the conversation's, and it is drawn HERE
-          for exactly that reason: an agent that refused to OPEN a conversation
-          because nobody is signed in has no session, so the body below is the
-          face that says the open failed and there is no transcript to put a row
-          in. Above the branch, it is on screen either way — and above the
-          scroll rather than under it, because a control a person has to press
-          may not be something they have to find (`../chat/SignIn.tsx`). */}
-      <SignIn chat={props.chat} />
-      {/* ...AND THE WAIT BEFORE THERE IS A CONVERSATION AT ALL, drawn beside
-          the sign-in and for its reason: the agent is still being downloaded
-          and checked, so neither face below is the one that could carry it
-          (`../chat/Fetching.tsx`). */}
-      <Fetching chat={props.chat} />
-      <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
-        <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
-        <div class={{ [FOOT]: props.page === true, contents: props.page !== true }}>
-          <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
-          <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
-        </div>
-      </DropTarget>}>{unopened => <>
-        <Unopened chat={props.chat} unopened={unopened()} node={props.node} />
-        {/* A CONVERSATION THAT DID NOT OPEN still has its agent line — its
-            *Fresh start* and *Close* are the ways out of a refusal. */}
-        <Show when={props.bar}><div class={FOOT}><AgentLine chat={props.chat} node={props.node} page own foot /></div></Show>
-      </>}</Show>
-    </ElapsedProvider>
+    {/* A page's strips are in its pinned head, where its scroll cannot
+        carry them off (`../chat/Strips.tsx`). */}
+    <Show when={!props.page}><Strips chat={props.chat} /></Show>
+    <History chat={props.chat} node={props.node} />
+    {/* A SIGN-IN IS THE PANEL'S, not the conversation's, and it is drawn HERE
+        for exactly that reason: an agent that refused to OPEN a conversation
+        because nobody is signed in has no session, so the body below is the
+        face that says the open failed and there is no transcript to put a row
+        in. Above the branch, it is on screen either way — and above the
+        scroll rather than under it, because a control a person has to press
+        may not be something they have to find (`../chat/SignIn.tsx`). */}
+    <SignIn chat={props.chat} />
+    {/* ...AND THE WAIT BEFORE THERE IS A CONVERSATION AT ALL, drawn beside
+        the sign-in and for its reason: the agent is still being downloaded
+        and checked, so neither face below is the one that could carry it
+        (`../chat/Fetching.tsx`). */}
+    <Fetching chat={props.chat} />
+    <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
+      <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
+      <div class={{ [FOOT]: props.page === true, contents: props.page !== true }}>
+        <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
+        <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
+      </div>
+    </DropTarget>}>{unopened => <>
+      <Unopened chat={props.chat} unopened={unopened()} node={props.node} />
+      {/* A CONVERSATION THAT DID NOT OPEN still has its agent line — its
+          *Fresh start* and *Close* are the ways out of a refusal. */}
+      <Show when={props.bar}><div class={FOOT}><AgentLine chat={props.chat} node={props.node} page own foot /></div></Show>
+    </>}</Show>
   </div>
 }

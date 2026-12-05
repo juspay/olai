@@ -1,4 +1,4 @@
-import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
+import { useWaitingForms } from "./waiting-forms.ts"
 /**
  * The conversation, drawn.
  *
@@ -244,7 +244,9 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    * effect a second time for every row that arrived, since drawing a form
    * wrote the list the effect read ({@link ./waiting-forms.ts}).
    */
-  const waitingForms = createWaitingForms()
+  // THE REGISTER OF FORMS STILL WAITING is the conversation's surroundings'
+  // (`./Around.tsx`), which every host of these rows opens.
+  const waitingForms = useWaitingForms()
   createEffect(() => {
     const ticket = ticketNow()
     if (!shown() || ticket === honoured) return null
@@ -339,7 +341,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   )
 
   return (
-    <WaitingFormsProvider value={waitingForms}>
     <div
       // `min-h-0` is what makes THIS the scroller. `flex-1` with the default
       // `min-height: auto` will not shrink below the content, so a long turn
@@ -512,6 +513,5 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
 
       </div>
     </div>
-    </WaitingFormsProvider>
   )
 }

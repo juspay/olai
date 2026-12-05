@@ -10,6 +10,7 @@ import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { type Chat } from "../chat/state.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
+import { AroundRows } from "../chat/Around.tsx"
 import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
 import { pageReadings } from "../pages.ts"
 import { chatWire } from "../wire.ts"
@@ -232,7 +233,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
   return <Show when={page()}>{owner =>
     <div class="mt-6" data-testid={TESTID.agentPageFoot} data-agent={props.node}>
       <Show when={owner().chat()} keyed fallback={<PlainComposer node={props.node} page={owner()} />}>{chat =>
-        <ConversationUIProvider value={chat.ui}><Conversation chat={chat} node={props.node} page bar={props.bar} /></ConversationUIProvider>
+        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} /></AroundRows>
       }</Show>
     </div>
   }</Show>
