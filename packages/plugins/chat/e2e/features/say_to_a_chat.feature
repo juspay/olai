@@ -189,6 +189,7 @@ Feature: Saying something to a chat without opening it
     And I press Say on the Chats row "order"
     Then the Say turns show "said the same thing twice."
     And the box is no taller than its cap
+    And the box reaches its cap
     And the Say turns are the one thing in the box that scrolls
     And the box does not scroll
     And the palette's footer is inside the window
@@ -199,6 +200,24 @@ Feature: Saying something to a chat without opening it
       | width | height |
       | 1440  | 900    |
       | 1280  | 1400   |
+
+  # SHORT TURNS: the box draws the last two, and a chat's first reply carries
+  # the teaching the stand-in echoes, so the first is asked past.
+  Scenario: With short turns the box is shorter than its cap and nothing in it scrolls
+    When I ask the agent "hello"
+    And the agent is idle
+    And I ask the agent "short one"
+    And the agent is idle
+    And I ask the agent "short two"
+    And the agent is idle
+    And the window is 1440 by 900
+    And I press Say on the Chats row "order"
+    Then the Say turns show "you said: short two"
+    And the Say turns show "you said: short one"
+    And the box is shorter than its cap
+    And nothing in the box scrolls
+    And the box does not scroll
+    And the palette's footer ends at the bottom of the box
 
   Scenario Outline: The send buttons stay in the window at <width> by <height>
     When I ask the agent "flood"
@@ -494,7 +513,7 @@ Feature: Saying something to a chat without opening it
     And the agent is idle
     And I press Say on the Chats row "order", marking the wire first
     Then the Say turns show "the first of two"
-    And the box asked the server about no conversation
+    And nothing was asked of the server about a conversation since the mark
 
   Scenario: Asleep chats are not offered; a chat that wakes is, and one that sleeps is not
     When I open the Chats menu of "kitchen"

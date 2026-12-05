@@ -347,7 +347,9 @@ export const components = {
   /** WHAT A PRESS ON A "NEEDS YOU" NOTIFICATION DOES, and the chime and the
    *  count before it (`./browser/chat/attention/attention.ts`). The press is
    *  `Cmd`/`Ctrl` + `J`'s door, so it reads which chat the page in front is
-   *  about from the row's own state, declared as `chat.state`. */
+   *  about from the row's own state, declared as `chat.state`. That makes the
+   *  whole of attention wait on it: without `chat.state`, the chime and the
+   *  badge are down too, not only the press. */
   attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService, chatState], apply: Effect.gen(function*() {
     const router = yield* navigationService
     const channel = yield* alertsChannel

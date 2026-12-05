@@ -580,7 +580,8 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I hover the Chats row "install"
     Then the link preview contains "before the deadline"
     When the agent is released
-    Then the agent "install" stands "asleep"
+    Then the link preview contains "before the deadline"
+    And the agent "install" stands "asleep"
     And there should be no page errors
 
   @wire
@@ -599,5 +600,5 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     Then the link preview contains "the third of three"
     And the link preview contains "the second of three"
     And the link preview does not contain "the first of three"
-    And the box asked the server about no conversation
+    And nothing was asked of the server about a conversation since the mark
     And there should be no page errors
