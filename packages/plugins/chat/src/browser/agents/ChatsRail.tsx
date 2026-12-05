@@ -25,13 +25,13 @@ import { TESTID } from "../../testids.ts"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { navigation } from "../navigation.ts"
 import { useAgents } from "./answered.tsx"
-import { chatsList } from "./chats-order.ts"
+import { chatsOf } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
 import { LOOK } from "./roster.ts"
 
 export function ChatsRail() {
   const agents = useAgents()
-  const seated = createMemo(() => chatsList(agents.rows(), (row) => agents.named(row).name).seated, { name: "chats.rail" })
+  const seated = createMemo(() => chatsOf(agents).seated, { name: "chats.rail" })
   return <For each={seated()} keyed={(row) => row.id}>{(row) =>
     <Tip text={agents.named(row()).name}>
       <RailButton

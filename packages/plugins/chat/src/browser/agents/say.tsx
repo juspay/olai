@@ -43,7 +43,7 @@ import { createFollower } from "../chat/follow.ts"
 import { READING_AREA } from "../chat/reading-area.ts"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
-import { chatsList } from "./chats-order.ts"
+import { chatsOf } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
 import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
@@ -321,7 +321,7 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
 
 /** The rows the choosing step lists: the awake chats, in the list's order. */
 const awakeChats = (agents: Roster) =>
-  chatsList(agents.rows(), (row) => agents.named(row).name).seated.filter(sendable)
+  chatsOf(agents).seated.filter(sendable)
 
 /**
  * THE CHOOSING STEP: every awake chat, in the order of **Chats**, each with

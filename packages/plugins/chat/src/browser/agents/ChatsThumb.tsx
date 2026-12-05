@@ -15,12 +15,12 @@ import { Thumb } from "olai-plugin-layout/thumb"
 
 import { TESTID } from "../../testids.ts"
 import { useAgents } from "./answered.tsx"
-import { needingYou } from "./chats-order.ts"
+import { chatsOf, needingYou } from "./chats-order.ts"
 import { chatsLanding } from "./landing.ts"
 
 export function ChatsThumb(props: { readonly reveal: () => void }) {
   const agents = useAgents()
-  const waiting = () => needingYou(agents.rows()).length
+  const waiting = () => needingYou(chatsOf(agents).seated).length
   return (
     <Thumb
       label="Chats"

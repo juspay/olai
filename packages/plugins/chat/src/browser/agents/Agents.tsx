@@ -48,7 +48,7 @@ import { hrefOfWorkspace } from "olai-plugin-navigation/workspace"
 import { intentOf } from "@olai/surface"
 import { LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
-import { chatsList, needingYou } from "./chats-order.ts"
+import { chatsOf, needingYou } from "./chats-order.ts"
 import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
 import { unfolded } from "./folding.ts"
 import { itemOf } from "@olai/format"
@@ -166,7 +166,7 @@ export function Chats() {
   const agents = useAgents()
   const shown = useShown()
   const current = createCurrent()
-  const list = createMemo(() => chatsList(agents.rows(), (row) => agents.named(row).name), { name: "chats.list" })
+  const list = createMemo(() => chatsOf(agents), { name: "chats.list" })
   const needing = createMemo(() => needingYou(list().seated).length, { name: "chats.needing" })
   const ago = createNow()
   const ticking = createTicking(() => list().seated.some((row) => row.standing === "working"))

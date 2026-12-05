@@ -22,6 +22,7 @@
  * there; the palette lists every one.
  */
 import { newestFirst } from "./activity-order.ts"
+import type { Roster } from "./answered.tsx"
 import { seated, type Row } from "./roster.ts"
 
 /** How many of the rows that hold no seat the fold draws. */
@@ -57,6 +58,13 @@ export const chatsList = (rows: ReadonlyArray<Row>, nameOf: (row: Row) => string
     asleepUnread: rest.filter((row) => row.unread).length,
   }
 }
+
+/** THE CHATS LIST OF A ROSTER, by the name each row shows — the one spelling
+ *  of what the list sorts by, for every face that draws or walks it (the list,
+ *  its folded strip, the thumb's count, the key's walk, the quick send's
+ *  choices). {@link chatsList} keeps its pure form for its table test. */
+export const chatsOf = (agents: Pick<Roster, "rows" | "named">): ChatsList =>
+  chatsList(agents.rows(), (row) => agents.named(row).name)
 
 /** The rows waiting on a person's answer — what the list's count counts and
  *  what `Cmd`/`Ctrl` + `J` walks. A chat that is not running asks nothing. */

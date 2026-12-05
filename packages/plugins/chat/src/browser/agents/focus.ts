@@ -40,7 +40,7 @@ import { unfold } from "./folding.ts"
 import { agentReadings } from "./reading.ts"
 import { routeOfItem } from "./here.ts"
 import { chatRouteOf } from "./route.ts"
-import { chatsList, nextNeeding } from "./chats-order.ts"
+import { chatsOf, nextNeeding } from "./chats-order.ts"
 import type { Roster } from "./answered.tsx"
 import type { Attention } from "../../attention.ts"
 /** Opening a conversation marks it visited and unfolds it — under its row, so
@@ -124,4 +124,4 @@ export const goToNextNeeding = (
   agents: Pick<Roster, "rows" | "named">,
   isCurrent: Attention["isCurrent"],
 ): Row | undefined =>
-  focusNextNeeding(nav, chatsList(agents.rows(), (row) => agents.named(row).name).seated, (row) => isCurrent(nav.route(), row))
+  focusNextNeeding(nav, chatsOf(agents).seated, (row) => isCurrent(nav.route(), row))
