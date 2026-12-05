@@ -70,10 +70,10 @@ const SUBMIT = selector(PLUGIN_TESTID.paletteSubmit)
 const NEW_PLUGIN_ROW = `${PALETTE_ITEM}${attr("data-id", "new-plugin")}`
 
 When("I open New plugin from the palette", async function (this: OlaiWorld) {
-  const box = this.page.locator(PALETTE_INPUT)
+  const box = this.wholeWindow().locator(PALETTE_INPUT)
   await box.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await box.fill("new plugin")
-  const row = this.page.locator(NEW_PLUGIN_ROW)
+  const row = this.wholeWindow().locator(NEW_PLUGIN_ROW)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.press(row)
 })
@@ -88,10 +88,10 @@ When("I open New plugin from the palette", async function (this: OlaiWorld) {
  * that care which it was assert that afterwards.
  */
 When("I ask for a plugin that {string}", async function (this: OlaiWorld, sentence: string) {
-  const box = this.page.locator(PALETTE_INPUT)
+  const box = this.wholeWindow().locator(PALETTE_INPUT)
   await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await box.fill(sentence)
-  await this.page.locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await box.press("Enter")
 })
 
@@ -105,7 +105,7 @@ When("I ask for a plugin that {string}", async function (this: OlaiWorld, senten
  * design promised one.
  */
 Then("a name is suggested for the new plugin", async function (this: OlaiWorld) {
-  const box = this.page.locator(PALETTE_INPUT)
+  const box = this.wholeWindow().locator(PALETTE_INPUT)
   await box.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
     async () => (await box.inputValue()).trim() !== "",
@@ -121,7 +121,7 @@ Then("a name is suggested for the new plugin", async function (this: OlaiWorld) 
  * and not an implementation detail.
  */
 Then("the new plugin will be kept in {string}", async function (this: OlaiWorld, folder: string) {
-  const line = this.page.locator(OPTION)
+  const line = this.wholeWindow().locator(OPTION)
   await this.waitUntil(
     async () => (await line.innerText()).includes(folder),
     `the level's option to say the folder is ${JSON.stringify(folder)}`,
@@ -132,7 +132,7 @@ Then("the new plugin will be kept in {string}", async function (this: OlaiWorld,
  *  says about the name while it is still being chosen, which is the whole
  *  point of that line. */
 When("I name the plugin {string}", async function (this: OlaiWorld, name: string) {
-  const box = this.page.locator(PALETTE_INPUT)
+  const box = this.wholeWindow().locator(PALETTE_INPUT)
   await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await box.fill(name)
 })
@@ -140,7 +140,7 @@ When("I name the plugin {string}", async function (this: OlaiWorld, name: string
 /** *Start building* — the level's own submit, pressed rather than typed, so
  *  the scenario goes through the control a reader can see. */
 When("I accept the name", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(SUBMIT))
+  await this.press(this.wholeWindow().locator(SUBMIT))
 })
 
 /**
@@ -159,17 +159,17 @@ Then("the new plugin level refuses with {string}", async function (this: OlaiWor
   // SERVE answered comes back as what the submit said. A scenario about a
   // refused name must not care which — what it is about is that the sentence
   // reached the person with the box still in front of them.
-  const line = this.page.locator(`:is(${PALETTE_ASK_ERROR}, ${PALETTE_SAID})`)
+  const line = this.wholeWindow().locator(`:is(${PALETTE_ASK_ERROR}, ${PALETTE_SAID})`)
   await this.waitUntil(
     async () => (await line.allInnerTexts()).some((text) => text.includes(said)),
     `the level to refuse with ${JSON.stringify(said)}`,
   )
-  await this.page.locator(PALETTE_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(PALETTE_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 Then("the new plugin level is still open", async function (this: OlaiWorld) {
-  await this.page.locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  await this.page.locator(PALETTE_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(PALETTE_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 // ── what the press left behind ─────────────────────────────────────────
@@ -266,7 +266,7 @@ const PREAMBLE = "Call `vault-plugins_guide` before you write anything"
  */
 Then("the builder was told how to write a plugin exactly once", async function (this: OlaiWorld) {
   const carried = async (): Promise<number> =>
-    (await this.page.locator("body").innerText()).split(PREAMBLE).length - 1
+    (await this.wholeWindow().locator("body").innerText()).split(PREAMBLE).length - 1
   await this.waitUntil(async () => (await carried()) > 0, "the builder's preamble to reach the conversation")
   // A beat, so a second delivery that was merely on its way fails this rather
   // than arriving after it.
@@ -278,7 +278,7 @@ Then("the builder was told how to write a plugin exactly once", async function (
 /** What was handed over on a press — the fault VERBATIM, because an agent told
  *  "it broke" has to go and find out what and the serve already knows. */
 Then("the builder conversation carries {string}", async function (this: OlaiWorld, said: string) {
-  const pane = this.page.locator(CHAT_PAGE)
+  const pane = this.frontLane().locator(CHAT_PAGE)
   await pane.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
     async () => (await pane.innerText()).includes(said),

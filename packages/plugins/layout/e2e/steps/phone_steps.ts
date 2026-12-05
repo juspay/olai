@@ -114,7 +114,7 @@ Then("the row {string} is in the air", async function (this: OlaiWorld, id: stri
 
 Then("no row is in the air", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator('[data-carried="true"]').count()) === 0,
+    async () => (await this.wholeWindow().locator('[data-carried="true"]').count()) === 0,
     "every row to be back on the page",
   );
 });
@@ -154,15 +154,14 @@ When("I tap the day {string}", async function (this: OlaiWorld, date: string) {
 /** The burger, and what it reveals. Two taps to anything in the sidebar is the
  *  budget: one to open it, one to press what you came for. */
 When("I tap the burger", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(SIDEBAR_TOGGLE), "tap");
-  await this.page
-    .locator(SIDEBAR_BODY)
+  await this.press(this.wholeWindow().locator(SIDEBAR_TOGGLE), "tap");
+  await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the burger is on screen", async function (this: OlaiWorld) {
   const burger = await this.box(
-    this.page.locator(SIDEBAR_TOGGLE),
+    this.wholeWindow().locator(SIDEBAR_TOGGLE),
     "the burger",
   );
   const viewport = this.viewport();
@@ -180,7 +179,7 @@ Then("the burger is on screen", async function (this: OlaiWorld) {
 
 Then("there is no burger", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(SIDEBAR_TOGGLE).isVisible(),
+    await this.wholeWindow().locator(SIDEBAR_TOGGLE).isVisible(),
     false,
     "the burger is drawn on a laptop, where there is a column for the sidebar " +
       "to be and nothing to put away",
@@ -194,8 +193,7 @@ Then("there is no burger", async function (this: OlaiWorld) {
  *  were. It lived in `error_view_steps.ts` while the whole-page error view had
  *  a corpus to be provoked from; it is here now, with its siblings. */
 Then("the app header is on screen", async function (this: OlaiWorld) {
-  await this.page
-    .locator(APP_HEADER)
+  await this.wholeWindow().locator(APP_HEADER)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
@@ -209,14 +207,14 @@ Then("the app header is on screen", async function (this: OlaiWorld) {
  *  colour: the header's own box is the clip region. Phone chrome is the
  *  next step — those pills are not in the bar. */
 Then("the app chrome is inside the header", async function (this: OlaiWorld) {
-  const header = await this.box(this.page.locator(APP_HEADER), "the app header");
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
   const pills = [
     { name: "search door", sel: HEADER_SEARCH_OPEN },
     { name: "health dot", sel: HEALTH },
     { name: "who is signed in", sel: IDENTITY },
   ];
   for (const pill of pills) {
-    const box = await this.box(this.page.locator(pill.sel), pill.name);
+    const box = await this.box(this.wholeWindow().locator(pill.sel), pill.name);
     assert.ok(
       box.y >= header.y - 0.5 &&
         box.y + box.height <= header.y + header.height + 0.5 &&
@@ -239,10 +237,10 @@ Then("the app chrome is inside the header", async function (this: OlaiWorld) {
  * chips.
  */
 Then("the phone header is identity and search", async function (this: OlaiWorld) {
-  const header = this.page.locator(APP_HEADER);
+  const header = this.wholeWindow().locator(APP_HEADER);
   await header.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.ok(
-    await this.page.locator(HEADER_SEARCH_OPEN).isVisible(),
+    await this.wholeWindow().locator(HEADER_SEARCH_OPEN).isVisible(),
     "the magnifier is not in the header, so a phone has no door to search",
   );
   const pills = [
@@ -256,7 +254,7 @@ Then("the phone header is identity and search", async function (this: OlaiWorld)
   ];
   for (const pill of pills) {
     assert.strictEqual(
-      await this.page.locator(pill.sel).isVisible(),
+      await this.wholeWindow().locator(pill.sel).isVisible(),
       false,
       `${pill.name} is drawn on a live phone — a healthy phone does not advertise health`,
     );
@@ -307,8 +305,7 @@ When("I open the app held at connecting", async function (this: OlaiWorld) {
     })();
   `);
   await this.page.goto("/");
-  await this.page
-    .locator(APP_HEADER)
+  await this.wholeWindow().locator(APP_HEADER)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitForFrame();
 });
@@ -331,7 +328,7 @@ Then("I can type into the chat", async function (this: OlaiWorld) {
 
 Then("the sidebar is put away", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(SIDEBAR_BODY).isVisible(),
+    await this.wholeWindow().locator(SIDEBAR_BODY).isVisible(),
     false,
     "the sidebar is open before anybody asked for it, so the outline it is a " +
       "header for starts a third of a screen down",
@@ -368,5 +365,5 @@ Then(
 );
 
 When("I tap the header search", async function (this: OlaiWorld) {
-  await this.page.locator(HEADER_SEARCH_OPEN).tap();
+  await this.wholeWindow().locator(HEADER_SEARCH_OPEN).tap();
 });

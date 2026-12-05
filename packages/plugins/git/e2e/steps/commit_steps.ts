@@ -71,16 +71,16 @@ Then("the phone commit banner says {int} uncommitted", async function (this: Ola
 });
 
 When("I tap the commit banner", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(COMMIT_BANNER), "tap");
+  await this.press(this.wholeWindow().locator(COMMIT_BANNER), "tap");
 });
 
 Then("the phone commit banner is gone", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_BANNER).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(COMMIT_BANNER).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 Then("the phone commit banner sits below the header", async function (this: OlaiWorld) {
-  const header = await this.box(this.page.locator(APP_HEADER), "app header");
-  const banner = await this.box(this.page.locator(COMMIT_BANNER), "commit banner");
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "app header");
+  const banner = await this.box(this.wholeWindow().locator(COMMIT_BANNER), "commit banner");
   assert.ok(Math.abs(banner.y - header.y - header.height) <= 1,
     `commit banner starts at ${banner.y}, header ends at ${header.y + header.height}`);
 });
@@ -131,7 +131,7 @@ Then(
  */
 Then("the commit pill is live", async function (this: OlaiWorld) {
   await this.readStatus(async () => {
-    const pill = this.page.locator(COMMIT_PILL);
+    const pill = this.wholeWindow().locator(COMMIT_PILL);
     await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => {
@@ -152,7 +152,7 @@ Then(
   "the commit pill reads {string}",
   async function (this: OlaiWorld, words: string) {
     const shown = await this.readStatus(async () => {
-      const pill = this.page.locator(COMMIT_PILL);
+      const pill = this.wholeWindow().locator(COMMIT_PILL);
       await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       return oneLine(await pill.innerText());
     });
@@ -170,7 +170,7 @@ Then(
   "the commit pill explains {string}",
   async function (this: OlaiWorld, reason: string) {
     const said = await this.readStatus(async () => {
-      const pill = this.page.locator(COMMIT_PILL);
+      const pill = this.wholeWindow().locator(COMMIT_PILL);
       await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       return (await pill.getAttribute("aria-label")) ?? "";
     });
@@ -186,7 +186,7 @@ Then(
  *  colour, in the same words the health dot uses. */
 const pillTone = (world: OlaiWorld): Promise<string | null> =>
   world.readStatus(async () => {
-    const pill = world.page.locator(COMMIT_PILL);
+    const pill = world.wholeWindow().locator(COMMIT_PILL);
     await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     return pill.locator("[data-health]").getAttribute("data-health");
   });
@@ -215,11 +215,10 @@ Then("the commit pill is alarming", async function (this: OlaiWorld) {
  *  learnt the hard way: exactly one tip on screen, ever). */
 When("I hover the commit pill", async function (this: OlaiWorld) {
   await this.openStatus();
-  const pill = this.page.locator(COMMIT_PILL);
+  const pill = this.wholeWindow().locator(COMMIT_PILL);
   await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await pill.hover();
-  await this.page
-    .locator(TIP)
+  await this.wholeWindow().locator(TIP)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -240,15 +239,15 @@ When("I hover the commit pill", async function (this: OlaiWorld) {
  */
 Then("the header has no git indicator", async function (this: OlaiWorld) {
   await this.waitForFrame();
-  const header = this.page.locator(APP_HEADER);
+  const header = this.wholeWindow().locator(APP_HEADER);
   const chrome = header.locator(APP_CHROME);
   await chrome.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const rows = await this.readStatus(async () => {
-    await this.page.locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    return this.page.locator(`${HEALTH_PANEL} ${COMMIT_PILL}`).count();
+    await this.wholeWindow().locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    return this.wholeWindow().locator(`${HEALTH_PANEL} ${COMMIT_PILL}`).count();
   });
   assert.equal(
-    await this.page.locator(COMMIT_PILL).count() + rows,
+    await this.wholeWindow().locator(COMMIT_PILL).count() + rows,
     0,
     "the commit readout is still in the chrome of a serve that did not mount git",
   );
@@ -262,7 +261,7 @@ Then("the header has no git indicator", async function (this: OlaiWorld) {
  */
 Then("the header shows one git indicator", async function (this: OlaiWorld) {
   await this.waitForFrame();
-  const header = this.page.locator(APP_HEADER);
+  const header = this.wholeWindow().locator(APP_HEADER);
   const chrome = header.locator(APP_CHROME);
   await chrome.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(
@@ -271,7 +270,7 @@ Then("the header shows one git indicator", async function (this: OlaiWorld) {
     "a git chip is standing in the bar itself, beside the health dot that already folds it in",
   );
   const inside = await this.readStatus(async () => {
-    const panel = this.page.locator(HEALTH_PANEL);
+    const panel = this.wholeWindow().locator(HEALTH_PANEL);
     await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     return panel.evaluate((box) =>
       [...box.querySelectorAll("[data-testid]")].map((el) => el.getAttribute("data-testid") ?? "")
@@ -308,8 +307,7 @@ Then("the commit pill cannot be pressed", async function (this: OlaiWorld) {
 Then(
   "the panel says the last commit was {string}",
   async function (this: OlaiWorld, said: string) {
-    const last = await this.page
-      .locator(COMMIT_LAST)
+    const last = await this.wholeWindow().locator(COMMIT_LAST)
       .textContent({ timeout: POLL_TIMEOUT });
     assert.ok(
       (last ?? "").includes(said),
@@ -324,14 +322,13 @@ Then(
 Then(
   "the commit panel offers to resume auto-commit",
   async function (this: OlaiWorld) {
-    const panel = this.page.locator(COMMIT_PANEL);
+    const panel = this.wholeWindow().locator(COMMIT_PANEL);
     if (!(await panel.isVisible())) {
       await this.openStatus();
-      await this.page.locator(COMMIT_PILL).click();
+      await this.wholeWindow().locator(COMMIT_PILL).click();
     }
     await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.page
-      .locator(COMMIT_RESUME)
+    await this.wholeWindow().locator(COMMIT_RESUME)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
@@ -339,14 +336,14 @@ Then(
 Then(
   "the commit panel does not offer to resume auto-commit",
   async function (this: OlaiWorld) {
-    const panel = this.page.locator(COMMIT_PANEL);
+    const panel = this.wholeWindow().locator(COMMIT_PANEL);
     if (!(await panel.isVisible())) {
       await this.openStatus();
-      await this.page.locator(COMMIT_PILL).click();
+      await this.wholeWindow().locator(COMMIT_PILL).click();
     }
     await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.equal(
-      await this.page.locator(COMMIT_RESUME).count(),
+      await this.wholeWindow().locator(COMMIT_RESUME).count(),
       0,
       "the commit panel offers to resume a loop that is not stopped",
     );
@@ -354,22 +351,22 @@ Then(
 );
 
 When("I resume auto-commit", async function (this: OlaiWorld) {
-  const panel = this.page.locator(COMMIT_PANEL);
+  const panel = this.wholeWindow().locator(COMMIT_PANEL);
   if (!(await panel.isVisible())) {
       await this.openStatus();
-      await this.page.locator(COMMIT_PILL).click();
+      await this.wholeWindow().locator(COMMIT_PILL).click();
     }
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const resume = this.page.locator(COMMIT_RESUME);
+  const resume = this.wholeWindow().locator(COMMIT_RESUME);
   await resume.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(resume);
 });
 
 When("I open the commit panel", async function (this: OlaiWorld) {
-  const panel = this.page.locator(COMMIT_PANEL);
+  const panel = this.wholeWindow().locator(COMMIT_PANEL);
   if (!(await panel.isVisible())) {
     await this.openStatus();
-    await this.page.locator(`${COMMIT_PILL}, ${COMMIT_BANNER}`).click();
+    await this.wholeWindow().locator(`${COMMIT_PILL}, ${COMMIT_BANNER}`).click();
   }
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -378,12 +375,11 @@ When("I open the commit panel", async function (this: OlaiWorld) {
  *  SECOND time is asking what that press does. */
 When("I press the commit pill", async function (this: OlaiWorld) {
   await this.openStatus();
-  await this.press(this.page.locator(COMMIT_PILL));
+  await this.press(this.wholeWindow().locator(COMMIT_PILL));
 });
 
 Then("the commit panel is shut", async function (this: OlaiWorld) {
-  await this.page
-    .locator(COMMIT_PANEL)
+  await this.wholeWindow().locator(COMMIT_PANEL)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
@@ -391,8 +387,7 @@ Then("the commit panel is shut", async function (this: OlaiWorld) {
  *  to the running activation, so a pick must not shut it. Waited for rather than
  *  counted, because "still open" is what the step after a pick is claiming. */
 Then("the commit panel is open", async function (this: OlaiWorld) {
-  await this.page
-    .locator(COMMIT_PANEL)
+  await this.wholeWindow().locator(COMMIT_PANEL)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -423,15 +418,14 @@ Then(
 );
 
 Then("the commit button is disabled", async function (this: OlaiWorld) {
-  const disabled = await this.page.locator(COMMIT_NOW).isDisabled();
+  const disabled = await this.wholeWindow().locator(COMMIT_NOW).isDisabled();
   assert.ok(disabled, "expected the commit button to be disabled");
 });
 
 Then(
   "the panel says the repository is {string}",
   async function (this: OlaiWorld, reason: string) {
-    const said = await this.page
-      .locator(COMMIT_BLOCKED)
+    const said = await this.wholeWindow().locator(COMMIT_BLOCKED)
       .textContent({ timeout: POLL_TIMEOUT });
     assert.ok(
       (said ?? "").includes(reason),
@@ -443,22 +437,22 @@ Then(
 When(
   "I commit with the message {string}",
   async function (this: OlaiWorld, message: string) {
-    await this.page.locator(COMMIT_MESSAGE).fill(message);
-    await this.page.locator(COMMIT_NOW).click();
+    await this.wholeWindow().locator(COMMIT_MESSAGE).fill(message);
+    await this.wholeWindow().locator(COMMIT_NOW).click();
   },
 );
 
 When("I draft the commit message {string}", async function (this: OlaiWorld, message: string) {
-  await this.page.locator(COMMIT_MESSAGE).fill(message);
+  await this.wholeWindow().locator(COMMIT_MESSAGE).fill(message);
 });
 
 Then("the commit message still reads {string}", async function (this: OlaiWorld, message: string) {
-  await this.page.locator(COMMIT_MESSAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(COMMIT_MESSAGE).inputValue(), message);
+  await this.wholeWindow().locator(COMMIT_MESSAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await this.wholeWindow().locator(COMMIT_MESSAGE).inputValue(), message);
 });
 
 When("I submit the drafted commit", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_NOW).click();
+  await this.wholeWindow().locator(COMMIT_NOW).click();
 });
 
 Given("git signing cannot run in this repository", function (this: OlaiWorld) {
@@ -471,7 +465,7 @@ When("I turn off signing in this repository", function (this: OlaiWorld) {
 });
 
 When("I tick {string}", async function (this: OlaiWorld, file: string) {
-  await this.page.locator(`${COMMIT_TICK}${attr("data-path", file)}`).check({ timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${COMMIT_TICK}${attr("data-path", file)}`).check({ timeout: POLL_TIMEOUT });
 });
 
 // ── what ended up in the repository ────────────────────────────────────
@@ -610,8 +604,7 @@ Then(
 
 /** The panel's promise while the loop is armed and something is waiting. */
 Then("the panel promises to record it on its own", async function (this: OlaiWorld) {
-  await this.page
-    .locator(COMMIT_AUTO_ARMED)
+  await this.wholeWindow().locator(COMMIT_AUTO_ARMED)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -626,7 +619,7 @@ Then("the panel promises to record it on its own", async function (this: OlaiWor
  */
 Then("the panel promises nothing", async function (this: OlaiWorld) {
   assert.equal(
-    await this.page.locator(COMMIT_AUTO_ARMED).count(),
+    await this.wholeWindow().locator(COMMIT_AUTO_ARMED).count(),
     0,
     "the panel promises to record a list it has nothing in",
   );
@@ -642,7 +635,7 @@ Then("the panel promises nothing", async function (this: OlaiWorld) {
  * for. What is unique to this line is that a stopped loop can be started again.
  */
 Then("the panel says auto-commit is paused", async function (this: OlaiWorld) {
-  const line = this.page.locator(COMMIT_AUTO_PAUSED);
+  const line = this.wholeWindow().locator(COMMIT_AUTO_PAUSED);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const said = oneLine(await line.innerText());
   assert.ok(
@@ -655,7 +648,7 @@ Then("the panel says auto-commit is paused", async function (this: OlaiWorld) {
  *  It comes off the CELL, so it is readable by whoever opens the panel rather
  *  than only by the tab that happened to make the request. */
 Then("the panel says a push was refused", async function (this: OlaiWorld) {
-  const line = this.page.locator(COMMIT_PUSH_REFUSED);
+  const line = this.wholeWindow().locator(COMMIT_PUSH_REFUSED);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const said = oneLine(await line.innerText());
   assert.ok(
@@ -783,7 +776,7 @@ When("the git directory can be written to again", async function (this: OlaiWorl
 });
 
 Then("the commit panel says a lock file is in the way", async function (this: OlaiWorld) {
-  const line = this.page.locator(COMMIT_REFUSED);
+  const line = this.wholeWindow().locator(COMMIT_REFUSED);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const said = oneLine(await line.innerText());
   assert.ok(
@@ -815,11 +808,10 @@ Then(
   async function (this: OlaiWorld, ago: string) {
     const words = `(left ${ago})`;
     try {
-      await this.page
-        .locator(`${COMMIT_REFUSED}:has-text(${JSON.stringify(words)})`)
+      await this.wholeWindow().locator(`${COMMIT_REFUSED}:has-text(${JSON.stringify(words)})`)
         .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     } catch {
-      const said = await this.page.locator(COMMIT_REFUSED).textContent({ timeout: POLL_TIMEOUT });
+      const said = await this.wholeWindow().locator(COMMIT_REFUSED).textContent({ timeout: POLL_TIMEOUT });
       assert.fail(
         `the refusal line to say the lock was left ${JSON.stringify(ago)}, ` +
           `and it says ${JSON.stringify(oneLine(said ?? ""))}`,
@@ -829,24 +821,24 @@ Then(
 );
 
 Then("the commit panel offers to remove the lock file", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_UNLOCK)
+  await this.wholeWindow().locator(COMMIT_UNLOCK)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the commit panel does not offer to remove a lock file", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_UNLOCK)
+  await this.wholeWindow().locator(COMMIT_UNLOCK)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 /** THE ONE GESTURE, and the press that makes it: the file goes, the refusal and
  *  the pause go with it, and the panel makes the commit it was refused. */
 When("I remove the lock file and retry", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_UNLOCK).click({ timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(COMMIT_UNLOCK).click({ timeout: POLL_TIMEOUT });
 });
 
 /** ... and the answer when it is too early to make: the guard says so. */
 Then("the panel says a git process may still be writing", async function (this: OlaiWorld) {
-  const line = this.page.locator(COMMIT_LOCK_HELD);
+  const line = this.wholeWindow().locator(COMMIT_LOCK_HELD);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const said = oneLine(await line.innerText());
   assert.ok(
@@ -862,7 +854,7 @@ Then("the panel says a git process may still be writing", async function (this: 
  * — the difference between a permission, a full disk and a read-only mount.
  */
 Then("the panel says the lock could not be removed", async function (this: OlaiWorld) {
-  const line = this.page.locator(COMMIT_UNLOCK_REFUSED);
+  const line = this.wholeWindow().locator(COMMIT_UNLOCK_REFUSED);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const said = oneLine(await line.innerText());
   assert.ok(
@@ -898,8 +890,7 @@ Then(
 Then(
   "the panel says it covers the whole repository",
   async function (this: OlaiWorld) {
-    const said = await this.page
-      .locator(COMMIT_SCOPE)
+    const said = await this.wholeWindow().locator(COMMIT_SCOPE)
       .textContent({ timeout: POLL_TIMEOUT });
     assert.ok(
       (said ?? "").includes("Whole repository"),
@@ -913,8 +904,7 @@ Then(
 When(
   "I untick {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.page
-      .locator(`${COMMIT_TICK}${attr("data-path", file)}`)
+    await this.wholeWindow().locator(`${COMMIT_TICK}${attr("data-path", file)}`)
       .uncheck({ timeout: POLL_TIMEOUT });
   },
 );
@@ -925,7 +915,7 @@ When(
 Then(
   "the commit button offers {string}",
   async function (this: OlaiWorld, words: string) {
-    const button = this.page.locator(COMMIT_NOW);
+    const button = this.wholeWindow().locator(COMMIT_NOW);
     await button.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.page.waitForFunction(
       ([selector, expected]) =>
@@ -996,7 +986,7 @@ Then(
   },
 );
 When("I push", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_PUSH).click({ timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(COMMIT_PUSH).click({ timeout: POLL_TIMEOUT });
 });
 Then(
   "the remote has taken in {string} before this commit",

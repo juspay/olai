@@ -129,7 +129,7 @@ Then(
 Then(
   "the csv page says {string}",
   async function (this: OlaiWorld, expected: string) {
-    const said = this.page.locator(CSV_CLAMP);
+    const said = this.frontLane().locator(CSV_CLAMP);
     await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual((await said.innerText()).trim(), expected);
   },
@@ -138,7 +138,7 @@ Then(
 Then("the csv page says nothing was left out", async function (this: OlaiWorld) {
   await table(this);
   assert.strictEqual(
-    await this.page.locator(CSV_CLAMP).count(),
+    await this.wholeWindow().locator(CSV_CLAMP).count(),
     0,
     "a page showing the whole file said something about what it left out",
   );
@@ -163,7 +163,7 @@ const pointedAt = async (
   attribute: "src" | "data",
   file: string,
 ): Promise<void> => {
-  const element = world.page.locator(selector);
+  const element = world.frontLane().locator(selector);
   await element.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const at = await element.getAttribute(attribute);
   assert.ok(at !== null, `the element has no ${attribute}`);
@@ -186,7 +186,7 @@ Then(
 // until the bytes have been decoded, which is the cheapest true statement that
 // the media route answered with a picture.
 Then("the picture has loaded", async function (this: OlaiWorld) {
-  const image = this.page.locator(IMAGE_VIEW);
+  const image = this.frontLane().locator(IMAGE_VIEW);
   await this.waitUntil(
     async () =>
       await image.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
@@ -212,7 +212,7 @@ Then(
   async function (this: OlaiWorld, file: string) {
     await pointedAt(this, PDF_EMBED, "data", file);
     assert.strictEqual(
-      await this.page.locator(PDF_EMBED).getAttribute("type"),
+      await this.frontLane().locator(PDF_EMBED).getAttribute("type"),
       "application/pdf",
       "the embed asks the browser for a pdf viewer",
     );
@@ -243,7 +243,7 @@ Then(
 Then("the pdf viewer drew it, or the page says it cannot", async function (
   this: OlaiWorld,
 ) {
-  const fallback = this.page.locator(`${PDF_EMBED} p`);
+  const fallback = this.frontLane().locator(`${PDF_EMBED} p`);
   if (!(await fallback.isVisible())) return;
   const said = await fallback.innerText();
   assert.match(
@@ -338,18 +338,18 @@ Then(
 Then("this file has no editor", async function (this: OlaiWorld) {
   // The page FIRST, because "not there" is the assertion: reading for the
   // control before the page has drawn would pass for the wrong reason.
-  await this.page
+  await this.frontLane()
     .locator(DOCUMENT_PAGE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(DOCUMENT_EDIT).count(),
+    await this.wholeWindow().locator(DOCUMENT_EDIT).count(),
     0,
     "this page offers an Edit control for a file the ops layer will refuse to write",
   );
 });
 
 Then("the picture's natural size is {int} by {int}", async function (this: OlaiWorld, width: number, height: number) {
-  await this.waitUntil(async () => this.page.locator(IMAGE_VIEW).evaluate((element, size) => {
+  await this.waitUntil(async () => this.frontLane().locator(IMAGE_VIEW).evaluate((element, size) => {
     const image = element as HTMLImageElement;
     return image.complete && image.naturalWidth === size.width && image.naturalHeight === size.height;
   }, { width, height }), `the loaded picture to measure ${width} by ${height}`);

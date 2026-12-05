@@ -24,7 +24,7 @@ import type { Overheard } from "olai-plugin-chat"
 import { type NodeAgents } from "@olai/format"
 import { readingOf, setOf } from "@olai/format/testlib"
 
-import { OPENS_TYPE, SESSION_TYPE } from "../kinds.ts"
+import { SESSION_TYPE } from "../kinds.ts"
 import { joined, roster } from "./agents.ts"
 
 const AGENTS: NodeAgents = [
@@ -36,9 +36,8 @@ const AGENTS: NodeAgents = [
     engine: "grok",
     session: "sess-1",
     memory: 14,
-    beside: false,
   },
-  { kind: "node", id: "odu", file: "lanes.olai", title: "Odu", engine: "opus", session: null, memory: 3, beside: false },
+  { kind: "node", id: "odu", file: "lanes.olai", title: "Odu", engine: "opus", session: null, memory: 3 },
 ]
 
 const HEARD: Overheard = {
@@ -52,7 +51,6 @@ test("the VAULT leads: every node agent is a row, with a session or without one"
   expect(joined(AGENTS, [HEARD])).toEqual([
     {
       kind: "node",
-      beside: false,
       id: "spaces",
       file: "lanes.olai",
       title: "Xyne Spaces",
@@ -66,7 +64,6 @@ test("the VAULT leads: every node agent is a row, with a session or without one"
     },
     {
       kind: "node",
-      beside: false,
       id: "odu",
       file: "lanes.olai",
       title: "Odu",
@@ -290,9 +287,11 @@ const BOTH = readingOf(setOf(
 test("the roster is the nodes and then the notes, each keyed by its item key", () => {
   const carrier = roster()
   carrier.seen(BOTH)
-  expect(carrier.nodes().map((one) => [one.kind, one.id, one.title, one.beside])).toEqual([
-    ["node", "spaces", "Xyne Spaces", false],
-    ["note", "/notes/plan.md", "plan", true],
+  // ...AND THE NOTE'S OWN `chat-opens:` LINE MEANS NOTHING HERE: olai does not
+  // read it, so the note is a chat note like any other.
+  expect(carrier.nodes().map((one) => [one.kind, one.id, one.title])).toEqual([
+    ["node", "spaces", "Xyne Spaces"],
+    ["note", "/notes/plan.md", "plan"],
   ])
   // ...and both ends of the reading answer about a note exactly as they do
   // about a node: by key, and by the conversation its tie names.
@@ -307,18 +306,6 @@ test("a note olai still holds can be seated on, and one it does not cannot", () 
   expect(carrier.seatableAt("/notes/gone.md")).toBe(false)
   expect(carrier.seatableAt("spaces")).toBe(true)
   expect(carrier.seatableAt("nobody")).toBe(false)
-})
-
-test("the opens switch is written under the word this kind claims until a board says otherwise", () => {
-  const carrier = roster()
-  carrier.seen(BOTH)
-  expect(carrier.opensKey()).toBe(OPENS_TYPE)
-  const migrated = readingOf(setOf({
-    "_olai/Properties.olai":
-      `{"id":"prop-opens","ord":"a0","title":"opens","custom":{"type":"chat-opens"}}`,
-  }))
-  carrier.seen(migrated)
-  expect(carrier.opensKey()).toBe("opens")
 })
 
 test("a note is never tidied: it carries no sleep memo and no sleeping mark", () => {

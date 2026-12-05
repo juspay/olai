@@ -1181,6 +1181,17 @@ export const Talking = Schema.Union([
      */
     queues: Schema.Boolean,
     /**
+     * ... and what the agent PLUGIN declared about a plain message sent while
+     * it works, where the handshake cannot say it (`@olai/plugin-api`'s
+     * `Registering.midTurn`): today only that the running turn `ends` and the
+     * new message is answered. Absent is "not declared".
+     *
+     * Read only where {@link queues} and {@link steers} say nothing: what the
+     * running agent advertised decides first, so the palette's quick send never
+     * says more about a conversation than its own agent said.
+     */
+    midTurn: Schema.optionalKey(Schema.Literal("ends")),
+    /**
      * HOW TO SIGN IN, when the agent offers a way at all — the handshake's
      * `authMethods`, as `@kolu/acp/wire` spells it ({@link AuthMethod}).
      *
@@ -1412,6 +1423,17 @@ export const ChatState = Schema.Struct({
   session: Schema.NullOr(Conversation),
   /** Live attachment lifetime, distinct from the harness's durable session ID. */
   uploadScope: Schema.NullOr(Schema.String),
+  /**
+   * THE SEAT THIS CONVERSATION HAD HAS CLOSED — put to sleep, slept when idle,
+   * or given up for a ninth agent — and nobody has opened it since. Told to
+   * every reading of it by the scheduler that closed it (`../scoped.ts`'s
+   * `close`), with {@link uploadScope} `null`, so a page keeps the rows it has
+   * and sends nothing with a lifetime that is gone. A send, an attachment or a
+   * resend from such a page first asks for the conversation to be opened again
+   * (`conversation.open`); absent on every state of a conversation that is
+   * open, or has never been.
+   */
+  closed: Schema.optionalKey(Schema.Literal(true)),
   /**
    * WHICH NODE AGENT this conversation belongs to, by the node's own id — or
    * `null` for a conversation no node claims, which is nearly every one.

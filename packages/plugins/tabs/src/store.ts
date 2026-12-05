@@ -24,7 +24,9 @@ import { type Accessor, createEffect, createMemo, createRoot, createSignal, mapA
 
 import { readPreference, writePreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
-import { HOME_ROUTE } from "olai-plugin-navigation/routes"
+import { HOME_ROUTE, type Route } from "olai-plugin-navigation/routes"
+import type { TabOwner } from "olai-plugin-navigation/routing"
+import { shownIn, type Finding } from "olai-plugin-navigation/places"
 import { hrefOfWorkspace, lone, panesOf, type Workspace, workspaceOf } from "olai-plugin-navigation/workspace"
 
 import type { Dots, Mark, Tab, TabsState } from "./contract.ts"
@@ -50,6 +52,10 @@ export interface TabsStore extends TabsState {
   /** Mirror the router into the front tab, and keep the stored set written.
    *  The answer stops both. */
   readonly follow: () => () => void
+  /** The doors this set lends navigation (`offerTabs`): a new tab, and the tab
+   *  that already shows a page brought forward. Both answer `false` while no
+   *  strip draws the tabs on a desktop, so the asker opens in place. */
+  readonly owner: TabOwner
 }
 
 /** What a workspace is called before its page says: a page's label, or a
@@ -78,6 +84,7 @@ export const createTabs = (router: Navigation): TabsStore => {
   // would take the survivor's row with its own.
   const [draws, setDraws] = createSignal<ReadonlyArray<{ readonly desktop: Accessor<boolean> }>>([])
   const [dots, setDots] = createSignal<ReadonlyArray<{ readonly dots: Dots }>>([])
+  const [warms, setWarms] = createSignal<ReadonlyArray<{ readonly ids: Accessor<ReadonlySet<string>> }>>([])
   const drawn = createMemo(() => draws().some((row) => row.desktop()), { name: "tabs.drawn" })
   const dotted = createMemo<ReadonlyMap<string, Mark>>(() => {
     // ONE MARK PER TAB, and WHICH one is decided by `rank` rather than by the
@@ -132,16 +139,58 @@ export const createTabs = (router: Navigation): TabsStore => {
 
   const home = (from: TabList) => (): Tab => tabFor(nextId(from), lone(HOME_ROUTE))
 
+  const open: TabsState["open"] = (workspace, options) => {
+    const from = untrack(list)
+    const tab = tabFor(nextId(from), workspace)
+    commit(openTab(from, tab, options?.behind === true && untrack(drawn)))
+    return tab.id
+  }
+
+  /**
+   * THE TAB THAT ALREADY SHOWS A PLACE, brought forward with that pane
+   * focused — the first of the two doors this store lends navigation's rule
+   * for going to a place (`olai-plugin-navigation/places`).
+   *
+   * "SHOWS" IS NAVIGATION'S READING (`shownIn`): a page is its address, in any
+   * pane of a tab; a layout is the same pages in the same order. Each tab's
+   * address is parsed at the press rather than kept, so a tab remembered
+   * across a reload and not drawn yet is found by what it will show. The tab
+   * in front is asked first, and from the router itself, whose panes are
+   * newer than the address the list last mirrored.
+   */
+  const bringForward = (found: Finding): boolean => {
+    if (!untrack(drawn)) return false
+    const from = untrack(list)
+    const shows = (workspace: Workspace) => shownIn(router.routes.href, workspace, found)
+    const here = shows(untrack(router.workspace))
+    if (here >= 0) {
+      router.focus(here)
+      return true
+    }
+    for (const tab of from.tabs) {
+      if (tab.id === from.front) continue
+      const at = shows(workspaceOf(router.routes, tab.href))
+      if (at < 0) continue
+      commit(showTab(from, tab.id))
+      router.focus(at)
+      return true
+    }
+    return false
+  }
+
   return {
     tabs: () => list().tabs,
     front: () => list().front,
     drawn,
     dotted,
-    open: (workspace, options) => {
-      const from = untrack(list)
-      const tab = tabFor(nextId(from), workspace)
-      commit(openTab(from, tab, options?.behind === true && untrack(drawn)))
-      return tab.id
+    open,
+    owner: {
+      open: (workspace) => {
+        if (!untrack(drawn)) return false
+        open(workspace)
+        return true
+      },
+      bringForward,
     },
     show: (id) => commit(showTab(untrack(list), id)),
     step: (delta) => commit(stepFront(untrack(list), delta)),
@@ -165,6 +214,11 @@ export const createTabs = (router: Navigation): TabsStore => {
       setDots((all) => [...all, row])
       return () => setDots((all) => all.filter((one) => one !== row))
     },
+    warm: (ids) => {
+      const row = { ids }
+      setWarms((all) => [...all, row])
+      return () => setWarms((all) => all.filter((one) => one !== row))
+    },
     takeLane: () => runWithOwner(null, () => createRoot((dispose) => {
       // THE LANE FOLLOWS THE STRIP. Below the breakpoint the tabs are kept but
       // not driven, so Back there is the window's — across a reload too — and
@@ -181,6 +235,64 @@ export const createTabs = (router: Navigation): TabsStore => {
           router.switchLane(desk ? front : null)
         },
         { name: "tabs.takeLane" },
+      )
+      /**
+       * TABS DRAWN BEFORE THEY ARE SHOWN, one at a time when the browser is
+       * idle. The next tab to draw is NAMED BY A MEMO whose equality is that
+       * tab's id: one a reading asked for, not the tab in front,
+       * with no lane yet — and only while a lane is in force, which is while
+       * a strip draws the tabs on a desktop. A frame that leaves the answer
+       * where it was (a title mirrored, a tab nobody named opened, others
+       * reordered) never reaches the effect, so the idle wait it is already
+       * holding stands; only a MOVED answer cancels the wait it no longer
+       * wants. The apply waits for an idle moment and has navigation build
+       * that tab's lane hidden (`warmLane`); the lane arriving is what names
+       * the next.
+       *
+       * ...READ IN THREE MEMOS, so no one computation reads both the lanes
+       * and the list the lanes are mirrored into (`follow`'s `tabs.mirror`): a
+       * lane arriving would otherwise run the answer once for the lane and
+       * again for the mirror's write, a frame that disagreed with itself
+       * (Solid's EFFECT_RELAY_TEAR). `asked` is the readings' ids and `waiting`
+       * the list's tabs behind the front, as ids, which a mirror's write never
+       * moves; the address is read when the idle moment comes, so it is the
+       * tab's address then.
+       */
+      const sameIds = (was: ReadonlyArray<string>, now: ReadonlyArray<string>) =>
+        was.length === now.length && was.every((id, at) => id === now[at])
+      const asked = createMemo(() => [...new Set(warms().flatMap((row) => [...row.ids()]))].toSorted(),
+        { name: "tabs.warm.asked", equals: sameIds })
+      const waiting = createMemo(() => {
+        const { tabs, front } = list()
+        return tabs.filter((tab) => tab.id !== front).map((tab) => tab.id)
+      }, { name: "tabs.warm.waiting", equals: sameIds })
+      const nextWarm = createMemo(
+        () => {
+          const wanted = new Set(asked())
+          if (wanted.size === 0) return undefined
+          const behind = waiting()
+          if (router.lane() === null) return undefined
+          const live = new Set(router.lanes().map((lane) => lane.lane()))
+          return behind.find((id) => wanted.has(id) && !live.has(id))
+        },
+        { name: "tabs.warm.next" },
+      )
+      createEffect(
+        nextWarm,
+        (next) => {
+          if (next === undefined) return
+          const warm = () => {
+            const tab = untrack(list).tabs.find((one) => one.id === next)
+            if (tab !== undefined) router.warmLane(next, workspaceOf(router.routes, tab.href))
+          }
+          if (typeof requestIdleCallback === "function") {
+            const handle = requestIdleCallback(warm)
+            return () => cancelIdleCallback(handle)
+          }
+          const handle = setTimeout(warm, 0)
+          return () => clearTimeout(handle)
+        },
+        { name: "tabs.warm" },
       )
       return () => {
         dispose()

@@ -6,8 +6,10 @@ Feature: Legacy pins migrate once at the storage boundary
     And "_olai/Pins.olai" holds a node titled "[Old layout](/s/house.olai/zoom%2F%23install)"
     When I follow the pin "/zoom/#order"
     Then the zoomed node is "order"
+    # Each pin goes to a place: the row's page and the layout each take a tab.
     When I follow the pin "/s/house.olai/zoom%2F%23install"
-    Then there are 2 tabs
+    Then there are 3 tabs
+    And tab 2 is in front
     And the zoomed node in pane 1 is "install"
     When the directory grows a pin to "/#order"
     And I follow the pin "/#order"

@@ -82,6 +82,19 @@ export interface Attention {
 
 export const chatState = serviceTag<Attention>("chat.state")
 
+/**
+ * IS THIS AGENT AWAKE — doing something, with a process behind it?
+ *
+ * FOUR STANDINGS, in the order a person cares about them: it wants you, it is
+ * busy, it is starting, it is ready. The Chats list's question and its dot's
+ * (`browser/agents/Agents.tsx`), the lease that keeps a conversation loaded
+ * (`browser/agents/reading.ts`), and the tab owner's when it decides which
+ * restored tabs to draw ahead of time — so it is on this door rather than in
+ * chat's browser half.
+ */
+export const AWAKE: ReadonlyArray<AgentStanding> = ["needs-you", "working", "waking", "idle"]
+export const awake = (standing: AgentStanding): boolean => AWAKE.includes(standing)
+
 /** The paint of the needs-you dot — the one piece of a standing's look another
  *  row draws (a tab's dot). The rest of the table is chat's (`browser/agents/roster.ts`).
  *

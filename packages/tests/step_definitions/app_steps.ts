@@ -27,8 +27,7 @@ When("I open the app", async function (this: OlaiWorld) {
   await this.open("/");
   // The mount point is the one thing every shape of the app shares, so this
   // separates "the bundle never ran" from "the app rendered the wrong thing".
-  await this.page
-    .locator(ROOT)
+  await this.wholeWindow().locator(ROOT)
     .waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
 });
 
@@ -91,7 +90,7 @@ Given("I mark the wire", function (this: OlaiWorld) {
  * pane is what is measured.
  */
 Then("nothing overflows the pane", async function (this: OlaiWorld) {
-  await this.page.locator(ROOT).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(ROOT).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   const panned = await this.page.evaluate(() =>
     [...document.querySelectorAll("main, aside")]
       .filter((pane) => pane.scrollWidth > pane.clientWidth)

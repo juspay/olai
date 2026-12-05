@@ -9,7 +9,7 @@ import type { AgentChoice } from "../../wire.ts"
 import { createStarts } from "./starts.ts"
 
 const row = (id: string): Row => ({
-  id, title: id, kind: "node", beside: false, file: "house.olai", engine: "claude", session: "session", memory: 0,
+  id, title: id, kind: "node", file: "house.olai", engine: "claude", session: "session", memory: 0,
   standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null,
 })
 const roster = (known: ReadonlyArray<string>): Roster => {

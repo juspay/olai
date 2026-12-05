@@ -50,15 +50,15 @@ const MENU = selector(TESTID.newFileMenu);
 
 const openNewMenu = async (world: OlaiWorld): Promise<void> => {
   await world.showSidebar();
-  const plus = world.page.locator(PLUS);
+  const plus = world.wholeWindow().locator(PLUS);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  if ((await world.page.locator(MENU).count()) === 0) await plus.click();
-  await world.page.locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if ((await world.wholeWindow().locator(MENU).count()) === 0) await plus.click();
+  await world.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 };
 
 const pickFromNewMenu = async (world: OlaiWorld, door: Making): Promise<void> => {
   await openNewMenu(world);
-  await world.page.locator(`${MENU} ${selector(door.testids.open)}`).click();
+  await world.wholeWindow().locator(`${MENU} ${selector(door.testids.open)}`).click();
 };
 
 When("I open the Files + menu", async function (this: OlaiWorld) {
@@ -69,15 +69,15 @@ When("I open the Files + menu", async function (this: OlaiWorld) {
  *  Enter presses it — a real button, not a pointer-only glyph. */
 When("I open the Files + menu from the keyboard", async function (this: OlaiWorld) {
   await this.showSidebar();
-  const plus = this.page.locator(PLUS);
+  const plus = this.wholeWindow().locator(PLUS);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await plus.focus();
   await this.page.keyboard.press("Enter");
-  await this.page.locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the Files + menu offers {string}", async function (this: OlaiWorld, labels: string) {
-  const items = this.page.locator(MENU).getByRole("menuitem");
+  const items = this.wholeWindow().locator(MENU).getByRole("menuitem");
   await this.waitUntil(
     async () => (await items.allInnerTexts()).map((one) => one.trim()).join("|") === labels,
     `the + menu to offer ${labels}`,
@@ -85,7 +85,7 @@ Then("the Files + menu offers {string}", async function (this: OlaiWorld, labels
 });
 
 When("I choose {string} from the Files + menu with the keyboard", async function (this: OlaiWorld, label: string) {
-  const item = this.page.locator(MENU).getByRole("menuitem", { name: label, exact: true });
+  const item = this.wholeWindow().locator(MENU).getByRole("menuitem", { name: label, exact: true });
   await item.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // Arrow to it rather than click: the menu is a keyboard surface too.
   for (let step = 0; step < 4 && !(await item.evaluate((el) => el.hasAttribute("data-highlighted"))); step++) {
@@ -95,19 +95,19 @@ When("I choose {string} from the Files + menu with the keyboard", async function
 });
 
 Then("the Files + menu is shut and the + has focus", async function (this: OlaiWorld) {
-  await this.page.locator(MENU).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(MENU).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
   await this.waitUntil(
-    async () => await this.page.locator(PLUS).evaluate((el) => document.activeElement === el),
+    async () => await this.wholeWindow().locator(PLUS).evaluate((el) => document.activeElement === el),
     "focus to return to the Files +",
   );
-  assert.strictEqual(await this.page.locator(PLUS).getAttribute("aria-expanded"), "false");
+  assert.strictEqual(await this.wholeWindow().locator(PLUS).getAttribute("aria-expanded"), "false");
 });
 
 Then("the new {word} box has the caret", async function (this: OlaiWorld, kind: string) {
   const path = selector(making(kind).testids.path);
-  await this.page.locator(path).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(path).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
-    async () => await this.page.locator(path).evaluate((el) => document.activeElement === el),
+    async () => await this.wholeWindow().locator(path).evaluate((el) => document.activeElement === el),
     `the caret to be in the new ${kind} box`,
   );
 });
@@ -119,12 +119,12 @@ const boxOf = async (world: OlaiWorld, kind: string) => {
   const door = making(kind);
   await world.showSidebar();
   const path = selector(door.testids.path);
-  if ((await world.page.locator(path).count()) === 0) {
+  if ((await world.wholeWindow().locator(path).count()) === 0) {
     // The way in is the Files heading's `+` and the kind's item in the
     // menu it opens (`../../src/NewMenu.tsx`).
     await pickFromNewMenu(world, door);
   }
-  const box = world.page.locator(path);
+  const box = world.wholeWindow().locator(path);
   await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return box;
 };
@@ -148,7 +148,7 @@ When(
 When(
   "I submit the new {word} box while updates are delayed",
   async function (this: OlaiWorld, kind: string) {
-    await this.page.locator(selector(making(kind).testids.path)).press("Enter");
+    await this.wholeWindow().locator(selector(making(kind).testids.path)).press("Enter");
   },
 );
 
@@ -169,14 +169,14 @@ Then("the new {word} box is ready", async function (this: OlaiWorld, kind: strin
 });
 
 Then("the arriving document editor leaves the new document box focused", async function (this: OlaiWorld) {
-  await this.page.locator(selector(TESTID.documentEditor)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(selector(MAKING_DOCUMENT("markdown").testids.path)).evaluate(
+  await this.wholeWindow().locator(selector(TESTID.documentEditor)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await this.wholeWindow().locator(selector(MAKING_DOCUMENT("markdown").testids.path)).evaluate(
     (box) => document.activeElement === box,
   ), true, "a delayed document body must not take focus from the next filename");
 });
 
 Then("the new {word} box has no refusal", async function (this: OlaiWorld, kind: string) {
-  assert.strictEqual(await this.page.locator(selector(making(kind).testids.said)).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(selector(making(kind).testids.said)).count(), 0);
 });
 
 When(
@@ -215,7 +215,7 @@ Then(
 Then(
   "the new {word} box still holds {string}",
   async function (this: OlaiWorld, kind: string, file: string) {
-    const box = this.page.locator(selector(making(kind).testids.path));
+    const box = this.wholeWindow().locator(selector(making(kind).testids.path));
     await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await box.inputValue(), file, `the new ${kind} box`);
   },
@@ -231,7 +231,7 @@ Then(
 Then(
   "the sidebar is open with the new {word} box in it",
   async function (this: OlaiWorld, kind: string) {
-    const sidebar = this.page.locator(SIDEBAR);
+    const sidebar = this.wholeWindow().locator(SIDEBAR);
     await sidebar.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await sidebar.getAttribute("data-open"), "true", "the sidebar is drawn shut");
     await sidebar
@@ -245,7 +245,7 @@ Then(
   async function (this: OlaiWorld, kind: string) {
     const path = selector(making(kind).testids.path);
     await this.waitUntil(
-      async () => (await this.page.locator(path).count()) === 0,
+      async () => (await this.wholeWindow().locator(path).count()) === 0,
       `the new ${kind} box to be put away`,
     );
   },
@@ -268,7 +268,7 @@ Then(
 Then(
   "the new {word} box asks for a Done key and no corrections",
   async function (this: OlaiWorld, kind: string) {
-    const box = this.page.locator(selector(making(kind).testids.path));
+    const box = this.wholeWindow().locator(selector(making(kind).testids.path));
     await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await box.getAttribute("enterkeyhint"), "done", `the new ${kind} box's enterkeyhint`);
     assert.strictEqual(await box.getAttribute("inputmode"), null, `the new ${kind} box asks for no special keyboard`);

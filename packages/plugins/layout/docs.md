@@ -107,7 +107,9 @@ When layout starts again it re-reads the stored widths and preferences, includin
 <details>
 <summary>What a tab keeps when you switch tabs</summary>
 
-The frame draws one host per open page and one subtree per pane, so switching tabs hides and shows pages rather than loading them again. Splitting a pane, reordering panes, closing a neighbouring pane, collapsing a pane and crossing between phone and desktop width all leave the surviving pages loaded.
+The frame keeps one place in the page for each open page and one for each pane, so switching tabs hides and shows pages rather than loading them again. One tab you have not opened yet can be built off screen while the browser is idle, so your first press on it draws at once ([tabs.md](tabs.md)).
+
+Splitting a pane, reordering panes, closing a neighbouring pane, collapsing a pane and crossing between phone and desktop width all leave the surviving pages loaded.
 
 A single page scrolls the window, and split columns scroll independently. A column hidden behind another tab comes back to what you were reading rather than to a pixel position. The frame remembers which element was at the top of the column and puts it back, allowing for a pinned heading that changed size meanwhile. Collapsing the desktop sidebar hides its contents and keeps the calendar's month and its subscriptions running.
 

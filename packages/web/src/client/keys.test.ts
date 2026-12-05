@@ -539,6 +539,24 @@ test("Tab belongs to a listing box only when that caller opts in", () => {
   expect(listKey(event, true)).toBe("cycle")
 })
 
+test("Cmd/Ctrl + Enter is a box's second way only when that box asks for it, on each platform's own modifier", () => {
+  const enter = (mods: { meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean }) =>
+    ({ key: "Enter", altKey: mods.alt ?? false, ctrlKey: mods.ctrl ?? false, metaKey: mods.meta ?? false, shiftKey: mods.shift ?? false }) as KeyboardEvent
+  // A completion list, and any box that did not ask: nothing, so the row's mark stands.
+  expect(listKey(enter({ ctrl: true }))).toBeNull()
+  expect(listKey(enter({ ctrl: true }), true)).toBeNull()
+  // The palette's box asks.
+  expect(listKey(enter({ ctrl: true }), true, true, "Linux x86_64")).toBe("second")
+  expect(listKey(enter({ meta: true }), true, true, "MacIntel")).toBe("second")
+  // The other platform's modifier, Shift, or Alt is not it.
+  expect(listKey(enter({ meta: true }), true, true, "Linux x86_64")).toBeNull()
+  expect(listKey(enter({ ctrl: true }), true, true, "MacIntel")).toBeNull()
+  expect(listKey(enter({ ctrl: true, shift: true }), true, true, "Linux x86_64")).toBeNull()
+  expect(listKey(enter({ ctrl: true, alt: true }), true, true, "Linux x86_64")).toBeNull()
+  // A bare Enter is still the take.
+  expect(listKey(enter({}), true, true, "Linux x86_64")).toBe("take")
+})
+
 test("a registered chord is matched by the core table's rule, Shift exactly and the key a hand reaches for", () => {
   const table = [{ key: ".", shift: true, id: "next" }, { key: "x", shift: true, id: "close" }]
   const shifted = (k: string, code: string, mods: Parameters<typeof key>[1]) => ({ ...key(k, mods), code }) as KeyboardEvent

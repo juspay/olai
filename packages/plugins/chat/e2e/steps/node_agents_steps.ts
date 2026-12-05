@@ -40,6 +40,8 @@ import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@ol
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
+import { openAsleep, revealChat } from "./node_agent_sidebar_steps.ts";
+import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 const ROSTER = selector(PLUGIN_TESTID.agentRoster);
 const ROW = selector(PLUGIN_TESTID.agentRow);
@@ -49,36 +51,61 @@ const REFUSED = selector(PLUGIN_TESTID.agentRefused);
 const CHAT_SESSIONS = selector(PLUGIN_TESTID.chatSessions);
 const CHAT_INPUT = selector(PLUGIN_TESTID.chatInput);
 
-/** One roster row, by the node it is about. */
 const rowFor = (world: OlaiWorld, node: string) =>
-  world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(node))}`);
+  world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(node))}`);
+/**
+ * ONE ROW'S READING, WAITED FOR WHEREVER THE LIST KEEPS THAT ROW.
+ *
+ * **Chats** draws the chats holding a seat; the rest are under the folded
+ * **Asleep** line (`./node_agent_sidebar_steps.ts`'s `revealChat`). A chat
+ * put to sleep mid-scenario crosses from one to the other, so the fold is
+ * opened inside the wait rather than before it — a row read once at the start
+ * would be a row that has left by the time the answer arrives.
+ */
+const untilRow = async (
+  world: OlaiWorld,
+  node: string,
+  reading: (row: Locator) => Promise<boolean>,
+  said: string,
+): Promise<Locator> => {
+  const row = rowFor(world, node);
+  await world.waitUntil(async () => {
+    if (await row.count() === 0) { await openAsleep(world); return false; }
+    return await reading(row);
+  }, said);
+  return row;
+};
+const seatOf = async (world: OlaiWorld, node: string): Promise<Locator> =>
+  untilRow(world, node, async (row) => await row.isVisible(), `the Chats row for ${node} to be drawn`);
 
 /** ... and one door, by the same id — which is the point of them sharing it. */
 const doorFor = (world: OlaiWorld, node: string) =>
-  world.page.locator(`${DOOR}${attr("data-agent", world.nodeId(node))}`);
+  world.wholeWindow().locator(`${DOOR}${attr("data-agent", world.nodeId(node))}`);
 
 Then(
   "the agents roster lists {string}",
   async function (this: OlaiWorld, node: string) {
     await this.showSidebar();
-    await rowFor(this, node).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await (await seatOf(this, node)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 
 /** ... and the same claim for a node that is NOT in the roster — the plain
  *  half of the release: a node whose binding is off is not offered as an
- *  agent any more. Waited for, because the row leaves on a revision. */
+ *  agent any more. Waited for, because the row leaves on a revision. The
+ *  fold is opened first: a row the list keeps under it is still a row. */
 Then(
   "the agents roster has no row for {string}",
   async function (this: OlaiWorld, node: string) {
     await this.showSidebar();
+    await openAsleep(this);
     await rowFor(this, node).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
   },
 );
 
 Then("the agents roster is not drawn", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(ROSTER).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(ROSTER).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 /** How many node agents the column lists — the half presence cannot answer, and
@@ -87,10 +114,13 @@ Then(
   "the agents roster holds {int} agents",
   async function (this: OlaiWorld, many: number) {
     await this.showSidebar();
+    // THE FOLD IS OPENED ON EVERY LOOK, not once: rows the vault has only just
+    // tied arrive asleep, under a fold that may not have been drawn yet when
+    // the step began, and a shut fold would answer with a number that is not
+    // the list's.
     await this.waitUntil(
-      async () => (await this.page.locator(`${ROSTER} ${ROW}`).count()) === many,
-      `the roster to hold ${many} agents, and it holds ${await this.page
-        .locator(`${ROSTER} ${ROW}`)
+      async () => { await openAsleep(this); return (await this.wholeWindow().locator(`${ROSTER} ${ROW}`).count()) === many },
+      `the roster to hold ${many} agents, and it holds ${await this.wholeWindow().locator(`${ROSTER} ${ROW}`)
         .count()}`,
     );
   },
@@ -100,12 +130,12 @@ Then(
   "the agent {string} stands {string}",
   async function (this: OlaiWorld, node: string, standing: string) {
     await this.showSidebar();
-    const row = rowFor(this, node);
-    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.waitUntil(
-      async () => (await row.getAttribute("data-standing")) === standing,
-      `the agent ${node} to stand ${standing}, and it stands ${await row.getAttribute("data-standing")}`,
-    );
+    // A ROW CAN LEAVE BETWEEN THE COUNT AND THE READ: a chat falling asleep
+    // moves under the **Asleep** fold, and a read that waited out the whole
+    // action timeout for the row it was handed would outlast this step's own
+    // wait. Asked again on the next look instead.
+    await untilRow(this, node, async (row) => await row.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing,
+      `the agent ${node} to stand ${standing}`);
   },
 );
 
@@ -113,7 +143,7 @@ Then(
   "the agent {string} is named {string}",
   async function (this: OlaiWorld, node: string, name: string) {
     await this.showSidebar();
-    const row = rowFor(this, node);
+    const row = await seatOf(this, node);
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.match((await row.innerText()).replaceAll("\n", " "), new RegExp(name));
   },
@@ -198,7 +228,7 @@ Then(
 When("I press the agent {string}", async function (this: OlaiWorld, node: string) {
   await this.showSidebar();
   this.activeAgent = node;
-  await this.press(rowFor(this, node));
+  await this.press(await seatOf(this, node));
 });
 When("I press the agent {string} in its outline", async function (this: OlaiWorld, node: string) {
   this.activeAgent = node;
@@ -224,12 +254,8 @@ Then(
   "the Chats row {string} is unread",
   async function (this: OlaiWorld, node: string) {
     await this.showSidebar();
-    const row = rowFor(this, node);
-    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.waitUntil(
-      async () => (await row.getAttribute("data-unread")) === "true",
-      `the Chats row for ${node} to be marked unread`,
-    );
+    await untilRow(this, node, async (row) => await row.getAttribute("data-unread") === "true",
+      `the Chats row for ${node} to be marked unread`);
   },
 );
 
@@ -237,12 +263,8 @@ Then(
   "the Chats row {string} is not unread",
   async function (this: OlaiWorld, node: string) {
     await this.showSidebar();
-    const row = rowFor(this, node);
-    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.waitUntil(
-      async () => (await row.getAttribute("data-unread")) === null,
-      `the Chats row for ${node} to stop being marked unread`,
-    );
+    await untilRow(this, node, async (row) => await row.getAttribute("data-unread") === null,
+      `the Chats row for ${node} to stop being marked unread`);
   },
 );
 
@@ -254,34 +276,24 @@ Then(
   "the Chats row {string} says it is unread",
   async function (this: OlaiWorld, node: string) {
     await this.showSidebar();
-    const row = rowFor(this, node);
-    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.waitUntil(
-      async () => (await row.innerText()).includes("Unread"),
-      `the Chats row for ${node} to say it is unread, and it reads ` +
-        `${JSON.stringify((await row.innerText()).replaceAll("\n", " "))}`,
-    );
+    await untilRow(this, node, async (row) => (await row.innerText()).includes("Unread"),
+      `the Chats row for ${node} to say it is unread`);
   },
 );
 
-/** ...AND A SLEEPING ROW WEARS NO DOT: the Chats dot says one thing only —
- *  this agent is AWAKE, holding one of the eight seats — so an asleep,
- *  unbound or stopped row draws nothing, and the unread mark remains the
- *  title's weight and the word in its text rather than a second mark.
- *  Counted by the role a dot answers to (`role="img"`; the engine's own glyph
- *  is `aria-hidden`), which is what a scenario can count that a reader can
- *  see. */
+/** ...AND A ROW WITH NO SEAT WEARS NO DOT: the Chats dot says how a SEATED
+ *  chat stands — awake, or stopped with its seat still open — so an asleep or
+ *  unbound row draws nothing, and the unread mark remains the title's weight
+ *  and the word in its text rather than a second mark. Counted by the role a
+ *  dot answers to (`role="img"`; the engine's own glyph is `aria-hidden`),
+ *  which is what a scenario can count that a reader can see. */
 Then("the Chats row {string} wears no dot", async function (this: OlaiWorld, node: string) {
   await this.showSidebar();
-  const row = rowFor(this, node);
-  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(
-    async () => await row.getByRole("img").count() === 0,
-    `the Chats row for ${node} to draw no standing mark`,
-  );
+  await untilRow(this, node, async (row) => await row.getByRole("img").count() === 0,
+    `the Chats row for ${node} to draw no standing mark`);
 });
 
-/** ...AND AN AWAKE ONE WEARS ITS OWN. Named rather than coloured: the dot
+/** ...AND A SEATED ONE WEARS ITS OWN. Named rather than coloured: the dot
  *  carries the standing's label for a reader who cannot see it
  *  (`roster.ts`'s `LOOK`), which is also the one thing a scenario can assert
  *  without asserting about a class name. */
@@ -289,12 +301,8 @@ Then(
   "the Chats row {string} wears the {string} dot",
   async function (this: OlaiWorld, node: string, label: string) {
     await this.showSidebar();
-    const row = rowFor(this, node);
-    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.waitUntil(
-      async () => await row.getByRole("img", { name: label, exact: true }).count() === 1,
-      `the Chats row for ${node} to wear the ${label} dot`,
-    );
+    await untilRow(this, node, async (row) => await row.getByRole("img", { name: label, exact: true }).count() === 1,
+      `the Chats row for ${node} to wear the ${label} dot`);
   },
 );
 
@@ -306,7 +314,7 @@ Then(
  *  have arrived before the route moved. */
 Then("the agents roster says nothing", async function (this: OlaiWorld) {
   await this.showSidebar();
-  assert.strictEqual(await this.page.locator(REFUSED).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(REFUSED).count(), 0);
 });
 
 /** ... and the other face of the same press: the DOOR under the agent's own
@@ -337,7 +345,7 @@ const OPENS = ["This conversation is the node agent for"];
  *  assertion that BOTH halves happened: the notice a person reads, and the
  *  lines the agent was actually handed. */
 const taughtTimes = async (world: OlaiWorld): Promise<number> => {
-  const said = await world.page.locator("body").innerText();
+  const said = await world.wholeWindow().locator("body").innerText();
   const times = OPENS.reduce((sum, opens) => sum + said.split(opens).length - 1, 0);
   return Math.floor(times / 2);
 };
@@ -360,7 +368,7 @@ Then(
 Then(
   "the contract names {string} and its subtree",
   async function (this: OlaiWorld, title: string) {
-    const said = await this.page.locator("body").innerText();
+    const said = await this.wholeWindow().locator("body").innerText();
     for (const [words, claim] of [
       [title, `the contract to name ${JSON.stringify(title)}`],
       ["own note is your charter", "the contract to make the node's note the charter"],
@@ -382,7 +390,7 @@ Then(
  *  says the prompt back, so each reminder is on the page twice — olai's
  *  notice, and the agent's echo of the message it rode under. */
 const remindedTimes = async (world: OlaiWorld, words: string): Promise<number> => {
-  const said = await world.page.locator("body").innerText();
+  const said = await world.wholeWindow().locator("body").innerText();
   return Math.floor((said.split(words).length - 1) / 2);
 };
 
@@ -469,7 +477,7 @@ Then(
  *  that body is drawn, so an unscoped `getByRole` would be ambiguous exactly
  *  where the trap scenarios live. */
 const confirmFresh = async (world: OlaiWorld) => {
-  await world.page.getByRole("group", { name: "Confirm fresh start", exact: true })
+  await world.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true })
     .getByRole("button", { name: "Start fresh chat", exact: true }).click();
 };
 
@@ -489,7 +497,7 @@ When("I start a fresh session with {string}", async function (this: OlaiWorld, e
   const fresh = this.chat(FRESH);
   await fresh.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await fresh.first().click();
-  await this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
   await confirmFresh(this);
 });
 
@@ -563,14 +571,16 @@ Then(
   async function (this: OlaiWorld, title: string) {
     assert.ok(this.activeAgent);
     const id = this.nodeId(this.activeAgent);
-    const line = this.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", id)}`);
+    const line = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", id)}`);
     // THE PAGE'S AGENT LINE: in its head on a node's page and a phone's chat
-    // page, the status bar on the composer of a desktop chat page.
-    const agentLine = this.page.locator(`${selector(PLUGIN_TESTID.agentPageHead)}${attr("data-agent", id)}, ${selector(PLUGIN_TESTID.agentPageFoot)}${attr("data-agent", id)} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first();
+    // page, the status bar on the composer of a desktop chat page. IN THE TAB
+    // IN FRONT, like the fold above: a chat's own tab drawn behind it holds a
+    // page head and a title too, and the panel a person reads is the front one.
+    const agentLine = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentPageHead)}${attr("data-agent", id)}, ${selector(PLUGIN_TESTID.agentPageFoot)}${attr("data-agent", id)} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first();
     // The conversation's two page faces name their subject in one line each:
     // the node's own page heads with the node's title, and the chat's own page
     // heads with the name of the item the chat belongs to.
-    const titled = this.page.locator(`${ZOOM_TITLE}, ${selector(PLUGIN_TESTID.chatPageTitle)}`).first();
+    const titled = this.frontLane().locator(`${ZOOM_TITLE}, ${selector(PLUGIN_TESTID.chatPageTitle)}`).first();
     await this.waitUntil(
       async () => (await line.count()) > 0
         ? (await line.getAttribute("aria-label")) === title
@@ -691,7 +701,7 @@ Then("the node session control counts {int} conversations", async function (this
 
 Then("the agent {string} remains {string} across two idle deadlines", async function (this: OlaiWorld, node: string, standing: string) {
   assert.ok(this.fastNodeIdle, "this observation requires @node-idle-fast");
-  const row = this.page.locator(`${ROW}${attr("data-agent", this.nodeId(node))}`);
+  const row = this.wholeWindow().locator(`${ROW}${attr("data-agent", this.nodeId(node))}`);
   const until = Date.now() + FAST_NODE_IDLE_MS * 2;
   do {
     assert.equal(await row.getAttribute("data-standing"), standing);
@@ -699,17 +709,31 @@ Then("the agent {string} remains {string} across two idle deadlines", async func
   } while (Date.now() < until);
 });
 
+/** THE ROW'S FOLD, FOLDED. On master the press opened the chat in the same
+ *  tab, so coming back to the outline found the fold the scenario had opened;
+ *  a Chats press now opens the chat's own tab, whose outline may never have
+ *  had the fold open. The standing is pressed only when it says the fold is
+ *  open, and the claim is the fold gone either way. */
 When("I fold node agent {string}", async function (this: OlaiWorld, node: string) {
   await returnToOutline(this, node);
-  const standing = this.page.locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(node))}`);
-  await this.press(standing);
-  await this.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`).waitFor({ state: "hidden" });
+  const standing = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(node))}`);
+  await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if (await standing.getAttribute("aria-expanded") === "true") await this.press(standing);
+  // GONE FROM THE WINDOW, which is the claim: no fold of this chat is drawn
+  // anywhere a person could see it. Counted rather than waited on as one
+  // element, since a tab behind may hold the row too.
+  const fold = `${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`;
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${fold}:visible`).count()) === 0,
+    `no fold of ${node} to be drawn`);
 });
 
+/** THE ROW'S OWN FACES, IN THE TAB IN FRONT. A press on a chat opens its own
+ *  tab, and the tab it was pressed from is drawn still — so a face addressed
+ *  across the whole window is two elements, neither of them wrong. */
 const asideFor = (world: OlaiWorld, node: string) =>
-  world.page.locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
+  world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
 const startFor = (world: OlaiWorld, node: string) =>
-  world.page.locator(`${selector(PLUGIN_TESTID.agentStart)}${attr("data-agent", world.nodeId(node))}`);
+  world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStart)}${attr("data-agent", world.nodeId(node))}`);
 Then("the aside on {string} stands {string}", async function (this: OlaiWorld, node: string, standing: string) {
   await this.waitUntil(async () => await asideFor(this, node).getAttribute("data-standing") === standing, "the aside standing to arrive");
 });
@@ -741,16 +765,16 @@ Then("the agent start pill on {string} is absent", async function (this: OlaiWor
   await startFor(this, node).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 Then("node agent {string} is unfolded", async function (this: OlaiWorld, node: string) {
-  await this.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("the agent engine menu offers {string}", async function (this: OlaiWorld, engine: string) {
-  await this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I type the binding for remembered conversation {string} into the property editor", async function (this: OlaiWorld, name: string) {
   const id = notedSessions.get(this)?.get(name);
   assert.ok(id, `no conversation remembered as ${name}`);
-  const editor = this.page.locator(PROP_EDIT);
+  const editor = this.frontLane().locator(PROP_EDIT);
   await editor.fill(`claude:${id}`);
   await editor.press("Enter");
 });
@@ -773,8 +797,11 @@ When("I name the chat tie of remembered conversation {string} on {string}", asyn
 
 Then("all bound node agents are asleep", async function (this: OlaiWorld) {
   await this.showSidebar();
+  // EVERY ROW, the asleep ones included: they sit under the **Asleep** fold,
+  // and a shut fold holds none of them.
   await this.waitUntil(async () => {
-    const standings = await this.page.locator(`${ROSTER} ${ROW}`).evaluateAll(rows =>
+    await openAsleep(this);
+    const standings = await this.wholeWindow().locator(`${ROSTER} ${ROW}`).evaluateAll(rows =>
       rows.map(row => row.getAttribute("data-standing")).filter(value => value !== "unbound"));
     return standings.length > 0 && standings.every(value => value === "asleep");
   }, "every bound node agent to remain asleep before a conversation is opened");
@@ -845,7 +872,7 @@ Then("the node {string} keeps the session {string} in file {string}", async func
  *  see rather than through a test id nothing draws any more. */
 Then("the Unassigned row and list are absent", async function (this: OlaiWorld) {
   await this.showSidebar();
-  assert.equal(await this.page.getByRole("button", { name: /^Unassigned/ }).count(), 0);
+  assert.equal(await this.wholeWindow().getByRole("button", { name: /^Unassigned/ }).count(), 0);
 });
 
 When("a terminal stores a conversation titled {string}", function (this: OlaiWorld, title: string) {
@@ -914,37 +941,37 @@ When("I begin opening the past session {string}", async function(this: OlaiWorld
 
 When("I request a fresh session without confirming", async function (this: OlaiWorld) {
   await this.chat(FRESH).first().click();
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
+  await this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
 });
 
 /** What the confirmation says will happen — the sentence that makes the
  *  gesture safe to press, read where it is asked. */
 Then("the fresh-session confirmation says {string}", async function (this: OlaiWorld, words: string) {
-  const asking = this.page.getByRole("group", { name: "Confirm fresh start", exact: true });
+  const asking = this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true });
   await asking.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => oneLine(await asking.innerText()).includes(words),
     `the fresh-session confirmation to say ${JSON.stringify(words)}`);
 });
 
 When("I cancel the fresh session", async function (this: OlaiWorld) {
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
 When("I confirm the fresh session", async function (this: OlaiWorld) {
-  await this.page.getByRole("button", { name: "Start fresh chat", exact: true }).click();
+  await this.frontLane().getByRole("button", { name: "Start fresh chat", exact: true }).click();
 });
 
 Then("the fresh-session confirmation is absent", async function (this: OlaiWorld) {
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "hidden" });
+  await this.wholeWindow().getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "hidden" });
 });
 
 When("I request a fresh session with {string} without confirming", async function (this: OlaiWorld, engine: string) {
   await this.chat(FRESH).first().click();
-  await this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
+  await this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
 });
 
 When("I open the fresh-session engine menu", async function (this: OlaiWorld) {
   await this.chat(FRESH).first().click();
-  await this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu)).waitFor({ state: "visible" });
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).waitFor({ state: "visible" });
 });

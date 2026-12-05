@@ -41,13 +41,13 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     Then the Chats thumb counts nobody
     When I tap the thumb "Chats"
     Then the directory drawer is open with a scrim
-    # Chats stands below the files in the column, so with nobody waiting the
-    # thumb puts the caret on the Chats list and the drawer scrolls to it.
+    # The thumb lands on the Chats list whether or not a chat is waiting, and
+    # the drawer scrolls to it.
     And the caret is on Chats, in view
     And there should be no page errors
 
   @phone @scratch:chat
-  Scenario: The Chats thumb counts the agents waiting on a person and lands on them
+  Scenario: The Chats thumb counts the agents waiting on a person and lands on the list
     Given I open the outline "house.olai"
     When I hold a finger on the node "install"
     Then the node menu is open
@@ -58,7 +58,27 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And the Chats thumb counts 1 waiting
     When I tap the thumb "Chats"
     Then the directory drawer is open with a scrim
-    And the caret is on Needs you
+    And the caret is on Chats, in view
+    And there should be no page errors
+
+  # A chat whose agent has stopped is owed nothing: it keeps its seat in the
+  # list and says "Not running" there, and the thumb's badge stays away.
+  @phone @scratch:chat
+  Scenario: A chat whose agent has gone is not counted on the thumb
+    Given I open the outline "house.olai"
+    When I hold a finger on the node "install"
+    Then the node menu is open
+    When I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "install the cabinets"
+    # Read on the chat itself, so the drawer stays shut until the thumb opens
+    # it: the row's "Not running" below is what says the chat has gone.
+    When I ask the agent "crash"
+    Then the chat eventually shows "the agent exited"
+    And the Chats thumb counts nobody
+    When I tap the thumb "Chats"
+    Then the directory drawer is open with a scrim
+    And the caret is on Chats, in view
+    And the Chats row "install" says "Not running"
     And there should be no page errors
 
   @phone @scratch:empty

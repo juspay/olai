@@ -79,6 +79,24 @@ export type Uploaded =
   | { readonly _tag: "refused"; readonly failure: OpFailure }
   | { readonly _tag: "gone" }
 
+/**
+ * WHAT A GESTURE WAITING ON THE CONVERSATION IS ANSWERED WITH: the upload
+ * lifetime it goes out under, or why there is none. `why` is the OPEN'S OWN
+ * REASON where the open gave one — "all eight agents are awake", a sign-in the
+ * agent asked for — so every face that draws the refusal draws the reason the
+ * page would, and not a sentence of this file's standing in for it.
+ */
+export type Lifetime = { readonly scope: string } | { readonly why: string }
+
+/** Said only where no reason came with the refusal: the page went, or the
+ *  open answered with a conversation still closed. */
+const DID_NOT_OPEN = "The chat didn't open."
+
+/** The upload lifetime a conversation is open under, or `null` while it is
+ *  refused, closed, or not yet given one. */
+export const openScope = (state: Pick<ChatState, "unopened" | "closed" | "uploadScope">): string | null =>
+  state.unopened === null && state.closed !== true ? state.uploadScope : null
+
 export interface Chat {
   readonly ui: ConversationUI
   /** Where the conversation stands: session, model, commands, whether a turn
@@ -169,6 +187,12 @@ export interface Chat {
    *  rub out the last one's. The caller collects them and says them once
    *  ({@link Chat.refuse}). */
   readonly attach: (file: File, progress?: UploadProgress) => Promise<Uploaded>
+  /** THE UPLOAD LIFETIME A GESTURE WILL USE: the one the state holds, or —
+   *  for a conversation closed under the page — the one it gets once it is
+   *  asked to open, or why it did not open, in the open's own words. What an
+   *  attachment's chips are filed under is decided before the first chunk
+   *  goes. */
+  readonly lifetime: () => Promise<Lifetime>
   /** Try a message the agent would not take again — `id` is the row's own key,
    *  and the SERVER still holds the prompt behind it. Nothing is rebuilt here:
    *  the row carries its pictures by name, and a retry assembled from what is
@@ -675,29 +699,72 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * two flushes for a queue with one reader. A gesture is only parked when
    * this reading is NOT open, so the open itself is what wakes the drain.
    */
-  let awaiting: Array<(scope: string | null) => void> = []
-  const drain = (scope: string | null): void => {
+  let awaiting: Array<(answer: Lifetime) => void> = []
+  const drain = (answer: Lifetime): void => {
     const held = awaiting
     awaiting = []
-    for (const settle of held) settle(scope)
+    for (const settle of held) settle(answer)
   }
   let disposed = false
   onCleanup(() => {
     disposed = true
-    drain(null)
+    drain({ why: DID_NOT_OPEN })
   })
-  createEffect(() => {
+  createEffect((): Lifetime | null => {
     const current = served()
-    if (current.unopened === null && (("session" in conv ? current.session?.id !== conv.session : current.session === null) || current.uploadScope === null)) return null
-    return { scope: current.unopened === null ? current.uploadScope : null }
+    if (current.unopened !== null) return { why: current.unopened.why }
+    if (("session" in conv ? current.session?.id !== conv.session : current.session === null) || current.uploadScope === null) return null
+    return { scope: current.uploadScope }
   }, ready => {
-    if (ready !== null) drain(ready.scope)
+    if (ready !== null) drain(ready)
   })
-  const sendingScope = (): Promise<string | null> => {
+  /**
+   * A CONVERSATION CLOSED UNDER THIS PAGE IS OPENED BY ACTING ON IT. The
+   * server told this reading its seat closed — put to sleep, slept when idle,
+   * given up for a ninth agent — and took the upload lifetime with it
+   * ({@link ChatState}'s `closed`), so a gesture that needs one asks for the
+   * conversation to be opened, once however many are waiting, and parks until
+   * the new lifetime or the refusal arrives on the state. Nothing asks while
+   * nobody acts: a chat put to sleep stays asleep.
+   */
+  let opening = false
+  const askOpen = (): void => {
+    if (opening) return
+    opening = true
+    run(
+      chatWire().procedures.conversation.open({ conv }),
+      (failure) => {
+        opening = false
+        setRefused(failure)
+        drain({ why: failure.message })
+      },
+      // THE ANSWER SETTLES WHAT WAITED, whatever it says: the new lifetime
+      // sends them on at once, and a conversation still closed, or refused,
+      // gives them back with their words kept and the open's own reason —
+      // nothing is left parked on an open that will not come.
+      (answer) => {
+        opening = false
+        const scope = openScope(answer)
+        drain(answer.unopened !== null ? { why: answer.unopened.why }
+          : scope !== null ? { scope }
+          : { why: DID_NOT_OPEN })
+      },
+    )
+  }
+  /** A KEPT READING'S REFUSAL IS SOMEBODY ELSE'S ATTEMPT, told to it: a kept
+   *  reading opens nothing, so a refusal it carries is the last open some
+   *  other reading asked for. A person acting on it again asks again — the
+   *  seat that was not free may be now. A reading of its own refused is
+   *  answered at once: its attempt waits for a seat by itself, and every
+   *  other refusal is the page's to offer a retry for. */
+  const keeps = "kept" in conv && conv.kept === true
+  const sendingScope = (): Promise<Lifetime> => {
     const current = served()
-    if (disposed || current.unopened !== null) return Promise.resolve(null)
-    if (("session" in conv ? current.session?.id === conv.session : current.session !== null) && current.uploadScope !== null) return Promise.resolve(current.uploadScope)
-    const { promise, resolve } = Promise.withResolvers<string | null>()
+    if (disposed) return Promise.resolve({ why: DID_NOT_OPEN })
+    if (current.unopened !== null && !keeps) return Promise.resolve({ why: current.unopened.why })
+    if (current.unopened === null && ("session" in conv ? current.session?.id === conv.session : current.session !== null) && current.uploadScope !== null) return Promise.resolve({ scope: current.uploadScope })
+    if (current.closed === true || current.unopened !== null) askOpen()
+    const { promise, resolve } = Promise.withResolvers<Lifetime>()
     awaiting.push(resolve)
     return promise
   }
@@ -799,11 +866,12 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
       setPendingSends(count => count + 1)
       try {
         setRefused(null)
-        const scope = await sendingScope()
-        if (scope === null) {
-          setRefused(new UsageFailure({ reason: "The chat didn't open. Your message was kept." }))
+        const opened = await sendingScope()
+        if ("why" in opened) {
+          setRefused(new UsageFailure({ reason: `${opened.why} Your message was kept.` }))
           return false
         }
+        const scope = opened.scope
         const outcome = await runAsync(chatWire().procedures.conversation.send({
           conv,
           scope,
@@ -822,6 +890,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     // The chunk loop is a composed effect ({@link ./attach.ts}) rather than a
     // verb of its own: what a caller waits for is the path, because it is what
     // the next `send` carries.
+    lifetime: sendingScope,
     attach: (file, progress) =>
       new Promise<Uploaded>((resolve) => {
         // WHICH conversation this is being attached to, read before the first
@@ -832,26 +901,35 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
         // below has cleared what belonged to it. Answering `gone` then is the
         // honest thing: the file is gone, and a chip for it would offer a send
         // the server would refuse.
-        const asked = state().uploadScope
-        if (asked === null) return resolve({ _tag: "gone" })
-        run(
-          attaching(file, (chunk) => chatWire().procedures.conversation.attach({ ...chunk, conv, uploadScope: asked }), {
-            progress: (bytes) => {
-              if (state().uploadScope === asked) progress?.(bytes)
+        void sendingScope().then((opened) => {
+          // A PAGE THAT WENT is not a refusal anybody reads; an open that was
+          // refused is, in its own words.
+          if ("why" in opened) return resolve(disposed ? { _tag: "gone" } : { _tag: "refused", failure: new UsageFailure({ reason: opened.why }) })
+          const asked = opened.scope
+          run(
+            attaching(file, (chunk) => chatWire().procedures.conversation.attach({ ...chunk, conv, uploadScope: asked }), {
+              progress: (bytes) => {
+                if (state().uploadScope === asked) progress?.(bytes)
+              },
+            }),
+            (failure) => resolve({ _tag: "refused", failure }),
+            (stored) => {
+              if (state().uploadScope !== asked) return resolve({ _tag: "gone" })
+              // The Blob is the one already in hand — this tab is the only
+              // reader that will ever have it, and the name it is filed under is
+              // the SERVER's, which is what the transcript row will carry.
+              ui.previews.remember(stored.name, file, asked)
+              resolve({ _tag: "stored", stored })
             },
-          }),
-          (failure) => resolve({ _tag: "refused", failure }),
-          (stored) => {
-            if (state().uploadScope !== asked) return resolve({ _tag: "gone" })
-            // The Blob is the one already in hand — this tab is the only
-            // reader that will ever have it, and the name it is filed under is
-            // the SERVER's, which is what the transcript row will carry.
-            ui.previews.remember(stored.name, file, asked)
-            resolve({ _tag: "stored", stored })
-          },
-        )
+          )
+        })
       }),
-    resend: (id) => verb(chatWire().procedures.conversation.resend({ conv, scope: state().uploadScope, id })),
+    resend: (id) => {
+      void sendingScope().then((opened) => {
+        if ("why" in opened) setRefused(new UsageFailure({ reason: opened.why }))
+        else verb(chatWire().procedures.conversation.resend({ conv, scope: opened.scope, id }))
+      })
+    },
     signIn: (method) => verb(chatWire().procedures.conversation.signIn({ conv, scope: state().uploadScope, method })),
     signInInput: (text) => verb(chatWire().procedures.conversation.signInInput({ conv, scope: state().uploadScope, text })),
     signInCancel: () => verb(chatWire().procedures.conversation.signInCancel({ conv, scope: state().uploadScope })),

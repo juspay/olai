@@ -2068,27 +2068,60 @@ export class OlaiWorld extends World {
     return addressOf(new URL(this.page.url()));
   }
 
+  /**
+   * BACK TO A PLACE the reader left by going somewhere else — the way a
+   * person would get there, which is decided by one fact of the scenario:
+   * whether a strip of tabs is drawn.
+   *
+   * Going to a place opens or brings forward a tab
+   * (`olai-plugin-navigation/places`), so where a strip is drawn the place
+   * left behind is still in a tab of its own, and that tab is the way back —
+   * there must be one, and a scenario whose going stopped opening a tab fails
+   * here rather than finding another way. Where no strip is drawn (a phone,
+   * the tabs plugin off) the going replaced the pane, and Back is the way.
+   */
+  async returnTo(place: string): Promise<void> {
+    if (this.place() === place) return;
+    if (await this.page.locator(selector(PLUGIN_TESTID.tabsStrip)).isVisible()) {
+      await this.press(this.page.locator(`${selector(PLUGIN_TESTID.tabsTab)}${attr("data-href", place)}`).first());
+    } else {
+      await this.page.goBack();
+    }
+    await this.waitUntil(() => Promise.resolve(this.place() === place), `to be back at ${place}`);
+  }
+
   /** One sidebar entry, by the relative path it stands for. */
   outlineLink(file: string): Locator {
     return this.fileLink(OUTLINE_LINK, file);
   }
 
-  /** ONE PANE of the workspace, by its index — the scope every question about
-   *  a split has to be asked in. A node id is unique in a SET and not on a
-   *  SCREEN: two panes showing one file draw every row of it twice, so
-   *  "the bullet of `knobs`" has no answer until a step says which column it
-   *  means. Spelled once here for the reason every other selector is. */
+  /** THE PAGE IN FRONT: the tab the reader is looking at. Every step that
+   *  reads what a page draws reads it here, so a page a tab behind still
+   *  holds (drawn, out of sight) is never mistaken for the one on screen. */
   frontLane(): Locator { return this.page.locator(FRONT_LANE); }
 
+  /** ...AND THE WHOLE WINDOW, the other reading, for the three things that are
+   *  not a page's: the chrome around the tabs (the sidebar, the header, the
+   *  strip, the plugins panel), the portals drawn at the body (menus, the
+   *  palette, completions), and a claim that something is drawn NOWHERE,
+   *  which has to count a tab behind as well. A step file reads through one of
+   *  these two and never through `page.locator` itself
+   *  (`../steps_read_by_name.test.ts`).
+   *
+   *  `:scope` rather than `:root`: from the page it is the document's root,
+   *  and as the inner locator of a `has` filter it is the element filtered,
+   *  so `filter({ has: world.wholeWindow().locator(x) })` asks what it always
+   *  asked. */
+  wholeWindow(): Locator { return this.page.locator(":scope"); }
+
+  /** ONE PANE of the workspace in front, by its index — the scope every
+   *  question about a split has to be asked in. A node id is unique in a SET
+   *  and not on a SCREEN: two panes showing one file draw every row of it
+   *  twice, so "the bullet of `knobs`" has no answer until a step says which
+   *  column it means. Spelled once here for the reason every other selector
+   *  is. */
   pane(index: number): Locator {
     return this.frontLane().locator(`${PANE}${attr("data-pane", String(index))}`);
-  }
-
-  /** Where a row is looked for when the step does NOT name a pane: the whole
-   *  page. The unscoped answer, as a scope — so the helpers that take one do
-   *  not need a second arity for the lone case. */
-  everywhere(): Locator {
-    return this.frontLane();
   }
 
   /** One node in the tree, by id. Ids are unique across the whole loaded set,

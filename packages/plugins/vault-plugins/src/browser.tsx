@@ -149,7 +149,7 @@ export const components = {
         // plugin may take neither, and a name that would collide is refused
         // while it is still being typed rather than after a round trip.
         taken: () => taken.read()?.built.map((plugin) => plugin.name) ?? [],
-        go: (word) => lane.go(pluginPage.to({ word })),
+        goTo: (word) => lane.goTo({ page: pluginPage.to({ word }) }),
       })],
     })
   }) }),
@@ -190,13 +190,16 @@ export const components = {
   /** THE PING — a plugin reaching *Ready for you* or *Couldn't start* while
    *  nobody is looking at it (`./browser/alerts.ts`). Its own component so
    *  everything else keeps working with the channel switched off, and so the
-   *  watch and the press subscription live exactly as long as it does. */
+   *  watch and the press subscription live exactly as long as it does. A
+   *  press goes to the plugin's page as a place: it is pressed outside any
+   *  pane, so it opens a tab of its own or brings forward the one that shows
+   *  the page, and replaces nothing. */
   notices: definePlugin({ name: "notices", needs: [noticeChannel, browserManagement, appRouter], apply: Effect.gen(function*() {
     const channel = yield* noticeChannel
     const management = yield* browserManagement
     const lane = yield* appRouter
     yield* Effect.acquireRelease(
-      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => { createPluginAlerts(channel, management, (word) => lane.go(pluginPage.to({ word }))); return dispose }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => { createPluginAlerts(channel, management, (word) => lane.goTo({ page: pluginPage.to({ word }) })); return dispose }))),
       (dispose) => Effect.sync(dispose),
     )
   }) }),

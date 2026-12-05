@@ -40,7 +40,7 @@ Then(
   async function (this: OlaiWorld, status: string) {
     // A row of the health popover on a desktop, read with it up.
     await this.readStatus(async () => {
-      const pill = this.page.locator(attr("data-testid", TESTID.odu)).first()
+      const pill = this.wholeWindow().locator(attr("data-testid", TESTID.odu)).first()
       await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
       await this.waitUntil(
         async () => (await pill.getAttribute("data-odu")) === status,

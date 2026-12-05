@@ -4,7 +4,7 @@ Feature: The one-time move of chats onto their notes
   › Chats whose TITLE is an address — `[plan](/notes/plan.md)` — standing in for
   the place they are about. A note carries its own tie now, so the first
   reading of such a vault moves it: the note gets `chat-agent-session` and
-  `chat-opens: alone`, and the row that was standing in for it gives up its
+  nothing else, and the row that was standing in for it gives up its
   property. The row itself is never moved, retitled or deleted, and everything
   that was never a stand-in is left completely alone.
 
@@ -13,8 +13,9 @@ Feature: The one-time move of chats onto their notes
 
   Scenario: The first reading moves a stand-in's chat onto its note, and leaves everything else
     Given I open the app
-    # THE NOTE HAS THE TIE NOW, and says how it opens.
-    Then the note "notes/plan.md" carries the tie "claude:fake-session-1" and opens alone
+    # THE NOTE HAS THE TIE NOW, and that one key is the whole of what it was
+    # given: where a chat is drawn is not a fact about the file.
+    Then the note "notes/plan.md" carries the tie "claude:fake-session-1" and nothing else
     # ...and the row it came from is still there, with its memory under it and
     # no agent of its own.
     And the chat row "plan-row" is still titled "[plan](/notes/plan.md)" with 2 children and no agent
@@ -29,11 +30,11 @@ Feature: The one-time move of chats onto their notes
 
   Scenario: Restarting the server changes nothing more
     Given I open the app
-    Then the note "notes/plan.md" carries the tie "claude:fake-session-1" and opens alone
+    Then the note "notes/plan.md" carries the tie "claude:fake-session-1" and nothing else
     When the server stops
     And the server starts again on the same port
     And I open the app
-    Then the note "notes/plan.md" carries the tie "claude:fake-session-1" and opens alone
+    Then the note "notes/plan.md" carries the tie "claude:fake-session-1" and nothing else
     And the chat row "plan-row" is still titled "[plan](/notes/plan.md)" with 2 children and no agent
     And the chat row "house-row" keeps the agent "claude:fake-session-2"
     And the chat row "ordinary-row" keeps the agent "claude:fake-session-3"

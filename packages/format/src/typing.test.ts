@@ -32,6 +32,7 @@ import {
   PROP_KINDS,
   type PropType,
   referenceKeys,
+  RETIRED_KINDS,
   sameTyping,
   storedValue,
   type Typed,
@@ -432,6 +433,42 @@ test("a bad type is refused naming the legal kinds and each one's shape", () => 
   expect(said).toContain("`ref` (a child's id; `under` names the parent)")
   expect(said).toContain("`node` (any node id).")
   expect(said?.endsWith(".")).toBe(true)
+})
+
+test("a RETIRED kind is still a legal declaration, and types its key as plain text", () => {
+  // `chat-opens` was a kind chat taught the vault while a note could say where
+  // its chat opened. The feature left; the files that declare it did not, and
+  // `website/docs/format.md` told people to write exactly this row. A release
+  // that turned somebody's `_olai/Properties.olai` red is the same defect as a
+  // verdict that moves with a flag the file cannot see.
+  const bent = derive(TEST_CLAIMS, nodesOfFiles({
+    "_olai/Properties.olai":
+      `{"id":"p","ord":"a0","title":"opens","custom":{"type":"chat-opens"}}`,
+    "lanes.olai": `{"id":"a","ord":"a0","title":"first","custom":{"opens":"beside"}}`,
+  }))
+  expect(RETIRED_KINDS).toEqual(["chat-opens"])
+  expect(wrongDeclaration(bent, bent.byId.get("p")!, new Set(), NO_KINDS)).toBeUndefined()
+  // The key IS declared — the word is kept, so a retype still moves every
+  // value of it — and nobody answers for the word, so the value is plain text.
+  const declarations = declarationsOf(bent, NO_KINDS)
+  expect(declarations.get("opens")?.type).toEqual({ kind: "contributed", word: "chat-opens" })
+  expect(
+    wrongValue(
+      { declarations, derived: bent, documents: new Set(), kinds: NO_KINDS },
+      "lanes.olai",
+      "opens",
+      "anything at all",
+    ),
+  ).toBeUndefined()
+  // ...and it is NOT offered to somebody mistyping a word today: a refusal that
+  // named it would be this format advertising a kind it cannot mean.
+  const near = derive(TEST_CLAIMS, nodesOfFiles({
+    "_olai/Properties.olai":
+      `{"id":"p","ord":"a0","title":"opens","custom":{"type":"chat-opened"}}`,
+  }))
+  const said = wrongDeclaration(near, near.byId.get("p")!, new Set(), NO_KINDS)?.said
+  expect(said).toContain("is not a property type")
+  expect(said).not.toContain("chat-opens")
 })
 
 test("unfitHeld names every existing value that would not fit a newly declared key", () => {

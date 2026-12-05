@@ -429,3 +429,17 @@ Feature: Levels in the command palette
     When I tap the header search
     Then the palette path is ""
     And there should be no page errors
+
+  Scenario: A typed step that declares no second way shows one button, and Cmd/Ctrl + Enter does nothing in it
+    When I press the palette shortcut
+    And I type "test levels" into the palette
+    And I press "Enter"
+    And I type "note" into the palette
+    And I press "Enter"
+    Then the palette path is "test-levels, test-note"
+    And the palette offers no second way
+    When I type "only one way" into the palette
+    And I press "ControlOrMeta+Enter"
+    Then the palette path is "test-levels, test-note"
+    And the palette box holds "only one way"
+    And the fixture's notes are ""

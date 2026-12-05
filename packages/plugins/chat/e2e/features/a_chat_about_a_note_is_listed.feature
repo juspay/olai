@@ -30,8 +30,9 @@ Feature: A note's chat is named, opened and lit by its note
     And another writer ties a chat to the note "notes/plan.md" as "theirs"
     And I open the outline "house.olai"
     Then the Chats row "theirs" reads "plan" with a file mark
-    When I open the Chats row "theirs" beside
-    Then the chat page is about the note "notes/plan.md" named "plan"
+    When I alt-click the Chats row "theirs"
+    Then pane 1 is showing "/chat/notes/plan.md"
+    And the chat page is about the note "notes/plan.md" named "plan"
     And there should be no page errors
 
   Scenario: Pressing the Chats row opens the chat, and the row is lit there and nowhere else
@@ -46,7 +47,7 @@ Feature: A note's chat is named, opened and lit by its note
     When I press the Chats row "plan-chat"
     # THE CHAT ITSELF, at its own address — the note is one press away on it
     # (*Open plan beside ›*), and the conversation is drawn once.
-    Then pane 0 is showing "/chat/notes/plan.md"
+    Then pane 1 is showing "/chat/notes/plan.md"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the Chats row "plan-chat" is current
     And the chat page conversation is ready
@@ -91,5 +92,5 @@ Feature: A note's chat is named, opened and lit by its note
     # chat's tie is kept.
     And the close control says "Close the chat. The tie comes off this note, and the conversation is listed nowhere in olai afterwards."
     When I open the Chats menu of "plan-chat"
-    Then the Chats menu offers "Put to sleep, Close the chat"
+    Then the Chats menu offers "Open beside, Put to sleep, Close the chat"
     And there should be no page errors

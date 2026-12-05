@@ -215,7 +215,7 @@ Then("file {string} has namespace {string} setting {string} as {string}", async 
   }, `the durable ${name}.${key} property`)
 })
 Then("the commit ledger includes the {string} settings namespace", async function(this: OlaiWorld, name: string) {
-  const group = this.page.locator(`${selector(TESTID.commitGroup)}${attr("data-file", "_olai/Settings.olai")}`)
+  const group = this.wholeWindow().locator(`${selector(TESTID.commitGroup)}${attr("data-file", "_olai/Settings.olai")}`)
   await group.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.ok((await group.innerText()).includes(name))
 })

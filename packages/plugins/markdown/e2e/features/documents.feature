@@ -123,29 +123,42 @@ Feature: Documents
   # keyed block in `Toc.tsx`, and the frame a new body has not arrived in yet)
   # — it stays green while at least one of them holds, and says so when
   # neither does. Asked in both directions, because coming BACK to the document
-  # you opened it on is the sharp half.
+  # you opened it on is the sharp half. ONE PANE moving between documents is
+  # the subject, so the documents link to each other and the reader reads on:
+  # a link in a document moves the pane in the tab it is in.
   @scratch:good
   Scenario: A contents opened on one document does not follow you to the next
-    Given I open the document "kitchen-sink.md"
-    And I open the contents
-    And I rewrite "notes/wiring.md" as:
+    Given I rewrite "notes/wiring.md" as:
       """
       # Wiring
 
       ## Upstairs
 
-      Two circuits.
+      Two circuits, and [the lighting](lighting.md) they feed.
 
       ## Downstairs
 
       One more, on its own breaker.
       """
-    When I expand the folder "notes"
-    And I click the document "notes/wiring.md"
-    Then the document open is "notes/wiring.md"
+    And I rewrite "notes/lighting.md" as:
+      """
+      # Lighting
+
+      ## Lamps
+
+      Fed by [the wiring](wiring.md).
+
+      ## Switches
+
+      One by each door.
+      """
+    And I open the document "notes/wiring.md"
+    And I open the contents
+    When I click the document link "the lighting"
+    Then the document open is "notes/lighting.md"
     And the contents is shut
-    When I click the document "kitchen-sink.md"
-    Then the document open is "kitchen-sink.md"
+    When I click the document link "the wiring"
+    Then the document open is "notes/wiring.md"
     And the contents is shut
 
   # The line is reached as a reader reaches it: open Contents, then the line.

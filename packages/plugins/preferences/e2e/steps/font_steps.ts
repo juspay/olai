@@ -25,7 +25,7 @@ const showSelect = async (
 
 When("I pick the font {string}", async function (this: OlaiWorld, name: string) {
   await showSelect(this);
-  await this.page.locator(FONT_SELECT).selectOption(name);
+  await this.wholeWindow().locator(FONT_SELECT).selectOption(name);
   await this.expectChromeAttribute("html", FONT_ATTRIBUTE, name, "the page");
 });
 

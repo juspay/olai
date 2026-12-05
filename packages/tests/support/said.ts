@@ -104,7 +104,7 @@ export const saysNothing = async (
 ): Promise<void> => {
   await world.waitUntil(async () => {
     for (const locator of locators) {
-      if ((await world.page.locator(locator).count()) > 0) return false;
+      if ((await world.wholeWindow().locator(locator).count()) > 0) return false;
     }
     return true;
   }, what);

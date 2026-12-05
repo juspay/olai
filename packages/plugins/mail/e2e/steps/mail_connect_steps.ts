@@ -118,7 +118,7 @@ Then(
     // face's reading of one cell.
     // A row of the health popover on a desktop, read with it up.
     await this.readStatus(async () => {
-      const readout = this.page.locator(attr("data-testid", TESTID.mail)).first()
+      const readout = this.wholeWindow().locator(attr("data-testid", TESTID.mail)).first()
       await readout.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
       await this.waitUntil(
         async () => (await readout.getAttribute("data-mail")) === status,
@@ -143,7 +143,7 @@ Then("the mail pill is not drawn", async function (this: OlaiWorld) {
   // readout row is drawn at all, and "absent" would be true of every plugin.
   await this.readStatus(() => this.waitUntil(
     async () =>
-      (await this.page.locator(`${attr("data-testid", TESTID.mail)}:visible`).count()) === 0,
+      (await this.wholeWindow().locator(`${attr("data-testid", TESTID.mail)}:visible`).count()) === 0,
     "the mail pill to be gone",
   ))
 })
@@ -152,7 +152,7 @@ Then(
   "the mail pill names the address {string}",
   async function (this: OlaiWorld, address: string) {
     await this.readStatus(async () => {
-      const readout = this.page.locator(attr("data-testid", TESTID.mail)).first()
+      const readout = this.wholeWindow().locator(attr("data-testid", TESTID.mail)).first()
       await readout.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
       await this.waitUntil(
         async () => (await readout.getAttribute("data-address")) === address,

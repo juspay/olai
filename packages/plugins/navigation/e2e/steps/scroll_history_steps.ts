@@ -1,8 +1,15 @@
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
+/** Rows of the outline, two of them links to the tall document — one near the
+ *  top and one near the bottom — so a scenario reads on from either end of
+ *  the page without scrolling to reach the link. */
+const LINKED: Readonly<Record<number, string>> = {
+  1: "[the tall document, read from the top](scroll-history.md)",
+  38: "[the tall document, read from the bottom](scroll-history.md)",
+};
 const outline = (count: number): string => Array.from({ length: count }, (_, i) =>
-  JSON.stringify({ id: `scroll-row-${i}`, ord: `a${String(i).padStart(2, "0")}`, title: `Row ${i} for scroll history` }),
+  JSON.stringify({ id: `scroll-row-${i}`, ord: `a${String(i).padStart(2, "0")}`, title: LINKED[i] ?? `Row ${i} for scroll history` }),
 ).join("\n");
 
 Given("an outline and a taller document for scroll history", function (this: OlaiWorld) {

@@ -53,8 +53,8 @@ const pinnedUnderTheHeader = async (
   what: string,
 ): Promise<void> => {
   const viewport = world.viewport();
-  const header = await world.box(world.page.locator(APP_HEADER), "the app header");
-  const column = await world.box(world.page.locator(selector), what);
+  const header = await world.box(world.wholeWindow().locator(APP_HEADER), "the app header");
+  const column = await world.box(world.wholeWindow().locator(selector), what);
   const seam = header.y + header.height;
   const bottom = column.y + column.height;
 
@@ -89,8 +89,8 @@ Then("the directory column is pinned under the header", async function (this: Ol
  *  scroll region that reaches the rest of it. */
 Then("the file tree is still on screen", async function (this: OlaiWorld) {
   const viewport = this.viewport();
-  const header = await this.box(this.page.locator(APP_HEADER), "the app header");
-  const tree = await this.box(this.page.locator(FILE_LIST), "the file tree");
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
+  const tree = await this.box(this.wholeWindow().locator(FILE_LIST), "the file tree");
   const seam = header.y + header.height;
   assert.ok(
     tree.y + tree.height > seam && tree.y < viewport.height,
@@ -108,9 +108,9 @@ Then("the file tree is still on screen", async function (this: OlaiWorld) {
  *  did not move it out of the column or under the fold. */
 Then("the collapse affordance is on screen", async function (this: OlaiWorld) {
   const viewport = this.viewport();
-  const header = await this.box(this.page.locator(APP_HEADER), "the app header");
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
   const button = await this.box(
-    this.page.locator(SIDEBAR_COLLAPSE),
+    this.wholeWindow().locator(SIDEBAR_COLLAPSE),
     "the collapse button",
   );
   const seam = header.y + header.height;
@@ -139,7 +139,7 @@ Then("the collapse affordance is on screen", async function (this: OlaiWorld) {
 Then(
   "the directory takes the wheel, and the page stays where it is",
   async function (this: OlaiWorld) {
-    const body = this.page.locator(SIDEBAR_BODY);
+    const body = this.wholeWindow().locator(SIDEBAR_BODY);
     const reading = (): Promise<{
       readonly top: number;
       readonly content: number;
@@ -210,5 +210,5 @@ Then(
 
 
 When("I bring the file tree into the directory viewport", async function (this: OlaiWorld) {
-  await this.page.locator(FILE_LIST).scrollIntoViewIfNeeded();
+  await this.wholeWindow().locator(FILE_LIST).scrollIntoViewIfNeeded();
 });

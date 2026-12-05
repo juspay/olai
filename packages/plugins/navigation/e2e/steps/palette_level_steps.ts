@@ -36,9 +36,9 @@ const LIST = tid(TESTID.paletteList);
 const list = (text: string): ReadonlyArray<string> =>
   text.trim() === "" ? [] : text.split(",").map((one) => one.trim());
 const texts = async (world: OlaiWorld, of: string): Promise<ReadonlyArray<string>> =>
-  (await world.page.locator(of).allTextContents()).map((one) => one.replace(/\s+/g, " ").trim());
+  (await world.wholeWindow().locator(of).allTextContents()).map((one) => one.replace(/\s+/g, " ").trim());
 const ids = async (world: OlaiWorld, of: string): Promise<ReadonlyArray<string>> =>
-  world.page.locator(of).evaluateAll((all) => all.map((one) => one.getAttribute("data-id") ?? ""));
+  world.wholeWindow().locator(of).evaluateAll((all) => all.map((one) => one.getAttribute("data-id") ?? ""));
 
 /** Wait until `read` answers `wanted`, then assert it — so a failure says
  *  what was there rather than that a poll ran out. */
@@ -55,20 +55,20 @@ const settlesTo = async <T>(world: OlaiWorld, read: () => Promise<T>, wanted: T,
 /** A POINTER press on a row that opens a level, or on any row that leaves the
  *  palette up; the caret must stay in the box. */
 When("I press the palette row {string}", async function (this: OlaiWorld, id: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", id)}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", id)}`);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(row);
 });
 
 When("I press the palette crumb {string}", async function (this: OlaiWorld, label: string) {
-  const crumb = this.page.locator(`${CRUMB}${attr("data-id", label)}`);
+  const crumb = this.wholeWindow().locator(`${CRUMB}${attr("data-id", label)}`);
   await crumb.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(crumb);
 });
 
 /** The crumbs, by the row ids that opened them; `""` is the root. */
 Then("the palette path is {string}", async function (this: OlaiWorld, path: string) {
-  await this.page.locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await settlesTo(this, () => ids(this, CRUMB), list(path), "the palette's crumbs");
 });
 
@@ -95,7 +95,7 @@ Then("the palette has no hint", async function (this: OlaiWorld) {
 });
 
 Then("the palette placeholder is {string}", async function (this: OlaiWorld, placeholder: string) {
-  await settlesTo(this, () => this.page.locator(PALETTE_INPUT).getAttribute("placeholder"), placeholder, "the box's placeholder");
+  await settlesTo(this, () => this.wholeWindow().locator(PALETTE_INPUT).getAttribute("placeholder"), placeholder, "the box's placeholder");
 });
 
 Then("the palette footer mentions {string}", async function (this: OlaiWorld, words: string) {
@@ -107,7 +107,7 @@ Then("the palette footer mentions {string}", async function (this: OlaiWorld, wo
 
 /** A level row's place — its second line. */
 Then("the palette row {string} is placed {string}", async function (this: OlaiWorld, id: string, place: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", id)}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", id)}`);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.ok((await row.textContent())?.includes(place), `the row ${id} names ${place}`);
 });
@@ -121,7 +121,7 @@ Then("the palette options are {string}", async function (this: OlaiWorld, option
 Then("the palette option {string} is chosen", async function (this: OlaiWorld, id: string) {
   await settlesTo(
     this,
-    () => this.page.locator(OPTION).evaluateAll((all) =>
+    () => this.wholeWindow().locator(OPTION).evaluateAll((all) =>
       all.filter((one) => one.getAttribute("aria-checked") === "true").map((one) => one.getAttribute("data-id"))),
     [id],
     "the chosen option",
@@ -129,13 +129,13 @@ Then("the palette option {string} is chosen", async function (this: OlaiWorld, i
 });
 
 When("I press the palette option {string}", async function (this: OlaiWorld, id: string) {
-  const option = this.page.locator(`${OPTION}${attr("data-id", id)}`);
+  const option = this.wholeWindow().locator(`${OPTION}${attr("data-id", id)}`);
   await option.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(option);
 });
 
 When("I press the palette submit", async function (this: OlaiWorld) {
-  const submit = this.page.locator(SUBMIT);
+  const submit = this.wholeWindow().locator(SUBMIT);
   await submit.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(submit);
 });
@@ -146,15 +146,15 @@ Then("the palette refuses with {string}", async function (this: OlaiWorld, sente
 });
 
 Then("the palette level is busy", async function (this: OlaiWorld) {
-  await this.page.locator(`${LEVEL}${attr("data-busy", "true")}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.page.locator(`${SUBMIT}:disabled`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${LEVEL}${attr("data-busy", "true")}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${SUBMIT}:disabled`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // innerText, not textContent: both words are drawn and one is hidden.
-  assert.ok((await this.page.locator(SUBMIT).innerText()).includes("Working"), "the submit says it is working");
+  assert.ok((await this.wholeWindow().locator(SUBMIT).innerText()).includes("Working"), "the submit says it is working");
 });
 
 Then("the palette level is not busy", async function (this: OlaiWorld) {
-  await this.page.locator(`${LEVEL}${attr("data-busy", "false")}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const submit = this.page.locator(SUBMIT);
+  await this.wholeWindow().locator(`${LEVEL}${attr("data-busy", "false")}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const submit = this.wholeWindow().locator(SUBMIT);
   if ((await submit.count()) > 0) {
     assert.ok(!(await submit.innerText()).includes("Working"), "the submit no longer says it is working");
   }
@@ -169,8 +169,8 @@ const DRAWN = [CRUMB, OPTION, SECTION, HINT, LEVEL, SUBMIT, FOOTER].join(", ");
 /** Tag every element drawn now, on the element itself — a rebuilt element is
  *  a new object and does not carry the tag. */
 When("I mark what the palette has drawn", async function (this: OlaiWorld) {
-  await this.page.locator(LEVEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const marked = await this.page.locator(DRAWN).evaluateAll((all) => {
+  await this.wholeWindow().locator(LEVEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const marked = await this.wholeWindow().locator(DRAWN).evaluateAll((all) => {
     for (const one of all) (one as unknown as { olaiMark?: boolean }).olaiMark = true;
     return all.length;
   });
@@ -180,14 +180,14 @@ When("I mark what the palette has drawn", async function (this: OlaiWorld) {
 /** Every marked element is still in the document, and everything of those
  *  kinds the palette draws now is one of them. */
 Then("what the palette had drawn is still drawn", async function (this: OlaiWorld) {
-  const fresh = await this.page.locator(DRAWN).evaluateAll((all) =>
+  const fresh = await this.wholeWindow().locator(DRAWN).evaluateAll((all) =>
     all.filter((one) => (one as unknown as { olaiMark?: boolean }).olaiMark !== true)
       .map((one) => `${one.getAttribute("data-testid")}:${one.getAttribute("data-id") ?? ""}`));
   assert.deepStrictEqual(fresh, [], "elements the palette drew again instead of keeping");
 });
 
 Then("the palette crumb {string} is the one drawn before", async function (this: OlaiWorld, id: string) {
-  const crumb = this.page.locator(`${CRUMB}${attr("data-id", id)}`);
+  const crumb = this.wholeWindow().locator(`${CRUMB}${attr("data-id", id)}`);
   await crumb.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.ok(await crumb.evaluate((one) => (one as unknown as { olaiMark?: boolean }).olaiMark === true),
     `the crumb ${id} was drawn again`);
@@ -196,7 +196,7 @@ Then("the palette crumb {string} is the one drawn before", async function (this:
 // ── what a person who cannot see it is told ────────────────────────────
 
 Then("the palette announces {string}", async function (this: OlaiWorld, said: string) {
-  const status = this.page.locator(STATUS);
+  const status = this.wholeWindow().locator(STATUS);
   assert.strictEqual(await status.getAttribute("role"), "status");
   assert.strictEqual(await status.getAttribute("aria-live"), "polite");
   await settlesTo(this, async () => (await status.textContent())?.trim() ?? "", said, "the palette's announcement");
@@ -211,9 +211,26 @@ Then("the palette box has the caret", async function (this: OlaiWorld) {
 
 /** A value level's options are one radio group named by the level. */
 Then("the palette options are a radio group named {string}", async function (this: OlaiWorld, name: string) {
-  const group = this.page.locator(`${LEVEL} [role="radiogroup"]`);
+  const group = this.wholeWindow().locator(`${LEVEL} [role="radiogroup"]`);
   await group.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(await group.getAttribute("aria-label"), name);
-  const roles = await this.page.locator(OPTION).evaluateAll((all) => all.map((one) => one.getAttribute("role")));
+  const roles = await this.wholeWindow().locator(OPTION).evaluateAll((all) => all.map((one) => one.getAttribute("role")));
   assert.ok(roles.length > 0 && roles.every((role) => role === "radio"), `every option is a radio: ${roles.join(",")}`);
+});
+
+// ── a typed step's second way ───────────────────────────────────────────
+
+const SECOND = tid(TESTID.paletteSubmitSecond);
+
+Then("the palette offers no second way", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(SUBMIT).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await this.wholeWindow().locator(SECOND).count(), 0, "a step that declares no second way drew a second button");
+});
+
+/** A SCREEN WITH NO SUCH KEY SHOWS NONE: the second way's button is there, its
+ *  words are there, and the `⌘↵` / `Ctrl+↵` in front of them is not drawn. */
+Then("the palette's second way names no key", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(SECOND).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await this.wholeWindow().locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).count(), 1, "the key is in the button's markup");
+  assert.strictEqual(await this.wholeWindow().locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).isVisible(), false, "the second way names a key this screen does not have");
 });

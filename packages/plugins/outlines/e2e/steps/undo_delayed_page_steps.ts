@@ -35,5 +35,5 @@ When("I release the held outline page revision", async function(this: OlaiWorld)
   for (const send of state.pending.splice(0)) send();
 });
 Then("no title editor remains after clicking away", async function(this: OlaiWorld) {
-  await this.page.locator(TITLE_EDITOR).waitFor({ state: "detached" });
+  await this.wholeWindow().locator(TITLE_EDITOR).waitFor({ state: "detached" });
 });

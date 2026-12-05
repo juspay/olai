@@ -4,13 +4,17 @@ Feature: A document search result lands at its matching source line
     Given a long search document with "zinnialanding" on file line 140
     And I open the outline "house.olai"
 
-  Scenario: Enter opens the matching block and Back returns to the searched page
+  # A HIT IS A PLACE: taken with `Enter` it opens in a tab of its own, and the
+  # page that was searched from is still in its tab, one press away.
+  Scenario: Enter opens the matching block in a tab of its own, and the searched page keeps its tab
     When I press the palette shortcut
     And I type "zinnialanding" into the palette
     Then the palette lists the document "landing.md"
     When I press "Enter"
     Then the document match "zinnialanding" is lit in the viewport at line 140
-    When I go back
+    And there are 2 tabs
+    And tab 1 is in front
+    When I press tab 0
     Then the sidebar marks the outline "house.olai" as the one open
     And there should be no page errors
 

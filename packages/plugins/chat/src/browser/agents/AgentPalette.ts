@@ -18,6 +18,7 @@ import { noteHere } from "./here.ts"
 import { chatRouteOf } from "./route.ts"
 import { servedDirectory } from "../vault.ts"
 import { talking } from "./roster.ts"
+import { sayRow } from "./say.tsx"
 
 /** The palette row that starts a chat about the page in front. */
 export const ABOUT_ROW = "chat-about-page"
@@ -39,6 +40,9 @@ export const createAgentPalette = (agents: Roster): PaletteAdapter => {
   // One New chat row for the activation: listing again (a roster tick) hands
   // the palette the same object, so its open path and drawing stay put.
   const newChat = creation === undefined ? undefined : newChatRow(creation, agents)
+  // SAY TO A CHAT, made once with the adapter so its row — and the steps it
+  // opens — is the same object across every roster frame (`./say.tsx`).
+  const say = sayRow(agents)
   /**
    * THE CHAT ON SCREEN, AS ⌘K ROWS — the opt-in, and then the menus' own
    * verbs (`../verbs.tsx`'s `chatVerbs`) wearing this list's dressing.
@@ -188,6 +192,6 @@ export const createAgentPalette = (agents: Roster): PaletteAdapter => {
           return {}
         } },
       }
-    })]
+    }), say]
   } }
 }

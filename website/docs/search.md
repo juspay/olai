@@ -220,7 +220,9 @@ The palette carries a selector under its box: **All**, **Rows** for rows, and **
 
 When everything found is on screen the palette says nothing at all, and **Files** with `is:done` says `0 matches`.
 
-`Enter` opens the result the list has selected. A search waits a fifth of a second before it asks, and `Enter` inside that gap does nothing rather than opening what the query before last found; a click is never held back. In chat, a query with a space in it needs you to pick a result with the arrow keys first, or `Enter` sends the message as you typed it.
+`Enter` opens the result the list has selected, and a click opens the one clicked. Either way the result opens as a click in the sidebar does: the tab already showing its page comes to the front, or the page opens in a new tab ([getting-around.md](getting-around.md)).
+
+A search waits a fifth of a second before it asks, and `Enter` inside that gap does nothing rather than opening what the query before last found; a click is never held back. In chat, a query with a space in it needs you to pick a result with the arrow keys first, or `Enter` sends the message as you typed it.
 
 </details>
 

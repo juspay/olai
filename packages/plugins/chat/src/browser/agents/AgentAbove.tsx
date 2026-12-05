@@ -38,7 +38,7 @@
  */
 import { createMemo, Show } from "solid-js"
 import { hrefOfPlain, zoomNode } from "olai-plugin-navigation/routes"
-import { useMaybeRouter } from "olai-plugin-navigation/routing"
+import { navigation } from "../navigation.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 
 import { TESTID } from "../../testids.ts"
@@ -115,7 +115,6 @@ export function AgentAbove(props: { readonly node: string; readonly line?: boole
  */
 export function CrumbMark(props: { readonly node: string }) {
   const agents = useAgents()
-  const router = useMaybeRouter()
   return (
     <Show when={agents.at(props.node)}>
       {(row) => (
@@ -133,8 +132,9 @@ export function CrumbMark(props: { readonly node: string }) {
               // the press belongs to this control and to no other.
               event.preventDefault()
               event.stopPropagation()
-              if (router === undefined) return
-              focusAgent(router, row())
+              const nav = navigation()
+              if (nav === undefined) return
+              focusAgent(nav, row())
               // What a followed link says after it moved (`routing.tsx`'s
               // `follow`), so the palette closes itself.
               event.currentTarget.dispatchEvent(new CustomEvent("olai-navigated", { bubbles: true }))

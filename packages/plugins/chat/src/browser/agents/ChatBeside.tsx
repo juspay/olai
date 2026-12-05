@@ -2,9 +2,10 @@
  * *OPEN BESIDE ›* — THIS CONVERSATION, in the pane to the right of the one it
  * is being offered in.
  *
- * The sibling of `./OpenBeside.tsx` and its opposite. That button is on the
- * chat's own page and moves the ITEM next to the conversation; this one is on
- * every face drawn where the item already IS — a row's fold, a node's page,
+ * The sibling of the chat page's name (`./SubjectDoor.tsx`) and its opposite.
+ * That door is on the chat's own page and moves the ITEM next to the
+ * conversation; this one is on every face drawn where the item already IS —
+ * a row's fold, a node's page,
  * the line at the top of a note — and moves the CONVERSATION next to the
  * item. Both end at the same two panes, and which one a person presses is
  * only which half they were looking at.
@@ -47,8 +48,8 @@ import { LINE_VERB } from "./verb.ts"
  * the address): a reader who shut that column is not going Back through an
  * expand to find the fold again.
  *
- * ONE SPELLING for the two buttons that end at a pane — this one and
- * *Open <name> beside* (`./OpenBeside.tsx`) — so they cannot disagree about
+ * ONE SPELLING for the two doors that end at a pane — this one and the chat's
+ * name on its own page (`./SubjectDoor.tsx`) — so they cannot disagree about
  * what "go there" means.
  */
 export const showPane = (router: Router, index: number): void => {

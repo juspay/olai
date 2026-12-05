@@ -1,9 +1,11 @@
 Feature: Browser history survives changes to the plugins serving its pages
+  # ONE PANE'S HISTORY, walked inside the tab in front: the pane moves by
+  # reading on, the heading the day page draws over a file's rows.
   @scratch:journal
   Scenario: Back reaches an unavailable journal route and Forward survives its restoration
     Given I open the day "2019-11-05"
     And I mark the page
-    When I click the outline "work.olai"
+    When I follow the link "work.olai" in the rendered markdown
     Then the address is "/work.olai"
     When I open the plugins panel
     And I switch the plugin "journal" off

@@ -1,6 +1,8 @@
 @scratch:chat
 Feature: A tab whose conversation needs you wears a dot
-  A dot on the tab, and nothing more: no tab comes forward because of it.
+  A dot on the tab, and nothing more: no tab comes forward because of it. A
+  press on the chat in the sidebar's column is what brings its tab forward;
+  the dot only says which conversation is waiting.
 
   Background:
     Given I open the outline "house.olai"

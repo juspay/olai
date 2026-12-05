@@ -18,6 +18,10 @@ export type MessageBin = Signal<Draft>
 const bin = (): MessageBin => createSignal<Draft>(empty())
 export const createMessageMemory = () => new Map<string, MessageBin>()
 
+/** Where one conversation's words are filed: one spelling for every box. */
+export const draftKeyOf = (to: { readonly agent: string; readonly session: string }): string =>
+  JSON.stringify([to.agent, to.session])
+
 /** A plain page's opening gesture can outlive its plain composer. Transfer
  * those words into the resulting conversation without mounting another Chat. */
 export const keepMessage = (memory: ReturnType<typeof createMessageMemory>, key: string, text: string, retry = false) => {
@@ -28,6 +32,21 @@ export const keepMessage = (memory: ReturnType<typeof createMessageMemory>, key:
     const words = before.text === "" ? text : `${text}\n${before.text}`
     return { ...before, text: words, caret: words.length, retry: before.retry || retry }
   })
+}
+
+/** ONE CONVERSATION'S WORDS for a box that is not a composer — the palette's
+ *  quick send, which shares them with the chat's own box because a draft
+ *  belongs to the chat. `text` reads them, `set` replaces them, caret at the
+ *  end. */
+export const draftIn = (memory: ReturnType<typeof createMessageMemory>, to: { readonly agent: string; readonly session: string }) => {
+  const key = draftKeyOf(to)
+  let value = memory.get(key)
+  if (value === undefined) { value = bin(); memory.set(key, value) }
+  const held = value
+  return {
+    text: () => held[0]().text,
+    set: (text: string) => held[1](before => before.text === text ? before : { ...before, text, caret: text.length }),
+  }
 }
 
 const restored = (failed: Draft, current: Draft): Draft => {

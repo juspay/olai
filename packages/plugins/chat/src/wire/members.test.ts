@@ -20,6 +20,7 @@ import {
   isTaskOut,
   NodeContext,
   type ToolEntry,
+  Talking,
   type UserEntry,
 } from "./members.ts"
 import { Json } from "../json.ts"
@@ -536,4 +537,12 @@ describe("which rows have a task still out", () => {
     expect(isTaskOut(row({ status: "completed" }))).toBe(false)
     expect(isTaskOut(row({ spawned: sentAgent({ kind: "Explore" }) }))).toBe(false)
   })
+})
+
+test("a plugin's mid-turn word crosses the wire as the one word a handshake cannot say, and the words it can say are refused", () => {
+  const agent = { kind: "agent", id: "one", name: "One", steers: false, queues: false, methods: [] } as const
+  const decode = Schema.decodeUnknownSync(Talking)
+  expect(decode({ ...agent, midTurn: "ends" })).toEqual({ ...agent, midTurn: "ends" })
+  expect(decode(agent)).toEqual(agent)
+  for (const word of ["kept", "taken", "waits"]) expect(() => decode({ ...agent, midTurn: word })).toThrow()
 })

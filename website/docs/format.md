@@ -158,7 +158,7 @@ A read answers with the same map a write would produce, so a key with no value i
 </details>
 
 <details>
-<summary>The <code>chat-agent-session</code> and <code>chat-opens</code> keys</summary>
+<summary>The <code>chat-agent-session</code> key</summary>
 
 ### `chat-agent-session`
 
@@ -179,17 +179,15 @@ An agent writing through olai cannot set this key, take it off, or change it, on
 
 ### `chat-opens`
 
-The second key a document's front matter keeps, beside the tie: where that document's chat opens when you press it in **Chats** or the palette.
+`chat-opens` is a key olai has no meaning for. A press on a chat goes to that chat's own tab, whatever a document's front matter says. A line sitting in one of your documents is carried through every write olai makes: nothing writes it, nothing takes it off, and you can edit or delete it yourself whenever you like. An agent writing through olai can change it or remove it, like any other key of your own.
 
-| Value | What it means |
-| --- | --- |
-| `alone` | the chat's own page, by itself |
-| `beside` | the document on the left and the chat on the right |
-| the key absent | the same as `alone` |
+A directory is free to declare the type on a key of its own name:
 
-The **Opens** switch on the chat's page writes it, and olai takes it off again when the chat is closed. Anything other than `beside` reads as `alone`. A row has no such key, so a row's chat always opens alone. A directory can put this type on a key of its own name too.
+```json
+{"title":"opens","custom":{"type":"chat-opens"}}
+```
 
-An agent writing through olai cannot set this key, take it off, or change it either. That write is refused with *it is whether a note's chat opens beside the page, and that is the person's choice on the note*.
+That row is read rather than refused, and the file stays clean. The key counts as declared, and every value of it is plain text: no chip, no shape to fit, nothing refused.
 
 </details>
 

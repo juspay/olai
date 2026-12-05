@@ -180,10 +180,13 @@ function AgentSaid(props: { readonly entry: Extract<ChatEntry, { kind: "agent" }
   let said: HTMLDivElement | undefined
   /** The text to draw: the current one whenever the throttle says so, and the
    *  last one it allowed otherwise. A settled entry passes straight through —
-   *  the final text must never be the one the throttle happened to skip. */
-  const shown = createMemo((previous: string = "") => {
+   *  the final text must never be the one the throttle happened to skip — and
+   *  so does the FIRST draw of a streaming one: there is no last text to keep
+   *  yet, and holding "" until the throttle's first tick drew a working chat's
+   *  answer as an empty row for that long every time its page opened. */
+  const shown = createMemo((previous?: string) => {
     const text = props.entry.text
-    if (props.entry.streaming !== true) return text
+    if (props.entry.streaming !== true || previous === undefined) return text
     return due() ? text : previous
   })
   /**

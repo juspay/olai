@@ -9,7 +9,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 
 Then("the mail {word} story says {string}", async function(this: OlaiWorld, kind: string, text: string) {
   await this.waitUntil(async () => {
-    const stories = this.page.locator(`${attr("data-testid", TESTID.mailStory)}${attr("data-mail-story", kind)}`)
+    const stories = this.frontLane().locator(`${attr("data-testid", TESTID.mailStory)}${attr("data-mail-story", kind)}`)
     return (await stories.allTextContents()).some(t => t.includes(text))
   }, `mail ${kind} story to say ${text}`)
 })
@@ -59,7 +59,7 @@ Then("the saved mail attachment is gone", async function(this: OlaiWorld) {
 })
 
 Then("the conversation has {int} mail refusal stories", async function(this: OlaiWorld, count: number) {
-  await this.waitUntil(async () => (await this.page.locator(`${attr("data-testid", TESTID.mailStory)}${attr("data-mail-story", "refused")}`).count()) === count, `${count} mail refusal stories`)
+  await this.waitUntil(async () => (await this.frontLane().locator(`${attr("data-testid", TESTID.mailStory)}${attr("data-mail-story", "refused")}`).count()) === count, `${count} mail refusal stories`)
 })
 
 const draftOf = (world: OlaiWorld, id: string) => JSON.parse(readFileSync(join(dirname(world.mailHimalaya!.path), `draft-${id}.json`), "utf8"))

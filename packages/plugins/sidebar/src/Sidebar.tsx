@@ -5,11 +5,23 @@ import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { LAYER,WITHIN } from "@olai/web/client/layer.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { COLUMN } from "olai-plugin-layout/entry"
+import { GOES_TO_PLACES } from "olai-plugin-navigation/places"
 import { PluginEntries,PluginSections } from "./Seats.tsx"
 
 import { setSidebarOpen } from "./shell.ts"
 import { children, For, Show } from "solid-js"
 import { regions,type SidebarRegionProps } from "./contract.ts"
+
+/**
+ * EVERY PRESS IN THE SIDEBAR GOES TO A PLACE: the column says so once, on its
+ * own container, and navigation reads it off the pressed link
+ * (`olai-plugin-navigation/places`). A region another plugin puts here —
+ * today's or a later one — is covered without that plugin doing anything,
+ * and nothing in here names the plugin that keeps the tabs. The folded strip
+ * says the same (`./Rail.tsx`).
+ */
+export const PRESSES_GO_TO_PLACES = { [GOES_TO_PLACES]: "" }
+
 function Regions(props: { at: string; props: SidebarRegionProps }) {
   return <For each={props.props.slots.read(regions).filter(({ value }) => value.at === props.at)}>{({ value }) => <value.Body {...props.props} />}</For>
 }
@@ -48,6 +60,7 @@ export function Sidebar(props: SidebarRegionProps) {
           "md:h-[calc(100dvh-var(--height-header))] md:w-full md:translate-x-0",
         ]}
         data-testid={TESTID.sidebar}
+        {...PRESSES_GO_TO_PLACES}
         data-open={props.open ? "true" : "false"}
       >
         {/* Desktop: collapse sits at the bottom of the column so it cannot
@@ -92,9 +105,9 @@ export function Sidebar(props: SidebarRegionProps) {
           <Regions at="shelf" props={props} />
           <Regions at="files" props={props} />
           {/* ...AND BELOW THEM, what a reader goes to on purpose rather than
-              what needs them now: the chats, the directory's own plugins. The
-              column reads where to go, what needs you, your things, then
-              conversations, then plugins. */}
+              what needs them now: the directory's own plugins. The column
+              reads where to go, what needs you (the chats among them), your
+              things, then plugins. */}
           <PluginSections place="bottom" />
         </div>
         {/* THE FOOT: entries placed `foot` (Trash), pinned under the scrolling

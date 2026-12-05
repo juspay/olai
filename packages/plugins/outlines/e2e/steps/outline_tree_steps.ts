@@ -22,6 +22,7 @@ import {
   DESC,
   expectGone,
   FOLDED_DONE,
+  FRONT_LANE,
   NODE,
   NODE_GUTTER,
   NODE_MENU,
@@ -118,14 +119,14 @@ Then(
 Then(
   "the node {string} is a child of {string}",
   async function (this: OlaiWorld, child: string, parent: string) {
-    await childOf(this, this.everywhere(), child, parent);
+    await childOf(this, this.frontLane(), child, parent);
   },
 );
 
 Then(
   "the node {string} is not a child of {string}",
   async function (this: OlaiWorld, child: string, parent: string) {
-    await notChildOf(this, this.everywhere(), child, parent);
+    await notChildOf(this, this.frontLane(), child, parent);
   },
 );
 
@@ -422,8 +423,7 @@ Then(
         // EXACTLY one tip, and the story in it — the doubled-tooltip catch
         // navigation_steps.ts keeps: every TEXT assertion passed while two
         // copies of one sentence were on screen.
-        const said = await this.page
-          .locator(TIP)
+        const said = await this.wholeWindow().locator(TIP)
           .allInnerTexts()
           .catch(() => [] as string[]);
         const [one] = said;
@@ -1096,11 +1096,13 @@ Then(
     // the same thing to the person reading the screen either way.
     await this.page
       .waitForFunction(
-        (selector) =>
-          Array.from(document.querySelectorAll(selector)).every(
+        // THE PAGE IN FRONT AS THE ROOT: a tab behind keeps its own copy of
+        // the outline drawn, out of sight.
+        ([front, selector]) =>
+          Array.from(document.querySelector(front)?.querySelectorAll(selector) ?? []).every(
             (node) => node.getClientRects().length === 0,
           ),
-        `${NODE}${attr("data-node-id", id)} ${NODE}`,
+        [FRONT_LANE, `${NODE}${attr("data-node-id", id)} ${NODE}`] as const,
         { timeout: POLL_TIMEOUT },
       )
       .catch(() => undefined);
@@ -1156,8 +1158,7 @@ Then(
   async function (this: OlaiWorld, id: string, blocker: string) {
     // `~=` is a space-separated token match: the attribute lists every blocker,
     // and this step is about one of them being among them.
-    await this.page
-      .locator(`${nodeSelector(id)}${attr("data-blocked", blocker, "~=")}`)
+    await this.wholeWindow().locator(`${nodeSelector(id)}${attr("data-blocked", blocker, "~=")}`)
       .first()
       .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     await this.node(id)
@@ -1245,7 +1246,7 @@ Then(
     await this.waitUntil(
       async () =>
         (await zoom
-          .and(this.page.getByRole("link", { name, exact: true }))
+          .and(this.wholeWindow().getByRole("link", { name, exact: true }))
           .count()) === 1,
       `the mark column of "${id}" to be named ${JSON.stringify(name)}`,
     );
@@ -1315,7 +1316,7 @@ const controlOpacity = async (
 
 /** Move the pointer off every outline row so group-hover is clear. */
 const clearHover = async (world: OlaiWorld): Promise<void> => {
-  await world.page.locator("body").hover({ position: { x: 2, y: 2 } });
+  await world.wholeWindow().locator("body").hover({ position: { x: 2, y: 2 } });
   await world.waitForFrame();
 };
 
@@ -1408,7 +1409,7 @@ const SEAM_EDGE = 2;
  *  asked of the bar rather than of `--height-header`, because the token and the
  *  bar disagreeing is one of the things this can catch. */
 const headerSeam = async (world: OlaiWorld): Promise<number> => {
-  const header = await world.box(world.page.locator(APP_HEADER), "the main-column chrome");
+  const header = await world.box(world.wholeWindow().locator(APP_HEADER), "the main-column chrome");
   return header.y + header.height;
 };
 
@@ -1462,7 +1463,7 @@ Then(
 );
 
 Then("the node titled {string} is shown", async function (this: OlaiWorld, title: string) {
-  await this.waitUntil(async () => (await this.page.locator(NODE_TITLE).allInnerTexts()).includes(title),
+  await this.waitUntil(async () => (await this.frontLane().locator(NODE_TITLE).allInnerTexts()).includes(title),
     `a node titled ${JSON.stringify(title)} to be shown`);
 });
 
@@ -1477,9 +1478,9 @@ Then("the node titled {string} is shown", async function (this: OlaiWorld, title
 // one door a row's steps may name another row's testid by.
 
 const offerOn = (world: OlaiWorld, id: string) =>
-  world.page.locator(`${selector(HARNESS_TESTID.agentStart)}${attr("data-agent", world.nodeId(id))}`);
+  world.frontLane().locator(`${selector(HARNESS_TESTID.agentStart)}${attr("data-agent", world.nodeId(id))}`);
 const standingOn = (world: OlaiWorld, id: string) =>
-  world.page.locator(`${selector(HARNESS_TESTID.agentStanding)}${attr("data-agent", world.nodeId(id))}`);
+  world.frontLane().locator(`${selector(HARNESS_TESTID.agentStanding)}${attr("data-agent", world.nodeId(id))}`);
 
 When("I tap the title of {string}", async function (this: OlaiWorld, id: string) {
   await this.press(this.within(id, NODE_TITLE), "tap");

@@ -233,14 +233,14 @@ Then(
 );
 
 Then("a pane rail is shown for pane {int}", async function (this: OlaiWorld, index: number) {
-  await this.page
+  await this.frontLane()
     .locator(`${PANE_RAIL}${attr("data-pane", String(index))}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("no pane rail is shown", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.frontLane().locator(PANE_RAIL).count()) === 0,
+    async () => (await this.wholeWindow().locator(PANE_RAIL).count()) === 0,
     "no pane rail on screen",
   );
 });
@@ -295,7 +295,7 @@ Then("the pane tabs stay under the header", async function (this: OlaiWorld) {
   await tabs.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const scrolled = await this.page.evaluate(() => window.scrollY);
   assert.ok(scrolled > 0, "the page is not scrolled, so nothing here is about staying in view");
-  const header = await this.page.locator(APP_HEADER).boundingBox();
+  const header = await this.wholeWindow().locator(APP_HEADER).boundingBox();
   const box = await tabs.boundingBox();
   assert.ok(header && box && Math.abs(box.y - header.y - header.height) <= 1,
     `the pane strip scrolled away: ${JSON.stringify({ header, box, scrolled })}`);
@@ -319,7 +319,7 @@ Then("pane {int} keeps its title {string} above its scroller", async function(th
   assert.ok((await heading.innerText()).includes(title))
   // UNDER THE BAR, which holds the tabs too: nothing else stands above the
   // panes but the 2px a pane keeps for its focus mark.
-  const bar = await this.page.locator(APP_HEADER).boundingBox()
+  const bar = await this.wholeWindow().locator(APP_HEADER).boundingBox()
   const box = await heading.boundingBox()
   const top = await this.pane(index).evaluate(root => {
     let host = root.parentElement

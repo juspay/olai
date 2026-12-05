@@ -33,9 +33,9 @@ import {
 import { theListIsGone } from "@olai/tests/harness/caret.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-const panel = (world: OlaiWorld) => world.page.locator(COMPLETIONS);
+const panel = (world: OlaiWorld) => world.wholeWindow().locator(COMPLETIONS);
 
-const rows = (world: OlaiWorld) => world.page.locator(COMPLETION_ITEM);
+const rows = (world: OlaiWorld) => world.wholeWindow().locator(COMPLETION_ITEM);
 
 // ── is it there, and which one is it ───────────────────────────────────
 
@@ -162,7 +162,7 @@ Then(
 Then(
   "the active completion is {string}",
   async function (this: OlaiWorld, label: string) {
-    const active = this.page.locator(`${COMPLETION_ITEM}[data-active="true"]`);
+    const active = this.wholeWindow().locator(`${COMPLETION_ITEM}[data-active="true"]`);
     await this.waitUntil(async () => {
       if ((await active.count()) !== 1) return false;
       return (await active.first().innerText()).split("\n")[0]?.trim() === label;

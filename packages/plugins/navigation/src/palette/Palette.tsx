@@ -96,7 +96,7 @@ import { useToday } from "./clock.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { claimCloseRequest, lightDismiss } from "@olai/web/client/dismiss.ts"
 import { resetSidebarWidth } from "./shell.ts"
-import type { Route } from "olai-plugin-navigation/routes"
+import { GOES_TO_PLACES, type Finding } from "../places.ts"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { isLone } from "olai-plugin-navigation/workspace"
 import { type Asking } from "./asking.ts"
@@ -157,8 +157,24 @@ let handledAt: OpenAt | null = null
 let queryRevision = 0
 let paletteRevision = 0
 
+/** EVERY PAGE TAKEN IN THE PALETTE GOES TO A PLACE, by `Enter` and by the
+ *  pointer alike: the box marks its own subtree, so a row pressed as a link
+ *  is followed by navigation's rule (`../places.ts`), and `Enter` asks the
+ *  same rule through {@link Palette}'s `goTo`. A row that is not a page —
+ *  a command, a step, a toggle — draws no link and is unchanged. */
+const TAKEN_AS_PLACES = { [GOES_TO_PLACES]: "" }
+
+/** THE BOX'S HEIGHT ON A DESKTOP: no taller than the window under its top,
+ *  nor than 27.25rem, the height the box had before its body was handed the
+ *  room left — 490 px at olai's default text size, whose root is 18 px
+ *  (`@olai/appearance`'s `sizes.ts`) — so a long body scrolls inside a box of
+ *  the size people knew instead of reaching for the window's foot. In `rem`,
+ *  it grows and shrinks with the text size as the rest of the box does. A
+ *  phone's sheet is pinned top and bottom and has no cap. */
+const BOX_HEIGHT = "md:max-h-[min(27.25rem,calc(100dvh-min(20vh,8rem)-0.75rem))]"
+
 export function Palette(props: {
-  readonly go: (route: Route) => void
+  readonly goTo: (found: Finding) => void
   /**
    * Toggle the directory panel in a mode-aware way: desktop sidebar open/rail,
    * or the mobile drawer. Owned by App because the mobile state is ephemeral.
@@ -336,7 +352,12 @@ export function Palette(props: {
    * it and lit a row of the next opening, and a release that wrote `false`
    * instead put derived state down a flush late (EFFECT_RELAY_TEAR again).
    */
-  const [chosen, setChosen] = createSignal(() => paletteOpen() && depth() > 0, { name: "palette.chosen" })
+  /** The level on top opens with nothing chosen ({@link PaletteGroup}'s `unchosen`). */
+  const topUnchosen = () => {
+    const at = levels.topLive()
+    return at?.level.kind === "group" && at.level.unchosen === true
+  }
+  const [chosen, setChosen] = createSignal(() => paletteOpen() && depth() > 0 && !topUnchosen(), { name: "palette.chosen" })
   /**
    * WHICH ROW IS LIT, asked per row — Solid's own primitive for exactly this
    * shape, the way the sidebar already asks which entry is the open one.
@@ -761,7 +782,7 @@ export function Palette(props: {
       // A DOOR THAT MOVES THE READER: the caret stays wherever the page puts
       // it, and the control they left behind does not get it back (`handBack`).
       moved = true
-      props.go(action.route)
+      props.goTo({ page: action.route })
     }
     // …and the sheet waits for this panel to be out of the way, so that the
     // control it records as ITS hand-back is the one the reader came from
@@ -1032,10 +1053,22 @@ export function Palette(props: {
         The box is the SHEET rather than the viewport for the pointer's sake:
         light dismiss below measures a press against this element's own
         rectangle, and a dialog stretched over the whole window would have no
-        outside left to press. */}
+        outside left to press.
+
+        IT OWNS ITS HEIGHT, on every width: pinned top and bottom as a sheet on
+        a phone, and on a desktop no taller than the window under its top, nor
+        than its cap (`BOX_HEIGHT`). It is one column that scrolls nothing
+        itself (`overflow: hidden`, never the browser's `auto` for a dialog):
+        its fixed rows (the typed line, what it said, the footer) keep their
+        height, and the rest gives way. A level's body takes what is left
+        (`./LevelView.tsx`), and a list stands at most 18rem on a desktop and
+        shrinks below that when the box has less room (`md:flex-initial`, never
+        `flex-none`), so a refusal said over a full list pushes nothing out of
+        the box: whatever has to scroll scrolls in there. */}
     <dialog
-      class="fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)]"
+      class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] ${BOX_HEIGHT}`}
       aria-label="Command palette"
+      {...TAKEN_AS_PLACES}
       // A press OUTSIDE puts it away, which is what the full-screen scrim
       // this replaced was for. `closedby` is the declarative half and Safari
       // has none of it, so `lightDismiss` carries the other half on the
@@ -1104,7 +1137,7 @@ export function Palette(props: {
     >
       <Show when={paletteOpen()}>
         <div
-          class="flex h-full min-h-0 w-full flex-col md:h-auto"
+          class="flex min-h-0 w-full flex-1 flex-col"
           data-testid={TESTID.palette}
         >
           {/* THE BOX ROW: a crumb per open level, then the input. A crumb is
@@ -1124,7 +1157,7 @@ export function Palette(props: {
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => levels.pop(index())}
                   >
-                    {crumb.label} ›
+                    {crumb.mark?.()}{crumb.label} ›
                   </button>
                 )}
               </For>
@@ -1155,7 +1188,7 @@ export function Palette(props: {
               // The first character typed IS the choice — it lights the best
               // match, which is what a type-ahead is. An emptied box goes back
               // to having chosen nothing; inside a level, opening it was.
-              setChosen(inLevel() || e.currentTarget.value.trim() !== "")
+              setChosen((inLevel() && !topUnchosen()) || e.currentTarget.value.trim() !== "")
               setAskError(null)
             }}
             // WHICH key is the registry's (`../keys.ts`'s list layer, the same
@@ -1189,7 +1222,14 @@ export function Palette(props: {
                 levels.pop(depth() - 1)
                 return
               }
-              const action = listKey(e, true)
+              // THE SECOND WAY, asked for only while the step on top offers
+              // one; anywhere else `⌘Enter` / `Ctrl+Enter` reads as nothing.
+              const action = listKey(e, true, inLevel() && valueTop()?.level.second !== undefined)
+              if (action === "second") {
+                e.preventDefault()
+                levels.submit(undefined, true)
+                return
+              }
               if (action === "cycle") {
                 const face = listing() ? below() : undefined
                 if (face !== undefined) { e.preventDefault(); e.stopPropagation(); face.cycle() }
@@ -1271,7 +1311,7 @@ export function Palette(props: {
                   </p>
                 </Show>
                 <ul
-                  class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
+                  class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
                   data-testid={TESTID.paletteList}
                   // WHICH QUERY the rows below answer — the same fact the
                   // shortlist and the filter bar publish, so a scenario waits
@@ -1364,7 +1404,7 @@ export function Palette(props: {
                     levels.choose(option)
                     levels.submit(option)
                   }}
-                  onSubmit={() => levels.submit()}
+                  onSubmit={(second) => levels.submit(undefined, second === true)}
                 />
               )}
             </Match>

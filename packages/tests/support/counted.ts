@@ -11,14 +11,17 @@
  * verbatim when it does not match — a ritual each step file spelled for itself
  * until the third one wanted it.
  *
- * WHAT A DOOR STILL OWNS is WHICH element, which is why both of these take a
- * locator. The two search doors draw their line under one testid, so a step
- * there passes the door and the line together (`${PALETTE} ${SEARCH_COUNT}`)
- * rather than gripping whichever door happens to be up.
+ * WHAT A DOOR STILL OWNS is WHICH element, and in which reading — the palette
+ * is drawn over every tab, the filter bar on the page in front — which is why
+ * both of these take a `Locator` the step built by name. The two search doors
+ * draw their line under one testid, so a step there passes the door and the
+ * line together (`${PALETTE} ${SEARCH_COUNT}`) rather than gripping whichever
+ * door happens to be up.
  */
 
 import * as assert from "node:assert";
 
+import type { Locator } from "./playwright.ts";
 import { POLL_TIMEOUT } from "./world.ts";
 import type { OlaiWorld } from "./world.ts";
 
@@ -39,11 +42,11 @@ import type { OlaiWorld } from "./world.ts";
  */
 export const foundCount = async (
   world: OlaiWorld,
-  locator: string,
+  where: Locator,
   said: string,
   what: string,
 ): Promise<void> => {
-  const line = world.page.locator(locator).first();
+  const line = where.first();
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // THE POLL KEEPS WHAT IT READ, and the assertion below reads nothing: an
   // `assert` message is an eagerly evaluated expression, so re-reading the
@@ -71,11 +74,10 @@ export const foundCount = async (
  */
 export const countsNothing = async (
   world: OlaiWorld,
-  locator: string,
+  lines: Locator,
   what: string,
 ): Promise<void> => {
   await world.waitForFrame();
-  const lines = world.page.locator(locator);
   const drawn = await lines.count();
   if (drawn === 0) return;
   assert.fail(

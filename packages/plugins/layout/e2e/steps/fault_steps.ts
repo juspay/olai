@@ -73,7 +73,7 @@ When("I open a page it cannot draw", async function (this: OlaiWorld) {
     );
   }
   assert.equal(
-    await this.page.locator(FAULT).count(),
+    await this.wholeWindow().locator(FAULT).count(),
     1,
     "the app drew itself, so nothing was broken on the render path: the " +
       "injected header DOM fault is no longer " +
@@ -83,8 +83,7 @@ When("I open a page it cannot draw", async function (this: OlaiWorld) {
 });
 
 Then("the page says it broke", async function (this: OlaiWorld) {
-  await this.page
-    .locator(FAULT)
+  await this.wholeWindow().locator(FAULT)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // The one sentence olai still owns. The boundary, the record and the printed
   // text are the framework's (`SurfaceFaultBoundary`), so what this app can
@@ -92,13 +91,11 @@ Then("the page says it broke", async function (this: OlaiWorld) {
   // ROLE, not testid: a card that demoted the sentence to a styled <div>
   // would have changed what a reader is handed while keeping every testid
   // in place.
-  await this.page
-    .getByRole("heading", { name: "Something went wrong on this page" })
+  await this.wholeWindow().getByRole("heading", { name: "Something went wrong on this page" })
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // ...and what to do, before any stack: the files are safe, and a reload is
   // the first thing to try.
-  await this.page
-    .locator(FAULT)
+  await this.wholeWindow().locator(FAULT)
     .getByText("Your files are safe. Reload to try again.", { exact: true })
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -106,7 +103,7 @@ Then("the page says it broke", async function (this: OlaiWorld) {
 /** The technical half is one press away, not the first thing a person reads:
  *  it sits in a `Details` disclosure that starts closed. */
 Then("the fault's detail is behind a closed Details", async function (this: OlaiWorld) {
-  const detail = this.page.locator(FAULT_DETAIL);
+  const detail = this.wholeWindow().locator(FAULT_DETAIL);
   await detail.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
   assert.equal(await detail.isVisible(), false, "the fault's text is on show before anybody asked for it");
   assert.equal(
@@ -117,11 +114,11 @@ Then("the fault's detail is behind a closed Details", async function (this: Olai
 });
 
 When("I open the fault's Details", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(FAULT).getByText("Details", { exact: true }));
+  await this.press(this.wholeWindow().locator(FAULT).getByText("Details", { exact: true }));
 });
 
 Then("the fault is on the page, verbatim", async function (this: OlaiWorld) {
-  const detail = this.page.locator(FAULT_DETAIL);
+  const detail = this.wholeWindow().locator(FAULT_DETAIL);
   await detail.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const said = oneLine(await detail.innerText());
   assert.ok(
@@ -136,14 +133,13 @@ Then("both ways out are offered", async function (this: OlaiWorld) {
   // a fault is usually deterministic for the route it happened on: reload that
   // page and it breaks again, so the card also offers the way off it.
   for (const way of [RELOAD, FAULT_HOME]) {
-    await this.page
-      .locator(`${FAULT} ${way}`)
+    await this.wholeWindow().locator(`${FAULT} ${way}`)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   }
-  assert.equal((await this.page.locator(`${FAULT} ${RELOAD}`).innerText()).trim(), "Reload");
-  assert.equal((await this.page.locator(`${FAULT} ${FAULT_HOME}`).innerText()).trim(), "Go home");
+  assert.equal((await this.wholeWindow().locator(`${FAULT} ${RELOAD}`).innerText()).trim(), "Reload");
+  assert.equal((await this.wholeWindow().locator(`${FAULT} ${FAULT_HOME}`).innerText()).trim(), "Go home");
   assert.equal(
-    await this.page.locator(`${FAULT} ${FAULT_HOME}`).getAttribute("href"),
+    await this.wholeWindow().locator(`${FAULT} ${FAULT_HOME}`).getAttribute("href"),
     "/",
     "the way off the page that faulted has to be a real document navigation",
   );

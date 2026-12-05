@@ -127,10 +127,11 @@ export const TESTID = {
   /** How the chat stands, at the right of the head. Read-only here: the page
    *  IS the conversation, so there is nothing for a press to unfold. */
   chatPageStanding: "chat-page-standing",
-  /** *Open <name> beside ›* — the item into the pane on the left, this chat
-   *  into the one on its right. Reads *Shown beside* where a pane already has
-   *  the item, and then only focuses it; `data-beside` is which of the two. */
-  chatOpenBeside: "chat-open-beside",
+  /** THE CHAT'S NAME IN ITS PAGE'S HEAD, which is the door to what the chat is
+   *  about: the item into the pane on the left, this chat into the one on its
+   *  right — on a phone, the item as the next tab. Where a pane already has the
+   *  item it only focuses it; `data-beside` says which of the two. */
+  chatSubjectDoor: "chat-subject-door",
   /** *Open beside ›* — this CONVERSATION into the pane on the right, offered
    *  wherever the item itself is drawn (a row's fold, a node's page, the line
    *  at the top of a note). Reads *Shown beside* and focuses that pane once
@@ -143,10 +144,6 @@ export const TESTID = {
    *  else. `data-agent` is the chat's key, so a scenario can say WHICH
    *  conversation went elsewhere. */
   chatBesideLine: "chat-beside-line",
-  /** A NOTE'S SWITCH: where its chat opens, written as `chat-opens`.
-   *  `data-beside` is the answer. */
-  chatOpens: "chat-opens",
-  chatOpensSwitch: "chat-opens-switch",
   /** THE NOTE THIS PAGE IS ABOUT IS GONE — renamed or deleted on disk while
    *  the page was open. The sentence that says so, in place of the door:
    *  there is nothing left to start a chat about. */
@@ -163,21 +160,31 @@ export const TESTID = {
   agentPlainSend: "agent-plain-send",
   /** What a start from the box said, where it did not start. */
   agentPlainRefused: "agent-plain-refused",
-  // ── the sidebar's agents roster, and the door on an agent's row ───────
-  /** The AGENTS section of the sidebar — the roster, which is the query
-   *  `prop:agent-session`. Drawn only when the directory has a node agent, on the
-   *  shelf's rule exactly: an empty roster is nothing at all rather than an
-   *  empty box, so its presence is the fact a scenario asserts. */
-  agentNeedsYou: "chat-agent-needs-you",
-  agentNeedRow: "chat-agent-need-row",
+  // ── the sidebar's Chats list, and the door on a chat's row ─────────────
+  /** THE CHATS LIST — every chat holding a seat, by name, and the rest folded
+   *  under **Asleep**. */
   agentRoster: "agent-roster",
-  /** One node agent on it. `data-agent` is the NODE's own id and
-   *  `data-standing` is how it stands — the two facts a scenario needs, and
-   *  neither is readable off a colour (`./browser/agents/roster.ts`'s `SAID`). */
+  /** One chat on it. `data-agent` is the chat's key (a node's id, or `/` and a
+   *  note's path) and `data-standing` is how it stands — the two facts a
+   *  scenario needs, and neither is readable off a colour
+   *  (`./browser/agents/roster.ts`'s `LOOK`). */
   agentRow: "agent-row",
-  /** How many questions that agent's conversation is waiting on you to answer.
-   *  Hidden at zero, which is where every agent but the open one is. */
+  /** How many questions that chat is waiting on you to answer, on its row. */
   agentWaiting: "agent-waiting",
+  /** How long a working chat has been working, on its row. */
+  agentWorkingFor: "agent-working-for",
+  /** *2 need you* beside the heading — a press goes to the next chat that
+   *  needs you. Drawn only while one does; `data-count` is the number. */
+  agentNeedCount: "agent-need-count",
+  /** The **Asleep** line under the seated chats: a press folds or unfolds
+   *  them; `aria-expanded` is the unfolded state, `data-count` how many. */
+  agentAsleepFold: "agent-asleep-fold",
+  /** One seated chat's mark on the folded sidebar's strip of icons;
+   *  `data-agent` and `data-standing` as on its row. */
+  railChat: "chat-rail-chat",
+  /** The state dot at the corner of a strip mark (`railChat`). `aria-hidden`:
+   *  the mark's own name says the standing, and this is how it is SEEN. */
+  railChatDot: "chat-rail-dot",
   /** The `•••` on a Chats row — chat's own verbs where a person is LOOKING at
    *  what is awake (`./browser/agents/ChatRowMenu.tsx`). `data-agent` is the
    *  node's id, as on the row itself. */
@@ -191,6 +198,37 @@ export const TESTID = {
   /** What a verb pressed from that menu had to say — a refusal, in the alarm
    *  tone. Nothing at all when the verb simply worked. */
   chatRowMenuSaid: "chat-row-menu-said",
+  /** **Say** on a Chats row: the palette's quick send, aimed at that row's
+   *  chat (`./browser/agents/say.tsx`). `data-agent` is the row's item key. */
+  chatSayButton: "chat-say-button",
+  /** **Sent** on a Chats row, for a moment after a quick send to it. */
+  agentSent: "agent-sent",
+  /** The quick send's own face in the palette while it is aimed: the two
+   *  turns, the line above `Enter` and the way into the chat. `data-chat` is
+   *  the item key it is aimed at. */
+  chatSay: "chat-say",
+  /** The line above `Enter`. `data-meaning` is which of the seven it says
+   *  (`./browser/agents/say-line.ts`), `data-loud` whether it is drawn so it
+   *  cannot be missed. */
+  chatSayLine: "chat-say-line",
+  /** **Open this chat**, in the quick send's foot. */
+  chatSayOpen: "chat-say-open",
+  /** A chat's state dot where the quick send draws one: in its list, and in
+   *  front of its crumb. */
+  chatSayDot: "chat-say-dot",
+  /** The quick send's scrolling area of the chat's last two turns, drawn by
+   *  the transcript's own rows. */
+  chatSayTurns: "chat-say-turns",
+  /** ...and its line above the oldest row shown, when there is anything
+   *  older: earlier messages are in the chat itself. */
+  chatSayEarlier: "chat-say-earlier",
+  /** A question the chat is waiting on, as the quick send draws it.
+   *  `data-whole` is whether the box holds it whole (one set of choices). */
+  chatSayQuestion: "chat-say-question",
+  /** One choice of it: a press answers. `data-value` is what travels back. */
+  chatSayChoice: "chat-say-choice",
+  /** **Open this chat**, on a question the box cannot hold whole. */
+  chatSayQuestionOpen: "chat-say-question-open",
   /** The DOOR under an agent-carrying outline row: what that agent is, and one
    *  line of what it last said. `data-agent` is the node's id, as on the roster
    *  row, so one scenario can press either. */
@@ -233,8 +271,9 @@ export const TESTID = {
    *  state rather than on a spinner's styling. `data-drawn` says which of the
    *  two arrangements it is: `page` or `fold`. */
   chatPanel: "chat-panel",
-  /** The phone's thumb to the chats: opens the drawer on Needs you, and
-   *  carries `data-waiting`, the count of conversations that need somebody. */
+  /** The phone's thumb to the chats: opens the drawer and puts the caret on
+   *  the sidebar's **Chats** list, and carries `data-waiting`, the count of
+   *  conversations that need somebody. */
   thumbChats: "thumb-chats",
 
   // ── the conversation's header, and the transcript drawn under it ──
@@ -396,10 +435,12 @@ export const TESTID = {
   chatMissingWhy: "chat-missing-why",
   chatTranscript: "chat-transcript",
   /** THE "earlier messages" DOOR above the transcript — drawn only while the
-   *  conversation has rows older than the window this tab was handed, which is
-   *  what a long chat does (juspay/olai#663). `data-earlier` is how many rows
-   *  are still older, as DATA, so a scenario reads the fact rather than parsing
-   *  the sentence around it; `disabled` is a page in flight. */
+   *  conversation has rows above the ones this view drew: rows the tab holds
+   *  and did not draw when it opened, and rows only the server has
+   *  (juspay/olai#663). `data-earlier` is how many rows are above in all, and
+   *  `data-earlier-unheld` how many of them only the server has, as DATA, so a
+   *  scenario reads the fact rather than parsing the sentence around it;
+   *  `disabled` is a page in flight. */
   chatEarlier: "chat-earlier",
   /** The panel saying a dragged file would land HERE: drawn over the
    *  transcript and the composer while a drag carrying files is over them,

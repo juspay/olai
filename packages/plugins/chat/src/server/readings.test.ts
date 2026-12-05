@@ -3,6 +3,8 @@ import { expect, test } from "bun:test"
 import { Deferred, Effect, Option, Queue, Stream } from "effect"
 import { CHAT_OFF, type ChatEntry, type ChatState, TRANSCRIPT_WINDOW } from "../wire.ts"
 import { readings } from "./readings.ts"
+import type { Panel } from "../chat.ts"
+import type { ReadingObserver } from "../scoped.ts"
 
 test("a shared reader publishes opening state before load finishes and releases its work", async () => {
   let acquired = 0
@@ -273,5 +275,105 @@ test("a subscribe ships the newest window, and pages read the rest back", async 
 
     const page = yield* source.page(to, 40, 10)
     expect(page.map((row) => row.seq)).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38, 39])
+  })))
+})
+
+/**
+ * A SEAT THAT CLOSES AND IS ASKED FOR AGAIN, from the reading's side.
+ *
+ * The scheduler's half is `close` telling every reading (`../scoped.ts`); this
+ * is what a reading does with being told. The bench counts attempts, hands
+ * each one's observer back, and opens on an attempt by saying a state with a
+ * lifetime of its own — or, set to, opens nothing and says nothing, which is
+ * the scheduler answering a pair that is no longer its node's chat.
+ */
+const openBench = () => {
+  let attempts = 0
+  let observer: ReadingObserver | undefined
+  let opensNothing = false
+  return {
+    attempts: () => attempts,
+    opensNothing: () => { opensNothing = true },
+    closed: () => observer!.state({ ...CHAT_OFF, status: "idle", uploadScope: null, closed: true }),
+    chat: {
+      reading: (_to: unknown, seen: ReadingObserver) => Effect.sync(() => {
+        attempts++
+        observer = seen
+        if (opensNothing) return null
+        seen.state({ ...CHAT_OFF, status: "idle", uploadScope: `lifetime-${attempts}` })
+        return {} as Panel
+      }),
+      seats: () => () => {},
+    },
+  }
+}
+
+const follow = (source: Effect.Success<ReturnType<typeof readings>>, to: { agent: string; session: string; current: true }) =>
+  Effect.gen(function*() {
+    const seen = yield* Queue.unbounded<ChatState>()
+    yield* Effect.forkScoped(Stream.runForEach(source.state.source(to), value => Queue.offer(seen, value)))
+    const next = (until: (state: ChatState) => boolean) => Effect.gen(function*() {
+      let state = yield* Queue.take(seen)
+      while (!until(state)) state = yield* Queue.take(seen)
+      return state
+    })
+    return next
+  })
+
+test("a reading told its conversation closed asks for nothing", async () => {
+  const bench = openBench()
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const source = yield* readings(Effect.succeed(bench.chat))
+    const next = yield* follow(source, { agent: "test", session: "slept", current: true })
+    yield* next((state) => state.uploadScope === "lifetime-1")
+    bench.closed()
+    yield* next((state) => state.closed === true)
+    yield* Effect.sleep("50 millis")
+    expect(bench.attempts()).toBe(1)
+  })))
+})
+
+test("an ask while the conversation is open is answered at once and opens nothing", async () => {
+  const bench = openBench()
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const source = yield* readings(Effect.succeed(bench.chat))
+    const to = { agent: "test", session: "open", current: true } as const
+    const next = yield* follow(source, to)
+    yield* next((state) => state.uploadScope === "lifetime-1")
+    const answer = yield* source.open(to)
+    expect(answer.uploadScope).toBe("lifetime-1")
+    expect(bench.attempts()).toBe(1)
+  })))
+})
+
+test("two asks on a closed conversation make one open, and both are answered with its lifetime", async () => {
+  const bench = openBench()
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const source = yield* readings(Effect.succeed(bench.chat))
+    const to = { agent: "test", session: "slept", current: true } as const
+    const next = yield* follow(source, to)
+    yield* next((state) => state.uploadScope === "lifetime-1")
+    bench.closed()
+    yield* next((state) => state.closed === true)
+    const answers = yield* Effect.all([source.open(to), source.open({ ...to, kept: true })], { concurrency: "unbounded" })
+    expect(answers.map((one) => one.uploadScope)).toEqual(["lifetime-2", "lifetime-2"])
+    expect(bench.attempts()).toBe(2)
+  })))
+})
+
+test("an ask whose attempt opens nothing is answered with the conversation still closed", async () => {
+  const bench = openBench()
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const source = yield* readings(Effect.succeed(bench.chat))
+    const to = { agent: "test", session: "moved", current: true } as const
+    const next = yield* follow(source, to)
+    yield* next((state) => state.uploadScope === "lifetime-1")
+    bench.closed()
+    yield* next((state) => state.closed === true)
+    bench.opensNothing()
+    const answer = yield* source.open(to).pipe(Effect.timeout("2 seconds"))
+    expect(answer.closed).toBe(true)
+    expect(answer.uploadScope).toBe(null)
+    expect(bench.attempts()).toBe(2)
   })))
 })

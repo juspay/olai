@@ -38,3 +38,22 @@ Feature: Chat links share live previews
     Then the link preview contains "Local footnote"
     And the link preview does not contain "↩"
     And there should be no page errors
+
+  # A LINK TO A SLEEPING CHAT'S PAGE, inside a page: its card says where the
+  # chat lives, its name and that it is asleep, and the hover wakes nothing.
+  @node-idle-fast
+  Scenario: Hovering a link to a sleeping chat's page inside a page wakes nothing
+    Given I rewrite "notes/kitchen-chat.md" as:
+      """
+      The [kitchen chat](/#kitchen) is where the remodel is talked over.
+      """
+    When I ask the agent "hello"
+    Then the agent's answer mentions "you said: hello"
+    When I close the agent fold
+    And I open the document "notes/kitchen-chat.md"
+    Then the agent "kitchen" stands "asleep"
+    When I hover the conversation preview link "kitchen"
+    Then the link preview contains "Asleep"
+    And the link preview does not contain "you said: hello"
+    And the agent "kitchen" remains "asleep" across two idle deadlines
+    And there should be no page errors

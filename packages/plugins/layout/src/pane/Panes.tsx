@@ -17,7 +17,7 @@
  */
 import { TESTID } from "olai-plugin-layout/testids"
 import type {Navigation} from "olai-plugin-navigation/contract"
-import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,onSettled,Show } from "solid-js"
+import { createSignal,createMemo,createEffect,createRenderEffect,For,onCleanup,onSettled,Show,untrack } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
@@ -82,10 +82,19 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     }
     const box = host.getBoundingClientRect()
     if (box.width > 0 && box.height > 0) laneBox = box
-    host.style.left = `${laneBox?.x ?? 0}px`
-    host.style.top = `${laneBox?.y ?? 0}px`
-    host.style.width = `${laneBox?.width ?? 0}px`
-    host.style.height = `${laneBox?.height ?? 0}px`
+    // A LANE THAT WAS NEVER ON SCREEN has no box of its own to keep: it stands
+    // where the lanes stand — the nearest enclosing element that has a box, as
+    // a wrapper that is only `display: contents` has none.
+    const standing = (): DOMRect | undefined => {
+      let stands = host?.parentElement ?? null
+      while (stands !== null && stands.getBoundingClientRect().width === 0) stands = stands.parentElement
+      return stands?.getBoundingClientRect()
+    }
+    const at = laneBox ?? standing()
+    host.style.left = `${at?.x ?? 0}px`
+    host.style.top = `${at?.y ?? 0}px`
+    host.style.width = `${at?.width ?? 0}px`
+    host.style.height = `${at?.height ?? 0}px`
   }
   const scrolls = new Map<HTMLElement, Scroll>()
   let alive = true
@@ -93,6 +102,39 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   // Read positions and the lane box before hiding its contents. Restore after
   // it has geometry, before transcript followers perform their next-frame jump.
   const visible = router.shown
+  /**
+   * WHETHER THIS LANE HAS BEEN IN FRONT. `content-visibility: hidden` keeps
+   * the rendering a lane already has, which is what makes bringing a visited
+   * tab back cheap — and a lane built hidden, a tab drawn ahead of time
+   * (`olai-plugin-navigation`'s `warmLane`), has none: skipped from birth, its
+   * first time in front laid the whole page out under the press. So until a
+   * lane has been in front once it is hidden by `visibility` alone, which the
+   * browser still lays out — its pages, and every row that arrives in them
+   * while it waits — and its contents are skipped only after that.
+   */
+  const seen = createMemo<boolean>((was = false) => was || visible(), { name: "lane.seen" })
+  /**
+   * ...AND WHETHER WHAT IT HOLDS HAS BEEN LAID OUT, said on the lane's own
+   * element as `data-laid-out`: at once for a lane that has been in front, and
+   * for one built hidden, once the browser has laid its content out with
+   * something in it. A `ResizeObserver` reports a box after layout, so this is
+   * the layout having happened rather than a count of frames.
+   */
+  const [measured, setMeasured] = createSignal(false)
+  // The watch lives while the lane has not been in front, and goes when it
+  // has: from then on the lane is laid out by being shown.
+  createEffect(seen, (shown) => {
+    if (shown || row === undefined) return
+    // PINNED AGAIN, NOW THAT IT IS IN THE DOCUMENT. The element's ref runs
+    // before the lane is inserted, when it has no parent to stand where, so
+    // a lane born hidden was pinned at nothing and laid out at nothing.
+    holdBox(false)
+    const watch = new ResizeObserver((boxes) => {
+      if (boxes.some((box) => box.contentRect.height > 0)) setMeasured(true)
+    })
+    watch.observe(row)
+    return () => watch.disconnect()
+  }, { name: "lane.measured" })
   // WHETHER THIS LANE IS IN FRONT is read where it is used: by the render
   // effect's first function, and by the restore's microtask and the element's
   // ref when they run — a read at the event, the same age as any copy of it
@@ -273,14 +315,23 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     { name: "lane.strip" },
   )
   return <div ref={element => { host = element; holdBox(visible()) }} data-testid={TESTID.lane} data-lane-front={String(visible())}
+    data-laid-out={String(seen() || measured())}
     // WHERE A HIDDEN LANE IS PINNED is not here: it is the box this lane had
     // while it was on screen, written onto this element by `holdBox` in the
     // render effect above — the one scope that can read it before the hide.
+    // HOW IT IS HIDDEN depends on whether it has been seen. One that has keeps
+    // its rendering under `content-visibility: hidden`, and its own box is
+    // clipped away, which takes its paint and its hits: `visibility` and
+    // `pointer-events` are INHERITED, so setting them restyled every element
+    // in the lane — an outline with conversations open under its rows is tens
+    // of thousands, all at the press that hid it. One built hidden is hidden
+    // by those two, so the browser lays it out and nothing reaches it.
     style={{
-      "content-visibility": visible() ? undefined : "hidden",
-      visibility: visible() ? undefined : "hidden",
+      "content-visibility": visible() || !seen() ? undefined : "hidden",
+      "clip-path": visible() || !seen() ? undefined : "inset(100%)",
+      visibility: visible() || seen() ? undefined : "hidden",
       position: visible() ? undefined : "fixed",
-      "pointer-events": visible() ? undefined : "none",
+      "pointer-events": visible() || seen() ? undefined : "none",
       overflow: visible() ? undefined : "hidden",
       "overflow-anchor": "none",
     }}

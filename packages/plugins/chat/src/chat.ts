@@ -1125,6 +1125,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       ...(version === null ? {} : { version }),
       queues: conversation?.queues ?? false,
       steers: conversation?.steers ?? false,
+      // ... AND WHAT THE ENGINE PLUGIN DECLARED A MESSAGE MID-TURN DOES, where
+      // the handshake above cannot say it (today only that the turn `ends`),
+      // carried as is. Absent stays absent: "not declared".
+      ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }),
       // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
       // member answers for and the only one a person PRESSES rather than reads:
       // an agent that offered no way in shows no `/login` at all, exactly as an

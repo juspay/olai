@@ -67,15 +67,18 @@ Feature: Enter preserves prose that happens to match a node's note
     Then the chat shows my message "look at @review-hinges"
     And there should be no page errors
 
+  # LEAVING THE PAGE IN ITS PANE is what unmounts the conversation: here by
+  # reading on, a zoom into a row under the chat's, which moves the pane in its
+  # tab, and Back is the way to the page again.
   Scenario: A real conversation remount clears its explicit completion selection
     When I type "look at @Review hinges" into the chat
     Then the completion offers "review-hinges"
     When I press "ArrowDown" in the chat
     Then the selected chat completion is "review-hinges"
     When I remember the chat composer before leaving
-    And I click the outline "yard.olai"
+    And I zoom into the node "install"
     Then the remembered chat composer is detached
-    When I click the outline "house.olai"
+    When I go back
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     Then the completion offers "review-hinges"

@@ -150,6 +150,9 @@ export interface Installed {
    *  {@link ../chat.ts} hands the `ToolServer.jointless` address; absent is the
    *  ordinary one. */
   readonly toolNames?: Registering["toolNames"]
+  /** What a message sent while this engine works does, carried from the
+   *  registration as {@link compacting} is. Absent is "not said". */
+  readonly midTurn?: Registering["midTurn"]
   /** The agent-distro harness this row runs a FETCHED copy of, when it does:
    *  the engine asked {@link Where.found} for its {@link Registering.harness}
    *  and was answered. Absent for a shipped adapter, and for an engine pointed
@@ -174,7 +177,7 @@ export interface Installed {
  */
 export type Standing =
   | { readonly standing: "here"; readonly installed: Installed }
-  | { readonly id: string; readonly name: string; readonly standing: "to-fetch" }
+  | { readonly id: string; readonly name: string; readonly standing: "to-fetch"; readonly midTurn?: Registering["midTurn"] }
   | { readonly id: string; readonly name: string; readonly standing: "not-here"; readonly missing: NotHere }
 
 /**
@@ -207,6 +210,8 @@ export const here = (roster: Roster): ReadonlyArray<Installed> => {
 export interface Pickable {
   readonly id: string
   readonly name: string
+  /** {@link Installed.midTurn}, so the conversation it starts can say it. */
+  readonly midTurn?: Registering["midTurn"]
 }
 
 /** The rows a person may choose, `here` and `to-fetch`, in the table's
@@ -214,9 +219,9 @@ export interface Pickable {
 export const pickable = (roster: Roster): ReadonlyArray<Pickable> =>
   roster.flatMap((row) =>
     row.standing === "here"
-      ? [{ id: row.installed.id, name: row.installed.name }]
+      ? [{ id: row.installed.id, name: row.installed.name, ...(row.installed.midTurn === undefined ? {} : { midTurn: row.installed.midTurn }) }]
       : row.standing === "to-fetch"
-      ? [{ id: row.id, name: row.name }]
+      ? [{ id: row.id, name: row.name, ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }) }]
       : []
   )
 
@@ -340,6 +345,7 @@ const standingOf = (engine: Engine, env: Where["env"], cwd: string, fetching: Fe
         prompt: engine.prompt,
         ...(engine.compacting === undefined ? {} : { compacting: engine.compacting }),
         ...(engine.toolNames === undefined ? {} : { toolNames: engine.toolNames }),
+        ...(engine.midTurn === undefined ? {} : { midTurn: engine.midTurn }),
         ...(asked === "held" && engine.harness !== undefined ? { fetched: engine.harness.name } : {}),
       },
     }
@@ -347,7 +353,7 @@ const standingOf = (engine: Engine, env: Where["env"], cwd: string, fetching: Fe
   if (asked === "missing" && engine.harness !== undefined) {
     return fetching === null
       ? { id: engine.id, name: engine.name, standing: "not-here", missing: { ...at, why: FETCHER_OFF } }
-      : { id: engine.id, name: engine.name, standing: "to-fetch" }
+      : { id: engine.id, name: engine.name, standing: "to-fetch", ...(engine.midTurn === undefined ? {} : { midTurn: engine.midTurn }) }
   }
   return { id: engine.id, name: engine.name, standing: "not-here", missing: at }
 }

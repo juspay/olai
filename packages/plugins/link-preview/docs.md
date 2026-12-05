@@ -15,11 +15,11 @@ A card opens for a link a click would follow to somewhere inside olai, and olai 
 | a document, which is a `.md` file | its opening blocks |
 | a heading in a document | that section |
 | a footnote's number | the footnote[^footnote] |
-| a conversation with an agent | its last two turns |
+| a conversation with an agent | its last two turns[^asleep] |
 | a row that has a conversation on it | the conversation, not the row |
 | nothing | `Nothing at <address>`, and a line saying the target is missing or cannot be found |
 
-A card says `Reading…` while it is still fetching, and says in its own words when it cannot show the target.
+A card says `Reading…` while it is still fetching, and says in its own words when it cannot show the target.[^layout]
 
 ## What you can do in a card
 
@@ -43,8 +43,12 @@ Switching link previews off takes the cards away, and the links themselves keep 
 
 [^footnote]: A footnote's card opens on its number in a document, in an outline's note or in an agent's answer, and shows the footnote's text without its `↩`. Clicking the number closes the card and scrolls to the footnote, leaving the address alone.
 
+[^asleep]: An agent that is asleep has a card with where it lives, its name and **Asleep**, and none of its turns. Hovering a link to it never wakes it.
+
 [^size]: A card's size: titles and notes are drawn in full rather than cut short, and the card grows to fit them. Where a card would outgrow the window its body scrolls, so every paragraph stays reachable and the foot of the card stays visible.
 
 [^heading]: In a card for a document, a link to one of that document's own headings opens the document at that heading, on the right.
 
 [^kinds]: Each kind of card comes from the plugin that owns that kind of content, so switching one of those plugins off removes its kind of card and leaves the rest. The footnote card is the one link previews draws itself. The listeners and timers behind the cards go when link previews go.
+
+[^layout]: A link to several pages side by side, as a **Chats** row or a pinned layout is, shows the page the press leaves you reading, drawn as the table says for that kind of page.

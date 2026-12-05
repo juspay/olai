@@ -18,7 +18,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 /** The door, waited for — the one spelling of how long a scenario gives the
  *  bar to draw it. */
 const door = async (world: OlaiWorld) => {
-  const button = world.page.locator(HEADER_SEARCH_OPEN)
+  const button = world.wholeWindow().locator(HEADER_SEARCH_OPEN)
   await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   return button
 }
@@ -39,7 +39,7 @@ When("I press {string} on the header's search button", async function (this: Ola
  *  palette it opens. */
 When("I search from the header for {string}", async function (this: OlaiWorld, text: string) {
   await this.press(await door(this))
-  const input = this.page.locator(PALETTE_INPUT)
+  const input = this.wholeWindow().locator(PALETTE_INPUT)
   await input.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await input.fill(text)
 })
@@ -60,7 +60,7 @@ Then("the header's search button shows the palette's chord", async function (thi
 /** NO TEXT BOX IN THE BAR: search is typed into the palette, so the header
  *  holds no field to type into at all. */
 Then("the header holds no text box", async function (this: OlaiWorld) {
-  const header = this.page.locator(APP_HEADER)
+  const header = this.wholeWindow().locator(APP_HEADER)
   await header.locator(APP_CHROME).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(
     await header.locator("input, textarea, [contenteditable='true']").count(),
@@ -78,7 +78,7 @@ Then("the header holds no text box", async function (this: OlaiWorld) {
  */
 Then("the header has no search button", async function (this: OlaiWorld) {
   await this.waitForFrame()
-  const header = this.page.locator(APP_HEADER)
+  const header = this.wholeWindow().locator(APP_HEADER)
   await header.locator(APP_CHROME).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   // The server acknowledges the switch before browser composition completes.
   await header.locator(HEADER_SEARCH_OPEN).waitFor({ state: "detached", timeout: POLL_TIMEOUT })

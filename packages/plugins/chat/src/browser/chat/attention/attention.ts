@@ -16,12 +16,15 @@ import { noticeOf } from "./notice.ts"
 import { createWatchings } from "./watching.ts"
 import { alarmFor, type Awaiting } from "./alarm.ts"
 import type { Row } from "../../agents/roster.ts"
+import type { Attention } from "../../../attention.ts"
 
 /** One circuit per node, all owned by the attention activation. The channel is
- *  the activation's own, handed in as the value it was given. */
-export const createAttention = (router: Router, alerts: Channel): void => {
+ *  the activation's own, handed in as the value it was given; `isCurrent` is
+ *  chat's own reading of which chat the page in front is about, which a press
+ *  on the banner needs to know where "next" starts from. */
+export const createAttention = (router: Router, alerts: Channel, isCurrent: Attention["isCurrent"]): void => {
   const createWatching = createWatchings()
-  const reveal = createReveal(router)
+  const reveal = createReveal(router, isCurrent)
   onCleanup(alerts.onPress("ask", reveal))
   const badges = new Map<string, number>()
   const wear = () => alerts.wear([...badges.values()].reduce((a, b) => a + b, 0))

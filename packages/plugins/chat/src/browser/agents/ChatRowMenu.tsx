@@ -35,6 +35,24 @@ import { TESTID } from "../../testids.ts"
 import { chatVerbs } from "../verbs.tsx"
 import type { Row } from "./roster.ts"
 import { useAgents } from "./answered.tsx"
+import { besideAgent } from "./focus.ts"
+import { navigation } from "../navigation.ts"
+
+/** *OPEN BESIDE* — the conversation into the pane to the right of the one with
+ *  the caret, in the tab in front (`./focus.ts`'s `besideAgent`, the same
+ *  press `Alt` + click on the row makes). The sidebar's own word for it: the
+ *  outline row's menu has no such entry, because there the row already is the
+ *  page beside which it would open. */
+const besideVerb = (row: Row): RowVerb => ({
+  id: "chat:open-beside",
+  label: "Open beside",
+  writes: false,
+  run: () => {
+    const nav = navigation()
+    if (nav === undefined) return "Can't open this right now"
+    besideAgent(nav, row)
+  },
+})
 
 const ChatRowPanel = lazy(() => import("./ChatRowPanel.tsx"))
 
@@ -46,7 +64,7 @@ export function ChatRowMenu(props: { readonly row: Row }) {
    *  the roster rather than freezing at the press: an agent that goes to sleep
    *  under an open menu loses *Put to sleep* from it, which is the same answer
    *  the outline row's menu gives for the same reason. */
-  const verbs = () => chatVerbs(props.row)
+  const verbs = () => [besideVerb(props.row), ...chatVerbs(props.row)]
   const run = async (verb: RowVerb) => {
     setAnchor(null)
     saying.say(undefined)

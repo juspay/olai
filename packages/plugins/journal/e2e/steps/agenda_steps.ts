@@ -84,7 +84,14 @@ When("I open the agenda", async function (this: OlaiWorld) {
 When("I follow the agenda link", async function (this: OlaiWorld) {
   // On a phone the column is behind the burger; on a laptop this does nothing.
   await this.showSidebar();
-  await this.press(this.page.locator(AGENDA_LINK));
+  await this.press(this.wholeWindow().locator(AGENDA_LINK));
+});
+
+/** ...and the same door on the folded strip of icons, landed in the tab in
+ *  front. */
+When("I open the Agenda from the rail", async function (this: OlaiWorld) {
+  await this.press(this.wholeWindow().locator(RAIL_AGENDA));
+  await this.frontLane().locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 /** `/agenda` names no date, so the page has to say which day it turned out to
@@ -119,12 +126,12 @@ Then(
   "the agenda spine runs {string}",
   async function (this: OlaiWorld, expected: string) {
     for (const when of new Set(expected.split(",").map((one) => one.trim()))) {
-      await this.page
+      await this.frontLane()
         .locator(standingSelector(when))
         .first()
         .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     }
-    await expectDrawn(this, this.page.locator(AGENDA_DAY), "data-when", expected);
+    await expectDrawn(this, this.frontLane().locator(AGENDA_DAY), "data-when", expected);
   },
 );
 
@@ -144,11 +151,11 @@ Then("the agenda draws no spine", async function (this: OlaiWorld) {
  *  lives in is the muted ancestry under it and the `data-file` on it — a
  *  heading per file per day was the repetition this page was redrawn to lose. */
 Then("the agenda draws no file headings", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(AGENDA_SPINE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(`${AGENDA_PAGE} ${DAY_GROUP}`).count(),
+    await this.wholeWindow().locator(`${AGENDA_PAGE} ${DAY_GROUP}`).count(),
     0,
     "the agenda heads a day with the outline its rows came from",
   );
@@ -161,7 +168,7 @@ Then(
   async function (this: OlaiWorld, when: string, expected: string) {
     await expectDrawn(
       this,
-      this.page.locator(`${standingSelector(when)} ${NODE}`),
+      this.frontLane().locator(`${standingSelector(when)} ${NODE}`),
       "data-node-id",
       expected,
     );
@@ -176,7 +183,7 @@ Then(
   async function (this: OlaiWorld, when: string, expected: string) {
     await expectDrawn(
       this,
-      this.page.locator(standingSelector(when)),
+      this.frontLane().locator(standingSelector(when)),
       "data-date",
       expected,
     );
@@ -196,7 +203,7 @@ const expectSays = async (
   date: string,
   said: string,
 ): Promise<void> => {
-  await world.page
+  await world.frontLane()
     .locator(`${AGENDA_DAY}${attr("data-date", date)} h2`)
     .filter({ hasText: said })
     .first()
@@ -230,8 +237,7 @@ Then(
 Then(
   "the agenda notes {string}",
   async function (this: OlaiWorld, said: string) {
-    await this.page
-      .locator(AGENDA_QUIET)
+    await this.wholeWindow().locator(AGENDA_QUIET)
       .filter({ hasText: said })
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -250,21 +256,21 @@ Then(
   async function (this: OlaiWorld, id: string) {
     // The PAGE first, then its rows: an absence read off a page that has not
     // drawn its answer yet is an absence of everything.
-    await this.page
+    await this.frontLane()
       .locator(AGENDA_PAGE)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await drawn(this.page.locator(`${AGENDA_PAGE} ${NODE}`));
+    await drawn(this.frontLane().locator(`${AGENDA_PAGE} ${NODE}`));
     // A menu write returns before its server revision reaches this page.
     // Wait for the promised absence, not just for the previous frame to draw.
     await this.waitUntil(
-      async () => (await this.page.locator(`${AGENDA_PAGE} ${nodeSelector(id)}`).count()) === 0,
+      async () => (await this.wholeWindow().locator(`${AGENDA_PAGE} ${nodeSelector(id)}`).count()) === 0,
       `the node "${id}" to leave the agenda`,
     );
   },
 );
 
 Then("the agenda is empty", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(AGENDA_EMPTY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -287,7 +293,7 @@ Then("the agenda does not say it is empty", async function (this: OlaiWorld) {
 Then("the days ahead are tomorrow", async function (this: OlaiWorld) {
   await expectDrawn(
     this,
-    this.page.locator(standingSelector("ahead")),
+    this.frontLane().locator(standingSelector("ahead")),
     "data-date",
     tomorrow(),
   );
@@ -300,7 +306,7 @@ Then(
   "the day ahead for tomorrow links to that day",
   async function (this: OlaiWorld) {
     const date = tomorrow();
-    const link = this.page.locator(`${AGENDA_DAY}${attr("data-date", date)} a`).first();
+    const link = this.frontLane().locator(`${AGENDA_DAY}${attr("data-date", date)} a`).first();
     await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await link.getAttribute("href"), `/d/${date}`);
   },
@@ -335,7 +341,7 @@ Then("the date on {string} is overdue", async function (this: OlaiWorld, id: str
 Then(
   "the pill on {string} says {string}",
   async function (this: OlaiWorld, id: string, said: string) {
-    const pill = this.page.locator(`${nodeSelector(id)} ${DATE}`).first();
+    const pill = this.frontLane().locator(`${nodeSelector(id)} ${DATE}`).first();
     await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => (await pill.innerText().catch(() => "")).trim() === said,
@@ -383,12 +389,11 @@ const expectMark = async (
   face: string,
   shown: number,
 ): Promise<void> => {
-  await world.page
-    .locator(AGENDA_OWED)
+  await world.wholeWindow().locator(AGENDA_OWED)
     .first()
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.expectChromeAttribute(AGENDA_OWED, "data-owed", face, "the agenda entry");
-  const chip = world.page.locator(AGENDA_COUNT).first();
+  const chip = world.wholeWindow().locator(AGENDA_COUNT).first();
   await world.waitUntil(
     async () => (await chip.innerText().catch(() => "")).trim() === String(shown),
     `the agenda entry to show "${shown}"`,
@@ -453,7 +458,7 @@ Then("the agenda entry is quiet", async function (this: OlaiWorld) {
 Then("the agenda entry wears no count", async function (this: OlaiWorld) {
   await this.expectChromeAttribute(AGENDA_OWED, "data-owed", "quiet", "the agenda entry");
   assert.strictEqual(
-    await this.page.locator(AGENDA_COUNT).count(),
+    await this.wholeWindow().locator(AGENDA_COUNT).count(),
     0,
     "the agenda entry wears a count with nothing owed behind it",
   );
@@ -472,8 +477,7 @@ Then(
  *  a number, and news that went out when the sidebar was put away would be news
  *  nobody could act on. */
 Then("the rail's agenda icon is on fire", async function (this: OlaiWorld) {
-  await this.page
-    .locator(RAIL_AGENDA)
+  await this.wholeWindow().locator(RAIL_AGENDA)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.expectChromeAttribute(RAIL_AGENDA, "data-owed", "overdue", "the rail's agenda icon");
 });

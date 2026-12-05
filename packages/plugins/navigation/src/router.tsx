@@ -18,7 +18,7 @@ import { createLane } from "./live.ts"
  * a tree of a thousand rows does not thread a navigate callback through every
  * one of them.
  */
-import type { Lane, NavigationRouter } from "./routing.tsx"
+import type { Lane, NavigationRouter, TabOwner } from "./routing.tsx"
 import {
 createEffect,
 createSignal,
@@ -32,6 +32,7 @@ onCleanup
 
 import { type Landings, landingsOf, nowhere } from "./landing.ts"
 import { adopted, forgotten, type LaneRows, pushedAt, seek } from "./lanes.ts"
+import { goToPlace } from "./places.ts"
 import { routing } from "./pages.ts"
 import { createScrollMemory } from "./scroll.ts"
 import { legacyZoomHref, hrefOfWorkspace, isLone, focusedRoute, type Workspace, workspaceOf } from "./workspace.ts"
@@ -403,7 +404,9 @@ export const createRouter = (): NavigationRouter => {
       // wakes the two lanes whose answer changed and no other. Lazy, because
       // the lane it asks about is the one this call is still building.
       const inFront = createMemo(() => front() === result, { lazy: true })
-      const state = createLane(seed, { lane: nameSignal[0] },
+      // GOING TO A PLACE is the window's, whichever lane is asked
+      // (`./routing.tsx`'s `Router.goTo`).
+      const state = createLane(seed, { lane: nameSignal[0], goTo: (found, open) => goTo(found, open) },
         () => inFront() && drawn(), (next, how, apply) => {
           if (frontNow === result) commit(next, how, apply)
           else apply()
@@ -411,6 +414,13 @@ export const createRouter = (): NavigationRouter => {
       const result: Live = { ...state, dispose, name: nameSignal, named: name }
       return result
     }))
+  }
+  /** A lane made hidden, for {@link NavigationRouter.warmLane}. Only while a
+   *  lane is in force: with the window's own history there is one lane, and a
+   *  switch to `null` would dispose this one again. */
+  const warmLane = (name: string, seed: Workspace): void => {
+    if (laneNow === null || liveNow.some(one => one.named === name)) return
+    putLive([...liveNow, makeLane(name, seed)])
   }
   // THE FIRST LANE is made before the two signals that name it, so each starts
   // from it rather than being written after it. Nothing reads either signal
@@ -425,7 +435,7 @@ export const createRouter = (): NavigationRouter => {
   const putFront = (next: Live): void => { frontNow = next; setFront(next) }
   const lanes = createMemo(() => live().map(one => one.value))
   onCleanup(() => { for (const one of liveNow) one.dispose() })
-  let tabOpener: ((workspace: Workspace) => void) | undefined
+  let tabOwner: TabOwner | undefined
   // Service READERS follow the front and wake when it moves; lane readers
   // retain their own view. A VERB acts on the front as it stands, because two
   // in one frame (a tab brought forward and then navigated) is the second one
@@ -433,13 +443,17 @@ export const createRouter = (): NavigationRouter => {
   // flush — the navigation would be written into the lane left behind.
   const current = (): Lane => front().value
   const now = (): Lane => frontNow.value
+  // THE ONE RULE (`./places.ts`), asked of the lane in front as it stands and
+  // of whichever tab owner is lending its doors right now.
+  const goTo: NavigationRouter["goTo"] = (found, open) => { goToPlace({ owner: tabOwner, here: now() }, found, open) }
   return {
-    offerTabs(open) {
-      if (tabOpener) throw new Error("navigation already has a tab owner")
-      tabOpener = open
-      return () => { if (tabOpener === open) tabOpener = undefined }
+    offerTabs(owner) {
+      if (tabOwner) throw new Error("navigation already has a tab owner")
+      tabOwner = owner
+      return () => { if (tabOwner === owner) tabOwner = undefined }
     },
-    openTab(workspace) { if (!tabOpener) return false; tabOpener(workspace); return true },
+    goTo,
+    warmLane,
     drawContent(shown) {
       const row = { shown }
       setContentVisibility(rows => [...rows, row])

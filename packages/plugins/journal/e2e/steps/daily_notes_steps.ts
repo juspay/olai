@@ -73,7 +73,7 @@ Then("the day shows today's note", async function (this: OlaiWorld) {
 Then(
   "the day shows the notes {string}",
   async function (this: OlaiWorld, expected: string) {
-    await expectDrawn(this, this.page.locator(DAY_NOTE), "data-file", expected);
+    await expectDrawn(this, this.frontLane().locator(DAY_NOTE), "data-file", expected);
   },
 );
 
@@ -115,7 +115,7 @@ Then("the day does not say it is empty", async function (this: OlaiWorld) {
 });
 
 When("I follow the note's heading", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(DAY_NOTE_LINK).first());
+  await this.press(this.frontLane().locator(DAY_NOTE_LINK).first());
 });
 
 /**
@@ -130,7 +130,7 @@ When("I follow the note's heading", async function (this: OlaiWorld) {
 When(
   "I follow the link {string} in the rendered markdown",
   async function (this: OlaiWorld, text: string) {
-    const link = this.page.locator(`main a`, { hasText: text }).first();
+    const link = this.frontLane().locator(`main a`, { hasText: text }).first();
     await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.press(link);
   },

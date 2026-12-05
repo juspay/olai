@@ -14,7 +14,6 @@ import { HARNESS_MEMORY_OFF, NOTE_REMINDER, REMINDER, REMINDING, remindingFor, t
 
 const SPACES = {
   kind: "node" as const,
-  beside: false,
   id: "spaces",
   title: "Xyne Spaces — the org OS",
   file: "lanes.olai",
@@ -76,7 +75,7 @@ test("the LAW is the same lines word for word under every node", () => {
   // Two spellings of the law is two contracts, between two agents a reader
   // compares.
   const opened = teachingFor(SPACES)
-  const other = teachingFor({ id: "odu", kind: "node", beside: false, title: "Odu", file: "ci.olai", engine: "opus", session: null, memory: 14 })
+  const other = teachingFor({ id: "odu", kind: "node", title: "Odu", file: "ci.olai", engine: "opus", session: null, memory: 14 })
   expect(other[0]).not.toBe(opened[0])
   expect(other.slice(1)).toEqual(opened.slice(1))
 })
@@ -115,7 +114,6 @@ const PLAN = {
   engine: "claude",
   session: "sess-2",
   memory: 0,
-  beside: false,
 }
 
 test("a note's agent is told whose note it is, that it IS the memory, and how to hold it current", () => {

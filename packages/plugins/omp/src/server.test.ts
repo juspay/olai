@@ -96,3 +96,7 @@ describe("which omp this engine starts", () => {
     expect(ENGINE.at({ env: { KOLU_ACP_AGENT: "/adapter" }, cwd: CWD, found: () => null })).toBe(INSTALL)
   })
 })
+
+test("a message sent while omp works is declared to end the running turn", () => {
+  expect(ENGINE.midTurn).toBe("ends")
+})

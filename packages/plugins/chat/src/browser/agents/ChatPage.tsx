@@ -8,15 +8,14 @@
  * on a desktop the path of the note or the outline the node is written in
  * (in the small mono a place is written in everywhere else), how the chat
  * STANDS at the right of it (read-only — the page IS the conversation, so
- * there is nothing here for a press to unfold), and the door back to the
- * item, *Open <name> beside ›* (`./OpenBeside.tsx`). That line is the one
- * thing pinned at the top, at every size.
+ * there is nothing here for a press to unfold). The name itself is the door
+ * back to the item: pressed, the item opens on the left and the chat on its
+ * right (`./SubjectDoor.tsx`). That line is the one thing pinned at the top,
+ * at every size.
  *
- * UNDER IT, for a note, the switch saying where this chat opens
- * (`./Opens.tsx`). Then the conversation itself, through the same `PageFoot`
- * a node's page uses, so this page and that one share one per-pane session,
- * one set of testids and one answer to what a transcript does when the pane
- * scrolls.
+ * UNDER IT the conversation itself, through the same `PageFoot` a node's page
+ * uses, so this page and that one share one per-pane session, one set of
+ * testids and one answer to what a transcript does when the pane scrolls.
  *
  * THE AGENT LINE IS THE CONVERSATION'S STATUS BAR, on a desktop: pinned on
  * the composer at the bottom, with the tool row, what is still running, the
@@ -69,8 +68,7 @@ import { nameOfItem, namesNode, titleOfNode } from "./called.ts"
 import { AboutBox } from "./Door.tsx"
 import { lostOf } from "./lost.ts"
 import { LostNote } from "./Lost.tsx"
-import { OpenBeside } from "./OpenBeside.tsx"
-import { Opens } from "./Opens.tsx"
+import { SubjectDoor } from "./SubjectDoor.tsx"
 import { PageFoot, PageHead } from "./Page.tsx"
 import { createRemembered } from "./remembering.ts"
 import { LOOK, type Row, talking } from "./roster.ts"
@@ -220,19 +218,19 @@ export function ChatPage(props: { readonly item: AgentItem }) {
         <Show when={mark()}>
           {(drawn) => <span class={`${MARK_BOX} self-center text-muted`} data-testid={TESTID.chatFileMark}><Dynamic component={drawn()} /></span>}
         </Show>
-        <h1 class={`min-w-0 ${CHAT_TITLE}`} data-testid={TESTID.chatPageTitle}>{name()}</h1>
+        <h1 class={`min-w-0 ${CHAT_TITLE}`} data-testid={TESTID.chatPageTitle}>
+          {/* THE NAME IS THE WAY TO THE ITEM — except for a note that is gone:
+              there is no page left to put beside this one. */}
+          <Show when={lost()?.kind !== "gone"} fallback={name()}><SubjectDoor item={props.item} name={name()} /></Show>
+        </h1>
         <Show when={roomy() && where()}>{(at) => <At path={at()} class="min-w-0 truncate" />}</Show>
         <span class="flex-1" />
         <Show when={row()}>{(held) => <Standing row={held()} />}</Show>
-        <Show when={lost()?.kind !== "gone"}><OpenBeside item={props.item} name={name()} /></Show>
       </div>
       <header>
         <Show when={!roomy() && where()}>{(at) => <At path={at()} class="mb-2 mt-1" />}</Show>
         <Show when={open()}>
           <PageHead node={key()} own bar={roomy()} />
-          <Show when={props.item.kind === "note" ? props.item.path : undefined}>
-            {(path) => <Opens path={path()} name={name()} beside={row()?.beside === true} />}
-          </Show>
         </Show>
       </header>
       {/* THE NOTE'S OWN TWO LOSSES COME FIRST, before the door: a page whose

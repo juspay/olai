@@ -1,3 +1,6 @@
+# ONE PANE'S HISTORY, walked by Back and Forward inside the tab in front: the
+# pane moves by reading on, a link in a row to the document, which is what
+# keeps the move in this tab rather than opening another.
 @scratch:good
 Feature: Browser history restores positions across outline and document rendering
   Background:
@@ -8,7 +11,7 @@ Feature: Browser history restores positions across outline and document renderin
     Given I open the outline "scroll-history.olai"
     And I mark the page
     When I scroll to the bottom of the page
-    And I click the document "scroll-history.md"
+    And I follow the link "read from the bottom" in the rendered markdown
     Then the page is at the top
     When I go back
     Then the node "scroll-row-39" is shown
@@ -21,7 +24,7 @@ Feature: Browser history restores positions across outline and document renderin
   Scenario: Forward from an outline restores the taller document position
     Given I open the outline "scroll-history.olai"
     And I mark the page
-    When I click the document "scroll-history.md"
+    When I follow the link "read from the top" in the rendered markdown
     And I scroll to the bottom of the page
     And I go back
     Then the node "scroll-row-0" is shown
@@ -35,7 +38,7 @@ Feature: Browser history restores positions across outline and document renderin
     Given I open the outline "scroll-history.olai"
     And I mark the page
     When I scroll to the bottom of the page
-    And I click the document "scroll-history.md"
+    And I follow the link "read from the bottom" in the rendered markdown
     And I shorten the scroll history outline to 10 rows
     And I go back
     Then the node "scroll-row-9" is shown

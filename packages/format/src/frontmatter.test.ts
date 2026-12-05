@@ -310,9 +310,9 @@ test("a value is quoted exactly when the plain spelling would not read back", ()
 
 test("a file written on Windows keeps its line endings", () => {
   const was = "---\r\ntopic: kitchen\r\nchat-agent-session: claude\r\n---\r\n# Plan\r\n"
-  const now = matterWith(was, [[SEAT, "grok"], ["chat-opens", "beside"]])
-  expect(now).toBe("---\r\ntopic: kitchen\r\nchat-agent-session: grok\r\nchat-opens: beside\r\n---\r\n# Plan\r\n")
-  expect(frontmatterIn(now)).toEqual({ topic: "kitchen", [SEAT]: "grok", "chat-opens": "beside" })
+  const now = matterWith(was, [[SEAT, "grok"], ["layout", "wide"]])
+  expect(now).toBe("---\r\ntopic: kitchen\r\nchat-agent-session: grok\r\nlayout: wide\r\n---\r\n# Plan\r\n")
+  expect(frontmatterIn(now)).toEqual({ topic: "kitchen", [SEAT]: "grok", layout: "wide" })
   expect(proseIn(now)).toBe("# Plan\r\n")
   // ...and the block a Windows file gets when it had none is written the same
   // way, rather than one line of it arriving with a bare `\n`.
@@ -320,12 +320,12 @@ test("a file written on Windows keeps its line endings", () => {
 })
 
 test("several changes land in one pass, including a set and a removal", () => {
-  const was = "---\nchat-agent-session: claude\nchat-opens: beside\ntopic: kitchen\n---\nhi\n"
-  expect(matterWith(was, [[SEAT, null], ["chat-opens", null]])).toBe("---\ntopic: kitchen\n---\nhi\n")
-  expect(matterWith(was, [[SEAT, "grok"], ["chat-opens", "alone"], ["topic", null]]))
-    .toBe("---\nchat-agent-session: grok\nchat-opens: alone\n---\nhi\n")
+  const was = "---\nchat-agent-session: claude\nlayout: wide\ntopic: kitchen\n---\nhi\n"
+  expect(matterWith(was, [[SEAT, null], ["layout", null]])).toBe("---\ntopic: kitchen\n---\nhi\n")
+  expect(matterWith(was, [[SEAT, "grok"], ["layout", "narrow"], ["topic", null]]))
+    .toBe("---\nchat-agent-session: grok\nlayout: narrow\n---\nhi\n")
   // The LAST word about one key wins, and it is one entry either way.
-  expect(matterWith(was, [[SEAT, "grok"], [SEAT, null]])).toBe("---\nchat-opens: beside\ntopic: kitchen\n---\nhi\n")
+  expect(matterWith(was, [[SEAT, "grok"], [SEAT, null]])).toBe("---\nlayout: wide\ntopic: kitchen\n---\nhi\n")
   expect(matterWith("---\ntopic: kitchen\n---\nhi\n", [["said", "a"], ["said", "b"]]))
     .toBe("---\ntopic: kitchen\nsaid: b\n---\nhi\n")
 })

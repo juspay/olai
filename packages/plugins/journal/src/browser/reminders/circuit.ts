@@ -22,12 +22,15 @@ export const createReminders = (input: {
   readonly state: RemindersState
   /** Whether the agenda can be NAMED yet. Registration finishes before
    *  navigation publishes the route face, and both halves wait on it: a press
-   *  answered before `go` knows the agenda prints as the home address, and a
+   *  answered before `goTo` knows the agenda prints as the home address, and a
    *  notice nobody can follow is the same cold press one gesture later. */
   readonly ready: Accessor<boolean>
   readonly channel: Pick<Channel, "alertsOn" | "notify" | "chime">
   readonly called: Accessor<string | undefined>
-  readonly go: Navigation["go"]
+  /** Navigation's door for going to a place: a notification is pressed
+   *  outside any pane, so Agenda opens in a tab of its own or brings forward
+   *  the tab that shows it, and replaces no page. */
+  readonly goTo: Navigation["goTo"]
 }): { readonly openAgenda: () => void } => {
   // THE CIRCUIT'S OWN OWNER, for the one thing that outlives a press: the wait
   // below. A withdrawal ends it with everything else here.
@@ -79,9 +82,9 @@ export const createReminders = (input: {
      * face under this circuit's owner rather than going somewhere wrong.
      */
     openAgenda: () => {
-      if (input.ready()) { input.go(agendaRoute); return }
+      if (input.ready()) { input.goTo({ page: agendaRoute }); return }
       void runWithOwner(owner, () => until(input.ready, { timeout: NAMEABLE_WITHIN }))
-        .then(() => { input.go(agendaRoute) }, () => {})
+        .then(() => { input.goTo({ page: agendaRoute }) }, () => {})
     },
   }
 }

@@ -4,17 +4,17 @@ import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
 import { Result } from "effect"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, runWithOwner, Show } from "solid-js"
 import { usePane } from "olai-plugin-navigation/pane"
-import { useShown } from "olai-plugin-navigation/routing"
+import { useMaybeRouter, useShown } from "olai-plugin-navigation/routing"
 import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { type Chat } from "../chat/state.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
-import { keepMessage } from "../chat/message-draft.ts"
+import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
 import { pageReadings } from "../pages.ts"
 import { chatWire } from "../wire.ts"
 import { useAgents } from "./answered.tsx"
-import { agentReadings } from "./reading.ts"
+import { agentReadings, rowUnsent } from "./reading.ts"
 import { createConversation } from "./conversation-reading.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
@@ -40,7 +40,7 @@ const same = (a: Conversing | null | undefined, b: Conversing | null | undefined
  * `shown` is handed in rather than read here: the session is held by a lease
  * (`./page-owners.ts`), so it is made outside every drawing's owner and reads
  * no drawing's context. */
-function createPageSession(node: string, shown: Accessor<boolean>): PageSession {
+function createPageSession(node: string, shown: Accessor<boolean>, front: Accessor<boolean>): PageSession {
   const reading = agentReadings()!
   let alive = true
   const waits = new Set<() => void>()
@@ -48,13 +48,14 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
   // PINNED TO THE ACTIVATION THAT MADE IT, which is what the guards below
   // already say: a session that outlived its readings answers for nothing, so
   // the accessor is this one rather than whichever is held later.
-  const { pair, chat } = createConversation(() => reading, () => node, shown)
+  const { pair, chat } = createConversation(() => reading, () => node, shown, front)
   // THE CHAT'S UNSENT WORDS are the activation's, not this session's
   // (`./reading.ts`'s `unsent`): a seat is taken down and put back whenever one
   // roster frame cannot read the chat on its note, and a start waiting at a
   // sign-in spends several, so words held here would die with the session.
-  const draft = () => reading.unsent({ kind: "row", node })
-  const setDraft = (text: string) => reading.setUnsent({ kind: "row", node }, text)
+  const unsent = rowUnsent(node)
+  const draft = () => reading.unsent(unsent)
+  const setDraft = (text: string) => reading.setUnsent(unsent, text)
   /** Words put in front of what the box already holds. */
   const before = (words: string) => setDraft(draft() === "" ? words : `${words}\n${draft()}`)
   const [starting, setStarting] = createSignal(false)
@@ -65,31 +66,41 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
   //
   // INTO THE CHAT'S OWN MEMORY (`value.ui`), and not before it is OPEN. A
   // start held at a sign-in has a conversation that could not be opened: its
-  // row names no session, nobody is reading it, and the UI that answers for
-  // that pair is evicted the moment the sign-in replaces it
-  // (`./reading.ts`'s `belongs`). Words moved into that one are words the
-  // composer that finally opens never sees.
+  // row names no session (or is marked `unopened`), nobody is reading it, and
+  // the UI that answers for that pair is evicted the moment the sign-in
+  // replaces it (`./reading.ts`'s `belongs`). Words moved into that one are
+  // words the composer that finally opens never sees.
   //
-  // THE CONVERSATION OPENING IS WHAT WAKES THIS, and the words are read as a
-  // fact in the apply (`./reading.ts`'s `unsentNow`) rather than tracked in
-  // the compute. They are what this effect CLEARS: reading them was reading
-  // its own input, so the clear woke it a second time and the frame between
-  // the two had the same words in the box and in the composer below it
-  // (Solid's EFFECT_WRITES_OWN_SOURCE).
+  // THE ROSTER NAMING THE OPENED CHAT IS WHAT WAKES THIS — its pair, and the
+  // row no longer `unopened` — and not the conversation's own state. A
+  // composer drawing this chat keys its words by that state, so a handover
+  // woken by the same state would land a frame after the composer had drawn
+  // the empty box (Solid's EFFECT_RELAY_TEAR); woken by the roster, the
+  // words are in the chat's memory whichever of the two arrives first.
+  //
+  // WHAT THAT RELIES ON: a session is written to the row only after an open
+  // has succeeded — a fresh start writes its binding once the agent answered
+  // with a session, and a start that stopped at a sign-in leaves the row
+  // naming none (or `unopened`). A row that named a session before its open
+  // succeeded would hand the words to a conversation that may never open.
+  //
+  // The words are read as a fact in the apply (`./reading.ts`'s `unsentNow`)
+  // rather than tracked in the compute. They are what this effect CLEARS:
+  // reading them was reading its own input, so the clear woke it a second
+  // time and the frame between the two had the same words in the box and in
+  // the composer below it (Solid's EFFECT_WRITES_OWN_SOURCE).
   createEffect(() => {
     const value = chat()
-    const state = value?.state()
     const to = pair()
-    if (value === null || to === null || state?.talking?.kind !== "agent" || state.unopened != null
-      || state.session?.id !== to.session || state.talking.id !== to.agent) return null
-    return { ui: value.ui, key: JSON.stringify([to.agent, to.session]) }
+    if (value === null || to === null || reading.agents.at(node)?.unopened === true) return null
+    return { ui: value.ui, key: draftKeyOf(to) }
   }, handover => {
     if (handover === null) return
-    const text = reading.unsentNow({ kind: "row", node })
+    const text = reading.unsentNow(unsent)
     if (text === "") return
     keepMessage(handover.ui.messages, handover.key, text, true)
     setDraft("")
-  })
+  }, { name: "chat.page.handover" })
   const ready = (to: Conversing): Promise<Chat | null> => new Promise(resolve => {
     if (!alive) { resolve(null); return }
     runWithOwner(null, () => createRoot(dispose => {
@@ -108,7 +119,7 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
     // The send is work that keeps this conversation's UI, whoever is reading.
     const releaseUI = reading.retainUI(ui)
     try {
-      const key = JSON.stringify([to.agent, to.session])
+      const key = draftKeyOf(to)
       keepMessage(ui.messages, key, later)
       const value = await ready(to)
       if (value === null) {
@@ -156,11 +167,13 @@ function createPageSession(node: string, shown: Accessor<boolean>): PageSession 
  *  SAME read, in this compute, where the read is tracked. */
 export function usePage(node: Accessor<string>) {
   const pane = usePane()
-  // Read in this drawing, handed to a session that outlives it.
+  // Read in this drawing, handed to a session that outlives it: whether the
+  // page is drawn, and whether the tab it stands in is in front.
   const shown = useShown()
+  const front = useMaybeRouter()?.shown ?? shown
   return createMemo(() => {
     const id = node()
-    return pane === undefined ? undefined : agentReadings()?.page(pane, id, () => createPageSession(id, shown))
+    return pane === undefined ? undefined : agentReadings()?.page(pane, id, () => createPageSession(id, shown, front))
   })
 }
 

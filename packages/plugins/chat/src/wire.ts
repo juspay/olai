@@ -454,29 +454,6 @@ export const surface = defineSurface({
         error: ChatFailure,
       },
       /**
-       * WHERE THIS NOTE'S CHAT OPENS — the switch *Opens alone* / *Opens with
-       * <name> beside*, written into the note's own front matter as
-       * `chat-opens`.
-       *
-       * A PATH AND NOT AN ITEM KEY, which is the shape of the rule: only a
-       * note has this switch. A node's chat has nowhere to keep one — the
-       * answer is a line in a YAML block, and a row has no block — so a verb
-       * taking the key would be a verb half its callers could spell wrong.
-       *
-       * It refuses a path this directory does not hold a note at, and one
-       * with no chat on it: the switch says where a conversation opens, and a
-       * note without one has no conversation to place.
-       */
-      setOpens: {
-        input: Schema.Struct({
-          /** The note, root-relative — the same path its item key carries. */
-          path: Schema.String,
-          /** `true` writes `beside`, `false` writes `alone`. */
-          beside: Schema.Boolean,
-        }),
-        error: ChatFailure,
-      },
-      /**
        * TIDY THIS NODE'S MEMORY NOW — the verb a person presses (*Tidy
        * memory*), and the only way into the pass that is not the loop's own
        * clock.
@@ -632,6 +609,20 @@ export const surface = defineSurface({
         output: Schema.Array(ChatEntry),
         error: ChatFailure,
       },
+      /**
+       * OPEN A CONVERSATION WHOSE SEAT CLOSED UNDER THE PAGE — the ask a send,
+       * an attachment or a resend makes before it goes, when the state it holds
+       * says {@link ChatState}'s `closed`. It always ends, answered with the
+       * state the reading was left in: the new upload lifetime, the refusal, or
+       * a conversation still closed, on which the page gives its waiting
+       * gestures back with their words kept. The new lifetime also arrives on
+       * the state like any other frame.
+       */
+      open: {
+        input: Schema.Struct({ conv: PanelAddress }),
+        output: ChatState,
+        error: ChatFailure,
+      },
     },
   },
 })
@@ -689,7 +680,6 @@ export const faces = {
     "conversation.retie": "tool",
     "conversation.sleep": "tool",
     "conversation.setSleeping": "tool",
-    "conversation.setOpens": "tool",
     "conversation.tidyMemory": "tool",
     "conversation.reopen": "tool",
     "conversation.sessions": "tool",
@@ -697,6 +687,7 @@ export const faces = {
     "conversation.decline": "tool",
     "conversation.scope": "tool",
     "conversation.earlier": "tool",
+    "conversation.open": "tool",
   },
 } as const
 

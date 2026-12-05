@@ -628,10 +628,20 @@ export const paneKey = (
   return null
 }
 
+/**
+ * `second` — `⌘Enter` / `Ctrl+Enter`, the OTHER way to take: answered only to
+ * a box that offers one now (the palette's, while the typed step on top
+ * declares a second way to submit), as `cycle` is answered only to one that
+ * asks for Tab. Everywhere else — a row's completions above all — it reads as
+ * nothing, so `⌘Enter` there is still the row's mark.
+ */
 export function listKey(event: KeyboardEvent): ListAction | null
 export function listKey(event: KeyboardEvent, tabs: true): ListAction | "cycle" | null
-export function listKey(event: KeyboardEvent, tabs = false): ListAction | "cycle" | null {
+export function listKey(event: KeyboardEvent, tabs: true, second: boolean, platform?: string): ListAction | "cycle" | "second" | null
+export function listKey(event: KeyboardEvent, tabs = false, second = false, platform?: string): ListAction | "cycle" | "second" | null {
   if (event.key === "Escape") return "dismiss"
+  if (second && event.key === "Enter" && !event.altKey && !event.shiftKey
+    && (onApple(platform) ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return "second"
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null
   if (tabs && event.key === "Tab") return "cycle"
   if (event.key === "ArrowDown") return "next"
@@ -639,6 +649,10 @@ export function listKey(event: KeyboardEvent, tabs = false): ListAction | "cycle
   if (event.key === "Enter") return "take"
   return null
 }
+
+/** ...and how that chord is written for this machine, beside the matcher that
+ *  reads it: the second way's button names it (`olai-plugin-navigation`). */
+export const secondChord = (platform?: string): string => onApple(platform) ? "⌘↵" : "Ctrl+↵"
 
 /**
  * The keys, written down for a PERSON.
@@ -680,6 +694,15 @@ export const SHORTCUTS: ReadonlyArray<{
       {
         keys: "⌘O / Ctrl+O",
         what: "Show or hide finished items on this page",
+      },
+    ],
+  },
+  {
+    group: "In the palette",
+    keys: [
+      {
+        keys: "⌘Enter / Ctrl+Enter",
+        what: "Take a step's second way, where it offers one: send and open",
       },
     ],
   },

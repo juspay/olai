@@ -49,7 +49,7 @@ Then(
   "the column's agenda rows are {string}",
   async function (this: OlaiWorld, expected: string) {
     await this.showSidebar();
-    await expectDrawn(this, this.page.locator(AGENDA_ROW), "data-node-id", expected);
+    await expectDrawn(this, this.wholeWindow().locator(AGENDA_ROW), "data-node-id", expected);
   },
 );
 
@@ -58,7 +58,7 @@ Then(
  *  fewer than it can would be a list quietly dropping work. */
 Then("the column draws {int} agenda rows", async function (this: OlaiWorld, count: number) {
   await this.showSidebar();
-  const rows = this.page.locator(AGENDA_ROW);
+  const rows = this.wholeWindow().locator(AGENDA_ROW);
   await rows.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
     async () => (await rows.count()) === count,
@@ -69,7 +69,7 @@ Then("the column draws {int} agenda rows", async function (this: OlaiWorld, coun
 /** The way on: the line that says how many did not fit, and where they are. */
 Then("the column says {string}", async function (this: OlaiWorld, said: string) {
   await this.showSidebar();
-  const more = this.page.locator(AGENDA_MORE);
+  const more = this.wholeWindow().locator(AGENDA_MORE);
   await more.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
     async () => oneLine(await more.innerText()) === said,
@@ -100,7 +100,7 @@ Then(
   "the column's row {string} wears a {word} mark",
   async function (this: OlaiWorld, id: string, shape: string) {
     await this.showSidebar();
-    const dot = this.page.locator(dotOf(id));
+    const dot = this.wholeWindow().locator(dotOf(id));
     await dot.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(
       await dot.getAttribute("data-mark"),
@@ -117,7 +117,7 @@ Then(
   "the column's row {string} says {string}",
   async function (this: OlaiWorld, id: string, said: string) {
     await this.showSidebar();
-    const row = this.page.locator(rowOf(id));
+    const row = this.wholeWindow().locator(rowOf(id));
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => oneLine(await row.innerText()) === said,
@@ -154,7 +154,7 @@ Then(
  */
 Then("every late row says how far away its day feels", async function (this: OlaiWorld) {
   await this.showSidebar();
-  const rows = await this.page.locator(AGENDA_ROW).all();
+  const rows = await this.wholeWindow().locator(AGENDA_ROW).all();
   assert.ok(rows.length > 0, "no owed rows are drawn, so nothing was asked");
   const today = isoDayOf(new Date());
   for (const row of rows) {
@@ -225,18 +225,18 @@ When(
  *  are — nothing about this list is a second way to reach a node. */
 When("I press the column's row {string}", async function (this: OlaiWorld, id: string) {
   await this.showSidebar();
-  await this.press(this.page.locator(`${rowOf(id)} a`));
+  await this.press(this.wholeWindow().locator(`${rowOf(id)} a`));
 });
 
 /** The same row, with a thumb — the gesture a phone drawer is shut by. */
 When("I tap the column's row {string}", async function (this: OlaiWorld, id: string) {
   await this.showSidebar();
-  await this.press(this.page.locator(`${rowOf(id)} a`), "tap");
+  await this.press(this.wholeWindow().locator(`${rowOf(id)} a`), "tap");
 });
 
 When("I follow the more line", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.press(this.page.locator(AGENDA_MORE));
+  await this.press(this.wholeWindow().locator(AGENDA_MORE));
 });
 
 // ── the fold ───────────────────────────────────────────────────────────
@@ -246,11 +246,10 @@ When("I follow the more line", async function (this: OlaiWorld) {
  *  the list stayed is the failure the pair exists to catch. */
 const folded = async (world: OlaiWorld, away: boolean): Promise<void> => {
   await world.showSidebar();
-  const chevron = world.page.locator(AGENDA_FOLD);
+  const chevron = world.wholeWindow().locator(AGENDA_FOLD);
   await chevron.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await world.expectChromeAttribute(AGENDA_FOLD, "aria-expanded", String(!away), "the fold's chevron");
-  await world.page
-    .locator(AGENDA_ROWS)
+  await world.wholeWindow().locator(AGENDA_ROWS)
     .waitFor({ state: away ? "detached" : "visible", timeout: POLL_TIMEOUT });
 };
 
@@ -264,7 +263,7 @@ Then("the agenda rows are folded away", async function (this: OlaiWorld) {
  *  the pointer goes into the column first and the chevron is drawn. */
 const pressFold = async (world: OlaiWorld, from: boolean): Promise<void> => {
   await world.showSidebar();
-  const chevron = world.page.locator(AGENDA_FOLD);
+  const chevron = world.wholeWindow().locator(AGENDA_FOLD);
   await chevron.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.expectChromeAttribute(AGENDA_FOLD, "aria-expanded", String(from), "the fold's chevron before the press");
   await world.press(chevron);
@@ -276,5 +275,5 @@ When("I fold the agenda rows", async function (this: OlaiWorld) {
 
 When("I unfold the agenda rows", async function (this: OlaiWorld) {
   await pressFold(this, false);
-  await this.page.locator(AGENDA_ROWS).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(AGENDA_ROWS).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });

@@ -73,3 +73,7 @@ describe("which Antigravity CLI this engine starts", () => {
     expect(ENGINE.leg.bypassMode).toBe("auto")
   })
 })
+
+test("Antigravity CLI declares nothing beyond its handshake about a message sent mid-turn", () => {
+  expect(ENGINE.midTurn).toBeUndefined()
+})

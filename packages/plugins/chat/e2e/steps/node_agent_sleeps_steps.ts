@@ -30,7 +30,7 @@ import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { CHAT_TRANSCRIPT } from "../selectors.ts";
 import { TESTID } from "../../src/testids.ts";
-import { openFold } from "./node_agent_folds_steps.ts";
+import { openFoldItself } from "./node_agent_folds_steps.ts";
 
 /** The vault every sleep scenario runs over. */
 const FILE = "house.olai";
@@ -356,7 +356,7 @@ const tidies = new WeakMap<OlaiWorld, Map<string, number>>();
 /** The machine row, waited for — the pass is asynchronous by construction, so
  *  every assertion about it is a wait. */
 Then("the node agent {string} has been tidied", async function (this: OlaiWorld, node: string) {
-  await openFold(this, node);
+  await openFoldItself(this, node);
   const transcript = fold(this, node).locator(CHAT_TRANSCRIPT);
   await this.waitUntil(
     async () => (await transcript.innerText()).includes("Sleep. You are the node agent for"),
@@ -395,7 +395,7 @@ Then("the node agent {string} has been tidied", async function (this: OlaiWorld,
  *  looks exactly like a pass nobody waited for, so this waits a few ticks of the
  *  scenario's own short `sleep-tick` before it says so. */
 Then("the node agent {string} has not been tidied", async function (this: OlaiWorld, node: string) {
-  await openFold(this, node);
+  await openFoldItself(this, node);
   const transcript = fold(this, node).locator(CHAT_TRANSCRIPT);
   await this.page.waitForTimeout(2_000);
   assert.ok(

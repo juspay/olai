@@ -28,7 +28,10 @@ Feature: Node agent idle timers preserve read conversations and durable conversa
       Then the panel header names the node agent "order the new cabinets"
       And the node agent's fold is ready
       When I remember this conversation as "foreground"
-      Then the agent "install" remains "idle" across two idle deadlines
+      # A FOLD FOLDED SHUT HOLDS NO SEAT. On `master` this line expected
+      # `install`'s shut fold to keep it idle; it changes because the human
+      # changed the rule. `order`, whose fold is open, stays idle.
+      Then the agent "install" stands "asleep"
       And the agent "order" remains "idle" across two idle deadlines
       And the panel is in the remembered conversation "foreground"
       When I click the outline "yard.olai"

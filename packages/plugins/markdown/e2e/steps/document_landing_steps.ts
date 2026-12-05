@@ -13,7 +13,7 @@ Given("a long search document with {string} on file line {int}", async function(
 
 Then("the document match {string} is lit in the viewport at line {int}", async function(this: OlaiWorld, word: string, line: number) {
   await this.waitUntil(async () => {
-    const mark = this.page.locator('[data-search-landing="true"] mark').filter({ hasText: word })
+    const mark = this.frontLane().locator('[data-search-landing="true"] mark').filter({ hasText: word })
     if (await mark.count() !== 1) return false
     const box = await mark.boundingBox()
     return box !== null && box.y >= 0 && box.y + box.height <= this.viewport().height
@@ -23,13 +23,13 @@ Then("the document match {string} is lit in the viewport at line {int}", async f
 })
 
 Then("the long search document is at the top without a highlight", async function(this: OlaiWorld) {
-  const heading = this.page.getByRole("heading", { name: /^Long document/ })
+  const heading = this.frontLane().getByRole("heading", { name: /^Long document/ })
   await heading.waitFor({ state: "visible" })
   await this.waitUntil(async () => {
     const box = await heading.boundingBox()
     return box !== null && box.y >= 0 && box.y + box.height <= this.viewport().height
   }, "the start of the document to be in the viewport")
-  assert.equal(await this.page.locator('[data-search-landing="true"] mark').count(), 0)
+  assert.equal(await this.wholeWindow().locator('[data-search-landing="true"] mark').count(), 0)
 })
 
 Given("a long search list with {string} on file line {int}", function(this: OlaiWorld, word: string, line: number) {

@@ -65,7 +65,8 @@ export function NewOutline() {
             // WHERE it landed is the ANSWER's, not the box's: the ops layer says
             // which file the write produced, and reading it back off what was typed
             // would be a second spelling of a path (`../document/minted.ts`'s rule).
-            if (router.workspace() === started) router.go(atFile(outcome.success.file))
+            // It opens as a place: a tab of its own (`olai-plugin-navigation/places`).
+            if (router.workspace() === started) router.goTo({ page: atFile(outcome.success.file) })
             return null
           }}
         />

@@ -82,9 +82,9 @@ Feature: A node with an `agent-session` property IS an agent
     And the aside on "door-live" reads "Needs you"
 
   @scratch:good
-  Scenario: A directory with no node agent has no Needs you rows
+  Scenario: A directory with no node agent has no chats to list
     Given I open the outline "garden.olai"
-    Then Needs you is absent
+    Then the Chats count is not drawn
     And the agents roster holds 0 agents
 
   # ── the gesture that binds one ────────────────────────────────────────
@@ -662,7 +662,10 @@ Feature: A node with an `agent-session` property IS an agent
     When the server stops
     And the server starts again on the same port
     And I open the app
-    And I unfold node agent "door-live"
+    # THE CONVERSATION IS DRAWN ONCE: the restored tab holds its page beside
+    # the outline, so the row's fold is a line saying so — the way back to it
+    # is the press that opens its page, not an unfold.
+    And I press the agent "door-live"
     Then the panel says this chat is not on this machine
     When I start a fresh chat from the refusal
     Then the panel shows no such refusal

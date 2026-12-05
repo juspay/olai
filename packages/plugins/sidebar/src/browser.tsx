@@ -25,7 +25,7 @@ export default definePlugin({
     // The sections and entries other rows hang here, held for this activation.
     yield* holdFaces(yield* Faces)
     const slots = yield* rendererSlots
-    yield* slots.contribute(sidebar, { Sidebar: (props) => <Sidebar {...props} slots={slots} />, Rail: (props) => <Rail {...props} slots={slots} /> }, {
+    yield* slots.contribute(sidebar, { Sidebar: (props) => <Sidebar {...props} slots={slots} />, Rail: () => <Rail slots={slots} /> }, {
       children: [regions, railEntries, slotContracts["sidebar.entry"], slotContracts["sidebar.section"]],
     })
   }),

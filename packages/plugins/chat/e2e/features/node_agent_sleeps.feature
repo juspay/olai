@@ -126,7 +126,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     And no notification has been raised
     And the tab says nothing is waiting
     And the agent "install" stands "working"
-    And Needs you is absent
+    And the Chats count is not drawn
     # ...AND THE QUESTION IS REALLY THERE, which the fold has to open for — a
     # count that has not risen raises nothing, so this costs the silence above
     # nothing and is the only face a page has for a question the mark keeps out
@@ -147,7 +147,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     Then node "install" carries no sleep memo
     And olai has recorded 0 commits here
     And the agent "install" stands "idle"
-    And Needs you is absent
+    And the Chats count is not drawn
 
   @scratch:chat @git:repo
   Scenario: A session may not write the memo of its own sleep, or its own mark

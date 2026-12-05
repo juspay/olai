@@ -38,29 +38,26 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 // ── desktop sidebar ────────────────────────────────────────────────────
 
 Then("the sidebar is open on desktop", async function (this: OlaiWorld) {
-  await this.page
-    .locator(SIDEBAR_BODY)
+  await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(SIDEBAR_RAIL).isVisible(),
+    await this.wholeWindow().locator(SIDEBAR_RAIL).isVisible(),
     false,
     "the icon rail is showing while the full sidebar should be open",
   );
 });
 
 When("I collapse the sidebar", async function (this: OlaiWorld) {
-  await this.page.locator(SIDEBAR_COLLAPSE).click();
-  await this.page
-    .locator(SIDEBAR_RAIL)
+  await this.wholeWindow().locator(SIDEBAR_COLLAPSE).click();
+  await this.wholeWindow().locator(SIDEBAR_RAIL)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the sidebar rail is showing", async function (this: OlaiWorld) {
-  await this.page
-    .locator(SIDEBAR_RAIL)
+  await this.wholeWindow().locator(SIDEBAR_RAIL)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(SIDEBAR_BODY).isVisible(),
+    await this.wholeWindow().locator(SIDEBAR_BODY).isVisible(),
     false,
     "the full sidebar body is still visible beside the rail",
   );
@@ -76,18 +73,17 @@ Then(
 );
 
 When("I expand the sidebar from the rail", async function (this: OlaiWorld) {
-  await this.page.locator(SIDEBAR_EXPAND).click();
-  await this.page
-    .locator(SIDEBAR_BODY)
+  await this.wholeWindow().locator(SIDEBAR_EXPAND).click();
+  await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 // ── resize by effect ───────────────────────────────────────────────────
 
 When("I drag the sidebar wider by {int}px", async function (this: OlaiWorld, dx: number) {
-  const handle = this.page.locator(SIDEBAR_RESIZE);
+  const handle = this.wholeWindow().locator(SIDEBAR_RESIZE);
   await handle.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const before = await this.page.locator(SIDEBAR).boundingBox();
+  const before = await this.wholeWindow().locator(SIDEBAR).boundingBox();
   assert.ok(before !== null, "sidebar has no box before the drag");
   this.attach(String(before.width), "text/plain");
   // Stash on the world via evaluate so the next step can read it.
@@ -109,7 +105,7 @@ When("I drag the sidebar wider by {int}px", async function (this: OlaiWorld, dx:
 Then(
   "the sidebar is at least {int}px wider than the default",
   async function (this: OlaiWorld, minGain: number) {
-    const after = await this.page.locator(SIDEBAR).boundingBox();
+    const after = await this.wholeWindow().locator(SIDEBAR).boundingBox();
     assert.ok(after !== null, "sidebar has no box after the drag");
     const before = await this.page.evaluate(
       () => (window as unknown as { __olaiSideBefore?: number }).__olaiSideBefore,
@@ -137,7 +133,7 @@ Then("the sidebar width survived the reload", async function (this: OlaiWorld) {
   // Prefer the measured post-drag width when we still have it in-process
   // (same browser context keeps the evaluate globals only until reload).
   void expected;
-  const box = await this.page.locator(SIDEBAR).boundingBox();
+  const box = await this.wholeWindow().locator(SIDEBAR).boundingBox();
   assert.ok(box !== null, "sidebar has no box after reload");
   assert.ok(
     Math.abs(box.width - px) <= 2,
@@ -156,16 +152,14 @@ When("I press the sidebar shortcut", async function (this: OlaiWorld) {
 Then(
   "the directory drawer is open with a scrim",
   async function (this: OlaiWorld) {
-    await this.page
-      .locator(SIDEBAR_BODY)
+    await this.wholeWindow().locator(SIDEBAR_BODY)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await this.page
-      .locator(SIDEBAR_SCRIM)
+    await this.wholeWindow().locator(SIDEBAR_SCRIM)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 
-    const header = await this.box(this.page.locator(APP_HEADER), "header");
-    const nav = await this.box(this.page.locator(SIDEBAR), "sidebar");
-    const scrim = await this.box(this.page.locator(SIDEBAR_SCRIM), "scrim");
+    const header = await this.box(this.wholeWindow().locator(APP_HEADER), "header");
+    const nav = await this.box(this.wholeWindow().locator(SIDEBAR), "sidebar");
+    const scrim = await this.box(this.wholeWindow().locator(SIDEBAR_SCRIM), "scrim");
     const viewport = this.viewport();
 
     // Fixed under the header: top at the header bottom, bottom at the viewport.
@@ -191,7 +185,7 @@ Then(
     // The burger must remain the topmost control at its own centre — not the
     // scrim. A stack that puts scrim first is finding 2.
     const top = await this.topmostTestidOver(
-      this.page.locator(SIDEBAR_TOGGLE),
+      this.wholeWindow().locator(SIDEBAR_TOGGLE),
       "the burger",
     );
     assert.strictEqual(
@@ -205,10 +199,9 @@ Then(
 When("I tap the directory scrim", async function (this: OlaiWorld) {
   const viewport = this.viewport();
   // Scrim is under the header now; aim at the uncovered right edge.
-  await this.page.locator(SIDEBAR_SCRIM).click({
+  await this.wholeWindow().locator(SIDEBAR_SCRIM).click({
     position: { x: viewport.width - 8, y: Math.round(viewport.height / 3) },
   });
-  await this.page
-    .locator(SIDEBAR_BODY)
+  await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });

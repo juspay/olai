@@ -32,7 +32,7 @@ const visiblePill = (world: OlaiWorld) => world.frontLane().locator(`${above}:vi
 /** One search hit, by the words on it. The palette draws the shared row
  *  (`olai-plugin-search/ui/Result.tsx`), and the mark is inside it. */
 const hitRow = (world: OlaiWorld, label: string) =>
-  world.page.locator(PALETTE_ITEM).filter({ hasText: label });
+  world.wholeWindow().locator(PALETTE_ITEM).filter({ hasText: label });
 
 Then("the agent-above pill points at {string}", async function (this: OlaiWorld, node: string) {
   await this.frontLane().locator(`${above}${attr("data-agent", this.nodeId(node))}:visible`)
@@ -68,7 +68,7 @@ Then("the agent page's line wears the agent-above pill", async function (this: O
 });
 
 Then("the chat page's agent-above pill points at {string}", async function (this: OlaiWorld, node: string) {
-  await this.page.locator(`${chatPage} ${above}${attr("data-agent", this.nodeId(node))}`)
+  await this.frontLane().locator(`${chatPage} ${above}${attr("data-agent", this.nodeId(node))}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -99,11 +99,11 @@ When("I press the crumb mark on {string} in the search hit {string}", async func
 });
 
 Then("the palette lists the row {string}", async function (this: OlaiWorld, id: string) {
-  await this.page.locator(`${PALETTE_ITEM}${attr("data-id", id)}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", id)}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the palette lists no row {string}", async function (this: OlaiWorld, id: string) {
-  await this.waitUntil(async () => (await this.page.locator(`${PALETTE_ITEM}${attr("data-id", id)}`).count()) === 0, `the palette to list no ${JSON.stringify(id)}`);
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", id)}`).count()) === 0, `the palette to list no ${JSON.stringify(id)}`);
 });
 
 Then("pane {int} shows the node page {string}", async function (this: OlaiWorld, index: number, node: string) {

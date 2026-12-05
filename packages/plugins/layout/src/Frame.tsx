@@ -39,7 +39,6 @@ import { connectionCard, connectionReadout, rosterChanging } from "@olai/web/cli
 import { desktop } from "./layout/live.ts"
 import { drawerOpen as menuOpen,setDrawerOpen as setMenuOpen,sidebarOpen,toggleSidebar } from "./layout/live.ts"
 import { SHELL_LONE,SHELL_SPLIT } from "olai-plugin-layout/sheet"
-import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import { RouterProvider } from "olai-plugin-navigation/routing"
 import { Header } from "./Header.tsx"
 import { SidebarHandle } from "./layout/Handle.tsx"
@@ -137,7 +136,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
                   >
                     <For each={props.slots.read(sidebar)}>{({ value: parts }) => <>
                     <Show when={desktop() && !sidebarOpen()}>
-                      <parts.Rail home={() => router.go(HOME_ROUTE)} />
+                      <parts.Rail />
                     </Show>
                     <div style={{ display: desktop() && !sidebarOpen() ? "none" : "contents" }}>
                       <parts.Sidebar

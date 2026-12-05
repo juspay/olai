@@ -1,7 +1,33 @@
+/**
+ * THE SIDEBAR'S **CHATS** — the first list in the column, and the way a
+ * person running several conversations moves between them.
+ *
+ * Every chat holding a seat is in it (awake, or not running), by the name it
+ * shows, in an order no change of state moves (`./chats-order.ts`). Each row
+ * says how its chat stands: the dot, the name in bold while something it said
+ * is unread, and on the right what matters for that standing. Under them one
+ * folded line, **Asleep**, holds the rest. Beside the heading, a count of the
+ * chats that need you is the door to the next one.
+ *
+ * A press goes to the chat's own tab (`./focus.ts`'s `focusAgent`); `Alt` +
+ * click, or *Open beside* in the row's `•••`, puts the conversation in the pane
+ * to the right instead (`besideAgent`).
+ *
+ * THE ROW'S HREF IS THE PAIR, not the chat's page alone (`./focus.ts`'s
+ * `pairOf`, spelled as a workspace address). Every gesture a link has —
+ * *Open in new tab* in the `•••` and in the link menu, `Cmd`/`Ctrl` + click,
+ * a middle button — is the browser following that href in a tab of its own,
+ * and a door that landed on the conversation alone would leave the person
+ * with a lone tab every later press then brings forward, with no subject
+ * beside it. The plain press still goes through `focusAgent`, which can do
+ * what an address cannot: find the tab that already holds this chat.
+ */
 import { ChatName } from "./ChatName.tsx"
-import { surfaceOf } from "./reading.ts"
+import { agentReadings, surfaceOf } from "./reading.ts"
+import { openSay } from "./say.tsx"
+import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
-import { createMemo, For, Show } from "solid-js"
+import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
@@ -10,154 +36,196 @@ import { isCurrent } from "./here.ts"
 import { servedDirectory } from "../vault.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
-import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
+import { createNow as createTicking, outFor } from "../chat/elapsed.ts"
 import { TESTID } from "../../testids.ts"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
-import { chatHref, visitAgent } from "./focus.ts"
-import { awake, LOOK, type Row } from "./roster.ts"
+import { besideAgent, focusAgent, focusNextNeeding, pairOf } from "./focus.ts"
+import { navigation } from "../navigation.ts"
+import { hrefOfWorkspace } from "olai-plugin-navigation/workspace"
+import { intentOf } from "@olai/surface"
+import { LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
-import { needing } from "./attention-order.ts"
-import { byActivity } from "./activity-order.ts"
+import { chatsList, needingYou } from "./chats-order.ts"
+import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
 import { unfolded } from "./folding.ts"
-import { useChatBeside } from "./ChatBeside.tsx"
 import { itemOf } from "@olai/format"
-import { listen } from "@olai/ui-primitives/listen.ts"
 
-/** THE DOOR A ROW IS, read for the pane this column is drawn in: the address
- *  a press opens (`./focus.ts` decides which, off the row's own switch) and
- *  what opening it marks. A hook rather than a value, because the router is
- *  the thing it closes over — and the href of a *beside* row is composed
- *  against the LAYOUT that is open, so pressing one keeps the panes a reader
- *  has arranged instead of replacing them. */
-const createFocus = () => {
+/** THE ROW IN FRONT, decided once per navigation for the whole list: the chats
+ *  whose page the front pane shows, compared by membership so a navigation
+ *  that changes nothing here wakes nothing here either. */
+const createCurrent = () => {
+  const agents = useAgents()
   const router = useRouter()
-  return {
-    href: (row: Row) => chatHref(router.routes, row, router.workspace()),
-    visit: visitAgent,
-  }
+  const ids = createMemo(() => {
+    const route = router.route()
+    return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
+  }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)), name: "chats.current" })
+  return { ids, has: createMembership(ids) }
 }
 
-export function NeedsYou() {
-  const shown = useShown()
+/** A press on a row: a plain one goes to the chat's own tab, `Alt` + click to
+ *  the pane on the right, `Alt` + `Shift` to a pane of its own. All three are
+ *  the app's, and all three are spelled here rather than left to the href —
+ *  the href is the PAIR, and the two `Alt` gestures ask for the conversation
+ *  alone. What is left is the browser's: a middle button, `Cmd`/`Ctrl` +
+ *  click, which open that pair in a tab of their own. */
+const press = (event: MouseEvent, row: Row): void => {
+  const nav = navigation()
+  const intent = intentOf(event)
+  if (nav === undefined || intent === null) return
+  event.preventDefault()
+  if (intent === "go") focusAgent(nav, row)
+  else besideAgent(nav, row, intent === "new-pane")
+}
+
+/** WHAT MATTERS FOR THIS STANDING, at the row's right: how long it has been
+ *  working, how many questions wait, that it is not running, or else how long
+ *  ago it last said something. */
+function RowState(props: { readonly row: Row; readonly ago: () => number; readonly ticking: () => number }) {
+  const said = () => props.row.said?.at ?? props.row.changed
+  return <Switch fallback={<Show when={said()}>{(at) =>
+    <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), props.ago())}</span>}</Show>}>
+    {/* SENT, FOR A MOMENT, after a quick send to this chat from the palette
+        (`./say.tsx`) — then its state again, as it changes. */}
+    <Match when={agentReadings()?.sent(props.row.id)}>
+      <span class="shrink-0 text-caption font-medium text-ink" data-testid={TESTID.agentSent}>Sent</span>
+    </Match>
+    <Match when={props.row.standing === "working" && props.row.since}>{(since) =>
+      <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.agentWorkingFor}>{outFor(since(), props.ticking())}</span>}</Match>
+    <Match when={props.row.standing === "needs-you"}>
+      <span class={CHIP_QUIET} data-testid={TESTID.agentWaiting}>{props.row.waiting}</span>
+    </Match>
+    <Match when={props.row.standing === "gone"}>
+      <span class="shrink-0 text-label text-muted">Not running</span>
+    </Match>
+  </Switch>
+}
+
+/** ONE ROW: the chat's page as the link, the controls beside it. */
+function ChatRow(props: {
+  readonly row: Row
+  readonly current: boolean
+  readonly ago: () => number
+  readonly ticking: () => number
+}) {
   const agents = useAgents()
-  const focus = createFocus()
-  const rows = () => needing(agents.rows())
-  // A `ref` callback has no owner in Solid 2: the surface registers itself
-  // here, where its cleanup belongs, and the ref only keeps the element.
-  let surface: HTMLElement | undefined
-  surfaceOf("needs", () => surface, shown)
-  return <Show when={rows().length > 0}>
-    <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentNeedsYou} data-agent-needs-you tabindex={-1}>
-      <div class={REGION_HEAD}><h2 class={REGION_LABEL}>Needs you</h2></div>
-      <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li>
-        <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left text-doing`} data-testid={TESTID.agentNeedRow}
-          data-agent={row().id} data-standing={row().standing} ref={listen("olai-navigated", () => focus.visit(row()))}>
-          <span class={`${DOT} ${LOOK[row().standing].dot}`} aria-hidden="true" />
-          <ChatName row={row()} />
-          <Show when={row().standing === "gone"} fallback={<span class={CHIP_QUIET} data-testid={TESTID.agentWaiting}>{row().waiting}</span>}>
-            <span class="shrink-0 text-label text-muted">Not running</span>
-          </Show>
-        </a>
-      </li>}</For></ul>
-    </section>
-  </Show>
+  /** THE PAIR, SPELLED — `hrefOfWorkspace` rather than the router's
+   *  `layoutHref`, which is the SAVED-layout spelling and drops the focus: a
+   *  tab opened from this row must land with the caret on the conversation,
+   *  as a plain press does. */
+  const href = () => hrefOfWorkspace(pairOf(itemOf(props.row.id)))
+  return <li class="group/chat relative">
+    {/* THE WHOLE TITLE under the pointer, because the row truncates it. */}
+    <Tip text={agents.named(props.row).name}>
+    <a href={href()} class={`${ENTRY_SHAPE} w-full gap-2 text-left`}
+      data-testid={TESTID.agentRow} data-agent={props.row.id} data-engine={props.row.engine}
+      data-standing={props.row.standing} aria-current={props.current ? "page" : undefined}
+      data-unread={props.row.unread ? "true" : undefined}
+      onClick={(event) => press(event, props.row)}>
+      <AgentMark id={props.row.engine} /><span class="sr-only">{props.row.engine}</span>
+      {/* THE DOT SAYS HOW A SEATED CHAT STANDS, from the one table
+          (`./roster.ts`'s `LOOK`), and is named for a reader who cannot see
+          the colour. An asleep chat wears none: it is a thing that is there,
+          not a thing that is doing something. */}
+      <Show when={seated(props.row.standing)}>
+        <span class={`${DOT} ${LOOK[props.row.standing].dot}`} role="img" aria-label={LOOK[props.row.standing].label} />
+      </Show>
+      <ChatName row={props.row} class={["min-w-0 flex-1 truncate", { "font-semibold": props.row.unread }]} />
+      <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
+      <RowState row={props.row} ago={props.ago} ticking={props.ticking} />
+    </a>
+    </Tip>
+    {/* THE `•••`, beside the row rather than inside it: a control inside an
+        anchor is a control whose activation is also a navigation. Revealed on
+        hover or focus, and drawn on a screen with no hover
+        (`./ChatRowMenu.tsx`). */}
+    <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
+      {/* **SAY**: the palette's quick send, aimed at this chat — an awake one
+          only, since the box offers no other (`./say.tsx`). Revealed as the
+          `•••` is, and drawn on a screen with no hover, the phone's drawer
+          included. */}
+      <Show when={sendable(props.row)}>
+        <button type="button"
+          class={["inline-flex h-6 items-center rounded-control bg-desk px-2 text-caption text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100",
+            SHOWN_WITHOUT_HOVER]}
+          data-testid={TESTID.chatSayButton} data-agent={props.row.id}
+          aria-label={`Say to ${agents.named(props.row).name}`}
+          onClick={(event) => { event.stopPropagation(); event.preventDefault(); openSay(props.row.id) }}>
+          Say
+        </button>
+      </Show>
+      <ChatRowMenu row={props.row} />
+    </div>
+  </li>
 }
 
 export function Chats() {
   const agents = useAgents()
-  const focus = createFocus()
-  const router = useRouter()
-  const now = createNow()
   const shown = useShown()
-  /** THE CAP COMES AFTER THE ORDER, which is what makes it safe: the awake
-   *  rows are already at the top (`./activity-order.ts`), so ten sleeping
-   *  chats can never hide the agent that is waiting on an answer. */
-  const rows = () => byActivity(agents.rows()).slice(0, 10)
-  /** WHICH ROWS ARE CURRENT, decided once per navigation for the whole list and
-   *  handed to each row through a selector: a route read inside every row put
-   *  all ten on the router's clock, re-running them all to move one wash. The
-   *  set is compared by membership, so a navigation that changes nothing here
-   *  wakes nothing here either. */
-  const currentIds = createMemo(() => {
-    const route = router.route()
-    return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
-  }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)) })
-  const current = createMembership(currentIds)
-  // `tabindex={-1}` so a door can put the caret here, which scrolls the list
-  // into view below the files (`./ChatsThumb.tsx`); Tab still walks its rows.
+  const current = createCurrent()
+  const list = createMemo(() => chatsList(agents.rows(), (row) => agents.named(row).name), { name: "chats.list" })
+  const needing = createMemo(() => needingYou(list().seated).length, { name: "chats.needing" })
+  const ago = createNow()
+  const ticking = createTicking(() => list().seated.some((row) => row.standing === "working"))
+  /** THE COUNT'S PRESS: the next chat that needs you after the one in front. */
+  const goToNext = () => {
+    const nav = navigation()
+    if (nav !== undefined) focusNextNeeding(nav, list().seated, (row) => current.has(row.id))
+  }
+  // `tabindex={-1}` so a door can put the caret here (`./ChatsThumb.tsx`), which
+  // scrolls the list into view; Tab still walks its rows. A `ref` callback has
+  // no owner in Solid 2: the surface registers here, and the ref keeps the
+  // element.
   let surface: HTMLElement | undefined
-  surfaceOf("roster", () => surface, shown)
+  surfaceOf(() => surface, shown)
   return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
+      <span class="flex-1" />
+      <Show when={needing() > 0}>
+        <Tip text="Go to the next chat that needs you">
+          <button type="button" class={`${CHIP_QUIET} cursor-pointer text-doing`} data-testid={TESTID.agentNeedCount}
+            data-count={needing()}
+            onClick={(event) => { event.stopPropagation(); goToNext() }}>
+            {needing() === 1 ? "1 needs you" : `${needing()} need you`}
+          </button>
+        </Tip>
+      </Show>
       <NewChat />
     </div>
     <NewChatSaid />
-    <ul class="m-0 list-none p-0"><For each={rows()} keyed={row => row.id}>{row => <li class="group/chat relative">
-      {/* THE WHOLE TITLE under the pointer, because the row truncates it. It
-          is a convenience and nothing more: the same words are the anchor's
-          own text, so a reader who never hovers already has them. */}
-      <Tip text={agents.named(row()).name}>
-      <a href={focus.href(row())} class={`${ENTRY_SHAPE} w-full gap-2 text-left`} data-testid={TESTID.agentRow}
-        data-agent={row().id} data-engine={row().engine} data-standing={row().standing} aria-current={current(row().id) ? "page" : undefined}
-        data-unread={row().unread ? "true" : undefined}
-        ref={listen("olai-navigated", () => focus.visit(row()))}>
-        <AgentMark id={row().engine} /><span class="sr-only">{row().engine}</span>
-        {/* THE DOT SAYS WHETHER THIS CHAT IS AWAKE, and nothing finer: the
-            four awake standings wear their own colour from the one table
-            (`./roster.ts`), and an asleep, unbound or stopped row wears
-            nothing — a list of chats is a list of what is there, and only the
-            live ones are holding a seat. It is the answer to the question the
-            column could not answer before: a ninth agent is refused for want
-            of a seat, and WHICH EIGHT have one is now visible from here. Named
-            for a reader who cannot see the colour; the exact standing is still
-            `data-standing` on the row. */}
-        <Show when={awake(row().standing)}>
-          <span class={`${DOT} ${LOOK[row().standing].dot}`} role="img" aria-label={LOOK[row().standing].label} />
-        </Show>
-        <ChatName row={row()} class={["min-w-0 flex-1 truncate", { "font-semibold": row().unread }]} />
-        <Show when={row().unread}><span class="sr-only"> Unread</span></Show>
-        <Show when={row().said?.at ?? row().changed}>{at => <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), now())}</span>}</Show>
-      </a>
-      </Tip>
-      {/* THE CONTROLS, beside the row rather than inside it: a control inside
-          an anchor is a control whose activation is also a navigation (the
-          pins' rule). Revealed on hover or focus, over the row's right edge on
-          the column's own ground — and on a screen with no hover to offer,
-          simply drawn (`@olai/ui-primitives`'s `SHOWN_WITHOUT_HOVER`). The
-          `•••` is always there — every row has verbs — and the beside door
-          only above `md`, where there are panes side by side to put a
-          conversation in; below it the panes are a strip of tabs, one at a
-          time, and "beside" names nothing a reader would see. */}
-      <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
-        <BesideDoor id={row().id} name={agents.named(row()).name} />
-        <ChatRowMenu row={row()} />
-      </div>
-    </li>}</For></ul>
-  </section>
-}
+    <ul class="m-0 list-none p-0"><For each={list().seated} keyed={row => row.id}>{row =>
+      <ChatRow row={row()} current={current.has(row().id)} ago={ago} ticking={ticking} />}</For></ul>
+    <Show when={list().asleepCount > 0}>
+      {/* ONE FOLDED LINE for every chat holding no seat, remembered per
+          browser (`./asleep-fold.ts`). A press is not leaving, so it stops
+          here: the sidebar body puts the phone's drawer away on anything
+          that reaches it.
 
-/** THE TWO-COLUMN BUTTON on a Chats row: this chat's page in the pane to the
- *  right of the focused one, or — while a pane already has it — that pane
- *  focused, which is the drawn-once rule every *Open beside* obeys
- *  (`./ChatBeside.tsx`). */
-function BesideDoor(props: { readonly id: string; readonly name: string }) {
-  const { beside, press } = useChatBeside(() => itemOf(props.id))
-  return (
-    <Tip text={beside() === null ? "Open beside" : "Shown beside"}>
-    <button type="button"
-      class={`hidden size-6 items-center justify-center rounded-control bg-desk text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100 md:inline-flex ${SHOWN_WITHOUT_HOVER}`}
-      data-testid={TESTID.chatBeside} data-agent={props.id} data-item={props.id}
-      data-beside={String(beside() !== null)}
-      aria-label={beside() === null ? `Open ${props.name} beside` : `${props.name} is shown beside`}
-      onClick={(event) => { event.stopPropagation(); press() }}>
-      <svg viewBox="0 0 16 16" class="size-3.5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
-        <rect x="2" y="3" width="12" height="10" rx="1.5" />
-        <path d="M9.5 3v10" />
-      </svg>
-    </button>
-    </Tip>
-  )
+          HOW MANY OF THEM ARE UNREAD, folded or open: the rows' own mark,
+          summed over all of them (`./chats-order.ts`), in the weight an
+          unread row's name has. The ten drawn when open may not be all of
+          them, so the line says it either way. None unread, nothing said. */}
+      <button type="button" class={`${ENTRY_SHAPE} w-full gap-2 text-left text-muted`} data-testid={TESTID.agentAsleepFold}
+        data-count={list().asleepCount} data-unread={list().asleepUnread > 0 ? list().asleepUnread : undefined}
+        aria-expanded={asleepFolded() ? "false" : "true"}
+        onClick={(event) => { event.stopPropagation(); setAsleepFolded(!asleepFolded()) }}>
+        <svg viewBox="0 0 16 16" class={["size-3.5 shrink-0 transition-transform duration-100", { "rotate-90": !asleepFolded() }]}
+          aria-hidden="true" fill="currentColor">
+          <path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4 4a.75.75 0 0 1 0 1.06l-4 4a.75.75 0 1 1-1.06-1.06L9.44 8 6.22 4.28a.75.75 0 0 1 0-1.06z" />
+        </svg>
+        <span class="min-w-0 flex-1 truncate">Asleep</span>
+        <Show when={list().asleepUnread > 0}>
+          <span class="shrink-0 font-semibold text-caption">{list().asleepUnread} unread</span>
+        </Show>
+        <span class="shrink-0 tabular-nums text-caption">{list().asleepCount}</span>
+      </button>
+      <Show when={!asleepFolded()}>
+        <ul class="m-0 list-none p-0"><For each={list().asleep} keyed={row => row.id}>{row =>
+          <ChatRow row={row()} current={current.has(row().id)} ago={ago} ticking={ticking} />}</For></ul>
+      </Show>
+    </Show>
+  </section>
 }

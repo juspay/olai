@@ -73,7 +73,7 @@ When(
 Then(
   "the drop line is drawn over pane {int}",
   async function (this: OlaiWorld, index: number) {
-    const line = await this.box(this.page.locator(DROP_LINE).first(), "the drop line");
+    const line = await this.box(this.wholeWindow().locator(DROP_LINE).first(), "the drop line");
     const pane = await this.box(this.pane(index).first(), `pane ${index}`);
     const middle = line.x + line.width / 2;
     assert.ok(
@@ -108,7 +108,7 @@ Then(
 Then(
   "the refused pane does not say {string}",
   async function (this: OlaiWorld, said: string) {
-    const face = this.page.locator(DROP_REFUSED).first();
+    const face = this.wholeWindow().locator(DROP_REFUSED).first();
     await face.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const text = (await face.innerText()).trim();
     assert.ok(
@@ -120,14 +120,14 @@ Then(
 
 Then("no drop line is drawn", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(DROP_LINE).count()) === 0,
+    async () => (await this.wholeWindow().locator(DROP_LINE).count()) === 0,
     "no drop line to be drawn",
   );
 });
 
 Then("no drop is refused", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(DROP_REFUSED).count()) === 0,
+    async () => (await this.wholeWindow().locator(DROP_REFUSED).count()) === 0,
     "no refusal to be drawn",
   );
 });

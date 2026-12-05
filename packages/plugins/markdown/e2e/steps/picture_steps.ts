@@ -31,7 +31,7 @@ When("the picture {string} cannot be fetched", async function (this: OlaiWorld, 
 Then(
   "the picture {string} is drawn in the note of {string}",
   async function (this: OlaiWorld, src: string, id: string) {
-    const picture = this.page.locator(`${NODE}${attr("data-node-id", id)} ${DESC} img${attr("src", src)}`).first();
+    const picture = this.frontLane().locator(`${NODE}${attr("data-node-id", id)} ${DESC} img${attr("src", src)}`).first();
     await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
       async () => await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),

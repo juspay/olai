@@ -152,7 +152,7 @@ import { useShown } from "olai-plugin-navigation/routing"
 import { type Chip, ContextChips } from "./ContextChips.tsx"
 import type { Holding } from "./holding.ts"
 import { offers } from "./naming.ts"
-import { createMessageDraft } from "./message-draft.ts"
+import { createMessageDraft, draftKeyOf } from "./message-draft.ts"
 import type { Chat } from "./state.ts"
 
 /** Every control on the toolbar, the same height and the same corners. Written
@@ -231,7 +231,7 @@ export function Composer(props: {
     const agent = agentIn(state)
     return agent === null || state.session === null
       ? null
-      : JSON.stringify([agent.id, state.session.id])
+      : draftKeyOf({ agent: agent.id, session: state.session.id })
   }, props.chat.ui.messages)
   /** Opened by the BUTTON rather than by typing a slash — the difference is
    *  only which prefix the list is filtered by. */

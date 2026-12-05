@@ -2,18 +2,24 @@ import { createMemo, untrack, type Accessor } from "solid-js"
 import type { PanelAddress } from "../../wire/session.ts"
 import type { Chat } from "../chat/state.ts"
 import { isPast } from "./past.ts"
-import { type AgentReadings, joinConversation } from "./reading.ts"
+import { type AgentReadings, joinConversation, keptAddress } from "./reading.ts"
 import { talking } from "./roster.ts"
+import { chatWire } from "../wire.ts"
 
 /** A page's lease follows its live binding or its explicit history visit, and
  *  its address says which: a pair the node is bound to is asked for as the
  *  node's CURRENT chat, which the server serves only while it still is — so a
  *  page whose roster is a frame behind starts nothing for the chat just
- *  replaced — and an earlier chat is asked for as a visit. */
+ *  replaced — and an earlier chat is asked for as a visit.
+ *
+ *  `shown` is whether this view is drawn (a folded fold is not); `front` is
+ *  whether the tab it stands in is the one in front. The two together decide
+ *  the seat ({@link claim}). */
 export const createConversation = (
   reading: Accessor<AgentReadings | undefined>,
   node: Accessor<string>,
   shown: Accessor<boolean>,
+  front: Accessor<boolean>,
 ) => {
   const pair = createMemo(() => {
     const held = reading()
@@ -59,8 +65,10 @@ export const createConversation = (
     // from a node address to the same history entry keeps the same reading.
     // Whether that pair is followed or visited is part of it: the server
     // answers the two differently, so a page whose answer flips takes a new
-    // subscription.
-    const at = to === null ? address() : following() ? { ...to, current: true as const } : to
+    // subscription. A FOLLOWED pair's rows are the KEPT reading, the one the
+    // activation already holds for an awake chat (`./reading.ts`), so the page
+    // is handed rows it has; the page's own claim to be reading is {@link claim}.
+    const at = to === null ? address() : following() ? keptAddress(to) : to
     return untrack(() => ({ shared: held.conversation(at, to), node: node() }))
   }, {
     equals: (a, b) => a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node),
@@ -73,6 +81,28 @@ export const createConversation = (
     const view: Chat = { ...current.shared, loadSession: (agent, session) => held.visit(current.node, { agent, session }) }
     return view
   })
+  /**
+   * THE PAGE SAYS IT IS READING — WHILE IT IS DRAWN, IN THE TAB IN FRONT. The
+   * rows above are the followed pair's kept reading, which asks the server for
+   * nothing; this is the same pair asked for as the node's current chat, which
+   * opens or wakes it and holds its seat. A seat is held by a chat on screen,
+   * and a view that is not on screen gives the claim up and keeps the rows:
+   * a fold folded shut, and a view in a tab behind. A Chats press makes a tab
+   * for every chat it goes to, and a seat held by each of them would keep
+   * every chat a person has visited awake and fill the eight; so would every
+   * conversation folded under its row on the page in front. Opening the fold
+   * or coming back to the tab takes the claim again, which wakes a chat that
+   * slept meanwhile, as opening its page does. Only its state is subscribed,
+   * and nothing reads it: its subscription is the claim.
+   */
+  const claim = createMemo<PanelAddress | null>(() => {
+    const to = pair()
+    return to !== null && shown() && front() && reading() !== undefined && hasPanel() && following() ? { ...to, current: true } : null
+  }, {
+    name: "chat.claim",
+    equals: (a, b) => a === b || (a !== null && b !== null && "session" in a && "session" in b && a.agent === b.agent && a.session === b.session),
+  })
+  chatWire().streams.state.use(claim)
   joinConversation(reading, node, chat, shown)
   return { pair, chat }
 }

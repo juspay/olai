@@ -20,8 +20,8 @@
  * is unique in a SET but not on a SCREEN: two panes showing one file draw every
  * row of it twice, so "the bullet of `knobs`" is a question that needs to say
  * which pane before it has an answer. `OlaiWorld.pane(i)` is one column and
- * `OlaiWorld.everywhere()` is the whole page; both are the world's, because a
- * pane locator is not a drag concern.
+ * `OlaiWorld.frontLane()` is the page in front; both are the world's, because
+ * a pane locator is not a drag concern.
  */
 
 import type { Locator } from "playwright";
@@ -124,7 +124,9 @@ export const carry = async (
 ): Promise<void> => {
   await pressBullet(world, scope, id);
   await world.page.mouse.move(at.x, at.y, { steps: 12 });
-  await world.page
+  // THE DROP LINE IS DRAWN AT THE BODY, over every pane (`DropLine.tsx`'s
+  // portal), so it is read off the whole window.
+  await world.wholeWindow()
     .locator(awaiting)
     .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 };

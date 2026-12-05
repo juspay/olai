@@ -1,8 +1,12 @@
 {
   "//navigation": "The imported navigation service tag is a declared dependency, not a plugin-name lookup.",
   "//capture": "The DOM listener capture-phase option is not the capture plugin.",
+  "//layout": "`layout` is the kind of a link's destination — a whole pane arrangement a press opens — not the layout plugin.",
   "capture": {
     "src/browser.tsx": 2
+  },
+  "layout": {
+    "src/browser.tsx": 1
   },
   "navigation": {
     "src/browser.tsx": 3

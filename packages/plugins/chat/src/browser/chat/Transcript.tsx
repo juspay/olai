@@ -48,45 +48,24 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
  * providers would be two timers and two subscriptions to a chat cell that moves
  * several times a turn.
  *
- * FOLLOWING THE BOTTOM is the other half of this file, and it is two questions
- * that were being answered as one:
+ * FOLLOWING THE BOTTOM is the other half of this file, and its rule is not
+ * written here: it is `./follow.ts`, the one module the quick send box's two
+ * turns use as well, so the two cannot drift. What stays here is the pane's
+ * own part: which element scrolls (the pane in a fold, whatever the page
+ * scrolls in on a chat's page), and when a person arrives.
  *
- *   - **is the reader following?** A decision they make by scrolling, so it is
- *     recorded when they scroll and at no other time. It used to be re-derived
- *     from the scroll position AFTER new content had already been added — by
- *     which point a paragraph taller than the slack had pushed the bottom out
- *     of reach, the answer came back "not following", and the panel stopped
- *     following at exactly the moment there was something to follow.
- *   - **has anything arrived?** A `ResizeObserver` on the content, because the
- *     thing that grows is not the thing the row list reports. Rows are KEYS,
- *     so the list is unchanged while an answer streams into a row that already
- *     exists — an effect watching it fires once for the paragraph and never
- *     again for the four hundred tokens that fill it.
- *
- * Leaving a reader alone when they have scrolled away is the part worth
- * keeping: being yanked to the newest token while reading what the agent did
- * two turns ago is worse than a panel that never scrolled at all.
- *
- * OPENING A CONVERSATION is not that question. The session id is the
- * conversation's identity; when it changes (or first appears) the reader has
- * just opened this chat, and the newest line is where they start. following is
- * reset so a scroll-away in the previous conversation cannot leave this one
- * stuck at the top. The jump is instant — assigning `scrollTop`, no animation
- * — because an open is a place, not a motion.
- *
- * The jump is not a reader scroll, but the event it schedules cannot be
- * ignored with a flag around the assignment: Chromium (149, and the suite's
- * Playwright) dispatches `scroll` asynchronously, at a rendering update, so
- * a boolean held across the write is already false when the handler runs.
- * What we remember instead is the `scrollTop` we assigned. An event that
- * lands on that value is our jump — or growth that did not move the top —
- * and if a follow is still owed and we are no longer at the bottom, the
- * handler re-jumps rather than stamping following false. An event that
- * lands somewhere else is the reader.
+ * OPENING A CONVERSATION is arriving. The session id is the conversation's
+ * identity; when it changes (or first appears) the reader has just opened this
+ * chat, and the newest line is where they start — following again, so a
+ * scroll-away in the previous conversation cannot leave this one stuck at the
+ * top. The jump is instant, because an open is a place, not a motion.
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, For, onCleanup, onSettled, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js"
+import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
+import { sameList } from "@olai/web/client/same.ts"
+import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
 
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
@@ -95,7 +74,8 @@ import { agentReadings } from "../agents/reading.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
-import { NEAR } from "./near.ts"
+import { createFollower } from "./follow.ts"
+import { READING_AREA } from "./reading-area.ts"
 import { useConversationUI } from "./ui.tsx"
 import { railOf, sameRail } from "./rail.ts"
 import { createPrevious } from "./previous.ts"
@@ -109,6 +89,10 @@ import type { Chat } from "./state.ts"
 /** A question still waiting on somebody — `./AskForm.tsx`'s row with its own
  *  flag still on. The one thing a press of the attention banner is looking
  *  for, spelled off the panel's own declared handles rather than off a class. */
+
+/** The rows a fold draws when it opens: more than its 24rem box shows at the
+ *  smallest row, and no more. */
+const FOLD_WINDOW = 20
 
 export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
@@ -125,88 +109,67 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   let honoured = 0
   const { previewing } = useConversationUI().previewing
   const shown = useShown()
+  /**
+   * WHAT THIS VIEW DRAWS: the newest rows the conversation holds when the view
+   * first has rows, and every row after them — {@link TRANSCRIPT_WINDOW} on a
+   * chat's page, what the server sends a fresh reading, and
+   * {@link FOLD_WINDOW} in a fold, whose box is 24rem tall. A conversation
+   * kept loaded for an awake agent holds every row it has been sent since it
+   * was opened — thousands, by the end of a day — and a view that drew them all
+   * on mount paid for each one, as did a page whose open folds each drew
+   * sixty rows nobody could see. The rows above the first one drawn are behind
+   * the **Earlier messages** door, with the rows the server still has: a press
+   * draws the next {@link TRANSCRIPT_PAGE} this tab holds, and asks the server
+   * for more only once it has drawn all it holds.
+   *
+   * `from` is the first key drawn; `null` draws them all. Set once, from the
+   * rows the view first sees, and moved only by the door (`moved`).
+   */
+  const [moved, setMoved] = createSignal<{ readonly key: string | null } | undefined>(undefined)
+  const from = createMemo<string | null | undefined>((was) => {
+    const door = moved()
+    if (door !== undefined) return door.key
+    if (was !== undefined) return was
+    const all = props.chat.rows()
+    if (all.length === 0) return undefined
+    const drawn = props.page ? TRANSCRIPT_WINDOW : FOLD_WINDOW
+    return all.length > drawn ? all[all.length - drawn]! : null
+  }, { name: "transcript.from" })
+  /** How many held rows are above the first one drawn. */
+  const hidden = createMemo(() => {
+    const first = from()
+    if (first === null || first === undefined) return 0
+    return Math.max(0, props.chat.rows().indexOf(first))
+  }, { name: "transcript.hidden" })
+  /** ...and how many the door says are earlier: those, and the server's. */
+  const earlier = () => hidden() + props.chat.earlier()
+  const drawnRows = createMemo(() => {
+    const above = hidden()
+    const all = props.chat.rows()
+    return above === 0 ? all : all.slice(above)
+  }, { name: "transcript.drawn", equals: sameList })
+  /** THE DOOR'S PRESS: the next page this tab holds, or the server's. */
+  const showEarlier = (): void => {
+    const above = hidden()
+    if (above > TRANSCRIPT_PAGE) { setMoved({ key: props.chat.rows()[above - TRANSCRIPT_PAGE]! }); return }
+    setMoved({ key: null })
+    if (above === 0) props.chat.loadEarlier()
+  }
   const router = useMaybeRouter()
-  let grown: ResizeObserver | undefined
   let pane: HTMLDivElement | undefined
   let content: HTMLDivElement | undefined
   let outer: HTMLElement | undefined
-  const scrollPane = () => props.page ? outer : pane
-  /** Should new text pull the view down with it? True until the reader scrolls
-   *  away from the bottom, and true again the moment they come back. */
-  let following = true
+  /** FOLLOWING THE NEWEST WORDS, the one rule both hosts of a conversation's
+   *  rows keep (`./follow.ts`): the scroller is the pane in a fold and
+   *  whatever the page scrolls in on a chat's page, and the rows begin where
+   *  the pane does. */
+  const follower = createFollower({ scroller: () => props.page ? outer : pane, rows: () => pane, shown })
+  /** While the view comes back on screen, a frame passes before it is put back
+   *  at its end, and a scroll in that frame is the browser's, not a reader's. */
   let restoringVisibility = true
-  /** The `scrollTop` we last assigned. A later `scroll` event that still sits
-   *  here is our jump, not the reader — the event is dispatched after the
-   *  assignment returns, so a boolean around the write cannot see it. */
-  let assignedTop = Number.NaN
-  /** WHERE THE ROWS BEGIN in the host's content, and where its scroll was, as
-   *  of the last scroll we handled or made — so a `scroll` event can be told
-   *  from a hand. The browser's scroll anchoring keeps the row under the
-   *  reader's eye still while something ABOVE it grows or shrinks, and the way
-   *  it does that is by moving `scrollTop` by exactly that much: forward when
-   *  the page's head grew, BACK when it shrank. A follower who is six pixels
-   *  short of the bottom because the head lost six pixels has not scrolled
-   *  away, and reading that move as a reader's released following for the
-   *  rest of the turn (`retained_chat.feature`, a hidden conversation
-   *  resuming). The rows' own start is what moves when the head does — and
-   *  only then: text landing in the rows and the pinned foot growing under
-   *  them leave it where it was — so a scroll that equals its move is
-   *  anchoring, and any other is a hand. A fold's host is the rows' own pane,
-   *  whose start is always nought, so nothing changes there. */
-  let seenStart = Number.NaN
-  let seenTop = Number.NaN
-  const startOf = (host: HTMLElement): number => {
-    if (pane === undefined || host === pane) return 0
-    const top = pane.getBoundingClientRect().top
-    return host === document.documentElement ? top + window.scrollY : top - host.getBoundingClientRect().top + host.scrollTop
-  }
-  const measure = (host: HTMLElement): { readonly above: number; readonly top: number } => {
-    const start = startOf(host)
-    const moved = { above: start - seenStart, top: host.scrollTop - seenTop }
-    seenStart = start
-    seenTop = host.scrollTop
-    return moved
-  }
-
-  const atBottom = (): boolean => {
-    const host = scrollPane()
-    return host !== undefined && host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
-  }
-
-  /** `on` is whether this pane is on screen, read by the caller where it
-   *  stands: at the event for a listener, an observer or a frame, and in the
-   *  first function of an effect that calls this from its second. */
-  const jump = (on: boolean): void => {
-    if (!on) return
-    const host = scrollPane()
-    if (host === undefined) return
-    host.scrollTop = host.scrollHeight
-    assignedTop = host.scrollTop
-    measure(host)
-  }
-  const scrolled = () => {
-    if (!shown() || restoringVisibility) return
-    const host = scrollPane()
-    if (host === undefined) return
-    const moved = measure(host)
-    // Browser anchoring can move the scroll forward before ResizeObserver
-    // sees new rows. While following, that forward move is not a reader
-    // scrolling away — and neither is a move, either way, of exactly what
-    // the rows' start moved by (`measure`). A move that is neither is a hand,
-    // and an upward one releases following at once. Within two pixels, not
-    // one: `scrollTop` is the browser's rounding of a fractional layout, and a
-    // six-and-a-half-pixel head reads as six here and seven there.
-    const anchored = moved.above !== 0 && Math.abs(moved.top - moved.above) < 2
-    if (Number.isFinite(assignedTop) && (Math.abs(host.scrollTop - assignedTop) < 1
-      || (following && (host.scrollTop > assignedTop || anchored)))) {
-      // TO THE FOOT EXACTLY, not merely "near enough": a follower left within
-      // `NEAR` of the bottom by an anchoring move has the last line of the
-      // answer under the pinned composer, where a press cannot reach it.
-      if (following && host.scrollTop !== assignedTop) jump(true)
-      return
-    }
-    following = atBottom()
-  }
+  const scrolled = () => { if (!restoringVisibility) follower.scrolled() }
+  /** Whether the geometry is watched yet: from the first settled drawing on. */
+  let watching = false
 
   let listening: Window | HTMLElement | undefined
   let scrollMode: string | undefined
@@ -219,12 +182,12 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     while (parent !== null && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement
     const next = parent ?? document.documentElement
     if (outer !== next) {
-      if (outer !== undefined) grown?.unobserve(outer)
+      if (outer !== undefined && watching) follower.unwatch(outer)
       outer = next
-      grown?.observe(outer)
+      if (watching) follower.watch(outer)
     }
     const target = outer === document.documentElement ? window : outer
-    measure(next)
+    follower.measure(next)
     if (listening === target) return
     listening?.removeEventListener("scroll", scrolled)
     listening = target
@@ -237,7 +200,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     const frame = requestAnimationFrame(() => {
       const now = shown()
       bindScroll(now)
-      if (following) jump(now)
+      if (follower.following()) follower.jump(now)
       restoringVisibility = false
     })
     return () => { cancelAnimationFrame(frame) }
@@ -245,38 +208,25 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   onSettled(() => {
     if (content === undefined || pane === undefined) return
     bindScroll(shown())
-    if (props.page) jump(shown())
+    if (props.page) follower.jump(shown())
     // Content growing does NOT move `scrollTop`, so the browser fires no scroll
-    // event for it. New text is followed from here. The jump's own `scroll`
-    // arrives later and is recognised by `assignedTop`, not by a flag.
-    grown = new ResizeObserver(() => {
-      if (following) jump(shown())
-    })
-    grown.observe(content)
-    // ... AND THE PANE ITSELF, which is the same fact from the other end and was
-    // missing. Something above the transcript can take room away from it —
-    // a shelf opening onto a subagent's calls ({@link ./Preview.tsx}), the
-    // strip wrapping to a third line as a fan-out grows, the phone's sheet
-    // moving between its snaps — and a SHORTER pane leaves `scrollTop` exactly
-    // where it was while the bottom moves away from it. No scroll event (the
-    // top did not move, and shrinking a scroller only raises its maximum) and
-    // no content event (the content's own box is unchanged), so a reader who
-    // was at the bottom silently is not any more, with their own last message
-    // under the fold. The rule is the one this file already keeps — a follow
-    // that is owed is honoured whenever the geometry moves — and it was only
-    // ever watching half the geometry.
-    grown.observe(pane)
-    let stopResizing: (() => void) | undefined
-    if (props.page) {
-      if (outer !== undefined) grown.observe(outer)
-      const resized = () => { const on = shown(); bindScroll(on); if (following) jump(on) }
-      window.addEventListener("resize", resized)
-      stopResizing = () => window.removeEventListener("resize", resized)
-    }
-    return () => {
-      stopResizing?.()
-      grown?.disconnect()
-    }
+    // event for it: new text is followed from the follower's observer.
+    watching = true
+    follower.watch(content)
+    // ... AND THE PANE ITSELF, which is the same fact from the other end.
+    // Something above the transcript can take room away from it — a shelf
+    // opening onto a subagent's calls ({@link ./Preview.tsx}), the strip
+    // wrapping to a third line as a fan-out grows, the phone's sheet moving
+    // between its snaps — and a SHORTER pane leaves `scrollTop` exactly where
+    // it was while the bottom moves away from it, with no scroll event and no
+    // content event. A follow that is owed is honoured whenever the geometry
+    // moves, and that is half the geometry.
+    follower.watch(pane)
+    if (props.page && outer !== undefined) follower.watch(outer)
+    if (!props.page) return
+    const resized = () => { bindScroll(shown()); follower.moved() }
+    window.addEventListener("resize", resized)
+    return () => window.removeEventListener("resize", resized)
   })
 
   // Opening a conversation is not "new text arrived while reading". The
@@ -290,8 +240,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id, on }) => {
     if (id === opened) return
     opened = id
-    following = true
-    jump(on)
+    follower.arrive()
+    follower.jump(on)
   })
 
   /**
@@ -350,8 +300,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     // Nothing to show and the conversation is still arriving: stay asked.
     if (waiting === undefined && !found.whole) return
     honoured = found.ticket
-    following = true
-    if (waiting === undefined) jump(true)
+    follower.arrive()
+    if (waiting === undefined) follower.jump(true)
     else waiting.scrollIntoView({ block: "center" })
   })
 
@@ -439,14 +389,18 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // `min-height: auto` will not shrink below the content, so a long turn
       // grows the pane instead of overflowing it — and the parent
       // (`./DropTarget.tsx`) becomes the scrollport, carrying the composer
-      // away with the rows. `overscroll-contain` stops a wheel at the end of
-      // this pane from moving the page beside it.
+      // away with the rows. A fold's pane is a reading area (`./reading-area.ts`):
+      // the scroller and the positioned box its rows are laid out in, and
+      // `overscroll-contain` stops a wheel at its end from moving the page.
       // A FOLD caps the window, because a conversation under a row must not
       // push the rest of the outline off the screen; a chat PAGE is the pane,
-      // so its transcript takes whatever is left under the bar.
-      style={{ "max-height": props.page ? undefined : "24rem" }}
+      // so its transcript takes whatever is left under the bar. And a fold OFF
+      // SCREEN is not laid out until it nears the screen: a page with several
+      // conversations open under its rows paid for every one of them the
+      // moment it was drawn. It keeps the room it last had while skipped.
+      style={props.page ? undefined : { "max-height": "24rem", "content-visibility": "auto", "contain-intrinsic-size": "auto 24rem" }}
       class={["min-w-0 px-3 py-2 text-ink", {
-        "olai-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-contain": !props.page,
+        [`${READING_AREA} olai-scroll flex-1 overflow-x-hidden`]: !props.page,
         "min-h-0": previewing() === null,
         "min-h-[7rem]": previewing() !== null,
       }]}
@@ -458,29 +412,41 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
           whose HEIGHT can be observed: the pane's own size never changes, and
           it is the content inside it that grows. */}
       <div class="min-w-0" ref={content}>
-        {/* THE EARLIER MESSAGES, pulled by hand: the rows below the window this
-            tab was handed on subscribe ({@link ./state.ts}). One press fetches
-            the page immediately above what is on screen, so the conversation
-            grows backwards with no gaps; it is drawn only while the server says
-            something is still older, and it stops being pressable while a page
-            is in flight. Above the rows because that is where older is. */}
-        <Show when={props.chat.earlier() > 0}>
+        {/* THE EARLIER MESSAGES, pulled by hand: the rows this view did not
+            draw on mount, and below them the rows the server still has
+            ({@link ./state.ts}). One press draws the page immediately above
+            what is on screen, from this tab if it holds it and from the server
+            once it does not, so the conversation grows backwards with no gaps;
+            it is drawn only while something is still older, and it stops being
+            pressable while a page is in flight. Above the rows because that is
+            where older is. */}
+        <Show when={earlier() > 0}>
           <div class="flex justify-center py-1">
             <button
               type="button"
               data-testid={TESTID.chatEarlier}
-              data-earlier={props.chat.earlier()}
+              data-earlier={earlier()}
+              data-earlier-unheld={props.chat.earlier()}
               disabled={props.chat.earlierLoading()}
               class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60"
-              onClick={() => props.chat.loadEarlier()}
+              onClick={showEarlier}
             >
               {props.chat.earlierLoading()
                 ? "Loading earlier messages…"
-                : `Earlier messages (${props.chat.earlier()})`}
+                : `Earlier messages (${earlier()})`}
             </button>
           </div>
         </Show>
-        <For each={props.chat.rows()}>
+        {/* THE ROWS WAIT FOR THE RENDERER, once, here. Drawn before the
+            markdown chunk has landed, every row is drawn as source, subscribes
+            to the arrival, and is drawn again when it lands: a conversation of
+            three hundred rows, on screen after a reload or kept in a tab drawn
+            ahead of time, is hundreds of subscribers to one signal. The chunk
+            is preloaded with the shell (`@olai/markdown-ui`'s `chunk.ts`), so
+            the wait is about a frame; a renderer that never comes stops being
+            waited for, and the rows are drawn as source. */}
+        <Show when={!markdownWaiting()}>
+        <For each={drawnRows()}>
           {(key) => {
             const entry = props.chat.entry(key)
             /** The row drawn directly ABOVE this one, and the only thing a
@@ -548,6 +514,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             )
           }}
         </For>
+        </Show>
 
         <Show when={props.chat.refused()}>
           {(failure) => (

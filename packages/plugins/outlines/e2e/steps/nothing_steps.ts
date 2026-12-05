@@ -38,13 +38,13 @@ Then("the empty page explains {string}", async function (this: OlaiWorld, detail
 });
 
 When("I press New outline on the empty page", async function (this: OlaiWorld) {
-  const button = this.page.locator(NEW_OUTLINE);
+  const button = this.frontLane().locator(NEW_OUTLINE);
   assert.strictEqual(oneLine(await button.innerText()), "New outline");
   await this.press(button);
 });
 
 When("I press Go home on the empty page", async function (this: OlaiWorld) {
-  const button = this.page.locator(GO_HOME);
+  const button = this.frontLane().locator(GO_HOME);
   assert.strictEqual(oneLine(await button.innerText()), "Go home");
   await this.press(button);
 });
@@ -53,7 +53,7 @@ When("I press Go home on the empty page", async function (this: OlaiWorld) {
  *  a leaf says so, and a subtree the done-pick swept says THAT, which is the
  *  one on-screen sentence about the pick on that page. */
 Then("the empty zoomed page says {string}", async function (this: OlaiWorld, line: string) {
-  const said = this.page.locator(EMPTY_UNDER);
+  const said = this.frontLane().locator(EMPTY_UNDER);
   await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
     async () => oneLine(await said.innerText()) === line,
@@ -63,5 +63,5 @@ Then("the empty zoomed page says {string}", async function (this: OlaiWorld, lin
 
 Then("the empty page offers no New outline", async function (this: OlaiWorld) {
   await emptyPage(this.page).said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(NEW_OUTLINE).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(NEW_OUTLINE).count(), 0);
 });

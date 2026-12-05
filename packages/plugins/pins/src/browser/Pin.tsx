@@ -107,7 +107,7 @@ export function Pin(props: {
         // else's. The name opens with the words the face draws, so the two
         // cannot come apart.
         <Tip text={props.pin.bare}>
-          <a data-link-intent={props.pin.target.kind === "layout" ? "new-tab" : undefined} href={href()} class={ROW} data-testid={TESTID.pinLink}
+          <a href={href()} class={ROW} data-testid={TESTID.pinLink}
             aria-current={props.current ? "page" : undefined} aria-label={`${props.pin.name}, ${props.pin.bare}`}>
             <Face target={props.pin.target} name={props.pin.name} />
           </a>
