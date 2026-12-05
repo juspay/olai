@@ -46,7 +46,7 @@ import { besideAgent, focusAgent, focusNextNeeding, pairOf } from "./focus.ts"
 import { navigation } from "../navigation.ts"
 import { hrefOfWorkspace } from "olai-plugin-navigation/workspace"
 import { intentOf } from "@olai/surface"
-import { LOOK, seated, sendable, type Row } from "./roster.ts"
+import { lastHeard, LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
 import { chatsOf, needingYou } from "./chats-order.ts"
 import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
@@ -85,7 +85,7 @@ const press = (event: MouseEvent, row: Row): void => {
  *  working, how many questions wait, that it is not running, or else how long
  *  ago it last said something. */
 function RowState(props: { readonly row: Row; readonly ago: () => number; readonly ticking: () => number }) {
-  const said = () => props.row.said?.at ?? props.row.changed
+  const said = () => lastHeard(props.row)
   return <Switch fallback={<Show when={said()}>{(at) =>
     <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), props.ago())}</span>}</Show>}>
     {/* SENT, FOR A MOMENT, after a quick send to this chat from the palette

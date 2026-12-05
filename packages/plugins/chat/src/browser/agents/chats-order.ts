@@ -23,7 +23,7 @@
  */
 import { newestFirst } from "./activity-order.ts"
 import type { Roster } from "./answered.tsx"
-import { seated, type Row } from "./roster.ts"
+import { lastHeard, seated, type Row } from "./roster.ts"
 
 /** How many of the rows that hold no seat the fold draws. */
 export const ASLEEP_DRAWN = 10
@@ -40,9 +40,6 @@ export interface ChatsList {
    *  mark and a tab's dot already make (`../../attention.ts`'s `unreadOf`). */
   readonly asleepUnread: number
 }
-
-/** The newest instant a row was heard or edited, for the fold's order. */
-const lastHeard = (row: Row): string | undefined => row.said?.at ?? row.changed
 
 export const chatsList = (rows: ReadonlyArray<Row>, nameOf: (row: Row) => string): ChatsList => {
   const folded = (row: Row) => nameOf(row).toLocaleLowerCase()

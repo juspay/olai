@@ -36,6 +36,11 @@ export const conversingOf = (row: Pick<NodeAgentRow, "engine" | "session" | "uno
 export const sendable = (row: Pick<NodeAgentRow, "engine" | "standing" | "session" | "unopened">): boolean =>
   awake(row.standing) && conversingOf(row) !== null
 
+/** WHEN A CHAT WAS LAST HEARD: the line it last said, or else when its row
+ *  was last edited. The fold's order (`./chats-order.ts`) and a row's "ago"
+ *  (`./Agents.tsx`) both read it. */
+export const lastHeard = (row: Pick<NodeAgentRow, "said" | "changed">): string | undefined => row.said?.at ?? row.changed
+
 /**
  * ...AND IS IT HOLDING A SEAT — which is a different question, by exactly one
  * standing.
