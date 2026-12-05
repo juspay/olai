@@ -52,7 +52,7 @@ import { retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 /** The open panel, waited for. Every step here starts from it, so there is one
  *  spelling of "wait for it" — the `•••` menu's steps keep the same rule. */
 const panelOf = async (world: OlaiWorld) => {
-  const panel = world.page.locator(EDGE_PANEL).first();
+  const panel = world.frontLane().locator(EDGE_PANEL).first();
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return panel;
 };
@@ -105,7 +105,7 @@ When(
   "I open the {word} panel from the page",
   async function (this: OlaiWorld, relation: string) {
     await this.press(
-      this.page.locator(`${EDGE_VERB}${attr("data-relation", relation)}`),
+      this.frontLane().locator(`${EDGE_VERB}${attr("data-relation", relation)}`),
     );
     await panelOf(this);
   },
@@ -199,7 +199,7 @@ const drawnOrSaid = async (
   await world.waitUntil(
     async () => {
       drawn = await changed();
-      return drawn || (await world.page.locator(EDGE_SAID).count()) > 0;
+      return drawn || (await world.frontLane().locator(EDGE_SAID).count()) > 0;
     },
     `${what}, or the page to say why it did not`,
   );
@@ -512,5 +512,5 @@ Then("the edge search has requested {string} without relabelling its retained ro
   await this.waitUntil(async () => this.socketAskedSince("searchResults", query) > 0, "the debounced search to reach the wire while its reply is held");
   assert.equal(await this.page.locator(`${EDGE_PANEL} [data-asked]`).count(), 0,
     "old search rows must not acquire the new query label before its answer arrives");
-  assert.ok((await this.page.locator(EDGE_HIT).first().innerText()).includes("the compost heap"));
+  assert.ok((await this.frontLane().locator(EDGE_HIT).first().innerText()).includes("the compost heap"));
 });

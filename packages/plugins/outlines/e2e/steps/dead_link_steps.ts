@@ -30,13 +30,13 @@ Then("the page has no dead links", async function(this: OlaiWorld) {
   await this.waitUntil(async () => await this.page.getByTestId(TESTID.deadLink).count() === 0 && await this.page.locator("a[data-dead]").count() === 0, "the observed warnings to clear");
 });
 Then("the rendered link to {string} is marked dead", async function(this: OlaiWorld, path: string) {
-  await this.page.locator('a[data-dead]').filter({ hasText: path }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.frontLane().locator('a[data-dead]').filter({ hasText: path }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const labels = warned.get(this) ?? new Set<string>();
   labels.add(path);
   warned.set(this, labels);
 });
 Then("the document nudge names {string}", async function(this: OlaiWorld, text: string) {
-  await this.page.getByTestId(TESTID.documentNudge).filter({ hasText: text }).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.frontLane().getByTestId(TESTID.documentNudge).filter({ hasText: text }).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 Then("the tool nudge says {string}", function(this: OlaiWorld, said: string) {

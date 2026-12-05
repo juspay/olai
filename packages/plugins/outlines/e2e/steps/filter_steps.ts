@@ -73,7 +73,7 @@ When(
     // A LOCATOR, because a selector can express this question — the suite's own
     // rule, and the same one the move picker and the edge panel wait on their
     // shortlists with (`data-asked`).
-    await this.page
+    await this.frontLane()
       .locator(`${FILTER_BAR}${attr("data-asked", text.trim())}`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -82,7 +82,7 @@ When(
 );
 
 When("I clear the filter", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(FILTER_CLEAR));
+  await this.press(this.frontLane().locator(FILTER_CLEAR));
 });
 
 // ── what it drew ───────────────────────────────────────────────────────
@@ -341,7 +341,7 @@ Then(
   "the search refuses {int} tokens",
   async function (this: OlaiWorld, many: number) {
     await this.waitUntil(
-      async () => (await this.page.locator(SEARCH_REFUSAL).count()) === many,
+      async () => (await this.frontLane().locator(SEARCH_REFUSAL).count()) === many,
       `the search refuses ${many} tokens`,
     );
   },
@@ -512,7 +512,7 @@ Then(
 // ── the tag, pressed ───────────────────────────────────────────────────
 
 When("I press the tag {string}", async function (this: OlaiWorld, tag: string) {
-  await this.press(this.page.locator(TAG).filter({ hasText: tag }).first());
+  await this.press(this.frontLane().locator(TAG).filter({ hasText: tag }).first());
 });
 
 /** The same press, aimed at ONE ROW'S OWN TITLE — which is a different thing
@@ -523,7 +523,7 @@ When(
   "I press the tag {string} in the row {string}",
   async function (this: OlaiWorld, tag: string, id: string) {
     await this.press(
-      this.page
+      this.frontLane()
         .locator(`${nodeSelector(id)} ${NODE_TITLE} ${TAG}`)
         .filter({ hasText: tag })
         .first(),
@@ -548,7 +548,7 @@ Then("tags on this page are pressable", async function (this: OlaiWorld) {
   // the rows, a snapshot later. Counted immediately, a loaded day page is
   // still empty — "no tag is drawn, so this proves nothing".
   await this.waitUntil(
-    async () => (await this.page.locator(TAG).count()) > 0,
+    async () => (await this.frontLane().locator(TAG).count()) > 0,
     "a tag to be drawn",
   );
 });

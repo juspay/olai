@@ -478,7 +478,7 @@ Then(
  *  that body is drawn, so an unscoped `getByRole` would be ambiguous exactly
  *  where the trap scenarios live. */
 const confirmFresh = async (world: OlaiWorld) => {
-  await world.page.getByRole("group", { name: "Confirm fresh start", exact: true })
+  await world.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true })
     .getByRole("button", { name: "Start fresh chat", exact: true }).click();
 };
 
@@ -770,7 +770,7 @@ Then("the agent engine menu offers {string}", async function (this: OlaiWorld, e
 When("I type the binding for remembered conversation {string} into the property editor", async function (this: OlaiWorld, name: string) {
   const id = notedSessions.get(this)?.get(name);
   assert.ok(id, `no conversation remembered as ${name}`);
-  const editor = this.page.locator(PROP_EDIT);
+  const editor = this.frontLane().locator(PROP_EDIT);
   await editor.fill(`claude:${id}`);
   await editor.press("Enter");
 });
@@ -937,24 +937,24 @@ When("I begin opening the past session {string}", async function(this: OlaiWorld
 
 When("I request a fresh session without confirming", async function (this: OlaiWorld) {
   await this.chat(FRESH).first().click();
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
+  await this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
 });
 
 /** What the confirmation says will happen — the sentence that makes the
  *  gesture safe to press, read where it is asked. */
 Then("the fresh-session confirmation says {string}", async function (this: OlaiWorld, words: string) {
-  const asking = this.page.getByRole("group", { name: "Confirm fresh start", exact: true });
+  const asking = this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true });
   await asking.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => oneLine(await asking.innerText()).includes(words),
     `the fresh-session confirmation to say ${JSON.stringify(words)}`);
 });
 
 When("I cancel the fresh session", async function (this: OlaiWorld) {
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
 When("I confirm the fresh session", async function (this: OlaiWorld) {
-  await this.page.getByRole("button", { name: "Start fresh chat", exact: true }).click();
+  await this.frontLane().getByRole("button", { name: "Start fresh chat", exact: true }).click();
 });
 
 Then("the fresh-session confirmation is absent", async function (this: OlaiWorld) {
@@ -964,7 +964,7 @@ Then("the fresh-session confirmation is absent", async function (this: OlaiWorld
 When("I request a fresh session with {string} without confirming", async function (this: OlaiWorld, engine: string) {
   await this.chat(FRESH).first().click();
   await this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
+  await this.frontLane().getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible" });
 });
 
 When("I open the fresh-session engine menu", async function (this: OlaiWorld) {

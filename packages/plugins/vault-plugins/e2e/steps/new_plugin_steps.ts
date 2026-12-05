@@ -278,7 +278,7 @@ Then("the builder was told how to write a plugin exactly once", async function (
 /** What was handed over on a press — the fault VERBATIM, because an agent told
  *  "it broke" has to go and find out what and the serve already knows. */
 Then("the builder conversation carries {string}", async function (this: OlaiWorld, said: string) {
-  const pane = this.page.locator(CHAT_PAGE)
+  const pane = this.frontLane().locator(CHAT_PAGE)
   await pane.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
     async () => (await pane.innerText()).includes(said),

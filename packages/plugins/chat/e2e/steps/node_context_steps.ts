@@ -99,7 +99,7 @@ const referenceIn = (world: OlaiWorld, where: string, id: string) => {
         `expected one of ${Object.keys(WHERE).join(", ")}`,
     );
   }
-  return world.page.locator(`${scope} ${chatNodeRef(id)}`).first();
+  return world.frontLane().locator(`${scope} ${chatNodeRef(id)}`).first();
 };
 
 When(
@@ -176,7 +176,7 @@ Then("the node {string} is focused", async function (this: OlaiWorld, id: string
   // the box is intersected with the window instead. Polled, because the scroll
   // is smooth: it is a rule about where the page ENDS UP, not about the frame
   // the press happened in.
-  const row = this.page.locator(nodeSelector(id)).first();
+  const row = this.frontLane().locator(nodeSelector(id)).first();
   await this.waitUntil(
     async () => {
       const box = await row.boundingBox();

@@ -36,7 +36,7 @@ const PINNED_TITLE = selector(PLUGIN_TESTID.zoomPinnedTitle);
 /** The pinned name is always laid out on a phone; the head painting over it is
  *  what hides it, so "shown" is a question about what a finger would reach. */
 const pinnedShows = async (world: OlaiWorld) =>
-  await world.topmostTestidOver(world.page.locator(PINNED_TITLE), "the pinned node name") === PLUGIN_TESTID.zoomPinnedTitle;
+  await world.topmostTestidOver(world.frontLane().locator(PINNED_TITLE), "the pinned node name") === PLUGIN_TESTID.zoomPinnedTitle;
 
 When("I follow the agent's show-in-outline link", async function(this: OlaiWorld) {
   await this.chatRoot().getByRole("link", { name: "Show in outline ›" }).click();
@@ -44,41 +44,41 @@ When("I follow the agent's show-in-outline link", async function(this: OlaiWorld
 Given("I open the plain node composer for {string}", async function(this: OlaiWorld, node: string) {
   await this.openNode(node);
   this.activeAgent = node;
-  await this.page.locator(plain).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.frontLane().locator(plain).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 Then("the node page conversation is ready for {string}", async function(this: OlaiWorld, node: string) {
   this.activeAgent = node;
   // The agent line: the page's head, or — where a zoom landed on the chat's
   // own page on a desktop — the status bar on its box.
   const of = attr("data-agent", this.nodeId(node));
-  await this.page.locator(`${head}${of}, ${foot}${of} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.frontLane().locator(`${head}${of}, ${foot}${of} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.chat(CHAT_INPUT).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await this.chat(CHAT_PANEL).getAttribute("data-session-id") !== null, "the page's conversation identity", HYDRATION_TIMEOUT);
 });
 Then("the agent page puts its line before properties and memory before conversation", async function(this: OlaiWorld) {
   assert.ok(this.activeAgent);
-  const line = await this.box(this.page.locator(head), "the agent line");
+  const line = await this.box(this.frontLane().locator(head), "the agent line");
   const properties = await this.box(this.node(this.activeAgent).locator(PROP).first(), "the property drawer");
   const memory = await this.box(this.node("hinges"), "the memory row");
-  const conversation = await this.box(this.page.locator(foot), "the conversation");
+  const conversation = await this.box(this.frontLane().locator(foot), "the conversation");
   assert.ok(line.y < properties.y && properties.y < memory.y && memory.y < conversation.y);
   assert.equal(await this.page.getByRole("link", { name: "Show in outline ›" }).count(), 0);
   assert.equal(await this.chat(CHAT_PANEL).count(), 1);
 });
 Then("the plain node composer says {string} and {string}", async function(this: OlaiWorld, placeholder: string, notice: string) {
-  assert.equal(await this.page.locator(input).getAttribute("placeholder"), placeholder);
-  assert.ok((await this.page.locator(plain).innerText()).includes(notice));
+  assert.equal(await this.frontLane().locator(input).getAttribute("placeholder"), placeholder);
+  assert.ok((await this.frontLane().locator(plain).innerText()).includes(notice));
 });
 When("I send {string} from the plain node composer", async function(this: OlaiWorld, text: string) {
-  await this.page.locator(input).fill(text);
-  await this.page.locator(send).click();
+  await this.frontLane().locator(input).fill(text);
+  await this.frontLane().locator(send).click();
 });
 Then("the plain node composer is starting", async function(this: OlaiWorld) {
-  await this.page.locator(send).filter({ hasText: "Starting…" }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.equal(await this.page.locator(send).isDisabled(), true);
+  await this.frontLane().locator(send).filter({ hasText: "Starting…" }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await this.frontLane().locator(send).isDisabled(), true);
 });
 When("I choose {string} in the plain node composer", async function(this: OlaiWorld, engine: string) {
-  await this.page.locator(picker).selectOption(engine);
+  await this.frontLane().locator(picker).selectOption(engine);
 });
 When("I ask for a tall page answer", async function(this: OlaiWorld) {
   await this.chat(CHAT_INPUT).fill(Array.from({ length: 80 }, (_, i) => `page line ${i}`).join("\n\n"));
@@ -93,10 +93,10 @@ Then("the page transcript is unbounded and its composer is on screen", async fun
   assert.equal(await this.chat(CHAT_TRANSCRIPT).evaluate(el => getComputedStyle(el).maxHeight), "none");
 });
 Then("the page title has the phone's whole line", async function(this: OlaiWorld) {
-  const title = this.page.locator(ZOOM_TITLE);
+  const title = this.frontLane().locator(ZOOM_TITLE);
   // A page follows its newest line, so the head may be scrolled away already.
   await title.scrollIntoViewIfNeeded();
-  const standing = this.page.locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent!))}`).first();
+  const standing = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent!))}`).first();
   const [own, row] = await title.evaluate(el => [el.getBoundingClientRect().width, el.parentElement!.getBoundingClientRect().width]);
   assert.ok(own! >= row! - 1, `the title is squeezed beside its asides: ${own} of ${row}`);
   const heading = await this.box(title, "the page title");
@@ -105,9 +105,9 @@ Then("the page title has the phone's whole line", async function(this: OlaiWorld
   assert.equal(await pinnedShows(this), false, "the pinned name shows over the page head");
 });
 Then("the node's name is pinned on one line under the chrome", async function(this: OlaiWorld) {
-  const pinned = this.page.locator(PINNED_TITLE);
+  const pinned = this.frontLane().locator(PINNED_TITLE);
   assert.ok(await pinnedShows(this), "the pinned name is covered");
-  assert.equal((await pinned.innerText()).trim(), (await this.page.locator(ZOOM_TITLE).innerText()).trim());
+  assert.equal((await pinned.innerText()).trim(), (await this.frontLane().locator(ZOOM_TITLE).innerText()).trim());
   const box = await this.box(pinned, "the pinned node name");
   const bar = await this.box(this.page.locator(APP_HEADER), "the app header");
   assert.ok(Math.abs(box.y - (bar.y + bar.height)) <= 1, `the pinned name is at ${box.y}, not under the header`);
@@ -115,12 +115,12 @@ Then("the node's name is pinned on one line under the chrome", async function(th
   assert.ok(oneLine, "the pinned name wraps");
 });
 Then("the page head has scrolled away and the transcript has most of the screen", async function(this: OlaiWorld) {
-  const head = await this.box(this.page.locator(ZOOM_TITLE), "the page title");
+  const head = await this.box(this.frontLane().locator(ZOOM_TITLE), "the page title");
   assert.ok(head.y + head.height <= 0, `the page head is still on screen at ${head.y}`);
   const composer = await this.box(this.chat(CHAT_INPUT), "the composer");
   const transcript = await this.box(this.chat(CHAT_TRANSCRIPT), "the transcript");
   const { height } = this.viewport();
-  const below = await this.box(this.page.locator(PINNED_TITLE), "the pinned node name");
+  const below = await this.box(this.frontLane().locator(PINNED_TITLE), "the pinned node name");
   const reading = Math.min(composer.y, transcript.y + transcript.height) - Math.max(below.y + below.height, transcript.y);
   assert.ok(reading >= height / 2, `the transcript reads through ${reading}px of a ${height}px screen: ${JSON.stringify({ below, transcript, composer })}`);
 });
@@ -128,15 +128,15 @@ Then("the page's standing strips are on screen in its pinned head", async functi
   const bar = await this.box(this.page.locator(APP_HEADER), "the app header");
   const composer = await this.box(this.chat(CHAT_INPUT), "the composer");
   for (const [strip, name] of [[CHAT_ROSTER, "the tools strip"], [CHAT_WATCHING, "the still-running strip"]] as const) {
-    assert.equal(await this.page.locator(`${head} ${strip}`).count(), 1, `${name} is not in the page head`);
+    assert.equal(await this.frontLane().locator(`${head} ${strip}`).count(), 1, `${name} is not in the page head`);
     assert.equal(await this.page.locator(`${foot} ${strip}`).count(), 0, `${name} is drawn in the scroll as well`);
-    const box = await this.box(this.page.locator(`${head} ${strip}`), name);
+    const box = await this.box(this.frontLane().locator(`${head} ${strip}`), name);
     assert.ok(box.y >= bar.y + bar.height - 1 && box.y + box.height <= composer.y,
       `${name} is not on screen between the bar and the composer: ${JSON.stringify({ box, bar, composer })}`);
   }
 });
 Then("the plain node composer has no available engine", async function(this: OlaiWorld) {
-  await this.page.locator(plain).locator(selector(PLUGIN_TESTID.chatNoAgent)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().locator(plain).locator(selector(PLUGIN_TESTID.chatNoAgent)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await this.page.locator(send).count(), 0);
 });
 
@@ -191,7 +191,7 @@ When("I scroll pane {int} back to its memory", async function(this: OlaiWorld, i
   })
 })
 Then("the agent page memory is visible below its pinned head", async function(this: OlaiWorld) {
-  const title = await this.page.locator(head).boundingBox()
+  const title = await this.frontLane().locator(head).boundingBox()
   const memory = await this.node("hinges").last().boundingBox()
   assert.ok(title && memory && memory.y >= title.y + title.height && memory.y < this.viewport().height)
 })

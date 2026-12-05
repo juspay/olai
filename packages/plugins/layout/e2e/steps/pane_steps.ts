@@ -233,7 +233,7 @@ Then(
 );
 
 Then("a pane rail is shown for pane {int}", async function (this: OlaiWorld, index: number) {
-  await this.page
+  await this.frontLane()
     .locator(`${PANE_RAIL}${attr("data-pane", String(index))}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });

@@ -85,7 +85,7 @@ When("I open the page {string}", async function (this: OlaiWorld, file: string) 
  *  failure says "there is no preview" rather than timing out on something
  *  inside one. */
 const preview = async (world: OlaiWorld) => {
-  const frame = world.page.locator(HYPERTEXT_PREVIEW);
+  const frame = world.frontLane().locator(HYPERTEXT_PREVIEW);
   await frame.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   return frame;
 };
@@ -101,7 +101,7 @@ const inside = async (world: OlaiWorld) => {
 Then(
   "the page says the file could not be read",
   async function (this: OlaiWorld) {
-    await this.page
+    await this.frontLane()
       .locator(BODY_REFUSED)
       .first()
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -1573,7 +1573,7 @@ Then("there is no way to edit this page", async function (this: OlaiWorld) {
 });
 
 Then("there is a way to edit this page", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(DOCUMENT_EDIT)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });

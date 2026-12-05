@@ -79,7 +79,7 @@ Then(
 Then(
   "the plain node composer explains the missing {string} engine",
   async function (this: OlaiWorld, engine: string) {
-    const said = this.page.locator(
+    const said = this.frontLane().locator(
       `${plain} ${selector(PLUGIN_TESTID.chatInstall)}${attr("data-engine", engine)}`,
     );
     await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -95,7 +95,7 @@ Then(
 Then(
   "the plain node composer draws no machine-wide engine absence",
   async function (this: OlaiWorld) {
-    await this.page.locator(plain).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.frontLane().locator(plain).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () =>
         (await this.page.locator(`${plain} ${selector(PLUGIN_TESTID.chatNoAgent)}`).count()) === 0,

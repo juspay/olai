@@ -82,7 +82,7 @@ Then("pressing {string} leaves this page where it is", async function (this: Ola
 
 /** The two columns the reader draws under a sentence, from its `columns.tsx`. */
 Then("the row {string} draws the French and the English side by side", async function (this: OlaiWorld, node: string) {
-  const columns = this.page.locator(`${nodeSelector(node)} ${attr("data-reader", "columns")}`).first()
+  const columns = this.frontLane().locator(`${nodeSelector(node)} ${attr("data-reader", "columns")}`).first()
   await columns.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal(await columns.locator(`p[lang="fr"]`).count(), 1)
   assert.equal(await columns.locator(`p[lang="en"]`).count(), 1)
@@ -118,7 +118,7 @@ const rowsOf = (world: OlaiWorld, file: string): ReadonlyArray<Row> => {
 }
 
 When("I press the word {string} under the row {string}", async function (this: OlaiWorld, word: string, node: string) {
-  const button = this.page.locator(`${nodeSelector(node)} ${attr("data-reader", "word")}${attr("data-word", word)}`).first()
+  const button = this.frontLane().locator(`${nodeSelector(node)} ${attr("data-reader", "word")}${attr("data-word", word)}`).first()
   await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.press(button)
 })
@@ -139,7 +139,7 @@ Then("the commit panel lists the outline {string} with the row {string}", async 
 })
 
 /** The review the reader draws at the foot of the vocabulary row's own page. */
-const review = (world: OlaiWorld) => world.page.locator(attr("data-reader", "review"))
+const review = (world: OlaiWorld) => world.frontLane().locator(attr("data-reader", "review"))
 
 Then("the review offers the word {string}", async function (this: OlaiWorld, word: string) {
   await review(this).and(this.page.locator(attr("data-word", word))).first()
@@ -161,12 +161,12 @@ Then("the row {string} of {string} is next due after {string}", async function (
 
 Then("the review is not drawn", async function (this: OlaiWorld) {
   await this.waitForFrame()
-  await this.waitUntil(async () => (await review(this).count()) === 0, "the review to be gone")
+  await this.waitUntil(async () => (await this.page.locator(attr("data-reader", "review")).count()) === 0, "the review to be gone")
 })
 
 /** The reader's own page, drawn by the plugin at `/plugins/reader/app…` and
  *  found by the attributes its source writes. */
-const own = (world: OlaiWorld) => world.page.locator(attr("data-reader", "app"))
+const own = (world: OlaiWorld) => world.frontLane().locator(attr("data-reader", "app"))
 
 Then("the reader's own page is drawn at {string}", async function (this: OlaiWorld, rest: string) {
   await own(this).and(this.page.locator(attr("data-rest", rest))).first()
@@ -175,13 +175,13 @@ Then("the reader's own page is drawn at {string}", async function (this: OlaiWor
 
 Then("the reader's own page is not drawn", async function (this: OlaiWorld) {
   await this.waitForFrame()
-  await this.waitUntil(async () => (await own(this).count()) === 0, "the reader's own page to be absent")
+  await this.waitUntil(async () => (await this.page.locator(attr("data-reader", "app")).count()) === 0, "the reader's own page to be absent")
 })
 
 /** What the address draws where the plugin draws nothing: the plugin's stage,
  *  in the words its approval page uses, and a way to that page. */
 Then("the own page of {string} says it is {string}", async function (this: OlaiWorld, word: string, stage: string) {
-  const absent = this.page.locator(`${selector(VAULT_PLUGINS_TESTID.ownPageAbsent)}${attr("data-plugin", word)}`).first()
+  const absent = this.frontLane().locator(`${selector(VAULT_PLUGINS_TESTID.ownPageAbsent)}${attr("data-plugin", word)}`).first()
   await absent.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(async () => (await absent.getAttribute("data-stage")) === stage, `the own page of ${word} to say ${stage}`)
   assert.equal(await absent.locator(`a[href="/plugins/${word}"]`).count(), 1, `the own page of ${word} links to its approval page`)
@@ -190,7 +190,7 @@ Then("the own page of {string} says it is {string}", async function (this: OlaiW
 /** A transcribed page as the reader draws it, and its sentences: one row of
  *  columns per line of the file. */
 const transcribed = (world: OlaiWorld, file: string) =>
-  world.page.locator(`${attr("data-reader", "file")}${attr("data-file", file)}`)
+  world.frontLane().locator(`${attr("data-reader", "file")}${attr("data-file", file)}`)
 
 Then("the reader draws {string} as {int} sentence(s) beside their/its English", async function (this: OlaiWorld, file: string, count: number) {
   const page = transcribed(this, file)
@@ -211,7 +211,7 @@ const noteFaces = (world: OlaiWorld) =>
 
 Then("the reader's note faces are drawn on {string}", async function (this: OlaiWorld, file: string) {
   for (const which of ["note-head", "note"]) {
-    await this.page.locator(`${attr("data-reader", which)}${attr("data-file", file)}`).first()
+    await this.frontLane().locator(`${attr("data-reader", which)}${attr("data-file", file)}`).first()
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   }
 })
@@ -224,7 +224,7 @@ Then("the reader's note faces are not drawn", async function (this: OlaiWorld) {
 /** The gate's sentence, where the reader draws a refused write: beside what was
  *  pressed, under the row the word is on. */
 Then("the reader says under the row {string} why the word was not added", async function (this: OlaiWorld, node: string) {
-  const said = this.page.locator(`${nodeSelector(node)} ${attr("data-reader", "refused")}`).first()
+  const said = this.frontLane().locator(`${nodeSelector(node)} ${attr("data-reader", "refused")}`).first()
   await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   const text = (await said.innerText()).trim()
   assert.ok(text.length > 0, "the refusal is drawn with no sentence")

@@ -50,7 +50,7 @@ const submenuOf = async (world: OlaiWorld, label: string) => {
 const started = async (world: OlaiWorld): Promise<void> => {
   const node = world.menuNode;
   if (node === null) return;
-  const owned = world.page.locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
+  const owned = world.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
   const said = world.page.locator(selector(TESTID.nodeMenuSaid));
   await world.waitUntil(async () => await owned.isVisible() || await said.isVisible(), "the start to finish", HYDRATION_TIMEOUT);
   if (await owned.isVisible()) world.activeAgent = node;

@@ -41,9 +41,12 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 // ── the drawer ─────────────────────────────────────────────────────────
 
 /** One line of the drawer on one node, by KEY — never by position, so a
- *  scenario says which fact it is reading. */
+ *  scenario says which fact it is reading. In the tab in front: a tab behind
+ *  may draw the same node. */
+const lineSelector = (world: OlaiWorld, id: string, key: string) =>
+  `${nodeSelector(world.nodeId(id))} ${PROP}${attr("data-key", key)}`;
 const line = (world: OlaiWorld, id: string, key: string) =>
-  world.page.locator(`${nodeSelector(world.nodeId(id))} ${PROP}${attr("data-key", key)}`);
+  world.frontLane().locator(lineSelector(world, id, key));
 
 /** WAITED FOR rather than read once, and that is not politeness: nothing here
  *  is echoed, so a chip says what the file says — which means a write made one
@@ -88,7 +91,7 @@ Then(
   "the node {string} shows no property {string}",
   async function (this: OlaiWorld, id: string, key: string) {
     await this.waitUntil(
-      async () => (await line(this, id, key).count()) === 0,
+      async () => (await this.page.locator(lineSelector(this, id, key)).count()) === 0,
       `the drawer on ${JSON.stringify(id)} to stop showing ${JSON.stringify(key)}`,
     );
   },
@@ -208,7 +211,7 @@ When(
 Then(
   "the properties on {string} read {string}",
   async function (this: OlaiWorld, id: string, expected: string) {
-    const chips = this.page.locator(`${nodeSelector(id)} ${PROPS}`).first().locator(PROP);
+    const chips = this.frontLane().locator(`${nodeSelector(id)} ${PROPS}`).first().locator(PROP);
     await chips.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const wanted = expected.split(",").map((key) => key.trim());
     const drawn = async () =>
@@ -280,7 +283,7 @@ Then(
 /** The box open on ONE node — never `page.locator(PROP_EDIT)` alone, because a
  *  page draws a run per row and a step has to say which node it means. */
 const box = (world: OlaiWorld, id: string) =>
-  world.page.locator(`${nodeSelector(id)} ${PROP_EDIT}`).first();
+  world.frontLane().locator(`${nodeSelector(id)} ${PROP_EDIT}`).first();
 
 When(
   "I edit the property {string} on {string}",
@@ -301,7 +304,7 @@ When(
  * which is the same distinction `keyOf` draws in the markup.
  */
 const half = (world: OlaiWorld, id: string, key: string, system: boolean) =>
-  world.page.locator(
+  world.frontLane().locator(
     `${nodeSelector(world.nodeId(id))} ${PROP}${attr("data-key", key)}${
       system ? attr("data-system", "true") : ":not([data-system])"
     }`,
@@ -342,7 +345,7 @@ Then(
   async function (this: OlaiWorld, count: number, id: string) {
     await this.waitUntil(
       async () =>
-        (await this.page.locator(`${nodeSelector(id)} ${PROP_EDIT}`).count()) === count,
+        (await this.frontLane().locator(`${nodeSelector(id)} ${PROP_EDIT}`).count()) === count,
       `${count} property editor(s) open on ${JSON.stringify(id)}`,
     );
   },
@@ -439,8 +442,8 @@ Then(
 /** The `+` at the end of the run, and the two boxes it opens — the ONE place a
  *  key is ever typed, since a rename is two ops. */
 When("I add a property on {string}", async function (this: OlaiWorld, id: string) {
-  await this.press(this.page.locator(`${nodeSelector(id)} ${PROP_ADD}`).first());
-  await this.page
+  await this.press(this.frontLane().locator(`${nodeSelector(id)} ${PROP_ADD}`).first());
+  await this.frontLane()
     .locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -449,7 +452,7 @@ When("I add a property on {string}", async function (this: OlaiWorld, id: string
 When(
   "I draft the property {string} holding {string} on {string}",
   async function (this: OlaiWorld, key: string, value: string, id: string) {
-    const keyBox = this.page.locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).first();
+    const keyBox = this.frontLane().locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).first();
     await keyBox.fill(key);
     await box(this, id).fill(value);
   },
@@ -458,7 +461,7 @@ When(
 When(
   "I write the property {string} holding {string} on {string}",
   async function (this: OlaiWorld, key: string, value: string, id: string) {
-    const keyBox = this.page.locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).first();
+    const keyBox = this.frontLane().locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).first();
     await keyBox.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await keyBox.fill(key);
     const valueBox = box(this, id);
@@ -499,7 +502,7 @@ Then(
 Then(
   "the property boxes on {string} ask for a Next key then a Done key",
   async function (this: OlaiWorld, id: string) {
-    const keyBox = this.page.locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).first();
+    const keyBox = this.frontLane().locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).first();
     await keyBox.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await keyBox.getAttribute("enterkeyhint"), "next", "the key box's enterkeyhint");
     const valueBox = box(this, id);
@@ -530,7 +533,7 @@ Then(
     // Waited for rather than counted once: the editor is opened by a gesture
     // one step earlier, and Solid draws it on the next frame.
     await box(this, id).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const boxes = this.page.locator(
+    const boxes = this.frontLane().locator(
       `${nodeSelector(id)} ${PROP_EDIT_KEY}, ${nodeSelector(id)} ${PROP_EDIT}`,
     );
     const count = await boxes.count();

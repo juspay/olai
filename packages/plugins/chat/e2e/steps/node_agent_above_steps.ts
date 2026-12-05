@@ -68,7 +68,7 @@ Then("the agent page's line wears the agent-above pill", async function (this: O
 });
 
 Then("the chat page's agent-above pill points at {string}", async function (this: OlaiWorld, node: string) {
-  await this.page.locator(`${chatPage} ${above}${attr("data-agent", this.nodeId(node))}`)
+  await this.frontLane().locator(`${chatPage} ${above}${attr("data-agent", this.nodeId(node))}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 

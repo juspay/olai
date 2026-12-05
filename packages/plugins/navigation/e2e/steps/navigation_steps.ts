@@ -36,7 +36,7 @@ When(
   "I zoom into the node {string}",
   async function (this: OlaiWorld, id: string) {
     await this.clickWithin(id, ZOOM);
-    await this.page
+    await this.frontLane()
       .locator(ZOOM_TITLE)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
@@ -61,7 +61,7 @@ Then(
 Then(
   "the page names that finished work is hidden",
   async function (this: OlaiWorld) {
-    const said = this.page.locator(EMPTY_UNDER);
+    const said = this.frontLane().locator(EMPTY_UNDER);
     await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.ok(
       /Done flip/i.test(await said.innerText()),
@@ -161,7 +161,7 @@ When(
 // ── a permalink that names nothing ─────────────────────────────────────
 
 Then("a not-found is shown", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(NOT_FOUND)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -237,7 +237,7 @@ When(
   "I follow the waiting mark on {string}",
   async function (this: OlaiWorld, id: string) {
     await this.press(this.within(id, BLOCKED));
-    await this.page.locator(ZOOM_TITLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.frontLane().locator(ZOOM_TITLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 

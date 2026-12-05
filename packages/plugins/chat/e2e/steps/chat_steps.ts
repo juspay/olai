@@ -3210,7 +3210,7 @@ Then(
   async function (this: OlaiWorld, title: string) {
     await this.waitUntil(
       async () => {
-        const titles = await this.page
+        const titles = await this.frontLane()
           .locator(NODE_TITLE)
           .evaluateAll((rows) => rows.map((row) => row.textContent ?? ""));
         return titles.some((each) => oneLine(each) === title);
@@ -4759,13 +4759,13 @@ Then("terminal output omits {string}", async function (this: OlaiWorld, text: st
 });
 
 Then("my transcript speaker is {string}", async function (this: OlaiWorld, name: string) {
-  const speaker = this.page.locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
+  const speaker = this.frontLane().locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
   await this.waitUntil(async () => await speaker.getAttribute("data-speaker-name") === name,
     `the human speaker to be ${name}`);
 });
 
 Then("my transcript speaker wears an anonymous silhouette", async function (this: OlaiWorld) {
-  const speaker = this.page.locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
+  const speaker = this.frontLane().locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
   await speaker.locator("svg").waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(await speaker.locator("img").count(), 0);
 });
@@ -4805,7 +4805,7 @@ When("I open the nested agent's work", async function (this: OlaiWorld) {
 });
 
 When("I return to the parent agent {string}", async function (this: OlaiWorld, name: string) {
-  await this.page.getByRole("button", { name: `Back to ${name}`, exact: true }).click();
+  await this.frontLane().getByRole("button", { name: `Back to ${name}`, exact: true }).click();
 });
 
 /** Every agent process the server has started so far, read off its own log:

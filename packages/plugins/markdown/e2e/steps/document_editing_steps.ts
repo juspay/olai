@@ -192,23 +192,23 @@ Then(
 // writes: clicking a day navigates, and this button is the mint.
 
 When("I press + day note", async function (this: OlaiWorld) {
-  const mint = this.page.locator(DAY_MINT);
+  const mint = this.frontLane().locator(DAY_MINT);
   await mint.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(mint);
 });
 
 Then("the + day note button is shown", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(DAY_MINT)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 Then("the + day note button is waiting for its write", async function (this: OlaiWorld) {
-  assert.strictEqual(await this.page.locator(DAY_MINT).isDisabled(), true);
+  assert.strictEqual(await this.frontLane().locator(DAY_MINT).isDisabled(), true);
 });
 
 Then("the + day note button is ready", async function (this: OlaiWorld) {
-  assert.strictEqual(await this.page.locator(DAY_MINT).isEnabled(), true);
+  assert.strictEqual(await this.frontLane().locator(DAY_MINT).isEnabled(), true);
 });
 
 Then("the + day note button is gone", async function (this: OlaiWorld) {

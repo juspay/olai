@@ -1462,7 +1462,7 @@ Then(
 );
 
 Then("the node titled {string} is shown", async function (this: OlaiWorld, title: string) {
-  await this.waitUntil(async () => (await this.page.locator(NODE_TITLE).allInnerTexts()).includes(title),
+  await this.waitUntil(async () => (await this.frontLane().locator(NODE_TITLE).allInnerTexts()).includes(title),
     `a node titled ${JSON.stringify(title)} to be shown`);
 });
 
@@ -1477,9 +1477,9 @@ Then("the node titled {string} is shown", async function (this: OlaiWorld, title
 // one door a row's steps may name another row's testid by.
 
 const offerOn = (world: OlaiWorld, id: string) =>
-  world.page.locator(`${selector(HARNESS_TESTID.agentStart)}${attr("data-agent", world.nodeId(id))}`);
+  world.frontLane().locator(`${selector(HARNESS_TESTID.agentStart)}${attr("data-agent", world.nodeId(id))}`);
 const standingOn = (world: OlaiWorld, id: string) =>
-  world.page.locator(`${selector(HARNESS_TESTID.agentStanding)}${attr("data-agent", world.nodeId(id))}`);
+  world.frontLane().locator(`${selector(HARNESS_TESTID.agentStanding)}${attr("data-agent", world.nodeId(id))}`);
 
 When("I tap the title of {string}", async function (this: OlaiWorld, id: string) {
   await this.press(this.within(id, NODE_TITLE), "tap");

@@ -119,12 +119,12 @@ Then(
   "the agenda spine runs {string}",
   async function (this: OlaiWorld, expected: string) {
     for (const when of new Set(expected.split(",").map((one) => one.trim()))) {
-      await this.page
+      await this.frontLane()
         .locator(standingSelector(when))
         .first()
         .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     }
-    await expectDrawn(this, this.page.locator(AGENDA_DAY), "data-when", expected);
+    await expectDrawn(this, this.frontLane().locator(AGENDA_DAY), "data-when", expected);
   },
 );
 
@@ -144,7 +144,7 @@ Then("the agenda draws no spine", async function (this: OlaiWorld) {
  *  lives in is the muted ancestry under it and the `data-file` on it — a
  *  heading per file per day was the repetition this page was redrawn to lose. */
 Then("the agenda draws no file headings", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(AGENDA_SPINE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
@@ -161,7 +161,7 @@ Then(
   async function (this: OlaiWorld, when: string, expected: string) {
     await expectDrawn(
       this,
-      this.page.locator(`${standingSelector(when)} ${NODE}`),
+      this.frontLane().locator(`${standingSelector(when)} ${NODE}`),
       "data-node-id",
       expected,
     );
@@ -176,7 +176,7 @@ Then(
   async function (this: OlaiWorld, when: string, expected: string) {
     await expectDrawn(
       this,
-      this.page.locator(standingSelector(when)),
+      this.frontLane().locator(standingSelector(when)),
       "data-date",
       expected,
     );
@@ -196,7 +196,7 @@ const expectSays = async (
   date: string,
   said: string,
 ): Promise<void> => {
-  await world.page
+  await world.frontLane()
     .locator(`${AGENDA_DAY}${attr("data-date", date)} h2`)
     .filter({ hasText: said })
     .first()
@@ -250,10 +250,10 @@ Then(
   async function (this: OlaiWorld, id: string) {
     // The PAGE first, then its rows: an absence read off a page that has not
     // drawn its answer yet is an absence of everything.
-    await this.page
+    await this.frontLane()
       .locator(AGENDA_PAGE)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await drawn(this.page.locator(`${AGENDA_PAGE} ${NODE}`));
+    await drawn(this.frontLane().locator(`${AGENDA_PAGE} ${NODE}`));
     // A menu write returns before its server revision reaches this page.
     // Wait for the promised absence, not just for the previous frame to draw.
     await this.waitUntil(
@@ -264,7 +264,7 @@ Then(
 );
 
 Then("the agenda is empty", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(AGENDA_EMPTY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -287,7 +287,7 @@ Then("the agenda does not say it is empty", async function (this: OlaiWorld) {
 Then("the days ahead are tomorrow", async function (this: OlaiWorld) {
   await expectDrawn(
     this,
-    this.page.locator(standingSelector("ahead")),
+    this.frontLane().locator(standingSelector("ahead")),
     "data-date",
     tomorrow(),
   );
@@ -300,7 +300,7 @@ Then(
   "the day ahead for tomorrow links to that day",
   async function (this: OlaiWorld) {
     const date = tomorrow();
-    const link = this.page.locator(`${AGENDA_DAY}${attr("data-date", date)} a`).first();
+    const link = this.frontLane().locator(`${AGENDA_DAY}${attr("data-date", date)} a`).first();
     await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await link.getAttribute("href"), `/d/${date}`);
   },
@@ -335,7 +335,7 @@ Then("the date on {string} is overdue", async function (this: OlaiWorld, id: str
 Then(
   "the pill on {string} says {string}",
   async function (this: OlaiWorld, id: string, said: string) {
-    const pill = this.page.locator(`${nodeSelector(id)} ${DATE}`).first();
+    const pill = this.frontLane().locator(`${nodeSelector(id)} ${DATE}`).first();
     await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => (await pill.innerText().catch(() => "")).trim() === said,

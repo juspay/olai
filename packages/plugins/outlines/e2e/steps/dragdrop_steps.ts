@@ -261,7 +261,7 @@ const railBeside = async (
 /** The page BELOW the outline — the largest empty surface an editable page
  *  has, and the one a short tree leaves most of. */
 const belowTheOutline = async (world: OlaiWorld): Promise<{ x: number; y: number }> => {
-  const tree = await world.box(world.page.locator(OUTLINE_TREE).first(), "the outline");
+  const tree = await world.box(world.frontLane().locator(OUTLINE_TREE).first(), "the outline");
   return { x: tree.x + ONE_STEP, y: tree.y + tree.height + 24 };
 };
 
@@ -431,7 +431,7 @@ Then("the pick does not offer the Trash", async function (this: OlaiWorld) {
 });
 
 When("I press the Trash", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(SELECTION_TRASH).first());
+  await this.press(this.frontLane().locator(SELECTION_TRASH).first());
 });
 
 Then("the question names {string}", async function (this: OlaiWorld, said: string) {

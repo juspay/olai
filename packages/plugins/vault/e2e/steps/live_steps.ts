@@ -326,7 +326,7 @@ const drawn = async (
   world: OlaiWorld,
   file: string,
 ): Promise<{ ids: string[]; sites: string[] }> => {
-  const rendered = await world.page
+  const rendered = await world.frontLane()
     .locator(`${NODE}${attr("data-file", file)}`)
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
@@ -416,7 +416,7 @@ When(
     // of this one is that there will never be a tree to wait for.
     await this.showSidebar();
     await this.outlineLink(file).click();
-    await this.page
+    await this.frontLane()
       .locator(`${OUTLINE_FAILURE}${attr("data-file", file)}`)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
@@ -425,14 +425,14 @@ When(
 Then(
   "the outline failure shows an error at {string}",
   async function (this: OlaiWorld, site: string) {
-    await expectSiteIn(this.page.locator(OUTLINE_FAILURE), site, "this outline's place");
+    await expectSiteIn(this.frontLane().locator(OUTLINE_FAILURE), site, "this outline's place");
   },
 );
 
 Then(
   "the outline failure shows an error with code {string}",
   async function (this: OlaiWorld, code: string) {
-    await expectCodeIn(this.page.locator(OUTLINE_FAILURE), code, "this outline's place");
+    await expectCodeIn(this.frontLane().locator(OUTLINE_FAILURE), code, "this outline's place");
   },
 );
 
@@ -447,7 +447,7 @@ Then(
 Then(
   "the outline failure does not show an error at {string}",
   async function (this: OlaiWorld, site: string) {
-    const failure = this.page.locator(OUTLINE_FAILURE);
+    const failure = this.frontLane().locator(OUTLINE_FAILURE);
     await failure.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const rows = await rowsIn(failure);
     assert.ok(

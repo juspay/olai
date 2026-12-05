@@ -100,7 +100,7 @@ When("I drop the last message above outline row {string}", async function(this: 
   await this.page.mouse.up();
 });
 Then("the outline contains {string}", async function(this: OlaiWorld, title: string) {
-  await this.page.locator(NODE_TITLE).filter({ hasText: title }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().locator(NODE_TITLE).filter({ hasText: title }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("the outline does not contain {string}", async function(this: OlaiWorld, title: string) {
   await this.page.locator(NODE_TITLE).filter({ hasText: title }).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
@@ -188,7 +188,7 @@ When("I send these words to the agent:", async function(this: OlaiWorld, text: s
   await this.chat(CHAT_INPUT).press("Enter");
 });
 Then("the carried node has the note {string}", async function(this: OlaiWorld, note: string) {
-  await this.page.getByText(note, { exact: true }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().getByText(note, { exact: true }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I drop the message from pane {int} above row {string} in pane {int}", async function(this: OlaiWorld, sourcePane: number, id: string, targetPane: number) {
   const entry = this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
@@ -227,12 +227,12 @@ Then("the address still contains {string}", async function(this: OlaiWorld, path
 });
 Then("the carry refusal names {string}", async function(this: OlaiWorld, words: string) {
   const { SELECTION_SAID } = await import("@olai/tests/harness/world.ts");
-  await this.waitUntil(async () => (await this.page.locator(SELECTION_SAID).textContent())?.includes(words) ?? false, "carry refusal");
+  await this.waitUntil(async () => (await this.frontLane().locator(SELECTION_SAID).textContent())?.includes(words) ?? false, "carry refusal");
 });
 
 Then("transcript grips leave the lane rail and words clear", async function(this: OlaiWorld) {
   const { CHAT_LANE, CHAT_PREVIEW } = await import("../selectors.ts");
-  const lanes = this.page.locator(CHAT_PREVIEW).locator(CHAT_LANE);
+  const lanes = this.frontLane().locator(CHAT_PREVIEW).locator(CHAT_LANE);
   assert.ok(await lanes.count() > 0, "the shelf draws lane rows");
   for (const lane of await lanes.all()) {
     const grip = lane.locator(CHAT_GRIP).first();

@@ -73,7 +73,7 @@ const line = (world: OlaiWorld): Locator => world.frontLane().locator(CHAT_LINE)
 
 /** The box that starts a chat, in the line or on the chat's own page. */
 const box = (world: OlaiWorld, where: string): Locator =>
-  world.page.locator(`${CHAT_ABOUT}${attr("data-where", where)}`);
+  world.frontLane().locator(`${CHAT_ABOUT}${attr("data-where", where)}`);
 
 const chatsRow = (world: OlaiWorld, name: string): Locator =>
   world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);

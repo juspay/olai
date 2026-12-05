@@ -234,9 +234,10 @@ Then("the file list does not list the file {string}", async function (this: Olai
 
 /** The file a pane is drawing, by the path the set lists it under — for the
  *  half of the claim that says the halves ARE addressable: in the set, in the
- *  revision, openable by anybody who knows where they are. */
+ *  revision, openable by anybody who knows where they are. In the tab in
+ *  front: a tab behind may be drawing it too. */
 Then("the open file is {string}", async function (this: OlaiWorld, file: string) {
-  await this.page.locator(`${PANE}${attr("data-drawn-file", file)}`)
+  await this.frontLane().locator(`${PANE}${attr("data-drawn-file", file)}`)
     .first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
@@ -252,7 +253,7 @@ Then("the open file is {string}", async function (this: OlaiWorld, file: string)
 Then(
   "the row {string} wears a swatch for {string}",
   async function (this: OlaiWorld, node: string, value: string) {
-    await this.page
+    await this.frontLane()
       // `attr` rather than the selector written out, which is this suite's own
       // rule and is checked (`../selectors.test.ts`): a value interpolated into
       // a selector by hand is a value nothing escaped, and a colour is one of
@@ -264,7 +265,7 @@ Then(
 )
 
 Then("that swatch is round", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(`[data-swatch].rounded-full`)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
@@ -426,7 +427,7 @@ When("the browser palette provider is replaced", function (this: OlaiWorld) {
 })
 
 Then("the browser palette face is {string}", async function (this: OlaiWorld, version: string) {
-  await this.page.locator(`.browser-palette-${version} [data-swatch]`).waitFor({
+  await this.frontLane().locator(`.browser-palette-${version} [data-swatch]`).waitFor({
     state: "visible",
     timeout: POLL_TIMEOUT,
   })
@@ -472,7 +473,7 @@ Then("the browser has reported the palette initialization failure", async functi
  * that an edited half is in force: it reaches text nobody has touched.
  */
 Then("the outline {string} is refused for {string}", async function (this: OlaiWorld, file: string, words: string) {
-  const failure = this.page.locator(`${OUTLINE_FAILURE}${attr("data-file", file)}`).first()
+  const failure = this.frontLane().locator(`${OUTLINE_FAILURE}${attr("data-file", file)}`).first()
   await failure.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
     async () => (await failure.innerText()).includes(words),

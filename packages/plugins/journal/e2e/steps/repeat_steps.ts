@@ -51,11 +51,11 @@ When(
   },
 );
 
-const panel = (world: OlaiWorld) => world.page.locator(REPEAT_PICKER);
+const panel = (world: OlaiWorld) => world.frontLane().locator(REPEAT_PICKER);
 
-const rules = (world: OlaiWorld) => world.page.locator(REPEAT_PICKER_RULE);
+const rules = (world: OlaiWorld) => world.frontLane().locator(REPEAT_PICKER_RULE);
 
-const button = (world: OlaiWorld) => world.page.locator(REPEAT_PICKER_SET);
+const button = (world: OlaiWorld) => world.frontLane().locator(REPEAT_PICKER_SET);
 
 Then("the repeat picker is open", async function (this: OlaiWorld) {
   await panel(this).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -63,7 +63,7 @@ Then("the repeat picker is open", async function (this: OlaiWorld) {
 
 Then("the repeat picker is closed", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await panel(this).count()) === 0,
+    async () => (await this.page.locator(REPEAT_PICKER).count()) === 0,
     "the repeat picker to be gone from the page",
   );
 });
@@ -166,14 +166,14 @@ Then("the repeat controls fit the phone width", async function (this: OlaiWorld)
 });
 
 Then("the repeat picker refuses with {string}", async function (this: OlaiWorld, reason: string) {
-  const said = this.page.locator(REPEAT_PICKER_SAID);
+  const said = this.frontLane().locator(REPEAT_PICKER_SAID);
   await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const actual = await said.innerText();
   assert.ok(actual.includes(reason), `expected refusal containing ${reason}, got ${actual}`);
 });
 
 When("I cancel the repeat picker", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(REPEAT_PICKER_CANCEL));
+  await this.press(this.frontLane().locator(REPEAT_PICKER_CANCEL));
 });
 
 // ── what a row draws ───────────────────────────────────────────────────
@@ -181,7 +181,7 @@ When("I cancel the repeat picker", async function (this: OlaiWorld) {
 Then(
   "the node {string} shows the repeat rule {string}",
   async function (this: OlaiWorld, id: string, rule: string) {
-    const pill = this.page.locator(`${nodeSelector(id)} ${REPEAT}`).first();
+    const pill = this.frontLane().locator(`${nodeSelector(id)} ${REPEAT}`).first();
     await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     // The glyph is drawn chrome, not words: it is `role="img"` named
     // "Repeats" now, which is what makes the pill read "Repeats every week"
@@ -270,7 +270,7 @@ Then(
     title: string,
     date: string,
   ) {
-    const rows = this.page.locator(
+    const rows = this.frontLane().locator(
       `${standingSelector(when)}${attr("data-date", date)} ${NODE}`,
     );
     // One auto-retrying locator rather than a hand-rolled poll over every
@@ -309,7 +309,7 @@ Then(
 Then(
   "the {string} days show a node repeating {string}",
   async function (this: OlaiWorld, when: string, rule: string) {
-    const pill = this.page
+    const pill = this.frontLane()
       .locator(`${standingSelector(when)} ${NODE} ${REPEAT}`)
       .filter({ hasText: rule })
       .first();

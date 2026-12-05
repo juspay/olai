@@ -17,7 +17,7 @@ const tool = async (world: OlaiWorld, name: string, args: Record<string, unknown
   return answer.result
 }
 Then("the file-kind page says {string}", async function(this: OlaiWorld, text: string) {
-  await this.waitUntil(async () => (await this.page.locator("main").allTextContents()).some(line => line.includes(text)), text)
+  await this.waitUntil(async () => (await this.frontLane().locator("main").allTextContents()).some(line => line.includes(text)), text)
 })
 Then("the Inbox and Pins entries explain the configured row is off", async function(this: OlaiWorld) {
   await this.showSidebar()

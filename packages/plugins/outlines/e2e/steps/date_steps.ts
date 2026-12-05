@@ -112,7 +112,7 @@ Then(
 Then(
   "the date picker says {string}",
   async function (this: OlaiWorld, notice: string) {
-    const said = this.page.locator(DATE_PICKER_NOTICE);
+    const said = this.frontLane().locator(DATE_PICKER_NOTICE);
     await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await said.innerText()), notice);
   },
@@ -200,7 +200,7 @@ When(
 /** The panel's own `No time`, which empties the time box and writes nothing —
  *  the button, which then names the gesture, is still what writes. */
 When("I take the time off in the date picker", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(DATE_PICKER_NO_TIME));
+  await this.press(this.frontLane().locator(DATE_PICKER_NO_TIME));
   await this.page.locator(DATE_PICKER_NO_TIME).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 

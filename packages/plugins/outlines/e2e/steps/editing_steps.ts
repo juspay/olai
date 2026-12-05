@@ -374,14 +374,14 @@ When("I click the first new row", async function (this: OlaiWorld) {
   // the oldest blank — the one resume has to re-find after a commit re-aims
   // it. Pointer writes are not on the key counter; the next step waits for
   // what the click wrote.
-  const row = this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first();
+  const row = this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first();
   await this.press(row);
 });
 
 When("I focus the first parked row and type {string} immediately", async function (this: OlaiWorld, text: string) {
   // One browser task: the previous row's asynchronous save cannot finish
   // between the focus event and this input. No editor internals are touched.
-  await this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().evaluate((element, value) => {
+  await this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().evaluate((element, value) => {
     const input = element as HTMLInputElement;
     input.focus();
     input.value = value;
@@ -394,7 +394,7 @@ When("I click the page away from the drafts", async function (this: OlaiWorld) {
   // first title-editor in the document, and parked ghosts keep one of those
   // standing, so the place never changes. Focus leaving the live input is
   // the receipt that the empty drafts were parked rather than closed.
-  await this.page.locator("main").click({ position: { x: 4, y: 4 } });
+  await this.frontLane().locator("main").first().click({ position: { x: 4, y: 4 } });
   await this.waitForFrame();
   await this.waitUntil(async () => {
     const inADraft = await this.page.evaluate((sel) => {
@@ -465,7 +465,7 @@ Then(
   async function (this: OlaiWorld, id: string) {
     const draft = await textLeftOf(
       this,
-      this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first(),
+      this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first(),
     );
     const row = await textLeftOf(this, this.nodeTitle(id));
     assert.ok(
@@ -484,7 +484,7 @@ Then(
 
 Then("no other row holds the caret", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(`${NODE}[data-editing="true"]`).count(),
+    await this.frontLane().locator(`${NODE}[data-editing="true"]`).count(),
     1,
     "more than one row says it holds the caret",
   );
@@ -511,7 +511,7 @@ Then(
     // The same promise as the title's `the caret is at offset` — the click
     // measured the place under the finger, and the caret is expected AT it,
     // not at the end of the source.
-    const editor = this.page.locator(DESC_EDITOR).first();
+    const editor = this.frontLane().locator(DESC_EDITOR).first();
     await this.waitUntil(
       async () =>
         (await editor.evaluate(
@@ -530,7 +530,7 @@ Then("no row is being edited", async function (this: OlaiWorld) {
 });
 
 Then("a new row is being typed", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(NEW_ROW)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -602,7 +602,7 @@ Then(
     // above which" is what a reader is looking at.
     await expectBefore(
       this,
-      this.page.locator(`${nodeSelector(first)}, ${nodeSelector(second)}`),
+      this.frontLane().locator(`${nodeSelector(first)}, ${nodeSelector(second)}`),
       "data-node-id",
       first,
       second,
@@ -618,7 +618,7 @@ Then(
     await this.waitUntil(async () => {
       const first = await idTitled(this, title);
       if (first === null) return false;
-      const drawn = await this.page
+      const drawn = await this.frontLane()
         .locator(NODE)
         .evaluateAll((all) => all.map((element) => element.getAttribute("data-node-id")));
       return drawn.indexOf(first) !== -1 && drawn.indexOf(first) < drawn.indexOf(second);
@@ -633,7 +633,7 @@ Then(
       const first = await idTitled(this, firstTitle);
       const second = await idTitled(this, secondTitle);
       if (first === null || second === null) return false;
-      const drawn = await this.page
+      const drawn = await this.frontLane()
         .locator(NODE)
         .evaluateAll((all) => all.map((element) => element.getAttribute("data-node-id")));
       return drawn.indexOf(first) !== -1 && drawn.indexOf(first) < drawn.indexOf(second);
@@ -642,7 +642,7 @@ Then(
 );
 
 const idTitled = async (world: OlaiWorld, title: string): Promise<string | null> =>
-  world.page.locator(NODE).evaluateAll((rows, selectors) => {
+  world.frontLane().locator(NODE).evaluateAll((rows, selectors) => {
     // Read one DOM snapshot. Between separate count/innerText awaits, an idle
     // save can land and redraw the row under the locator.
     for (const row of rows) {
@@ -671,7 +671,7 @@ Then(
       // The LIVE ghost — the one with the caret in it. Parked ones are
       // inputs too, so the unadorned selector finds all of them: picking
       // `.first()` answered with a PARKED line the day a scenario drew two.
-      const editor = this.page.locator(`${NEW_ROW}:focus-within`).first();
+      const editor = this.frontLane().locator(`${NEW_ROW}:focus-within`).first();
       if ((await editor.count()) === 0) return false;
       const above = await editor.boundingBox();
       const of = await title.boundingBox();
@@ -697,7 +697,7 @@ Then(
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(async () => {
       // The LIVE ghost — parked ones hold inputs too, and `.first()` draws // one of them out of a cluster, not the line being typed.
-      const draft = this.page.locator(`${NEW_ROW}:focus-within`).first();
+      const draft = this.frontLane().locator(`${NEW_ROW}:focus-within`).first();
       if ((await draft.count()) === 0) return false;
       const box = await draft.boundingBox();
       const li = await row.boundingBox();
@@ -744,7 +744,7 @@ Then(
   "the row being typed is drawn immediately after {string}",
   async function (this: OlaiWorld, id: string) {
     await this.waitUntil(async () => {
-      const rows = await this.page
+      const rows = await this.frontLane()
         .locator(NODE)
         .evaluateAll((found) =>
           found.map((row) => [
@@ -1119,7 +1119,7 @@ Then("the selected text in the line is {string}", async function (this: OlaiWorl
 });
 
 When("I select {string} backwards in the note", async function (this: OlaiWorld, text: string) {
-  const field = this.page.locator(DESC_EDITOR).first();
+  const field = this.frontLane().locator(DESC_EDITOR).first();
   await field.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await field.evaluate((element, wanted) => {
     const input = element as HTMLTextAreaElement;
@@ -1130,7 +1130,7 @@ When("I select {string} backwards in the note", async function (this: OlaiWorld,
 });
 
 Then("the note retains the backward selection {string}", async function (this: OlaiWorld, expected: string) {
-  const field = this.page.locator(DESC_EDITOR).first();
+  const field = this.frontLane().locator(DESC_EDITOR).first();
   await field.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(() => field.evaluate((element, text) => {
     const input = element as HTMLTextAreaElement;
@@ -1141,7 +1141,7 @@ Then("the note retains the backward selection {string}", async function (this: O
 
 const parkedInputs = new WeakMap<OlaiWorld, import("@olai/tests/harness/playwright.ts").ElementHandle<HTMLElement | SVGElement>>();
 When("I remember the first parked input", async function (this: OlaiWorld) {
-  const input = await this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().elementHandle();
+  const input = await this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().elementHandle();
   assert.ok(input);
   parkedInputs.set(this, input);
 });

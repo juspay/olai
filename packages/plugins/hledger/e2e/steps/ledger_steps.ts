@@ -193,14 +193,14 @@ Then(
  *  row's whole sentence — the redesign moved the counts behind spans, and the
  *  order of the row is a layout decision this row need not pin. */
 const header = async (world: World): Promise<string> => {
-  const found = world.page.locator(HLEDGER_HEADER);
+  const found = world.frontLane().locator(HLEDGER_HEADER);
   await found.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   return oneLine(await found.innerText());
 };
 
 /** One header fact, by the name it carries. */
 const fact = (world: World, name: string) =>
-  world.page.locator(`${HLEDGER_FACT}${attr("data-fact", name)}`);
+  world.frontLane().locator(`${HLEDGER_FACT}${attr("data-fact", name)}`);
 
 /** What a header fact says right now, or `null` while it is not drawn — the
  *  non-waiting read `waitUntil` may poll with (a waiting read nested in a poll
@@ -221,7 +221,7 @@ When(
   "I switch the ledger to the {string} view",
   async function (this: World, view: string) {
     await header(this);
-    const tab = this.page.locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
+    const tab = this.frontLane().locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
     await tab.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await tab.click();
     await this.waitForFrame();
@@ -238,7 +238,7 @@ Then(
       view === "transactions" || view === "balances" || view === "source",
       `no ledger view is called "${view}" — they are transactions, balances and source`,
     );
-    const tab = this.page.locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
+    const tab = this.frontLane().locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
     await tab.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
       async () => (await tab.getAttribute("aria-selected")) === "true",
@@ -250,7 +250,7 @@ Then(
         : view === "balances"
           ? HLEDGER_BALANCES
           : HLEDGER_SOURCE;
-    await this.page
+    await this.frontLane()
       .locator(panel)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   },
@@ -263,7 +263,7 @@ When(
   "I focus the ledger tab {string}",
   async function (this: World, view: string) {
     await header(this);
-    const tab = this.page.locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
+    const tab = this.frontLane().locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
     await tab.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await tab.focus();
   },
@@ -272,7 +272,7 @@ When(
 Then(
   "the ledger tab {string} has focus",
   async function (this: World, view: string) {
-    const tab = this.page.locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
+    const tab = this.frontLane().locator(`${HLEDGER_TAB}${attr("data-view", view)}`);
     await tab.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
       async () => await tab.evaluate((node) => node === document.activeElement),
@@ -361,7 +361,7 @@ Then(
 Then(
   "the ledger header reports {int} lines not read",
   async function (this: World, lines: number) {
-    const button = this.page.locator(HLEDGER_UNREADABLE);
+    const button = this.frontLane().locator(HLEDGER_UNREADABLE);
     await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const noun = lines === 1 ? "line" : "lines";
     assert.strictEqual(
@@ -373,7 +373,7 @@ Then(
 );
 
 When("I click the ledger unreadable button", async function (this: World) {
-  const button = this.page.locator(HLEDGER_UNREADABLE);
+  const button = this.frontLane().locator(HLEDGER_UNREADABLE);
   await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await button.click();
   await this.waitForFrame();
@@ -388,7 +388,7 @@ Then(
   "the ledger month bands are {string}",
   async function (this: World, expected: string) {
     const wanted = expected.split(",").map((one) => one.trim());
-    const bands = this.page.locator(HLEDGER_MONTH);
+    const bands = this.frontLane().locator(HLEDGER_MONTH);
     await this.waitUntil(
       async () => (await bands.count()) === wanted.length,
       `the ledger to draw ${String(wanted.length)} month band(s)`,
@@ -420,7 +420,7 @@ Then(
       count === 1 ? "transaction" : "transactions",
       `the noun for ${String(count)}`,
     );
-    const band = this.page.locator(`${HLEDGER_MONTH}${attr("data-month", month)}`);
+    const band = this.frontLane().locator(`${HLEDGER_MONTH}${attr("data-month", month)}`);
     await band.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     const parts = await band.evaluate((node) =>
       Array.from(node.children).map((child) => (child.textContent ?? "").trim()),
@@ -439,7 +439,7 @@ Then(
 Then(
   "the ledger draws {int} transactions",
   async function (this: World, expected: number) {
-    const rows = this.page.locator(`${HLEDGER_TRANSACTIONS} ${HLEDGER_TXN}`);
+    const rows = this.frontLane().locator(`${HLEDGER_TRANSACTIONS} ${HLEDGER_TXN}`);
     await this.waitUntil(
       async () => (await rows.count()) === expected,
       `the ledger to draw ${String(expected)} transactions`,
@@ -450,7 +450,7 @@ Then(
 /** One transaction, waited for, so a fact read off it names the one that is
  *  missing rather than timing out on a null attribute. */
 const transaction = async (world: World, at: number) => {
-  const found = world.page.locator(HLEDGER_TXN).nth(at - 1);
+  const found = world.frontLane().locator(HLEDGER_TXN).nth(at - 1);
   await found.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   return found;
 };
@@ -527,7 +527,7 @@ Then(
 // commodity starting from one. The claim is the CELLS' own boxes — the numbers
 // on their right edge, the tails on their left — and never a pixel of a shot.
 Then("the ledger amounts line up on their last digit", async function (this: World) {
-  const cells = this.page.locator(`${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_AMOUNT}`);
+  const cells = this.frontLane().locator(`${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_AMOUNT}`);
   await this.waitUntil(
     async () => (await cells.count()) > 0,
     "the transactions to draw an amount",
@@ -545,7 +545,7 @@ Then("the ledger amounts line up on their last digit", async function (this: Wor
       `every amount's last digit in one column: ${String(box.right)} against ${String(right)}`,
     );
   }
-  const tails = await this.page
+  const tails = await this.frontLane()
     .locator(`${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_AMOUNT_TAIL}`)
     .evaluateAll((nodes) =>
       nodes
@@ -565,7 +565,7 @@ Then("the ledger amounts line up on their last digit", async function (this: Wor
 // no date column to open one with, so the gap is what says where one ends and
 // the next begins.
 Then("the ledger transactions are set apart", async function (this: World) {
-  const rows = this.page.locator(`${HLEDGER_TRANSACTIONS} ${HLEDGER_TXN}`);
+  const rows = this.frontLane().locator(`${HLEDGER_TRANSACTIONS} ${HLEDGER_TXN}`);
   await this.waitUntil(async () => (await rows.count()) > 1, "the transactions to be drawn");
   const gaps = await rows.evaluateAll((nodes) => {
     const boxes = nodes.map((node) => node.getBoundingClientRect());
@@ -583,7 +583,7 @@ Then("the ledger transactions are set apart", async function (this: World) {
 // the row, so a fact is never split in half and the `·` — which belongs to the
 // fact that follows it — never ends a line on its own.
 Then("the ledger header facts each stay on one line", async function (this: World) {
-  const header = this.page.locator(HLEDGER_HEADER);
+  const header = this.frontLane().locator(HLEDGER_HEADER);
   await header.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const facts = header.locator(HLEDGER_FACT);
   await this.waitUntil(async () => (await facts.count()) > 1, "the header to draw its facts");
@@ -613,7 +613,7 @@ Then("the ledger header facts each stay on one line", async function (this: Worl
 // gap, the marker rides the amount, and whatever was written beside an amount
 // takes a line under it.
 Then("the ledger postings keep a gap between the account and the amount", async function (this: World) {
-  const postings = this.page.locator(`${HLEDGER_TXN} ${HLEDGER_POSTING}`);
+  const postings = this.frontLane().locator(`${HLEDGER_TXN} ${HLEDGER_POSTING}`);
   await this.waitUntil(async () => (await postings.count()) > 0, "the transactions to draw a posting");
   const gaps = await postings.evaluateAll((nodes, selectors) => {
     const { account, amount } = selectors as { account: string; amount: string };
@@ -636,7 +636,7 @@ Then("the ledger postings keep a gap between the account and the amount", async 
 });
 
 Then("the ledger inferred mark rides the amount", async function (this: World) {
-  const marks = this.page.locator(`${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_INFERRED}:visible`);
+  const marks = this.frontLane().locator(`${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_INFERRED}:visible`);
   await this.waitUntil(async () => (await marks.count()) > 0, "an inferred posting on screen");
   const held = await marks.evaluateAll((nodes, selector) => {
     return nodes.map((node) => {
@@ -655,7 +655,7 @@ Then("the ledger inferred mark rides the amount", async function (this: World) {
 });
 
 Then("the ledger annotations sit under the amount", async function (this: World) {
-  const spans = this.page.locator(
+  const spans = this.frontLane().locator(
     `${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_COST}:visible, ${HLEDGER_TXN} ${HLEDGER_POSTING} ${HLEDGER_ASSERTION}:visible`,
   );
   await this.waitUntil(async () => (await spans.count()) > 0, "an annotated posting on screen");
@@ -682,7 +682,7 @@ Then("the ledger annotations sit under the amount", async function (this: World)
 // element of its own is what cannot make that claim — it is exactly the thing
 // that gets stranded at the start of the next line.
 Then("the ledger header never opens a line with a separator", async function (this: World) {
-  const header = this.page.locator(HLEDGER_HEADER);
+  const header = this.frontLane().locator(HLEDGER_HEADER);
   await header.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const starts = await header.evaluate((node, fact) => {
     const kids = [...node.children].map((child) => {
@@ -979,14 +979,14 @@ Then(
 
 /** One account's row of the tree, by the account name it carries. */
 const balance = async (world: World, account: string) => {
-  const row = world.page.locator(`${HLEDGER_BALANCE}${attr("data-account", account)}`);
+  const row = world.frontLane().locator(`${HLEDGER_BALANCE}${attr("data-account", account)}`);
   await row.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   return row;
 };
 
 /** A row's fold chevron — only a parent draws one. */
 const foldOf = (world: World, account: string) =>
-  world.page.locator(`${HLEDGER_BALANCE}${attr("data-account", account)} ${HLEDGER_BALANCE_TOGGLE}`);
+  world.frontLane().locator(`${HLEDGER_BALANCE}${attr("data-account", account)} ${HLEDGER_BALANCE_TOGGLE}`);
 
 // THE SUM, per commodity, in the commodity's own spelling — sorted by
 // commodity, which is the format's order. `, ` (comma and a space) separates
@@ -1040,7 +1040,7 @@ Then(
   "the ledger balances head the commodities {string}",
   async function (this: World, expected: string) {
     const wanted = expected.split(",").map((one) => one.trim());
-    const head = this.page.locator(HLEDGER_BALANCE_HEAD);
+    const head = this.frontLane().locator(HLEDGER_BALANCE_HEAD);
     await head.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const cells = head.locator(HLEDGER_BALANCE_COMMODITY);
     await this.waitUntil(
@@ -1100,7 +1100,7 @@ Then(
 Then(
   "the ledger balances draw {int} rows",
   async function (this: World, expected: number) {
-    const rows = this.page.locator(`${HLEDGER_BALANCES} ${HLEDGER_BALANCE}`);
+    const rows = this.frontLane().locator(`${HLEDGER_BALANCES} ${HLEDGER_BALANCE}`);
     await this.waitUntil(
       async () => (await rows.count()) === expected,
       `the balances tree to draw ${String(expected)} row(s)`,
@@ -1112,7 +1112,7 @@ Then(
 Then(
   "the ledger balance for {string} is not drawn",
   async function (this: World, account: string) {
-    const row = this.page.locator(`${HLEDGER_BALANCE}${attr("data-account", account)}`);
+    const row = this.frontLane().locator(`${HLEDGER_BALANCE}${attr("data-account", account)}`);
     await this.waitUntil(
       async () => (await row.count()) === 0,
       `the balance row for ${account} to be gone`,
@@ -1125,7 +1125,7 @@ Then(
 Then(
   "the ledger balance for {string} is drawn",
   async function (this: World, account: string) {
-    const row = this.page.locator(`${HLEDGER_BALANCE}${attr("data-account", account)}`);
+    const row = this.frontLane().locator(`${HLEDGER_BALANCE}${attr("data-account", account)}`);
     await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   },
 );
@@ -1192,7 +1192,7 @@ Then(
 When(
   "I set the ledger balance depth to {string}",
   async function (this: World, level: string) {
-    const button = this.page.locator(
+    const button = this.frontLane().locator(
       `${HLEDGER_DEPTH}${attr("data-depth", level)}, ${HLEDGER_DEPTH} ${attr("data-depth", level)}`,
     );
     await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -1209,7 +1209,7 @@ When(
 // trick the csv table's steps use, because "the DOM was replaced" and "the
 // markup ended up the same" are different failures.
 When("I remember the ledger balances", async function (this: World) {
-  const panel = this.page.locator(HLEDGER_BALANCES);
+  const panel = this.frontLane().locator(HLEDGER_BALANCES);
   await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await panel.evaluate((node) => {
     (node as HTMLElement & { retainedBalances?: boolean }).retainedBalances = true;
@@ -1219,7 +1219,7 @@ When("I remember the ledger balances", async function (this: World) {
 Then(
   "the ledger balances stayed mounted during its revision",
   async function (this: World) {
-    const panel = this.page.locator(HLEDGER_BALANCES);
+    const panel = this.frontLane().locator(HLEDGER_BALANCES);
     await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(
       await panel.evaluate((node) => (node as HTMLElement & { retainedBalances?: boolean }).retainedBalances),
@@ -1245,7 +1245,7 @@ Then(
 Then(
   "the ledger source view is the file {string}",
   async function (this: World, file: string) {
-    const panel = this.page.locator(HLEDGER_SOURCE);
+    const panel = this.frontLane().locator(HLEDGER_SOURCE);
     await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const lines = panel.locator(HLEDGER_SOURCE_LINE);
     await lines.first().waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
@@ -1270,7 +1270,7 @@ Then(
 Then(
   "the ledger source view draws {int} lines",
   async function (this: World, expected: number) {
-    const lines = this.page.locator(`${HLEDGER_SOURCE} ${HLEDGER_SOURCE_LINE}`);
+    const lines = this.frontLane().locator(`${HLEDGER_SOURCE} ${HLEDGER_SOURCE_LINE}`);
     await this.waitUntil(
       async () => (await lines.count()) === expected,
       `the source view to draw ${String(expected)} line(s)`,
@@ -1281,7 +1281,7 @@ Then(
 Then(
   "the ledger source line {int} reads {string}",
   async function (this: World, line: number, expected: string) {
-    const found = this.page.locator(`${HLEDGER_SOURCE_LINE}${attr("data-line", String(line))}`);
+    const found = this.frontLane().locator(`${HLEDGER_SOURCE_LINE}${attr("data-line", String(line))}`);
     await found.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(oneLine(await found.innerText()), expected, `source line ${String(line)}`);
   },
@@ -1293,7 +1293,7 @@ Then(
 Then(
   "the ledger source line {int} is kept as {string}",
   async function (this: World, line: number, kind: string) {
-    const found = this.page.locator(`${HLEDGER_SOURCE_LINE}${attr("data-line", String(line))}`);
+    const found = this.frontLane().locator(`${HLEDGER_SOURCE_LINE}${attr("data-line", String(line))}`);
     await found.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(
       await found.getAttribute("data-entry"),
@@ -1307,8 +1307,8 @@ Then(
 // panel's `textContent` is no longer the file and why the line spans are what
 // `the ledger source view is the file` reads.
 Then("the ledger source draws a number for every line", async function (this: World) {
-  const lines = this.page.locator(`${HLEDGER_SOURCE} ${HLEDGER_SOURCE_LINE}`);
-  const numbers = this.page.locator(`${HLEDGER_SOURCE} ${HLEDGER_SOURCE_NUMBER}`);
+  const lines = this.frontLane().locator(`${HLEDGER_SOURCE} ${HLEDGER_SOURCE_LINE}`);
+  const numbers = this.frontLane().locator(`${HLEDGER_SOURCE} ${HLEDGER_SOURCE_NUMBER}`);
   await lines.first().waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => {
     const drawn = await lines.count();
@@ -1322,7 +1322,7 @@ Then("the ledger source draws a number for every line", async function (this: Wo
 Then(
   "the ledger source line {int} is in view",
   async function (this: World, line: number) {
-    const found = this.page.locator(`${HLEDGER_SOURCE_LINE}${attr("data-line", String(line))}`);
+    const found = this.frontLane().locator(`${HLEDGER_SOURCE_LINE}${attr("data-line", String(line))}`);
     await found.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(async () => {
       const box = await found.boundingBox();
@@ -1341,7 +1341,7 @@ Then(
 Then(
   "the ledger page says {string}",
   async function (this: World, expected: string) {
-    const said = this.page.locator(HLEDGER_SAID);
+    const said = this.frontLane().locator(HLEDGER_SAID);
     await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(oneLine(await said.innerText()), expected);
   },
@@ -1363,7 +1363,7 @@ Then("the ledger page says nothing", async function (this: World) {
 Then(
   "the ledger shows the empty state {string}",
   async function (this: World, expected: string) {
-    const empty = this.page.locator(HLEDGER_EMPTY);
+    const empty = this.frontLane().locator(HLEDGER_EMPTY);
     await empty.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(
       oneLine((await empty.textContent()) ?? ""),

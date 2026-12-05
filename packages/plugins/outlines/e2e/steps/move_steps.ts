@@ -40,7 +40,7 @@ import { answering } from "@olai/tests/harness/shortlist.ts";
 /** The open picker, waited for. Every step here starts from it, so there is one
  *  spelling of "wait for it" — the edge panel's steps keep the same rule. */
 const pickerOf = async (world: OlaiWorld) => {
-  const picker = world.page.locator(MOVE_PICKER).first();
+  const picker = world.frontLane().locator(MOVE_PICKER).first();
   await picker.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return picker;
 };
@@ -138,7 +138,7 @@ When(
     await this.waitUntil(
       async () =>
         (await this.page.locator(MOVE_SEARCH).count()) === 0 ||
-        (await this.page.locator(MOVE_SAID).count()) > 0,
+        (await this.frontLane().locator(MOVE_SAID).count()) > 0,
       `the move picker to carry the row under ${JSON.stringify(title)}, ` +
         "or the page to say why it did not",
     );
