@@ -433,33 +433,36 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
   const { destination, router, index, anchor, tabs } = target
   const workspace = workspaceFor(destination)
   /**
-   * WHICH KIND OF GESTURE THIS IS (`./places.ts`). A plain press under a face
-   * that marks its presses as going to a place goes there by the one rule —
-   * asked of the window's navigation, which the window's own listener hands
-   * in; a reader with none (a preview card, the frame bridge) holds no such
-   * face. Everything else READS ON, as below.
-   */
-  const place = gestureOf(intent, anchor.closest(PLACES_SELECTOR) !== null) === "go to a place" ? tabs : undefined
-  if (place !== undefined) place.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
-  /**
-   * A PANE THAT KEEPS WHAT IT IS DRAWING sends a plain press to the pane next
-   * to it instead of swallowing itself (`./elsewhere.ts` is the rule and the
-   * argument). `Alt` is untouched: it has always meant "to the right".
+   * WHICH KIND OF GESTURE THIS IS (`./places.ts`'s `gestureOf`), read once.
    *
-   * ASKED ONLY OF A PRESS THAT NAMES ONE PAGE. A whole-window address names
-   * every pane at once, so it has no "other pane" to land in — a reader who
-   * presses one asked for that window.
+   * TO A PLACE: a plain press under a face that marks its presses as going to
+   * a place, asked of the window's navigation by the one rule. `placesOwner`
+   * is that navigation, and only where the press is marked: the window's own
+   * listener hands it in, and a reader that has none (a preview card, the
+   * frame bridge) READS ON even under a mark, as it holds no such face.
    */
-  else if (destination.kind === "layout") {
-    if (intent === "go") router.open(workspace)
+  const placesOwner = anchor.closest(PLACES_SELECTOR) === null ? undefined : tabs
+  const gesture = gestureOf(intent, placesOwner !== undefined)
+  if (placesOwner !== undefined && gesture === "go to a place") {
+    placesOwner.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
+  } else if (gesture === "beside") {
+    // BESIDE: to the right of the pane pressed in, whatever that pane keeps —
+    // `Alt` has always meant "to the right".
+    if (destination.kind === "page") router.openRight(index, destination.route, intent === "new-pane")
     else router.openWorkspaceRight(index, workspace, intent === "new-pane")
-  } else if (intent === "go") {
+  } else if (destination.kind === "layout") {
+    // READ ON, A WHOLE WINDOW: it names every pane at once, so it has no
+    // "other pane" to land in — a reader who presses one asked for that window.
+    router.open(workspace)
+  } else {
+    // READ ON, ONE PAGE: a pane that keeps what it is drawing sends the press
+    // to the pane next to it instead of swallowing itself (`./elsewhere.ts` is
+    // the rule and the argument); any other pane goes there itself.
     const elsewhere = anchor.closest(ELSEWHERE_SELECTOR) === null ? null : elsewhereOf(index)
     if (elsewhere === null) router.goIn(index, destination.route)
     else if (elsewhere.kind === "into") router.goIn(elsewhere.index, destination.route)
     else router.openRight(elsewhere.from, destination.route)
   }
-  else router.openRight(index, destination.route, intent === "new-pane")
   // What the anchor is told it followed, for its own after-step: the doors
   // that have one listen for it from their `ref`.
   anchor.dispatchEvent(new CustomEvent("olai-navigated"))
