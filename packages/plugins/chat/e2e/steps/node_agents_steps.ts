@@ -719,7 +719,12 @@ When("I fold node agent {string}", async function (this: OlaiWorld, node: string
   const standing = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(node))}`);
   await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if (await standing.getAttribute("aria-expanded") === "true") await this.press(standing);
-  await this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`).waitFor({ state: "hidden" });
+  // GONE FROM THE WINDOW, which is the claim: no fold of this chat is drawn
+  // anywhere a person could see it. Counted rather than waited on as one
+  // element, since a tab behind may hold the row too.
+  const fold = `${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`;
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${fold}:visible`).count()) === 0,
+    `no fold of ${node} to be drawn`);
 });
 
 /** THE ROW'S OWN FACES, IN THE TAB IN FRONT. A press on a chat opens its own

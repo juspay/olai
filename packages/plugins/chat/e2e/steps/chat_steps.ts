@@ -1994,11 +1994,10 @@ Then(
   "the chat shows {int} diffs of {string}",
   async function (this: OlaiWorld, many: number, file: string) {
     const boxes = this.chat(`${CHAT_DIFF}${attr("data-path", file)}`);
-    await this.page.waitForFunction(
-      ([selector, wanted]) =>
-        document.querySelectorAll(selector as string).length === wanted,
-      [`${CHAT_DIFF}${attr("data-path", file)}`, many] as const,
-      { timeout: HYDRATION_TIMEOUT },
+    await this.waitUntil(
+      async () => (await boxes.count()) === many,
+      `the chat to show ${many} diffs of ${file}`,
+      HYDRATION_TIMEOUT,
     );
     assert.strictEqual(
       await boxes.count(),
@@ -2051,14 +2050,14 @@ Then("the diff is expanded", async function (this: OlaiWorld) {
  * design and draws an ellipsis, not a bar.
  */
 const panned = (world: OlaiWorld, selectors: ReadonlyArray<string>) =>
-  world.page.evaluate((sels: string[]) => {
+  world.frontLane().evaluate((lane, sels: string[]) => {
     const over = (node: Element): boolean => {
       const ox = getComputedStyle(node).overflowX;
       return (ox === "auto" || ox === "scroll") && node.scrollWidth > node.clientWidth + 1;
     };
     const out: Array<string> = [];
     for (const sel of sels) {
-      const root = document.querySelector(sel);
+      const root = lane.querySelector(sel);
       if (root === null) {
         out.push(`${sel} missing`);
         continue;
@@ -2839,7 +2838,7 @@ Then(
     const text = await (await chatBox(this)).inputValue();
     const armed = completingIn(text, text.length);
     if (armed !== null && armed.kind === "name") {
-      await answered(this, CHAT_INPUT, armed.query);
+      await answered(this.frontLane(), CHAT_INPUT, armed.query);
     } else {
       await this.waitForFrame();
     }
@@ -3062,7 +3061,7 @@ Then("the chat says nothing went wrong", async function (this: OlaiWorld) {
 Then(
   "the list says {string} could not be asked, with {string}",
   async function (this: OlaiWorld, agent: string, reason: string) {
-    const line = this.wholeWindow().locator(
+    const line = this.frontLane().locator(
       `${CHAT_SESSION_UNREACHABLE}${attr("data-agent", agent)}`,
     );
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -3711,8 +3710,8 @@ const deliver = async (
 ): Promise<void> => {
   await world.chat(selector(at))
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await world.page.evaluate(
-    ({ specs, kinds, at, clipboard }) => {
+  await world.frontLane().evaluate(
+    (lane, { specs, kinds, at, clipboard }) => {
       const transfer = new DataTransfer();
       for (const spec of specs) {
         const bytes = Uint8Array.from(atob(spec.data), (char) => char.charCodeAt(0));
@@ -3720,7 +3719,7 @@ const deliver = async (
       }
       // Inside an `evaluate`: the world's `attr` cannot be called here, and `at`
       // is a `PluginTestId` — a kebab-case literal from a closed table.
-      const target = document.querySelector(at);
+      const target = lane.querySelector(at);
       for (const kind of kinds) {
         target?.dispatchEvent(
           clipboard
@@ -3785,9 +3784,9 @@ When("the drag moves onto the composer", async function (this: OlaiWorld) {
  *  back, because the alternative is "drop to attach" left lit over a
  *  conversation with nothing over it. */
 const emptyDragAt = (world: OlaiWorld, at: PluginTestId, kind: string): Promise<void> =>
-  world.page.evaluate(({ at, kind }) => {
+  world.frontLane().evaluate((lane, { at, kind }) => {
     // `attr` is unreachable inside an `evaluate`, and `at` is a `PluginTestId`.
-    const target = document.querySelector(at)
+    const target = lane.querySelector(at)
     target?.dispatchEvent(
       new DragEvent(kind, {
         dataTransfer: new DataTransfer(),
@@ -3948,11 +3947,11 @@ When("the drag is cancelled", async function (this: OlaiWorld) {
 });
 
 When("I drag some selected text over the chat panel", async function (this: OlaiWorld) {
-  await this.page.evaluate(({ at }) => {
+  await this.frontLane().evaluate((lane, { at }) => {
     const transfer = new DataTransfer();
     transfer.setData("text/plain", "a sentence being dragged");
     // Same as above: browser-side code, and a `PluginTestId` for a value.
-    const pane = document.querySelector(at);
+    const pane = lane.querySelector(at);
     for (const kind of ["dragenter", "dragover"]) {
       pane?.dispatchEvent(
         new DragEvent(kind, { dataTransfer: transfer, bubbles: true, cancelable: true }),

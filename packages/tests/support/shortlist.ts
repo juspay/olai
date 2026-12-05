@@ -20,10 +20,15 @@
  * rather than a step, more than one step file wants it, and two of them waiting
  * for the client's answer two different ways is how one of them stops waiting
  * properly. It was two copies differing only in a pair of selectors.
+ *
+ * WHICH READING the panel is in is the door's to say, as `./counted.ts`'s
+ * callers say it: the palette is drawn over every tab (`wholeWindow()`), the
+ * edge panel, the move picker and a chat's composer on the page in front
+ * (`frontLane()`). Both helpers take it.
  */
 
+import type { Locator } from "./playwright.ts";
 import { attr, POLL_TIMEOUT } from "./world.ts";
-import type { OlaiWorld } from "./world.ts";
 
 /**
  * The rows under `panel` answer `text`, and there is at least one of them.
@@ -34,13 +39,13 @@ import type { OlaiWorld } from "./world.ts";
  * something the panel is.
  */
 export const answering = async (
-  world: OlaiWorld,
+  reading: Locator,
   panel: string,
   hit: string,
   text: string,
 ): Promise<void> => {
-  await answered(world, panel, text);
-  await world.page
+  await answered(reading, panel, text);
+  await reading
     .locator(hit)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -55,7 +60,7 @@ export const answering = async (
  * `data-asked`, then hold whatever the claim is.
  */
 export const answered = async (
-  world: OlaiWorld,
+  reading: Locator,
   panel: string,
   text: string,
 ): Promise<void> => {
@@ -64,7 +69,7 @@ export const answered = async (
   // itself. One locator, both shapes, so a door that publishes the
   // attribute cannot fail the wait for having put it one level out.
   const asked = attr("data-asked", text.trim());
-  await world.page
+  await reading
     .locator(`${panel}${asked}, ${panel} ${asked}`)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });

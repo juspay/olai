@@ -26,7 +26,7 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
-import { CHAT_INPUT, CHAT_PANEL, type OlaiWorld } from "@olai/tests/harness/world.ts";
+import { CHAT_INPUT, CHAT_PANEL, FRONT_LANE, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 import { CHAT_TOOL_FOLD } from "../selectors.ts";
@@ -45,14 +45,17 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
   await world.intoReach(row);
   const point = await row.boundingBox();
   assert.ok(point, `the Chats row for ${name} has no box`);
-  await world.page.evaluate(({ row, page, entry, key }) => {
+  await world.page.evaluate(({ row, front, page, entry, key }) => {
     const clock = Promise.withResolvers<number>();
     Object.assign(window, { switchClock: clock.promise });
     document.addEventListener("pointerdown", () => {
       const start = performance.now();
       const ready = (): boolean => {
         if (document.querySelector(row)?.getAttribute("aria-current") !== "page") return false;
-        const shown = document.querySelector(page);
+        // THE PAGE IN FRONT AS THE ROOT, asked again on every frame: the
+        // press brings another tab forward, so the lane in front changes
+        // under this probe.
+        const shown = document.querySelector(front)?.querySelector(page) ?? null;
         if (shown === null) return false;
         const rows = shown.querySelectorAll(entry);
         const newest = rows[rows.length - 1];
@@ -69,7 +72,8 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
     }, { once: true, capture: true });
   }, {
     row: `${ROSTER} ${ROW}${attr("data-agent", key)}`,
-    page: `${selector(LAYOUT.lane)}${attr("data-lane-front", "true")} ${selector(TESTID.chatPage)}${attr("data-item", key)}`,
+    front: FRONT_LANE,
+    page: `${selector(TESTID.chatPage)}${attr("data-item", key)}`,
     entry: selector(TESTID.chatEntry),
     key,
   });

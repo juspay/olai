@@ -283,7 +283,7 @@ Then(
     // row, so this waits rather than reads. Wait for THIS query's answer
     // (`data-asked`) before gripping a row — a wait for any hit is a wait the
     // previous search satisfies for the next.
-    await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
+    await answered(this.wholeWindow(), PALETTE, await (await paletteBox(this)).inputValue());
     // A row's id is its ADDRESS, and a node's address is a bare fragment — so
     // `hit-#` tells a node hit from a document row and from a shell item that
     // happens to share a word.
@@ -301,7 +301,7 @@ Then(
     // document's TITLE, and the id is its address, which is the thing a
     // scenario means. Wait for THIS query first, for `lists the node`'s
     // reason — a leftover row from the query before is the same id.
-    await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
+    await answered(this.wholeWindow(), PALETTE, await (await paletteBox(this)).inputValue());
     await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
@@ -316,7 +316,7 @@ Then(
     // named. Asked of the row's own id rather than of the list's text, because
     // a node hit may well NAME the file this step is claiming has no row of
     // its own — a top-level node's place line is the outline it lives in.
-    await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
+    await answered(this.wholeWindow(), PALETTE, await (await paletteBox(this)).inputValue());
     const rows = await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`)
       .count();
     assert.strictEqual(rows, 0, `the palette lists ${JSON.stringify(file)}`);
@@ -333,7 +333,7 @@ Then(
 Then(
   "the palette does not list the node {string}",
   async function (this: OlaiWorld, title: string) {
-    await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
+    await answered(this.wholeWindow(), PALETTE, await (await paletteBox(this)).inputValue());
     assert.strictEqual(
       await this.wholeWindow().locator(`${PALETTE_ITEM}[data-id^="hit-#"]`).filter({ hasText: title }).count(),
       0,
@@ -401,14 +401,14 @@ Then(
 Then(
   "the palette found {string}",
   async function (this: OlaiWorld, said: string) {
-    await foundCount(this, `${PALETTE} ${SEARCH_COUNT}`, said, "palette count");
+    await foundCount(this, this.wholeWindow().locator(`${PALETTE} ${SEARCH_COUNT}`), said, "palette count");
   },
 );
 
 Then(
   "the palette says nothing about a total",
   async function (this: OlaiWorld) {
-    await countsNothing(this, `${PALETTE} ${SEARCH_COUNT}`, "palette");
+    await countsNothing(this, this.wholeWindow().locator(`${PALETTE} ${SEARCH_COUNT}`), "palette");
   },
 );
 

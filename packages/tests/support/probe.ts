@@ -215,7 +215,7 @@ export const folderHeld = async (world: OlaiWorld, path: string): Promise<void> 
     `the folder "${path}" was folded while the page was opened, and a folder ` +
       "that closes and re-opens is the tree rebuilding itself",
   );
-  await world.page
+  await world.wholeWindow()
     .locator(`${FILE_DIR}${attr("data-path", path)}${attr("data-collapsed", "false")}`)
     .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 };
@@ -254,7 +254,7 @@ export const monthHeld = async (world: OlaiWorld, month: string): Promise<void> 
     [],
     `the calendar changed month on the way past, and it is showing ${month}`,
   );
-  await world.page
+  await world.wholeWindow()
     .locator(`${CALENDAR}${attr("data-month", month)}`)
     .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 };

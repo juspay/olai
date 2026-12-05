@@ -115,7 +115,7 @@ Then(
 Then(
   "the filter found {string}",
   async function (this: OlaiWorld, said: string) {
-    await foundCount(this, FILTER_COUNT, said, "filter count");
+    await foundCount(this, this.frontLane().locator(FILTER_COUNT), said, "filter count");
   },
 );
 

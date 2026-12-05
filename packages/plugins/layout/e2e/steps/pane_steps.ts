@@ -240,7 +240,7 @@ Then("a pane rail is shown for pane {int}", async function (this: OlaiWorld, ind
 
 Then("no pane rail is shown", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.frontLane().locator(PANE_RAIL).count()) === 0,
+    async () => (await this.wholeWindow().locator(PANE_RAIL).count()) === 0,
     "no pane rail on screen",
   );
 });

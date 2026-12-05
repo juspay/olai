@@ -49,7 +49,7 @@ const HALF = /^hit-plugins\/[^/]+\/.+\.tsx?$/
 Then("the palette lists no plugin half", async function (this: OlaiWorld) {
   const box = this.wholeWindow().locator(PALETTE_INPUT)
   await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  await answered(this, PALETTE, await box.inputValue())
+  await answered(this.wholeWindow(), PALETTE, await box.inputValue())
   const ids = await this.wholeWindow().locator(PALETTE_ITEM).evaluateAll((rows) =>
     rows.map((row) => row.getAttribute("data-id") ?? ""),
   )

@@ -66,9 +66,10 @@ export const showPreferences = async (page: Page): Promise<void> => {
 };
 
 /** One row of it, by the preference it sets rather than by its position: rows
- *  are a list somebody will reorder. */
+ *  are a list somebody will reorder. The panel opens over the page, at the
+ *  body, so it is read off the whole window. */
 export const prefRow = (world: OlaiWorld, pref: string) =>
-  world.page.locator(`${PREFS_ROW}${attr("data-pref", pref)}`);
+  world.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", pref)}`);
 
 /** What that row says the choice in force MEANS. Read by the theme steps too,
  *  for the promise the retired header pill used to keep. */

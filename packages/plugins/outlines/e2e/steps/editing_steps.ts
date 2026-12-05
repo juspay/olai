@@ -1418,11 +1418,11 @@ Then("the row being typed shows its furniture", async function (this: OlaiWorld)
  * not being drawn, and the step below stops it on purpose.
  */
 When("I watch the line being typed", async function (this: OlaiWorld) {
-  await this.page.evaluate((editor) => {
+  await this.frontLane().evaluate((lane, editor) => {
     const seen: Array<{ editors: number; focused: boolean }> = []
     const look = () => {
       seen.push({
-        editors: document.querySelectorAll(editor).length,
+        editors: lane.querySelectorAll(editor).length,
         focused: document.activeElement?.matches(editor) ?? false,
       })
       frame = requestAnimationFrame(look)

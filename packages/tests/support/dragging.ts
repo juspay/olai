@@ -124,7 +124,9 @@ export const carry = async (
 ): Promise<void> => {
   await pressBullet(world, scope, id);
   await world.page.mouse.move(at.x, at.y, { steps: 12 });
-  await world.page
+  // THE DROP LINE IS DRAWN AT THE BODY, over every pane (`DropLine.tsx`'s
+  // portal), so it is read off the whole window.
+  await world.wholeWindow()
     .locator(awaiting)
     .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 };

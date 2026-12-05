@@ -116,7 +116,7 @@ When(
 /** The rows of THIS query, under this panel — `../support/shortlist.ts`,
  *  which is where that wait lives for every panel in this suite that searches. */
 const answered = (world: OlaiWorld, text: string): Promise<void> =>
-  answering(world, EDGE_PANEL, EDGE_HIT, text);
+  answering(world.frontLane(), EDGE_PANEL, EDGE_HIT, text);
 
 When(
   "I search the edge panel for {string}",

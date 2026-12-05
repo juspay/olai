@@ -22,6 +22,7 @@ import {
   DESC,
   expectGone,
   FOLDED_DONE,
+  FRONT_LANE,
   NODE,
   NODE_GUTTER,
   NODE_MENU,
@@ -1095,11 +1096,13 @@ Then(
     // the same thing to the person reading the screen either way.
     await this.page
       .waitForFunction(
-        (selector) =>
-          Array.from(document.querySelectorAll(selector)).every(
+        // THE PAGE IN FRONT AS THE ROOT: a tab behind keeps its own copy of
+        // the outline drawn, out of sight.
+        ([front, selector]) =>
+          Array.from(document.querySelector(front)?.querySelectorAll(selector) ?? []).every(
             (node) => node.getClientRects().length === 0,
           ),
-        `${NODE}${attr("data-node-id", id)} ${NODE}`,
+        [FRONT_LANE, `${NODE}${attr("data-node-id", id)} ${NODE}`] as const,
         { timeout: POLL_TIMEOUT },
       )
       .catch(() => undefined);

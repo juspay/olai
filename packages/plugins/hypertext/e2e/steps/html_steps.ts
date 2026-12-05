@@ -95,7 +95,7 @@ const preview = async (world: OlaiWorld) => {
  *  in there can reach a testid out here, which is the point. */
 const inside = async (world: OlaiWorld) => {
   await preview(world);
-  return world.page.frameLocator(HYPERTEXT_PREVIEW);
+  return world.frontLane().frameLocator(HYPERTEXT_PREVIEW);
 };
 
 Then(
@@ -579,7 +579,7 @@ const untilHeights = async (
   // element `preview` just waited on, so asking it here would be the same round
   // trip twice on every tick. Both handles are lazy and re-resolve at use.
   const element = await preview(world);
-  const inner = world.page.frameLocator(HYPERTEXT_PREVIEW);
+  const inner = world.frontLane().frameLocator(HYPERTEXT_PREVIEW);
   const reading = async (): Promise<Heights> => {
     // Independent reads of two different documents, so they go together rather
     // than one after the other.
@@ -910,7 +910,7 @@ Then(
   "the section {string} is on screen",
   async function (this: OlaiWorld, anchor: string) {
     const element = await preview(this);
-    const inner = this.page.frameLocator(HYPERTEXT_PREVIEW);
+    const inner = this.frontLane().frameLocator(HYPERTEXT_PREVIEW);
     await inner.locator("body").waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(async () => {
       const [frameTop, insideTop, tall] = await Promise.all([

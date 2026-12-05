@@ -104,7 +104,7 @@ When(
     // panel in this suite that searches, and the reason it is one place: a
     // scenario that searches twice would otherwise assert against the first
     // search's list, and two spellings of the wait is one of them stopping.
-    await answering(this, MOVE_PICKER, MOVE_HIT, text);
+    await answering(this.frontLane(), MOVE_PICKER, MOVE_HIT, text);
   },
 );
 

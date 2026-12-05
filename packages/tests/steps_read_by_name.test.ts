@@ -12,27 +12,35 @@
  *   - `wholeWindow()`, for the chrome around the tabs, the portals drawn at the
  *     body, and a claim that something is drawn nowhere.
  *
- * A step file says which it means. A bare `page.locator(` or `page.getBy…(`
- * on the world's page reads the window without saying so, and the next step
- * written that way would bring the fault back: this fails on it, naming the
- * line. A local `Locator` called `page`, or a second browser tab handed in as
- * a `Page`, is not the world's page and is not what this is about.
+ * A step file, or a helper a step calls, says which it means. A bare
+ * `page.locator(`, `page.getBy…(` or `page.frameLocator(` on the world's page
+ * reads the window without saying so, and the next one written that way would
+ * bring the fault back: this fails on it, naming the place. A local `Locator`
+ * called `page`, or a second browser tab handed in as a `Page`, is not the
+ * world's page and is not what this is about. The world itself is where the
+ * two names are made, so it is the one file that reads the page bare.
+ *
+ * A read inside `page.evaluate` is not seen here: one that looks for page
+ * content is handed the page in front as its root instead.
  */
 
 import { expect, test } from "bun:test";
 
 import { exists, read, tracked, withoutComments } from "./support/sweep.ts";
 
-/** Every step file: a plugin's `e2e/steps`, and the suite's own. */
-const STEPS = /^packages\/(plugins\/[^/]+\/e2e\/steps|tests\/step_definitions)\/.+\.ts$/;
+/** Every step file and every helper a step reaches: a plugin's whole `e2e/`
+ *  (its steps and the helpers beside them), the suite's own step definitions,
+ *  and its support — less the world, where the readings are made. */
+const READERS = /^packages\/(plugins\/[^/]+\/e2e|tests\/step_definitions|tests\/support)\/.+\.ts$/;
+const WORLD = "packages/tests/support/world.ts";
 
 /** The world's page, read directly: `this.page.locator(`, `world.page.getByRole(`,
- *  and the same split over lines. */
-const BARE = /\b(this|world)\s*\.\s*page\s*\.\s*(locator|getBy[A-Za-z]+)\s*\(/g;
+ *  `this.page.frameLocator(`, and the same split over lines. */
+const BARE = /\b(this|world)\s*\.\s*page\s*\.\s*(locator|frameLocator|getBy[A-Za-z]+)\s*\(/g;
 
-test("no step file reads the world's page without saying which reading it means", () => {
+test("no step or helper reads the world's page without saying which reading it means", () => {
   const found = tracked(import.meta.filename)
-    .filter((file) => STEPS.test(file) && exists(file))
+    .filter((file) => READERS.test(file) && file !== WORLD && exists(file))
     .flatMap((file) => {
       const code = withoutComments(read(file));
       // NAMED BY WHAT IT READS: the stripped text has lost its block
