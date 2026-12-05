@@ -5,6 +5,9 @@ import { CHAT_OFF, type ChatEntry, type ChatState, TRANSCRIPT_WINDOW } from "../
 import { readings } from "./readings.ts"
 import type { Panel } from "../chat.ts"
 import type { ReadingObserver } from "../scoped.ts"
+import type { CollectionDeltasMsg } from "@kolu/surface/define"
+
+type Deltas = CollectionDeltasMsg<string, ChatEntry>
 
 test("a shared reader publishes opening state before load finishes and releases its work", async () => {
   let acquired = 0
@@ -375,5 +378,111 @@ test("an ask whose attempt opens nothing is answered with the conversation still
     expect(answer.closed).toBe(true)
     expect(answer.uploadScope).toBe(null)
     expect(bench.attempts()).toBe(2)
+  })))
+})
+
+/**
+ * A READING SAYS ONLY WHAT IT KNOWS — juspay/olai#766's teardown, from the
+ * reading's side. A plugin switch that replaces the socket drops a reading and
+ * builds it again; a fresh one that answered its subscribers at once would say
+ * "off, empty" before the scheduler had spoken, and the page would throw away
+ * every row it had drawn to draw them again a moment later. So until it has
+ * heard, a reading sends nothing, and the first frame is the first thing it
+ * learns.
+ */
+test("a subscriber is told nothing until the conversation has spoken, and then its true state", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const speak = yield* Deferred.make<void>()
+    const started = yield* Deferred.make<void>()
+    const seen = yield* Queue.unbounded<ChatState>()
+    const source = yield* readings(Effect.succeed({
+      reading: (_to, observer) => Effect.gen(function*() {
+        yield* Deferred.succeed(started, undefined)
+        yield* Deferred.await(speak)
+        observer.state({ ...CHAT_OFF, status: "idle", uploadScope: "spoken" })
+        return yield* Effect.never
+      }),
+      seats: () => () => {},
+    }))
+    yield* Effect.forkScoped(Stream.runForEach(source.state.source({ agent: "test", session: "quiet" }), value => Queue.offer(seen, value)))
+    yield* Deferred.await(started)
+    yield* Effect.sleep("20 millis")
+    expect(yield* Queue.clear(seen)).toEqual([])
+    yield* Deferred.succeed(speak, undefined)
+    const first = yield* Queue.take(seen)
+    expect(first.status).toBe("idle")
+    expect(first.uploadScope).toBe("spoken")
+  })))
+})
+
+test("a subscriber that was waiting gets the newest window once", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const fill = yield* Deferred.make<void>()
+    const started = yield* Deferred.make<void>()
+    const seen = yield* Queue.unbounded<Deltas>()
+    const source = yield* readings(Effect.succeed({
+      reading: (_to, observer) => Effect.gen(function*() {
+        yield* Deferred.succeed(started, undefined)
+        yield* Deferred.await(fill)
+        observer.transcript({ upserts: longRows(TRANSCRIPT_WINDOW + 40), removes: [], appends: [] })
+        return yield* Effect.never
+      }),
+      seats: () => () => {},
+    }))
+    yield* Effect.forkScoped(Stream.runForEach(source.transcript.source({ agent: "test", session: "late" }), value => Queue.offer(seen, value)))
+    yield* Deferred.await(started)
+    yield* Deferred.succeed(fill, undefined)
+    const first = yield* Queue.take(seen)
+    if (first.kind !== "snapshot") throw new Error(`expected a snapshot, got a ${first.kind}`)
+    expect(first.entries.map(([, row]) => row.seq)).toEqual(Array.from({ length: TRANSCRIPT_WINDOW }, (_, at) => at + 40))
+    yield* Effect.sleep("20 millis")
+    const window = new Set(first.entries.map(([key]) => key))
+    const repeated = (yield* Queue.clear(seen)).flatMap((frame) => frame.kind === "delta" ? frame.upserts : frame.entries)
+      .filter(([key]) => window.has(key))
+    expect(repeated).toEqual([])
+  })))
+})
+
+test("an open that ends with nothing said tells its subscribers off and empty", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const end = yield* Deferred.make<void>()
+    const started = yield* Deferred.make<void>()
+    const states = yield* Queue.unbounded<ChatState>()
+    const rows = yield* Queue.unbounded<Deltas>()
+    const source = yield* readings(Effect.succeed({
+      reading: () => Effect.gen(function*() {
+        yield* Deferred.succeed(started, undefined)
+        yield* Deferred.await(end)
+        return null
+      }),
+      seats: () => () => {},
+    }))
+    const to = { agent: "test", session: "nothing", current: true as const }
+    yield* Effect.forkScoped(Stream.runForEach(source.state.source(to), value => Queue.offer(states, value)))
+    yield* Effect.forkScoped(Stream.runForEach(source.transcript.source(to), value => Queue.offer(rows, value)))
+    yield* Deferred.await(started)
+    yield* Effect.sleep("20 millis")
+    expect(yield* Queue.clear(states)).toEqual([])
+    expect(yield* Queue.clear(rows)).toEqual([])
+    yield* Deferred.succeed(end, undefined)
+    expect(yield* Queue.take(states)).toEqual(CHAT_OFF)
+    expect(yield* Queue.take(rows)).toEqual({ kind: "snapshot", entries: [] })
+  })))
+})
+
+/** A kept reading has heard from the moment it is built when its pair's open
+ *  was already refused: the refusal is what it knows, so it is the first frame. */
+test("a kept reading whose pair was refused before it subscribed is told the refusal first", async () => {
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const source = yield* readings(Effect.succeed({
+      reading: (to) => "kept" in to && to.kept === true
+        ? Effect.never
+        : Effect.fail(new BusyFailure({ reason: "the engine refused" })),
+      seats: () => () => {},
+    }))
+    const opener = yield* follow(source, { agent: "test", session: "refused", current: true })
+    yield* opener((state) => state.unopened !== null)
+    const first = Option.getOrThrow(yield* Stream.runHead(source.state.source({ agent: "test", session: "refused", kept: true })))
+    expect(first.unopened).toMatchObject({ what: "refused", why: "the engine refused" })
   })))
 })

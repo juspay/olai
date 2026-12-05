@@ -30,9 +30,11 @@ interface Reading {
   readonly state: () => ChatState
   readonly entries: ReadonlyMap<string, ChatEntry>
   readonly clock: Cadence
-  readonly states: Set<Sink<ChatState>>
-  readonly rows: Set<Sink<Deltas<ChatEntry>>>
-  readonly pieces: Set<Sink<Deltas<Saying>>>
+  /** Each takes a subscriber and answers how to let it go. A subscriber the
+   *  reading cannot answer yet — it has not heard — is answered when it does. */
+  readonly onState: (send: Sink<ChatState>) => () => void
+  readonly onRows: (send: Sink<Deltas<ChatEntry>>) => () => void
+  readonly onPieces: (send: Sink<Deltas<Saying>>) => () => void
   /** Ask a reading its scheduler told CLOSED to open its conversation again,
    *  and wait for the first state after the ask that is not closed: the new
    *  upload lifetime, or the refusal. Answers at once on a reading that is not
@@ -103,11 +105,49 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
       const states = new Set<Sink<ChatState>>()
       const rows = new Set<Sink<Deltas<ChatEntry>>>()
       const pieces = new Set<Sink<Deltas<Saying>>>()
+      /**
+       * WHETHER THE READING HAS HEARD, and it says nothing until it has
+       * (juspay/olai#766). A reading is dropped and built again whenever its
+       * last subscriber leaves — a plugin switch that replaces the socket does
+       * exactly that — and a fresh one answering at once would tell every page
+       * "off, nothing drawn" before the scheduler had spoken: the page would
+       * throw every row away and draw them all again a moment later. So the
+       * first frame a subscriber gets is the first thing the reading learns:
+       * the conversation's state, a refusal, or — when the attempt ends having
+       * said nothing — `CHAT_OFF`. Heard is one-way: a reading that has spoken
+       * once does not fall silent again when its conversation is reopened.
+       */
+      let heard = false
+      const hear = (value: ChatState): void => {
+        state = value
+        heard = true
+        for (const send of states) send(value)
+      }
+      /**
+       * ...AND THE SAME FOR THE TRANSCRIPT. A subscriber that joins before the
+       * reading has its rows waits here, and is handed ONE snapshot of the
+       * newest window when they come — never also the delta that carried
+       * them, which would be every row again. An attempt that ends with no
+       * rows told answers the waiting with an empty snapshot.
+       */
+      let transcribed = false
+      const waiting = new Set<Sink<Deltas<ChatEntry>>>()
+      const transcribe = (): void => {
+        if (transcribed) return
+        transcribed = true
+        const first: Deltas<ChatEntry> = { kind: "snapshot", entries: newest(entries) }
+        for (const send of waiting) {
+          send(first)
+          rows.add(send)
+        }
+        waiting.clear()
+      }
       const clock = yield* Effect.acquireRelease(
         Effect.sync(() => cadence({ onFrame: (frame) => {
           for (const key of frame.rows.removes) entries.delete(key)
           for (const [key, value] of frame.rows.upserts) entries.set(key, value)
           for (const send of rows) send({ kind: "delta", upserts: frame.rows.upserts.map(([key, value]) => [key, value]), removes: [...frame.rows.removes] })
+          if (frame.rows.upserts.length > 0 || frame.rows.removes.length > 0) transcribe()
           for (const send of pieces) send({ kind: "delta", upserts: frame.pieces.upserts.map(([key, value]) => [key, value]), removes: [...frame.pieces.removes] })
         } })),
         (clock) => Effect.sync(clock.stop),
@@ -168,8 +208,7 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
        */
       const observer: ReadingObserver = {
         state: (value) => {
-          state = value
-          for (const send of states) send(value)
+          hear(value)
           // SOMEBODY ELSE OPENED IT: a reading that was told it closed, and is
           // waiting to be asked, is handed the open conversation's frames by
           // the seat that opened it, and whoever asked has their answer.
@@ -178,13 +217,16 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
         transcript: clock.publish,
       }
       if (pair !== null && key.kept) {
-        const told = (value: ChatState) => { state = value; for (const send of states) send(value) }
         yield* Effect.acquireRelease(Effect.sync(() => {
           const known = refusalOf(pair)
-          known.keepers.add(told)
-          if (known.said !== null) state = known.said
+          known.keepers.add(hear)
+          // A REFUSAL ALREADY SAID is what this reading knows from the start.
+          if (known.said !== null) {
+            state = known.said
+            heard = true
+          }
         }), () => Effect.sync(() => {
-          refusals.get(pair)?.keepers.delete(told)
+          refusals.get(pair)?.keepers.delete(hear)
           forget(pair)
         }))
       }
@@ -218,6 +260,8 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
           // It is not a refusal: the reader stays as it was built, at
           // `CHAT_OFF`, with nothing drawn and nothing to wait for, and the
           // registration it holds goes with the reading like an open one's.
+          // Its subscribers are told so: an attempt that ended having said
+          // nothing has heard `CHAT_OFF` and an empty transcript.
           const result = yield* Effect.result(
             Effect.provideService(chat.reading(to, observer), Scope.Scope, attempt).pipe(
               Effect.onExit(exit =>
@@ -227,6 +271,8 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
             ),
           )
           if (result._tag === "Success") {
+            if (!heard) hear(state)
+            transcribe()
             refused(null)
             answer()
             // A KEPT READING NEVER OPENS ANYTHING, so it is never asked: it
@@ -244,12 +290,12 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
           }
           const failure = result.failure
           const cause = failure._tag === "BusyFailure" ? failure.cause : undefined
-          state = { ...CHAT_OFF, status: "idle", unopened: {
+          hear({ ...CHAT_OFF, status: "idle", unopened: {
             what: "session" in to ? to.session : null,
             why: failure.message,
             ...(cause === undefined ? {} : { cause }),
-          } }
-          for (const send of states) send(state)
+          } })
+          transcribe()
           refused(state)
           answer()
           if (cause?.kind !== "capacity") return
@@ -275,22 +321,50 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
           return Effect.sync(() => { answers.delete(done) })
         })
       })
-      return { state: () => state, entries, clock, states, rows, pieces, open }
+      const listen = <A>(listeners: Set<Sink<A>>, send: Sink<A>) => {
+        listeners.add(send)
+        return () => { listeners.delete(send) }
+      }
+      return {
+        state: () => state,
+        entries,
+        clock,
+        onState: (send) => {
+          if (heard) send(state)
+          return listen(states, send)
+        },
+        // A SUBSCRIBER WAITING FOR ITS SNAPSHOT moves from `waiting` to `rows`
+        // when the transcript comes, so letting it go looks in both.
+        onRows: (send) => {
+          if (transcribed) {
+            send({ kind: "snapshot", entries: newest(entries) })
+            rows.add(send)
+          } else waiting.add(send)
+          return () => {
+            waiting.delete(send)
+            rows.delete(send)
+          }
+        },
+        // NOT HELD BACK: the pieces on the wire are a fresh reading's empty
+        // map until its first frame, and a piece is an acceleration of a row
+        // the transcript also carries whole.
+        onPieces: (send) => {
+          send({ kind: "snapshot", entries: [...clock.onWire()] })
+          return listen(pieces, send)
+        },
+        open,
+      } satisfies Reading
     }),
   })
 
   const subscribe = <A>(to: PanelAddress, connect: (
     value: Reading, send: Sink<A>,
-  ) => Set<Sink<A>>, asks = false) => Stream.callback<A, OpFailure>((queue) => Effect.gen(function*() {
+  ) => () => void, asks = false) => Stream.callback<A, OpFailure>((queue) => Effect.gen(function*() {
     const value = yield* RcMap.get(held, keyOf(to))
     const send: Sink<A> = (frame) => { Queue.offerUnsafe(queue, frame) }
     yield* Effect.acquireRelease(
-      Effect.sync(() => {
-        const listeners = connect(value, send)
-        listeners.add(send)
-        return listeners
-      }),
-      (listeners) => Effect.sync(() => { listeners.delete(send) }),
+      Effect.sync(() => connect(value, send)),
+      (release) => Effect.sync(release),
     )
     // A PAGE OPENED ON A CLOSED CONVERSATION ASKS FOR IT, as a page opened
     // after a reload does — once, on the state subscription, and never from a
@@ -300,18 +374,9 @@ export const readings = (ready: Effect.Effect<Pick<Chat, "reading" | "seats">>) 
   })).pipe(Stream.orDie)
 
   return {
-    state: { source: (to: PanelAddress) => subscribe<ChatState>(to, (value, send) => {
-      send(value.state())
-      return value.states
-    }, true) },
-    transcript: { source: (to: PanelAddress) => subscribe<Deltas<ChatEntry>>(to, (value, send) => {
-      send({ kind: "snapshot", entries: newest(value.entries) })
-      return value.rows
-    }) },
-    saying: { source: (to: PanelAddress) => subscribe<Deltas<Saying>>(to, (value, send) => {
-      send({ kind: "snapshot", entries: [...value.clock.onWire()] })
-      return value.pieces
-    }) },
+    state: { source: (to: PanelAddress) => subscribe<ChatState>(to, (value, send) => value.onState(send), true) },
+    transcript: { source: (to: PanelAddress) => subscribe<Deltas<ChatEntry>>(to, (value, send) => value.onRows(send)) },
+    saying: { source: (to: PanelAddress) => subscribe<Deltas<Saying>>(to, (value, send) => value.onPieces(send)) },
     page: (to: PanelAddress, before: number, limit: number) =>
       // SCOPED because an `RcMap.get` ACQUIRES a reference: the scope releases
       // it when the page is read, so a request does not pin the reading alive
