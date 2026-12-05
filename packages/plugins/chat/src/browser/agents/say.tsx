@@ -171,7 +171,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   createEffect(inner, (element) => {
     if (element === undefined || area === undefined) return
     const host = area
-    follower.watchContent(element)
+    follower.watch(element)
     follower.watch(host)
     follower.jump(true)
     return () => { follower.unwatch(element); follower.unwatch(host) }

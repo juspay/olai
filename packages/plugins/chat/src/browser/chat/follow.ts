@@ -62,12 +62,10 @@ export interface Follower {
   /** A scroller the view has just been handed, measured so the next event
    *  is compared with it. */
   readonly measure: (scroller: HTMLElement) => void
-  /** Watch a scroller's size: the area that can shrink. Held until
-   *  {@link unwatch} or until the owner is disposed. */
+  /** Watch an element's size: the scroller's area, which can shrink, or the
+   *  content, which grows. Held until {@link unwatch} or until the owner is
+   *  disposed. */
   readonly watch: (element: HTMLElement) => void
-  /** Watch the content: its size, and its changes, which is how a shrink
-   *  is heard before the browser's `scroll` event for it. */
-  readonly watchContent: (element: HTMLElement) => void
   readonly unwatch: (element: HTMLElement) => void
 }
 
@@ -91,24 +89,18 @@ export const createFollower = (at: FollowAt): Follower => {
   /** ...and how tall the content was then, so a fall in the top can be told
    *  to be the browser's ({@link scrolled}). */
   let seenHeight = Number.NaN
-  /** Whether the content was seen SHORTER than {@link seenHeight} since the
-   *  last look: read when the watched content changes, which is before the
-   *  browser's `scroll` event for the same change, so a shrink that more
-   *  words have already covered by the time that event runs is still known. */
-  let shrunk = false
   const startOf = (host: HTMLElement): number => {
     const rows = at.rows()
     if (rows === undefined || host === rows) return 0
     const top = rows.getBoundingClientRect().top
     return host === document.documentElement ? top + window.scrollY : top - host.getBoundingClientRect().top + host.scrollTop
   }
-  const measure = (host: HTMLElement): { readonly above: number; readonly top: number; readonly height: number; readonly shrunk: boolean } => {
+  const measure = (host: HTMLElement): { readonly above: number; readonly top: number; readonly height: number } => {
     const start = startOf(host)
-    const moved = { above: start - seenStart, top: host.scrollTop - seenTop, height: host.scrollHeight - seenHeight, shrunk }
+    const moved = { above: start - seenStart, top: host.scrollTop - seenTop, height: host.scrollHeight - seenHeight }
     seenStart = start
     seenTop = host.scrollTop
     seenHeight = host.scrollHeight
-    shrunk = false
     return moved
   }
   const atEnd = (host: HTMLElement): boolean => host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
@@ -143,15 +135,19 @@ export const createFollower = (at: FollowAt): Follower => {
     // A FALL THE BROWSER MADE BECAUSE THE CONTENT GOT SHORTER is not the
     // reader either. Rows leaving the top (the box's oldest turn, a tool's
     // detail folding shut) lower the most the top can be, and the browser
-    // lowers the top to fit — and by the time its `scroll` event runs, new
-    // words may already have made the content taller, even taller than it was.
-    // Content seen shorter since the last look ({@link shrunk}), or shorter
-    // still, is the browser's move: a follow still owed is honoured.
+    // lowers the top to fit; content still shorter when its `scroll` event
+    // runs is the browser's move, and a follow still owed is honoured.
     //
-    // THE LIMIT, chosen: a reader who scrolls up in the very event in which
+    // TWO LIMITS, chosen. A reader who scrolls up in the very event in which
     // the content got shorter cannot be told from the browser, and is pulled
-    // to the end once. Their next scroll up is theirs, and stops the follow.
-    if (following && moved.top < 0 && (moved.height < 0 || moved.shrunk)) {
+    // to the end once; their next scroll up is theirs, and stops the follow.
+    // And content that got shorter and then, before that event, taller than
+    // it was is read as a reader's scroll, and the follow is lost: telling it
+    // apart would mean reading the layout on every change while a reply
+    // streams, which costs every token a forced layout. No browser case is
+    // known to need it; if one is shown, hear that shrink without reading
+    // layout.
+    if (following && moved.top < 0 && moved.height < 0) {
       jump(true)
       return
     }
@@ -160,21 +156,7 @@ export const createFollower = (at: FollowAt): Follower => {
     following = atEnd(host)
   }
   const grown = new ResizeObserver(() => { if (following) jump(at.shown()) })
-  // THE SHRINK, HEARD EARLY: a change to the content is delivered at the next
-  // microtask, ahead of the rendering update that clamps the top and
-  // dispatches `scroll`. The content only, never a scroller (a page's is the
-  // whole document), and only while following, the one time a shrink is
-  // acted on.
-  const contents = new Set<HTMLElement>()
-  const changed = new MutationObserver(() => {
-    const host = at.scroller()
-    if (following && host !== undefined && host.scrollHeight < seenHeight) shrunk = true
-  })
-  const observeContents = () => {
-    changed.disconnect()
-    for (const element of contents) changed.observe(element, { childList: true, subtree: true, characterData: true, attributes: true })
-  }
-  onCleanup(() => { grown.disconnect(); changed.disconnect() })
+  onCleanup(() => grown.disconnect())
   return {
     following: () => following,
     arrive: () => { following = true },
@@ -183,7 +165,6 @@ export const createFollower = (at: FollowAt): Follower => {
     moved: () => { if (following) jump(at.shown()) },
     measure: (host) => { measure(host) },
     watch: (element) => grown.observe(element),
-    unwatch: (element) => { grown.unobserve(element); if (contents.delete(element)) observeContents() },
-    watchContent: (element) => { grown.observe(element); contents.add(element); observeContents() },
+    unwatch: (element) => grown.unobserve(element),
   }
 }

@@ -212,7 +212,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     // Content growing does NOT move `scrollTop`, so the browser fires no scroll
     // event for it: new text is followed from the follower's observer.
     watching = true
-    follower.watchContent(content)
+    follower.watch(content)
     // ... AND THE PANE ITSELF, which is the same fact from the other end.
     // Something above the transcript can take room away from it — a shelf
     // opening onto a subagent's calls ({@link ./Preview.tsx}), the strip

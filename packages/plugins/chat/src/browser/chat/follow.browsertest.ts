@@ -7,12 +7,11 @@
  * the layout: `scrollTop`, which the stand-in clamps to what its content allows
  * as a browser does; `scrollHeight`; `clientHeight`; the `scroll` event, which
  * Chromium dispatches at a rendering update rather than inside the write; and
- * the two observers, stubbed, whose callbacks a row calls where the browser
- * would — the `MutationObserver` at the microtask after a change, the
- * `ResizeObserver` after the `scroll` event. The rows' start is a number the
- * row moves, read through the same `getBoundingClientRect` the rule reads.
- * Whether a real browser orders those moments this way is the browser
- * suite's to show (`say_to_a_chat.feature`, `the_agent.feature`).
+ * the `ResizeObserver`, stubbed, whose callback a row calls where the browser
+ * would, after the `scroll` event. The rows' start is a number the row moves,
+ * read through the same `getBoundingClientRect` the rule reads. Whether a real
+ * browser orders those moments this way is the browser suite's to show
+ * (`say_to_a_chat.feature`, `the_agent.feature`).
  */
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
@@ -20,12 +19,9 @@ import { createRoot } from "solid-js"
 
 import { createFollower, type Follower } from "./follow.ts"
 
-/** Every observer made, so a row can say "the content changed size" and
- *  "the content changed". */
+/** Every observer made, so a row can say "the content changed size". */
 const resized: Array<() => void> = []
-const mutated: Array<() => void> = []
 const RealResize = globalThis.ResizeObserver
-const RealMutation = globalThis.MutationObserver
 const RealDocument = globalThis.document
 beforeAll(() => {
   // The rule asks whether its scroller is the document's own; here it never
@@ -37,16 +33,9 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver
-  globalThis.MutationObserver = class {
-    constructor(callback: () => void) { mutated.push(callback) }
-    observe() {}
-    disconnect() {}
-    takeRecords() { return [] }
-  } as unknown as typeof MutationObserver
 })
 afterAll(() => {
   globalThis.ResizeObserver = RealResize
-  globalThis.MutationObserver = RealMutation
   globalThis.document = RealDocument
 })
 
@@ -91,8 +80,6 @@ const scroller = (follow: () => Follower) => {
     },
     /** A person's own scroll. */
     reader: (next: number) => to(next),
-    /** The content's change, heard at the microtask after it. */
-    changed: () => { for (const callback of mutated) callback() },
     /** The content's size, heard after the `scroll` event. */
     observed: () => { for (const callback of resized) callback() },
     read: async () => { for (let i = 0; i < 4; i++) await Promise.resolve() },
@@ -135,17 +122,16 @@ const TABLE: ReadonlyArray<{
     atEnd: true,
   },
   {
-    name: "content gets shorter above, then taller than it was, before the scroll event: still following, at the end",
+    name: "THE SECOND LIMIT: content gets shorter above, then taller than it was, before the scroll event: read as a reader, and the follow is lost",
     run: async (area) => {
       area.content(600)
-      area.changed()
       area.content(1200)
       await area.read()
       area.observed()
       await area.read()
     },
-    following: true,
-    atEnd: true,
+    following: false,
+    atEnd: false,
   },
   {
     name: "something above the rows shrinks and the browser moves the top back by as much: still following, at the end",
@@ -206,7 +192,6 @@ const TABLE: ReadonlyArray<{
 for (const row of TABLE) {
   test(row.name, async () => {
     resized.length = 0
-    mutated.length = 0
     let follower: Follower | undefined
     const area = scroller(() => follower!)
     const dispose = createRoot((dispose) => {
