@@ -50,7 +50,7 @@
  * is the "show what you wrote" fallback, and marking it up is exactly what it
  * is refusing to do.
  */
-import type { Claims, Names } from "@olai/format"
+import { asking, noteAsked, tableOf, type ClaimKey, type Claims, type Names } from "@olai/format"
 import type { Element, ElementContent, Root, RootContent, Text } from "hast"
 
 import { NO_NEEDLES } from "@olai/markdown-ui/lit.ts"
@@ -109,7 +109,15 @@ export interface TitleRender {
  * on every keystroke is the cost this cache exists to refuse.
  */
 const plainTitles = new Map<string, TitleDrawing>()
-const renderings = new WeakMap<Claims, WeakMap<object, Map<string, TitleDrawing>>>()
+/** A rendered title and what it asked the table when it was drawn — noted
+ *  again when it is handed out from memory, as `./render.ts` does with a
+ *  block's (juspay/olai#766). The cache is keyed by the plain table. */
+interface RememberedTitle {
+  readonly drawing: TitleDrawing
+  readonly asked: ReadonlySet<ClaimKey>
+}
+const renderings = new WeakMap<Claims, WeakMap<object, Map<string, RememberedTitle>>>()
+const ASKED_NOTHING: ReadonlySet<ClaimKey> = new Set()
 const CACHE_LIMIT = 1024
 
 /**
@@ -193,20 +201,24 @@ export const renderTitle = (
   // whenever a file arrives or leaves — and every other title per claims
   // alone, as before.
   const names = options.names !== undefined && mayHoldWikilink(title) ? options.names : undefined
-  let byNames = claims === undefined ? undefined : renderings.get(claims)
+  const table = claims === undefined ? undefined : tableOf(claims)
+  let byNames = table === undefined ? undefined : renderings.get(table)
   if (byNames === undefined) {
     byNames = new WeakMap()
-    if (claims !== undefined) renderings.set(claims, byNames)
+    if (table !== undefined) renderings.set(table, byNames)
   }
   const namespace: object = names ?? byNames
   let rendered = byNames.get(namespace)
   if (rendered === undefined) {
     rendered = new Map()
-    if (claims !== undefined) byNames.set(namespace, rendered)
+    if (table !== undefined) byNames.set(namespace, rendered)
   }
   const key = `${links ? "a" : "n"}\n${from}\n${needles.join("\u0000")}\n${title}`
   const hit = rendered.get(key)
-  if (hit !== undefined) return hit
+  if (hit !== undefined) {
+    if (claims !== undefined) noteAsked(claims, hit.asked)
+    return hit.drawing
+  }
 
   // Not cached: this is what the title looks like WHILE the chunk is coming,
   // and a cache is exactly the thing that would still be handing it out
@@ -221,7 +233,12 @@ export const renderTitle = (
     return { html: escapeHtml(title), waiting: markdownWaiting() }
   }
 
-  return remember(rendered, key, build(claims, title, from, links, needles, names))
+  const noting = table === undefined ? undefined : asking(table)
+  const drawing = finished(build(noting?.claims, title, from, links, needles, names))
+  if (claims !== undefined && noting !== undefined) noteAsked(claims, noting.asked)
+  if (rendered.size >= CACHE_LIMIT) rendered.clear()
+  rendered.set(key, { drawing, asked: noting?.asked ?? ASKED_NOTHING })
+  return drawing
 }
 
 const remember = (

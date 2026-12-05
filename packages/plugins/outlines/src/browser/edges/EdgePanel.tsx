@@ -196,7 +196,7 @@ export function EdgePanel(props: {
       </Show>
 
       <Shortlist
-        claims={servedDirectory()?.claims()}
+        table={servedDirectory()?.asked}
         nodes={createSearch}
         query={props.query}
         label={words().placeholder}

@@ -19,6 +19,7 @@ import { servedDirectory } from "../vault.ts"
 import { For, Show } from "solid-js"
 
 import { renderTitle } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { TESTID } from "../../testids.ts"
 import { Reference } from "./Reference.tsx"
@@ -67,7 +68,7 @@ export function ContextChips(props: {
                     to resolve an address against either. `links` false
                     because the Reference is a <button>. */}
                 <TitleHtml
-                  drawing={renderTitle(servedDirectory()?.claims(), node().title, "", { links: false })}
+                  drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, node().title, "", { links: false }))}
                 />
               </Reference>
               <Show when={props.onRemove}>

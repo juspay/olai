@@ -61,6 +61,7 @@ import type { Accessor, Signal } from "solid-js"
 import type { Moved } from "@olai/format"
 
 import { renderTitle } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { Shortlist, type ShortlistTestids } from "olai-plugin-search/ui/Shortlist.tsx"
 import { createSearch } from "../search.ts"
@@ -147,16 +148,16 @@ export function MovePicker(props: {
             address reads as written. */}
         <span class="text-ink">
           <TitleHtml
-            drawing={renderTitle(servedDirectory()?.claims(), props.moved.title, props.moved.file, {
+            drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, props.moved.title, props.moved.file, {
               links: false,
-            })}
+            }))}
           />
         </span>{" "}
         under…
       </p>
 
       <Shortlist
-        claims={servedDirectory()?.claims()}
+        table={servedDirectory()?.asked}
         nodes={createSearch}
         query={props.query}
         label="Search for where to move it"

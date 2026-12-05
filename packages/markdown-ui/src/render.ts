@@ -39,7 +39,7 @@
  * without waiting for anything, which is what keeps a tree of rows off this
  * path entirely.
  */
-import type { Claims, Names } from "@olai/format"
+import { asking, noteAsked, tableOf, type ClaimKey, type Claims, type Names } from "@olai/format"
 import { styleTags } from "./tags.ts"
 import type { Element } from "hast"
 import type { Root } from "hast"
@@ -60,6 +60,19 @@ interface Rendered {
 }
 
 /**
+ * WHAT A DRAWING ASKED THE TABLE rides beside it: the cache is keyed by the
+ * plain table (`tableOf`), whichever view a caller drew through, and a
+ * drawing handed out from memory notes again what it read when it was made
+ * (`noteAsked`) — so a reader that asks through a noting view is told the
+ * same keys either way, and is woken when one of those answers moves
+ * (juspay/olai#766).
+ */
+interface Remembered {
+  readonly rendered: Rendered
+  readonly asked: ReadonlySet<ClaimKey>
+}
+
+/**
  * Keyed by shape, the text, AND the file it is in: the file decides where a
  * relative picture points, and shape rides the key so a title that cached a
  * full document would not poison every later note of that text. The languages
@@ -77,7 +90,7 @@ interface Rendered {
  * cap is a whole-cache drop rather than an eviction policy — an LRU here would
  * be more machinery than the thing it manages.
  */
-const renderings = new WeakMap<Claims, WeakMap<object, Map<string, Rendered>>>()
+const renderings = new WeakMap<Claims, WeakMap<object, Map<string, Remembered>>>()
 const CACHE_LIMIT = 512
 
 const keyFor = (
@@ -123,13 +136,14 @@ const renderingOf = (
   asked: Asked = NOTHING_ASKED,
 ): Rendered => {
   if (claims === undefined) return render(claims, source, from, shape, names, asked)
-  let revisions = renderings.get(claims)
+  const table = tableOf(claims)
+  let revisions = renderings.get(table)
   if (revisions === undefined) {
     revisions = new WeakMap()
-    renderings.set(claims, revisions)
+    renderings.set(table, revisions)
   }
   // The name index's identity scopes the cache; it must not move heading IDs.
-  const namespace = names ?? claims
+  const namespace = names ?? table
   let rendered = revisions.get(namespace)
   if (rendered === undefined) {
     rendered = new Map()
@@ -137,11 +151,16 @@ const renderingOf = (
   }
   const key = keyFor(shape, from, source) + askedKey(asked)
   const hit = rendered.get(key)
-  if (hit !== undefined) return hit
+  if (hit !== undefined) {
+    noteAsked(claims, hit.asked)
+    return hit.rendered
+  }
 
-  const result = render(claims, source, from, shape, names, asked)
+  const noting = asking(table)
+  const result = render(noting.claims, source, from, shape, names, asked)
+  noteAsked(claims, noting.asked)
   if (rendered.size >= CACHE_LIMIT) rendered.clear()
-  rendered.set(key, result)
+  rendered.set(key, { rendered: result, asked: noting.asked })
   return result
 }
 

@@ -40,7 +40,7 @@ export function Note(props: {
       data-open={props.open === true ? "true" : undefined}
     >
       <Markdown names={servedDirectory()?.names()}
-            claims={servedDirectory()?.claims()}
+        table={servedDirectory()?.asked}
         source={props.desc}
         from={props.from}
         class={`olai-md-compact ${props.class ?? ""}`}

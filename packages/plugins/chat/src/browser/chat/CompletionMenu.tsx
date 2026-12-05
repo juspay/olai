@@ -37,6 +37,7 @@ import { createMemo, For, Show } from "solid-js"
 
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { renderTitle, sameDrawing } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { type Completing, requiresSelection } from "./completion.ts"
 import type { Taking } from "@olai/web/client/settled.ts"
@@ -106,14 +107,16 @@ export interface MenuRow {
  *  (`../search/Result.tsx`, the same arrangement). */
 function RowLabel(props: { readonly row: MenuRow }) {
   const drawing = createMemo(
-    () =>
-      props.row.from === undefined
+    () => {
+      const from = props.row.from
+      return from === undefined
         ? undefined
-        : renderTitle(servedDirectory()?.claims(), props.row.label, props.row.from, {
+        : throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, props.row.label, from, {
           // The row is a <button>: nested anchors are invalid markup, so a
           // markdown link in a title is unwrapped the way a search row's is.
           links: false,
-        }),
+        }))
+    },
     {
       equals: (was, now) =>
         was === undefined || now === undefined
@@ -210,7 +213,7 @@ export function CompletionMenu(props: {
                     when the row is copied or read aloud, and `ml-2` is neither. */}
                 <RowLabel row={row()} />{" "}
                 <span class="ml-1 text-muted">{row().hint}</span>
-                {" "}<Show when={row().place}>{place => <PlaceLine claims={servedDirectory()?.claims()} place={place()} faces={crumbMarks()} />}</Show>
+                {" "}<Show when={row().place}>{place => <PlaceLine table={servedDirectory()?.asked} place={place()} faces={crumbMarks()} />}</Show>
               </button>
             </li>
           </>

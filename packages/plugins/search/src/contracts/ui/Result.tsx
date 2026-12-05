@@ -76,7 +76,7 @@
  * rule on a row, for the drawer's own reason: a tree of titles must not double
  * in height to say something nobody asked to see.
  */
-import type { Claims } from "@olai/format"
+import { type AskTable, throughTable } from "@olai/markdown-ui/table.ts"
 import { createMemo, For, Show } from "solid-js"
 import { Dynamic, type JSX } from "@solidjs/web"
 
@@ -116,7 +116,9 @@ export interface RowTestids {
 export function Result(props: {
   readonly href?: string
   readonly onNavigate?: () => void
-  readonly claims: Claims | undefined;
+  /** The directory's door onto the file-kinds table (`@olai/markdown-ui`'s
+   *  `table.ts`), which the titles are drawn through. */
+  readonly table: AskTable | undefined;
   readonly label: string
   /** A mark drawn before the label — the kind of place a row opens, where the
    *  row's contributor has one to say. */
@@ -161,10 +163,10 @@ export function Result(props: {
     () => {
       const from = props.from
       if (from === undefined) return undefined
-      return renderTitle(props.claims, props.label, from, {
+      return throughTable(props.table, (claims) => renderTitle(claims, props.label, from, {
         needles: props.needles,
         links: false,
-      })
+      }))
     },
     {
       equals: (was, now) =>
@@ -218,8 +220,8 @@ export function Result(props: {
       <Show when={props.place}>
         {place => {
           const parts = () => { const value = place(); return typeof value === "string" ? undefined : value }
-          return <Show when={parts()} fallback={<span class="w-full min-w-0 truncate text-caption text-muted" data-testid={props.testids.place}><TitleHtml drawing={renderTitle(props.claims, String(place()), "", { links: false })} /></span>}>
-            {value => <PlaceLine claims={props.claims} place={value()} faces={props.faces} testid={props.testids.place} />}
+          return <Show when={parts()} fallback={<span class="w-full min-w-0 truncate text-caption text-muted" data-testid={props.testids.place}><TitleHtml drawing={throughTable(props.table, (claims) => renderTitle(claims, String(place()), "", { links: false }))} /></span>}>
+            {value => <PlaceLine table={props.table} place={value()} faces={props.faces} testid={props.testids.place} />}
           </Show>
         }}
       </Show>

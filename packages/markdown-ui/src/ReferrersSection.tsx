@@ -74,13 +74,14 @@
  */
 import { createSignal, For, onCleanup, Show } from "solid-js"
 
-import { type Claims, type Reference, type Way, WAYS } from "@olai/format"
+import { type Reference, type Way, WAYS } from "@olai/format"
 import type { AnyTestId } from "@olai/ui-primitives/testids.ts"
 import type { ReferrerMemory } from "@olai/ui-primitives/referrer-memory.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 
 import { TitleHtml } from "./TitleHtml.tsx"
 import { renderTitle } from "./title.ts"
+import { type AskTable, throughTable } from "./table.ts"
 
 /** One row of the section, already shaped by the caller: where it opens, what
  *  it is called there, and — for a record — the outline it was written in. */
@@ -175,8 +176,9 @@ export type { ReferrerMemory } from "@olai/ui-primitives/referrer-memory.ts"
 export interface ReferrersSectionProps {
   /** The references, in `@olai/format`'s one wire shape. */
   readonly found: ReadonlyArray<Reference>
-  /** The set's claims, for rendering titles' `#tags`. */
-  readonly claims: Claims | undefined
+  /** The directory's door onto the file-kinds table, for rendering titles'
+   *  `#tags` (`./table.ts`). */
+  readonly table: AskTable | undefined
   /** The ways this page draws, in the order the rows appear — built from
    *  {@link makeReferrerWays} over the page's own testids, so the labels are
    *  the shared ones and the totality is the format's. */
@@ -305,7 +307,7 @@ export function ReferrersSection(props: ReferrersSectionProps) {
                               (`./title.ts`) — inside the anchor, so its links
                               stay unwrapped (`links` false). */}
                           <TitleHtml
-                            drawing={renderTitle(props.claims, row().calls, row().callsFrom, { links: false })}
+                            drawing={throughTable(props.table, (claims) => renderTitle(claims, row().calls, row().callsFrom, { links: false }))}
                           />
                         </a>
                       </Tip>

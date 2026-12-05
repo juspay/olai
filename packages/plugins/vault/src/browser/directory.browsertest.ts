@@ -763,3 +763,26 @@ test("the name index is not rebuilt when a kind no served path falls under leave
   expect(directory.kindOf("house.olai")).toBeNull()
   directory.stop()
 })
+
+test("a kind leaving wakes exactly the drawings that name a file of it", () => {
+  // N invented texts, one in ten linking a csv file, each asked through the
+  // door the way a drawing asks: what is the file each of its links names.
+  // (The drawing itself is `@olai/markdown-ui`'s, and what it asks the table
+  // is held there, in `render.test.ts`: its parser cannot load under the
+  // browser condition this file needs, because its entity decoder reaches for
+  // a `document` the test has none of.) The csv kind leaves; exactly the ones
+  // that named a csv file run again, once.
+  const N = 40
+  const linked = (at: number): string => at % 10 === 0 ? `figures-${at}.csv` : `plan-${at}.md`
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const readers = counted(directory, Object.fromEntries(
+    Array.from({ length: N }, (_, at) => [String(at), (claims: Claims) => fileKind(claims, linked(at))]),
+  ))
+  const woken = readers.since(() => directory.publishClaims(kindsFrame("csv")))
+  expect(Object.entries(woken).filter(([, count]) => count > 0).map(([at]) => Number(at)).sort((a, b) => a - b))
+    .toEqual(Array.from({ length: N }, (_, at) => at).filter((at) => at % 10 === 0))
+  expect(Object.values(woken).every((count) => count <= 1)).toBe(true)
+  readers.stop()
+  directory.stop()
+})

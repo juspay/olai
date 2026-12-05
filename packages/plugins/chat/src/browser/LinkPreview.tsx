@@ -62,7 +62,7 @@ function Turns(props: { readonly chat: Chat }) {
       const entry = props.chat.entry(key)
       const text = () => { const said = entry(); return said?.kind === "user" || said?.kind === "agent" ? said.text : "" }
       return <div class="text-sm"><span class="text-xs text-muted">{entry()?.kind === "user" ? "You" : "Agent"}</span>
-        <Markdown claims={servedDirectory()?.claims()} names={servedDirectory()?.names()} from="" source={text()} class="olai-md-compact line-clamp-3" />
+        <Markdown table={servedDirectory()?.asked} names={servedDirectory()?.names()} from="" source={text()} class="olai-md-compact line-clamp-3" />
       </div>
     }}</For></div>
     <Show when={keys().length === 0}><p class="text-sm text-muted">No turns yet.</p></Show>

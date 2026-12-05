@@ -282,7 +282,7 @@ function Known(props: { readonly plugin: Defined; readonly file?: string; readon
               is cut here exactly as the note page cuts it (`@olai/format`'s
               `proseIn`). */}
           <div data-testid={TESTID.pageReadme}>
-            <Markdown claims={undefined} from={`${source().folder}${PLUGIN_README_FILE}`} source={proseIn(source().readme ?? "")} class="olai-md" />
+            <Markdown from={`${source().folder}${PLUGIN_README_FILE}`} source={proseIn(source().readme ?? "")} class="olai-md" />
           </div>
         </Block>
       </Show>

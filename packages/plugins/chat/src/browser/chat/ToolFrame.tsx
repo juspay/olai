@@ -455,7 +455,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
         <Show when={armedOf(props.entry)?.report}>
           {(report) => (
             <Markdown
-            claims={servedDirectory()?.claims()}
+              table={servedDirectory()?.asked}
               names={servedDirectory()?.names()}
               source={report()}
               from=""

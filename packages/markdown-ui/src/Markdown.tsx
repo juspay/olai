@@ -40,7 +40,7 @@ import { intentOf } from "@olai/surface"
  * document whose renderer never came would otherwise be a page of source with
  * no explanation.
  */
-import { type Claims, type Names, wikilinkPath } from "@olai/format"
+import { asking, noteAsked, tableOf, type ClaimKey, type Claims, type Names, wikilinkPath } from "@olai/format"
 import { createComponent, createEffect, createMemo, createRoot, getOwner, onCleanup, runWithOwner, Show } from "solid-js"
 import { insert, type JSX } from "@solidjs/web"
 
@@ -54,6 +54,18 @@ import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
 import { EMBED_ATTRIBUTE } from "./rewrite/embeds.ts"
 import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
+import type { AskTable } from "./table.ts"
+
+/** A block's drawing and the answers it read off the table to make it. */
+interface Drawn {
+  readonly html: string
+  readonly asked: ReadonlySet<ClaimKey>
+}
+const ASKED_NOTHING: ReadonlySet<ClaimKey> = new Set()
+/** The same drawing: the same HTML, made from the same answers. */
+const sameDrawn = (was: Drawn | undefined, now: Drawn | undefined): boolean =>
+  was === now || (was !== undefined && now !== undefined && was.html === now.html
+    && was.asked.size === now.asked.size && [...was.asked].every((key) => now.asked.has(key)))
 
 /**
  * A DRAWING FOR A FENCE — what a caller hands {@link Markdown} for a language,
@@ -88,7 +100,9 @@ const own = <E extends Element>(container: HTMLElement | undefined, selector: st
   })
 
 export function Markdown(props: {
-  readonly claims: Claims | undefined
+  /** The served directory's door onto the file-kinds table (`./table.ts`),
+   *  or absent with no directory: the text is then drawn with no table. */
+  readonly table?: AskTable
   readonly source: string
   /** The directory's name index, which holds its membership too: identity
    *  changes only when a path arrives or leaves. */
@@ -135,21 +149,44 @@ export function Markdown(props: {
   const fenceLanguages = (): ReadonlySet<string> | undefined =>
     props.fences === undefined || props.fences.size === 0 ? undefined : new Set(props.fences.keys())
   const asked = () => ({ fences: fenceLanguages(), tags: props.tags === true, embeds: props.embeds !== undefined })
+  /** The drawing, made with the table it is handed. */
+  const draw = (claims: Claims | undefined): string =>
+    props.live === true
+      ? renderStreaming(claims, props.source, props.from)
+      : props.landing !== undefined
+        ? renderLineLanding(claims, props.source, props.from, props.landing.line, props.landing.needles, undefined, asked())
+        : renderMarkdown(claims, props.source, props.from, undefined, asked())
   // `markdownReady()` both answers and asks — reading it here is what starts
   // the fetch, and what re-runs this memo when the file lands.
-  const rendered = createMemo(() =>
-    markdownReady()
-      ? props.live === true
-        ? renderStreaming(props.claims, props.source, props.from)
-        : props.landing !== undefined
-          ? renderLineLanding(props.claims, props.source, props.from, props.landing.line, props.landing.needles, undefined, asked())
-          : renderMarkdown(props.claims, props.source, props.from, undefined, asked())
-      : undefined
-  )
+  //
+  // DRAWN THROUGH THE DOOR, so this memo is woken by the answers the drawing
+  // read off the table and by nothing else in it — and it keeps those keys,
+  // which the decoration below reads too (juspay/olai#766).
+  const rendered = createMemo((): Drawn | undefined => {
+    if (!markdownReady()) return undefined
+    const table = props.table
+    if (table === undefined) return { html: draw(undefined), asked: ASKED_NOTHING }
+    return table((claims) => {
+      const noting = asking(claims)
+      const html = draw(noting.claims)
+      noteAsked(claims, noting.asked)
+      return { html, asked: noting.asked }
+    })
+  }, { equals: sameDrawn })
   const html = createMemo(() => {
-    const value = rendered()
+    const value = rendered()?.html
     return value !== undefined && props.excerpt ? markdownExcerpt(value, props.excerpt) : value
   })
+  /** The plain table for a callback below, read through the door with the
+   *  keys the drawing asked — so the callback is run again when one of those
+   *  answers moves, and reads a plain value when it is. */
+  const plainTable = (): Claims | undefined => {
+    const keys = rendered()?.asked ?? ASKED_NOTHING
+    return props.table?.((claims) => {
+      noteAsked(claims, keys)
+      return tableOf(claims)
+    })
+  }
   // The directory's name index changes link decoration, never the rendered
   // selection/details state. Both loops write what the rewrite pass wrote into
   // the tree, from the same answer it drew it from (./rewrite/links.ts,
@@ -160,7 +197,7 @@ export function Markdown(props: {
       // The rendering is read for the DEPENDENCY: new HTML is new elements to
       // bring in step, and so is a move in the index they are decorated from.
       html()
-      return { names: props.names, claims: props.claims, from: props.from }
+      return { names: props.names, claims: plainTable(), from: props.from }
     },
     ({ names, claims, from }) => {
       // A STANDARD LINK is a path, and a name only when that path names no
@@ -244,7 +281,7 @@ export function Markdown(props: {
   createEffect(
     () => {
       html()
-      return { faceFor: props.embeds, names: props.names, claims: props.claims, from: props.from }
+      return { faceFor: props.embeds, names: props.names, claims: plainTable(), from: props.from }
     },
     ({ faceFor, names, claims, from }) => {
       const placed = new Set<HTMLElement>()

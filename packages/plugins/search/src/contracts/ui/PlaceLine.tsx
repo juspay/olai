@@ -1,5 +1,5 @@
 /** The shared place drawing, including chat and title completions. */
-import type { Claims } from "@olai/format"
+import { type AskTable, throughTable } from "@olai/markdown-ui/table.ts"
 import type { Hung } from "@olai/plugin-api"
 import type { NodeFace } from "olai-plugin-outlines/slots"
 import { For, Show } from "solid-js"
@@ -21,13 +21,13 @@ const Separator = () => <span data-place="separator" class="shrink-0 whitespace-
  *  crumb the answer carried no id for cannot name a node for a face, so the
  *  face is not attempted rather than hung on a guess. */
 function Crumb(props: {
-  readonly claims: Claims | undefined
+  readonly table: AskTable | undefined
   readonly crumb: PlaceCrumb
   readonly faces?: CrumbFaces
 }) {
   return (
     <span class="inline-flex min-w-0 items-center gap-0.5">
-      <TitleHtml class="min-w-0 truncate" drawing={renderTitle(props.claims, props.crumb.title, "", { links: false })} />
+      <TitleHtml class="min-w-0 truncate" drawing={throughTable(props.table, (claims) => renderTitle(claims, props.crumb.title, "", { links: false }))} />
       <Show when={props.crumb.id}>
         {id => <For each={props.faces ?? []}>
           {(one) => {
@@ -41,7 +41,7 @@ function Crumb(props: {
 }
 
 export function PlaceLine(props: {
-  readonly claims: Claims | undefined; readonly place: Place; readonly testid?: string
+  readonly table: AskTable | undefined; readonly place: Place; readonly testid?: string
   readonly faces?: CrumbFaces
 }) {
   // The two parts are THIS line's opinion of the same list, not a second shape
@@ -53,9 +53,9 @@ export function PlaceLine(props: {
     <span class="shrink-0" data-place="file">{props.place.file}</span>
     <Show when={middle().length > 0}>
       <span class="flex min-w-0 items-center overflow-hidden" data-place="middle"><Separator />
-        <For each={middle()}>{(crumb, at) => <><Show when={at() > 0}><span class="shrink-0 whitespace-pre">{" · "}</span></Show><Crumb claims={props.claims} crumb={crumb} faces={props.faces} /></>}</For>
+        <For each={middle()}>{(crumb, at) => <><Show when={at() > 0}><span class="shrink-0 whitespace-pre">{" · "}</span></Show><Crumb table={props.table} crumb={crumb} faces={props.faces} /></>}</For>
       </span>
     </Show>
-    <Show when={nearest()}>{crumb => <span class="flex max-w-[45%] min-w-0 shrink-0 items-center overflow-hidden" data-place="nearest"><Separator /><Crumb claims={props.claims} crumb={crumb()} faces={props.faces} /></span>}</Show>
+    <Show when={nearest()}>{crumb => <span class="flex max-w-[45%] min-w-0 shrink-0 items-center overflow-hidden" data-place="nearest"><Separator /><Crumb table={props.table} crumb={crumb()} faces={props.faces} /></span>}</Show>
   </span>
 }

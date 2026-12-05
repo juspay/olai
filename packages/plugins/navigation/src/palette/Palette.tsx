@@ -51,7 +51,7 @@ import { actionHref } from "./items.ts"
  * one); an adapter's prefix answers its own refusal, which lands in the same
  * row.
  */
-import { fileClaims } from "../pages.ts"
+import { fileTable } from "../pages.ts"
 import type {} from "olai-plugin-search/box"
 import { paletteCrumbs, paletteOnly } from "../faces.ts"
 import { TESTID } from "olai-plugin-navigation/testids"
@@ -1328,7 +1328,7 @@ export function Palette(props: {
                     {(item, index) => (
                       <li>
                         <Result
-                          claims={fileClaims()}
+                          table={fileTable()}
                           href={actionHref(router.routes, item().action)}
                           onNavigate={navigated}
                           label={item().label}

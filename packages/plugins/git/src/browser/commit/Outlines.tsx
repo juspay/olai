@@ -26,6 +26,7 @@ import { For, Show } from "solid-js"
 
 import { GLYPH, SAID } from "olai-plugin-outlines/changes"
 import { renderTitle, type TitleRender } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { Moved } from "./Moved.tsx"
 import { HOW, HOW_TONE, localOf } from "./said.ts"
@@ -114,7 +115,7 @@ export function Outlines(props: {
                         naming an address is spelled as written (the
                         `../search/row.ts` contract). */}
                     <span class="min-w-0 truncate">
-                      <TitleHtml drawing={renderTitle(servedDirectory()?.claims(), change.title, change.file, linksOf(change.title))} />
+                      <TitleHtml drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, change.title, change.file, linksOf(change.title)))} />
                     </span>
                     <span class="ml-auto shrink-0 text-label text-muted">
                       {SAID[change.sort]}

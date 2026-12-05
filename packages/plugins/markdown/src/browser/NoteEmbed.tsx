@@ -78,7 +78,7 @@ function NoteEmbed(props: {
       <Show when={shown() !== undefined}>
         <Markdown
           names={servedDirectory()?.names()}
-          claims={servedDirectory()?.claims()}
+          table={servedDirectory()?.asked}
           source={shown() ?? ""}
           from={props.file}
           tags

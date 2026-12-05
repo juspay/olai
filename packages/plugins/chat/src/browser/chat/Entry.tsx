@@ -227,7 +227,7 @@ function AgentSaid(props: { readonly entry: Extract<ChatEntry, { kind: "agent" }
        component at all. */
     <div ref={element => { said = element }}>
       <Markdown
-        claims={servedDirectory()?.claims()}
+        table={servedDirectory()?.asked}
         names={servedDirectory()?.names()}
         source={shown()}
         from={AGENT_WROTE_IT}

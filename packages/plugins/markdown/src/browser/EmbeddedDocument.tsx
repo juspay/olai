@@ -15,7 +15,7 @@ export function EmbeddedDocument(props: {readonly file: string}) {
   // A PRESS ON A TAG in the note opens the palette searching for it, as on
   // the document's own page (`./tags.ts`).
   return <div data-tag-seek="true" onClick={seekPressedTag}>
-    <Show when={served()}>{entry => <Markdown names={servedDirectory()?.names()} claims={servedDirectory()?.claims()} source={proseIn(entry().text)} from={props.file} class="olai-md-compact" testid={TESTID.documentBody} tags embeds={embedsWithin([props.file])} />}</Show>
+    <Show when={served()}>{entry => <Markdown names={servedDirectory()?.names()} table={servedDirectory()?.asked} source={proseIn(entry().text)} from={props.file} class="olai-md-compact" testid={TESTID.documentBody} tags embeds={embedsWithin([props.file])} />}</Show>
     <Show when={document()?.refused}><BodyRefused /></Show>
   </div>
 }

@@ -48,7 +48,8 @@ import { usePaneId } from "olai-plugin-navigation/routing"
  * split the two would answer half the question twice (`referencesOf` reads it
  * that way round).
  */
-import type { Claims, PageReading, Reference } from "@olai/format"
+import type { PageReading, Reference } from "@olai/format"
+import type { AskTable } from "@olai/markdown-ui/table.ts"
 import { createMemo, Show, untrack, type Accessor } from "solid-js"
 import { TESTID } from "olai-plugin-markdown/testids"
 
@@ -63,7 +64,7 @@ export function Referrers(props: {
    *  reading OF this file. */
   readonly file: string
   readonly reading: Accessor<PageReading | undefined>
-  readonly claims: Claims | undefined
+  readonly table: AskTable | undefined
   readonly memory: ReferrerMemory | undefined
   readonly href: (route: Route) => string
 }) {
@@ -81,7 +82,7 @@ export function Referrers(props: {
     // page), and a page reused from one document to another gets a NEW
     // element rather than the reader's answer about the first.
     <Show when={found().length > 0 ? props.file : undefined} keyed>
-      {(file) => <Section file={file} found={found} claims={props.claims} href={props.href} reading={reading} memory={props.memory} />}
+      {(file) => <Section file={file} found={found} table={props.table} href={props.href} reading={reading} memory={props.memory} />}
     </Show>
   )
 }
@@ -93,7 +94,7 @@ export function Referrers(props: {
 function Section(props: {
   readonly file: string
   readonly found: () => ReadonlyArray<Reference>
-  readonly claims: Claims | undefined
+  readonly table: AskTable | undefined
   readonly href: (route: Route) => string
   readonly reading: Accessor<PageReading | undefined>
   readonly memory: ReferrerMemory | undefined
@@ -112,7 +113,7 @@ function Section(props: {
   return (
     <ReferrersSection
       found={props.found()}
-      claims={props.claims}
+      table={props.table}
       ways={makeReferrerWays({
         see: TESTID.documentSeeRefs,
         mention: TESTID.documentMentionRefs,
