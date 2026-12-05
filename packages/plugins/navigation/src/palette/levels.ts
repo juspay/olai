@@ -135,7 +135,14 @@ export interface PaletteValue<H = unknown> extends LevelBase {
    *  no room at all and gives way first; the typed line, the body's own fixed
    *  lines and the footer keep theirs, so a submit is still in the window. A
    *  body that keeps padding on its scroller keeps that much, so it puts it on
-   *  what the scroller holds. */
+   *  what the scroller holds.
+   *
+   *  A METHOD, NOT A `readonly` PROPERTY, and {@link submit} likewise: the two
+   *  take `held: H`, and TypeScript checks a method's parameters both ways
+   *  where a function property's are checked strictly. That is what lets a
+   *  level holding a particular `H` (the quick send's chat) still be a
+   *  `PaletteLevel`, whose value is `PaletteValue<unknown>`. TypeScript has no
+   *  `readonly` for a method signature; nothing reassigns either. */
   body?(held: H): JSX.Element
   /**
    * A SECOND WAY TO SUBMIT, named: drawn as a second button beside the first

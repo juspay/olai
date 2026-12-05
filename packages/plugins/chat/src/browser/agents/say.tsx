@@ -27,7 +27,7 @@
  * shared with the chat's own box (`../chat/message-draft.ts`'s `draftIn`).
  */
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Accessor } from "solid-js"
-import type { PaletteGroup, PaletteItem, PaletteOption, PaletteValue } from "olai-plugin-navigation/contract"
+import type { PaletteGroup, PaletteItem, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { agentIn, type AgentStanding, type AskEntry } from "olai-plugin-chat/wire"

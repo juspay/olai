@@ -12,15 +12,6 @@ import { setSidebarOpen } from "./shell.ts"
 import { children, For, Show } from "solid-js"
 import { regions,type SidebarRegionProps } from "./contract.ts"
 
-/**
- * EVERY PRESS IN THE SIDEBAR GOES TO A PLACE: the column says so once, on its
- * own container, with navigation's mark (`olai-plugin-navigation/places`),
- * and navigation reads it off the pressed link. A region another plugin puts
- * here — today's or a later one — is covered without that plugin doing
- * anything, and nothing in here names the plugin that keeps the tabs. The
- * folded strip says the same (`./Rail.tsx`).
- */
-
 function Regions(props: { at: string; props: SidebarRegionProps }) {
   return <For each={props.props.slots.read(regions).filter(({ value }) => value.at === props.at)}>{({ value }) => <value.Body {...props.props} />}</For>
 }
@@ -59,6 +50,13 @@ export function Sidebar(props: SidebarRegionProps) {
           "md:h-[calc(100dvh-var(--height-header))] md:w-full md:translate-x-0",
         ]}
         data-testid={TESTID.sidebar}
+        // EVERY PRESS IN THE SIDEBAR GOES TO A PLACE: the column says so once,
+        // on its own container, with navigation's mark
+        // (`olai-plugin-navigation/places`), and navigation reads it off the
+        // pressed link. A region another plugin puts here — today's or a later
+        // one — is covered without that plugin doing anything, and nothing in
+        // here names the plugin that keeps the tabs. The folded strip says the
+        // same (`./Rail.tsx`).
         {...PRESSES_GO_TO_PLACES}
         data-open={props.open ? "true" : "false"}
       >
