@@ -107,7 +107,10 @@ export const screenStill = (router: Pick<Router, "workspace">): (() => boolean) 
   return () => router.workspace() === started
 }
 
-/** How a gesture landed — the table {@link goToPlace} is held to. */
+/** How a gesture landed — the answer {@link goToPlace} gives so that its
+ *  table (`./places.test.ts`) can be held to it, and FOR THE TABLE ONLY: no
+ *  caller branches on it, because where a place landed is the rule's
+ *  business and not the asker's. The router drops it. */
 export type Arrival = "brought forward" | "opened in a tab" | "in place"
 
 /** The doors the rule spends: the tab owner, when there is one, and the
