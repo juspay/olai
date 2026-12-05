@@ -68,16 +68,26 @@ export type Finding =
  *  itself. A caller with a different opening — a chat's pair — names it. */
 export const openingOf = (found: Finding): Workspace => "page" in found ? lone(found.page) : found.whole
 
-/** WHERE `workspace` SHOWS WHAT `found` NAMES, by address: the pane that shows
- *  the page; for a layout that is the same pages in the same order — what a
- *  saved layout is, widths and focus left out — the pane it has focused
- *  already, so bringing it forward moves nothing in it. `-1` where it does
- *  not show it. The one reading of "already shows it", for navigation's
- *  third step and for the tab owner's first. */
-export const shownIn = (href: (route: Route) => string, workspace: Workspace, found: Finding): number => {
+/** TWO READINGS OF "THE SAME PAGE", named where "already shows it" is read.
+ *  Pass one to {@link shownIn}:
+ *
+ *   - {@link sameAddress}: the same address, so a pane narrowed by a filter is
+ *     another page. Going to a place and the tab owner read this one;
+ *   - the router's own `routes.samePage`: the same page whatever its filter,
+ *     for a face that means the page itself (a chat's subject door). */
+export type SamePage = (a: Route, b: Route) => boolean
+export const sameAddress = (href: (route: Route) => string): SamePage => (a, b) => href(a) === href(b)
+
+/** WHERE `workspace` SHOWS WHAT `found` NAMES, by the reading `same`: the
+ *  pane that shows the page; for a layout that is the same pages in the same
+ *  order — what a saved layout is, widths and focus left out — the pane it has
+ *  focused already, so bringing it forward moves nothing in it. `-1` where it
+ *  does not show it. The one reading of "already shows it", for navigation's
+ *  third step, for the tab owner's first, and for a face that asks it of the
+ *  page whatever its filter. */
+export const shownIn = (same: SamePage, workspace: Workspace, found: Finding): number => {
   if ("whole" in found) return layoutHref(workspace) === layoutHref(found.whole) ? workspace.focus : -1
-  const page = href(found.page)
-  return panesOf(workspace).findIndex((pane) => href(pane.route) === page)
+  return panesOf(workspace).findIndex((pane) => same(pane.route, found.page))
 }
 
 /** How a gesture landed — the table {@link goToPlace} is held to. */
@@ -105,7 +115,7 @@ export const goToPlace = (doors: PlaceDoors, found: Finding, open: Workspace = o
     here.goIn(here.focusIndex(), panesOf(open)[0]!.route)
     return "in place"
   }
-  const shown = "page" in found ? shownIn(here.routes.href, here.workspace(), found) : -1
+  const shown = "page" in found ? shownIn(sameAddress(here.routes.href), here.workspace(), found) : -1
   if (shown >= 0) here.focus(shown)
   else here.open(open)
   return "in place"

@@ -35,6 +35,7 @@ import { createMemo } from "solid-js"
 import type { AgentItem } from "@olai/format"
 import { intentOf } from "@olai/surface"
 import { useRouter } from "olai-plugin-navigation/routing"
+import { shownIn } from "olai-plugin-navigation/places"
 import { usePane } from "olai-plugin-navigation/pane"
 import { Tip } from "@olai/web/client/Tip.tsx"
 
@@ -48,10 +49,10 @@ export function SubjectDoor(props: { readonly item: AgentItem; readonly name: st
   const router = useRouter()
   const pane = usePane()
   const target = createMemo(() => routeOfItem(props.item))
-  /** The pane the item is already in, if any — asked of the router's own
-   *  "same page" reading, so a pane narrowed by a filter still counts as
-   *  showing it. */
-  const shown = createMemo(() => router.panes().find((one) => router.routes.samePage(one.route(), target())))
+  /** The pane the item is already in, or `-1` — "already shows it" read as
+   *  the page whatever its filter (navigation's `shownIn`, with the router's
+   *  own `samePage`), so a pane narrowed by a filter still counts. */
+  const shown = createMemo(() => shownIn((a, b) => router.routes.samePage(a, b), router.workspace(), { page: target() }))
   const press = (event: MouseEvent) => {
     // A MODIFIED PRESS IS THE BROWSER'S: `Cmd`/`Ctrl` + click and the middle
     // button open the subject's own address in a tab of its own, which is
@@ -59,13 +60,13 @@ export function SubjectDoor(props: { readonly item: AgentItem; readonly name: st
     if (intentOf(event) !== "go") return
     event.preventDefault()
     const already = shown()
-    if (already !== undefined) { showPane(router, already.index()); return }
+    if (already >= 0) { showPane(router, already); return }
     const here = pane?.index ?? router.focusIndex()
     if (!desktop()) { router.openRight(here, target(), true); return }
     router.open(asideOf(router.workspace(), here, props.item))
   }
   const said = () => desktop()
-    ? shown() === undefined ? `Open ${props.name} beside` : `${props.name} is shown beside`
+    ? shown() < 0 ? `Open ${props.name} beside` : `${props.name} is shown beside`
     : `Open ${props.name}`
   return (
     <Tip text={said()}>
@@ -73,7 +74,7 @@ export function SubjectDoor(props: { readonly item: AgentItem; readonly name: st
         href={router.routes.href(target())}
         class="cursor-pointer rounded-control text-left text-inherit [font:inherit] hover:underline focus-visible:underline"
         data-testid={TESTID.chatSubjectDoor}
-        data-beside={String(desktop() && shown() !== undefined)}
+        data-beside={String(desktop() && shown() >= 0)}
         // THE NAME OF THE HEADING IS THE CHAT'S NAME, which is why there is no
         // `aria-label` here: this link IS the `<h1>`'s text, and a label saying
         // *Open the hinges beside* would rename the heading after an action.

@@ -26,7 +26,7 @@ import { readPreference, writePreference } from "@olai/web/client/preference.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { HOME_ROUTE, type Route } from "olai-plugin-navigation/routes"
 import type { TabOwner } from "olai-plugin-navigation/routing"
-import { shownIn, type Finding } from "olai-plugin-navigation/places"
+import { sameAddress, shownIn, type Finding } from "olai-plugin-navigation/places"
 import { hrefOfWorkspace, lone, panesOf, type Workspace, workspaceOf } from "olai-plugin-navigation/workspace"
 
 import type { Dots, Mark, Tab, TabsState } from "./contract.ts"
@@ -161,7 +161,7 @@ export const createTabs = (router: Navigation): TabsStore => {
   const bringForward = (found: Finding): boolean => {
     if (!untrack(drawn)) return false
     const from = untrack(list)
-    const shows = (workspace: Workspace) => shownIn(router.routes.href, workspace, found)
+    const shows = (workspace: Workspace) => shownIn(sameAddress(router.routes.href), workspace, found)
     const here = shows(untrack(router.workspace))
     if (here >= 0) {
       router.focus(here)

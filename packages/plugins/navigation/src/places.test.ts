@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test"
 import { intentOf, type Press } from "@olai/surface"
 
-import { gestureOf, goToPlace, GOES_TO_PLACES, openingOf, PLACES_SELECTOR, shownIn, type Finding, type PlaceDoors } from "./places.ts"
+import { gestureOf, goToPlace, GOES_TO_PLACES, openingOf, PLACES_SELECTOR, sameAddress, shownIn, type Finding, type PlaceDoors } from "./places.ts"
 import { atFile, zoomNode, type Route } from "./routes.ts"
 import type { TabOwner } from "./routing.tsx"
 import { lone, openRight, panesOf, type Workspace } from "./workspace.ts"
@@ -16,6 +16,7 @@ const HOUSE = atFile("house.olai")
 const PLAN = atFile("notes/plan.md")
 const INSTALL = zoomNode("install")
 const href = (route: Route) => JSON.stringify(route)
+const byAddress = sameAddress(href)
 const row = (...routes: ReadonlyArray<Route>): Workspace =>
   routes.slice(1).reduce((at, route, index) => openRight(at, index, route, true), lone(routes[0]!))
 
@@ -55,18 +56,18 @@ describe("which kind of gesture a press is", () => {
 
 describe("what already shows a place", () => {
   test("a page is shown by any pane that has it, alone or beside others", () => {
-    expect(shownIn(href, lone(HOUSE), { page: HOUSE })).toBe(0)
-    expect(shownIn(href, row(PLAN, HOUSE, INSTALL), { page: HOUSE })).toBe(1)
-    expect(shownIn(href, row(PLAN, INSTALL), { page: HOUSE })).toBe(-1)
+    expect(shownIn(byAddress, lone(HOUSE), { page: HOUSE })).toBe(0)
+    expect(shownIn(byAddress, row(PLAN, HOUSE, INSTALL), { page: HOUSE })).toBe(1)
+    expect(shownIn(byAddress, row(PLAN, INSTALL), { page: HOUSE })).toBe(-1)
   })
 
   test("a layout is shown by the same pages in the same order, whatever is focused, and keeps its focus", () => {
     const whole = row(HOUSE, PLAN)
-    expect(shownIn(href, whole, { whole })).toBe(1)
-    expect(shownIn(href, { ...whole, focus: 0 }, { whole })).toBe(0)
-    expect(shownIn(href, row(PLAN, HOUSE), { whole })).toBe(-1)
-    expect(shownIn(href, row(HOUSE, PLAN, INSTALL), { whole })).toBe(-1)
-    expect(shownIn(href, lone(HOUSE), { whole })).toBe(-1)
+    expect(shownIn(byAddress, whole, { whole })).toBe(1)
+    expect(shownIn(byAddress, { ...whole, focus: 0 }, { whole })).toBe(0)
+    expect(shownIn(byAddress, row(PLAN, HOUSE), { whole })).toBe(-1)
+    expect(shownIn(byAddress, row(HOUSE, PLAN, INSTALL), { whole })).toBe(-1)
+    expect(shownIn(byAddress, lone(HOUSE), { whole })).toBe(-1)
   })
 })
 
