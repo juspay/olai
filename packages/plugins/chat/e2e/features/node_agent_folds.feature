@@ -68,9 +68,8 @@ Feature: A node agent's conversation unfolds in the outline
     And I reload the page
     Then no agent fold is open
 
-  # ONE DOOR for "take me to the chat that needs me" (`Cmd`/`Ctrl` + `J`'s):
-  # the first chat waiting in the Chats list's order, not the newest banner's,
-  # comes forward as its pair in a tab of its own.
+  # WHICH CHAT is `master`'s: the one that asked most recently. WHERE it lands
+  # is the rule's: its own tab, as its pair.
   @alerts
   Scenario: A notification opens the first waiting agent's own tab even when the latest banner names another
     Given the notification worker is ready
@@ -91,8 +90,8 @@ Feature: A node agent's conversation unfolds in the outline
     And the agent is released
     Then the agent "order" stands "needs-you"
     When the notification is pressed
-    Then the chat in front is "install"
-    And the zoomed node is "install"
+    Then the chat in front is "order"
+    And the zoomed node is "order"
     And the chat shows a question
     And the panel is open at the question
 

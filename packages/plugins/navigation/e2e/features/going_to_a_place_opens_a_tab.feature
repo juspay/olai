@@ -619,19 +619,26 @@ Feature: Going to a place opens or brings forward a tab
     And tab 2 is in front
     And there should be no page errors
 
-  # ONE DOOR for "take me to the chat that needs me": the key and the
-  # notification land on the same tab.
+  # WHERE they land is one rule: the chat's place. WHICH chat is two jobs: the
+  # key walks the waiting chats in the Chats list's order after the one in
+  # front; the notification opens the one that asked most recently.
   @scratch:chat @alerts
-  Scenario: Cmd/Ctrl + J and the "needs you" notification land the same
-    Given I open the outline "house.olai"
+  Scenario: Cmd/Ctrl + J and the "needs you" notification land the same way, and choose their chat each by its own job
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     And the notification worker is ready
+    # EACH SPEAKS BEFORE IT ASKS, so which one asked most recently is a fact
+    # the roster carries.
+    When I ask the agent "hello"
+    Then the agent is idle
     When I ask the agent "ask later"
     And I close the agent fold
     And I click the outline "yard.olai"
     And the agent is released
     Then a notification says "Waiting on your answer"
+    # ONE WAITING: both bring the same tab forward, and neither opens a second.
     When I press "ControlOrMeta+j"
     Then there are 3 tabs
     And tab 2 is in front
@@ -643,6 +650,29 @@ Feature: Going to a place opens or brings forward a tab
     And tab 2 is in front
     And pane 0 is showing "/zoom/#kitchen"
     And pane 1 is showing "/chat/kitchen"
+    # TWO WAITING, `order` asking after `kitchen`: the key takes `kitchen`,
+    # first in the list, and the notification `order`, the newest. `order`
+    # asks at once (`askstrict`), so no second release is needed.
+    When I press tab 0
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    And I ask the agent "hello"
+    Then the agent is idle
+    When I ask the agent "askstrict"
+    Then the chat shows a question
+    When I close the agent fold
+    Then the agent "order" stands "needs-you"
+    When I press tab 1
+    And I press "ControlOrMeta+j"
+    Then there are 3 tabs
+    And tab 2 is in front
+    And pane 1 is showing "/chat/kitchen"
+    When I press tab 1
+    And the notification is pressed
+    Then there are 4 tabs
+    And tab 2 is in front
+    And pane 0 is showing "/zoom/#order"
+    And pane 1 is showing "/chat/order"
     And there should be no page errors
 
   # ── everywhere ───────────────────────────────────────────────────────
@@ -716,6 +746,24 @@ Feature: Going to a place opens or brings forward a tab
     Then the address is "/work.olai"
     And there should be no page errors
 
+  # The chat's place is a pair, not a page: in place on a phone, it is the
+  # chat with its question on screen, and Back returns to the outline.
+  @scratch:chat @alerts @phone
+  Scenario: On a phone chat's "needs you" pressed goes in place, with the question on screen, and Back returns
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And the notification worker is ready
+    When I ask the agent "ask later"
+    And I close the agent fold
+    And the agent is released
+    Then a notification says "Waiting on your answer"
+    When the notification is pressed
+    Then the panel is open at the question
+    When I go back
+    Then the address is "/house.olai"
+    And there should be no page errors
+
   # The tabs row off from the start: no strip is drawn, so a press goes in
   # place, and Back walks the window's history.
   @scratch:good @rows-off:tabs
@@ -764,6 +812,25 @@ Feature: Going to a place opens or brings forward a tab
     And the address is "/agenda"
     When I go back
     Then the address is "/work.olai"
+    And there should be no page errors
+
+  @scratch:chat @alerts @rows-off:tabs
+  Scenario: With tabs off chat's "needs you" pressed goes in place, with the question on screen, and Back returns
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And the notification worker is ready
+    When I ask the agent "ask later"
+    And I close the agent fold
+    And the agent is released
+    Then a notification says "Waiting on your answer"
+    When the notification is pressed
+    Then there is no tab strip
+    And pane 0 is showing "/zoom/#kitchen"
+    And the chat in front is "kitchen"
+    And the panel is open at the question
+    When I go back
+    Then the address is "/house.olai"
     And there should be no page errors
 
   @scratch:good
