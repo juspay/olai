@@ -62,7 +62,7 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
@@ -158,75 +158,33 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   const router = useMaybeRouter()
   let pane: HTMLDivElement | undefined
   let content: HTMLDivElement | undefined
+  /** WHAT A PAGE SCROLLS IN: the nearest ancestor that scrolls, or the
+   *  document. It depends on the split and on the window's width, so it is
+   *  found again when either has moved, and kept otherwise. */
   let outer: HTMLElement | undefined
-  /** FOLLOWING THE NEWEST WORDS, the one rule both hosts of a conversation's
-   *  rows keep (`./follow.ts`): the scroller is the pane in a fold and
-   *  whatever the page scrolls in on a chat's page, and the rows begin where
-   *  the pane does. */
-  const follower = createFollower({ scroller: () => props.page ? outer : pane, rows: () => pane, shown })
-  /** While the view comes back on screen, a frame passes before it is put back
-   *  at its end, and a scroll in that frame is the browser's, not a reader's. */
-  let restoringVisibility = true
-  const scrolled = () => { if (!restoringVisibility) follower.scrolled() }
-  /** Whether the geometry is watched yet: from the first settled drawing on. */
-  let watching = false
-
-  let listening: Window | HTMLElement | undefined
   let scrollMode: string | undefined
-  const bindScroll = (on: boolean) => {
-    if (!props.page || !pane || !on) return
+  const pageScroller = (): HTMLElement | undefined => {
+    if (pane === undefined) return undefined
     const mode = `${router?.split() === true}:${window.matchMedia("(min-width: 48rem)").matches}`
-    if (outer !== undefined && scrollMode === mode) return
+    if (outer !== undefined && scrollMode === mode) return outer
     scrollMode = mode
     let parent = pane.parentElement
     while (parent !== null && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement
-    const next = parent ?? document.documentElement
-    if (outer !== next) {
-      if (outer !== undefined && watching) follower.unwatch(outer)
-      outer = next
-      if (watching) follower.watch(outer)
-    }
-    const target = outer === document.documentElement ? window : outer
-    follower.measure(next)
-    if (listening === target) return
-    listening?.removeEventListener("scroll", scrolled)
-    listening = target
-    target.addEventListener("scroll", scrolled, { passive: true })
+    outer = parent ?? document.documentElement
+    return outer
   }
-  onCleanup(() => listening?.removeEventListener("scroll", scrolled))
-  createEffect(() => [shown(), router?.split()] as const, ([on]) => {
-    restoringVisibility = true
-    if (!on) return
-    const frame = requestAnimationFrame(() => {
-      const now = shown()
-      bindScroll(now)
-      if (follower.following()) follower.jump(now)
-      restoringVisibility = false
-    })
-    return () => { cancelAnimationFrame(frame) }
-  })
-  onSettled(() => {
-    if (content === undefined || pane === undefined) return
-    bindScroll(shown())
-    if (props.page) follower.jump(shown())
-    // Content growing does NOT move `scrollTop`, so the browser fires no scroll
-    // event for it: new text is followed from the follower's observer.
-    watching = true
-    follower.watch(content)
-    // ... AND THE PANE ITSELF, which is the same fact from the other end.
-    // Something above the transcript can take room away from it — a shelf
-    // opening onto a subagent's calls ({@link ./Preview.tsx}), the strip
-    // wrapping to a third line as a fan-out grows, the phone's sheet moving
-    // between its snaps — and a SHORTER pane leaves `scrollTop` exactly where
-    // it was while the bottom moves away from it, with no scroll event and no
-    // content event. A follow that is owed is honoured whenever the geometry
-    // moves, and that is half the geometry.
-    follower.watch(pane)
-    if (props.page && outer !== undefined) follower.watch(outer)
-    if (!props.page) return
-    const resized = () => { bindScroll(shown()); follower.moved() }
-    window.addEventListener("resize", resized)
-    return () => window.removeEventListener("resize", resized)
+  /** FOLLOWING THE NEWEST WORDS, the one rule both hosts of a conversation's
+   *  rows keep (`./follow.ts`): the scroller is the pane in a fold and
+   *  whatever the page scrolls in on a chat's page, and the rows begin where
+   *  the pane does. Content growing does NOT move `scrollTop`, so the browser
+   *  fires no scroll event for it, and the pane itself can lose room to
+   *  something above it with no event either: the follower watches both. */
+  const follower = createFollower({
+    scroller: () => props.page ? pageScroller() : pane,
+    rows: () => pane,
+    content: () => content,
+    shown,
+    reflow: () => router?.split(),
   })
 
   // Opening a conversation is not "new text arrived while reading". The
@@ -237,11 +195,10 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   // whether the pane is on screen comes from the first function, so the
   // effect wakes for it too and opens nothing new when only that moved.
   let opened: string | undefined | null = null
-  createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id, on }) => {
+  createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id }) => {
     if (id === opened) return
     opened = id
     follower.arrive()
-    follower.jump(on)
   })
 
   /**
@@ -301,8 +258,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     if (waiting === undefined && !found.whole) return
     honoured = found.ticket
     follower.arrive()
-    if (waiting === undefined) follower.jump(true)
-    else waiting.scrollIntoView({ block: "center" })
+    if (waiting !== undefined) waiting.scrollIntoView({ block: "center" })
   })
 
   /**
@@ -406,7 +362,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       }]}
       data-testid={TESTID.chatTranscript}
       ref={pane}
-      onScroll={props.page ? undefined : scrolled}
     >
       {/* A wrapper with no styling of its own, purely so there is something
           whose HEIGHT can be observed: the pane's own size never changes, and

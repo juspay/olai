@@ -15,7 +15,7 @@
  */
 
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { createRoot } from "solid-js"
+import { createRoot, flush } from "solid-js"
 
 import { createFollower, type Follower } from "./follow.ts"
 
@@ -23,10 +23,19 @@ import { createFollower, type Follower } from "./follow.ts"
 const resized: Array<() => void> = []
 const RealResize = globalThis.ResizeObserver
 const RealDocument = globalThis.document
+const RealWindow = globalThis.window
+const RealFrame = globalThis.requestAnimationFrame
+const RealCancel = globalThis.cancelAnimationFrame
 beforeAll(() => {
   // The rule asks whether its scroller is the document's own; here it never
-  // is, so a document with a root of its own is all it needs.
+  // is, so a document with a root of its own is all it needs. The window is
+  // where it hears a resize, which no row makes.
   globalThis.document = { documentElement: {} } as unknown as Document
+  globalThis.window = { addEventListener() {}, removeEventListener() {}, scrollY: 0 } as unknown as Window & typeof globalThis
+  // THE FRAME OF COMING BACK ON SCREEN runs at the next microtask here, so
+  // `read` lets it run as it lets the queued scroll events run.
+  globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => { queueMicrotask(() => callback(0)); return 0 }) as typeof requestAnimationFrame
+  globalThis.cancelAnimationFrame = (() => {}) as typeof cancelAnimationFrame
   globalThis.ResizeObserver = class {
     constructor(callback: () => void) { resized.push(callback) }
     observe() {}
@@ -37,18 +46,23 @@ beforeAll(() => {
 afterAll(() => {
   globalThis.ResizeObserver = RealResize
   globalThis.document = RealDocument
+  globalThis.window = RealWindow
+  globalThis.requestAnimationFrame = RealFrame
+  globalThis.cancelAnimationFrame = RealCancel
 })
 
 /** A scroller 200 px tall over `height` px of content, and the rows inside
  *  it, which begin `head` px down its content. A write to `scrollTop`, and a
- *  change of height that clamps it, schedule one `scroll` event, as the
- *  browser does; `read` lets the queued events run. */
-const scroller = (follow: () => Follower) => {
+ *  change of height that clamps it, schedule one `scroll` event to whoever
+ *  listens on the element, as the browser does; `read` lets the queued
+ *  events run. */
+const scroller = () => {
   const client = 200
   let height = 1000
   let top = 0
   let head = 40
-  const fire = () => queueMicrotask(() => follow().scrolled())
+  const listeners: Array<() => void> = []
+  const fire = () => queueMicrotask(() => { for (const listener of listeners) listener() })
   const to = (next: number) => {
     const clamped = Math.max(0, Math.min(next, height - client))
     if (clamped === top) return
@@ -61,6 +75,8 @@ const scroller = (follow: () => Follower) => {
     get scrollTop() { return top },
     set scrollTop(next: number) { to(next) },
     getBoundingClientRect: () => ({ top: 0 }),
+    addEventListener: (_type: string, listener: () => void) => { listeners.push(listener) },
+    removeEventListener: (_type: string, listener: () => void) => { listeners.splice(listeners.indexOf(listener), 1) },
   }
   const rows = { getBoundingClientRect: () => ({ top: head - top }) }
   return {
@@ -193,13 +209,15 @@ for (const row of TABLE) {
   test(row.name, async () => {
     resized.length = 0
     let follower: Follower | undefined
-    const area = scroller(() => follower!)
+    const area = scroller()
     const dispose = createRoot((dispose) => {
-      follower = createFollower({ scroller: () => area.element, rows: () => area.rows, shown: () => true })
+      follower = createFollower({ scroller: () => area.element, rows: () => area.rows, content: () => area.rows, shown: () => true })
       return dispose
     })
     try {
-      follower!.jump(true)
+      flush()
+      await area.read()
+      follower!.arrive()
       await area.read()
       expect(area.atEnd).toBe(true)
       await row.run(area)

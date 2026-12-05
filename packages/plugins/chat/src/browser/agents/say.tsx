@@ -162,20 +162,12 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
     name: "say.turns",
   })
   let area: HTMLDivElement | undefined
-  // THE ROWS' ELEMENT TWICE: as a plain value for the follower, which reads
-  // it from scroll events and observers where nothing tracks, and as a signal
-  // for the effect below, which waits for it to be drawn.
+  // THE ROWS' ELEMENT TWICE: as a plain value for the follower's reads from
+  // scroll events and observers, where nothing tracks, and as a signal for
+  // what grows, so the follower binds once it is drawn.
   let rows: HTMLElement | undefined
   const [inner, setInner] = createSignal<HTMLElement>()
-  const follower = createFollower({ scroller: () => area, rows: () => rows, shown: () => true })
-  createEffect(inner, (element) => {
-    if (element === undefined || area === undefined) return
-    const host = area
-    follower.watch(element)
-    follower.watch(host)
-    follower.jump(true)
-    return () => { follower.unwatch(element); follower.unwatch(host) }
-  }, { name: "say.follow" })
+  createFollower({ scroller: () => area, rows: () => rows, content: inner, shown: () => true })
   // WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, given here as the
   // transcript gives it: the conversation's own UI, an elapsed clock that
   // ticks only while a turn runs, and the register of forms still waiting.
@@ -185,8 +177,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
       {/* NO FLOOR: the area takes what the box has left and gives all of it
           in a short window, so its padding is the rows', not its own. */}
       <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4`}
-        data-testid={TESTID.chatSayTurns}
-        onScroll={follower.scrolled}>
+        data-testid={TESTID.chatSayTurns}>
         <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2 py-2">
           <Show when={turns().earlier}>
             <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>

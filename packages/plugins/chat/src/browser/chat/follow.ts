@@ -2,8 +2,11 @@
  * FOLLOWING THE NEWEST WORDS — the one rule a view of a conversation keeps
  * about its scroll, used by the chat pane (`./Transcript.tsx`) and by the
  * quick send box's two turns (`../agents/say.tsx`). It is handed the scroller,
- * the rows inside it and whether the view is on screen, and it answers nothing
- * else.
+ * the rows inside it, what grows as words arrive and whether the view is on
+ * screen, and it does all the rest itself, in its caller's owner: it listens
+ * for the scroller's `scroll`, watches the sizes, binds again when the
+ * scroller may have changed, and lets go when the owner is disposed. A host
+ * says only what it alone knows: that a person has arrived.
  *
  * It is two questions that were once answered as one:
  *
@@ -31,42 +34,37 @@
  * jumps again rather than stamping following false. An event that lands
  * somewhere else is the reader.
  */
-import { onCleanup } from "solid-js"
+import { createEffect, onCleanup, onSettled, untrack } from "solid-js"
 import { NEAR } from "./near.ts"
 
 /** What a follower is handed: where the view scrolls, where its rows are,
- *  and whether it is on screen. */
+ *  what grows, and whether it is on screen. */
 export interface FollowAt {
-  /** The element that scrolls — the pane, or whatever a page scrolls in. */
+  /** The element that scrolls — the pane, or whatever a page scrolls in
+   *  (`document.documentElement` for the document itself). Asked again
+   *  whenever it may have become another element: when the view comes on
+   *  screen, when {@link reflow} moves, and when the window is resized. */
   readonly scroller: () => HTMLElement | undefined
   /** The rows' own box inside it, whose start moves when something ABOVE the
    *  rows grows or shrinks. */
   readonly rows: () => HTMLElement | undefined
+  /** What grows as words arrive, watched for its size. A signal where the
+   *  host draws it later than itself: the follower binds when it is drawn. */
+  readonly content: () => HTMLElement | undefined
   /** Whether the view is on screen; a view that is not moves nothing. */
   readonly shown: () => boolean
+  /** Anything else after which the scroller may be another element: the
+   *  pane's split, for a chat's page. */
+  readonly reflow?: () => unknown
 }
 
 export interface Follower {
   /** Whether new words pull the view down with them. */
   readonly following: () => boolean
   /** A person arriving at the conversation — opening it, a press on its
-   *  banner: following again, wherever they had scrolled before. */
+   *  banner: following again, wherever they had scrolled before, and at the
+   *  end now if the view is on screen. */
   readonly arrive: () => void
-  /** To the end, now, when `on` — read by the caller where it stands. */
-  readonly jump: (on: boolean) => void
-  /** The scroller's `scroll` event. */
-  readonly scrolled: () => void
-  /** The geometry moved with no scroll event — content grew, the area
-   *  shrank: a follow that is owed is honoured. */
-  readonly moved: () => void
-  /** A scroller the view has just been handed, measured so the next event
-   *  is compared with it. */
-  readonly measure: (scroller: HTMLElement) => void
-  /** Watch an element's size: the scroller's area, which can shrink, or the
-   *  content, which grows. Held until {@link unwatch} or until the owner is
-   *  disposed. */
-  readonly watch: (element: HTMLElement) => void
-  readonly unwatch: (element: HTMLElement) => void
 }
 
 export const createFollower = (at: FollowAt): Follower => {
@@ -89,8 +87,14 @@ export const createFollower = (at: FollowAt): Follower => {
   /** ...and how tall the content was then, so a fall in the top can be told
    *  to be the browser's ({@link scrolled}). */
   let seenHeight = Number.NaN
+  // THE HOST IS READ AS A FACT, never subscribed to: the follower reads it in
+  // events, observers and frames, and in an arrival a host announces from
+  // inside its own effect, where a tracked read would be a read the effect
+  // never sees again.
+  const scrollerNow = () => untrack(at.scroller)
+  const shownNow = () => untrack(at.shown)
   const startOf = (host: HTMLElement): number => {
-    const rows = at.rows()
+    const rows = untrack(at.rows)
     if (rows === undefined || host === rows) return 0
     const top = rows.getBoundingClientRect().top
     return host === document.documentElement ? top + window.scrollY : top - host.getBoundingClientRect().top + host.scrollTop
@@ -106,15 +110,15 @@ export const createFollower = (at: FollowAt): Follower => {
   const atEnd = (host: HTMLElement): boolean => host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
   const jump = (on: boolean): void => {
     if (!on) return
-    const host = at.scroller()
+    const host = scrollerNow()
     if (host === undefined) return
     host.scrollTop = host.scrollHeight
     assignedTop = host.scrollTop
     measure(host)
   }
   const scrolled = (): void => {
-    if (!at.shown()) return
-    const host = at.scroller()
+    if (!shownNow()) return
+    const host = scrollerNow()
     if (host === undefined) return
     const moved = measure(host)
     // Browser anchoring can move the scroll forward before the observer sees
@@ -155,16 +159,67 @@ export const createFollower = (at: FollowAt): Follower => {
     // the very top this last jumped to: either way, at the end is following.
     following = atEnd(host)
   }
-  const grown = new ResizeObserver(() => { if (following) jump(at.shown()) })
-  onCleanup(() => grown.disconnect())
+  const grown = new ResizeObserver(() => { if (following) jump(shownNow()) })
+
+  // ── BINDING: the listener, the watched sizes, and the frame of coming back.
+  //
+  // WHILE THE VIEW COMES BACK ON SCREEN a frame passes before it is put back
+  // at its end, and a scroll in that frame is the browser's, not a reader's:
+  // events are not handed to {@link scrolled} until that frame has run.
+  let restoring = true
+  const onScroll = (): void => { if (!restoring) scrolled() }
+  let listening: Window | HTMLElement | undefined
+  const watched = new Set<HTMLElement>()
+  /** The scroller, the rows' box and what grows, each watched once; the
+   *  scroller's `scroll` heard on the element, or on the window where the
+   *  document itself scrolls. Measured, so the next event is compared with
+   *  where it stands now. */
+  const bind = (): void => {
+    const host = scrollerNow()
+    const wanted = new Set([host, untrack(at.rows), untrack(at.content)].filter((one): one is HTMLElement => one !== undefined))
+    for (const one of watched) if (!wanted.has(one)) { grown.unobserve(one); watched.delete(one) }
+    for (const one of wanted) if (!watched.has(one)) { grown.observe(one); watched.add(one) }
+    if (host === undefined) return
+    measure(host)
+    const target = host === document.documentElement ? window : host
+    if (listening === target) return
+    listening?.removeEventListener("scroll", onScroll)
+    listening = target
+    target.addEventListener("scroll", onScroll, { passive: true })
+  }
+  // BOUND, AND AT THE END, ONCE THE VIEW HAS FIRST BEEN DRAWN: what it holds
+  // is on the page now, so the first frame lands where the newest words are.
+  // Scroll events still wait for the frame of coming back, below.
+  onSettled(() => {
+    if (!shownNow()) return
+    bind()
+    if (following) jump(true)
+  })
+  createEffect(() => [at.shown(), at.reflow?.(), at.content()] as const, ([on]) => {
+    restoring = true
+    if (!on) return
+    const frame = requestAnimationFrame(() => {
+      bind()
+      if (following) jump(shownNow())
+      restoring = false
+    })
+    return () => { cancelAnimationFrame(frame) }
+  })
+  // A RESIZED WINDOW can hand a page another scroller, and leaves the bottom
+  // where it was while the view's own height moves.
+  const resized = (): void => {
+    if (!shownNow()) return
+    bind()
+    if (following) jump(true)
+  }
+  window.addEventListener("resize", resized)
+  onCleanup(() => {
+    grown.disconnect()
+    listening?.removeEventListener("scroll", onScroll)
+    window.removeEventListener("resize", resized)
+  })
   return {
     following: () => following,
-    arrive: () => { following = true },
-    jump,
-    scrolled,
-    moved: () => { if (following) jump(at.shown()) },
-    measure: (host) => { measure(host) },
-    watch: (element) => grown.observe(element),
-    unwatch: (element) => grown.unobserve(element),
+    arrive: () => { following = true; jump(shownNow()) },
   }
 }
