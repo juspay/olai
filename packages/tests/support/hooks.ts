@@ -438,6 +438,21 @@ const MAIL_DOORS_TAG = "@mail-doors";
  *  drew, so every websocket frame the tab is delivered is kept for it
  *  (`world.socketFrames`, which says why that is a tag and not the default). */
 const WIRE_TAG = "@wire";
+/** THE FRAMES A TAB SENDS THAT ASK FOR NOTHING: the transport's own. `Ack` is
+ *  the delivery lane's receipt for a chunk the server pushed on a stream the
+ *  tab opened earlier (`@kolu/surface`'s `links/deliveryLanes.ts`), and `Ping`
+ *  is the keepalive (`effect`'s `rpc/RpcMessage.ts`). Every other frame is
+ *  kept, `Interrupt` and `Eof` included: letting a stream go is a change a
+ *  count may be about. */
+const NOT_ASKS: ReadonlySet<unknown> = new Set(["Ack", "Ping"]);
+const asksNothing = (sent: string): boolean => {
+  try {
+    const frame = JSON.parse(sent) as { readonly _tag?: unknown };
+    return NOT_ASKS.has(frame._tag);
+  } catch {
+    return false;
+  }
+};
 
 /**
  * `@alerts` / `@alerts-denied`: this scenario is about the chat panel telling
@@ -2148,8 +2163,14 @@ Before(
         socket.on("framereceived", (frame) => {
           frames.push(text(frame.payload));
         });
+        // ONLY WHAT ASKS IS AN ASK: a count of what a gesture asked must not
+        // move because the server pushed something while it was counting (the
+        // tab's receipt for it) or because the keepalive came round
+        // ({@link asksNothing}).
         socket.on("framesent", (frame) => {
-          asks.push(text(frame.payload));
+          const sent = text(frame.payload);
+          if (asksNothing(sent)) return;
+          asks.push(sent);
         });
       });
     }
