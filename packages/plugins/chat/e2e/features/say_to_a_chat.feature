@@ -320,7 +320,7 @@ Feature: Saying something to a chat without opening it
     And I choose "Keyboard shortcuts" from the palette
     Then the shortcuts are showing
     And the shortcuts list "Say to a chat" as "⌘U / Ctrl+U"
-    And the shortcuts list "Take a step's second way, where it offers one: send and open" as "⌘Enter / Ctrl+Enter"
+    And the shortcuts list "Take a step's second way, where the step offers one" as "⌘Enter / Ctrl+Enter"
 
   Scenario: Both send hints are drawn while the step is aimed, each naming the chat
     When I press Say on the Chats row "order"

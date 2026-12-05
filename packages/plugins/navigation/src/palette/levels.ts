@@ -78,7 +78,7 @@ interface LevelBase {
   /** A non-interactive line under the rows ("Type to find any node"). */
   readonly hint?: string
   /** Drawn in front of this level's crumb — a mark that says what the level
-   *  is about at a glance (a chat's state dot). The crumb's words are the
+   *  is about at a glance, such as a state dot. The crumb's words are the
    *  row's label either way. */
   readonly mark?: () => JSX.Element
 }

@@ -702,7 +702,7 @@ export const SHORTCUTS: ReadonlyArray<{
     keys: [
       {
         keys: "⌘Enter / Ctrl+Enter",
-        what: "Take a step's second way, where it offers one: send and open",
+        what: "Take a step's second way, where the step offers one",
       },
     ],
   },

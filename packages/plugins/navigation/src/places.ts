@@ -122,7 +122,7 @@ export interface PlaceDoors {
  * of its doors answer no, and the place goes in place, AS IT ALWAYS HAS: a
  * page into the pane with the caret; a wider opening as the window's own
  * workspace — unless a pane in front already shows the page it is found by,
- * which is then focused rather than drawn twice (a chat on a phone).
+ * which is then focused rather than drawn twice.
  */
 export const goToPlace = (doors: PlaceDoors, found: Finding, open: Workspace = openingOf(found)): Arrival => {
   if (doors.owner?.bringForward(found) === true) return "brought forward"
