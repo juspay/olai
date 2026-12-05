@@ -51,7 +51,7 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 [^closing]: Closing the tab in front brings the tab to its right forward, or the tab to its left when it was the rightmost one. Closing the last tab leaves one tab open on the front page.
 
-[^forward]: A page already in the tab in front only takes the focus, and one shown beside other pages in another tab brings that tab forward with its pane focused. A press on a chat in **Chats** goes to the chat's own tab the same way ([chat.md](chat.md)). With no strip drawn, on a phone or with this plugin off, the page opens in place.
+[^forward]: Where a click that goes to a place lands, and what happens when no strip is drawn, is navigation's rule ([navigation.md](navigation.md)). No strip is drawn on a phone or with this plugin off. A press on a chat in **Chats** goes to the chat's own tab the same way ([chat.md](chat.md)).
 
 [^drag]: While you drag a tab, a bar shows where it will land.
 
@@ -121,6 +121,6 @@ The tabs plugin needs only `navigation.state`. It names a history lane for the t
 
 Tabs lends navigation two doors, `open` and `bringForward`, for as long as the plugin is on. Navigation spends them when you go to a place: a click in the sidebar, a page chosen in the palette, a press on a chat, or a click on a notification.
 
-`bringForward` brings the tab that already shows the page, or the same whole layout, to the front with its pane focused. `open` opens a new tab in front. Both answer `false` while no strip draws the tabs on a desktop, and navigation then opens the page in place.
+`bringForward` brings the tab that already shows the page, or the same whole layout, to the front. `open` opens a new tab in front. Both answer `false` while no strip draws the tabs on a desktop, and navigation decides where the page goes then ([navigation.md](navigation.md)).
 
 </details>

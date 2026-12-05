@@ -78,9 +78,9 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` goes to an address the way a click in the sidebar does. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
 
-[^tabdoors]: The plugin that keeps several tabs hands navigation two functions of its own, `offerTabs({ open, bringForward })`, and takes them back with the answer it gets; one owner at a time, and a second offer throws. Navigation is their one caller. Any plugin asks navigation instead: `goTo(found, open?)` brings forward the tab that shows `found` (a page, or a whole layout), or opens `open` in a new tab, or opens it in place.
+[^tabdoors]: The plugin that keeps several tabs hands navigation two functions of its own, `offerTabs({ open, bringForward })`, and takes them back with the answer it gets; one owner at a time, and a second offer throws. Navigation is their one caller. Any plugin asks navigation instead: `goTo(found, open?)` goes to `found`, which is a page or a whole layout, the way a click in the sidebar does, and opens `open` where no tab shows `found` yet.
 
-[^lanes]: `open` and `bringForward` answer whether they did it: `false` from an owner whose tabs no strip is drawing. Then, and with no owner at all, `goTo` opens the page in place.
+[^lanes]: `open` and `bringForward` answer whether they did it: `false` from an owner whose tabs no strip is drawing. That answer, or no owner at all, tells `goTo` no strip is drawn.
 
     A lane is one tab's own line of Back and Forward entries, kept apart in the browser's single history.
 

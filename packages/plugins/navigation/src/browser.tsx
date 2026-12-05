@@ -80,11 +80,9 @@ export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*
   }}))
   yield* offers.own("links", () => ({ File }))
   yield* offers.own("gestures", () => ({ swallowGhost: ghosts.swallow }))
-  // OPEN AN ADDRESS, as the palette opens an `app.palette` row: the router's
-  // own grammar reads it (`@olai/plugin-api`'s `Navigate`), and the page is
-  // GONE TO AS A PLACE (`./places.ts`), whoever calls — a key, a command, a
-  // button on a plugin's own page: the tab that shows it comes forward, else
-  // a tab of its own, else in place where no strip draws tabs.
+  // OPEN AN ADDRESS — the promise this makes a plugin author is written once,
+  // on `@olai/plugin-api`'s `Navigate`. Here: the router's own grammar reads
+  // the address, and the page is GONE TO AS A PLACE (`./places.ts`).
   yield* offers.own("open", (): Navigate => ({ open: (address) => state.value.goTo({ page: routing.routeOf(address) }) }))
 }) })
 /**
