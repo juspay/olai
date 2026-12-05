@@ -41,11 +41,17 @@ Then("there {word} {int} tab(s) drawn out of sight", async function (this: OlaiW
   );
 });
 
-/** WHERE A PRESS THAT NAMES NO CHAT LANDED — a "needs you" notification's, or
- *  `Cmd`/`Ctrl` + `J`'s: the chat it chose stands in front as its pair, its
- *  conversation in the pane on the right, and the steps after this one
- *  address that chat. */
+/**
+ * WHERE A PRESS THAT NAMES NO CHAT LANDED — a "needs you" notification's, or
+ * `Cmd`/`Ctrl` + `J`'s. The step does TWO things, and its words say only the
+ * first:
+ *
+ *   - the pair's RIGHT PANE (pane 1) shows this chat's page, which is the
+ *     same claim `pane {int} is showing {string}` makes, made through the
+ *     same assertion (`support/world.ts`'s `paneShows`);
+ *   - the steps after it address this chat, because it is now `activeAgent`.
+ */
 Then("the chat in front is {string}", async function (this: OlaiWorld, name: string) {
   this.activeAgent = name;
-  await this.expectAttribute(`${PANE}${attr("data-pane", "1")}`, "data-href", `/chat/${this.nodeId(name)}`, "the chat's pane");
+  await this.paneShows(1, `/chat/${this.nodeId(name)}`);
 });

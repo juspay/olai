@@ -214,12 +214,7 @@ Then("pane {int} is focused", async function (this: OlaiWorld, index: number) {
 Then(
   "pane {int} is showing {string}",
   async function (this: OlaiWorld, index: number, href: string) {
-    await this.expectAttribute(
-      `${PANE}${attr("data-pane", String(index))}`,
-      "data-href",
-      href,
-      `pane ${index}`,
-    );
+    await this.paneShows(index, href);
   },
 );
 

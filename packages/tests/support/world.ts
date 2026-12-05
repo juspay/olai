@@ -2763,6 +2763,19 @@ export class OlaiWorld extends World {
     return this.node(id).locator(`${NODE}:visible`);
   }
 
+  /**
+   * WHICH PAGE A PANE OF THE PAIR IS SHOWING, by the address drawn on it.
+   *
+   * One assertion, because two steps make it: `pane {int} is showing {string}`
+   * (`olai-plugin-layout`'s `pane_steps.ts`) and `the chat in front is
+   * {string}` (`olai-plugin-chat`'s `chats_press_steps.ts`), which is that
+   * claim about the pair's right pane. Here rather than in either row's
+   * `e2e/`, because a row's steps may not import another row's.
+   */
+  async paneShows(index: number, href: string): Promise<void> {
+    await this.expectAttribute(`${PANE}${attr("data-pane", String(index))}`, "data-href", href, `pane ${index}`);
+  }
+
   /** Wait for something to carry `attribute="expected"`, and say what it
    *  carries instead when it does not. The compound selector is what makes the
    *  wait RETRY — reading the attribute once races every animation frame
