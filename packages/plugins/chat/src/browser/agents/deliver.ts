@@ -18,7 +18,7 @@ import { untrack } from "solid-js"
 import type { AskEntry } from "olai-plugin-chat/wire"
 
 import type { Chat } from "../chat/state.ts"
-import { agentReadings } from "./reading.ts"
+import { sentMarks } from "./sent.ts"
 import { heldWhole, liveAsk } from "./say-line.ts"
 
 /** The newest question this conversation is still waiting on, read now. */
@@ -50,7 +50,7 @@ export const deliver = async (chat: Chat, key: string, words: string): Promise<D
     went = await answerHeld(chat, asked.id, (whole.own ?? whole.field).key, words)
   } else {
     went = await chat.send(words, [], [])
-    if (went) agentReadings()?.markSent(key)
+    if (went) sentMarks()?.mark(key)
   }
   return went ? { went } : { went, why: chat.refused()?.message ?? "That wasn't sent." }
 }

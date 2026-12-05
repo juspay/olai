@@ -70,7 +70,7 @@ import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { useShown, useMaybeRouter } from "olai-plugin-navigation/routing"
 import { TESTID } from "../../testids.ts"
-import { agentReadings } from "../agents/reading.ts"
+import { reveals } from "../agents/reveals.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
@@ -105,7 +105,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    *  *Show me* is this panel's own (`./Preview.tsx`). Either moving is a
    *  request this pane has not answered yet. */
   const [asked] = props.chat.ui.reveal
-  const ticketNow = () => asked() + (agentReadings()?.revealsAsked(props.node) ?? 0)
+  const ticketNow = () => asked() + (reveals()?.asked(props.node) ?? 0)
   let honoured = 0
   const { previewing } = useConversationUI().previewing
   const shown = useShown()

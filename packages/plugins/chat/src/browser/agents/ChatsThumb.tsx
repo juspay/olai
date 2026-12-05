@@ -16,7 +16,7 @@ import { Thumb } from "olai-plugin-layout/thumb"
 import { TESTID } from "../../testids.ts"
 import { useAgents } from "./answered.tsx"
 import { needingYou } from "./chats-order.ts"
-import { agentReadings } from "./reading.ts"
+import { chatsLanding } from "./landing.ts"
 
 export function ChatsThumb(props: { readonly reveal: () => void }) {
   const agents = useAgents()
@@ -30,7 +30,7 @@ export function ChatsThumb(props: { readonly reveal: () => void }) {
       onClick={() => {
         props.reveal()
         // The drawer is drawn on the next frame; the caret follows it there.
-        requestAnimationFrame(() => agentReadings()?.focusConversations())
+        requestAnimationFrame(() => chatsLanding()?.focus())
       }}
     >
       <svg viewBox="0 0 16 16" class="size-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">

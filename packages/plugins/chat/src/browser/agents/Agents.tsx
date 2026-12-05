@@ -23,7 +23,8 @@
  * what an address cannot: find the tab that already holds this chat.
  */
 import { ChatName } from "./ChatName.tsx"
-import { agentReadings, surfaceOf } from "./reading.ts"
+import { surfaceOf } from "./landing.ts"
+import { sentMarks } from "./sent.ts"
 import { openSay } from "./say.tsx"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
 import { NewChat, NewChatSaid } from "./NewChat.tsx"
@@ -89,7 +90,7 @@ function RowState(props: { readonly row: Row; readonly ago: () => number; readon
     <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), props.ago())}</span>}</Show>}>
     {/* SENT, FOR A MOMENT, after a quick send to this chat from the palette
         (`./say.tsx`) — then its state again, as it changes. */}
-    <Match when={agentReadings()?.sent(props.row.id)}>
+    <Match when={sentMarks()?.sent(props.row.id)}>
       <span class="shrink-0 text-caption font-medium text-ink" data-testid={TESTID.agentSent}>Sent</span>
     </Match>
     <Match when={props.row.standing === "working" && props.row.since}>{(since) =>
