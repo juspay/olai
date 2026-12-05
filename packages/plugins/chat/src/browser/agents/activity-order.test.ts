@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 import { byActivity } from "./activity-order.ts"
-import { newestNeeding } from "./chats-order.ts"
 import type { Row } from "./roster.ts"
 const row = (id: string, over: Partial<Row> = {}): Row => ({ id, kind: "node", file: "a.olai", title: id, engine: "one", session: id, memory: 0, waiting: 0, standing: "asleep", said: null, seen: null, unread: false, sleeps: false, sleep: null, ...over })
 
@@ -24,19 +23,9 @@ test("what is awake leads, in standing order, and everything else follows by rec
   expect(byActivity(crowded)[0]?.id).toBe("old-but-awake")
   expect(rows[0]?.id).toBe("unbound")
 })
-test("a notification lands on the waiting chat that spoke last, never on a gone one", () => {
-  const rows = [row("gone", { standing: "gone", said: { text: "", at: "2026-03-01" } }),
-    row("old", { standing: "needs-you", said: { text: "", at: "2026-01-01" } }),
-    row("new", { standing: "needs-you", said: { text: "", at: "2026-02-01" } }), row("asleep")]
-  expect(newestNeeding(rows)?.id).toBe("new")
-  expect(newestNeeding(rows.filter((one) => one.standing !== "needs-you"))).toBeUndefined()
-})
-
 test("activity compares instants across vault time zones and keeps equal instants stable", () => {
   const older = "2026-09-12T12:00:00+05:00"
   const newer = "2026-09-12T08:00:00Z"
   const same = "2026-09-12T04:00:00-04:00"
   expect(byActivity([row("older", { changed: older }), row("newer", { changed: newer }), row("same", { changed: same })]).map(one => one.id)).toEqual(["newer", "same", "older"])
-  expect(newestNeeding([row("older", { standing: "needs-you", said: { text: "", at: older } }), row("newer", { standing: "needs-you", said: { text: "", at: newer } })])?.id).toBe("newer")
-  expect(newestNeeding([row("newer", { standing: "needs-you", said: { text: "", at: newer } }), row("older", { standing: "needs-you", said: { text: "", at: older } })])?.id).toBe("newer")
 })

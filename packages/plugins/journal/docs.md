@@ -48,7 +48,7 @@ Another plugin, including one [your own directory defines](../dynamic-plugins.md
 
 [^five]: Five owed rows are listed. Anything left over is one grey line, `N more on the agenda`, which opens the agenda page. The list and the badge come from the same reading, so the count is right even when the list is folded. The list starts folded, and whether it is folded is remembered in this browser under `olai.sidebar.agenda-rows`. Folding does not stop the reading, and the list is not drawn while the agenda page is in front of you.
 
-[^notify]: This notification is the only thing olai says without being asked. It is raised by the first reading that finds work owed. Its title is this deployment's name, and its body is the same phrase the Agenda entry uses, such as `Agenda: 2 overdue, 3 due today`. Clicking it opens the agenda page in the pane you are in.
+[^notify]: This notification is the only thing olai says without being asked. It is raised by the first reading that finds work owed. Its title is this deployment's name, and its body is the same phrase the Agenda entry uses, such as `Agenda: 2 overdue, 3 due today`. Clicking it opens the agenda page as a sidebar click does.
 
     Reminders never put a badge on the app or a mark on the tab. Two tabs can take their first reading at the same time and chime twice; both notifications share the tag `olai:due:<day>`, so the second banner replaces the first rather than stacking on it.
 

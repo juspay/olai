@@ -19,7 +19,7 @@
  */
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
-import { attr, HYDRATION_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { attr, HYDRATION_TIMEOUT, PANE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
@@ -42,4 +42,13 @@ Then("there {word} {int} tab(s) drawn out of sight", async function (this: OlaiW
     async () => await this.page.locator(`${LANE}${attr("data-lane-front", "false")}`).count() === count,
     `${count} tabs to be drawn out of sight`,
   );
+});
+
+/** WHERE A PRESS THAT NAMES NO CHAT LANDED — a "needs you" notification's, or
+ *  `Cmd`/`Ctrl` + `J`'s: the chat it chose stands in front as its pair, its
+ *  conversation in the pane on the right, and the steps after this one
+ *  address that chat. */
+Then("the chat in front is {string}", async function (this: OlaiWorld, name: string) {
+  this.activeAgent = name;
+  await this.expectAttribute(`${PANE}${attr("data-pane", "1")}`, "data-href", `/chat/${this.nodeId(name)}`, "the chat's pane");
 });

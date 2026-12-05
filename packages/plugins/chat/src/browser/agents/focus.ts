@@ -40,7 +40,9 @@ import { unfold } from "./folding.ts"
 import { agentReadings } from "./reading.ts"
 import { routeOfItem } from "./here.ts"
 import { chatRouteOf } from "./route.ts"
-import { nextNeeding } from "./chats-order.ts"
+import { chatsList, nextNeeding } from "./chats-order.ts"
+import type { Roster } from "./answered.tsx"
+import type { Attention } from "../../attention.ts"
 /** Opening a conversation marks it visited and unfolds it — under its row, so
  *  the outline it came from still holds the conversation when the reader goes
  *  back. A chat with no conversation yet has nothing to unfold. */
@@ -101,10 +103,25 @@ export const besideAgent = (nav: BesideDoors, row: Row, forceNew = false): void 
 /**
  * THE NEXT CHAT THAT NEEDS YOU, pressed: after the one in front, in the
  * Chats list's order, wrapping (`./chats-order.ts`'s `nextNeeding`). With none
- * waiting it does nothing. The count beside the list's heading and
- * `Cmd`/`Ctrl` + `J` are both this.
+ * waiting it does nothing. The count beside the list's heading is this, and
+ * {@link goToNextNeeding} is this for every door outside the list. Answers
+ * the chat it went to.
  */
-export const focusNextNeeding = (nav: PressDoors, seated: ReadonlyArray<Row>, inFront: (row: Row) => boolean): void => {
+export const focusNextNeeding = (nav: PressDoors, seated: ReadonlyArray<Row>, inFront: (row: Row) => boolean): Row | undefined => {
   const next = nextNeeding(seated, seated.find(inFront)?.id)
   if (next !== undefined) focusAgent(nav, next)
+  return next
 }
+/**
+ * ...THE SAME PRESS FROM OUTSIDE THE LIST: `Cmd`/`Ctrl` + `J`, its palette
+ * row, and a press on a "needs you" notification. The chats in the order the
+ * Chats section draws them, and the one in front the chat the page in front
+ * is about (`isCurrent`, chat's own reading of a page). One door for "take me
+ * to the chat that needs me", so the key and the notification land the same.
+ */
+export const goToNextNeeding = (
+  nav: PressDoors & { readonly route: () => Parameters<Attention["isCurrent"]>[0] },
+  agents: Pick<Roster, "rows" | "named">,
+  isCurrent: Attention["isCurrent"],
+): Row | undefined =>
+  focusNextNeeding(nav, chatsList(agents.rows(), (row) => agents.named(row).name).seated, (row) => isCurrent(nav.route(), row))

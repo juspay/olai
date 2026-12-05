@@ -25,7 +25,7 @@ A link to a row is `/#<id>`; the bullet and **Zoom in** open `/zoom/#<id>`.[^rev
 | Gesture | Where the page opens |
 | --- | --- |
 | a link inside a page | in the pane it is drawn in[^pane][^chat] |
-| a click in the sidebar or palette, a plugin's key | its tab comes forward, or a new tab opens[^places] |
+| a click in the sidebar, palette or notification, a plugin's key | its tab comes forward, or a new tab opens[^places] |
 | `Alt` and a click | in a pane on the right |
 | `Alt` + `Shift` and a click | in a new pane beside this one |
 | `Ctrl`, `Cmd`, `Shift` or a middle-click | the browser's own, untouched |

@@ -507,6 +507,144 @@ Feature: Going to a place opens or brings forward a tab
     And there is 1 tab
     And there should be no page errors
 
+  # ── a notification's press ───────────────────────────────────────────
+  #
+  # A press on a notification is going to a place, like a press in the
+  # sidebar. It is pressed outside any pane, so it replaces no page: each of
+  # these has a chat's own tab in front when it is pressed.
+
+  @scratch:journal @alerts
+  Scenario: A due reminder pressed with a chat's own tab in front opens Agenda in a tab of its own, and pressed again brings that tab forward
+    Given every date is taken off "work.olai"
+    And I open the app
+    And I open the outline "work.olai"
+    And I open the "claude" agent on node "deck"
+    And the node agent's fold is ready
+    And I press the Chats row "deck"
+    Then there are 2 tabs
+    And the notification worker is ready
+    And I click the page
+    When a task is due today
+    Then a notification says "1 due today"
+    When the notification is pressed
+    Then the agenda says it is today
+    And the address is "/agenda"
+    And there are 3 tabs
+    And tab 2 is in front
+    When I press tab 1
+    Then pane 0 is showing "/zoom/#deck"
+    And pane 1 is showing "/chat/deck"
+    When the notification is pressed
+    Then there are 3 tabs
+    And tab 2 is in front
+    And the address is "/agenda"
+    And there should be no page errors
+
+  # The chat that needs you is a chat pressed: it comes forward in its tab, or
+  # opens as the pair in one of its own.
+  @scratch:chat @alerts
+  Scenario: Chat's "needs you" pressed with another page in front brings the chat forward, and that page keeps its tab
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And the notification worker is ready
+    When I ask the agent "ask later"
+    And I close the agent fold
+    And I click the outline "yard.olai"
+    Then there are 2 tabs
+    When the agent is released
+    Then a notification says "Waiting on your answer"
+    When the notification is pressed
+    Then there are 3 tabs
+    And tab 2 is in front
+    And pane 0 is showing "/zoom/#kitchen"
+    And pane 1 is showing "/chat/kitchen"
+    And the panel is open at the question
+    # ITS TAB ALREADY IN FRONT: nothing opens.
+    When the notification is pressed
+    Then there are 3 tabs
+    And tab 2 is in front
+    When I press tab 1
+    Then the address is "/yard.olai"
+    And there should be no page errors
+
+  # The plugin's page is read once while it is built, which is this
+  # scenario's wait for the files to reach the serve, and its tab is closed
+  # again so the alert's press has no tab to find.
+  @scratch:plugins @alerts
+  Scenario: A plugin's alert pressed with a chat's own tab in front opens the plugin's page in a tab of its own, and pressed again the same tab
+    Given I open the outline "colours.olai"
+    And the notification worker is ready
+    And I open the "claude" agent on node "amber"
+    And the node agent's fold is ready
+    And I press the Chats row "amber"
+    Then there are 2 tabs
+    When a conversation about the plugin "timer" called "Timer"
+    And I rewrite "plugins/timer/README.md" as:
+      """
+      ---
+      chat-agent-session: claude
+      ---
+      # Timer
+
+      Counts the minutes while you are not looking.
+      """
+    Then the Plugins row "timer" is "building"
+    When I rewrite "plugins/timer/server.ts" as:
+      """
+      import { definePlugin } from "@olai/plugin-api"
+      import { Effect } from "effect"
+
+      export default definePlugin({ name: "timer", needs: [], apply: Effect.void })
+      """
+    And I go to the plugin "timer"
+    Then the plugin "timer" has written "server.ts"
+    And there are 3 tabs
+    When I close tab 2 with its button
+    Then there are 2 tabs
+    And tab 1 is in front
+    When the terminal agent runs the plugin "timer"
+    Then the Plugins row "timer" is "review"
+    And the notification is titled "Timer is ready for you"
+    When the notification is pressed
+    Then the plugin page is about "timer"
+    And there are 3 tabs
+    And tab 2 is in front
+    When I press tab 1
+    Then pane 0 is showing "/zoom/#amber"
+    And pane 1 is showing "/chat/amber"
+    When the notification is pressed
+    Then the plugin page is about "timer"
+    And there are 3 tabs
+    And tab 2 is in front
+    And there should be no page errors
+
+  # ONE DOOR for "take me to the chat that needs me": the key and the
+  # notification land on the same tab.
+  @scratch:chat @alerts
+  Scenario: Cmd/Ctrl + J and the "needs you" notification land the same
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And the notification worker is ready
+    When I ask the agent "ask later"
+    And I close the agent fold
+    And I click the outline "yard.olai"
+    And the agent is released
+    Then a notification says "Waiting on your answer"
+    When I press "ControlOrMeta+j"
+    Then there are 3 tabs
+    And tab 2 is in front
+    And pane 0 is showing "/zoom/#kitchen"
+    And pane 1 is showing "/chat/kitchen"
+    When I press tab 1
+    And the notification is pressed
+    Then there are 3 tabs
+    And tab 2 is in front
+    And pane 0 is showing "/zoom/#kitchen"
+    And pane 1 is showing "/chat/kitchen"
+    And there should be no page errors
+
   # ── everywhere ───────────────────────────────────────────────────────
 
   @corpus:good
@@ -562,6 +700,22 @@ Feature: Going to a place opens or brings forward a tab
     Then the address is "/book.olai"
     And there should be no page errors
 
+  @scratch:journal @alerts @phone
+  Scenario: On a phone a due reminder pressed goes in place, and Back returns
+    Given every date is taken off "work.olai"
+    And I open the app
+    And I open the outline "work.olai"
+    And the notification worker is ready
+    And I click the page
+    When a task is due today
+    Then a notification says "1 due today"
+    When the notification is pressed
+    Then the agenda says it is today
+    And the address is "/agenda"
+    When I go back
+    Then the address is "/work.olai"
+    And there should be no page errors
+
   # The tabs row off from the start: no strip is drawn, so a press goes in
   # place, and Back walks the window's history.
   @scratch:good @rows-off:tabs
@@ -594,6 +748,22 @@ Feature: Going to a place opens or brings forward a tab
     Then the open file is "vocabulary.olai"
     When I go back
     Then the address is "/book.olai"
+    And there should be no page errors
+
+  @scratch:journal @alerts @rows-off:tabs
+  Scenario: With tabs off a due reminder pressed goes in place, and Back returns
+    Given every date is taken off "work.olai"
+    And I open the app
+    And I open the outline "work.olai"
+    And the notification worker is ready
+    And I click the page
+    When a task is due today
+    Then a notification says "1 due today"
+    When the notification is pressed
+    Then the agenda says it is today
+    And the address is "/agenda"
+    When I go back
+    Then the address is "/work.olai"
     And there should be no page errors
 
   @scratch:good

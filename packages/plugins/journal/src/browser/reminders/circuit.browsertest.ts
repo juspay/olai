@@ -39,7 +39,7 @@ const stage = (boot?: Owed, stored: string | null = null) => settle(createRoot(d
   }
   const circuit = createReminders({ today: day, owed, channel, called, ready: () => true,
     state: { on, setOn, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day } },
-    go: route => { expect(route).toBe(agendaRoute); calls.push("agenda") },
+    goTo: found => { expect(found).toEqual({ page: agendaRoute }); calls.push("agenda") },
   })
   // THE CLAIM IS THE ACTIVATION'S, as it is in the app (`../../browser.tsx`):
   // the channel hands a press that was waiting for a claimant straight to it,
@@ -145,7 +145,7 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     const calls: string[] = []
     createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
       state: { on: () => true, setOn: () => {}, spent: () => spent, say: day => { spent = day } },
-      called: () => undefined, go: () => {},
+      called: () => undefined, goTo: () => {},
       channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {} },
     })
     return { dispose, day: (value: string) => { onTheClock = value; setDay(value) }, spent: () => spent, calls }

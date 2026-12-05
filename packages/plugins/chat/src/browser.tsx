@@ -24,7 +24,7 @@ import type {} from "olai-plugin-navigation/slots"
 import type {} from "olai-plugin-outlines/slots"
 import type {} from "olai-plugin-sidebar/slots"
 import { slotContracts } from "./slots.ts"
-import type { Attention, AttentionRow } from "./attention.ts"
+import { chatState, type Attention, type AttentionRow } from "./attention.ts"
 import type { Route } from "olai-plugin-navigation/routes"
 import { itemKey, itemOf } from "@olai/format"
 import {Clocks} from "@olai/plugin-api"
@@ -40,12 +40,11 @@ import { createHistory, holdHistory } from "./browser/agents/history.ts"
 import { Chats } from "./browser/agents/Agents.tsx"
 import { followAsleepFold } from "./browser/agents/asleep-fold.ts"
 import { ChatsRail } from "./browser/agents/ChatsRail.tsx"
-import { chatsList } from "./browser/agents/chats-order.ts"
 import { railEntries } from "olai-plugin-sidebar/contract"
 import { AgentsProvider, createAgents } from "./browser/agents/answered.tsx"
 import { rowVerbs } from "./browser/verbs.tsx"
 import { agentAboveOf } from "./browser/agents/above.ts"
-import { focusAgent, focusNextNeeding } from "./browser/agents/focus.ts"
+import { focusAgent, goToNextNeeding } from "./browser/agents/focus.ts"
 import { CrumbMark } from "./browser/agents/AgentAbove.tsx"
 import { trackCamera } from "./browser/chat/camera.ts"
 import { Fold } from "./browser/agents/Fold.tsx"
@@ -183,9 +182,7 @@ export default definePlugin({
       chord: { key: "j", whileEditing: true },
       run: () => {
         const nav = heldNavigation()
-        if (nav === undefined) return
-        const seated = chatsList(state.agents.rows(), row => state.agents.named(row).name).seated
-        focusNextNeeding(nav, seated, row => state.isCurrent(nav.route(), row))
+        if (nav !== undefined) goToNextNeeding(nav, state.agents, state.isCurrent)
       },
     })
     // `Cmd`/`Ctrl` + `U`: SAY TO A CHAT, the palette's quick send, opened at
@@ -347,11 +344,16 @@ export const components = {
     const management = yield* browserManagement
     yield* Effect.acquireRelease(Effect.sync(() => holdPluginRoster(management)), stop => Effect.sync(stop))
   }) }),
-  attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService], apply: Effect.gen(function*() {
+  /** WHAT A PRESS ON A "NEEDS YOU" NOTIFICATION DOES, and the chime and the
+   *  count before it (`./browser/chat/attention/attention.ts`). The press is
+   *  `Cmd`/`Ctrl` + `J`'s door, so it reads which chat the page in front is
+   *  about from the row's own state, declared as `chat.state`. */
+  attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService, chatState], apply: Effect.gen(function*() {
     const router = yield* navigationService
     const channel = yield* alertsChannel
+    const chats = yield* chatState
     yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-      createAttention(router, channel)
+      createAttention(router, channel, chats.isCurrent)
       return dispose
     }))), dispose => Effect.sync(dispose))
   }) }),

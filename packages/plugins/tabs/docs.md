@@ -119,7 +119,7 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
 The tabs plugin needs only `navigation.state`. It names a history lane for the tab in front ([navigation.md](navigation.md)) while the strip reports that it is drawn, and gives the window its history back when it stops. A tab's name is read from navigation too, so tabs asks no page plugin what to call it.
 
-Tabs lends navigation two doors, `open` and `bringForward`, for as long as the plugin is on. Navigation spends them when you go to a place: a click in the sidebar, a page chosen in the palette, or a press on a chat.
+Tabs lends navigation two doors, `open` and `bringForward`, for as long as the plugin is on. Navigation spends them when you go to a place: a click in the sidebar, a page chosen in the palette, a press on a chat, or a click on a notification.
 
 `bringForward` brings the tab that already shows the page, or the same whole layout, to the front with its pane focused. `open` opens a new tab in front. Both answer `false` while no strip draws the tabs on a desktop, and navigation then opens the page in place.
 
