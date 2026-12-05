@@ -135,7 +135,7 @@
  */
 
 import { fileKind, namesOf } from "@olai/format"
-import { claims as makeClaims, type Claims, type BrokenFile, type Names } from "@olai/format"
+import { claims as makeClaims, sameClaims, type Claims, type BrokenFile, type Names } from "@olai/format"
 import type { FileKindsState } from "../file-surface.ts"
 import type { Head, Manifest } from "../wire.ts"
 import type { CollectionFold, CollectionFoldOptions } from "@kolu/surface/solid"
@@ -500,13 +500,16 @@ export const createDirectory = (
   // fold's own requirement: `./App.tsx` calls this inside the app's root, and
   // the registration is dropped by that owner's `onCleanup`.
   const held = entries.fold(SERVED_FILES)
+  // COMPARED BY WHAT IT SAYS: a frame that repeats the last one — every plugin
+  // switch and every reconnect re-sends it whole — hands back the very table,
+  // so nothing keyed by it (every drawing on the page) is drawn again.
   const claims = createMemo(() => {
     try { return makeClaims(fileKinds()?.claims ?? []) }
     catch (error) {
       console.warn("olai: invalid file-kind claims frame; using no claims", error)
       return makeClaims([])
     }
-  }, { name: "vault.claims" })
+  }, { name: "vault.claims", equals: sameClaims })
   // THE SET IS ITS PATHS, and the fold hands back a fresh array for frames
   // that moved none of them — a head republished, a reconnect re-seeding the
   // accumulator — so by identity the name index, the membership set and every

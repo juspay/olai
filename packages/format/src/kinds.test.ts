@@ -5,7 +5,7 @@ import { noClaimFor, unclaimedFileMessage } from "./kinds.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
-import { bodyKind, fileKind, isFetched, textKind, unkept, mintExt } from "./kinds.ts"
+import { bodyKind, claims, fileKind, isFetched, textKind, unkept, mintExt, sameClaims, type Claim } from "./kinds.ts"
 import { inboxIn } from "./node.ts"
 const ENTRIES = [...TEST_CLAIMS.byKind.entries()]
 const OUTLINE_EXT = mintExt(TEST_CLAIMS, "outline-olai")!
@@ -227,4 +227,34 @@ test("unclaimed suffix wording never takes a dotted directory as a file suffix",
   expect(noClaimFor("dir.d/name")).toBe("no row claims a path without a suffix")
   expect(noClaimFor("dir.d/name.org")).toBe("no row claims `.org`")
   expect(unclaimedFileMessage("dir.d/name.org")).toBe("The directory holds nothing by the name dir.d/name.org. No row claims `.org`.")
+})
+
+// TWO TABLES THAT SAY THE SAME THING ARE THE SAME TABLE. A file-kinds frame is
+// re-sent whole on every plugin switch and every reconnect, and the table built
+// from it is a fresh object each time; every drawing on the page is keyed by
+// it (juspay/olai#766). So the directory compares, and these are the rule.
+const rows = (): ReadonlyArray<Claim> => [...TEST_CLAIMS.byKind.values()].map((claim) => ({ ...claim, exts: [...claim.exts] as Claim["exts"] }))
+test("equal claim lists are the same table, built twice", () => {
+  expect(sameClaims(claims(rows()), claims(rows()))).toBe(true)
+  expect(sameClaims(TEST_CLAIMS, TEST_CLAIMS)).toBe(true)
+})
+
+test("a kind added, removed or changed, or the order moved, is a different table", () => {
+  const base = rows()
+  const added = [...base, { kind: "tally", exts: [".tally"], holds: "text", kept: true, fetched: false, noun: "tally", article: "a" } satisfies Claim]
+  expect(sameClaims(claims(base), claims(added))).toBe(false)
+  expect(sameClaims(claims(added), claims(base))).toBe(false)
+  expect(sameClaims(claims(base), claims(base.filter((claim) => claim.kind !== "csv")))).toBe(false)
+  expect(sameClaims(claims(base), claims(base.map((claim) => claim.kind === "csv" ? { ...claim, noun: "sheet" } : claim)))).toBe(false)
+  expect(sameClaims(claims(base), claims(base.map((claim) => claim.kind === "image" ? { ...claim, inert: [] } : claim)))).toBe(false)
+  expect(sameClaims(claims(base), claims([base[1]!, base[0]!, ...base.slice(2)]))).toBe(false)
+})
+
+test("a claim carrying another parser is a different table", () => {
+  const parse = { kind: "jsonl" } as unknown as NonNullable<Claim["format"]>
+  const other = { kind: "jsonl" } as unknown as NonNullable<Claim["format"]>
+  const base = rows()
+  const withParser = (format: NonNullable<Claim["format"]>) => base.map((claim) => claim.kind === "outline-olai" ? { ...claim, format } : claim)
+  expect(sameClaims(claims(withParser(parse)), claims(withParser(parse)))).toBe(true)
+  expect(sameClaims(claims(withParser(parse)), claims(withParser(other)))).toBe(false)
 })

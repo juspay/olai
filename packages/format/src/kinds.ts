@@ -104,6 +104,34 @@ export const claims = (list: Iterable<Claim>): Claims => {
   return Object.freeze({ byKind, byExt })
 }
 
+const sameClaimData = Schema.toEquivalence(ClaimData)
+/** One claim saying what another says: equal as data, and carrying the very
+ *  same parser (a parser is a function, so only identity can say it is the
+ *  same one). */
+const sameClaim = (a: Claim, b: Claim): boolean => a === b || (a.format === b.format && sameClaimData(a, b))
+
+/**
+ * TWO TABLES THAT SAY THE SAME THING — the same kinds in the same order, each
+ * claim equal by {@link sameClaim}.
+ *
+ * A file-kinds frame is re-sent whole on every plugin switch and every
+ * reconnect, and {@link claims} builds a fresh table from it each time; a
+ * reader keyed by the table (every drawing on a page is) would treat an
+ * unchanged frame as a new vault. The order is part of the answer because
+ * readers walk the table in it. `byExt` is derived from the claims, so they
+ * decide it too.
+ */
+export const sameClaims = (a: Claims, b: Claims): boolean => {
+  if (a === b) return true
+  if (a.byKind.size !== b.byKind.size) return false
+  const theirs = b.byKind.values()
+  for (const [kind, claim] of a.byKind) {
+    const other = theirs.next().value
+    if (other === undefined || other.kind !== kind || !sameClaim(claim, other)) return false
+  }
+  return true
+}
+
 /**
  * THE CLAIM A PATH FALLS UNDER, or none.
  *

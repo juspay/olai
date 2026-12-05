@@ -670,3 +670,21 @@ test("the name index holds still while no path moves, and finds a file that just
   expect(wikilinkPath(directory.names(), directory.claims(), "notes/finishes.md", "beds")).toBeNull()
   directory.stop()
 })
+
+test("a file-kinds frame that repeats the last one hands back the very table and name index", () => {
+  // A plugin switch and a reconnect re-send the frame whole, a fresh array of
+  // fresh objects saying what the last one said. Every drawing on the page is
+  // keyed by the table, so a new one per frame drew every text again
+  // (juspay/olai#766).
+  const directory = twoFiles()
+  const frame = (): FileKindsState => ({ claims: [...TEST_CLAIMS.byKind.values()].map((claim) => ({ ...claim })), outlineRow: "outlines" })
+  directory.publishClaims(frame())
+  const table = directory.claims()
+  const names = directory.names()
+  directory.publishClaims(frame())
+  expect(directory.claims()).toBe(table)
+  expect(directory.names()).toBe(names)
+  directory.publishClaims({ ...frame(), claims: frame().claims.filter((claim) => claim.kind !== "csv") })
+  expect(directory.claims()).not.toBe(table)
+  directory.stop()
+})
