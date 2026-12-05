@@ -3245,10 +3245,14 @@ export class OlaiWorld extends World {
    *  the step after it is not pressing into the freeze.
    *
    *  ONLY `live` PASSES, and a failure says what the card said instead: its
-   *  last `data-connection`, and for `degraded` what stopped, in the health
-   *  dot's own words. The card is read where it is, never waited for — a read
-   *  with no limit on a card that has left the document would never return —
-   *  so a page with no card is reported as that at the deadline. */
+   *  last `data-connection`, and for `degraded` the health dot's
+   *  `aria-label`, its own sentence for what is wrong (`Partly connected`
+   *  and the readouts beside it). The dot is drawn in every shape of the app;
+   *  the readout that lists the stopped streams by name is drawn only inside
+   *  its open popover on a desktop. The card is read where it is, never
+   *  waited for — a read with no limit on a card that has left the document
+   *  would never return — so a page with no card is reported as that at the
+   *  deadline. */
   async connectionLive(describe = "the wire to be live", timeout = HYDRATION_TIMEOUT): Promise<void> {
     let seen = "no connection card in the document"
     try {
@@ -3262,8 +3266,8 @@ export class OlaiWorld extends World {
   }
 
   /** What the connection card says right now, read without waiting: its
-   *  `data-connection`, with the streams that stopped beside a `degraded`
-   *  (the connection readout's `data-stopped`), or that no card is drawn. */
+   *  `data-connection`, with the health dot's `aria-label` beside a
+   *  `degraded`, or that no card is drawn. */
   private async connectionSeen(): Promise<string> {
     // COUNTED, THEN READ: a card that was just counted answers at once, and
     // one that left in between costs a second, not the whole deadline.
@@ -3273,9 +3277,9 @@ export class OlaiWorld extends World {
     const state = await card.getAttribute("data-connection", now).catch(() => null)
     if (state === null) return "a connection card with no state"
     if (state !== "degraded") return state
-    const readout = this.wholeWindow().locator(CONNECTION).first()
-    const stopped = (await readout.count()) === 0 ? null : await readout.getAttribute("data-stopped", now).catch(() => null)
-    return stopped === null ? "degraded" : `degraded, stopped: ${stopped}`
+    const dot = this.wholeWindow().locator(HEALTH).first()
+    const said = (await dot.count()) === 0 ? null : await dot.getAttribute("aria-label", now).catch(() => null)
+    return said === null ? "degraded" : `degraded (${said})`
   }
 
   /** Where a `.html` preview's frame was pointed when a scenario looked, so a
