@@ -346,7 +346,7 @@ export const revisionsOf = (
   // outline and 400 KB against another — once per revision, which is why the
   // test took 25 s and a busy box timed it out.
   const decoded = new Map<string, Result.Result<Document, Verdict>>()
-  for (const [file, text] of held) decoded.set(file, decodedFile(file, text))
+  for (const [file, text] of held) decoded.set(file, decodeOf(file, text))
   let rev = 0
   const snapshot = (changed: ReadonlyArray<string>, removed: ReadonlyArray<string>): Snapshot<Reading> => ({
     rev: ++rev,
@@ -360,7 +360,7 @@ export const revisionsOf = (
     const removed: Array<string> = []
     for (const [file, text] of step.writes ?? []) {
       held.set(file, text)
-      decoded.set(file, text === REFUSED ? refused(file) : decodedFile(file, text))
+      decoded.set(file, decodeOf(file, text))
       changed.push(file)
     }
     for (const file of step.deletes ?? []) {
@@ -385,9 +385,12 @@ export const revisionsOf = (
   return revisions
 }
 
-/** The one breakage `@olai/format/testlib/scope`'s decode cannot express: a
- *  file in the listing that will not open. */
-const refused = (file: string): Result.Result<Document, Verdict> =>
+/** A file of the vault decoded, with the one breakage `@olai/format/testlib/
+ *  scope`'s decode cannot express: a file in the listing that will not open. */
+const decodeOf = (file: string, text: string): Result.Result<Document, Verdict> =>
+  text === REFUSED ? unreadable(file) : decodedFile(file, text)
+
+const unreadable = (file: string): Result.Result<Document, Verdict> =>
   Result.fail<Verdict>(verdictOf([{
     file,
     line: 0,
