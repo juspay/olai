@@ -24,11 +24,26 @@ export interface Named {
  * Three facts per row, each a way its browser half goes stale: it arrived or
  * left, its code moved, or the server remounted it. A config-only frame with
  * the same generation is deliberately the same signature — a value a row
- * handles itself must not cost the page a redial. */
-export const signatureOf = (names: ReadonlyArray<Named>): string =>
+ * handles itself must not cost the page a redial.
+ *
+ * ...and one fact about the CONNECTION: `upgrade`, which provider of the
+ * trusted sign-in headers is standing (`@olai/surface`'s `PluginRoster`).
+ * Absent and 0 are the same answer — nothing signs connections in — so a
+ * roster without one keeps the signature it always had. */
+export const signatureOf = (names: ReadonlyArray<Named>, upgrade?: number): string =>
   names
     .map((one) => `${one.id}\t${one.chunk ?? ""}\t${one.generation ?? 0}`)
-    .join("\n")
+    .join("\n") + ((upgrade ?? 0) === 0 ? "" : `\n\0upgrade\t${upgrade}`)
+
+/**
+ * WHETHER THE OPEN SOCKET MUST BE REPLACED for a roster change that dials
+ * nothing new: the trusted sign-in headers are read when a socket is
+ * accepted, so a socket accepted under one provider of them is refreshed when
+ * another stands, and kept otherwise. Every other plugin
+ * change leaves the connection as it is. Absent reads as 0 on either side.
+ */
+export const refreshesConnection = (composed: number | undefined, wanted: number | undefined): boolean =>
+  (composed ?? 0) !== (wanted ?? 0)
 
 /**
  * THE ROWS WHOSE BROWSER HALF MUST START AGAIN: the server remounted it, or its

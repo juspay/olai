@@ -14,7 +14,7 @@
 
 import { expect, test } from "bun:test"
 
-import { restartRows, signatureOf, type Named } from "./signature.ts"
+import { refreshesConnection, restartRows, signatureOf, type Named } from "./signature.ts"
 
 const git = (generation?: number): Named => ({ id: "git", chunk: null, generation })
 
@@ -70,4 +70,20 @@ test("a row the tab has not heard a generation for is not restarted on the first
 
 test("no plugins is the empty signature", () => {
   expect(signatureOf([])).toBe("")
+})
+
+// THE CONNECTION ITSELF moves only when the row that signs it in is mounted
+// again — the trusted headers are read at the socket's accept. The same rows
+// under another mount of that row are another roster, and the open socket is
+// refreshed; the same number asks for nothing (juspay/olai#766).
+test("a moved sign-in mount is a different roster and asks for a refresh; the same one does not", () => {
+  expect(signatureOf([git(3)], 2)).not.toBe(signatureOf([git(3)], 3))
+  expect(refreshesConnection(2, 3)).toBe(true)
+  expect(signatureOf([git(3)], 2)).toBe(signatureOf([git(3)], 2))
+  expect(refreshesConnection(2, 2)).toBe(false)
+  // Absent reads as 0, on either side: no row signs connections in.
+  expect(signatureOf([git(3)])).toBe(signatureOf([git(3)], 0))
+  expect(refreshesConnection(undefined, 0)).toBe(false)
+  expect(refreshesConnection(undefined, 1)).toBe(true)
+  expect(refreshesConnection(1, undefined)).toBe(true)
 })

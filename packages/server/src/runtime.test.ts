@@ -24,6 +24,7 @@ import { TestClock } from "effect/testing"
 import { runtimePaths } from "./runtime-paths.ts"
 import { mountBundle, offered as door, provide, settled } from "@olai/bundle/bundle"
 import { openPlugins as openHostPlugins, Directory, Ops as OpsDoor } from "@olai/plugin-api/services"
+import { countSignings } from "./signings.ts"
 import { openTestPlugins as openPlugins } from "@olai/plugin-api/testlib"
 import {
   type Ops,
@@ -740,6 +741,33 @@ test("each running row carries the serve's mount generation", () => {
   const defined: BuiltPlugin = { name: "defined-in-the-vault", running: true }
   const withDefined = rosterOf(offering([], mounted([first])), new Map(), new Map(), [defined], new Map([[defined.name, 7]]))
   expect(withDefined.built.at(-1)?.generation).toBe(7)
+})
+
+// THE TRUSTED SIGN-IN HEADERS are the one thing a plugin change can alter
+// about the connection itself (`./serve.ts`'s `upgradeHeaders`). The serve
+// counts their providers (`./signings.ts`) and the roster carries the count,
+// so a tab replaces its connection when that number moves and not on every
+// switch (juspay/olai#766). The provider has no surface, so the per-row mount
+// count cannot be it: the number moves with the provider alone.
+test("the roster says which provider of the sign-in headers stands", () => {
+  const first = PLUGIN_NAMES[0]
+  if (first === undefined) throw new Error("this build has too few plugins to pin")
+  let provider: object | undefined
+  const offered = { ...offering([], mounted([first])), upgrade: countSignings(() => provider) }
+  const upgrade = () => rosterOf(offered, new Map(), new Map(), [], new Map([[first, 4]])).upgrade
+  expect(upgrade()).toBeUndefined()
+  provider = {}
+  expect(upgrade()).toBe(1)
+  // Republished with nothing moved: the same provider, the same number.
+  expect(upgrade()).toBe(1)
+  // Switched off: nothing provides the headers, so there is nothing to name.
+  provider = undefined
+  expect(upgrade()).toBeUndefined()
+  provider = {}
+  expect(upgrade()).toBe(2)
+  // Replaced between two publishes, never seen gone: still a new provider.
+  provider = {}
+  expect(upgrade()).toBe(3)
 })
 
 test("every plugin the build has is on the roster, running or not", () => {
