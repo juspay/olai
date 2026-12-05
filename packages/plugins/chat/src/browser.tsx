@@ -138,7 +138,7 @@ export default definePlugin({
         titles: createDrawnTitles(),
         // WHICH PAGE A CHAT IS ABOUT, for a tab's dot: chat's own reading of
         // which item a page is (`./browser/agents/here.ts`).
-        isCurrent: (route: Route, row: AttentionRow) => isCurrent(servedDirectory()?.claims(), route, row, folding.unfolded(row.id)),
+        isCurrent: isCurrentHere,
       }
     }))), state => Effect.sync(state.dispose))
     yield* Effect.acquireRelease(Effect.sync(() => holdAgentReadings(state.readings)), stop => Effect.sync(stop))
@@ -271,7 +271,7 @@ import { createAttention } from "./browser/chat/attention/attention.ts"
 import { createRoot, runWithOwner, Show } from "solid-js"
 import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
-import { isCurrent } from "./browser/agents/here.ts"
+import { isCurrentHere } from "./browser/agents/here.ts"
 import { holdShell } from "./browser/shell.ts"
 export const components = {
   /** THE PHONE'S THUMB, DECLARED — a component of its own because it needs

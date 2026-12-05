@@ -1,10 +1,18 @@
 import { createMemo, untrack, type Accessor } from "solid-js"
+import { useMaybeRouter } from "olai-plugin-navigation/routing"
 import type { PanelAddress } from "../../wire/session.ts"
 import type { Chat } from "../chat/state.ts"
 import { isPast } from "./past.ts"
 import { type AgentReadings, joinConversation, keptAddress } from "./reading.ts"
 import { talking } from "./roster.ts"
 import { chatWire } from "../wire.ts"
+
+/** WHETHER THIS VIEW'S TAB IS IN FRONT, the half of the seat rule a view
+ *  reads from around it: the router's own reading where there is one, and
+ *  where there is none (a drawing no router stands over) whether the view
+ *  itself is drawn. Called in the drawing, handed to
+ *  {@link createConversation} as its `front`. */
+export const useFront = (shown: Accessor<boolean>): Accessor<boolean> => useMaybeRouter()?.shown ?? shown
 
 /** A page's lease follows its live binding or its explicit history visit, and
  *  its address says which: a pair the node is bound to is asked for as the

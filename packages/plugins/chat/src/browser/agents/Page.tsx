@@ -4,7 +4,7 @@ import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
 import { Result } from "effect"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, runWithOwner, Show } from "solid-js"
 import { usePane } from "olai-plugin-navigation/pane"
-import { useMaybeRouter, useShown } from "olai-plugin-navigation/routing"
+import { useShown } from "olai-plugin-navigation/routing"
 import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
@@ -17,7 +17,7 @@ import { chatWire } from "../wire.ts"
 import { useAgents } from "./answered.tsx"
 import { agentReadings } from "./reading.ts"
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
-import { createConversation } from "./conversation-reading.ts"
+import { createConversation, useFront } from "./conversation-reading.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
 import { Strips } from "../chat/Strips.tsx"
@@ -170,7 +170,7 @@ export function usePage(node: Accessor<string>) {
   // Read in this drawing, handed to a session that outlives it: whether the
   // page is drawn, and whether the tab it stands in is in front.
   const shown = useShown()
-  const front = useMaybeRouter()?.shown ?? shown
+  const front = useFront(shown)
   return createMemo(() => {
     const id = node()
     return pane === undefined ? undefined : agentReadings()?.page(pane, id, () => createPageSession(id, shown, front))

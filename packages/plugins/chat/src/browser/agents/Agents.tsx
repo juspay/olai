@@ -33,8 +33,7 @@ import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
-import { isCurrent } from "./here.ts"
-import { servedDirectory } from "../vault.ts"
+import { isCurrentHere } from "./here.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
@@ -50,7 +49,6 @@ import { lastHeard, LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
 import { chatsOf, needingYou } from "./chats-order.ts"
 import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
-import { unfolded } from "./folding.ts"
 import { itemOf } from "@olai/format"
 
 /** THE ROW IN FRONT, decided once per navigation for the whole list: the chats
@@ -61,7 +59,7 @@ const createCurrent = () => {
   const router = useRouter()
   const ids = createMemo(() => {
     const route = router.route()
-    return new Set(agents.rows().filter((row) => isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))).map((row) => row.id))
+    return new Set(agents.rows().filter((row) => isCurrentHere(route, row)).map((row) => row.id))
   }, { equals: (a, b) => a.size === b.size && [...a].every((id) => b.has(id)), name: "chats.current" })
   return { ids, has: createMembership(ids) }
 }

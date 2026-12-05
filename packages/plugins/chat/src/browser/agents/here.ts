@@ -24,6 +24,8 @@
 import { type AgentItem, type Claims, isNotePath, itemKey } from "@olai/format"
 import { atFile, fileNamed, type Route, zoomNode } from "olai-plugin-navigation/routes"
 import { chatPage } from "./route.ts"
+import { servedDirectory } from "../vault.ts"
+import { unfolded } from "./folding.ts"
 
 /** The item a page is about, or `null` for a page nothing can be said to. */
 export const itemHere = (claims: Claims | undefined, route: Route): AgentItem | null => {
@@ -73,3 +75,10 @@ export const isCurrent = (
   if (here !== null && itemKey(here) === row.id) return true
   return row.kind === "node" && unfolded && fileNamed(route) === row.file
 }
+
+/** ...WITH ITS HIDDEN ARGUMENTS BOUND: the served directory's claims, and
+ *  whether the chat is unfolded on its row, as chat's activation holds them.
+ *  The one form the Chats list and the tabs row's dot (`chat.state`'s
+ *  `isCurrent`) both read. */
+export const isCurrentHere = (route: Route, row: Parameters<typeof isCurrent>[2]): boolean =>
+  isCurrent(servedDirectory()?.claims(), route, row, unfolded(row.id))
