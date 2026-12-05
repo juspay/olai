@@ -96,7 +96,7 @@ export function LevelView(props: {
         when={props.options}
         fallback={
           <ul
-            class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
+            class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
             data-testid={TESTID.paletteList}
           >
             <For
@@ -142,7 +142,7 @@ export function LevelView(props: {
           // the body is given below.
           <Show when={options().length > 0 || props.live.level.hint !== undefined || body() === undefined}>
           <div
-            class="m-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
+            class="m-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
             role="radiogroup"
             aria-label={props.crumb.label}
             data-testid={TESTID.paletteList}

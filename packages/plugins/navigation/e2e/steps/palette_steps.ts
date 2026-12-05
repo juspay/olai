@@ -22,7 +22,7 @@
  */
 
 import * as assert from "node:assert";
-import { Then, When } from "@olai/tests/harness/runner.ts";
+import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 
 import { retypedAndPressed, retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 import { countsNothing, foundCount } from "@olai/tests/harness/counted.ts";
@@ -593,6 +593,69 @@ Then(
     await saysThat(this, PALETTE_SAID, text, "palette line", "aside", this.page);
   },
 );
+
+// ── the box's height, with something said over the list ───────────────
+
+/** A ROW'S TITLE, rewritten on disk as another writer would leave it, so a
+ *  refusal quoting it is as long as the scenario needs. */
+Given(
+  "the node {string} in {string} is titled {string} on disk",
+  function (this: OlaiWorld, id: string, file: string, title: string) {
+    const rows = this.servedNodes(file);
+    assert.ok(rows.some((row) => row.id === id), `${file} holds no node ${id}`);
+    this.writeServed(file, rows.map((row) => JSON.stringify(row.id === id ? { ...row, title } : row)).join("\n"));
+  },
+);
+
+/** How many lines the said line runs to, read off its own box. */
+Then(
+  "the palette's said line runs to at least {int} lines",
+  async function (this: OlaiWorld, lines: number) {
+    const drawn = await this.wholeWindow().locator(PALETTE_SAID).evaluate((said) => {
+      const style = getComputedStyle(said);
+      const inside = said.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return Math.round(inside / parseFloat(style.lineHeight));
+    });
+    assert.ok(drawn >= lines, `the said line runs to ${drawn} line(s), not ${lines}`);
+  },
+);
+
+/** NOTHING IN THE BOX ENDS BELOW IT. The box is capped and scrolls nothing
+ *  itself, so what reaches past its bottom is cut off. What a scroller inside
+ *  the box holds is that scroller's to bring into view, so it is not counted;
+ *  the scroller itself is. */
+Then("nothing in the palette's box ends below the box", async function (this: OlaiWorld) {
+  const past = await this.wholeWindow().locator(PALETTE_INPUT).evaluate((input) => {
+    const box = input.closest("dialog")!;
+    const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).borderBottomWidth);
+    const scrolls = (element: Element) => ["auto", "scroll"].includes(getComputedStyle(element).overflowY);
+    const heldByScroller = (element: Element) => {
+      for (let up = element.parentElement; up !== null && up !== box; up = up.parentElement) {
+        if (scrolls(up)) return true;
+      }
+      return false;
+    };
+    return [...box.querySelectorAll("*")].flatMap((element) => {
+      const rect = element.getBoundingClientRect();
+      if (rect.height === 0 || heldByScroller(element) || rect.bottom <= bottom + 1) return [];
+      return [`${element.tagName.toLowerCase()} ${element.getAttribute("data-testid") ?? ""} ends ${Math.round(rect.bottom - bottom)}px below`];
+    });
+  });
+  assert.deepEqual(past, [], `the palette's box cuts off: ${past.join("; ")}`);
+});
+
+/** THE LIST'S LAST ROW CAN BE SCROLLED INTO THE BOX: the list has room, and
+ *  scrolled to its end its last row stands inside the box. */
+Then("the palette list's last row can be scrolled into the box", async function (this: OlaiWorld) {
+  const at = await this.wholeWindow().locator(selector(TESTID.paletteList)).evaluate((list) => {
+    list.scrollTop = list.scrollHeight;
+    const box = list.closest("dialog")!.getBoundingClientRect();
+    const last = list.lastElementChild!.getBoundingClientRect();
+    return { room: list.clientHeight, top: last.top - box.top, below: last.bottom - box.bottom };
+  });
+  assert.ok(at.room > 0, "the list has no room in the box");
+  assert.ok(at.top >= 0 && at.below <= 1, `scrolled to its end, the list's last row stands ${Math.round(at.below)}px past the box's bottom`);
+});
 
 // ── quick capture ──────────────────────────────────────────────────────
 

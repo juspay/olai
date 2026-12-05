@@ -1059,8 +1059,12 @@ export function Palette(props: {
         a phone, and on a desktop no taller than the window under its top, nor
         than its cap (`BOX_HEIGHT`). It is one column that scrolls nothing
         itself (`overflow: hidden`, never the browser's `auto` for a dialog):
-        its fixed rows keep their height and the level's body takes what is
-        left (`./LevelView.tsx`), so whatever has to scroll scrolls in there. */}
+        its fixed rows (the typed line, what it said, the footer) keep their
+        height, and the rest gives way. A level's body takes what is left
+        (`./LevelView.tsx`), and a list stands at most 18rem on a desktop and
+        shrinks below that when the box has less room (`md:flex-initial`, never
+        `flex-none`), so a refusal said over a full list pushes nothing out of
+        the box: whatever has to scroll scrolls in there. */}
     <dialog
       class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] ${BOX_HEIGHT}`}
       aria-label="Command palette"
@@ -1307,7 +1311,7 @@ export function Palette(props: {
                   </p>
                 </Show>
                 <ul
-                  class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
+                  class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
                   data-testid={TESTID.paletteList}
                   // WHICH QUERY the rows below answer — the same fact the
                   // shortlist and the filter bar publish, so a scenario waits
