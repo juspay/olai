@@ -125,7 +125,7 @@ export interface PaletteValue<H = unknown> extends LevelBase {
    *
    *  IT IS GIVEN THE ROOM THE BOX HAS LEFT. The palette's box owns the height
    *  on every width: the window less its top and a margin, and on a desktop
-   *  no more than its cap (`./Palette.tsx`'s `BOX_HEIGHT`), so that room is
+   *  no more than its cap (`./box.ts`'s `BOX_HEIGHT`), so that room is
    *  capped too. Its typed line and its footer keep theirs, and the body is a
    *  flex column handed what remains. A body states no height of its own: the
    *  one thing in it that scrolls takes `min-h-0 flex-1` and scrolls inside

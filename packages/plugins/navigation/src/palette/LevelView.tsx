@@ -15,6 +15,7 @@ import type { PaletteItem } from "./items.ts"
 import type { Crumb, Live } from "./level-owner.ts"
 import type { PaletteOption } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
+import { LIST_ROOM } from "./box.ts"
 import { secondChord } from "@olai/web/client/keys.ts"
 
 /**
@@ -96,7 +97,7 @@ export function LevelView(props: {
         when={props.options}
         fallback={
           <ul
-            class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
+            class={`${LIST_ROOM} list-none`}
             data-testid={TESTID.paletteList}
           >
             <For
@@ -142,7 +143,7 @@ export function LevelView(props: {
           // the body is given below.
           <Show when={options().length > 0 || props.live.level.hint !== undefined || body() === undefined}>
           <div
-            class="m-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
+            class={LIST_ROOM}
             role="radiogroup"
             aria-label={props.crumb.label}
             data-testid={TESTID.paletteList}

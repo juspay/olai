@@ -97,6 +97,7 @@ import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { claimCloseRequest, lightDismiss } from "@olai/web/client/dismiss.ts"
 import { resetSidebarWidth } from "./shell.ts"
 import { PRESSES_GO_TO_PLACES, type Finding } from "../places.ts"
+import { BOX_HEIGHT, LIST_ROOM } from "./box.ts"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { isLone } from "olai-plugin-navigation/workspace"
 import { type Asking } from "./asking.ts"
@@ -156,15 +157,6 @@ const memory = {
 let handledAt: OpenAt | null = null
 let queryRevision = 0
 let paletteRevision = 0
-
-/** THE BOX'S HEIGHT ON A DESKTOP: no taller than the window under its top,
- *  nor than 27.25rem, the height the box had before its body was handed the
- *  room left — 490 px at olai's default text size, whose root is 18 px
- *  (`@olai/appearance`'s `sizes.ts`) — so a long body scrolls inside a box of
- *  the size people knew instead of reaching for the window's foot. In `rem`,
- *  it grows and shrinks with the text size as the rest of the box does. A
- *  phone's sheet is pinned top and bottom and has no cap. */
-const BOX_HEIGHT = "md:max-h-[min(27.25rem,calc(100dvh-min(20vh,8rem)-0.75rem))]"
 
 export function Palette(props: {
   readonly goTo: (found: Finding) => void
@@ -1050,14 +1042,13 @@ export function Palette(props: {
 
         IT OWNS ITS HEIGHT, on every width: pinned top and bottom as a sheet on
         a phone, and on a desktop no taller than the window under its top, nor
-        than its cap (`BOX_HEIGHT`). It is one column that scrolls nothing
-        itself (`overflow: hidden`, never the browser's `auto` for a dialog):
-        its fixed rows (the typed line, what it said, the footer) keep their
-        height, and the rest gives way. A level's body takes what is left
-        (`./LevelView.tsx`), and a list stands at most 18rem on a desktop and
-        shrinks below that when the box has less room (`md:flex-initial`, never
-        `flex-none`), so a refusal said over a full list pushes nothing out of
-        the box: whatever has to scroll scrolls in there. */}
+        than its cap (`./box.ts`'s `BOX_HEIGHT`). It is one column that
+        scrolls nothing itself (`overflow: hidden`, never the browser's `auto`
+        for a dialog): its fixed rows (the typed line, what it said, the
+        footer) keep their height, and the rest gives way. A level's body
+        takes what is left (`./LevelView.tsx`), and a list gives way too
+        (`./box.ts`'s `LIST_ROOM`), so a refusal said over a full list pushes
+        nothing out of the box: whatever has to scroll scrolls in there. */}
     <dialog
       class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] ${BOX_HEIGHT}`}
       aria-label="Command palette"
@@ -1309,7 +1300,7 @@ export function Palette(props: {
                   </p>
                 </Show>
                 <ul
-                  class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-initial"
+                  class={`${LIST_ROOM} list-none`}
                   data-testid={TESTID.paletteList}
                   // WHICH QUERY the rows below answer — the same fact the
                   // shortlist and the filter bar publish, so a scenario waits
