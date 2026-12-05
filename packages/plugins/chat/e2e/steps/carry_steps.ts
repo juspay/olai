@@ -113,7 +113,13 @@ When("I carry the last {string} row over the conversation", async function(this:
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I press the last transcript grip without travelling", async function(this: OlaiWorld) {
-  const entry = this.chat(CHAT_ENTRY).last();
+  // THE LAST GRIP, not the last row's: a row with nothing to carry draws none,
+  // and the notice olai writes after a conversation's first message can land
+  // after the reply, so the last row may be one of those.
+  const entries = this.chat(CHAT_ENTRY);
+  let at = (await entries.count()) - 1;
+  while (at > 0 && (await entries.nth(at).locator("..").locator(CHAT_GRIP).count()) === 0) at -= 1;
+  const entry = entries.nth(Math.max(at, 0));
   await entry.hover();
   try {
     await entry.locator("..").locator(CHAT_GRIP).first().click();
