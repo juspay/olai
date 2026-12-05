@@ -129,6 +129,13 @@
 #     and `scheduled` ^2.0.0), which `just kolu-deps` checks.
 #     https://github.com/juspay/kolu/pull/2438
 #
+#   * PR #2473 — the surface health tracker no longer trips Solid's
+#     development-build wide-scope warning on a page holding 50+ standing
+#     streaming subscriptions: each chunk's rows get their own memo, so a chunk
+#     is one source per row. No exported signature changed; the hydrated
+#     sources compile here as they are.
+#     https://github.com/juspay/kolu/pull/2473
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.
