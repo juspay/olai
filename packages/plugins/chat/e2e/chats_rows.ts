@@ -97,13 +97,20 @@ export const seatedChat = async (world: OlaiWorld, key: string): Promise<Locator
 
 /** ...and the same for a claim about the WHOLE list — how many chats it
  *  holds, or that it holds none for this item: a row hidden under a shut
- *  fold would answer both of those with a number that is not the list's. */
+ *  fold would answer both of those with a number that is not the list's.
+ *
+ *  THE FOLD CAN LEAVE UNDER THE PRESS: it is drawn only while a chat is
+ *  asleep, and a chat that takes a seat meanwhile takes it away. Then nothing
+ *  is folded, which is what opening it was for, so that ends this too. Each
+ *  press and read is bounded for that reason: a click on a fold that has gone
+ *  would otherwise wait out its whole action timeout. */
 export const openAsleep = async (world: OlaiWorld): Promise<void> => {
   await world.showSidebar();
   const fold = world.wholeWindow().locator(CHATS_ASLEEP_FOLD);
-  if (await fold.count() !== 1) return;
-  if (await fold.getAttribute("aria-expanded") === "true") return;
-  await world.press(fold);
-  await world.waitUntil(async () => await fold.getAttribute("aria-expanded") === "true",
-    "the Asleep fold to open");
+  const open = async (): Promise<boolean> =>
+    await fold.count() !== 1
+      || await fold.getAttribute("aria-expanded", { timeout: 1_000 }).catch(() => null) === "true";
+  if (await open()) return;
+  await fold.click({ timeout: 2_000 }).catch(() => {});
+  await world.waitUntil(open, "the Asleep fold to open, or to leave with nothing asleep");
 };
