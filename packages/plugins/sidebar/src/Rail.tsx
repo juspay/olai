@@ -23,7 +23,7 @@ import { setSidebarOpen } from "./shell.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { For } from "solid-js"
 import { railEntries } from "./contract.ts"
-import { PRESSES_GO_TO_PLACES } from "./Sidebar.tsx"
+import { PRESSES_GO_TO_PLACES } from "olai-plugin-navigation/places"
 
 /** How big an icon on this rail is. Spelled once because five buttons draw one
  *  — three inline here and two that are the directory's own glyphs

@@ -96,7 +96,7 @@ import { useToday } from "./clock.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { claimCloseRequest, lightDismiss } from "@olai/web/client/dismiss.ts"
 import { resetSidebarWidth } from "./shell.ts"
-import { GOES_TO_PLACES, type Finding } from "../places.ts"
+import { PRESSES_GO_TO_PLACES, type Finding } from "../places.ts"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { isLone } from "olai-plugin-navigation/workspace"
 import { type Asking } from "./asking.ts"
@@ -156,13 +156,6 @@ const memory = {
 let handledAt: OpenAt | null = null
 let queryRevision = 0
 let paletteRevision = 0
-
-/** EVERY PAGE TAKEN IN THE PALETTE GOES TO A PLACE, by `Enter` and by the
- *  pointer alike: the box marks its own subtree, so a row pressed as a link
- *  is followed by navigation's rule (`../places.ts`), and `Enter` asks the
- *  same rule through {@link Palette}'s `goTo`. A row that is not a page —
- *  a command, a step, a toggle — draws no link and is unchanged. */
-const TAKEN_AS_PLACES = { [GOES_TO_PLACES]: "" }
 
 /** THE BOX'S HEIGHT ON A DESKTOP: no taller than the window under its top,
  *  nor than 27.25rem, the height the box had before its body was handed the
@@ -1068,7 +1061,12 @@ export function Palette(props: {
     <dialog
       class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] ${BOX_HEIGHT}`}
       aria-label="Command palette"
-      {...TAKEN_AS_PLACES}
+      // EVERY PAGE TAKEN IN THE PALETTE GOES TO A PLACE, by `Enter` and by
+      // the pointer alike: the box marks its own subtree, so a row pressed as
+      // a link is followed by navigation's rule (`../places.ts`), and `Enter`
+      // asks the same rule through `goTo`. A row that is not a page — a
+      // command, a step, a toggle — draws no link and is unchanged.
+      {...PRESSES_GO_TO_PLACES}
       // A press OUTSIDE puts it away, which is what the full-screen scrim
       // this replaced was for. `closedby` is the declarative half and Safari
       // has none of it, so `lightDismiss` carries the other half on the

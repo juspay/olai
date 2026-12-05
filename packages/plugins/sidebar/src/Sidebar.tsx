@@ -5,7 +5,7 @@ import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { LAYER,WITHIN } from "@olai/web/client/layer.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { COLUMN } from "olai-plugin-layout/entry"
-import { GOES_TO_PLACES } from "olai-plugin-navigation/places"
+import { PRESSES_GO_TO_PLACES } from "olai-plugin-navigation/places"
 import { PluginEntries,PluginSections } from "./Seats.tsx"
 
 import { setSidebarOpen } from "./shell.ts"
@@ -14,13 +14,12 @@ import { regions,type SidebarRegionProps } from "./contract.ts"
 
 /**
  * EVERY PRESS IN THE SIDEBAR GOES TO A PLACE: the column says so once, on its
- * own container, and navigation reads it off the pressed link
- * (`olai-plugin-navigation/places`). A region another plugin puts here —
- * today's or a later one — is covered without that plugin doing anything,
- * and nothing in here names the plugin that keeps the tabs. The folded strip
- * says the same (`./Rail.tsx`).
+ * own container, with navigation's mark (`olai-plugin-navigation/places`),
+ * and navigation reads it off the pressed link. A region another plugin puts
+ * here — today's or a later one — is covered without that plugin doing
+ * anything, and nothing in here names the plugin that keeps the tabs. The
+ * folded strip says the same (`./Rail.tsx`).
  */
-export const PRESSES_GO_TO_PLACES = { [GOES_TO_PLACES]: "" }
 
 function Regions(props: { at: string; props: SidebarRegionProps }) {
   return <For each={props.props.slots.read(regions).filter(({ value }) => value.at === props.at)}>{({ value }) => <value.Body {...props.props} />}</For>

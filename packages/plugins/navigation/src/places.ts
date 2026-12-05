@@ -57,6 +57,11 @@ export const GOES_TO_PLACES = "data-goes-to-places"
 /** ...and the attribute as a selector, for the one `closest` that reads it. */
 export const PLACES_SELECTOR = `[${GOES_TO_PLACES}]`
 
+/** ...and the mark itself, as a face spreads it on the element whose
+ *  subtree it marks (`{...PRESSES_GO_TO_PLACES}`): the sidebar's column, its
+ *  folded strip, the palette's box. One spelling, so no face makes its own. */
+export const PRESSES_GO_TO_PLACES = { [GOES_TO_PLACES]: "" } as const
+
 /** WHAT A PLACE IS FOUND BY: one page, wherever a tab shows it — alone or
  *  beside others — or a whole layout, whose pages in their order are the
  *  place. */
