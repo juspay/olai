@@ -67,13 +67,24 @@ export const sayLine = (meaning: SayMeaning, chat: string, agent: string): SayLi
 
 /** WHERE THE LAST TWO TURNS START: the person's second-to-last message, and
  *  every row after it — what they said and everything said back. `earlier` is
- *  whether anything older is in the chat, held here or still on the server. */
-export const lastTwoTurns = (keys: ReadonlyArray<string>, kindOf: (key: string) => string | undefined, earlierOnServer: number) => {
+ *  whether anything older is in the chat, held here or still on the server.
+ *  `spoken` keeps only what was said — the person's messages and the agent's
+ *  prose — for a face that draws words and nothing else (a link's preview
+ *  card); the turns start where they start either way. */
+export const lastTwoTurns = (
+  keys: ReadonlyArray<string>,
+  kindOf: (key: string) => string | undefined,
+  earlierOnServer: number,
+  spoken = false,
+) => {
+  const said = (rows: ReadonlyArray<string>) => spoken
+    ? rows.filter((key) => { const kind = kindOf(key); return kind === "user" || kind === "agent" })
+    : rows
   let users = 0
   for (let at = keys.length - 1; at >= 0; at--) {
-    if (kindOf(keys[at]!) === "user" && ++users === 2) return { keys: keys.slice(at), earlier: at > 0 || earlierOnServer > 0 }
+    if (kindOf(keys[at]!) === "user" && ++users === 2) return { keys: said(keys.slice(at)), earlier: at > 0 || earlierOnServer > 0 }
   }
-  return { keys, earlier: earlierOnServer > 0 }
+  return { keys: said(keys), earlier: earlierOnServer > 0 }
 }
 
 /**

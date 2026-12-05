@@ -56,8 +56,7 @@ function HeldTurns(props: { readonly roster: Roster; readonly node: string }) {
 
 function Turns(props: { readonly chat: Chat }) {
   const kindOf = (key: string) => props.chat.entry(key)()?.kind
-  const keys = createMemo(() => lastTwoTurns(props.chat.rows(), kindOf, props.chat.earlier()).keys
-    .filter((key) => { const kind = kindOf(key); return kind === "user" || kind === "agent" }))
+  const keys = createMemo(() => lastTwoTurns(props.chat.rows(), kindOf, props.chat.earlier(), true).keys)
   return <>
     <div class="mt-2 space-y-2"><For each={keys()}>{key => {
       const entry = props.chat.entry(key)

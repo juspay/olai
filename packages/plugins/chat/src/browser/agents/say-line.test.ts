@@ -47,4 +47,9 @@ test("the last two turns start at the person's second-to-last message, and say w
   expect(lastTwoTurns(["u2", "a2", "u3", "a3"], kindOf, 0)).toEqual({ keys: ["u2", "a2", "u3", "a3"], earlier: false })
   expect(lastTwoTurns(["u2", "a2", "u3", "a3"], kindOf, 40)).toEqual({ keys: ["u2", "a2", "u3", "a3"], earlier: true })
   expect(lastTwoTurns(["u3", "a3"], kindOf, 0)).toEqual({ keys: ["u3", "a3"], earlier: false })
+  // SPOKEN ROWS ONLY, for a face that draws words: the tool call goes, and
+  // the turns still start at the second-to-last message.
+  expect(lastTwoTurns(["u1", "a1", "u2", "t2", "a2", "u3", "a3"], kindOf, 0, true)).toEqual({ keys: ["u2", "a2", "u3", "a3"], earlier: true })
+  const toolFirst = (key: string) => key === "t0" ? "tool" : kinds[key]
+  expect(lastTwoTurns(["t0", "u3", "a3"], toolFirst, 0, true)).toEqual({ keys: ["u3", "a3"], earlier: false })
 })
