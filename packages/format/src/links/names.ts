@@ -94,11 +94,14 @@ export const isProse = (claims: Claims, path: string): boolean => {
   return claim !== undefined && claim.holds === "text" && claim.kept && claim.opaque !== true
 }
 
-/** Whether a name ends in a suffix some claim serves, capitals aside. */
+/** Whether a name ends in a suffix some claim serves, capitals aside — and a
+ *  suffix that IS the whole name does not count. Asked by lookup: each suffix
+ *  of the folded name's last segment that starts at a dot after its first
+ *  character, in `folded`. */
 export const hasSuffix = (claims: Claims, name: string): boolean => {
   const lower = name.toLowerCase()
-  for (const ext of claims.byExt.keys()) {
-    if (lower.length > ext.length && lower.endsWith(ext.toLowerCase())) return true
+  for (let dot = lower.indexOf(".", lower.lastIndexOf("/") + 1); dot !== -1; dot = lower.indexOf(".", dot + 1)) {
+    if (dot > 0 && claims.folded.has(lower.slice(dot))) return true
   }
   return false
 }

@@ -293,23 +293,19 @@ export const wikilinkFallback = (claims: Claims, target: string): string | null 
   const path = resolveRelative("", target.replaceAll("\\", "/"))
   if (path === "") return null
   if (hasSuffix(claims, path)) return path
-  for (const claim of claims.byKind.values()) {
-    if (claim.holds === "text" && claim.kept && claim.opaque !== true) return path + (claim.exts[0] as string)
-  }
-  return null
+  const document = claims.prose[0]
+  return document === undefined ? null : path + document
 }
 
 /**
  * Whether a target names a PICTURE by its suffix — any suffix of a kind that
- * draws inline, `.svg` among them. An embed of one is drawn as the picture, or
- * as words saying why it cannot be; an embed of anything else draws as a link.
+ * draws inline, `.svg` among them, capitals aside. An embed of one is drawn as
+ * the picture, or as words saying why it cannot be; an embed of anything else
+ * draws as a link.
  */
 export const wikilinkPicture = (claims: Claims, target: string): boolean => {
   const lower = target.toLowerCase()
-  for (const claim of claims.byKind.values()) {
-    if (claim.picture === true && claim.exts.some((ext) => lower.endsWith(ext.toLowerCase()))) return true
-  }
-  return false
+  return claims.pictures.some((ext) => lower.endsWith(ext.toLowerCase()))
 }
 
 /**

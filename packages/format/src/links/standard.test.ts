@@ -8,6 +8,8 @@ import { cut } from "@olai/prose/cut.ts"
 import { printAddress } from "../address.ts"
 import { namesOf } from "./names.ts"
 import { standardAddress } from "./standard.ts"
+import { WALK_CLAIMS } from "@olai/format/testlib/claims"
+import { documentSuffixesWalked } from "../walks.testlib.ts"
 
 const SERVED = [
   "almanac.md",
@@ -70,4 +72,26 @@ test("a link that is not to a file of the directory is not this rule's", () => {
   expect(lands("x.md", "https://example.org/almanac.md")).toBeNull()
   expect(lands("x.md", "/almanac.md")).toBeNull()
   expect(lands("house.olai", "#kitchen")).toBe("#kitchen")
+})
+
+// A PATH WITH NO SUFFIX IS TRIED AS A DOCUMENT under each prose suffix, in
+// table order — the list the lookup now reads off the table rather than
+// walking it. Held to the walk over both tables: a name served under every
+// prose suffix lands on the first, and one served under only the last lands
+// there.
+test("a bare path is tried under the prose suffixes in table order, as the walk tried them", () => {
+  for (const table of [TEST_CLAIMS, WALK_CLAIMS]) {
+    const prose = documentSuffixesWalked(table)
+    expect(prose.length).toBeGreaterThan(0)
+    const served = [...prose.map((ext) => `every${ext}`), `last${prose.at(-1)!}`]
+    const index = namesOf(table, served)
+    const found = (href: string): string | null => {
+      const address = standardAddress(index, table, "", cut(href))
+      return address === null ? null : printAddress(address)
+    }
+    expect(found(`every${prose[0]!}`)).not.toBeNull()
+    expect(found("every")).toBe(found(`every${prose[0]!}`))
+    expect(found(`last${prose.at(-1)!}`)).not.toBeNull()
+    expect(found("last")).toBe(found(`last${prose.at(-1)!}`))
+  }
 })

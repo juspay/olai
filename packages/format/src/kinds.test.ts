@@ -5,7 +5,9 @@ import { noClaimFor, unclaimedFileMessage } from "./kinds.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
-import { bodyKind, claims, fileKind, isFetched, textKind, unkept, mintExt, sameClaims, type Claim } from "./kinds.ts"
+import { bareOf, bodyKind, claims, fileKind, isFetched, nameOf, stemOf, textKind, unkept, mintExt, sameClaims, type Claim } from "./kinds.ts"
+import { WALK_CLAIMS } from "@olai/format/testlib/claims"
+import { bareOfWalked, fileKindWalked, nameOfWalked, pathsFor, stemOfWalked } from "./walks.testlib.ts"
 import { inboxIn } from "./node.ts"
 const ENTRIES = [...TEST_CLAIMS.byKind.entries()]
 const OUTLINE_EXT = mintExt(TEST_CLAIMS, "outline-olai")!
@@ -257,4 +259,18 @@ test("a claim carrying another parser is a different table", () => {
   const withParser = (format: NonNullable<Claim["format"]>) => base.map((claim) => claim.kind === "outline-olai" ? { ...claim, format } : claim)
   expect(sameClaims(claims(withParser(parse)), claims(withParser(parse)))).toBe(true)
   expect(sameClaims(claims(withParser(parse)), claims(withParser(other)))).toBe(false)
+})
+
+// THE LOOKUP ANSWERS WHAT THE WALK DID. A path's claim is found by looking up
+// each suffix of its last segment rather than by walking the table, and that
+// is the same answer only because the table refuses overlapping suffixes
+// (`claims`): at most one claimed suffix can end a path. Held over both
+// tables, the second carrying capitals, a two-dot suffix and a scoped claim.
+test("a path's claim is found by lookup exactly as the walk found it", () => {
+  for (const table of [TEST_CLAIMS, WALK_CLAIMS]) {
+    for (const path of pathsFor(table)) {
+      expect({ path, kind: fileKind(table, path), bare: bareOf(table, path), stem: stemOf(table, path), name: nameOf(table, path) })
+        .toEqual({ path, kind: fileKindWalked(table, path), bare: bareOfWalked(table, path), stem: stemOfWalked(table, path), name: nameOfWalked(table, path) })
+    }
+  }
 })

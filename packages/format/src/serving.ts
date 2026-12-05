@@ -42,8 +42,7 @@ const suffixed = (path: string, extensions: ReadonlyArray<string>): boolean => {
  * (`@olai/surface`'s `attach.ts` keeps its own list of what may be handed to
  * an agent, and that list holds no `.svg`.)
  */
-export const isPicture = (claims: Claims, path: string): boolean =>
-  [...claims.byKind.values()].some(claim => claim.picture === true && suffixed(path, claim.exts))
+export const isPicture = (claims: Claims, path: string): boolean => suffixed(path, claims.pictures)
 
 /** Serving policy comes from the current claim, including case-folded images. */
 export const servingOf = (claims: Claims, path: string): { sealed: boolean; inert: boolean } => {

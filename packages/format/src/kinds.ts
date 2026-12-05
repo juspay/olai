@@ -74,10 +74,22 @@ export interface Claim extends Schema.Schema.Type<typeof ClaimData> {
 }
 export const FileKind = Schema.String
 
-/** An inert snapshot of one vault's claims, never a service or a default. */
+/** An inert snapshot of one vault's claims, never a service or a default.
+ *
+ *  Every member is a LOOKUP or a short list built once with the table, so a
+ *  reader asks the table the one thing it needs rather than walking it — which
+ *  is what lets a reader be told which answers it read (`asking`, below). */
 export interface Claims {
   readonly byKind: ReadonlyMap<string, Claim>
   readonly byExt: ReadonlyMap<string, string>
+  /** Each suffix in lower case → its kind, for the readers that set capitals
+   *  aside. */
+  readonly folded: ReadonlyMap<string, string>
+  /** The suffixes of every kept text kind read as prose, in table order — what
+   *  a path with no suffix is tried with as a document. */
+  readonly prose: ReadonlyArray<string>
+  /** The suffixes of every picture kind, in table order. */
+  readonly pictures: ReadonlyArray<string>
 }
 
 /** Build an independent snapshot. Ambiguous suffixes are refused in either
@@ -85,6 +97,9 @@ export interface Claims {
 export const claims = (list: Iterable<Claim>): Claims => {
   const byKind = new Map<string, Claim>()
   const byExt = new Map<string, string>()
+  const folded = new Map<string, string>()
+  const prose: Array<string> = []
+  const pictures: Array<string> = []
   for (const claim of list) {
     if (byKind.has(claim.kind)) throw new Error(`file kinds: a second claim from "${claim.kind}"`)
     if (claim.exts.length === 0) throw new Error(`file kinds: "${claim.kind}" claims no suffix`)
@@ -98,10 +113,13 @@ export const claims = (list: Iterable<Claim>): Claims => {
         }
       }
       byExt.set(ext, claim.kind)
+      folded.set(ext.toLowerCase(), claim.kind)
     }
+    if (claim.holds === "text" && claim.kept && claim.opaque !== true) prose.push(...claim.exts)
+    if (claim.picture === true) pictures.push(...claim.exts)
     byKind.set(claim.kind, Object.freeze({ ...claim, ...(claim.inert === undefined ? {} : { inert: Object.freeze([...claim.inert]) }), exts: Object.freeze([...claim.exts]) as Claim["exts"] }))
   }
-  return Object.freeze({ byKind, byExt })
+  return Object.freeze({ byKind, byExt, folded, prose: Object.freeze(prose), pictures: Object.freeze(pictures) })
 }
 
 const sameClaimData = Schema.toEquivalence(ClaimData)
@@ -146,15 +164,21 @@ export const sameClaims = (a: Claims, b: Claims): boolean => {
  * it answers for rather than which claims may hold the suffix: {@link claims}
  * refuses a second row over `.ts` (and over any suffix that ends in one
  * already taken), so there is no unscoped claim behind this one to fall
- * through to. The walk therefore continues past a match the path is outside
- * the scope of only to finish the table — a `.ts` in a checkout beside the
- * notes leaves this loop unclaimed, which is the whole point of the scope.
+ * through to — a `.ts` in a checkout beside the notes is unclaimed, which is
+ * the whole point of the scope.
+ *
+ * ASKED BY LOOKUP, not by walking the table: each suffix of the last segment
+ * that starts at a dot, longest first, is looked up in `byExt`. A claimed
+ * suffix never holds a `/`, so it can only end the last segment, and since no
+ * claimed suffix ends another, at most one of those lookups finds a claim —
+ * the same claim the walk found.
  */
 const claimOf = (claims: Claims, path: string): Claim | undefined => {
-  for (const [ext, owner] of claims.byExt) {
-    if (!path.endsWith(ext)) continue
+  for (let dot = path.indexOf(".", path.lastIndexOf("/") + 1); dot !== -1; dot = path.indexOf(".", dot + 1)) {
+    const owner = claims.byExt.get(path.slice(dot))
+    if (owner === undefined) continue
     const claim = claims.byKind.get(owner)
-    if (claim !== undefined && (claim.under === undefined || path.startsWith(claim.under))) return claim
+    return claim !== undefined && (claim.under === undefined || path.startsWith(claim.under)) ? claim : undefined
   }
   return undefined
 }
