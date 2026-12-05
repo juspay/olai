@@ -146,7 +146,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^restart]: On starting again, olai reopens those conversations, most recently used first, before any browser asks for one. A reopened conversation is closed 48 hours after it was last used, however many restarts fall in that time, and one already older than that when olai starts is dropped. The entry for an agent whose plugin is off waits, so switching that plugin back on brings the conversation back.
 
-[^loaded]: A chat whose agent is awake keeps its conversation loaded in this browser, whether or not anything draws it, so going to that chat draws the messages it already had. That does not keep its agent awake: one not on screen, its tab behind another included, still sleeps when idle and gives its place to a ninth. A page left open on a chat that slept keeps its messages; going back to it or sending from it wakes the chat.
+[^loaded]: A chat whose agent is awake keeps its conversation loaded in this browser, whether or not anything draws it, so going to that chat draws the messages it already had. A page left open on a chat that slept keeps its messages. What keeps an agent awake, and what wakes a sleeping one, is on [node agents](node-agents.md).
 
 <details>
 <summary>The agent's settings, <code>/model</code>, and models after a restart</summary>

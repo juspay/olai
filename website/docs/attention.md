@@ -48,7 +48,7 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
 [^mark]: The unread mark is left by an agent that answered while you were not looking at its conversation, and you meet it when you next look. It is bookkeeping rather than an alert: nothing chimes, nothing is notified and olai's icon says nothing.
 
-[^places]: The conversation's row in **Chats** is drawn in bold and reads *Unread* to a screen reader, and its age line still says when the agent spoke. The **Asleep** line says how many of the sleeping chats are unread. The browser tab holding that conversation wears a faint dot, quieter than the dot a waiting question draws. Where both apply, the question's dot is the one drawn.
+[^places]: The conversation's row in **Chats** is drawn in bold and reads *Unread* to a screen reader, and its age line still says when the agent spoke. The **Asleep** line says how many of the sleeping chats are unread, as **1 unread** in bold, whether that line is folded or open. The browser tab holding that conversation wears a faint dot, quieter than the dot a waiting question draws. Where both apply, the question's dot is the one drawn.
 
 [^clears]: The moment the conversation is on screen in a focused window, the mark comes off in every tab of this olai at once, and stays off across a reload, because the server records that you saw it. A conversation you are already reading never shows the mark.
 
