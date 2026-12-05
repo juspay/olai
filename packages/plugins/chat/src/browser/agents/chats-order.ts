@@ -34,6 +34,10 @@ export interface ChatsList {
   readonly asleep: ReadonlyArray<Row>
   /** How many rows hold no seat, drawn or not. */
   readonly asleepCount: number
+  /** ...and how many of those are unread: each row's own `unread`, summed,
+   *  over all of them, drawn or not — the one reading of unread the row's
+   *  mark and a tab's dot already make (`../../attention.ts`'s `unreadOf`). */
+  readonly asleepUnread: number
 }
 
 /** The newest instant a row was heard or edited, for the fold's order. */
@@ -46,7 +50,12 @@ export const chatsList = (rows: ReadonlyArray<Row>, nameOf: (row: Row) => string
     .toSorted((a, b) => folded(a).localeCompare(folded(b)) || a.id.localeCompare(b.id))
   const rest = rows.filter((row) => !seated(row.standing))
     .toSorted((a, b) => newestFirst(lastHeard(a), lastHeard(b)))
-  return { seated: held, asleep: rest.slice(0, ASLEEP_DRAWN), asleepCount: rest.length }
+  return {
+    seated: held,
+    asleep: rest.slice(0, ASLEEP_DRAWN),
+    asleepCount: rest.length,
+    asleepUnread: rest.filter((row) => row.unread).length,
+  }
 }
 
 /** The rows waiting on a person's answer — what the list's count counts and

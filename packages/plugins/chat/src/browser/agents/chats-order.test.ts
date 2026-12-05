@@ -37,6 +37,23 @@ test("the rest are folded newest first, ten drawn and all counted", () => {
   expect(ids(list.seated)).toEqual(["a"])
 })
 
+test.each([
+  // [what, which of eleven sleeping rows (newest first) are unread, whether the seated row is, expected]
+  ["none", [], false, 0],
+  ["some", [0, 3], false, 2],
+  ["all", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], false, 11],
+  ["one past the tenth drawn", [10], false, 1],
+  ["a seated unread row is the row's to say, not the line's", [], true, 0],
+] as const)("the folded line counts its unread chats: %s", (_, unread, seatedUnread, expected) => {
+  const sleeping = Array.from({ length: 11 }, (_, i) => row(`s${i}`, "asleep", {
+    said: { text: "", at: `2026-01-${String(11 - i).padStart(2, "0")}T00:00:00Z` },
+    unread: (unread as ReadonlyArray<number>).includes(i),
+  }))
+  const list = chatsList([...sleeping, row("a", "idle", { unread: seatedUnread })], titled)
+  expect(ids(list.asleep)).not.toContain("s10")
+  expect(list.asleepUnread).toBe(expected)
+})
+
 test("the next chat that needs you follows the one in front, wrapping, in the list's order", () => {
   const list = [row("a", "needs-you"), row("b", "idle"), row("c", "needs-you"), row("d", "working")]
   expect(nextNeeding(list, "a")?.id).toBe("c")

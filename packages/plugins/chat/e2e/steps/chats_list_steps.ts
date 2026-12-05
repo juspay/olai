@@ -91,6 +91,43 @@ When("I press the Asleep fold", async function (this: OlaiWorld) {
   await this.press(this.wholeWindow().locator(ASLEEP_FOLD));
 });
 
+/** HOW MANY OF ITS CHATS ARE UNREAD, read both ways the line says it: the
+ *  number on `data-unread`, and the words "N unread" in its text. */
+Then("the Asleep fold says {int} unread", async function (this: OlaiWorld, unread: number) {
+  await this.showSidebar();
+  const fold = this.wholeWindow().locator(ASLEEP_FOLD);
+  await fold.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(
+    async () => (await fold.getAttribute("data-unread")) === String(unread)
+      && (await fold.innerText()).includes(`${unread} unread`),
+    `the Asleep fold to say ${unread} unread, and it says "${(await fold.innerText()).replaceAll("\n", " ")}"`
+      + ` with data-unread ${await fold.getAttribute("data-unread")}`,
+  );
+});
+
+/** ...and with none of its chats unread, nothing about it: no number, no
+ *  word, drawn as it was before the line counted them. */
+Then("the Asleep fold says nothing unread", async function (this: OlaiWorld) {
+  await this.showSidebar();
+  const fold = this.wholeWindow().locator(ASLEEP_FOLD);
+  await fold.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(
+    async () => (await fold.getAttribute("data-unread")) === null && !(await fold.innerText()).includes("unread"),
+    `the Asleep fold to say nothing unread, and it says "${(await fold.innerText()).replaceAll("\n", " ")}"`,
+  );
+});
+
+/** SLEEPING CHATS EDITED LATER THAN ANY CONVERSATION THE SCENARIO HAS: rows
+ *  in `later.olai`, each tied to a stored session, dated in 2099 — so they
+ *  stand ahead of every real chat under the line, newest first. */
+Given("the vault holds {int} sleeping chat(s) edited after today", function (this: OlaiWorld, many: number) {
+  this.writeServed("later.olai", Array.from({ length: many }, (_, i) => JSON.stringify({
+    id: `later-${i}`, ord: `a${i.toString(36)}`, title: `Later chat ${i}`,
+    changed: `2099-01-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+    custom: { "chat-agent-session": `claude:fake-later-session-${i}` },
+  })).join("\n"));
+});
+
 // ── what a row's right-hand column says ────────────────────────────────
 
 /**

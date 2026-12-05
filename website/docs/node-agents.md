@@ -52,7 +52,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     The rows stand in the order of the names they show, and a change of standing never moves one. A seated row wears its state's dot, and a bold title means it has spoken since you last read it ([attention.md](attention.md)).
 
-[^asleep]: The folded line under the list reads **Asleep**, with the number of chats holding no seat beside it. Opening it draws the ten of those that spoke most recently, newest first; the palette reaches the rest. Whether the line is open is remembered in this browser.
+[^asleep]: The folded line under the list reads **Asleep**, with the number of chats holding no seat beside it. When some of those chats have spoken since you last read them, the line says how many, as **1 unread**, in bold, folded or open. Opening it draws the ten of those that spoke most recently, newest first; the palette reaches the rest. Whether the line is open is remembered in this browser.
 
 [^count]: The count beside the **Chats** heading reads **1 needs you**, or **2 need you**, while at least one chat waits on your answer. Pressing it goes to the next waiting chat after the one in front, in the list's order, wrapping round at the end.
 

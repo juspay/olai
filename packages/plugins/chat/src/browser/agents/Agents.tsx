@@ -202,15 +202,24 @@ export function Chats() {
       {/* ONE FOLDED LINE for every chat holding no seat, remembered per
           browser (`./asleep-fold.ts`). A press is not leaving, so it stops
           here: the sidebar body puts the phone's drawer away on anything
-          that reaches it. */}
+          that reaches it.
+
+          HOW MANY OF THEM ARE UNREAD, folded or open: the rows' own mark,
+          summed over all of them (`./chats-order.ts`), in the weight an
+          unread row's name has. The ten drawn when open may not be all of
+          them, so the line says it either way. None unread, nothing said. */}
       <button type="button" class={`${ENTRY_SHAPE} w-full gap-2 text-left text-muted`} data-testid={TESTID.agentAsleepFold}
-        data-count={list().asleepCount} aria-expanded={asleepFolded() ? "false" : "true"}
+        data-count={list().asleepCount} data-unread={list().asleepUnread > 0 ? list().asleepUnread : undefined}
+        aria-expanded={asleepFolded() ? "false" : "true"}
         onClick={(event) => { event.stopPropagation(); setAsleepFolded(!asleepFolded()) }}>
         <svg viewBox="0 0 16 16" class={["size-3.5 shrink-0 transition-transform duration-100", { "rotate-90": !asleepFolded() }]}
           aria-hidden="true" fill="currentColor">
           <path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4 4a.75.75 0 0 1 0 1.06l-4 4a.75.75 0 1 1-1.06-1.06L9.44 8 6.22 4.28a.75.75 0 0 1 0-1.06z" />
         </svg>
         <span class="min-w-0 flex-1 truncate">Asleep</span>
+        <Show when={list().asleepUnread > 0}>
+          <span class="shrink-0 font-semibold text-caption">{list().asleepUnread} unread</span>
+        </Show>
         <span class="shrink-0 tabular-nums text-caption">{list().asleepCount}</span>
       </button>
       <Show when={!asleepFolded()}>

@@ -142,3 +142,136 @@ Feature: The conversations you have not read yet
     And the Chats row "kitchen" is not unread
     And no chime rang
     And no notification has been raised
+
+  # ── the Asleep line says how many of its chats are unread ─────────────
+  #
+  # A fold folded shut holds no seat, so a chat that answered behind one
+  # sleeps at its deadline and its row goes under the Asleep line, which is
+  # folded at rest. The line says how many of the chats under it are unread:
+  # the rows' own mark, summed, over every chat under it, drawn or not, and
+  # folded or open. It is a reading of marks that exist, so it rings nothing.
+
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: A reply lands where nobody is looking and the chat sleeps: the folded Asleep line says 1 unread
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 1 chat
+    And Chats lists ""
+    And the Asleep fold says 1 unread
+    When I press the Asleep fold
+    Then the Asleep fold is open over 1 chat
+    And the Asleep fold says 1 unread
+    And the Chats row "kitchen" is unread
+    And there should be no page errors
+
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: Pressing the unread chat's row under the line reads it, and the line no longer says unread
+    Given the vault holds 1 sleeping chat edited after today
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 2 chats
+    And the Asleep fold says 1 unread
+    When I press the Asleep fold
+    And I press the Chats row "kitchen"
+    Then the chat page conversation is ready
+    And the agent's answer says "and done"
+    And the Chats row "kitchen" is not unread
+    And the Asleep fold is open over 1 chat
+    And the Asleep fold says nothing unread
+    And there should be no page errors
+
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: Opening the chat's shut fold in the outline reads it, and the line no longer says unread
+    Given the vault holds 1 sleeping chat edited after today
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 2 chats
+    And the Asleep fold says 1 unread
+    When I unfold node agent "kitchen" under its row
+    Then the agent's answer says "and done"
+    And the Chats row "kitchen" is not unread
+    And the Asleep fold is folded over 1 chat
+    And the Asleep fold says nothing unread
+    And there should be no page errors
+
+  # IT COUNTS CHATS, NOT REPLIES: two chats unread and one read under the
+  # line say 2 unread over 3.
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: Two unread chats and one read one under the line say 2 unread over 3
+    Given the harness keeps distinct sessions on disk
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 1 chat
+    When I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 2 chats
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "hello"
+    Then the agent's answer mentions "you said: hello"
+    When I close the agent fold
+    Then the Asleep fold is folded over 3 chats
+    And the Asleep fold says 2 unread
+    And there should be no page errors
+
+  # ...AND ALL OF THEM: the line draws the ten heard from most recently, and
+  # the unread chat is the eleventh, which it counts all the same.
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: An unread chat past the ten the line draws is still counted
+    Given the vault holds 10 sleeping chats edited after today
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 11 chats
+    And the Asleep fold says 1 unread
+    When I press the Asleep fold
+    Then Chats lists "later-9 later-8 later-7 later-6 later-5 later-4 later-3 later-2 later-1 later-0"
+    And the Asleep fold says 1 unread
+    And there should be no page errors
+
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: With none of its chats unread the line says nothing about unread
+    When I ask the agent "hello"
+    Then the agent's answer mentions "you said: hello"
+    When I close the agent fold
+    Then the Asleep fold is folded over 1 chat
+    And the Asleep fold says nothing unread
+    And there should be no page errors
+
+  # THE CHIME RULES ARE UNCHANGED: a finished turn rings nothing, as the
+  # first scenario of this feature holds, so the count of notes played stays
+  # at none through the reply, the sleep, the line changing and the line
+  # being opened, and no notification is raised.
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: The reply, the sleep and the line ring nothing and raise no notification
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 1 chat
+    And the Asleep fold says 1 unread
+    And no chime rang
+    And no notification has been raised
+    When I press the Asleep fold
+    Then the Asleep fold is open over 1 chat
+    And no chime rang
+    And no notification has been raised
+    And there should be no page errors
+
+  @scratch:chat @alerts @node-idle-fast
+  Scenario: After a reload the folded line still says 1 unread
+    When I ask the agent "hold"
+    And I close the agent fold
+    And the agent is released
+    Then the Asleep fold is folded over 1 chat
+    And the Asleep fold says 1 unread
+    When I reload the page
+    Then the Asleep fold is folded over 1 chat
+    And the Asleep fold says 1 unread
+    And there should be no page errors
