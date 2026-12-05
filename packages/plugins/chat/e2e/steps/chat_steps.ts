@@ -173,16 +173,21 @@ Then("the conversation panel has answered", async function (this: OlaiWorld) {
     return await panel.count() > 0 && await panel.getAttribute("data-status") !== "booting";
   }, "the conversation panel to answer", HYDRATION_TIMEOUT);
 });
-Given("the node agent's fold is ready", async function (this: OlaiWorld) {
-  assert.ok(this.activeAgent, "open a named node agent first");
+/** The fold ready, as a function: a step elsewhere that starts a chat and
+ *  waits for it drives the same wait rather than a second spelling of it. */
+export const nodeAgentFoldIsReady = async (world: OlaiWorld): Promise<void> => {
+  assert.ok(world.activeAgent, "open a named node agent first");
   // A CONVERSATION'S FACE IS WHICHEVER ONE THE ROUTE DREW: the page when the
   // reader came from a Chats row or a permalink, the folder below when they
   // are in the outline. Readiness is the same claim on either.
-  if (!(await onConversationPage(this, this.activeAgent))) await openFold(this, this.activeAgent);
-  await this.waitUntil(async () => {
-    const status = await this.chat(CHAT_PANEL).getAttribute("data-status");
+  if (!(await onConversationPage(world, world.activeAgent))) await openFold(world, world.activeAgent);
+  await world.waitUntil(async () => {
+    const status = await world.chat(CHAT_PANEL).getAttribute("data-status");
     return status === "idle" || status === "thinking";
   }, "the node agent's fold to settle", HYDRATION_TIMEOUT);
+};
+Given("the node agent's fold is ready", async function (this: OlaiWorld) {
+  await nodeAgentFoldIsReady(this);
 });
 
 // ── talking ────────────────────────────────────────────────────────────
@@ -199,9 +204,13 @@ const typeInto = async (world: OlaiWorld, text: string): Promise<void> => {
   await (await chatBox(world)).fill(text);
 };
 
+export const askTheAgent = async (world: OlaiWorld, text: string): Promise<void> => {
+  await typeInto(world, text);
+  await world.chat(CHAT_SEND).click();
+};
+
 When("I ask the agent {string}", async function (this: OlaiWorld, text: string) {
-  await typeInto(this, text);
-  await this.chat(CHAT_SEND).click();
+  await askTheAgent(this, text);
 });
 
 /**
@@ -1040,19 +1049,23 @@ Then(
 
 /** ... and the agent answered it once, which is the half that says the DELIVERY
  *  doubled rather than the drawing. Counted over the agent's own rows. */
+export const answeredExactlyOnce = async (world: OlaiWorld, text: string): Promise<void> => {
+  const said = world.chat(CHAT_SAID).filter({ hasText: text });
+  await said.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  // A beat, so a second answer that was merely on its way fails this rather
+  // than arriving after it.
+  await world.page.waitForTimeout(700);
+  assert.strictEqual(
+    await said.count(),
+    1,
+    `the agent answered "${text}" more than once — the prompt went out twice`,
+  );
+};
+
 Then(
   "the agent has answered {string} exactly once",
   async function (this: OlaiWorld, text: string) {
-    const said = this.chat(CHAT_SAID).filter({ hasText: text });
-    await said.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    // A beat, so a second answer that was merely on its way fails this rather
-    // than arriving after it.
-    await this.page.waitForTimeout(700);
-    assert.strictEqual(
-      await said.count(),
-      1,
-      `the agent answered "${text}" more than once — the prompt went out twice`,
-    );
+    await answeredExactlyOnce(this, text);
   },
 );
 
@@ -1336,13 +1349,16 @@ Then(
  *  already be shut in the outline that is left (a Chats press opens the chat
  *  beside its subject rather than in place), so the standing is pressed only
  *  when it says the fold is open; the claim is the panel gone either way. */
-When("I close the agent fold", async function (this: OlaiWorld) {
-  assert.ok(this.activeAgent);
-  await returnToOutline(this, this.activeAgent);
-  const standing = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent))}`);
+export const closeTheAgentFold = async (world: OlaiWorld): Promise<void> => {
+  assert.ok(world.activeAgent);
+  await returnToOutline(world, world.activeAgent);
+  const standing = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(world.activeAgent))}`);
   await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if (await standing.getAttribute("aria-expanded") === "true") await standing.click();
-  await this.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await world.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+};
+When("I close the agent fold", async function (this: OlaiWorld) {
+  await closeTheAgentFold(this);
 });
 When("I open the agent fold again", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
@@ -1506,13 +1522,17 @@ Then("the chat shows no refusal", async function (this: OlaiWorld) {
 
 const question = (world: OlaiWorld) => world.chat(CHAT_ASK).first();
 
-Then("the chat shows a question", async function (this: OlaiWorld) {
-  await question(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(
-    async () => (await question(this).getAttribute("data-asking")) === "true",
+export const chatShowsAQuestion = async (world: OlaiWorld): Promise<void> => {
+  await question(world).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(
+    async () => (await question(world).getAttribute("data-asking")) === "true",
     "the question to be waiting for an answer",
     HYDRATION_TIMEOUT,
   );
+};
+
+Then("the chat shows a question", async function (this: OlaiWorld) {
+  await chatShowsAQuestion(this);
 });
 
 Then("the chat shows no question", async function (this: OlaiWorld) {

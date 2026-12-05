@@ -133,8 +133,8 @@ Then("the chat page never offers sleep or tidying", async function (this: OlaiWo
   assert.ok(!(await here.innerText()).includes("Memory"), "a note's chat page says Memory");
 });
 
-Then("the chat page conversation is ready", async function (this: OlaiWorld) {
-  const here = page(this);
+export const chatPageConversationIsReady = async (world: OlaiWorld): Promise<void> => {
+  const here = page(world);
   await here.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const item = await here.getAttribute("data-item");
   assert.ok(item, "the chat page names no item");
@@ -144,8 +144,12 @@ Then("the chat page conversation is ready", async function (this: OlaiWorld) {
   // chat can be drawn under its row's fold at the same time, and a locator
   // matching both is a strict-mode failure rather than an answer.
   const panel = here.locator(`${selector(TESTID.agentPageFoot)}${attr("data-agent", item)} ${CHAT_PANEL}`);
-  await this.waitUntil(async () => await panel.getAttribute("data-session-id") !== null,
+  await world.waitUntil(async () => await panel.getAttribute("data-session-id") !== null,
     "the chat page's conversation identity", HYDRATION_TIMEOUT);
+};
+
+Then("the chat page conversation is ready", async function (this: OlaiWorld) {
+  await chatPageConversationIsReady(this);
 });
 
 // ── the door on a page whose item has no chat yet ──────────────────────

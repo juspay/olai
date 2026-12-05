@@ -200,11 +200,18 @@ const pressDots = async (world: OlaiWorld, id: string): Promise<void> => {
   await world.waitForFrame();
 };
 
+/** The `•••` opened and its panel waited for — the step below as a function,
+ *  so a step in another row that opens a row's menu as part of a longer
+ *  gesture drives it exactly the way this one does. */
+export const openNodeMenu = async (world: OlaiWorld, id: string): Promise<void> => {
+  await pressDots(world, id);
+  await panelOf(world);
+};
+
 When(
   "I open the node menu of {string}",
   async function (this: OlaiWorld, id: string) {
-    await pressDots(this, id);
-    await panelOf(this);
+    await openNodeMenu(this, id);
   },
 );
 
@@ -592,27 +599,33 @@ Then(
   },
 );
 
+/** One entry of the open menu, pressed — the step below as a function, for the
+ *  same reason {@link openNodeMenu} is one. */
+export const chooseFromNodeMenu = async (world: OlaiWorld, label: string): Promise<void> => {
+  const item = await entry(world, label);
+  const startingNode = label.startsWith("Start an agent") ? world.menuNode : null;
+  // A tall menu scrolls independently of the outline. Reveal the item in
+  // that scrollport before the page's sticky-cover check hit-tests it.
+  // Roster updates may replace an entry while Playwright waits for scroll
+  // stability. Scroll the currently resolved entry, then let press resolve
+  // and hit-test the live locator again before it actually clicks.
+  await item.evaluate(element => element.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  await world.waitForFrame();
+  await world.press(item);
+  if (startingNode !== null) {
+    // IN THE TAB IN FRONT: a press on a chat opens that chat's own tab and
+    // the tab it was pressed from stays drawn, so this row's fold is two
+    // elements across the window and neither of them is the wrong one.
+    const owned = world.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(startingNode))}`);
+    await world.waitUntil(async () => await owned.isVisible() || await world.wholeWindow().locator(NODE_MENU_SAID).isVisible(), "the start action to finish", HYDRATION_TIMEOUT);
+    if (await owned.isVisible()) world.activeAgent = startingNode;
+  }
+};
+
 When(
   "I choose {string} from the node menu",
   async function (this: OlaiWorld, label: string) {
-    const item = await entry(this, label);
-    const startingNode = label.startsWith("Start an agent") ? this.menuNode : null;
-    // A tall menu scrolls independently of the outline. Reveal the item in
-    // that scrollport before the page's sticky-cover check hit-tests it.
-    // Roster updates may replace an entry while Playwright waits for scroll
-    // stability. Scroll the currently resolved entry, then let press resolve
-    // and hit-test the live locator again before it actually clicks.
-    await item.evaluate(element => element.scrollIntoView({ block: "nearest", inline: "nearest" }));
-    await this.waitForFrame();
-    await this.press(item);
-    if (startingNode !== null) {
-      // IN THE TAB IN FRONT: a press on a chat opens that chat's own tab and
-      // the tab it was pressed from stays drawn, so this row's fold is two
-      // elements across the window and neither of them is the wrong one.
-      const owned = this.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", this.nodeId(startingNode))}`);
-      await this.waitUntil(async () => await owned.isVisible() || await this.wholeWindow().locator(NODE_MENU_SAID).isVisible(), "the start action to finish", HYDRATION_TIMEOUT);
-      if (await owned.isVisible()) this.activeAgent = startingNode;
-    }
+    await chooseFromNodeMenu(this, label);
   },
 );
 

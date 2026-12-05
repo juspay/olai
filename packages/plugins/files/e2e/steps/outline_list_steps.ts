@@ -237,16 +237,20 @@ Then(
  * be two tabs where it means one. The press itself is `I click the outline`,
  * and what it does is the subject of the features that use that.
  */
+export const openOutline = async (world: OlaiWorld, file: string): Promise<void> => {
+  await world.openDocument(file);
+  // A ROW OF THIS FILE, not any outline-tree: the shape `open` waits for is
+  // the chrome, and the tree arrives after it.
+  await treeOf(world, file).waitFor({
+    state: "visible",
+    timeout: POLL_TIMEOUT,
+  });
+};
+
 Given(
   "I open the outline {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.openDocument(file);
-    // A ROW OF THIS FILE, not any outline-tree: the shape `open` waits for is
-    // the chrome, and the tree arrives after it.
-    await treeOf(this, file).waitFor({
-      state: "visible",
-      timeout: POLL_TIMEOUT,
-    });
+    await openOutline(this, file);
   },
 );
 

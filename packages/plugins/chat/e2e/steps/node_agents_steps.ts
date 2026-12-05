@@ -126,16 +126,20 @@ Then(
   },
 );
 
+export const agentStands = async (world: OlaiWorld, node: string, standing: string): Promise<void> => {
+  await world.showSidebar();
+  // A ROW CAN LEAVE BETWEEN THE COUNT AND THE READ: a chat falling asleep
+  // moves under the **Asleep** fold, and a read that waited out the whole
+  // action timeout for the row it was handed would outlast this step's own
+  // wait. Asked again on the next look instead.
+  await untilRow(world, node, async (row) => await row.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing,
+    `the agent ${node} to stand ${standing}`);
+};
+
 Then(
   "the agent {string} stands {string}",
   async function (this: OlaiWorld, node: string, standing: string) {
-    await this.showSidebar();
-    // A ROW CAN LEAVE BETWEEN THE COUNT AND THE READ: a chat falling asleep
-    // moves under the **Asleep** fold, and a read that waited out the whole
-    // action timeout for the row it was handed would outlast this step's own
-    // wait. Asked again on the next look instead.
-    await untilRow(this, node, async (row) => await row.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing,
-      `the agent ${node} to stand ${standing}`);
+    await agentStands(this, node, standing);
   },
 );
 
@@ -566,27 +570,31 @@ Then(
  *  out of a conversation the engine has lost — so "the header still names the
  *  agent" is the claim the way out stands on, and it is worth making before
  *  pressing anything. */
+export const panelHeaderNamesNodeAgent = async (world: OlaiWorld, title: string): Promise<void> => {
+  assert.ok(world.activeAgent);
+  const id = world.nodeId(world.activeAgent);
+  const line = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", id)}`);
+  // THE PAGE'S AGENT LINE: in its head on a node's page and a phone's chat
+  // page, the status bar on the composer of a desktop chat page. IN THE TAB
+  // IN FRONT, like the fold above: a chat's own tab drawn behind it holds a
+  // page head and a title too, and the panel a person reads is the front one.
+  const agentLine = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentPageHead)}${attr("data-agent", id)}, ${selector(PLUGIN_TESTID.agentPageFoot)}${attr("data-agent", id)} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first();
+  // The conversation's two page faces name their subject in one line each:
+  // the node's own page heads with the node's title, and the chat's own page
+  // heads with the name of the item the chat belongs to.
+  const titled = world.frontLane().locator(`${ZOOM_TITLE}, ${selector(PLUGIN_TESTID.chatPageTitle)}`).first();
+  await world.waitUntil(
+    async () => (await line.count()) > 0
+      ? (await line.getAttribute("aria-label")) === title
+      : await agentLine.isVisible() && oneLine(await titled.innerText()) === title,
+    `the panel header to name the node agent ${JSON.stringify(title)}`,
+  );
+};
+
 Then(
   "the panel header names the node agent {string}",
   async function (this: OlaiWorld, title: string) {
-    assert.ok(this.activeAgent);
-    const id = this.nodeId(this.activeAgent);
-    const line = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", id)}`);
-    // THE PAGE'S AGENT LINE: in its head on a node's page and a phone's chat
-    // page, the status bar on the composer of a desktop chat page. IN THE TAB
-    // IN FRONT, like the fold above: a chat's own tab drawn behind it holds a
-    // page head and a title too, and the panel a person reads is the front one.
-    const agentLine = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentPageHead)}${attr("data-agent", id)}, ${selector(PLUGIN_TESTID.agentPageFoot)}${attr("data-agent", id)} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first();
-    // The conversation's two page faces name their subject in one line each:
-    // the node's own page heads with the node's title, and the chat's own page
-    // heads with the name of the item the chat belongs to.
-    const titled = this.frontLane().locator(`${ZOOM_TITLE}, ${selector(PLUGIN_TESTID.chatPageTitle)}`).first();
-    await this.waitUntil(
-      async () => (await line.count()) > 0
-        ? (await line.getAttribute("aria-label")) === title
-        : await agentLine.isVisible() && oneLine(await titled.innerText()) === title,
-      `the panel header to name the node agent ${JSON.stringify(title)}`,
-    );
+    await panelHeaderNamesNodeAgent(this, title);
   },
 );
 

@@ -580,54 +580,7 @@ Feature: Saying something to a chat without opening it
     And I choose "Put to sleep" from the Chats menu
     Then the agent "order" stands "asleep"
     When I open the outline "capacity.olai"
-    And I open the node menu of "task-1"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 1"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-2"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 2"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-3"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 3"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-4"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 4"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-5"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 5"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-6"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 6"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-7"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 7"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-8"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 8"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
+    And I start chats on tasks 1 to 8, each "asking a question"
     When I use the original browser tab
     Then the line above Enter means "asleep"
     When I type "words for a full house" into the palette
@@ -669,54 +622,7 @@ Feature: Saying something to a chat without opening it
     And I choose "Put to sleep" from the Chats menu
     Then the agent "order" stands "asleep"
     When I open the outline "capacity.olai"
-    And I open the node menu of "task-1"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 1"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-2"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 2"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-3"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 3"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-4"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 4"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-5"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 5"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-6"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 6"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-7"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 7"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
-    When I open the node menu of "task-8"
-    And I choose "Start an agent" from the node menu
-    Then the panel header names the node agent "capacity task 8"
-    And the node agent's fold is ready
-    And I ask the agent "askstrict"
-    Then the chat shows a question
+    And I start chats on tasks 1 to 8, each "asking a question"
     When I use the original browser tab
     And I type "words for the chat itself" into the palette
     And I press "ControlOrMeta+Enter"

@@ -197,11 +197,15 @@ When("I open node {string} in another tab", async function (this: OlaiWorld, id:
 
 // ── pressing it ────────────────────────────────────────────────────────
 
-When("I press tab {int}", async function (this: OlaiWorld, index: number) {
-  const tab = tabAt(this, index);
+export const pressTab = async (world: OlaiWorld, index: number): Promise<void> => {
+  const tab = tabAt(world, index);
   await tab.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await pressPinned(this, tab);
-  await settled(this);
+  await pressPinned(world, tab);
+  await settled(world);
+};
+
+When("I press tab {int}", async function (this: OlaiWorld, index: number) {
+  await pressTab(this, index);
 });
 
 When("I middle-click tab {int}", async function (this: OlaiWorld, index: number) {

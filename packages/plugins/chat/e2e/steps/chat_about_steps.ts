@@ -458,13 +458,17 @@ Then("there is no Chats row for the note {string}", async function (this: OlaiWo
  *  is asleep as much as one holding a seat, so this one opens the **Asleep**
  *  fold to reach the row — and now fails when no row ever comes. What the
  *  press OPENED is each scenario's own claim below it. */
-When("I press the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+export const pressChatsRow = async (world: OlaiWorld, name: string): Promise<void> => {
+  await world.showSidebar();
+  await revealChat(world, world.nodeId(name));
+  const row = chatsRow(world, name);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  this.activeAgent = name;
-  await this.press(row);
+  world.activeAgent = name;
+  await world.press(row);
+};
+
+When("I press the Chats row {string}", async function (this: OlaiWorld, name: string) {
+  await pressChatsRow(this, name);
 });
 
 /** ...AND WHICH ROW IS LIT, which is a claim about a chat holding a seat: the
