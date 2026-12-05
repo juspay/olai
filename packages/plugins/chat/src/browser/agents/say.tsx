@@ -58,11 +58,6 @@ export const SAY_ROW = "chat-say"
 /** ...and the id of one chat's row in it, the second step of the path. */
 export const sayChoice = (key: string): string => `say-${key}`
 
-/** ONE empty list, the same array every read: a fresh `[]` each time is a
- *  value the palette's options memo can never call unchanged. */
-const NONE: ReadonlyArray<PaletteOption> = []
-const NO_OPTIONS: Accessor<ReadonlyArray<PaletteOption>> = () => NONE
-
 /** A conversation's draft, the one its own box reads. */
 const draftOf = (readings: AgentReadings, to: Conversing) => draftIn(readings.ui(to).messages, to)
 
@@ -201,10 +196,11 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
 /**
  * THE STEP'S OWN FACE while it is aimed: the last two turns, the line above
  * `Enter`, and the way into the chat. Drawn by the palette in its own owner,
- * so the lease and the view it takes go when the step does.
+ * so the view it takes goes when the step does. The conversation is the one
+ * the step holds while it is open (its `open`, below), not a lease of its own.
  */
-function SayBody(props: { readonly agents: Roster; readonly at: string }) {
-  const chat = leaseChat(agentReadings, props.agents, props.at)
+function SayBody(props: { readonly agents: Roster; readonly at: string; readonly chat: Accessor<Chat | null> }) {
+  const chat = () => props.chat()
   // WATCHED while the box is open on it: its reply is read here.
   joinConversation(agentReadings, () => props.at, chat, () => true)
   const line = createMemo(() => {
@@ -238,16 +234,16 @@ function SayBody(props: { readonly agents: Roster; readonly at: string }) {
   </div>
 }
 
+/** The chat a step holds when chat's activation holds nothing. */
+const NO_CHAT: Accessor<Chat | null> = () => null
+
 /**
  * ONE CHAT'S STEP: a line typed to it, sent through the conversation chat's
  * activation holds. `Enter` sends and stays, the line emptied; a refusal is
  * said in the palette's own line and the words stay. With nothing typed it
  * does nothing.
  */
-const aimedLevel = (agents: Roster, key: string): PaletteValue => {
-  /** Each opening's lease, by the signal that ends it: the submit is handed
-   *  the signal and sends through the chat that opening holds. */
-  const opened = new WeakMap<AbortSignal, Accessor<Chat | null>>()
+const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | null>> => {
   return {
     kind: "value",
     get placeholder() { return `Say something to ${nameOf(agents, key)}` },
@@ -261,11 +257,12 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       const drafted = to === null ? "" : untrack(() => draftOf(readings, to).text())
       return drafted !== "" ? drafted : unsentWords()?.now(rowUnsent(key)) ?? ""
     },
-    options: (scope) => {
+    /** WHAT THE STEP HOLDS WHILE IT IS OPEN: the chat's conversation, leased
+     *  and read, so the body draws it and the submit sends through it. */
+    open: (scope) => {
       const readings = agentReadings()
-      if (readings === undefined) return NO_OPTIONS
+      if (readings === undefined) return NO_CHAT
       const chat = leaseChat(() => readings, agents, key)
-      opened.set(scope.signal, chat)
       // THE LEASE IS HELD WHILE THE STEP IS OPEN, drawn or not: a memo nobody
       // reads is never run, so the step reads it, and a chat that falls asleep
       // under the box still has the conversation a send wakes it through.
@@ -296,14 +293,14 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
           return state !== undefined && openScope(state) !== null
         })
       }))
-      return NO_OPTIONS
+      return chat
     },
     get submitLabel() { return `Send to ${nameOf(agents, key)}, stay here` },
     /** THE SECOND WAY, `⌘Enter` / `Ctrl+Enter` or its button: send, then go
      *  where a press on the chat's row goes. */
     second: { get label() { return `Send and open ${nameOf(agents, key)}` } },
-    body: () => <SayBody agents={agents} at={key} />,
-    submit: async (text, _option, signal, second) => {
+    body: (chat) => <SayBody agents={agents} at={key} chat={chat} />,
+    submit: async (text, _option, signal, second, held) => {
       const words = text.trim()
       // WITH NOTHING TYPED, Enter does nothing, and the second way opens the
       // chat, sending nothing — as **Open this chat** does.
@@ -316,7 +313,7 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
         goToChat(agents, key)
         return {}
       }
-      const chat = opened.get(signal)?.()
+      const chat = held()
       if (chat == null) return { keepOpen: true, said: { tone: "alarm", text: `${nameOf(agents, key)} has no conversation to send to.` } }
       // A QUESTION THE BOX HOLDS WHOLE IS ANSWERED BY WHAT IS TYPED, in the
       // person's own words, as the form's own box does: into the box the agent

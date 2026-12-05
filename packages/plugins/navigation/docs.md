@@ -127,7 +127,7 @@ Every one of them but `Loading…` offers **Go home**.
 | Kind | What it draws |
 | --- | --- |
 | a group | a list of ordinary rows, which open a page, run something, write something or open a further step, with no limit on depth. A fixed list is filtered by what you type; a list a function answers matches for itself |
-| a value | a free-text box with its own placeholder and starting text, and options the arrow keys move between. `Enter`, a click on an option or the submit button sends it |
+| a value | a free-text box with its own placeholder and starting text, and options the arrow keys move between, if it has any. `Enter`, a click on an option or the submit button sends it |
 
 A value step's `validate` returns a sentence, which the palette draws in its refusal line with the step still open. While a submission is in flight the step says it is busy and refuses a second one.
 
@@ -135,7 +135,8 @@ A value step's `validate` returns a sentence, which the palette draws in its ref
 | --- | --- |
 | `unchosen`, on a group | It opens with nothing lit, as the top level does: `Enter` does nothing until a character or `↓` chooses a row |
 | `mark` | A mark drawn in front of a row, such as a chat's state dot: on each of the step's own rows, and on the step's crumb. The words stay the row's label |
-| `body`, on a value | The step's own face, drawn under the options and above the footer, and read live while the step stands |
+| `open`, on a value | What the step holds while it is open, such as a lease: run once when the step opens, in the step's own scope, which ends when it closes. What it returns is handed to `body` and to `submit` |
+| `body`, on a value | The step's own face, drawn under the options and above the footer, and read live while the step stands. A step with a body and no options draws no list |
 | `second`, on a value | A second way to submit, under a label of its own: a second button, and `Cmd` + `Enter` in the box. `submit` is told which way was used |
 | `clear`, from a submit | Empties the box with the step still open, for words that went. Without it the text stays, which is what a refusal wants |
 

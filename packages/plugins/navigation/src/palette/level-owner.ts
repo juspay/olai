@@ -55,6 +55,9 @@ export interface Live {
   readonly adapter: PaletteAdapter
   readonly rows: Accessor<ReadonlyArray<PaletteItem>>
   readonly options: Accessor<ReadonlyArray<PaletteOption>>
+  /** What a value level's `open` returned in this scope, handed to its body
+   *  and its submit (`./levels.ts`'s `PaletteValue.open`). */
+  readonly held: unknown
   readonly dispose: () => void
 }
 
@@ -184,7 +187,11 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   // first, as they always did.
   const owner = getOwner()
 
-  const NONE: Accessor<ReadonlyArray<never>> = () => []
+  // ONE empty list, the same array every read: a fresh `[]` each time is a
+  // value the options memo can never call unchanged, and a value level with no
+  // options of its own reads this one.
+  const EMPTY: ReadonlyArray<never> = []
+  const NONE: Accessor<ReadonlyArray<never>> = () => EMPTY
   const openLive = (step: Step): Live =>
     runWithOwner(owner, () => createRoot((dispose) => {
       const { level, source: adapter } = step
@@ -199,12 +206,23 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
           return NONE
         }
       }
+      // WHAT THE STEP HOLDS, opened before its options in the same scope, so
+      // anything it started ends with them.
+      let held: unknown
+      if (level.kind === "value" && level.open !== undefined) {
+        try {
+          held = level.open(scope)
+        } catch (fault) {
+          console.error(`olai: the palette level "${step.label}" failed to open`, fault)
+        }
+      }
       return {
         serial: step.serial,
         level,
         adapter,
         rows: level.kind === "group" ? computed(level.children, (text, rows) => filterItems(text, rows)) : NONE,
-        options: level.kind === "value" ? computed(level.options, (_text, rows) => rows) : NONE,
+        options: level.kind === "value" && level.options !== undefined ? computed(level.options, (_text, rows) => rows) : NONE,
+        held,
         dispose,
       }
     }))
@@ -515,7 +533,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     putPath(updateStep(openNow, serial, (step) => ({ ...step, busy: true })))
     host.hush()
     void Promise.resolve()
-      .then(() => at.level.submit(verdict.text, verdict.option, controller.signal, second))
+      .then(() => at.level.submit(verdict.text, verdict.option, controller.signal, second, at.live.held))
       .then(
         (result) => {
           if (controller.signal.aborted) return

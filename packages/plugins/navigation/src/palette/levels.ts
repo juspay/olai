@@ -96,13 +96,25 @@ export interface PaletteGroup extends LevelBase {
   readonly unchosen?: boolean
 }
 
-/** A level that takes a line of text and exactly one option. */
-export interface PaletteValue extends LevelBase {
+/** A level that takes a line of text and at most one option. `H` is what it
+ *  holds while it is open ({@link PaletteValue.open}). */
+export interface PaletteValue<H = unknown> extends LevelBase {
   readonly kind: "value"
   /** What the box starts holding. */
   readonly initial?: string
-  /** Never filtered by typing. The first is chosen unless `chosen` names one. */
-  readonly options: LevelRows<PaletteOption>
+  /**
+   * WHAT THE STEP HOLDS WHILE IT IS OPEN — a lease, a subscription, a draft
+   * kept in step with what is typed. Run once, in the step's own scope, when
+   * the step opens; anything it starts there (an effect, an `onCleanup`) ends
+   * when the step closes, or when the palette is drawn anew over it, which
+   * runs it again in the new scope. What it returns is handed to {@link body}
+   * and to {@link submit}, so the step's two halves share one of it. A level
+   * that holds nothing leaves it out, and is handed `undefined`.
+   */
+  readonly open?: (scope: LevelScope) => H
+  /** Never filtered by typing. The first is chosen unless `chosen` names one.
+   *  A level with a body and no options draws no list. */
+  readonly options?: LevelRows<PaletteOption>
   readonly chosen?: string
   /** The word on the submit button and the footer's Enter hint. */
   readonly submitLabel?: string
@@ -124,7 +136,7 @@ export interface PaletteValue extends LevelBase {
    *  lines and the footer keep theirs, so a submit is still in the window. A
    *  body that keeps padding on its scroller keeps that much, so it puts it on
    *  what the scroller holds. */
-  readonly body?: () => JSX.Element
+  body?(held: H): JSX.Element
   /**
    * A SECOND WAY TO SUBMIT, named: drawn as a second button beside the first
    * and taken by `⌘Enter` / `Ctrl+Enter` in the box (`@olai/web`'s `listKey`,
@@ -137,13 +149,14 @@ export interface PaletteValue extends LevelBase {
   /** Asynchronous; answers like a `run` row. A second submit while this is in
    *  flight is refused. Check `signal.aborted` before acting on anything the
    *  palette no longer shows. `second` is whether it came by the
-   *  {@link second} way. */
-  readonly submit: (
+   *  {@link second} way. `held` is what {@link open} returned. */
+  submit(
     text: string,
     option: PaletteOption | undefined,
     signal: AbortSignal,
     second: boolean,
-  ) => Promise<PaletteRunResult>
+    held: H,
+  ): Promise<PaletteRunResult>
 }
 
 export type PaletteLevel = PaletteGroup | PaletteValue

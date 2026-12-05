@@ -81,7 +81,7 @@ test("an aimed step names its chat on both ways to send, and with nothing typed 
     expect(aimed.kind).toBe("value")
     expect(aimed.submitLabel).toBe("Send to Garden beds, stay here")
     expect(aimed.second?.label).toBe("Send and open Garden beds")
-    expect(await aimed.submit("   ", undefined, new AbortController().signal, false)).toEqual({ keepOpen: true })
+    expect(await aimed.submit("   ", undefined, new AbortController().signal, false, () => null)).toEqual({ keepOpen: true })
   } finally { view.dispose() }
 })
 
@@ -100,16 +100,15 @@ test("opening an aimed step asks for the conversation by the key chat's activati
       ? choosing.children({ typed: () => "", signal: new AbortController().signal })
       : () => []
     const aimed = levelOf(children()[0]!) as PaletteValue
-    const options = typeof aimed.options === "function"
-      ? aimed.options({ typed: () => "", signal: new AbortController().signal })
-      : () => aimed.options
-    return { dispose, options }
+    // WHAT THE STEP HOLDS WHILE IT IS OPEN, and it offers no options.
+    aimed.open?.({ typed: () => "", signal: new AbortController().signal })
+    return { dispose, options: aimed.options }
   })
   try {
     flush()
     // THE SAME KEY `awakeLeases` HOLDS IT BY: the node's current session, kept —
     // so the lease shares the conversation and no subscription is added.
     expect(asked).toEqual([{ agent: "one", session: "s-garden", current: true, kept: true }])
-    expect(view.options()).toEqual([])
+    expect(view.options).toBeUndefined()
   } finally { view.dispose(); release() }
 })

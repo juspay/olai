@@ -193,7 +193,7 @@ export function LevelView(props: {
           the box has left (`./levels.ts`'s `body`), as a column that shrinks
           to it: what in it must scroll scrolls inside that room. */}
       <Show when={body()} keyed>
-        {(drawn) => <div class="flex min-h-0 flex-1 flex-col">{drawn()}</div>}
+        {(drawn) => <div class="flex min-h-0 flex-1 flex-col">{drawn.call(props.live.level, props.live.held)}</div>}
       </Show>
       <div
         class="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-rule px-4 py-2 text-caption text-muted"
