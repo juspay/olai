@@ -340,8 +340,10 @@ Then(
 Then(
   "the search refuses {int} tokens",
   async function (this: OlaiWorld, many: number) {
+    // THE WINDOW, as `refuses` reads it: one door is the palette, which is
+    // drawn over the panes and in no lane, so the tab in front never holds it.
     await this.waitUntil(
-      async () => (await this.frontLane().locator(SEARCH_REFUSAL).count()) === many,
+      async () => (await this.wholeWindow().locator(SEARCH_REFUSAL).count()) === many,
       `the search refuses ${many} tokens`,
     );
   },
