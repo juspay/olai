@@ -119,6 +119,7 @@ import { insertAt, type Insertion } from "./insertion.ts"
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface"
 import { agentIn } from "olai-plugin-chat/wire"
+import { midTurnOf } from "./mid-turn.ts"
 import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show } from "solid-js"
 
 import type { Written } from "@olai/markdown-ui/insert.ts"
@@ -293,13 +294,13 @@ export function Composer(props: {
    * change — the panel used to have to explain which of two different things
    * pressing enter was about to do.
    */
-  const interruptible = () => working() && agentIn(props.chat.state())?.steers === true
+  const interruptible = () => working() && midTurnOf(agentIn(props.chat.state())).taken
 
   /** ... and whether there is a PROMISE to make: this agent holds what it is
    *  sent while it is busy, and it is busy. The other half of the pair, and the
    *  half that is true of an agent with no interruption at all — which is what
    *  makes them two questions rather than one. */
-  const promised = () => working() && agentIn(props.chat.state())?.queues === true
+  const promised = () => working() && midTurnOf(agentIn(props.chat.state())).kept
 
   /** WHETHER THIS AGENT HAS A WAY IN — the handshake's own advertisement, read
    *  by the two places `/login` exists: the completion row and the send. */

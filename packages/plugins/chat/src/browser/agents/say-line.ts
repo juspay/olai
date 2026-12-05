@@ -8,25 +8,22 @@
  * test rather than a face's guess. The chat is named in every one of them;
  * the agent where what happens depends on it.
  *
- * WHAT THE RUNNING AGENT SAID AT ITS HANDSHAKE DECIDES (`Talking`'s `queues`
- * and `steers`): it keeps a message only where it advertised a queue, and a
- * message goes into the running turn only where a busy send will in fact be
- * steered — steering advertised, no queue, and not spent in this conversation
- * (`@kolu/acp-harness`'s busy send; the box sends no files, which are never
- * steered). The plugin's declared word (`midTurn`) decides only what a
- * handshake cannot say, today that the turn ends. Anything else is "has not
- * said", drawn loud.
+ * WHAT THE RUNNING AGENT SAID AT ITS HANDSHAKE DECIDES, read into plain facts
+ * in one place (`../chat/mid-turn.ts`): it keeps a message only where it
+ * advertised a queue, and a message goes into the running turn where it
+ * advertised steering and no queue (`@kolu/acp-harness`'s busy send; the box
+ * sends no files, which are never steered). The plugin's declared word
+ * (`midTurn`) decides only what a handshake cannot say, today that the turn
+ * ends. Anything else is "has not said", drawn loud.
  *
  * TWO ARE DRAWN SO THEY CANNOT BE MISSED: an agent that ends the turn it is
  * running, and one that has not said what it does. Both are a send whose
  * effect a person could not have guessed.
  */
-import type { AgentStanding, AskEntry, ChatEntry, Talking } from "olai-plugin-chat/wire"
+import type { AgentStanding, AskEntry, ChatEntry } from "olai-plugin-chat/wire"
 
 import { awake } from "../../attention.ts"
-
-/** What this conversation's agent said about a message sent while it works. */
-export type SaidMidTurn = Pick<Extract<Talking, { kind: "agent" }>, "queues" | "steers" | "midTurn">
+import { midTurnOf, type SaidMidTurn } from "../chat/mid-turn.ts"
 
 export type SayMeaning = "idle" | "asking" | "kept" | "taken" | "ends" | "unsaid" | "asleep"
 
@@ -37,9 +34,10 @@ export const sayMeaning = (standing: AgentStanding | undefined, said: SaidMidTur
   if (standing === undefined || !awake(standing)) return "asleep"
   if (standing === "needs-you") return "asking"
   if (standing !== "working") return "idle"
-  if (said?.queues === true) return "kept"
-  if (said?.steers === true) return "taken"
-  return said?.midTurn ?? "unsaid"
+  const midTurn = midTurnOf(said)
+  if (midTurn.kept) return "kept"
+  if (midTurn.taken) return "taken"
+  return midTurn.word ?? "unsaid"
 }
 
 export interface SayLine {
