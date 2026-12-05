@@ -357,7 +357,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // moment it was drawn. It keeps the room it last had while skipped.
       style={props.page ? undefined : { "max-height": "24rem", "content-visibility": "auto", "contain-intrinsic-size": "auto 24rem" }}
       class={["min-w-0 px-3 py-2 text-ink", {
-        [`${READING_AREA} olai-scroll flex-1 overflow-x-hidden`]: !props.page,
+        [READING_AREA]: !props.page,
         "min-h-0": previewing() === null,
         "min-h-[7rem]": previewing() !== null,
       }]}

@@ -158,7 +158,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   return <AroundRows chat={props.chat}>
     {/* NO FLOOR: the area takes what the box has left and gives all of it
         in a short window, so its padding is the rows', not its own. */}
-    <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4`}
+    <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 px-4`}
       data-testid={TESTID.chatSayTurns}>
       <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2 py-2">
         <Show when={turns().earlier}>
