@@ -404,6 +404,16 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
   const sessionId = createMemo(() => served().session?.id ?? null, { name: "chat.sessionId" })
 
   /**
+   * THE SESSION THIS CHAT IS FOR, when its address already names one.
+   *
+   * An address that names a session IS that conversation: the transcript
+   * subscription is keyed by the same pair, so its first snapshot is this
+   * map's history however late the state cell's answer lands. A node address
+   * has to wait for the serve to say which session it became, which is why
+   * the two arms below differ.
+   */
+  const bound = "session" in conv ? conv.session : null
+  /**
    * EVERY ROW THIS TAB HOLDS, ACROSS RE-SEEDS — one map, for one session.
    *
    * The collection store is the LIVE WINDOW: a reconnect re-ships the newest
@@ -424,9 +434,11 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * `tool:1` hands back names this map already has. Asking which session a
    * frame belongs to inside the fold is the thing that cannot be done
    * honestly: `init` runs inside the frame's own draft, where a reactive read
-   * belongs to no scope and would never update. So the session is read HERE,
-   * in a tracked scope, and a new one mints a new map with a fold of its own —
-   * the registration the old map held goes with the scope that held it.
+   * belongs to no scope and would never update. So a NODE address reads the
+   * session HERE, in a tracked scope, and a new one mints a new map with a
+   * fold of its own — the registration the old map held goes with the scope
+   * that held it. An address that already names its session has nothing to
+   * wait for and mints ONCE ({@link bound}).
    *
    * A plain `Map` and not a store: rows that have left the window never change
    * again, and the live ones are read from the collection store for their
@@ -434,15 +446,18 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * outside the window.
    */
   const holding = createMemo(() => {
-    sessionId()
+    if (bound === null) sessionId()
     const held = new Map<string, ChatEntry>()
     /** The `fold` call below SEEDS FROM THE HELD STORE, which is still serving
-     *  whichever session was being served when this map was minted — the state
-     *  cell and the transcript are two subscriptions and either can land first.
-     *  A map adopts only the frames that arrive while it is the one being
-     *  served, so the registration call is the one `init` holds nothing from:
-     *  those rows are on screen through the live {@link window} either way, and
-     *  the next frame of this session fills this map from scratch. */
+     *  the same conversation when this chat's address named its session, and
+     *  whatever session the serve had when the address was only a node. A
+     *  BOUND map therefore takes the registration call as its history — it is
+     *  that session's rows by construction, and a reconnect that lands the
+     *  state cell after the snapshot used to skip them and keep only the
+     *  smaller window that followed. An UNBOUND map cannot know which session
+     *  it is about until the serve says, so those rows are left to the live
+     *  {@link window} and the next frame of this session fills this map from
+     *  scratch. */
     let registering = true
     /** How many times the conversation has RESTARTED under this map. `init` is
      *  handed no accumulator, so the count is carried here between frames; the
@@ -450,7 +465,10 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     let restarts = 0
     const folded = transcript.fold<number>({
       init: (entries) => {
-        if (registering) return restarts
+        if (registering) {
+          if (bound !== null) for (const [key, row] of entries) held.set(key, row)
+          return restarts
+        }
         if (held.size === 0 || restartedUnderneath(held, entries)) {
           held.clear()
           restarts += 1
