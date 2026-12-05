@@ -189,6 +189,16 @@ Then("no rows are picked", async function (this: OlaiWorld) {
   );
 });
 
+/** The pick of the page in FRONT alone. A tab behind keeps its own page drawn
+ *  with its own bar, which the whole-window reading above would count, so a
+ *  scenario that left a pick standing in another tab asks this one. */
+Then("no rows are picked in the tab in front", async function (this: OlaiWorld) {
+  await this.waitUntil(
+    async () => (await this.frontLane().locator(SELECTION_BAR).count()) === 0,
+    "the pick to be put away in the tab in front",
+  );
+});
+
 Then("the row {string} is picked", async function (this: OlaiWorld, id: string) {
   await this.expectNodeAttribute(id, "data-picked", "true");
 });
