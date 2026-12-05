@@ -243,10 +243,17 @@ Feature: Going to a place opens or brings forward a tab
     When I open the Trash from the rail
     Then there are 2 tabs
     And tab 1 is in front
+    And pane 0 is showing "/trash"
+    When I open the Agenda from the rail
+    Then the agenda page is open
+    And there are 3 tabs
+    And tab 2 is in front
+    And pane 0 is showing "/agenda"
     When I press tab 0
     And I open the Trash from the rail
-    Then there are 2 tabs
+    Then there are 3 tabs
     And tab 1 is in front
+    And pane 0 is showing "/trash"
     And there should be no page errors
 
   @scratch:good
@@ -377,8 +384,8 @@ Feature: Going to a place opens or brings forward a tab
     When I approve the plugin "reader"
     Then the sidebar draws the reading section
     And there are 2 tabs
-    When I press tab 0
-    And I press "ControlOrMeta+Shift+y"
+    And tab 0 is in front
+    When I press "ControlOrMeta+Shift+y"
     Then the open file is "vocabulary.olai"
     And there are 3 tabs
     And tab 1 is in front
@@ -386,6 +393,7 @@ Feature: Going to a place opens or brings forward a tab
     And I press "ControlOrMeta+Shift+y"
     Then there are 3 tabs
     And tab 1 is in front
+    And the open file is "vocabulary.olai"
     When I press tab 0
     And I press the palette shortcut
     And I type "Start review" into the palette
@@ -399,6 +407,54 @@ Feature: Going to a place opens or brings forward a tab
     And I press "Enter" in the palette
     Then there are 4 tabs
     And tab 1 is in front
+    And the reader's own page is drawn at "review"
+    And there should be no page errors
+
+  # A chat's tab is made in this fixture by a chat on a sentence of the book.
+  @scratch:reader
+  Scenario: With a chat's own tab in front, a plugin's key and command leave the chat's tab as it was
+    Given I open the outline "book.olai"
+    When I approve the plugin "reader"
+    Then the sidebar draws the reading section
+    When I open the "claude" agent on node "s1"
+    And the node agent's fold is ready
+    And I press the Chats row "s1"
+    Then pane 1 is showing "/chat/s1"
+    When I press "ControlOrMeta+Shift+y"
+    Then the open file is "vocabulary.olai"
+    When I press the Chats row "s1"
+    Then pane 0 is showing "/zoom/#s1"
+    And pane 1 is showing "/chat/s1"
+    When I press the palette shortcut
+    And I type "Start review" into the palette
+    And I press "Enter" in the palette
+    Then the reader's own page is drawn at "review"
+    When I press the Chats row "s1"
+    Then pane 0 is showing "/zoom/#s1"
+    And pane 1 is showing "/chat/s1"
+    And there should be no page errors
+
+  # The palette's New plugin lands on the plugin's page, a page taken in the
+  # palette like any other.
+  @scratch:plugins
+  Scenario: With a chat's own tab in front, the palette's New plugin opens the plugin's page in a tab of its own
+    Given I open the outline "colours.olai"
+    And I open the "claude" agent on node "amber"
+    And the node agent's fold is ready
+    And I press the Chats row "amber"
+    Then there are 2 tabs
+    When I press the palette shortcut
+    And I open New plugin from the palette
+    And I type "draws a tiny bar beside any number" into the palette box
+    And I press "Enter" in the palette
+    And I name the plugin "Bar beside"
+    And I accept the name
+    Then the address is "/plugins/bar-beside"
+    And there are 3 tabs
+    And tab 2 is in front
+    When I press tab 1
+    Then pane 0 is showing "/zoom/#amber"
+    And pane 1 is showing "/chat/amber"
     And there should be no page errors
 
   @scratch:chat
@@ -461,6 +517,8 @@ Feature: Going to a place opens or brings forward a tab
     And I reload the page
     Then there are 2 tabs
     And tab 0 is in front
+    # NOT DRAWN YET: a remembered tab is an address until it is shown.
+    And there are 0 tabs drawn out of sight
     When I click the outline "garden.olai"
     Then there are 2 tabs
     And tab 1 is in front

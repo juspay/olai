@@ -149,7 +149,7 @@ export const components = {
         // plugin may take neither, and a name that would collide is refused
         // while it is still being typed rather than after a round trip.
         taken: () => taken.read()?.built.map((plugin) => plugin.name) ?? [],
-        go: (word) => lane.go(pluginPage.to({ word })),
+        goTo: (word) => lane.goTo({ page: pluginPage.to({ word }) }),
       })],
     })
   }) }),

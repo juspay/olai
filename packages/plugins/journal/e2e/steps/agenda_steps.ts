@@ -87,6 +87,13 @@ When("I follow the agenda link", async function (this: OlaiWorld) {
   await this.press(this.page.locator(AGENDA_LINK));
 });
 
+/** ...and the same door on the folded strip of icons, landed in the tab in
+ *  front. */
+When("I open the Agenda from the rail", async function (this: OlaiWorld) {
+  await this.press(this.page.locator(RAIL_AGENDA));
+  await this.frontLane().locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
 /** `/agenda` names no date, so the page has to say which day it turned out to
  *  be answering for — the same promise `/today` keeps. */
 Then("the agenda says it is today", async function (this: OlaiWorld) {
