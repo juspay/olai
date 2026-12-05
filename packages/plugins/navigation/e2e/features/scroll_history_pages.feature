@@ -1,7 +1,7 @@
-# ONE PANE'S HISTORY, walked by Back and Forward, so the tabs row is off: with
-# it on, a press in the sidebar goes to a tab of its own, whose history starts
-# empty. Back inside a tab is `tabs/e2e/features/history.feature`'s.
-@scratch:good @rows-off:tabs
+# ONE PANE'S HISTORY, walked by Back and Forward inside the tab in front: the
+# pane moves by reading on, a link in a row to the document, which is what
+# keeps the move in this tab rather than opening another.
+@scratch:good
 Feature: Browser history restores positions across outline and document rendering
   Background:
     Given an outline and a taller document for scroll history
@@ -11,7 +11,7 @@ Feature: Browser history restores positions across outline and document renderin
     Given I open the outline "scroll-history.olai"
     And I mark the page
     When I scroll to the bottom of the page
-    And I click the document "scroll-history.md"
+    And I follow the link "read from the bottom" in the rendered markdown
     Then the page is at the top
     When I go back
     Then the node "scroll-row-39" is shown
@@ -24,7 +24,7 @@ Feature: Browser history restores positions across outline and document renderin
   Scenario: Forward from an outline restores the taller document position
     Given I open the outline "scroll-history.olai"
     And I mark the page
-    When I click the document "scroll-history.md"
+    When I follow the link "read from the top" in the rendered markdown
     And I scroll to the bottom of the page
     And I go back
     Then the node "scroll-row-0" is shown
@@ -38,7 +38,7 @@ Feature: Browser history restores positions across outline and document renderin
     Given I open the outline "scroll-history.olai"
     And I mark the page
     When I scroll to the bottom of the page
-    And I click the document "scroll-history.md"
+    And I follow the link "read from the bottom" in the rendered markdown
     And I shorten the scroll history outline to 10 rows
     And I go back
     Then the node "scroll-row-9" is shown

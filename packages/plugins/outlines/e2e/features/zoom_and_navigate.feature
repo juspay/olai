@@ -385,21 +385,19 @@ Feature: Zoom and navigate
     And the landing's sentence has gone
     And there should be no page errors
 
-  @scratch:good @rows-off:tabs
+  @scratch:good
   Scenario: The sentence belongs to its page -- an in-page navigation takes it down
     # The notice and its page used to be keyable apart: the line minted for
     # one file could ride its six seconds over the next page's tree, the
     # wrong-attribution half of the same ruling. The door OUT of the page
     # matters just as much as the bound: a fresh GOTO would throw the line
     # overboard with the whole document and ask nothing of the boundary, so
-    # it goes the SPA way — a directory click, the drawer's own link — the
-    # component stays, and only the stretch's own ending may answer. The tabs
-    # row is off: with it on, the directory click goes to a tab of its own
-    # and the page the line belongs to stays, line and all, behind it.
+    # it goes the SPA way — a zoom, reading on in the pane — the component
+    # stays, and only the stretch's own ending may answer.
     When I open the address "/house.olai#no-such-row"
     Then the tree is shown
     And the landing says "no-such-row — not found"
-    When I click the outline "garden.olai"
+    When I zoom into the node "kitchen"
     # BOUNDED under the line's own six seconds, or the dead-miss step above
     # would ask this no question at all: BY the boundary is the claim here,
     # not BY the clock as it was up there (the review's own fence-ruling).

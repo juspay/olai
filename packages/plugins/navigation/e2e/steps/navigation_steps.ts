@@ -42,6 +42,12 @@ When(
   },
 );
 
+/** A breadcrumb of the page in front, by the words on it: reading on, in the
+ *  pane the crumb is drawn in. */
+When("I press the breadcrumb {string}", async function (this: OlaiWorld, words: string) {
+  await this.press(this.crumbs().filter({ hasText: words }).first());
+});
+
 Given("I open the node {string}", async function (this: OlaiWorld, id: string) {
   await this.openNode(id);
 });

@@ -438,6 +438,16 @@ Then(
   },
 );
 
+// …and one of them FOLLOWED, by the words on it: reading on from the
+// document's own page, in the pane it is drawn in — the way out of a document
+// that stands while its editor is open.
+When(
+  "I follow {string} in what points at the document",
+  async function (this: OlaiWorld, words: string) {
+    await this.press(this.frontLane().locator(`${DOCUMENT_REFERRER}:visible`).filter({ hasText: words }).first());
+  },
+);
+
 // …and the same list read ROW BY ROW, under the label a reader sees on it:
 // the ways are not one claim (a link in prose, a value under a declared key),
 // so a scenario that cared WHICH row a referrer landed in asks here.

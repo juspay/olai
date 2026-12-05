@@ -612,7 +612,7 @@ Feature: A `.html` in the vault
     # the page's own scroll rather than as the address, since the address is
     # what the two lines above already say.
     And the document is scrolled to the heading "Slats"
-  @scratch:good @own-scratch @rows-off:tabs
+  @scratch:good @own-scratch
   Scenario: Coming back to a section restores where the reader was, not the section
     # A LANDING HAPPENS ONCE, and this is the scenario that says so. A browser
     # applies a hash when you follow a link and does NOT re-apply it when you
@@ -625,8 +625,8 @@ Feature: A `.html` in the vault
     # So: land on a section, scroll AWAY from it, go somewhere else, come back.
     # What is owed is the scroll position, and the fragment in the address —
     # still there, still copyable — must not be spent a second time. One pane's
-    # history is the subject, so the tabs row is off: with it on, the press on
-    # the index goes to a tab of its own and there is no entry to come back to.
+    # history is the subject, so the way elsewhere is reading on, a link at the
+    # foot of the document: it moves the pane in the tab it is in.
     Given I open the app
     And I mark the page
     When I rewrite "notes/beds.md" as:
@@ -757,6 +757,8 @@ Feature: A `.html` in the vault
       More prose under the heading, line 29.
 
       More prose under the heading, line 30.
+
+      [back to the index](index.html)
       """
     And I rewrite "notes/index.html" as:
       """
@@ -773,7 +775,7 @@ Feature: A `.html` in the vault
     When I scroll to the bottom of the page
     And I remember where the page is scrolled
     # …then goes elsewhere, and comes back.
-    And I click the page "notes/index.html"
+    And I click the document link "back to the index"
     Then the preview shows the heading "Index"
     When I go back
     Then the document open is "notes/beds.md"
@@ -942,7 +944,7 @@ Feature: A `.html` in the vault
     And the address carries the anchor "#beds"
     And the page has not reloaded
 
-  @scratch:good @own-scratch @rows-off:tabs
+  @scratch:good @own-scratch
   Scenario: Coming back to a previewed section restores where the reader was
     # THE OTHER HALF OF ONCE, one face over from the scenario the notes have.
     # A browser applies a hash when you follow a link and does NOT re-apply it
@@ -956,7 +958,8 @@ Feature: A `.html` in the vault
     # re-pointed used to drop back to the `70dvh` guess until the fetch landed,
     # which took the page around it down to less than a screen and clamped the
     # restore to the top. A height belongs to the FILE, so it stands. One
-    # pane's history is the subject, so the tabs row is off.
+    # pane's history is the subject, so the way elsewhere is reading on, a link
+    # at the foot of the page back to where it came from.
     Given I open the app
     And I mark the page
     When I rewrite "notes/deep.html" as:
@@ -965,6 +968,7 @@ Feature: A `.html` in the vault
       <div style="height:400px">a short stretch before the section</div>
       <h2 id="beds">Beds</h2>
       <div style="height:1200px">a long stretch after it, to read on into</div>
+      <p><a id="from" href="from.html">back to where it came from</a></p>
       """
     And I rewrite "notes/from.html" as:
       """
@@ -972,21 +976,21 @@ Feature: A `.html` in the vault
       <p><a id="deep" href="deep.html#beds">the section over there</a></p>
       """
     When I expand the folder "notes"
-    And I remember how much history there is
     And I click the page "notes/from.html"
     Then the preview shows the heading "From"
+    And I remember how much history there is
     When I click "#deep" inside the preview
     Then the document open is "notes/deep.html"
     And the section "beds" is on screen
-    # ONE ENTRY FOR THE CLICK ON THE SIDEBAR AND ONE FOR THE LINK, and no third
-    # for the frame: a preview re-pointed after its first load is an entry the
-    # reader has to press Back through, and the departing page used to make one.
-    And the history has grown by 2
+    # ONE ENTRY FOR THE LINK, and no second for the frame: a preview re-pointed
+    # after its first load is an entry the reader has to press Back through,
+    # and the departing page used to make one.
+    And the history has grown by 1
     # The reader reads on, and scrolls somewhere of their own choosing…
     When I scroll to the bottom of the page
     And I remember where the page is scrolled
     # …then goes elsewhere, and comes back.
-    And I click the page "notes/from.html"
+    And I click "#from" inside the preview
     Then the preview shows the heading "From"
     When I go back
     Then the document open is "notes/deep.html"
@@ -1407,7 +1411,7 @@ Feature: A `.html` in the vault
     # click this app claimed and could not answer is one.
     And the preview says it cannot open that link
 
-  @scratch:good @rows-off:tabs
+  @scratch:good
   Scenario: A page asking for its own address moves nothing
     # THE GUARD THE HUMAN PICKED, and the reason it is the one that was needed.
     #
@@ -1424,20 +1428,24 @@ Feature: A `.html` in the vault
     # So the file being shown is not a file this can open. Both halves are read:
     # the script asking twelve times, and a reader clicking a link to the page
     # they are already on — an ordinary thing to find in a saved page, and not
-    # covered by the seal's in-page rule, which is about a fragment. The tabs
-    # row is off: the press that opens the page is the one entry the history
-    # grows by, which a press that goes to a tab of its own does not add.
-    Given I open the app
+    # covered by the seal's in-page rule, which is about a fragment. The page
+    # is reached by reading on, a link in a document, so the one entry the
+    # history grows by is that link's, in the pane it moved.
+    Given I rewrite "itself.html" as a page that asks for itself
+    And I rewrite "to-itself.md" as:
+      """
+      [the page that asks for itself](itself.html)
+      """
+    And I open the document "to-itself.md"
     And I mark the page
-    When I rewrite "itself.html" as a page that asks for itself
     # The ledger is read BEFORE the page is opened, so the twelve messages the
     # page sends as it parses are inside what is being counted. Read after them
     # it would be a baseline taken past the thing under test — which is what an
     # earlier draft of this did, and it passed with the guard deleted.
     And I remember how much history there is
-    And I click the page "itself.html"
+    When I click the document link "the page that asks for itself"
     Then the preview shows the heading "Itself"
-    # ONE entry, for the reader's own click on the sidebar — and none at all for
+    # ONE entry, for the reader's own click on the link — and none at all for
     # the twelve the page asked for.
     And the history has grown by 1
     Then the address is "/itself.html"
