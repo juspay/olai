@@ -30,10 +30,11 @@ Feature: A selection belongs to the open page through plugin rebuilds
   # The pane leaves the page by reading on, and returns by Back.
   Scenario: Explicit navigation clears a retained selection before returning to the outline
     Then 2 rows are picked
-    When I zoom into the node "kitchen"
+    When I zoom into the node "order"
     Then no rows are picked
     When I go back
-    Then no rows are picked
+    Then the node "handles" is shown
+    And no rows are picked
     And there is 1 tab
     When I pick the title of "handles"
     Then 1 rows are picked

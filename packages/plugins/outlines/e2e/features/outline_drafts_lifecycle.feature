@@ -93,9 +93,10 @@ Feature: Unfinished outline rows survive an unrelated plugin change
     And I switch the plugin "journal" off
     And I close the plugins panel
     Then a new row is being typed
-    When I zoom into the node "kitchen"
+    When I zoom into the node "order"
     And I go back
-    Then 0 new rows are being typed
+    Then the node "handles" is shown
+    And 0 new rows are being typed
     And there is 1 tab
     And there should be no page errors
 

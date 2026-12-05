@@ -62,10 +62,11 @@ Feature: Preparing a move survives rebuilding the same page
     When I click the title of "knobs"
     And I press "ControlOrMeta+Shift+m"
     And I search the move picker for "compost"
-    And I zoom into the node "kitchen"
+    And I zoom into the node "order"
     Then no move picker is open
     When I go back
-    Then no move picker is open
+    Then the node "knobs" is shown
+    And no move picker is open
     And there is 1 tab
     When I click the title of "knobs"
     And I press "ControlOrMeta+Shift+m"

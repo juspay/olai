@@ -153,7 +153,8 @@ Feature: Row forms retain drafts and submission state across page changes
     And I draft the date "2026-10-14"
     And I zoom into the node "install"
     And I go back
-    Then the date picker is closed
+    Then the node "order" is shown
+    And the date picker is closed
     And there is 1 tab
     When I open the date picker on "order"
     Then the date picker holds "2026-08-10"
