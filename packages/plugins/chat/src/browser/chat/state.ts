@@ -752,11 +752,12 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     )
   }
   /** A KEPT READING'S REFUSAL IS SOMEBODY ELSE'S ATTEMPT, told to it: a kept
-   *  reading opens nothing, so a refusal it carries is the last open some
-   *  other reading asked for. A person acting on it again asks again — the
-   *  seat that was not free may be now. A reading of its own refused is
-   *  answered at once: its attempt waits for a seat by itself, and every
-   *  other refusal is the page's to offer a retry for. */
+   *  reading opens nothing (`../../wire/session.ts`'s `PanelAddress`), so a
+   *  refusal it carries is the last open some other reading asked for. A
+   *  person acting on it again asks again — the seat that was not free may be
+   *  now. A reading of its own refused is answered at once: its attempt waits
+   *  for a seat by itself, and every other refusal is the page's to offer a
+   *  retry for. */
   const keeps = "kept" in conv && conv.kept === true
   const sendingScope = (): Promise<Lifetime> => {
     const current = served()

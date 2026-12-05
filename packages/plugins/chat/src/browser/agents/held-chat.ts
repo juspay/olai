@@ -4,12 +4,11 @@
  * card (`../LinkPreview.tsx`).
  *
  * Chat's activation keeps the conversation of every awake chat loaded by its
- * kept address (`./reading.ts`'s `keptAddress`), which opens and wakes nothing
- * and does not count as somebody reading. A lease here takes the same key the
- * activation holds it by, so it is that object again, not a second
- * subscription: it asks the server nothing, wakes nothing, and keeps nothing
- * awake. A sleeping chat holds nothing, and a face over one says so rather
- * than asking.
+ * kept address (`./reading.ts`'s `keptAddress`; what the server does for one
+ * is `../../wire/session.ts`'s `PanelAddress`). A lease here takes the same
+ * key the activation holds it by, so it is that object again, not a second
+ * subscription, and asks nothing of its own. A sleeping chat holds nothing,
+ * and a face over one says so rather than asking.
  */
 import { createMemo, untrack, type Accessor } from "solid-js"
 import type { Conversing } from "../../sessions.ts"

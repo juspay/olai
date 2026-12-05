@@ -91,9 +91,10 @@ export const createConversation = (
   })
   /**
    * THE PAGE SAYS IT IS READING — WHILE IT IS DRAWN, IN THE TAB IN FRONT. The
-   * rows above are the followed pair's kept reading, which asks the server for
-   * nothing; this is the same pair asked for as the node's current chat, which
-   * opens or wakes it and holds its seat. A seat is held by a chat on screen,
+   * rows above are the followed pair's kept reading (what that asks of the
+   * server is `../../wire/session.ts`'s `PanelAddress`); this is the same
+   * pair asked for as the node's current chat, which opens or wakes it and
+   * holds its seat. A seat is held by a chat on screen,
    * and a view that is not on screen gives the claim up and keeps the rows:
    * a fold folded shut, and a view in a tab behind. A Chats press makes a tab
    * for every chat it goes to, and a seat held by each of them would keep

@@ -171,12 +171,10 @@ export const createAgentReadings = (agents: Roster) => {
    * same key a page following that chat asks for its rows by — the node's
    * CURRENT session, KEPT — so the page finds it held and is sent nothing.
    *
-   * A KEEPER, NOT A READER. The server hands a kept conversation over only if
-   * a seat already holds it, and does not count it as somebody reading when it
-   * decides who sleeps on idle or who gives a ninth agent a seat
-   * (`../../wire/session.ts`'s `PanelAddress`). So holding it wakes nothing
-   * and keeps nothing awake; what keeps an agent awake is a page showing it,
-   * which reads the same pair without `kept` (`./conversation-reading.ts`).
+   * A KEEPER, NOT A READER. What the server does for a kept address, and what
+   * it does not, is `../../wire/session.ts`'s `PanelAddress`: this lease asks
+   * by one and so keeps the rows loaded and nothing more. What keeps an agent
+   * awake is a page showing it (`./conversation-reading.ts`).
    *
    * TAKEN when the roster says the agent is awake and has a session, and
    * RELEASED when it is not any more: it went to sleep, it was closed, or its
