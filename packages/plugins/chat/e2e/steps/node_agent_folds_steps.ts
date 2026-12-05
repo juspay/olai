@@ -95,7 +95,7 @@ const conversationFace = (world: OlaiWorld, node: string) =>
 const closeTheFacesBeside = async (world: OlaiWorld, node: string) => {
   const panes = world.frontLane().locator(PANE);
   for (let left = await panes.count(); left > 1; left = await panes.count()) {
-    const face = panes.filter({ has: world.page.locator(conversationFace(world, node)) }).first();
+    const face = panes.filter({ has: world.wholeWindow().locator(conversationFace(world, node)) }).first();
     if (await face.count() === 0) return;
     const index = await face.getAttribute("data-pane");
     assert.ok(index !== null, `the pane drawing ${node}'s conversation does not say which it is`);
@@ -191,7 +191,7 @@ export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: str
 export const openAgentRowInOutline = async (world: OlaiWorld, node: string) => {
   await world.showSidebar();
   await revealChat(world, world.nodeId(node));
-  await openRowInOutline(world, world.page.locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
+  await openRowInOutline(world, world.wholeWindow().locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
 };
 
 /** The row's own standing control, pressed: the shared half of both doors
@@ -253,7 +253,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
   // row is tapped, so a phone takes the row menu (a long press) instead.
   if (await pill.count() && await pill.isVisible()) {
     await this.press(pill);
-    const menu = this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu));
+    const menu = this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu));
     await this.waitUntil(async () => await menu.isVisible() || await fold(this, node).isVisible(), "a choice or the new conversation", HYDRATION_TIMEOUT);
     if (await menu.isVisible()) {
       // Scenarios name an engine by id or by its full display name. Neither
@@ -269,7 +269,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
     // node's whole box is the wrong target: with children, its middle is a
     // child's row, and the menu that opens is the child's.
     else await this.hold(this.within(node, NODE_GUTTER));
-    const menu = this.page.locator(NODE_MENU_PANEL);
+    const menu = this.wholeWindow().locator(NODE_MENU_PANEL);
     await menu.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     // One entry, however many agents: the verb itself with one, a submenu of
     // the agents with several (`data-action` is the bare `chat:start-agent`).
@@ -279,7 +279,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
     const opens = await start.getAttribute("data-action") === "chat:start-agent";
     await start.click();
     if (opens) {
-      const sub = this.page.locator(`${selector(PLUGIN_TESTID.nodeMenuSub)}${attr("data-sub", "chat:start-agent")}`);
+      const sub = this.wholeWindow().locator(`${selector(PLUGIN_TESTID.nodeMenuSub)}${attr("data-sub", "chat:start-agent")}`);
       await sub.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       await sub.locator(attr("data-action", `chat:start-agent-${engine}`))
         .or(sub.getByRole("menuitem", { name: engine, exact: true })).click();

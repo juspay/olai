@@ -30,8 +30,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 Then("the sidebar offers the Inbox", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page
-    .locator(INBOX_LINK)
+  await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
@@ -41,11 +40,10 @@ Then("the sidebar offers the Inbox", async function (this: OlaiWorld) {
  *  that is about to be drawn. */
 Then("the sidebar offers no Inbox", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page
-    .locator(SIDEBAR_BODY)
+  await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(INBOX_LINK).count(),
+    await this.wholeWindow().locator(INBOX_LINK).count(),
     0,
     "the sidebar draws an Inbox entry for a directory that has no inbox",
   );
@@ -63,8 +61,7 @@ Then("the sidebar offers no Inbox", async function (this: OlaiWorld) {
  */
 Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page
-    .locator(`${INBOX_LINK}[data-broken="true"]`)
+  await this.wholeWindow().locator(`${INBOX_LINK}[data-broken="true"]`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -76,14 +73,12 @@ Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
  */
 Then("Inbox sits beside Agenda", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page
-    .locator(INBOX_LINK)
+  await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   // The whole column, not only its scrolling body: the Trash stands in the
   // sidebar's pinned foot, below the list.
   const doors = `${SIDEBAR} ${AGENDA_LINK}, ${SIDEBAR} ${INBOX_LINK}, ${SIDEBAR} ${TRASH_LINK}`;
-  const order = await this.page
-    .locator(doors)
+  const order = await this.wholeWindow().locator(doors)
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid")));
   assert.deepEqual(
     order,
@@ -101,11 +96,10 @@ Then(
   "the Inbox wears a count of {int}",
   async function (this: OlaiWorld, count: number) {
     await this.showSidebar();
-    await this.page
-      .locator(INBOX_LINK)
+    await this.wholeWindow().locator(INBOX_LINK)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const shown = String(count);
-    const chip = this.page.locator(INBOX_COUNT).first();
+    const chip = this.wholeWindow().locator(INBOX_COUNT).first();
     await this.waitUntil(
       async () => (await chip.innerText().catch(() => "")).trim() === shown,
       `the Inbox to show "${shown}"`,
@@ -121,11 +115,10 @@ Then(
  */
 Then("the Inbox wears no count", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page
-    .locator(INBOX_LINK)
+  await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
-    async () => (await this.page.locator(INBOX_COUNT).count()) === 0,
+    async () => (await this.wholeWindow().locator(INBOX_COUNT).count()) === 0,
     "the Inbox to wear no count",
   );
   await this.expectChromeAttribute(INBOX_HELD, "data-count", "0", "the Inbox");
@@ -133,7 +126,7 @@ Then("the Inbox wears no count", async function (this: OlaiWorld) {
 
 When("I open the Inbox from the sidebar", async function (this: OlaiWorld) {
   await this.showSidebar();
-  const link = this.page.locator(INBOX_LINK);
+  const link = this.wholeWindow().locator(INBOX_LINK);
   await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await link.click();
   // The tree is the app's answer to the click, exactly as it is for a click in

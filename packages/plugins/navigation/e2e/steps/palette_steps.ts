@@ -64,28 +64,25 @@ When("I press the palette shortcut", async function (this: OlaiWorld) {
 });
 
 Then("the command palette is open", async function (this: OlaiWorld) {
-  await this.page
-    .locator(PALETTE)
+  await this.wholeWindow().locator(PALETTE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 Then("the command palette is closed", async function (this: OlaiWorld) {
-  await this.page
-    .locator(PALETTE)
+  await this.wholeWindow().locator(PALETTE)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 /** The keyboard-shortcuts dialog, which the palette opens and which had no
  *  way out but its scrim until the one-stack work (`palette/Shortcuts.tsx`). */
 Then("the shortcuts are showing", async function (this: OlaiWorld) {
-  await this.page
-    .locator(SHORTCUTS)
+  await this.wholeWindow().locator(SHORTCUTS)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the shortcuts are put away", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(SHORTCUTS).count()) === 0,
+    async () => (await this.wholeWindow().locator(SHORTCUTS).count()) === 0,
     "the shortcuts dialog to be gone",
   );
 });
@@ -100,7 +97,7 @@ When("I press the palette scrim", async function (this: OlaiWorld) {
   // viewport and the sheet is somewhere in the middle of it, so a press is
   // taken halfway between the top of the window and the top of the panel. A
   // fixed corner would be a guess that the phone's sheet does not reach.
-  const box = await this.page.locator(PALETTE).boundingBox();
+  const box = await this.wholeWindow().locator(PALETTE).boundingBox();
   assert.ok(box !== null, "the palette is not on screen, so there is no outside to press");
   await this.page.mouse.click(box.x + box.width / 2, Math.max(1, box.y / 2));
   await this.waitForFrame();
@@ -117,7 +114,7 @@ When("I close the palette", async function (this: OlaiWorld) {
 /** The palette's box, waited for — the one spelling of "how long a scenario
  *  gives the modal to appear", shared by every step that reaches into it. */
 const paletteBox = async (world: OlaiWorld) => {
-  const input = world.page.locator(PALETTE_INPUT);
+  const input = world.wholeWindow().locator(PALETTE_INPUT);
   await input.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return input;
 };
@@ -177,7 +174,7 @@ Then(
     // write landing, which is a round trip — and the step before this one waits
     // a frame, which on a loaded runner is not the same thing. Reading once
     // asserted on whichever frame the poll happened to catch.
-    const box = this.page.locator(PALETTE_INPUT);
+    const box = this.wholeWindow().locator(PALETTE_INPUT);
     await this.waitUntil(
       async () => (await box.inputValue()) === text,
       `the palette box to hold ${JSON.stringify(text)}`,
@@ -192,10 +189,9 @@ Then(
  *  carry the same testid, so while a question is up these are its two ways
  *  out — which is what lets `I choose … from the palette` answer one. */
 const rowsOf = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
-  await world.page
-    .locator(PALETTE)
+  await world.wholeWindow().locator(PALETTE)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  return (await world.page.locator(PALETTE_ITEM).allInnerTexts()).map(oneLine);
+  return (await world.wholeWindow().locator(PALETTE_ITEM).allInnerTexts()).map(oneLine);
 };
 
 Then(
@@ -226,7 +222,7 @@ Then(
  *  rendered text contains the bold title, so hasText would assert both
  *  steps on the same row. */
 const paletteNode = (world: OlaiWorld, id: string) =>
-  world.page.locator(`${PALETTE_ITEM}${attr("data-id", `hit-#${id}`)}`);
+  world.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `hit-#${id}`)}`);
 
 Then("the palette lists no node with id {string}", async function (this: OlaiWorld, id: string) {
   await this.waitUntil(async () => (await paletteNode(this, id).count()) === 0,
@@ -291,8 +287,7 @@ Then(
     // A row's id is its ADDRESS, and a node's address is a bare fragment — so
     // `hit-#` tells a node hit from a document row and from a shell item that
     // happens to share a word.
-    await this.page
-      .locator(`${PALETTE_ITEM}[data-id^="hit-#"]`)
+    await this.wholeWindow().locator(`${PALETTE_ITEM}[data-id^="hit-#"]`)
       .filter({ hasText: title })
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -307,8 +302,7 @@ Then(
     // scenario means. Wait for THIS query first, for `lists the node`'s
     // reason — a leftover row from the query before is the same id.
     await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
-    await this.page
-      .locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`)
+    await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
@@ -323,8 +317,7 @@ Then(
     // a node hit may well NAME the file this step is claiming has no row of
     // its own — a top-level node's place line is the outline it lives in.
     await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
-    const rows = await this.page
-      .locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`)
+    const rows = await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`)
       .count();
     assert.strictEqual(rows, 0, `the palette lists ${JSON.stringify(file)}`);
   },
@@ -342,7 +335,7 @@ Then(
   async function (this: OlaiWorld, title: string) {
     await answered(this, PALETTE, await (await paletteBox(this)).inputValue());
     assert.strictEqual(
-      await this.page.locator(`${PALETTE_ITEM}[data-id^="hit-#"]`).filter({ hasText: title }).count(),
+      await this.wholeWindow().locator(`${PALETTE_ITEM}[data-id^="hit-#"]`).filter({ hasText: title }).count(),
       0,
       `the palette lists ${JSON.stringify(title)}, and this step says it does not`,
     );
@@ -351,11 +344,11 @@ Then(
 
 /** One DOCUMENT row by path: the label is the file's title, the id its path. */
 const paletteDocument = (world: OlaiWorld, file: string) =>
-  world.page.locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`);
+  world.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `hit-${file}`)}`);
 
 /** One `key value` pair on a result row's third line, scoped to the row. */
 const paletteRowProp = (world: OlaiWorld, title: string, key: string) =>
-  world.page.locator(PALETTE_ITEM).filter({ hasText: title }).first()
+  world.wholeWindow().locator(PALETTE_ITEM).filter({ hasText: title }).first()
     .locator(`${PALETTE_ITEM_PROP}${attr("data-key", key)}`);
 
 /** WHAT A DOCUMENT ROW CALLS IT — the row's first line, asked by PATH so the
@@ -393,7 +386,7 @@ Then(
       "true",
       `"${key}" is drawn on the row for "${title}" but not as the reason it is there`,
     );
-    const first = this.page.locator(PALETTE_ITEM).filter({ hasText: title }).first()
+    const first = this.wholeWindow().locator(PALETTE_ITEM).filter({ hasText: title }).first()
       .locator(PALETTE_ITEM_PROP).first();
     assert.equal(await first.getAttribute("data-key"), key);
   },
@@ -424,10 +417,9 @@ Then(
 When(
   "I pick the palette item {string}",
   async function (this: OlaiWorld, label: string) {
-    const item = this.page.locator(PALETTE_ITEM).filter({ hasText: label });
+    const item = this.wholeWindow().locator(PALETTE_ITEM).filter({ hasText: label });
     await item.click();
-    await this.page
-      .locator(PALETTE)
+    await this.wholeWindow().locator(PALETTE)
       .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   },
 );
@@ -462,7 +454,7 @@ When(
  * while the thing it was waiting for had already happened.
  */
 const boxHolds = async (world: OlaiWorld): Promise<string | null> => {
-  const box = world.page.locator(PALETTE_INPUT);
+  const box = world.wholeWindow().locator(PALETTE_INPUT);
   if ((await box.count()) === 0) return null;
   return await box.inputValue().catch(() => null);
 };
@@ -471,19 +463,18 @@ When(
   "I choose {string} from the palette",
   async function (this: OlaiWorld, label: string) {
     const before = {
-      asking: await this.page.locator(PALETTE_CONFIRM).count(),
+      asking: await this.wholeWindow().locator(PALETTE_CONFIRM).count(),
       box: await boxHolds(this),
     };
-    await this.page
-      .locator(PALETTE_ITEM)
+    await this.wholeWindow().locator(PALETTE_ITEM)
       .filter({ hasText: label })
       .first()
       .click();
     await this.waitUntil(
       async () =>
-        (await this.page.locator(PALETTE).count()) === 0 ||
-        (await this.page.locator(PALETTE_SAID).count()) > 0 ||
-        (await this.page.locator(PALETTE_CONFIRM).count()) !== before.asking ||
+        (await this.wholeWindow().locator(PALETTE).count()) === 0 ||
+        (await this.wholeWindow().locator(PALETTE_SAID).count()) > 0 ||
+        (await this.wholeWindow().locator(PALETTE_CONFIRM).count()) !== before.asking ||
         (await boxHolds(this)) !== before.box,
       `the palette to answer ${JSON.stringify(label)}`,
     );
@@ -495,7 +486,7 @@ When(
 Then(
   "the palette asks {string}",
   async function (this: OlaiWorld, question: string) {
-    const asking = this.page.locator(PALETTE_CONFIRM);
+    const asking = this.wholeWindow().locator(PALETTE_CONFIRM);
     await asking.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await asking.innerText()), question);
   },
@@ -576,12 +567,11 @@ Then(
 /** Back into the box on purpose — the only way to be typing while a question
  *  is up, and the setup for what Enter means there. */
 When("I click the palette box", async function (this: OlaiWorld) {
-  await this.page.locator(PALETTE_INPUT).click();
+  await this.wholeWindow().locator(PALETTE_INPUT).click();
 });
 
 Then("the palette is not asking anything", async function (this: OlaiWorld) {
-  await this.page
-    .locator(PALETTE_CONFIRM)
+  await this.wholeWindow().locator(PALETTE_CONFIRM)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
@@ -611,7 +601,7 @@ When("I wait for the palette write to finish", async function (this: OlaiWorld) 
 });
 
 Then("the palette has no write response", async function (this: OlaiWorld) {
-  assert.strictEqual(await this.page.locator(PALETTE_SAID).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(PALETTE_SAID).count(), 0);
 });
 
 /**
@@ -655,14 +645,14 @@ When(
 Then(
   "the palette previews the capture {string}",
   async function (this: OlaiWorld, text: string) {
-    const preview = this.page.locator(PALETTE_CAPTURE);
+    const preview = this.wholeWindow().locator(PALETTE_CAPTURE);
     await preview.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await preview.innerText()), text);
   },
 );
 
 When("I move the palette cursor to {string}", async function(this: OlaiWorld, label: string) {
-  const rows = this.page.locator(PALETTE_ITEM);
+  const rows = this.wholeWindow().locator(PALETTE_ITEM);
   const target = rows.filter({ hasText: label }).first();
   await target.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const limit = await rows.count() + 1;

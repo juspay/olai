@@ -25,7 +25,7 @@ const spacedSeparators = async (place: Locator): Promise<void> => {
 }
 
 Then("the {string} result {string} has place {string}", async function(this: OlaiWorld, door: string, title: string, expected: string) {
-  const row = this.page.getByTestId(door).filter({ has: this.page.getByText(title, { exact: true }) })
+  const row = this.wholeWindow().getByTestId(door).filter({ has: this.wholeWindow().getByText(title, { exact: true }) })
   const place = row.locator('[data-place="file"]').locator('..')
   await this.waitUntil(async () => oneLine(await place.innerText()) === expected, `place line to read ${expected}`)
   await spacedSeparators(place)
@@ -33,7 +33,7 @@ Then("the {string} result {string} has place {string}", async function(this: Ola
 })
 
 Then("the {string} result {string} preserves file {string} and nearest ancestor {string} around an ellipsis", async function(this: OlaiWorld, door: string, title: string, file: string, nearest: string) {
-  const row = this.page.getByTestId(door).filter({ has: this.page.getByText(title, { exact: true }) })
+  const row = this.wholeWindow().getByTestId(door).filter({ has: this.wholeWindow().getByText(title, { exact: true }) })
   await row.waitFor({ state: "visible" })
   const start = row.locator('[data-place="file"]')
   const end = row.locator('[data-place="nearest"]')

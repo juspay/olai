@@ -29,7 +29,7 @@ const NODE_MENU_SUB = selector(TESTID.nodeMenuSub);
 /** A top-level entry of the open menu, by the words on it — `.first()` for
  *  the reason outlines' own step gives (one word can match two entries). */
 const entry = async (world: OlaiWorld, label: string) => {
-  const panel = world.page.locator(NODE_MENU_PANEL);
+  const panel = world.wholeWindow().locator(NODE_MENU_PANEL);
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return panel.locator(NODE_MENU_ITEM).filter({ hasText: label }).first();
 };
@@ -41,7 +41,7 @@ const submenuOf = async (world: OlaiWorld, label: string) => {
   await trigger.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const action = await trigger.getAttribute("data-action");
   assert.ok(action, `the node menu's ${JSON.stringify(label)} names no action`);
-  return { trigger, sub: world.page.locator(`${NODE_MENU_SUB}${attr("data-sub", action)}`) };
+  return { trigger, sub: world.wholeWindow().locator(`${NODE_MENU_SUB}${attr("data-sub", action)}`) };
 };
 
 /** After a start: the conversation the row now folds open, or the menu's said
@@ -51,7 +51,7 @@ const started = async (world: OlaiWorld): Promise<void> => {
   const node = world.menuNode;
   if (node === null) return;
   const owned = world.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
-  const said = world.page.locator(selector(TESTID.nodeMenuSaid));
+  const said = world.wholeWindow().locator(selector(TESTID.nodeMenuSaid));
   await world.waitUntil(async () => await owned.isVisible() || await said.isVisible(), "the start to finish", HYDRATION_TIMEOUT);
   if (await owned.isVisible()) world.activeAgent = node;
 };
@@ -74,7 +74,7 @@ When(
     // (`menu_panel.feature`). A caret put on the entry by `focus()` is not one
     // the menu's own list moved, and after it the agents' submenu did not
     // hand its first agent the caret.
-    const entries = await this.page.locator(NODE_MENU_PANEL).locator(NODE_MENU_ITEM).count();
+    const entries = await this.wholeWindow().locator(NODE_MENU_PANEL).locator(NODE_MENU_ITEM).count();
     for (let step = 0; step <= entries; step++) {
       if (await trigger.evaluate(el => el === document.activeElement)) break;
       await this.page.keyboard.press("ArrowDown");
@@ -177,7 +177,7 @@ Then(
 When(
   "I press Enter on {string} in the node menu's agents",
   async function (this: OlaiWorld, agent: string) {
-    const item = this.page.locator(NODE_MENU_SUB).getByRole("menuitem", { name: agent, exact: true });
+    const item = this.wholeWindow().locator(NODE_MENU_SUB).getByRole("menuitem", { name: agent, exact: true });
     await this.waitUntil(async () => await item.evaluate(el => el === document.activeElement || el.hasAttribute("data-highlighted")), `${agent} to have the caret`);
     await this.page.keyboard.press("Enter");
     await started(this);

@@ -168,7 +168,7 @@ When("the watch is told to report a held terminal at once", function (this: Olai
 
 /** THE MACHINE'S ROW — the `user` entry whose words a plugin put there. */
 const rungRow = (world: OlaiWorld): Locator =>
-  world.chat(CHAT_ENTRY).filter({ has: world.page.locator(CHAT_RANG) });
+  world.chat(CHAT_ENTRY).filter({ has: world.wholeWindow().locator(CHAT_RANG) });
 
 
 /**

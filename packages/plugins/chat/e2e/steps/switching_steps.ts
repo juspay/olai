@@ -40,7 +40,7 @@ const names = (list: string): ReadonlyArray<string> => list.split(",").map((one)
 /** One press on a Chats row, timed by the clock above. */
 const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
   const key = world.nodeId(name);
-  const row = world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", key)}`);
+  const row = world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", key)}`);
   await row.waitFor({ state: "visible" });
   await world.intoReach(row);
   const point = await row.boundingBox();
@@ -135,8 +135,8 @@ When("I time one press on each of the Chats rows {string} as {string}, each at m
  * a reload waits on before its first press counts as a switch.
  */
 Then("the tabs drawn ahead and laid out with their conversations number {int}", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
-  const lanes = this.page.locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "false")}${attr("data-laid-out", "true")}`)
-  const ready = lanes.filter({ has: this.page.locator(`${selector(TESTID.chatPage)} ${CHAT_PANEL}[data-session-id]`) })
+  const lanes = this.wholeWindow().locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "false")}${attr("data-laid-out", "true")}`)
+  const ready = lanes.filter({ has: this.wholeWindow().locator(`${selector(TESTID.chatPage)} ${CHAT_PANEL}[data-session-id]`) })
   await this.waitUntil(async () => await ready.count() === count, `${count} tabs to be drawn ahead and laid out with their conversations`, 60_000);
   // ...and one frame more, so what the browser laid out is behind it.
   await this.waitForFrame();
@@ -219,7 +219,7 @@ Then("the first tool detail in pane {int} is still open", async function (this: 
 
 Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async function (this: OlaiWorld, name: string, standing: string) {
   await this.showSidebar();
-  const row = this.page.locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
+  const row = this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
   await this.waitUntil(async () => await row.getAttribute("data-standing") === standing,
     `the Chats row for ${name} to stand ${standing}`, 60_000);
 });
@@ -240,7 +240,7 @@ Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async functi
 When("{int} held turns are released", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
   await this.showSidebar();
   const marker = path.join(this.scratch(), MARKER.release);
-  const working = this.page.locator(`${ROSTER} ${ROW}${attr("data-standing", "working")}`);
+  const working = this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-standing", "working")}`);
   const before = await working.count();
   assert.ok(before >= count, `${count} held turns to release, and ${before} chats are working`);
   const ended = async () => before - await working.count() >= count;

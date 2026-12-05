@@ -56,7 +56,7 @@ Then("the conversation is drawn without its renderer", async function (this: Ola
   );
   await stopsWaiting(
     this,
-    this.page.locator(`${this.chatSelector(CHAT_TRANSCRIPT)} ${WAITING}`),
+    this.wholeWindow().locator(`${this.chatSelector(CHAT_TRANSCRIPT)} ${WAITING}`),
     "the conversation",
   );
 });

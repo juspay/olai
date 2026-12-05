@@ -418,30 +418,29 @@ When("I type {string} into the filter box", async function (this: OlaiWorld, tex
 
 Then("the filter hint offers {string}", async function (this: OlaiWorld, forms: string) {
   const wanted = forms.split(" | ");
-  const hint = this.page.locator(HINT);
+  const hint = this.wholeWindow().locator(HINT);
   await hint.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const offered = await hint.locator(COMPLETION_ITEM).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-id")));
   assert.deepStrictEqual(offered, wanted);
 });
 
 Then("the filter hint is not shown", async function (this: OlaiWorld) {
-  await this.page.locator(HINT).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(HINT).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 Then("no row of the filter hint is chosen", async function (this: OlaiWorld) {
-  const hint = this.page.locator(HINT);
+  const hint = this.wholeWindow().locator(HINT);
   await hint.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(await hint.locator(`${COMPLETION_ITEM}${attr("data-active", "true")}`).count(), 0);
 });
 
 Then("the filter hint's chosen row is {string}", async function (this: OlaiWorld, form: string) {
-  await this.page
-    .locator(`${HINT} ${COMPLETION_ITEM}${attr("data-active", "true")}${attr("data-id", form)}`)
+  await this.wholeWindow().locator(`${HINT} ${COMPLETION_ITEM}${attr("data-active", "true")}${attr("data-id", form)}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I choose {string} from the filter hint", async function (this: OlaiWorld, form: string) {
-  const row = this.page.locator(`${HINT} ${COMPLETION_ITEM}${attr("data-id", form)}`);
+  const row = this.wholeWindow().locator(`${HINT} ${COMPLETION_ITEM}${attr("data-id", form)}`);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await row.click();
   await this.waitForFrame();
@@ -486,7 +485,7 @@ Then("the filter box asks for a Search key and no corrections", async function (
 
 Then("there is no filter bar", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(FILTER_BAR).count(),
+    await this.wholeWindow().locator(FILTER_BAR).count(),
     0,
     "a filter box is drawn on a page whose address has nowhere to keep one",
   );

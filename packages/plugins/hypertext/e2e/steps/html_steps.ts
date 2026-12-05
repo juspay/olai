@@ -1018,7 +1018,7 @@ Then(
  *  been waited for, so it is a fact about the page that arrived. */
 Then("the preview says nothing about the link", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(HYPERTEXT_SAID).count(),
+    await this.wholeWindow().locator(HYPERTEXT_SAID).count(),
     0,
     "the preview drew a refusal about a click it answered perfectly well",
   );
@@ -1030,7 +1030,7 @@ Then("the preview says nothing about the link", async function (this: OlaiWorld)
  *  a fact about the page that arrived rather than about one still arriving. */
 Then("there is no preview on this page", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(HYPERTEXT_PREVIEW).count(),
+    await this.wholeWindow().locator(HYPERTEXT_PREVIEW).count(),
     0,
     "a preview frame is still on the page, so this is not the page the link opened",
   );
@@ -1566,7 +1566,7 @@ Then("there is no way to edit this page", async function (this: OlaiWorld) {
   // control before the page has drawn would pass for the wrong reason.
   await preview(this);
   assert.strictEqual(
-    await this.page.locator(DOCUMENT_EDIT).count(),
+    await this.wholeWindow().locator(DOCUMENT_EDIT).count(),
     0,
     "this page offers an Edit control for a file the ops layer will refuse to write",
   );

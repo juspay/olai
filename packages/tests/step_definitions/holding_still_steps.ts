@@ -34,7 +34,7 @@ Given("I mark the screen", async function (this: OlaiWorld) {
   // The header can paint before the pane. Establish both regions before
   // marking them; all navigation and remount assertions happen afterwards.
   await Promise.all([SIDEBAR, PANE].map((region) =>
-    this.page.locator(region).first().waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT })
+    this.wholeWindow().locator(region).first().waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT })
   ));
   await markScreen(this);
 });

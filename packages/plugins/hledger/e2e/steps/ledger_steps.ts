@@ -1352,7 +1352,7 @@ Then(
 Then("the ledger page says nothing", async function (this: World) {
   await header(this);
   assert.strictEqual(
-    await this.page.locator(HLEDGER_SAID).count(),
+    await this.wholeWindow().locator(HLEDGER_SAID).count(),
     0,
     "a page with the whole file drawn said something about what it left out",
   );
@@ -1376,7 +1376,7 @@ Then(
 Then("the ledger draws no tabs", async function (this: World) {
   await header(this);
   await this.waitUntil(
-    async () => (await this.page.locator(HLEDGER_TAB).count()) === 0,
+    async () => (await this.wholeWindow().locator(HLEDGER_TAB).count()) === 0,
     "the ledger to draw no view tabs",
   );
 });

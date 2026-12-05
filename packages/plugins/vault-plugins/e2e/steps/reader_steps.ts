@@ -53,7 +53,7 @@ Then("every slot in the catalog says what its face is handed", async function (t
  *  the contributing plugin's word. The plugin's own rows in the Plugins section
  *  carry that word too, so the fixture's attribute is what tells them apart. */
 const section = (world: OlaiWorld) =>
-  world.page.locator(`${SIDEBAR} ${attr("data-plugin", "reader")} ${attr("data-reader", "section")}`)
+  world.wholeWindow().locator(`${SIDEBAR} ${attr("data-plugin", "reader")} ${attr("data-reader", "section")}`)
 
 Then("the sidebar draws the reading section", async function (this: OlaiWorld) {
   await section(this).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
@@ -133,7 +133,7 @@ Then("{string} has a row titled {string} carrying {string}", async function (thi
 /** An outline waiting in the commit panel is a group of its own, named by its
  *  file and listing the rows that changed — not one of the other files. */
 Then("the commit panel lists the outline {string} with the row {string}", async function (this: OlaiWorld, file: string, title: string) {
-  const group = this.page.locator(`${selector(TESTID.commitGroup)}${attr("data-file", file)}`)
+  const group = this.wholeWindow().locator(`${selector(TESTID.commitGroup)}${attr("data-file", file)}`)
   await group.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.waitUntil(async () => (await group.innerText()).includes(title), `the ${file} group to name ${JSON.stringify(title)}`)
 })
@@ -142,12 +142,12 @@ Then("the commit panel lists the outline {string} with the row {string}", async 
 const review = (world: OlaiWorld) => world.frontLane().locator(attr("data-reader", "review"))
 
 Then("the review offers the word {string}", async function (this: OlaiWorld, word: string) {
-  await review(this).and(this.page.locator(attr("data-word", word))).first()
+  await review(this).and(this.wholeWindow().locator(attr("data-word", word))).first()
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
 When("I grade the word {string} as {string}", async function (this: OlaiWorld, word: string, grade: string) {
-  const button = review(this).and(this.page.locator(attr("data-word", word))).locator(`button${attr("data-grade", grade)}`).first()
+  const button = review(this).and(this.wholeWindow().locator(attr("data-word", word))).locator(`button${attr("data-grade", grade)}`).first()
   await button.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(button)
 })
@@ -161,7 +161,7 @@ Then("the row {string} of {string} is next due after {string}", async function (
 
 Then("the review is not drawn", async function (this: OlaiWorld) {
   await this.waitForFrame()
-  await this.waitUntil(async () => (await this.page.locator(attr("data-reader", "review")).count()) === 0, "the review to be gone")
+  await this.waitUntil(async () => (await this.wholeWindow().locator(attr("data-reader", "review")).count()) === 0, "the review to be gone")
 })
 
 /** The reader's own page, drawn by the plugin at `/plugins/reader/app…` and
@@ -169,13 +169,13 @@ Then("the review is not drawn", async function (this: OlaiWorld) {
 const own = (world: OlaiWorld) => world.frontLane().locator(attr("data-reader", "app"))
 
 Then("the reader's own page is drawn at {string}", async function (this: OlaiWorld, rest: string) {
-  await own(this).and(this.page.locator(attr("data-rest", rest))).first()
+  await own(this).and(this.wholeWindow().locator(attr("data-rest", rest))).first()
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
 Then("the reader's own page is not drawn", async function (this: OlaiWorld) {
   await this.waitForFrame()
-  await this.waitUntil(async () => (await this.page.locator(attr("data-reader", "app")).count()) === 0, "the reader's own page to be absent")
+  await this.waitUntil(async () => (await this.wholeWindow().locator(attr("data-reader", "app")).count()) === 0, "the reader's own page to be absent")
 })
 
 /** What the address draws where the plugin draws nothing: the plugin's stage,
@@ -207,7 +207,7 @@ When("the served file {string} becomes:", function (this: OlaiWorld, file: strin
 
 /** The two faces the reader hangs on a note: above its text and under it. */
 const noteFaces = (world: OlaiWorld) =>
-  world.page.locator(`${attr("data-reader", "note-head")}, ${attr("data-reader", "note")}`)
+  world.wholeWindow().locator(`${attr("data-reader", "note-head")}, ${attr("data-reader", "note")}`)
 
 Then("the reader's note faces are drawn on {string}", async function (this: OlaiWorld, file: string) {
   for (const which of ["note-head", "note"]) {

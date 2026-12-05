@@ -118,7 +118,7 @@ When("I press where the filter box is", async function (this: OlaiWorld) {
   const behind = await filterBox(this).boundingBox();
   assert.ok(behind !== null, "the filter box is not on screen, so there is nothing to aim at");
   const at = { x: behind.x + behind.width / 2, y: behind.y + behind.height / 2 };
-  const sheet = await this.page.locator(PALETTE).boundingBox();
+  const sheet = await this.wholeWindow().locator(PALETTE).boundingBox();
   assert.ok(sheet !== null, "the palette is not on screen");
   assert.ok(
     at.x < sheet.x || at.x > sheet.x + sheet.width ||
@@ -133,7 +133,7 @@ When("I press where the filter box is", async function (this: OlaiWorld) {
  *  control in it — the press the naive `event.target` light dismiss puts the
  *  panel away on. */
 When("I press the palette's own edge", async function (this: OlaiWorld) {
-  const box = await this.page.locator(PALETTE).boundingBox();
+  const box = await this.wholeWindow().locator(PALETTE).boundingBox();
   assert.ok(box !== null, "the palette is not on screen");
   await this.page.mouse.click(box.x + box.width / 2, box.y + 4);
   await this.waitForFrame();
@@ -148,7 +148,7 @@ When("I press the palette's own edge", async function (this: OlaiWorld) {
  * pass the first and fail the second.
  */
 Then("the palette is sealed under the offline overlay", async function (this: OlaiWorld) {
-  const box = this.page.locator(PALETTE_INPUT);
+  const box = this.wholeWindow().locator(PALETTE_INPUT);
   const where = await box.boundingBox();
   assert.ok(where !== null, "the palette box is not on screen, so there is nothing to probe");
   const at = { x: where.x + where.width / 2, y: where.y + where.height / 2 };
@@ -214,7 +214,7 @@ Given("this browser has no light dismiss of its own", async function (this: Olai
  * goes away mid-sentence and takes the selection with it.
  */
 When("I drag from inside the palette onto the scrim", async function (this: OlaiWorld) {
-  const box = await this.page.locator(PALETTE).boundingBox();
+  const box = await this.wholeWindow().locator(PALETTE).boundingBox();
   assert.ok(box !== null, "the palette is not on screen, so there is nothing to drag out of");
   await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await this.page.mouse.down();
@@ -267,7 +267,7 @@ Then("the page behind the shortcuts sheet is out of reach", async function (this
 
 /** A press outside the sheet, measured the same way the palette's is. */
 When("I press outside the shortcuts sheet", async function (this: OlaiWorld) {
-  const box = await this.page.locator(sheetModal).boundingBox();
+  const box = await this.wholeWindow().locator(sheetModal).boundingBox();
   assert.ok(box !== null, "the shortcuts sheet is not on screen, so there is no outside to press");
   await this.page.mouse.click(box.x + box.width / 2, Math.max(1, box.y / 2));
   await this.waitForFrame();
@@ -278,7 +278,7 @@ When("I press outside the shortcuts sheet", async function (this: OlaiWorld) {
  *  "nothing happened" is only worth saying after the app has had time to. */
 Then("the command palette does not open", async function (this: OlaiWorld) {
   await this.waitForFrame();
-  const open = await this.page.locator(PALETTE).count();
+  const open = await this.wholeWindow().locator(PALETTE).count();
   assert.strictEqual(open, 0, "the palette opened under the freeze");
 });
 

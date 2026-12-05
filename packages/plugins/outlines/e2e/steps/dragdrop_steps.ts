@@ -57,7 +57,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 When(
   "I pick up the bullet of {string} and hold it above the title of {string}",
   async function (this: OlaiWorld, id: string, above: string) {
-    const here = this.everywhere();
+    const here = this.frontLane();
     await carry(this, here, id, await aboveTitle(this, here, above));
   },
 );
@@ -65,7 +65,7 @@ When(
 When(
   "I pick up the bullet of {string} and hold it one step in under the title of {string}",
   async function (this: OlaiWorld, id: string, under: string) {
-    const here = this.everywhere();
+    const here = this.frontLane();
     await carry(this, here, id, await insideTitle(this, here, under));
   },
 );
@@ -73,7 +73,7 @@ When(
 When(
   "I pick up the bullet of {string} and hold it far inside the title of {string}",
   async function (this: OlaiWorld, id: string, under: string) {
-    const here = this.everywhere();
+    const here = this.frontLane();
     await carry(this, here, id, await farInside(this, here, under));
   },
 );
@@ -84,13 +84,13 @@ When("I let go", async function (this: OlaiWorld) {
 });
 
 Then("no drop line is shown", async function (this: OlaiWorld) {
-  await this.page.locator(DROP_LINE).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(DROP_LINE).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 When(
   "I drag the bullet of {string} above the title of {string}",
   async function (this: OlaiWorld, id: string, above: string) {
-    const here = this.everywhere();
+    const here = this.frontLane();
     await carry(this, here, id, await aboveTitle(this, here, above));
     await this.page.mouse.up();
     await this.waitForFrame();
@@ -100,7 +100,7 @@ When(
 When(
   "I drag the bullet of {string} one step in under the title of {string}",
   async function (this: OlaiWorld, id: string, under: string) {
-    const here = this.everywhere();
+    const here = this.frontLane();
     await carry(this, here, id, await insideTitle(this, here, under));
     await this.page.mouse.up();
     await this.waitForFrame();
@@ -108,7 +108,7 @@ When(
 );
 
 When("I click the bullet of {string}", async function (this: OlaiWorld, id: string) {
-  await this.press(handleOf(this.everywhere(), id));
+  await this.press(handleOf(this.frontLane(), id));
 });
 
 Then(
@@ -138,10 +138,9 @@ Then(
     // so there is no gesture that asks for a loop. Asked of both halves of the
     // promise: neither the parent it would go under nor the sibling it would
     // follow may be the branch itself or anything drawn inside it.
-    const line = this.page.locator(DROP_LINE);
+    const line = this.wholeWindow().locator(DROP_LINE);
     await line.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
-    const inside = await this.page
-      .locator(`${nodeSelector(branch)} ${NODE}`)
+    const inside = await this.wholeWindow().locator(`${nodeSelector(branch)} ${NODE}`)
       .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-node-id")));
     const named = [
       await line.getAttribute("data-parent"),
@@ -185,7 +184,7 @@ Then("{int} rows are picked", async function (this: OlaiWorld, many: number) {
 
 Then("no rows are picked", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(SELECTION_BAR).count()) === 0,
+    async () => (await this.wholeWindow().locator(SELECTION_BAR).count()) === 0,
     "the pick to be put away",
   );
 });
@@ -222,7 +221,7 @@ Then("the pick is not asking anything", async function (this: OlaiWorld) {
   // The confirm is about the rows it was opened over, so it must not outlive
   // them — the bar is always mounted, and only its `Show` goes away.
   await this.waitUntil(
-    async () => (await this.page.locator(SELECTION_CONFIRM).count()) === 0,
+    async () => (await this.wholeWindow().locator(SELECTION_CONFIRM).count()) === 0,
     "the Trash question to have been put away with its rows",
   );
 });
@@ -334,7 +333,7 @@ Then("the band is crossing {int} rows", async function (this: OlaiWorld, many: n
 
 Then("no band is drawn", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(SWEEP_BAND).count()) === 0,
+    async () => (await this.wholeWindow().locator(SWEEP_BAND).count()) === 0,
     "the sweep's band not to be drawn",
   );
 });
@@ -410,7 +409,7 @@ const holdAtTheEdge = async (world: OlaiWorld, x: number): Promise<void> => {
 When(
   "I pick up the bullet of {string} and hold it at the bottom of the window",
   async function (this: OlaiWorld, id: string) {
-    const box = await pressBullet(this, this.everywhere(), id);
+    const box = await pressBullet(this, this.frontLane(), id);
     await holdAtTheEdge(this, box.x + ONE_STEP);
   },
 );
@@ -418,14 +417,13 @@ When(
 // ── the Trash ──────────────────────────────────────────────────────────
 
 Then("the pick offers the Trash", async function (this: OlaiWorld) {
-  await this.page
-    .locator(SELECTION_TRASH)
+  await this.wholeWindow().locator(SELECTION_TRASH)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the pick does not offer the Trash", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(SELECTION_TRASH).count()) === 0,
+    async () => (await this.wholeWindow().locator(SELECTION_TRASH).count()) === 0,
     "the Trash verb not to be offered",
   );
 });

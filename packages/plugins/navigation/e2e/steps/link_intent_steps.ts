@@ -17,16 +17,16 @@ const link = (world: OlaiWorld, surface: string) => {
     case "toc": return page.locator('[data-testid="toc-link"]').getByText("End", { exact: true }).first()
     case "backlink": return page.locator('[data-testid="backlinks"] a[href="/#preview-source"]').first()
     case "breadcrumb": return page.locator('[data-testid="breadcrumbs"] a[href="/#preview-target"]').first()
-    case "palette": return world.page.locator('[data-testid="palette-item"][href="/#preview-target"]').first()
-    case "files-rail": return world.page.getByTestId("rail-files")
+    case "palette": return world.wholeWindow().locator('[data-testid="palette-item"][href="/#preview-target"]').first()
+    case "files-rail": return world.wholeWindow().getByTestId("rail-files")
     case "dated": return page.locator('[data-node-id="dated-link"] a[href="/#preview-target"]').first()
-    case "rail": return world.page.locator('[data-testid="rail-trash"]').first()
-    case "card": return world.page.locator('[data-testid="link-preview"] a').getByText("nested", { exact: true }).first()
+    case "rail": return world.wholeWindow().locator('[data-testid="rail-trash"]').first()
+    case "card": return world.wholeWindow().locator('[data-testid="link-preview"] a').getByText("nested", { exact: true }).first()
     case "html": return page.frameLocator('iframe').first().getByRole("link", { name: "target row", exact: true })
     case "chat-written": return page.locator('[data-testid="chat-said"] a').getByText("the order row", { exact: true }).last()
     case "chat-code": return page.locator('[data-testid="chat-said"] a[data-node-chip]').filter({ hasText: "order" }).last()
     case "chat-reference": return page.locator('[data-testid="chat-node-ref"][href="/#order"]').last()
-    case "roster": return world.page.locator('[data-testid="agent-row"][data-agent="kitchen"]').first()
+    case "roster": return world.wholeWindow().locator('[data-testid="agent-row"][data-agent="kitchen"]').first()
     case "heading": return page.getByRole("link", { name: "the end", exact: true }).first()
     default: throw new Error(`Unknown surface ${surface}`)
   }
@@ -43,7 +43,7 @@ When("I open the unified {string} link menu", async function(this: OlaiWorld, su
   await link(this, surface).click({ button: "right" })
 })
 Then("the unified link menu offers Open in new tab", async function(this: OlaiWorld) {
-  await this.page.getByRole("menuitem", { name: "Open in new tab", exact: true }).waitFor({ state: "visible" })
+  await this.wholeWindow().getByRole("menuitem", { name: "Open in new tab", exact: true }).waitFor({ state: "visible" })
 })
 Then("the unified destination row {string} is selected", async function(this: OlaiWorld, id: string) {
   const links = () => this.frontLane().locator(`a${attr("href", `/zoom/#${encodeURIComponent(id)}`)}`)
@@ -89,16 +89,16 @@ Given("I prepare the unified {string} surface", async function(this: OlaiWorld, 
   else if (surface === "html") await this.open("/intent.html")
   else if (surface === "backlink") {
     await this.openNode("preview-target")
-    await this.page.getByTestId("backlinks-summary").click()
+    await this.wholeWindow().getByTestId("backlinks-summary").click()
   } else if (surface === "breadcrumb") await this.openNode("preview-child-0")
   else if (surface === "palette") {
     await this.open("/house.olai")
     await this.page.keyboard.press("Control+k")
-    await this.page.getByTestId("palette-input").fill("Preview target")
+    await this.wholeWindow().getByTestId("palette-input").fill("Preview target")
   } else {
     await this.openNode("preview-source")
     if (surface === "card") await link(this, "note").hover()
-    if (surface === "rail") await this.page.getByTestId("sidebar-collapse").click()
+    if (surface === "rail") await this.wholeWindow().getByTestId("sidebar-collapse").click()
   }
   await link(this, surface).waitFor({ state: "visible" })
 })
@@ -121,7 +121,7 @@ Then("the unified {string} link leads to the panes {string} and {string}", async
 })
 Then("the unified {string} link leaves {string} to the browser", async function(this: OlaiWorld, surface: string, gesture: string) {
   const anchor = link(this, surface), before = this.page.url()
-  const picked = await this.page.locator('[data-picked="true"]').count()
+  const picked = await this.wholeWindow().locator('[data-picked="true"]').count()
   // Prevent the browser's actual tab creation only after all app handlers;
   // record whether the app claimed the genuine modifier press first.
   await anchor.evaluate((element, gesture) => {
@@ -133,11 +133,11 @@ Then("the unified {string} link leaves {string} to the browser", async function(
   await anchor.click({ button: gesture === "middle" ? "middle" : "left", modifiers: gesture === "Ctrl" ? ["Control"] : gesture === "Meta" ? ["Meta"] : gesture === "Shift" ? ["Shift"] : [] })
   assert.equal(await anchor.evaluate(element => (element.ownerDocument.defaultView as unknown as { linkClaimed: boolean }).linkClaimed), false)
   assert.equal(this.page.url(), before)
-  assert.equal(await this.page.locator('[data-picked="true"]').count(), picked)
+  assert.equal(await this.wholeWindow().locator('[data-picked="true"]').count(), picked)
 })
 Then("the unified {string} link previews {string}", async function(this: OlaiWorld, surface: string, text: string) {
   await link(this, surface).hover()
-  await this.waitUntil(async () => (await this.page.getByTestId("link-preview").textContent())?.includes(text) === true, `preview ${text}`)
+  await this.waitUntil(async () => (await this.wholeWindow().getByTestId("link-preview").textContent())?.includes(text) === true, `preview ${text}`)
 })
 
 Given("legacy zoom tabs are stored", async function(this: OlaiWorld) {
@@ -174,11 +174,11 @@ Then("the local {string} fragment stays in its content", async function(this: Ol
   await this.waitForFrame()
   assert.equal(this.page.url(), before)
   await anchor.click({ button: "right" })
-  assert.equal(await this.page.getByRole("menuitem", { name: "Open in new tab", exact: true }).count(), 0)
+  assert.equal(await this.wholeWindow().getByRole("menuitem", { name: "Open in new tab", exact: true }).count(), 0)
   // From off the link, so the rest is a pointer arriving at it.
   await this.page.mouse.move(0, 0)
   await anchor.hover()
-  const card = this.page.getByTestId("link-preview")
+  const card = this.wholeWindow().getByTestId("link-preview")
   // A footnote's marker previews its note; any other local fragment has no
   // card at all.
   if (kind.includes("footnote")) await this.waitUntil(async () => (await card.textContent())?.includes("Local footnote") === true, "the card to hold the note")
@@ -205,16 +205,16 @@ Then("a local address-bar reveal selects without adding history", async function
   await this.frontLane().locator('[data-node-id="preview-target"][data-focused="true"]').waitFor({ state: "visible" })
   assert.equal(new URL(this.page.url()).pathname, "/preview.olai")
   assert.equal(await this.page.evaluate(() => history.length), before)
-  assert.equal(await this.page.getByTestId("zoom-title").count(), 0)
+  assert.equal(await this.wholeWindow().getByTestId("zoom-title").count(), 0)
 })
 Then("a pending reveal never draws a zoom page", async function(this: OlaiWorld) {
   await this.frontLane().getByText("Finding…", { exact: true }).waitFor({ state: "visible" })
-  assert.equal(await this.page.getByTestId("zoom-title").count(), 0)
+  assert.equal(await this.wholeWindow().getByTestId("zoom-title").count(), 0)
 })
 
 Then("the missing reveal has no zoom renderer", async function(this: OlaiWorld) {
   await this.frontLane().getByText("Page not found", { exact: true }).waitFor({ state: "visible" })
-  assert.equal(await this.page.getByTestId("zoom-title").count(), 0)
+  assert.equal(await this.wholeWindow().getByTestId("zoom-title").count(), 0)
 })
 
 Given("a relative row link is served in a nested outline", function(this: OlaiWorld) {
@@ -225,7 +225,7 @@ When("I click the relative row link", async function(this: OlaiWorld) {
   await this.frontLane().locator('[data-node-id="nested-source"] [data-testid="desc"] a').getByText("sibling row", { exact: true }).first().click()
 })
 Then("no page says it was not found", async function(this: OlaiWorld) {
-  assert.equal(await this.page.getByText("Page not found", { exact: true }).count(), 0)
+  assert.equal(await this.wholeWindow().getByText("Page not found", { exact: true }).count(), 0)
 })
 
 When("I open local fragments at {string}", async function(this: OlaiWorld, address: string) {
@@ -233,13 +233,13 @@ When("I open local fragments at {string}", async function(this: OlaiWorld, addre
   if (!address.startsWith("/zoom/") && address !== `/${LOCAL_DOCUMENT}`) await this.frontLane().locator('[data-node-id="preview-source"] [data-testid="note-mark"]').click()
 })
 Then("the files sidebar remains collapsed", async function(this: OlaiWorld) {
-  assert.equal(await this.page.getByTestId("sidebar-collapse").isVisible(), false)
+  assert.equal(await this.wholeWindow().getByTestId("sidebar-collapse").isVisible(), false)
 })
 Then("the roster has not unfolded the conversation", async function(this: OlaiWorld) {
   assert.equal(await this.frontLane().locator('[data-testid="agent-standing"][data-agent="kitchen"]').getAttribute("aria-expanded"), "false")
 })
 Then("holding the dated link does not open the row menu", async function(this: OlaiWorld) {
   await this.hold(link(this, "dated"))
-  assert.equal(await this.page.getByRole("menuitem", { name: "Zoom in", exact: true }).count(), 0)
+  assert.equal(await this.wholeWindow().getByRole("menuitem", { name: "Zoom in", exact: true }).count(), 0)
   await this.page.keyboard.press("Escape")
 })

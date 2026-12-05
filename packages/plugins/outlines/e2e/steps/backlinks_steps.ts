@@ -55,7 +55,7 @@ Then(
   "the page draws no referenced-by section",
   async function (this: OlaiWorld) {
     await this.waitUntil(
-      async () => (await this.page.locator(BACKLINKS).count()) === 0,
+      async () => (await this.wholeWindow().locator(BACKLINKS).count()) === 0,
       "the referenced-by section to be absent",
     );
   },
@@ -128,7 +128,7 @@ Then(
   "the referenced-by section draws no {string} row",
   async function (this: OlaiWorld, label: string) {
     await this.waitUntil(
-      async () => (await this.page.locator(backlinkRow(label)).count()) === 0,
+      async () => (await this.wholeWindow().locator(backlinkRow(label)).count()) === 0,
       `the referenced-by \`${label}\` row to be absent`,
     );
   },

@@ -44,7 +44,7 @@ const armed = (world: OlaiWorld, id?: string) =>
         ? CHAT_CONTEXT_CHIP
         : `${CHAT_CONTEXT_CHIP}${attr("data-node", id)}`,
     )
-    .filter({ has: world.page.locator(CHAT_CONTEXT_REMOVE) });
+    .filter({ has: world.wholeWindow().locator(CHAT_CONTEXT_REMOVE) });
 
 Then(
   "the composer is armed with {string}",

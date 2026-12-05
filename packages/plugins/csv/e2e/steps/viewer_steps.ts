@@ -138,7 +138,7 @@ Then(
 Then("the csv page says nothing was left out", async function (this: OlaiWorld) {
   await table(this);
   assert.strictEqual(
-    await this.page.locator(CSV_CLAMP).count(),
+    await this.wholeWindow().locator(CSV_CLAMP).count(),
     0,
     "a page showing the whole file said something about what it left out",
   );
@@ -342,7 +342,7 @@ Then("this file has no editor", async function (this: OlaiWorld) {
     .locator(DOCUMENT_PAGE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(DOCUMENT_EDIT).count(),
+    await this.wholeWindow().locator(DOCUMENT_EDIT).count(),
     0,
     "this page offers an Edit control for a file the ops layer will refuse to write",
   );

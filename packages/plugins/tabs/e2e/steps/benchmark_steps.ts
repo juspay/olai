@@ -37,7 +37,7 @@ Then("I measure both retained lane hiding strategies", { timeout: 120_000 }, asy
     for (const mode of ["display", "content", "content", "display"] as const) {
       await this.page.evaluate(mode => { document.documentElement.dataset.benchmarkHide = mode }, mode)
       for (let turn = 0; turn < 12; turn++) {
-        const target = this.page.locator(`${TAB}${attr("data-tab", String(turn % 2 === 0 ? 1 : 0))}`)
+        const target = this.wholeWindow().locator(`${TAB}${attr("data-tab", String(turn % 2 === 0 ? 1 : 0))}`)
         const point = await target.boundingBox()
         assert.ok(point)
         await this.page.evaluate(() => {

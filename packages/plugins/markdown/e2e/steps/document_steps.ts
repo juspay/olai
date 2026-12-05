@@ -244,7 +244,7 @@ Then(
 Then("the document shows no property {string}", async function (this: OlaiWorld, key: string) {
   await this.frontLane().locator(`${DOCUMENT_PAGE}:visible`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(documentLineSelector(key)).count(),
+    await this.wholeWindow().locator(documentLineSelector(key)).count(),
     0,
     `the document page draws \`${key}\` as a property chip`,
   );
@@ -260,7 +260,7 @@ Then("the document shows no properties", async function (this: OlaiWorld) {
     timeout: HYDRATION_TIMEOUT,
   });
   assert.strictEqual(
-    await this.page.locator(`${DOCUMENT_PAGE} ${PROPS}`).count(),
+    await this.wholeWindow().locator(`${DOCUMENT_PAGE} ${PROPS}`).count(),
     0,
     "the document page draws a properties run, and this step says it has nothing to draw",
   );
@@ -413,8 +413,7 @@ When("I follow the document link on {string}", async function(this: OlaiWorld, i
 When(
   "I open what points at the document",
   async function (this: OlaiWorld) {
-    await this.page
-      .locator(`${DOCUMENT_REFERRERS_SUMMARY}:visible`)
+    await this.wholeWindow().locator(`${DOCUMENT_REFERRERS_SUMMARY}:visible`)
       .click({ timeout: HYDRATION_TIMEOUT });
   },
 );

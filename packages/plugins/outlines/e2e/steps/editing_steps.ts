@@ -128,13 +128,13 @@ When(
       await title.click();
     }
     await this.waitForFrame();
-    await this.page
+    await this.frontLane()
       .locator(`${TITLE_EDITOR}:visible`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     // This general editing step means the end, including truncated titles.
     // The near-start step separately tests pointer caret placement.
-    await this.page.locator(`${TITLE_EDITOR}:visible`).first().press("ControlOrMeta+End");
+    await this.frontLane().locator(`${TITLE_EDITOR}:visible`).first().press("ControlOrMeta+End");
   },
 );
 
@@ -152,7 +152,7 @@ When(
       position: { x: Math.min(8, box.width / 4), y: box.height / 2 },
     });
     await this.waitForFrame();
-    await this.page
+    await this.frontLane()
       .locator(`${TITLE_EDITOR}:visible`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -178,7 +178,7 @@ When(
  *  same empty outline (the front page is the first outline there is). */
 When("I start the first line", async function (this: OlaiWorld) {
   await this.press(this.frontLane().locator(START_LINE).first());
-  await this.page
+  await this.frontLane()
     .locator(`${TITLE_EDITOR}:visible`)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -227,7 +227,7 @@ When("a DOM reorder briefly removes and refocuses the title editor", async funct
   // Force the browser ordering that a keyed row move can produce: blur fires
   // during removal while isConnected is still true; focus returns before the
   // DOM update task ends. A synchronous blur handler mistakes this for leaving.
-  await this.page.locator(`${TITLE_EDITOR}:visible`).first().evaluate((element) => {
+  await this.frontLane().locator(`${TITLE_EDITOR}:visible`).first().evaluate((element) => {
     if (document.activeElement !== element) throw new Error("title editor is not focused");
     const parent = element.parentNode!;
     const next = element.nextSibling;
@@ -290,7 +290,7 @@ When(
  *  rather than counting `ArrowLeft` presses — what a scenario is about is
  *  "mid-word", not "five characters in". */
 const openEditor = async (world: OlaiWorld): Promise<Locator> => {
-  const editor = world.page.locator(`${TITLE_EDITOR}:visible`).first();
+  const editor = world.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
   await editor.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return editor;
 };
@@ -426,7 +426,7 @@ When("I click away from the editor", async function (this: OlaiWorld) {
 Then(
   "the row being typed holds {string}",
   async function (this: OlaiWorld, text: string) {
-    const editor = this.page.locator(`${TITLE_EDITOR}:visible`).first();
+    const editor = this.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
     await editor.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => (await editor.inputValue()) === text,
@@ -450,7 +450,7 @@ Then("the row being typed has the focus", async function (this: OlaiWorld) {
 });
 
 When("I return to the row being typed", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(`${TITLE_EDITOR}:visible`).first());
+  await this.press(this.frontLane().locator(`${TITLE_EDITOR}:visible`).first());
 });
 
 /** Where a line's text starts, on screen. What "the same depth" means to a
@@ -722,7 +722,7 @@ Then(
     await belowTitle.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await aboveTitle.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(async () => {
-      const editor = this.page.locator(`${TITLE_EDITOR}:visible`).first();
+      const editor = this.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
       if ((await editor.count()) === 0) return false;
       const b = await belowTitle.boundingBox();
       const a = await aboveTitle.boundingBox();
@@ -1240,7 +1240,7 @@ Then("the title of {string} is being typed", async function (this: OlaiWorld, id
  *  is what makes "which row is pointed at" a question a scenario can ask. */
 Then("no row is pointed at", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(`${NODE}[data-focused="true"]`).count()) === 0,
+    async () => (await this.wholeWindow().locator(`${NODE}[data-focused="true"]`).count()) === 0,
     "no row to wear the ring a reference puts on the row it points at",
   );
 });
@@ -1374,7 +1374,7 @@ When("the pointer is off every row", async function (this: OlaiWorld) {
   // A corner of the page no row can be under. `I click the title of …` leaves
   // the pointer ON the row it pressed, which is a hand on that row and would
   // be ordinary hover chrome — the report's state is a hand nowhere.
-  await this.page.locator("body").hover({ position: { x: 2, y: 2 } });
+  await this.wholeWindow().locator("body").hover({ position: { x: 2, y: 2 } });
   await this.waitForFrame();
 });
 

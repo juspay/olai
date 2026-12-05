@@ -46,16 +46,16 @@ const trashRow = (id: string): string => `${TRASH_ROW}${attr("data-node-id", id)
  *  on a phone. */
 Then("the Trash door is pinned at the sidebar's foot", async function (this: OlaiWorld) {
   await this.showSidebar();
-  const door = this.page.locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`);
+  const door = this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`);
   await door.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(`${SIDEBAR_BODY} ${TRASH_LINK}`).count(), 0, "the Trash scrolls with the list");
+  assert.strictEqual(await this.wholeWindow().locator(`${SIDEBAR_BODY} ${TRASH_LINK}`).count(), 0, "the Trash scrolls with the list");
   const box = await door.boundingBox();
   const viewport = this.page.viewportSize();
   assert.ok(box !== null && viewport !== null && box.y + box.height <= viewport.height, "the Trash door is below the fold");
 });
 
 Then("the Trash door is at least a finger's size", async function (this: OlaiWorld) {
-  const box = await this.page.locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`).boundingBox();
+  const box = await this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`).boundingBox();
   assert.ok(box !== null && box.height >= 44, `the Trash door is ${box?.height}px tall, under the 44px target`);
 });
 
@@ -65,18 +65,18 @@ Then("the Trash door is the current page", async function (this: OlaiWorld) {
 });
 
 When("I tap the Trash door", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`), "tap");
+  await this.press(this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`), "tap");
   await this.frontLane().locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I open the Trash from the rail", async function (this: OlaiWorld) {
-  await this.page.locator(RAIL_TRASH).click();
+  await this.wholeWindow().locator(RAIL_TRASH).click();
   await this.frontLane().locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I open the Trash", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(TRASH_LINK).click();
+  await this.wholeWindow().locator(TRASH_LINK).click();
   await this.frontLane()
     .locator(TRASH_PAGE)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -151,7 +151,7 @@ When(
 const titledRow = (world: OlaiWorld, title: string) =>
   world.frontLane()
     .locator(TRASH_ROW)
-    .filter({ has: world.page.getByText(title, { exact: true }) })
+    .filter({ has: world.wholeWindow().getByText(title, { exact: true }) })
     .last();
 
 When(

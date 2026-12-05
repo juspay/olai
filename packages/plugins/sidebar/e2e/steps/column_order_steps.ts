@@ -55,7 +55,7 @@ type Column = { readonly listEnd: number; readonly parts: ReadonlyArray<Part> };
 /** Every named part, and where the scrolling list's box ends, read in one go
  *  so a column that scrolls cannot move between two readings. */
 const readColumn = (world: OlaiWorld, parts: ReadonlyArray<string>): Promise<Column> =>
-  world.page.locator(SIDEBAR).evaluate((column, [selectors, body, foot]) => ({
+  world.wholeWindow().locator(SIDEBAR).evaluate((column, [selectors, body, foot]) => ({
     listEnd: column.querySelector(body)?.getBoundingClientRect().bottom ?? Number.NaN,
     parts: selectors.map((one) => {
       const found = column.querySelector(one);
@@ -100,7 +100,7 @@ const misreading = (names: ReadonlyArray<string>, column: Column): string | null
 Then("the sidebar reads, top to bottom:", async function (this: OlaiWorld, table: { raw(): string[][] }) {
   const names = table.raw().map((row) => row[0] ?? "");
   await this.showSidebar();
-  await this.page.locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => misreading(names, await readColumn(this, names)) === null,
     `the sidebar to read ${names.join(", ")}`).catch(async () => {
     const column = await readColumn(this, names);
@@ -110,8 +110,8 @@ Then("the sidebar reads, top to bottom:", async function (this: OlaiWorld, table
 
 Then("the sidebar draws no {string}", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
-  await this.page.locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await this.page.locator(`${SIDEBAR} ${partOf(name)}`).count()) === 0,
+  await this.wholeWindow().locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${SIDEBAR} ${partOf(name)}`).count()) === 0,
     `the sidebar to draw no ${name}`);
 });
 
@@ -129,7 +129,7 @@ const CONTROL: Readonly<Record<string, string>> = {
 const controlOf = (world: OlaiWorld, name: string) => {
   const found = CONTROL[name];
   if (found === undefined) throw new Error(`no control in the column is called "${name}"; say one of ${Object.keys(CONTROL).join(", ")}`);
-  return world.page.locator(`${SIDEBAR} ${found}`).first();
+  return world.wholeWindow().locator(`${SIDEBAR} ${found}`).first();
 };
 
 const controlOpacity = async (world: OlaiWorld, name: string): Promise<string> => {
@@ -139,7 +139,7 @@ const controlOpacity = async (world: OlaiWorld, name: string): Promise<string> =
 };
 
 When("the pointer is in the sidebar", async function (this: OlaiWorld) {
-  const body = await this.box(this.page.locator(SIDEBAR_BODY), "the sidebar");
+  const body = await this.box(this.wholeWindow().locator(SIDEBAR_BODY), "the sidebar");
   await this.page.mouse.move(body.x + body.width / 2, body.y + 4);
   await this.waitForFrame();
 });

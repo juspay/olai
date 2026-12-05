@@ -26,7 +26,7 @@ Then("remembered pane {string} is {word}", async function (this: OlaiWorld, name
   assert.equal(connected, status === "mounted")
 })
 Then("there are {int} live lanes", async function (this: OlaiWorld, count: number) {
-  await this.waitUntil(async () => await this.page.locator(selector(TESTID.lane)).count() === count, `${count} live lanes`)
+  await this.waitUntil(async () => await this.wholeWindow().locator(selector(TESTID.lane)).count() === count, `${count} live lanes`)
   // Keep observing through subsequent paints: an early one-lane frame at
   // reload must not conceal a later eager mount of the background tabs.
   assert.equal(await this.page.evaluate(async ({ lane, count }) => {

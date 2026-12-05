@@ -87,7 +87,7 @@ Then(
 
 Then("no move picker is open", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(MOVE_PICKER).count()) === 0,
+    async () => (await this.wholeWindow().locator(MOVE_PICKER).count()) === 0,
     "the move picker to be gone",
   );
 });
@@ -137,7 +137,7 @@ When(
     await this.press(await hitOf(this, title));
     await this.waitUntil(
       async () =>
-        (await this.page.locator(MOVE_SEARCH).count()) === 0 ||
+        (await this.wholeWindow().locator(MOVE_SEARCH).count()) === 0 ||
         (await this.frontLane().locator(MOVE_SAID).count()) > 0,
       `the move picker to carry the row under ${JSON.stringify(title)}, ` +
         "or the page to say why it did not",
@@ -146,7 +146,7 @@ When(
     // receipt is about: the row being redrawn is the SNAPSHOT, and the reply
     // this tab files its undo on is the next message on the same wire. Without
     // it a ⌘Z straight afterwards spends a stack that is still empty.
-    if ((await this.page.locator(MOVE_SAID).count()) === 0) {
+    if ((await this.wholeWindow().locator(MOVE_SAID).count()) === 0) {
       await this.waitForFrame();
     }
   },
@@ -283,7 +283,7 @@ Then(
  */
 When("the move's sentence has gone", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(MOVE_SAID).count()) === 0,
+    async () => (await this.wholeWindow().locator(MOVE_SAID).count()) === 0,
     "the move's said line to take itself away",
   );
 });

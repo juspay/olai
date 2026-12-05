@@ -16,18 +16,18 @@ Then("the tool answer contains {string}", function(this: OlaiWorld, text: string
   assert.ok(JSON.stringify(this.toolAnswer?.["structuredContent"]).includes(text), JSON.stringify(this.toolAnswer));
 });
 Then("the page reports a dead link to {string}", async function(this: OlaiWorld, path: string) {
-  await this.page.getByTestId(TESTID.deadLink).filter({ hasText: path }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().getByTestId(TESTID.deadLink).filter({ hasText: path }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 Then("the page has no dead links", async function(this: OlaiWorld) {
   const labels = warned.get(this);
   assert.ok(labels?.size, "clearing must follow a visibly marked link");
   for (const label of labels) {
     await this.waitUntil(async () => {
-      const link = this.page.getByRole("link", { name: label, exact: true }).first();
+      const link = this.wholeWindow().getByRole("link", { name: label, exact: true }).first();
       return await link.isVisible() && await link.getAttribute("data-dead") === null;
     }, `the link ${label} remains visible without a dead mark`);
   }
-  await this.waitUntil(async () => await this.page.getByTestId(TESTID.deadLink).count() === 0 && await this.page.locator("a[data-dead]").count() === 0, "the observed warnings to clear");
+  await this.waitUntil(async () => await this.wholeWindow().getByTestId(TESTID.deadLink).count() === 0 && await this.wholeWindow().locator("a[data-dead]").count() === 0, "the observed warnings to clear");
 });
 Then("the rendered link to {string} is marked dead", async function(this: OlaiWorld, path: string) {
   await this.frontLane().locator('a[data-dead]').filter({ hasText: path }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -43,7 +43,7 @@ Then("the tool nudge says {string}", function(this: OlaiWorld, said: string) {
   assert.equal((this.toolAnswer?.["structuredContent"] as { nudge?: string } | undefined)?.nudge, said);
 });
 Then("the dead-link aside says {string}", async function(this: OlaiWorld, said: string) {
-  await this.waitUntil(async () => (await this.page.getByTestId(TESTID.deadLink).first().textContent()) === said, "the warning and suggestion under the row");
+  await this.waitUntil(async () => (await this.wholeWindow().getByTestId(TESTID.deadLink).first().textContent()) === said, "the warning and suggestion under the row");
 });
 
 Then("the tool answer omits {string}", function(this: OlaiWorld, field: string) {
@@ -52,7 +52,7 @@ Then("the tool answer omits {string}", function(this: OlaiWorld, field: string) 
   assert.equal(Object.hasOwn(answer, field), false);
 });
 Then("the rendered link to {string} has no dead mark", async function(this: OlaiWorld, label: string) {
-  const link = this.page.getByRole("link", { name: label, exact: true }).first();
+  const link = this.wholeWindow().getByRole("link", { name: label, exact: true }).first();
   await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await link.isVisible() && await link.getAttribute("data-dead") === null, "the visible link to have no dead mark");
 });

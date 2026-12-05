@@ -21,14 +21,14 @@ Then("the file-kind page says {string}", async function(this: OlaiWorld, text: s
 })
 Then("the Inbox and Pins entries explain the configured row is off", async function(this: OlaiWorld) {
   await this.showSidebar()
-  await this.page.getByText("Inbox needs outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
-  await this.page.getByText("Pins need outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
+  await this.wholeWindow().getByText("Inbox needs outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
+  await this.wholeWindow().getByText("Pins need outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
 })
 Then("no outline file is listed", async function(this: OlaiWorld) {
-  await this.waitUntil(async () => await this.page.locator(rowsOfKind("outline-olai")).count() === 0, "outline claim withdrawal")
+  await this.waitUntil(async () => await this.wholeWindow().locator(rowsOfKind("outline-olai")).count() === 0, "outline claim withdrawal")
 })
 Then("no PDF file is listed", async function(this: OlaiWorld) {
-  await this.waitUntil(async () => await this.page.locator(rowsOfKind("pdf")).count() === 0, "PDF claim withdrawal")
+  await this.waitUntil(async () => await this.wholeWindow().locator(rowsOfKind("pdf")).count() === 0, "PDF claim withdrawal")
 })
 Then("media for {string} answers {int}", async function(this: OlaiWorld, file: string, status: number) {
   await this.waitUntil(async () => {
@@ -41,7 +41,7 @@ Then("the PDF row has its contributed glyph", async function(this: OlaiWorld) {
   await this.kindLink("pdf", "reports/q3.pdf").getByTestId(TESTID.fileGlyph).waitFor({ state: "visible" })
 })
 Then("the directory tree and rail are absent", async function(this: OlaiWorld) {
-  await this.waitUntil(async () => await this.page.getByTestId(TESTID.sidebarFiles).count() === 0 && await this.page.getByTestId(TESTID.railFiles).count() === 0, "navigation withdraws tree and rail")
+  await this.waitUntil(async () => await this.wholeWindow().getByTestId(TESTID.sidebarFiles).count() === 0 && await this.wholeWindow().getByTestId(TESTID.railFiles).count() === 0, "navigation withdraws tree and rail")
 })
 Then("the configured outline row refuses a mint without writing", async function(this: OlaiWorld) {
   const before = readdirSync(this.scratch(), { recursive: true }).sort()
@@ -59,7 +59,7 @@ Then("the unclaimed file {string} is absent and refused by the outline tool", as
   assert.ok(JSON.stringify(result).includes(`\`${file}\` is not a file this directory serves: no row claims \`${file.slice(file.lastIndexOf("."))}\``), JSON.stringify(result))
   const index = await tool(this, "outlines_index", {})
   assert.equal(JSON.stringify(index).includes(file), false)
-  assert.equal(await this.page.getByTestId(TESTID.sidebarFiles).locator(attr("data-file", file)).count(), 0)
+  assert.equal(await this.wholeWindow().getByTestId(TESTID.sidebarFiles).locator(attr("data-file", file)).count(), 0)
 })
 Then("the directory reports both ambiguous Trash convention files", async function(this: OlaiWorld) {
   await this.waitUntil(async () => {
@@ -90,7 +90,7 @@ When("I navigate within the tab to {string}", async function(this: OlaiWorld, ad
 
 Then("the held file {string} has the plain-file fallback", async function(this: OlaiWorld, file: string) {
   await this.showSidebar()
-  const link = this.page.getByTestId(TESTID.fileLink).filter({ has: this.page.getByTestId(TESTID.fileGlyph) }).and(this.page.locator(attr("data-file", file)))
+  const link = this.wholeWindow().getByTestId(TESTID.fileLink).filter({ has: this.wholeWindow().getByTestId(TESTID.fileGlyph) }).and(this.wholeWindow().locator(attr("data-file", file)))
   await link.waitFor({ state: "visible" })
   assert.equal(await link.getByTestId(TESTID.fileGlyph).locator("svg").count(), 1)
 })

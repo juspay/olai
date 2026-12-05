@@ -66,7 +66,7 @@ Given(
 Then(
   "the engine menu offers {string} first, above {string}",
   async function (this: OlaiWorld, first: string, second: string) {
-    const menu = this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu));
+    const menu = this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu));
     await menu.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const rows = menu.locator('[role="menuitem"]');
     await expectBefore(this, rows, "data-engine", first, second);
@@ -98,7 +98,7 @@ Then(
     await this.frontLane().locator(plain).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () =>
-        (await this.page.locator(`${plain} ${selector(PLUGIN_TESTID.chatNoAgent)}`).count()) === 0,
+        (await this.wholeWindow().locator(`${plain} ${selector(PLUGIN_TESTID.chatNoAgent)}`).count()) === 0,
       "the composer to say nothing about the machine having no engine",
     );
   },

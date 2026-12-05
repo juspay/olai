@@ -339,8 +339,7 @@ When("I open what was captured", async function (this: OlaiWorld) {
  */
 Then("what was captured is on today", async function (this: OlaiWorld) {
   await this.open("/today");
-  await this.page
-    .locator(`${DAY_PAGE} ${nodeSelector(mintedIn(this))}`)
+  await this.wholeWindow().locator(`${DAY_PAGE} ${nodeSelector(mintedIn(this))}`)
     .first()
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });

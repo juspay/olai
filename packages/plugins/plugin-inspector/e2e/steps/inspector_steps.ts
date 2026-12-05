@@ -99,11 +99,11 @@ When("the controller opens the plugin row {string}", async function (this: OlaiW
 // (`readStatus`), look, and put it away again. On a phone it is the drawer's
 // row, and `readStatus` reads in place.
 Then("the inspector has no rendered controls or panel", async function (this: OlaiWorld) {
-  await this.page.getByTestId(TESTID.pluginsPanel).waitFor({ state: "detached" });
-  await this.readStatus(() => this.page.getByTestId(TESTID.pluginsTrigger).first().waitFor({ state: "detached" }));
+  await this.wholeWindow().getByTestId(TESTID.pluginsPanel).waitFor({ state: "detached" });
+  await this.readStatus(() => this.wholeWindow().getByTestId(TESTID.pluginsTrigger).first().waitFor({ state: "detached" }));
 });
 
 Then("the inspector panel is closed", async function (this: OlaiWorld) {
-  await this.page.getByTestId(TESTID.pluginsPanel).waitFor({ state: "detached" });
-  await this.readStatus(() => this.page.getByTestId(TESTID.pluginsTrigger).first().waitFor({ state: "visible" }));
+  await this.wholeWindow().getByTestId(TESTID.pluginsPanel).waitFor({ state: "detached" });
+  await this.readStatus(() => this.wholeWindow().getByTestId(TESTID.pluginsTrigger).first().waitFor({ state: "visible" }));
 });

@@ -31,7 +31,7 @@ const LANE = selector(LAYOUT.lane);
 
 When("I alt-click the Chats row {string}", async function (this: OlaiWorld, name: string) {
   await this.showSidebar();
-  const row = this.page.locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
+  const row = this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
   await this.press(row, "click", ["Alt"]);
@@ -39,7 +39,7 @@ When("I alt-click the Chats row {string}", async function (this: OlaiWorld, name
 
 Then("there {word} {int} tab(s) drawn out of sight", async function (this: OlaiWorld, _are: string, count: number) {
   await this.waitUntil(
-    async () => await this.page.locator(`${LANE}${attr("data-lane-front", "false")}`).count() === count,
+    async () => await this.wholeWindow().locator(`${LANE}${attr("data-lane-front", "false")}`).count() === count,
     `${count} tabs to be drawn out of sight`,
   );
 });

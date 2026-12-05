@@ -101,7 +101,7 @@ Then("the chat page is about the node {string} named {string} in {string}", asyn
 Then("the chat page shows no breadcrumb", async function (this: OlaiWorld) {
   const here = page(this);
   await here.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const pane = this.frontLane().locator(PANE).filter({ has: this.page.locator(CHAT_PAGE) });
+  const pane = this.frontLane().locator(PANE).filter({ has: this.wholeWindow().locator(CHAT_PAGE) });
   assert.equal(await pane.locator(BREADCRUMBS).count(), 0, "the chat page drew a breadcrumb");
 });
 
@@ -388,7 +388,7 @@ Then("the chat page's head stays in view", async function (this: OlaiWorld) {
   const tabs = this.frontLane().locator(PANE_TABS);
   const above = (await tabs.count()) > 0
     ? await tabs.boundingBox()
-    : await this.page.locator(APP_HEADER).boundingBox();
+    : await this.wholeWindow().locator(APP_HEADER).boundingBox();
   const box = await head.boundingBox();
   assert.ok(above && box && Math.abs(box.y - above.y - above.height) <= 1,
     `the chat page's head scrolled away: ${JSON.stringify({ above, box, scrolled })}`);
@@ -600,7 +600,7 @@ Then("the conversation gets at least {int}% of the screen", async function (this
     return box === null ? null : box.y + box.height;
   };
   const chrome = Math.max(...[
-    await bottomOf(this.page.locator(APP_HEADER)),
+    await bottomOf(this.wholeWindow().locator(APP_HEADER)),
     await bottomOf(this.frontLane().locator(PANE_TABS)),
     await bottomOf(here.locator(CHAT_PAGE_HEAD)),
   ].filter((edge): edge is number => edge !== null));

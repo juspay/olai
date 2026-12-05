@@ -43,11 +43,11 @@ const RAIL_CHAT = selector(TESTID.railChat);
 
 /** One row of the list, by the name the scenario gave the chat. */
 const rowOf = (world: OlaiWorld, name: string) =>
-  world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
+  world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
 
 /** One chat's mark on the folded column's strip. */
 const markOf = (world: OlaiWorld, name: string) =>
-  world.page.locator(`${RAIL_CHAT}${attr("data-agent", world.nodeId(name))}`);
+  world.wholeWindow().locator(`${RAIL_CHAT}${attr("data-agent", world.nodeId(name))}`);
 
 // ── the Asleep line ────────────────────────────────────────────────────
 //
@@ -60,13 +60,13 @@ const markOf = (world: OlaiWorld, name: string) =>
  *  from a line reading zero. */
 Then("the Chats list draws no Asleep fold", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(ROSTER).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.page.locator(ASLEEP_FOLD).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(ROSTER).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(ASLEEP_FOLD).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 const foldStands = async (world: OlaiWorld, open: boolean, count: number): Promise<void> => {
   await world.showSidebar();
-  const fold = world.page.locator(ASLEEP_FOLD);
+  const fold = world.wholeWindow().locator(ASLEEP_FOLD);
   await fold.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.waitUntil(
     async () =>
@@ -88,7 +88,7 @@ Then("the Asleep fold is open over {int} chat(s)", async function (this: OlaiWor
 
 When("I press the Asleep fold", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.press(this.page.locator(ASLEEP_FOLD));
+  await this.press(this.wholeWindow().locator(ASLEEP_FOLD));
 });
 
 // ── what a row's right-hand column says ────────────────────────────────
@@ -158,7 +158,7 @@ Then("the Chats strip holds {string}", async function (this: OlaiWorld, names: s
   const wanted = names.split(" ").filter((one) => one !== "").map((one) => this.nodeId(one)).join(" ");
   await this.waitUntil(
     async () =>
-      (await this.page.locator(RAIL_CHAT).evaluateAll((marks) =>
+      (await this.wholeWindow().locator(RAIL_CHAT).evaluateAll((marks) =>
         marks.map((mark) => mark.getAttribute("data-agent"))
       )).join(" ") === wanted,
     `the folded column's strip to hold ${wanted}`,
@@ -167,7 +167,7 @@ Then("the Chats strip holds {string}", async function (this: OlaiWorld, names: s
 
 Then("the Chats strip holds no chats", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(RAIL_CHAT).count()) === 0,
+    async () => (await this.wholeWindow().locator(RAIL_CHAT).count()) === 0,
     "the folded column's strip to hold no chats",
   );
 });
@@ -250,7 +250,7 @@ When("I open the link menu of the Chats row {string}", async function (this: Ola
 });
 
 When("I choose {string} from the Chats row's link menu", async function (this: OlaiWorld, entry: string) {
-  const item = this.page.getByRole("menuitem", { name: entry, exact: true });
+  const item = this.wholeWindow().getByRole("menuitem", { name: entry, exact: true });
   await item.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await item.click();
 });

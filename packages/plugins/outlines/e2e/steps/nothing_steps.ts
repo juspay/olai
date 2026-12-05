@@ -63,5 +63,5 @@ Then("the empty zoomed page says {string}", async function (this: OlaiWorld, lin
 
 Then("the empty page offers no New outline", async function (this: OlaiWorld) {
   await emptyPage(this.page).said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(NEW_OUTLINE).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(NEW_OUTLINE).count(), 0);
 });

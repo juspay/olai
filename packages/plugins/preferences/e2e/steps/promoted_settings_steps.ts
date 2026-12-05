@@ -28,7 +28,7 @@ const RUN = selector(TESTID.prefsRun);
 
 /** One promoted row, by the preference it sets. */
 const preferenceRow = (world: OlaiWorld, pref: string): Locator =>
-  world.page.locator(`${PREFS_ROW}${attr("data-pref", pref)}`);
+  world.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", pref)}`);
 
 /** The control inside it — the plugins panel's own knob, drawn here. */
 const preferenceKnob = (world: OlaiWorld, pref: string): Locator =>
@@ -54,7 +54,7 @@ Then(
 /** THE RUN a group belongs to — the container that closes it and carries the
  *  line, which is why the line outlives a group whose body drew nothing. */
 const runHolding = (world: OlaiWorld, heading: string): Locator =>
-  world.page.locator(`${RUN}:has(${GROUP}${attr("aria-label", heading)})`)
+  world.wholeWindow().locator(`${RUN}:has(${GROUP}${attr("aria-label", heading)})`)
 
 Then(
   "the preferences run that holds {string} carries the scope line {string}",

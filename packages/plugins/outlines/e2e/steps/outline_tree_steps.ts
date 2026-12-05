@@ -118,14 +118,14 @@ Then(
 Then(
   "the node {string} is a child of {string}",
   async function (this: OlaiWorld, child: string, parent: string) {
-    await childOf(this, this.everywhere(), child, parent);
+    await childOf(this, this.frontLane(), child, parent);
   },
 );
 
 Then(
   "the node {string} is not a child of {string}",
   async function (this: OlaiWorld, child: string, parent: string) {
-    await notChildOf(this, this.everywhere(), child, parent);
+    await notChildOf(this, this.frontLane(), child, parent);
   },
 );
 
@@ -422,8 +422,7 @@ Then(
         // EXACTLY one tip, and the story in it — the doubled-tooltip catch
         // navigation_steps.ts keeps: every TEXT assertion passed while two
         // copies of one sentence were on screen.
-        const said = await this.page
-          .locator(TIP)
+        const said = await this.wholeWindow().locator(TIP)
           .allInnerTexts()
           .catch(() => [] as string[]);
         const [one] = said;
@@ -1156,8 +1155,7 @@ Then(
   async function (this: OlaiWorld, id: string, blocker: string) {
     // `~=` is a space-separated token match: the attribute lists every blocker,
     // and this step is about one of them being among them.
-    await this.page
-      .locator(`${nodeSelector(id)}${attr("data-blocked", blocker, "~=")}`)
+    await this.wholeWindow().locator(`${nodeSelector(id)}${attr("data-blocked", blocker, "~=")}`)
       .first()
       .waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     await this.node(id)
@@ -1245,7 +1243,7 @@ Then(
     await this.waitUntil(
       async () =>
         (await zoom
-          .and(this.page.getByRole("link", { name, exact: true }))
+          .and(this.wholeWindow().getByRole("link", { name, exact: true }))
           .count()) === 1,
       `the mark column of "${id}" to be named ${JSON.stringify(name)}`,
     );
@@ -1315,7 +1313,7 @@ const controlOpacity = async (
 
 /** Move the pointer off every outline row so group-hover is clear. */
 const clearHover = async (world: OlaiWorld): Promise<void> => {
-  await world.page.locator("body").hover({ position: { x: 2, y: 2 } });
+  await world.wholeWindow().locator("body").hover({ position: { x: 2, y: 2 } });
   await world.waitForFrame();
 };
 
@@ -1408,7 +1406,7 @@ const SEAM_EDGE = 2;
  *  asked of the bar rather than of `--height-header`, because the token and the
  *  bar disagreeing is one of the things this can catch. */
 const headerSeam = async (world: OlaiWorld): Promise<number> => {
-  const header = await world.box(world.page.locator(APP_HEADER), "the main-column chrome");
+  const header = await world.box(world.wholeWindow().locator(APP_HEADER), "the main-column chrome");
   return header.y + header.height;
 };
 

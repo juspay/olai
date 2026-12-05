@@ -19,7 +19,7 @@ const NONE = selector(PLUGIN_TESTID.agentEngineNone);
 const OPEN_PLUGINS = `${MENU} [data-action="open-plugins"]`;
 
 const menu = async (world: OlaiWorld) => {
-  const shown = world.page.locator(MENU);
+  const shown = world.wholeWindow().locator(MENU);
   await shown.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return shown;
 };
@@ -49,15 +49,15 @@ Then("the agent menu offers to open plugins", async function (this: OlaiWorld) {
 Then("the agent menu does not offer to open plugins", async function (this: OlaiWorld) {
   await menu(this);
   await this.waitForFrame();
-  assert.equal(await this.page.locator(OPEN_PLUGINS).count(), 0);
+  assert.equal(await this.wholeWindow().locator(OPEN_PLUGINS).count(), 0);
 });
 
 When("I choose Open plugins in the agent menu", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(OPEN_PLUGINS));
+  await this.press(this.wholeWindow().locator(OPEN_PLUGINS));
 });
 
 Then("the agent menu is shut", async function (this: OlaiWorld) {
-  await this.page.locator(MENU).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(MENU).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 Then("the plugins panel is open", async function (this: OlaiWorld) {
@@ -65,9 +65,9 @@ Then("the plugins panel is open", async function (this: OlaiWorld) {
 });
 
 const startPill = (world: OlaiWorld, node: string) =>
-  world.page.locator(`${selector(PLUGIN_TESTID.agentStart)}${attr("data-agent", world.nodeId(node))}`);
+  world.wholeWindow().locator(`${selector(PLUGIN_TESTID.agentStart)}${attr("data-agent", world.nodeId(node))}`);
 const standingOf = (world: OlaiWorld, node: string) =>
-  world.page.locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
+  world.wholeWindow().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
 
 /** The offer is in the row but not drawn: a phone's row nobody has tapped
  *  keeps it `display: none` (`OFFER_REVEAL`), which is not the same claim as
@@ -83,12 +83,12 @@ Then("the agent standing on {string} is shown", async function (this: OlaiWorld,
 
 Then("no agent control is drawn anywhere", async function (this: OlaiWorld) {
   for (const id of [PLUGIN_TESTID.chatNew, PLUGIN_TESTID.agentStart, PLUGIN_TESTID.agentStanding, PLUGIN_TESTID.agentFold, PLUGIN_TESTID.agentRoster]) {
-    await this.waitUntil(async () => await this.page.locator(selector(id)).count() === 0, `every ${id} to be withdrawn`);
+    await this.waitUntil(async () => await this.wholeWindow().locator(selector(id)).count() === 0, `every ${id} to be withdrawn`);
   }
 });
 
 Then("agent controls are drawn again", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(selector(PLUGIN_TESTID.chatNew)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.page.locator(selector(PLUGIN_TESTID.agentStart)).first().waitFor({ state: "attached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.chatNew)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentStart)).first().waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 });

@@ -76,7 +76,7 @@ const box = (world: OlaiWorld, where: string): Locator =>
   world.frontLane().locator(`${CHAT_ABOUT}${attr("data-where", where)}`);
 
 const chatsRow = (world: OlaiWorld, name: string): Locator =>
-  world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
+  world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
 
 /**
  * Type into one of the door's two boxes and send. The box keeps its own
@@ -382,7 +382,7 @@ const heightOf = async (world: OlaiWorld, locator: Locator, what: string): Promi
   (await world.box(locator, what)).height;
 
 Then("the Agents palette row {string} is no taller than the row {string}", async function (this: OlaiWorld, marked: string, plain: string) {
-  const rowOf = (name: string) => this.page.locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
+  const rowOf = (name: string) => this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
   const tall = await heightOf(this, rowOf(marked), `the palette row for ${marked}`);
   const flat = await heightOf(this, rowOf(plain), `the palette row for ${plain}`);
   assert.ok(tall <= flat + 1, `the palette row for ${marked} is ${tall}px tall beside ${flat}px for ${plain} — its mark is drawn in no box`);
@@ -402,20 +402,20 @@ Then("the Chats row {string} is no taller than the row {string}", async function
 // ── the palette's door ─────────────────────────────────────────────────
 
 Then("the palette offers a chat about this page", async function (this: OlaiWorld) {
-  await this.page.locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`)
+  await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 Then("the palette offers no chat about this page", async function (this: OlaiWorld) {
   // The list is answered as the palette opens; wait for SOMETHING to be in it
   // before reading an absence, or every page passes this.
-  await this.page.locator(PALETTE_ITEM).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => await this.page.locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`).count() === 0,
+  await this.wholeWindow().locator(PALETTE_ITEM).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`).count() === 0,
     "the palette to offer no chat about this page");
 });
 
 When("I open chat about this page from the palette", async function (this: OlaiWorld) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(row);
 });
@@ -450,7 +450,7 @@ Then("there is no Chats row for the note {string}", async function (this: OlaiWo
   await this.showSidebar();
   await openAsleep(this);
   await this.waitUntil(async () =>
-    await this.page.locator(`${ROSTER} ${ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
+    await this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
     `the Chats list to drop the note ${note}`, HYDRATION_TIMEOUT);
 });
 
@@ -491,7 +491,7 @@ Then("the Chats row {string} is not current", async function (this: OlaiWorld, n
 
 /** ...and the palette's, whose second line says where the note is. */
 Then("the Agents palette row {string} reads {string} placed {string}", async function (this: OlaiWorld, name: string, reads: string, place: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const words = await row.innerText();
   assert.ok(words.includes(reads), `the palette row reads ${JSON.stringify(reads)}, and read ${JSON.stringify(words)}`);

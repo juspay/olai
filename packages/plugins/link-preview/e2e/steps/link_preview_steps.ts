@@ -8,7 +8,7 @@ import { TESTID } from "../../src/testids.ts"
 import { TESTID as MARKDOWN } from "@olai/markdown-ui/testids.ts"
 import { BLOCK_ROOT } from "@olai/markdown-ui/root.ts"
 
-const card = (world: OlaiWorld) => world.page.getByTestId(TESTID.linkPreview)
+const card = (world: OlaiWorld) => world.wholeWindow().getByTestId(TESTID.linkPreview)
 const link = (world: OlaiWorld, label: string) => world.frontLane().locator('[data-testid="desc"] a').getByText(label, { exact: true }).first()
 const records = () => [
   { id: "preview-source", ord: "a0", title: "Preview source", desc: "[target](/#preview-target) [dead](/#preview-missing) [row](/preview.olai#preview-target) [wrong row](/house.olai#preview-target) [outline](/preview.olai) [document](/preview.md) [heading](/preview.md#section-1) [missing heading](/preview.md#absent) [local](#preview-target) [external](https://example.com)", see: ["preview-target"] },
@@ -88,7 +88,7 @@ When("I set the preview plugin {string} {word} on disk", async function (this: O
   this.writeServed("_olai/Settings.olai", rows.map(row => JSON.stringify(row)).join("\n"))
   await this.page.waitForTimeout(700)
 })
-Then("the preview overlay is removed", async function (this: OlaiWorld) { await this.page.locator('[data-link-preview-overlay]').waitFor({ state: "detached" }) })
+Then("the preview overlay is removed", async function (this: OlaiWorld) { await this.wholeWindow().locator('[data-link-preview-overlay]').waitFor({ state: "detached" }) })
 When("I hover the preview see link", async function (this: OlaiWorld) { await this.frontLane().locator('[data-testid="see-refs"] a').first().hover() })
 When("I expand the preview backlinks", async function (this: OlaiWorld) {
   const summary = this.frontLane().getByTestId("backlinks-summary")

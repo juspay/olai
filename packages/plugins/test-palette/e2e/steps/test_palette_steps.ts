@@ -153,7 +153,7 @@ When("the settings file switches the row {string} {word}", function (this: OlaiW
 /** The palette's overlay is gone with the row that draws it — not closed. */
 Then("the palette is not drawn", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator('[data-testid="palette"]').count()) === 0,
+    async () => (await this.wholeWindow().locator('[data-testid="palette"]').count()) === 0,
     "the palette's overlay to leave with its layout",
     60_000,
   );

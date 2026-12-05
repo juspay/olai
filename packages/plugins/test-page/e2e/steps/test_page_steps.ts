@@ -24,7 +24,7 @@ Then("pane {int} draws the fixture page for {string}", async function (this: Ola
 
 Then("no fixture page is drawn", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(PAGE).count()) === 0,
+    async () => (await this.wholeWindow().locator(PAGE).count()) === 0,
     "every fixture page to leave",
   );
 });

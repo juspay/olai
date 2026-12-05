@@ -91,7 +91,7 @@ Then(
   "the node {string} shows no property {string}",
   async function (this: OlaiWorld, id: string, key: string) {
     await this.waitUntil(
-      async () => (await this.page.locator(lineSelector(this, id, key)).count()) === 0,
+      async () => (await this.wholeWindow().locator(lineSelector(this, id, key)).count()) === 0,
       `the drawer on ${JSON.stringify(id)} to stop showing ${JSON.stringify(key)}`,
     );
   },
@@ -119,7 +119,7 @@ Then(
   "the node {string} shows no drawer",
   async function (this: OlaiWorld, id: string) {
     assert.strictEqual(
-      await this.page.locator(`${nodeSelector(id)} ${PROPS}`).count(),
+      await this.wholeWindow().locator(`${nodeSelector(id)} ${PROPS}`).count(),
       0,
       "the row draws a properties drawer, and this step says it has nothing to draw",
     );
@@ -374,7 +374,7 @@ Then(
   "the property editor on {string} is closed",
   async function (this: OlaiWorld, id: string) {
     await this.waitUntil(
-      async () => (await this.page.locator(`${nodeSelector(id)} ${PROP_EDIT}`).count()) === 0,
+      async () => (await this.wholeWindow().locator(`${nodeSelector(id)} ${PROP_EDIT}`).count()) === 0,
       `the property editor on ${JSON.stringify(id)} to be gone from the page`,
     );
   },
@@ -432,7 +432,7 @@ Then(
   "the node {string} says nothing about its properties",
   async function (this: OlaiWorld, id: string) {
     assert.strictEqual(
-      await this.page.locator(`${nodeSelector(id)} ${PROP_SAID}`).count(),
+      await this.wholeWindow().locator(`${nodeSelector(id)} ${PROP_SAID}`).count(),
       0,
       "the run said something about a write, and this step says nothing was written",
     );
@@ -478,7 +478,7 @@ Then(
   "the property editor on {string} offers no key box",
   async function (this: OlaiWorld, id: string) {
     assert.strictEqual(
-      await this.page.locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).count(),
+      await this.wholeWindow().locator(`${nodeSelector(id)} ${PROP_EDIT_KEY}`).count(),
       0,
       "a key box is open, and this step says a rename is two ops",
     );

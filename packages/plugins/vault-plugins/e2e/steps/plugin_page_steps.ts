@@ -80,7 +80,7 @@ import {
 /** The page in front of this scenario, whichever plugin it is about — for the
  *  assertions that are about the page a step just opened rather than about a
  *  named plugin. */
-const open = (world: OlaiWorld) => world.page.locator(`${PAGE}:visible`).first()
+const open = (world: OlaiWorld) => world.frontLane().locator(`${PAGE}:visible`).first()
 
 const knob = (world: OlaiWorld, key: string) =>
   world.frontLane().locator(`${PAGE} ${PAGE_KNOB}${attr("data-key", key)}`)
@@ -168,7 +168,7 @@ Then("the plugin page does not say {string}", async function (this: OlaiWorld, s
  *  page that stopped saying so would be the one page in this product that must
  *  not. */
 Then("the plugin page says what running it costs", async function (this: OlaiWorld) {
-  const said = this.page.locator(`${PAGE} ${PAGE_TRUST_SAID}:visible`).first()
+  const said = this.frontLane().locator(`${PAGE} ${PAGE_TRUST_SAID}:visible`).first()
   await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   const words = await said.innerText()
   assert.ok(
@@ -266,7 +266,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
 When("I always trust changes to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_TRUST_ALWAYS).first()
+  const row = this.wholeWindow().locator(PAGE_TRUST_ALWAYS).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
   await this.waitUntil(
@@ -326,7 +326,7 @@ Then("the plugin page has disarmed its verbs", async function (this: OlaiWorld) 
   await this.frontLane().locator(`${PAGE} ${PAGE_MOVED}`).first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(
-    await this.page.locator(`${PAGE} ${PAGE_VERB}:visible`).count(),
+    await this.wholeWindow().locator(`${PAGE} ${PAGE_VERB}:visible`).count(),
     0,
     "the page still offers a verb over a version this reader has not been shown",
   )
@@ -475,7 +475,7 @@ Then("the plugin page's diff keeps {string}", async function (this: OlaiWorld, s
 })
 
 Then("the plugin page draws no diff", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_DIFF}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(`${PAGE} ${PAGE_DIFF}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
 Then("the plugin page's banner says {string}", async function (this: OlaiWorld, said: string) {
@@ -487,7 +487,7 @@ Then("the plugin page's banner says {string}", async function (this: OlaiWorld, 
 })
 
 Then("the plugin page draws no banner", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_BANNER}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(`${PAGE} ${PAGE_BANNER}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
 // ── the conversation that built it ─────────────────────────────────────
@@ -496,7 +496,7 @@ Then("the plugin page draws no banner", async function (this: OlaiWorld) {
  *  say it. */
 Then("the plugin page offers to ask for a change", async function (this: OlaiWorld) {
   await openedMore(this)
-  await this.page.locator(PAGE_ASK_CHANGE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(PAGE_ASK_CHANGE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 /** ...and pressing it, which opens the chat ABOUT this page in the pane
@@ -505,7 +505,7 @@ Then("the plugin page offers to ask for a change", async function (this: OlaiWor
 When("I ask for a change to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_ASK_CHANGE).first()
+  const row = this.wholeWindow().locator(PAGE_ASK_CHANGE).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
 })
@@ -522,10 +522,10 @@ When("I ask for a change to the plugin {string}", async function (this: OlaiWorl
  */
 Then("the plugin page offers nobody to ask", async function (this: OlaiWorld) {
   await this.frontLane().locator(PAGE).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  assert.equal(await this.page.locator(PAGE_ASK_CHANGE).count(), 0, "a plugin with no agent offered an *Ask…* row")
-  assert.equal(await this.page.locator(`${PAGE} ${PAGE_ASK}`).count(), 0, "a plugin with no agent drew the *Ask* spot")
+  assert.equal(await this.wholeWindow().locator(PAGE_ASK_CHANGE).count(), 0, "a plugin with no agent offered an *Ask…* row")
+  assert.equal(await this.wholeWindow().locator(`${PAGE} ${PAGE_ASK}`).count(), 0, "a plugin with no agent drew the *Ask* spot")
   assert.equal(
-    await this.page.locator(`${PAGE} ${PAGE_VERB}${attr("data-verb", "ask-fix")}`).count(),
+    await this.wholeWindow().locator(`${PAGE} ${PAGE_VERB}${attr("data-verb", "ask-fix")}`).count(),
     0,
     "a plugin with no chat offered *Ask Claude to fix it*",
   )
@@ -585,7 +585,7 @@ Then("the plugin page setting {string} is refused", async function (this: OlaiWo
 })
 
 Then("the plugin page has no settings", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_KNOB}`).first()
+  await this.wholeWindow().locator(`${PAGE} ${PAGE_KNOB}`).first()
     .waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
@@ -605,7 +605,7 @@ Then("the plugin page's verb is in the foot", async function (this: OlaiWorld) {
   await foot.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await foot.locator(PAGE_VERB).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await foot.locator(PAGE_TRUST_SAID).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  const elsewhere = this.page.locator(`${PAGE} ${PAGE_VERB}:visible`)
+  const elsewhere = this.wholeWindow().locator(`${PAGE} ${PAGE_VERB}:visible`)
   assert.equal(
     await elsewhere.count(),
     1,
@@ -652,7 +652,7 @@ Then("the plugin page is the one I marked", async function (this: OlaiWorld) {
 When("I stop trusting changes to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_TRUST_STOP).first()
+  const row = this.wholeWindow().locator(PAGE_TRUST_STOP).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
   await this.waitUntil(
@@ -666,7 +666,7 @@ When("I stop trusting changes to the plugin {string}", async function (this: Ola
 Then("the plugin {string} offers to {string} trusting changes", async function (this: OlaiWorld, word: string, way: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(way === "stop" ? PAGE_TRUST_STOP : PAGE_TRUST_ALWAYS).first()
+  const row = this.wholeWindow().locator(way === "stop" ? PAGE_TRUST_STOP : PAGE_TRUST_ALWAYS).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.page.keyboard.press("Escape")
 })
@@ -680,10 +680,10 @@ Then("the plugin {string} offers to {string} trusting changes", async function (
 When("I delete the plugin {string} from its page", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_DELETE).first()
+  const row = this.wholeWindow().locator(PAGE_DELETE).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
-  const confirm = this.page.locator(PAGE_DELETE_CONFIRM).first()
+  const confirm = this.wholeWindow().locator(PAGE_DELETE_CONFIRM).first()
   await confirm.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(confirm)
 })

@@ -115,7 +115,7 @@ async function iconOnly(slot: Locator) {
 Then(
   "the header identity could not be asked",
   async function (this: OlaiWorld) {
-    const slot = this.page.locator(IDENTITY);
+    const slot = this.wholeWindow().locator(IDENTITY);
     await slot.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     await this.expectChromeAttribute(
       IDENTITY,
@@ -157,7 +157,7 @@ Then(
  */
 Then("the header has no identity chip", async function (this: OlaiWorld) {
   await this.waitForFrame();
-  const header = this.page.locator(APP_HEADER);
+  const header = this.wholeWindow().locator(APP_HEADER);
   await header
     .locator(APP_CHROME)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -172,7 +172,7 @@ Then("the header has no identity chip", async function (this: OlaiWorld) {
 });
 
 Then("the header shows anonymous", async function (this: OlaiWorld) {
-  const slot = this.page.locator(IDENTITY);
+  const slot = this.wholeWindow().locator(IDENTITY);
   await slot.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
   await this.expectChromeAttribute(
     IDENTITY,
@@ -204,7 +204,7 @@ Then("the header shows anonymous", async function (this: OlaiWorld) {
 Then(
   "the header shows the identity {string}",
   async function (this: OlaiWorld, login: string) {
-    const slot = this.page.locator(IDENTITY);
+    const slot = this.wholeWindow().locator(IDENTITY);
     await slot.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     await this.expectChromeAttribute(IDENTITY, "data-who", "yes", "the identity chip");
     await this.expectChromeAttribute(IDENTITY, "data-login", login, "the identity chip");
@@ -215,7 +215,7 @@ Then(
 Then(
   "the header calls me {string}",
   async function (this: OlaiWorld, said: string) {
-    const slot = this.page.locator(IDENTITY);
+    const slot = this.wholeWindow().locator(IDENTITY);
     await slot.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
     assert.equal(
       await slot.locator("[aria-label]").getAttribute("aria-label"),
@@ -228,7 +228,7 @@ Then(
 /** The fourth rung: no picture anywhere on the ladder is the silhouette
  *  the chip draws itself, with no remote image at all. */
 Then("the identity chip draws no picture", async function (this: OlaiWorld) {
-  const slot = this.page.locator(IDENTITY);
+  const slot = this.wholeWindow().locator(IDENTITY);
   await slot.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
   assert.equal(
     await slot.locator("img").count(),
@@ -252,9 +252,9 @@ Then("the identity chip draws no picture", async function (this: OlaiWorld) {
 Then(
   "the identity chip is the size and shape of the health dot",
   async function (this: OlaiWorld) {
-    const chip = this.page.locator(`${APP_HEADER} ${IDENTITY} [aria-label]`).first();
+    const chip = this.wholeWindow().locator(`${APP_HEADER} ${IDENTITY} [aria-label]`).first();
     await chip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const dotChip = this.page.locator(`${APP_HEADER} ${HEALTH}`).first();
+    const dotChip = this.wholeWindow().locator(`${APP_HEADER} ${HEALTH}`).first();
     const box = await this.box(chip, "the identity chip");
     const dot = await this.box(dotChip, "the health dot");
     assert.ok(Math.abs(box.width - box.height) <= 1,
@@ -268,8 +268,7 @@ Then(
 );
 
 const drawnPicture = async (world: OlaiWorld): Promise<string> => {
-  const src = await world.page
-    .locator(`${IDENTITY} img`)
+  const src = await world.wholeWindow().locator(`${IDENTITY} img`)
     .getAttribute("src", { timeout: POLL_TIMEOUT });
   assert.ok(src, "the identity chip drew no picture");
   return src;

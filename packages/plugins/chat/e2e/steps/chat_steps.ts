@@ -1191,7 +1191,7 @@ Then("the chat input still has the caret", async function (this: OlaiWorld) {
  *  being checked the day somebody grows it. */
 const myRow = (world: OlaiWorld, text: string): Locator =>
   world.chat(CHAT_ENTRY)
-    .filter({ has: world.page.locator(CHAT_MINE, { hasText: text }) });
+    .filter({ has: world.wholeWindow().locator(CHAT_MINE, { hasText: text }) });
 
 /** The strip under THAT message, by what became of it. */
 const deliverySaid = (world: OlaiWorld, text: string, fate: string): Locator =>
@@ -2621,7 +2621,7 @@ Then(
     // "the timed call" cannot silently mean a different row from the readout
     // above.
     const timed = this.chat(CHAT_TOOL)
-      .filter({ has: this.page.locator(CHAT_TOOL_ELAPSED) });
+      .filter({ has: this.wholeWindow().locator(CHAT_TOOL_ELAPSED) });
     assert.strictEqual(
       await timed.count(),
       1,
@@ -2984,7 +2984,7 @@ Then(
 
 When("I start a new conversation", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(CHAT_NEW).click();
+  await this.wholeWindow().locator(CHAT_NEW).click();
 });
 
 Then("the chat is empty", async function (this: OlaiWorld) {
@@ -3038,7 +3038,7 @@ Then("the chat says nothing went wrong", async function (this: OlaiWorld) {
 Then(
   "the list says {string} could not be asked, with {string}",
   async function (this: OlaiWorld, agent: string, reason: string) {
-    const line = this.page.locator(
+    const line = this.wholeWindow().locator(
       `${CHAT_SESSION_UNREACHABLE}${attr("data-agent", agent)}`,
     );
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -4542,7 +4542,12 @@ Then("no attachment upload progress is shown", async function (this: OlaiWorld) 
 });
 
 Then("the attachment file is still being read", async function (this: OlaiWorld) {
-  await this.page.locator('html[data-test-file-reading="held"]').waitFor({ timeout: POLL_TIMEOUT });
+  // On the root element, which the window reading is.
+  await this.waitUntil(
+    async () => (await this.wholeWindow().getAttribute("data-test-file-reading")) === "held",
+    "the attachment file to be held mid-read",
+    POLL_TIMEOUT,
+  );
 });
 
 When("the attachment file read finishes", async function (this: OlaiWorld) {

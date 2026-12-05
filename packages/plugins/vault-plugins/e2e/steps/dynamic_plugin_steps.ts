@@ -172,8 +172,7 @@ Then("the vault has recorded nothing about the plugin {string}", async function 
  * in both places, and this is the cheaper of the two to ask.
  */
 Then("the plugins panel does not list {string}", async function (this: OlaiWorld, plugin: string) {
-  await this.page
-    .locator(`${PLUGINS_PANEL} ${PREFS_ROW}${attr("data-pref", `plugin-${plugin}`)}`)
+  await this.wholeWindow().locator(`${PLUGINS_PANEL} ${PREFS_ROW}${attr("data-pref", `plugin-${plugin}`)}`)
     .waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
@@ -194,9 +193,9 @@ Then("the plugins panel does not list {string}", async function (this: OlaiWorld
  */
 const openedTree = async (world: OlaiWorld): Promise<void> => {
   await world.showSidebar()
-  await world.page.locator(`${SIDEBAR} a[data-file]`).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await world.wholeWindow().locator(`${SIDEBAR} a[data-file]`).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   for (let pass = 0; pass < 3; pass += 1) {
-    const shut = world.page.locator(`${FILE_DIR_TOGGLE}[aria-expanded="false"]`)
+    const shut = world.wholeWindow().locator(`${FILE_DIR_TOGGLE}[aria-expanded="false"]`)
     const count = await shut.count()
     if (count === 0) return
     for (let index = 0; index < count; index += 1) {
@@ -219,14 +218,14 @@ const openedTree = async (world: OlaiWorld): Promise<void> => {
  */
 Then("the file list lists the file {string}", async function (this: OlaiWorld, file: string) {
   await openedTree(this)
-  await this.page.locator(`${SIDEBAR} a${attr("data-file", file)}`)
+  await this.wholeWindow().locator(`${SIDEBAR} a${attr("data-file", file)}`)
     .first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 Then("the file list does not list the file {string}", async function (this: OlaiWorld, file: string) {
   await openedTree(this)
   assert.strictEqual(
-    await this.page.locator(`${SIDEBAR} a${attr("data-file", file)}`).count(),
+    await this.wholeWindow().locator(`${SIDEBAR} a${attr("data-file", file)}`).count(),
     0,
     `"${file}" is in the sidebar's tree, which is a second front door onto a file the plugin's page is for`,
   )
@@ -289,7 +288,7 @@ Then("no row wears a swatch", { timeout: 60_000 }, async function (this: OlaiWor
   // On a loaded fleet that outlasts the ordinary poll, and the step's own
   // budget has to outlive that wait.
   await this.waitUntil(
-    async () => (await this.page.locator("[data-swatch]").count()) === 0,
+    async () => (await this.wholeWindow().locator("[data-swatch]").count()) === 0,
     "every swatch to leave after the plugin is stopped or loses approval",
     45_000,
   )

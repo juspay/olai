@@ -100,7 +100,7 @@ Then("Reminders cannot be set", async function (this: OlaiWorld) {
   await showPreferences(this.page);
   // Drawn as set and frozen rather than hidden: the Alerts switch above it
   // says why. `aria-disabled`, not `disabled`, so a keyboard still reaches it.
-  const toggle = this.page.locator(reminders).locator(PREFS_SWITCH);
+  const toggle = this.wholeWindow().locator(reminders).locator(PREFS_SWITCH);
   await toggle.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await toggle.getAttribute("aria-disabled"), "true");
 });
@@ -108,12 +108,12 @@ Then("Reminders cannot be set", async function (this: OlaiWorld) {
 Then("the Reminders row is {word}", async function (this: OlaiWorld, state: string) {
   assert.ok(state === "shown" || state === "absent");
   await showPreferences(this.page);
-  await this.page.locator(reminders).waitFor({ state: state === "shown" ? "visible" : "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(reminders).waitFor({ state: state === "shown" ? "visible" : "detached", timeout: POLL_TIMEOUT });
 });
 
 Then("the preferences have no alert rows", async function (this: OlaiWorld) {
   await showPreferences(this.page);
   for (const pref of ["alerts", "alert-sound", "reminders"]) {
-    assert.equal(await this.page.locator(`${PREFS_ROW}${attr("data-pref", pref)}`).count(), 0, pref);
+    assert.equal(await this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", pref)}`).count(), 0, pref);
   }
 });

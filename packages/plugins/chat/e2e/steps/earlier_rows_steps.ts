@@ -20,7 +20,7 @@ import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 const SECTIONS = 150;
 
 const page = (world: OlaiWorld) =>
-  world.page.locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "true")} ${selector(TESTID.chatPage)}`);
+  world.wholeWindow().locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "true")} ${selector(TESTID.chatPage)}`);
 const rows = (world: OlaiWorld) => page(world).locator(selector(TESTID.chatEntry));
 const door = (world: OlaiWorld) => page(world).locator(selector(TESTID.chatEarlier));
 

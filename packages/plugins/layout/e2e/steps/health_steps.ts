@@ -37,7 +37,7 @@ Then("the health dot is {string}", async function (this: OlaiWorld, tone: string
  *  rather than equals where the scenario names one piece of news among others
  *  the serve may also be reporting. */
 Then("the health dot names {string}", async function (this: OlaiWorld, words: string) {
-  const dot = this.page.locator(HEALTH);
+  const dot = this.wholeWindow().locator(HEALTH);
   await this.waitUntil(
     async () => ((await dot.getAttribute("aria-label")) ?? "").includes(words),
     `the health dot's name to include ${JSON.stringify(words)}`,
@@ -59,12 +59,12 @@ Then("the health dot says all is well", async function (this: OlaiWorld) {
 });
 
 When("I open the health popover", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(HEALTH));
-  await this.page.locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.press(this.wholeWindow().locator(HEALTH));
+  await this.wholeWindow().locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I focus the health dot", async function (this: OlaiWorld) {
-  await this.page.locator(HEALTH).focus();
+  await this.wholeWindow().locator(HEALTH).focus();
 });
 
 /** A key pressed wherever the caret is — the dot, the popover, a row. */
@@ -74,12 +74,12 @@ When("I press {word} on the health dot", async function (this: OlaiWorld, key: s
 });
 
 Then("the health popover is open", async function (this: OlaiWorld) {
-  await this.page.locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.expectChromeAttribute(HEALTH, "aria-expanded", "true", "the health dot");
 });
 
 Then("the health popover is shut", async function (this: OlaiWorld) {
-  await this.page.locator(HEALTH_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(HEALTH_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   await this.expectChromeAttribute(HEALTH, "aria-expanded", "false", "the health dot");
 });
 
@@ -95,7 +95,7 @@ Then("the health dot has the focus", async function (this: OlaiWorld) {
  *  name) may stand between them. */
 Then("the health popover lists, in order:", async function (this: OlaiWorld, table: { raw(): string[][] }) {
   const wanted = table.raw().map((row) => row[0] ?? "");
-  const panel = this.page.locator(HEALTH_PANEL);
+  const panel = this.wholeWindow().locator(HEALTH_PANEL);
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const order = async () => panel.evaluate((box) =>
     [...box.querySelectorAll("[data-testid]")].map((el) => el.getAttribute("data-testid") ?? "")
@@ -121,7 +121,7 @@ Then("the health popover lists, in order:", async function (this: OlaiWorld, tab
 });
 
 Then("the health popover has no {string} row", async function (this: OlaiWorld, id: string) {
-  const panel = this.page.locator(HEALTH_PANEL);
+  const panel = this.wholeWindow().locator(HEALTH_PANEL);
   await panel.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
   await this.waitUntil(
     async () => (await panel.locator(attr("data-testid", id)).count()) === 0,
@@ -139,7 +139,7 @@ Then("the {string} row wears a {string} dot", async function (this: OlaiWorld, i
 /** Rows stand worst first: the first row (the first owner's test id in the
  *  popover, in the order a Tab walks them) is the one named. */
 Then("the health popover's first row is {string}", async function (this: OlaiWorld, id: string) {
-  const panel = this.page.locator(HEALTH_PANEL);
+  const panel = this.wholeWindow().locator(HEALTH_PANEL);
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const first = async () => panel.evaluate((box) => box.querySelector("[data-testid]")?.getAttribute("data-testid") ?? "");
   await this.waitUntil(async () => (await first()) === id, `the health popover's first row to be ${id}`).catch(async () => {
@@ -151,8 +151,8 @@ Then("the health popover's first row is {string}", async function (this: OlaiWor
  *  has a row of exactly its colour under it, so nothing in the list leaves the
  *  colour unexplained. */
 Then("a row of the health popover wears the health dot's tone", async function (this: OlaiWorld) {
-  const tone = (await this.page.locator(HEALTH).getAttribute("data-health")) ?? "";
-  const panel = this.page.locator(HEALTH_PANEL);
+  const tone = (await this.wholeWindow().locator(HEALTH).getAttribute("data-health")) ?? "";
+  const panel = this.wholeWindow().locator(HEALTH_PANEL);
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const rows = await panel.evaluate((box) =>
     [...box.querySelectorAll("[data-health]")].map((el) => el.getAttribute("data-health") ?? ""));
@@ -163,7 +163,7 @@ Then("a row of the health popover wears the health dot's tone", async function (
 });
 
 Then("the commit panel is up", async function (this: OlaiWorld) {
-  await this.page.locator(COMMIT_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(COMMIT_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 /** THE CALM BAR: what stands in the desktop header's right-hand group is the
@@ -171,9 +171,9 @@ Then("the commit panel is up", async function (this: OlaiWorld) {
  *  door that found its way back into the bar is the regression this names;
  *  Preferences and Plugins are lines in the dot's list. */
 Then("the desktop header holds only its calm controls", async function (this: OlaiWorld) {
-  const chrome = this.page.locator(APP_HEADER).locator(APP_CHROME);
+  const chrome = this.wholeWindow().locator(APP_HEADER).locator(APP_CHROME);
   await chrome.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.page.locator(HEALTH).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(HEALTH).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const standing = await chrome.evaluate((row) =>
     [...row.querySelectorAll<HTMLElement>("[data-testid]")]
       // The controls a person SEES in the bar: laid out, and not a part of one.

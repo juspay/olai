@@ -122,7 +122,7 @@ Then("the focus ring is still drawn, in the screen's own colour", async function
 const switchLook = async (
   world: OlaiWorld,
 ): Promise<{ track: string; knob: string; at: number }> => {
-  const control = world.page.locator(`${PREFS_SWITCH}:not([aria-disabled="true"])`).first();
+  const control = world.wholeWindow().locator(`${PREFS_SWITCH}:not([aria-disabled="true"])`).first();
   await control.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return await control.evaluate((element) => {
     const knob = element.querySelector("span");
@@ -137,7 +137,7 @@ const switchLook = async (
 
 Then("the switch in the preferences tells its two states apart", async function (this: OlaiWorld) {
   await showPreferences(this.page);
-  const control = this.page.locator(`${PREFS_SWITCH}:not([aria-disabled="true"])`).first();
+  const control = this.wholeWindow().locator(`${PREFS_SWITCH}:not([aria-disabled="true"])`).first();
   await control.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const was = await control.getAttribute("aria-checked");
   const before = await switchLook(this);
@@ -199,7 +199,7 @@ const barOfTheColumn = async (
   // behind the burger — `showSidebar` is the harness's one answer to that and
   // does nothing on a desktop.
   await world.showSidebar();
-  const column = world.page.locator(SIDEBAR_BODY);
+  const column = world.wholeWindow().locator(SIDEBAR_BODY);
   await column.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return await column.evaluate((element) => {
     const style = getComputedStyle(element);

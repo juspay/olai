@@ -147,7 +147,7 @@ Then("the document is not waiting", async function (this: OlaiWorld) {
   await this.documentBody().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await stopsWaiting(
     this,
-    this.page.locator(`${DOCUMENT_BODY}${WAITING}`),
+    this.wholeWindow().locator(`${DOCUMENT_BODY}${WAITING}`),
     "the document",
   );
 });

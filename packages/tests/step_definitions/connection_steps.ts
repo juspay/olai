@@ -58,8 +58,7 @@ Then(
     // not "return instantly"; waitUntil is the deadline owner, this option
     // starts no second clock.
     const read = () =>
-      this.page
-        .locator(OFFLINE)
+      this.wholeWindow().locator(OFFLINE)
         .first()
         .getAttribute("data-connection", { timeout: 0 })
         .catch(() => null);
@@ -91,7 +90,7 @@ Then(
  * disagreed with each other.
  */
 Then("the app is frozen under the offline overlay", async function (this: OlaiWorld) {
-  const overlay = this.page.locator(OFFLINE);
+  const overlay = this.wholeWindow().locator(OFFLINE);
   // The HYDRATION budget: getting here is a socket dying and a readout folding
   // behind it, which is a wire's clock rather than a render's.
   await overlay.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -109,7 +108,7 @@ Then("the app is frozen under the offline overlay", async function (this: OlaiWo
   // the one reader who cannot hover is the one it told nothing; the dot says
   // the same sentence as a name now, and this step reads what a person is
   // actually given.
-  const dot = this.page.locator(HEALTH);
+  const dot = this.wholeWindow().locator(HEALTH);
   if ((await dot.count()) > 0) {
     const story = (await dot.locator('[role="img"]').first().getAttribute("aria-label")) ?? "";
     const labels = story.split("\n").slice(1).map((one) => one.split(" — ")[0]!.trim());
@@ -121,7 +120,7 @@ Then("the app is frozen under the offline overlay", async function (this: OlaiWo
     );
     return;
   }
-  const pill = this.page.locator(CONNECTION);
+  const pill = this.wholeWindow().locator(CONNECTION);
   if ((await pill.count()) > 0) {
     // The pill's own words, read off the pill. They used to be a `title` and
     // are the drawn label plus the detail now — on a desktop the detail is a
@@ -162,7 +161,7 @@ Then("the app is frozen under the offline overlay", async function (this: OlaiWo
  * which stops a press but not a listener that was never on an element.
  */
 Then("the page under it takes neither a press nor a chord", async function (this: OlaiWorld) {
-  const box = this.page.locator(FILTER_INPUT);
+  const box = this.frontLane().locator(FILTER_INPUT);
   const where = await box.boundingBox();
   assert.ok(where !== null, "the filter box is not on screen, so there is nothing to press");
   const at = { x: where.x + where.width / 2, y: where.y + where.height / 2 };
@@ -206,7 +205,7 @@ Then("the page under it takes neither a press nor a chord", async function (this
   // of one that merely has not got round to it yet.
   await pressed(this, "ControlOrMeta+k");
   assert.strictEqual(
-    await this.page.locator(PALETTE).count(),
+    await this.wholeWindow().locator(PALETTE).count(),
     0,
     "⌘K opened the command palette while the app was frozen",
   );
@@ -215,8 +214,7 @@ Then("the page under it takes neither a press nor a chord", async function (this
 /** The overlay lifting is the whole of the recovery: nothing else dismisses it,
  *  so its absence is the wire's own answer. */
 Then("the overlay is gone", async function (this: OlaiWorld) {
-  await this.page
-    .locator(OFFLINE)
+  await this.wholeWindow().locator(OFFLINE)
     .waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
 });
 
@@ -234,11 +232,9 @@ Then("nothing holds the keyboard", async function (this: OlaiWorld) {
  *  besides waiting keeps offering it, on the overlay rather than on a screen of
  *  its own (`client/connection/Offline.tsx`). */
 Then("the overlay offers a reload", async function (this: OlaiWorld) {
-  await this.page
-    .locator(OFFLINE)
+  await this.wholeWindow().locator(OFFLINE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.page
-    .locator(`${OFFLINE} ${RELOAD}`)
+  await this.wholeWindow().locator(`${OFFLINE} ${RELOAD}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -252,7 +248,7 @@ Then("the overlay offers a reload", async function (this: OlaiWorld) {
 Then(
   "the offline overlay reads {string} over {string}",
   async function (this: OlaiWorld, title: string, line: string) {
-    const overlay = this.page.locator(OFFLINE);
+    const overlay = this.wholeWindow().locator(OFFLINE);
     await overlay.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
       async () => (await overlay.locator("h2").innerText()).trim() === title,
@@ -266,8 +262,7 @@ Then(
 
 /** The reload is a button a person can name, not only a test id. */
 Then("the overlay's reload is called {string}", async function (this: OlaiWorld, name: string) {
-  await this.page
-    .locator(OFFLINE)
+  await this.wholeWindow().locator(OFFLINE)
     .getByRole("button", { name, exact: true })
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -303,14 +298,12 @@ When("I reload from the overlay", async function (this: OlaiWorld) {
   // is a wire re-dialling through its backoff and being refused, so a bare
   // click would time out on Playwright's own clock and report a missing button
   // rather than a retirement that never happened.
-  await this.page
-    .locator(OFFLINE)
+  await this.wholeWindow().locator(OFFLINE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.page.locator(RELOAD).click();
+  await this.wholeWindow().locator(RELOAD).click();
   // The click navigates, so wait for the app to commit to a shape again —
   // otherwise the next step reads a document that is being replaced.
-  await this.page
-    .locator(SETTLED_SELECTOR)
+  await this.wholeWindow().locator(SETTLED_SELECTOR)
     .first()
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitForFrame();
@@ -410,7 +403,7 @@ When("the wire blinks", async function (this: OlaiWorld) {
   // because the two assertions that follow are about what happened meanwhile.
   await this.waitUntil(
     async () =>
-      (await this.page.locator(OFFLINE).first().getAttribute("data-connection", { timeout: 0 }).catch(() => null)) === "live",
+      (await this.wholeWindow().locator(OFFLINE).first().getAttribute("data-connection", { timeout: 0 }).catch(() => null)) === "live",
     "the wire to come back live after the blink",
     HYDRATION_TIMEOUT,
   )
@@ -439,8 +432,7 @@ Then("the offline overlay never appeared", async function (this: OlaiWorld) {
 Then("the connection stays {string}", async function (this: OlaiWorld, state: string) {
   const deadline = Date.now() + 15_000
   for (;;) {
-    const seen = await this.page
-      .locator(OFFLINE)
+    const seen = await this.wholeWindow().locator(OFFLINE)
       .first()
       .getAttribute("data-connection", { timeout: 0 })
       .catch(() => null)

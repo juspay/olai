@@ -154,11 +154,11 @@ export const pageFor = (world: OlaiWorld, word: string): Locator =>
 
 /** ...and anywhere in the window, for the claim that none is drawn at all. */
 export const anyPageFor = (world: OlaiWorld, word: string): Locator =>
-  world.page.locator(`${PAGE}${attr("data-plugin", word)}`)
+  world.wholeWindow().locator(`${PAGE}${attr("data-plugin", word)}`)
 
 /** One row of the sidebar's Plugins section. */
 export const sectionRowFor = (world: OlaiWorld, word: string): Locator =>
-  world.page.locator(`${SECTION} ${SECTION_ROW}${attr("data-plugin", word)}`)
+  world.wholeWindow().locator(`${SECTION} ${SECTION_ROW}${attr("data-plugin", word)}`)
 
 /**
  * THIS PLUGIN'S PAGE, IN FRONT OF ME — and reached the way a person reaches
@@ -199,19 +199,19 @@ export const shownPage = async (world: OlaiWorld, word: string): Promise<Locator
  * drawn, asks that question directly instead.
  */
 export const verbOf = (world: OlaiWorld): Locator =>
-  world.page.locator(`${PAGE} ${PAGE_VERB}:visible`).first()
+  world.frontLane().locator(`${PAGE} ${PAGE_VERB}:visible`).first()
 
 /** The `•••`, opened — idempotent, so a step that needs a row inside it may
  *  say so without caring whether another step opened it first. */
 export const openedMore = async (world: OlaiWorld): Promise<void> => {
-  const open = world.page.locator(`${PAGE} ${PAGE_DELETE}`)
+  const open = world.wholeWindow().locator(`${PAGE} ${PAGE_DELETE}`)
   if ((await open.count()) > 0 && await open.first().isVisible()) return
   // THE VISIBLE COPY, because the page mounts two: the head's, hidden below
   // `md`, and the foot's, hidden above it. A rotation moves nothing, and a
   // step that took the first in the DOM pressed the hidden one on a handset —
   // where this menu is the ONLY way to reach *Always trust changes* and
   // *Delete…* at all.
-  const more = world.page.locator(`${PAGE} ${PAGE_MORE}:visible`).first()
+  const more = world.frontLane().locator(`${PAGE} ${PAGE_MORE}:visible`).first()
   await more.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await world.press(more)
 }

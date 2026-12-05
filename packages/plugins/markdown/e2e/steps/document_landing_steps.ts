@@ -29,7 +29,7 @@ Then("the long search document is at the top without a highlight", async functio
     const box = await heading.boundingBox()
     return box !== null && box.y >= 0 && box.y + box.height <= this.viewport().height
   }, "the start of the document to be in the viewport")
-  assert.equal(await this.page.locator('[data-search-landing="true"] mark').count(), 0)
+  assert.equal(await this.wholeWindow().locator('[data-search-landing="true"] mark').count(), 0)
 })
 
 Given("a long search list with {string} on file line {int}", function(this: OlaiWorld, word: string, line: number) {

@@ -77,7 +77,7 @@ const siteOf = (world: OlaiWorld) => {
 }
 
 When("I press the browser row in the health popover", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(id(TESTID.browserHeader)))
+  await this.press(this.wholeWindow().locator(id(TESTID.browserHeader)))
 })
 
 Then("pane {int} draws the browser page", async function (this: OlaiWorld, index: number) {
@@ -85,7 +85,7 @@ Then("pane {int} draws the browser page", async function (this: OlaiWorld, index
 })
 
 Then("no browser page is drawn", async function (this: OlaiWorld) {
-  await this.waitUntil(async () => (await this.page.locator(id(TESTID.browserPage)).count()) === 0, "every browser page to leave")
+  await this.waitUntil(async () => (await this.wholeWindow().locator(id(TESTID.browserPage)).count()) === 0, "every browser page to leave")
 })
 
 Then("the browser pane says the browser is {word}", async function (this: OlaiWorld, kind: string) {
@@ -279,14 +279,14 @@ When("I forget the browser's sign-ins", async function (this: OlaiWorld) {
 })
 
 Then("the chat's browser chip links to the browser pane", async function (this: OlaiWorld) {
-  const chip = this.chatLine().getByTestId(CHAT.chatServer).and(this.page.locator(attr("data-server", "browser")))
+  const chip = this.chatLine().getByTestId(CHAT.chatServer).and(this.wholeWindow().locator(attr("data-server", "browser")))
   await chip.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT })
   assert.equal(await chip.getAttribute("data-at"), "/browser")
   assert.equal(await chip.locator("a").getAttribute("href"), "/browser")
 })
 
 When("I press the chat's browser chip", async function (this: OlaiWorld) {
-  await this.press(await this.uncover(this.chatLine().getByTestId(CHAT.chatServer).and(this.page.locator(attr("data-server", "browser"))).locator("a")))
+  await this.press(await this.uncover(this.chatLine().getByTestId(CHAT.chatServer).and(this.wholeWindow().locator(attr("data-server", "browser"))).locator("a")))
 })
 
 When("I ask the agent to open the site's {string} page with its browser tools", async function (this: OlaiWorld, page: string) {
@@ -313,13 +313,13 @@ Then("the address is a browser tab's own", async function (this: OlaiWorld) {
  *  carry, once the column has drawn its own rows. */
 Then("the sidebar has no Browser door", async function (this: OlaiWorld) {
   await this.showSidebar()
-  const body = this.page.locator(SIDEBAR_BODY)
+  const body = this.wholeWindow().locator(SIDEBAR_BODY)
   await body.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal(await body.getByRole("link", { name: /^Browser\b/ }).count(), 0, "the sidebar still has a Browser door")
 })
 
 Then("the rail has no Browser door", async function (this: OlaiWorld) {
-  const rail = this.page.locator(SIDEBAR_RAIL)
+  const rail = this.wholeWindow().locator(SIDEBAR_RAIL)
   await rail.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal(await rail.locator(attr("aria-label", "Open the browser")).count(), 0, "the rail still has a Browser door")
 })

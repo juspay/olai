@@ -94,7 +94,7 @@ Then("the landing says {string}", async function (this: OlaiWorld, said: string)
  *  the next one's. */
 Then("the landing's sentence has gone", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(LANDING_SAID).count()) === 0,
+    async () => (await this.wholeWindow().locator(LANDING_SAID).count()) === 0,
     "the landing's said line to take itself away",
   );
 });
@@ -108,7 +108,7 @@ Then("the landing's sentence has gone", async function (this: OlaiWorld) {
  *  here to watch. */
 Then("the landing's sentence has gone with its page", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(LANDING_SAID).count()) === 0,
+    async () => (await this.wholeWindow().locator(LANDING_SAID).count()) === 0,
     "the landing's said line to leave with the page it was said for, well before its own clock would have",
     1_000,
   );
@@ -248,7 +248,7 @@ When(
 );
 
 Then("a tip says {string}", async function (this: OlaiWorld, said: string) {
-  const tips = this.page.locator(TIP);
+  const tips = this.wholeWindow().locator(TIP);
   // EXACTLY one, in the whole document. The doubled tip the human caught said
   // the right thing twice — two copies of one sentence, a few pixels apart and
   // unreadable — so every assertion about its TEXT passed while the screen was

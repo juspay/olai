@@ -63,7 +63,7 @@ Then("the repeat picker is open", async function (this: OlaiWorld) {
 
 Then("the repeat picker is closed", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(REPEAT_PICKER).count()) === 0,
+    async () => (await this.wholeWindow().locator(REPEAT_PICKER).count()) === 0,
     "the repeat picker to be gone from the page",
   );
 });
@@ -196,7 +196,7 @@ Then(
   async function (this: OlaiWorld, id: string) {
     await this.waitUntil(
       async () =>
-        (await this.page.locator(`${nodeSelector(id)} ${REPEAT}`).count()) === 0,
+        (await this.wholeWindow().locator(`${nodeSelector(id)} ${REPEAT}`).count()) === 0,
       `the node "${id}" to draw no repeat pill`,
     );
   },

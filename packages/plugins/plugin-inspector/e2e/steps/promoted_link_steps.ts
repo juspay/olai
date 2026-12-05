@@ -58,11 +58,11 @@ When(
   async function (this: OlaiWorld, plugin: string) {
     const row = await this.showPluginRow(plugin);
     await this.press(row.locator(LINK));
-    await this.page.locator(PREFS_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.wholeWindow().locator(PREFS_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 
 Then("the plugins panel is shut", async function (this: OlaiWorld) {
-  await this.page.locator(`${PLUGINS_PANEL}:visible`).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
-  assert.equal(await this.page.locator(`${PLUGINS_PANEL}:visible`).count(), 0);
+  await this.wholeWindow().locator(`${PLUGINS_PANEL}:visible`).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  assert.equal(await this.wholeWindow().locator(`${PLUGINS_PANEL}:visible`).count(), 0);
 });

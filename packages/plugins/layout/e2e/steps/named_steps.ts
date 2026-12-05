@@ -80,7 +80,7 @@ Then(
   "the wordmark says what the manifest names the app",
   async function (this: OlaiWorld) {
     const named = await servedName(this);
-    const wordmark = this.page.locator(WORDMARK);
+    const wordmark = this.wholeWindow().locator(WORDMARK);
     await this.waitUntil(
       async () => (await wordmark.textContent()) === named,
       `the wordmark to say "${named}"`,

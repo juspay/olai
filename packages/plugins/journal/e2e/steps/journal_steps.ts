@@ -78,8 +78,7 @@ Then("the day is empty", async function (this: OlaiWorld) {
  * satisfy an absence assertion. */
 Then("the journal chrome is absent", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page
-    .locator(SIDEBAR_BODY)
+  await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitForFrame();
   for (const [selector, label] of [
@@ -93,7 +92,7 @@ Then("the journal chrome is absent", async function (this: OlaiWorld) {
     [AGENDA_FOLD, "fold's chevron"],
   ] as const) {
     assert.strictEqual(
-      await this.page.locator(selector).count(),
+      await this.wholeWindow().locator(selector).count(),
       0,
       `the journal plugin is disabled, but the ${label} is drawn`,
     );
@@ -107,8 +106,8 @@ Then("no journal page is drawn", async function (this: OlaiWorld) {
   await this.frontLane()
     .locator(OUTLINE_TREE)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(DAY_PAGE).count(), 0);
-  assert.strictEqual(await this.page.locator(AGENDA_PAGE).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(DAY_PAGE).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(AGENDA_PAGE).count(), 0);
 });
 
 // ── what a day holds ───────────────────────────────────────────────────
@@ -241,8 +240,7 @@ Then("today wears the ring", async function (this: OlaiWorld) {
   await this.expectDayMark(today, "data-today", true);
   // And nothing else does: a ring on two days is a calendar that has stopped
   // saying which day it is.
-  const rung = await this.page
-    .locator(`${CALENDAR} [data-today="true"]`)
+  const rung = await this.wholeWindow().locator(`${CALENDAR} [data-today="true"]`)
     .evaluateAll((found) => found.map((day) => day.getAttribute("data-date")));
   assert.deepStrictEqual(rung, [today]);
 });
@@ -286,11 +284,11 @@ When("I click today", async function (this: OlaiWorld) {
 
 const pageMonth = async (world: OlaiWorld, control: string): Promise<void> => {
   await world.openCalendar();
-  const shown = await world.page.locator(CALENDAR).getAttribute("data-month");
-  await world.page.locator(control).click();
+  const shown = await world.wholeWindow().locator(CALENDAR).getAttribute("data-month");
+  await world.wholeWindow().locator(control).click();
   await world.waitUntil(
     async () =>
-      (await world.page.locator(CALENDAR).getAttribute("data-month")) !== shown,
+      (await world.wholeWindow().locator(CALENDAR).getAttribute("data-month")) !== shown,
     `the calendar to move off ${oneLine(String(shown))}`,
   );
 };
@@ -310,9 +308,9 @@ When("I page the calendar forward", async function (this: OlaiWorld) {
  *  is the failure the two halves exist to catch. */
 const calendarFolded = async (world: OlaiWorld, open: boolean): Promise<void> => {
   await world.showSidebar();
-  await world.page.locator(CALENDAR_TOGGLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await world.wholeWindow().locator(CALENDAR_TOGGLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await world.expectChromeAttribute(CALENDAR_TOGGLE, "aria-expanded", String(open), "the month's chevron");
-  await world.page.locator(CALENDAR).waitFor({ state: open ? "visible" : "detached", timeout: POLL_TIMEOUT });
+  await world.wholeWindow().locator(CALENDAR).waitFor({ state: open ? "visible" : "detached", timeout: POLL_TIMEOUT });
 };
 
 Then("the month is folded under the Today row", async function (this: OlaiWorld) {
@@ -332,7 +330,7 @@ Given("the calendar is open", async function (this: OlaiWorld) {
 Then("the Today row names today", async function (this: OlaiWorld) {
   await this.showSidebar();
   const today = isoDayOf(new Date());
-  const row = this.page.locator(CALENDAR_TODAY);
+  const row = this.wholeWindow().locator(CALENDAR_TODAY);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const short = `${months[Number(today.slice(5, 7)) - 1]} ${Number(today.slice(8, 10))}`;
@@ -345,14 +343,14 @@ Then("the day open is today", async function (this: OlaiWorld) {
 
 Then("the Today row and its chevron are at least a finger's size", async function (this: OlaiWorld) {
   for (const [target, what] of [[CALENDAR_TODAY, "Today row"], [CALENDAR_TOGGLE, "month's chevron"]] as const) {
-    const box = await this.page.locator(target).boundingBox();
+    const box = await this.wholeWindow().locator(target).boundingBox();
     assert.ok(box !== null && box.height >= 44 && box.width >= 44, `the ${what} is ${box?.width}×${box?.height}px, under the 44px target`);
   }
 });
 
 When("I follow the Today row", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.press(this.page.locator(CALENDAR_TODAY));
+  await this.press(this.wholeWindow().locator(CALENDAR_TODAY));
 });
 
 Then("the Today row is the current page", async function (this: OlaiWorld) {
@@ -364,22 +362,21 @@ Then("the Today row is the current page", async function (this: OlaiWorld) {
  *  chevron and press the key a button answers to. */
 When("I press {string} on the month's chevron", async function (this: OlaiWorld, key: string) {
   await this.showSidebar();
-  const toggle = this.page.locator(CALENDAR_TOGGLE);
+  const toggle = this.wholeWindow().locator(CALENDAR_TOGGLE);
   await toggle.focus();
   await toggle.press(key);
 });
 
 When("I press the month's chevron", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(CALENDAR_TOGGLE).click();
+  await this.wholeWindow().locator(CALENDAR_TOGGLE).click();
 });
 
 /** Directly under Agenda, before any other door or heading of the column. */
 Then("the Today row sits directly under Agenda", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(CALENDAR_ROW).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const order = await this.page
-    .locator(`${SIDEBAR_BODY} ${AGENDA_LINK}, ${SIDEBAR_BODY} ${CALENDAR_ROW}, ${SIDEBAR_BODY} h2`)
+  await this.wholeWindow().locator(CALENDAR_ROW).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const order = await this.wholeWindow().locator(`${SIDEBAR_BODY} ${AGENDA_LINK}, ${SIDEBAR_BODY} ${CALENDAR_ROW}, ${SIDEBAR_BODY} h2`)
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid") ?? one.tagName));
   assert.deepStrictEqual(order.slice(0, 2), ["agenda-link", "calendar-row"]);
 });

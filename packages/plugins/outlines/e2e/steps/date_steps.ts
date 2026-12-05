@@ -45,14 +45,18 @@ When(
 );
 
 /** The panel, the box, and the button — one spelling each, so the steps below
- *  cannot wait on them four slightly different ways. */
-const panel = (world: OlaiWorld) => world.page.locator(`${DATE_PICKER}:visible`);
+ *  cannot wait on them four slightly different ways. The picker is drawn in
+ *  the page, so it is read in the tab in front; that none is open anywhere is
+ *  read in the window ({@link anyPanel}). */
+const panel = (world: OlaiWorld) => world.frontLane().locator(`${DATE_PICKER}:visible`);
 
-const box = (world: OlaiWorld) => world.page.locator(`${DATE_PICKER_DAY}:visible`);
+const anyPanel = (world: OlaiWorld) => world.wholeWindow().locator(`${DATE_PICKER}:visible`);
 
-const time = (world: OlaiWorld) => world.page.locator(`${DATE_PICKER_TIME}:visible`);
+const box = (world: OlaiWorld) => world.frontLane().locator(`${DATE_PICKER_DAY}:visible`);
 
-const button = (world: OlaiWorld) => world.page.locator(`${DATE_PICKER_SET}:visible`);
+const time = (world: OlaiWorld) => world.frontLane().locator(`${DATE_PICKER_TIME}:visible`);
+
+const button = (world: OlaiWorld) => world.frontLane().locator(`${DATE_PICKER_SET}:visible`);
 
 Then("the date picker is open", async function (this: OlaiWorld) {
   await panel(this).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -60,7 +64,7 @@ Then("the date picker is open", async function (this: OlaiWorld) {
 
 Then("the date picker is closed", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await panel(this).count()) === 0,
+    async () => (await anyPanel(this).count()) === 0,
     "no date picker to be visible",
   );
 });
@@ -123,7 +127,7 @@ Then(
 Then("the date picker says nothing", async function (this: OlaiWorld) {
   await box(this).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitForFrame();
-  assert.strictEqual(await this.page.locator(DATE_PICKER_NOTICE).count(), 0);
+  assert.strictEqual(await this.wholeWindow().locator(DATE_PICKER_NOTICE).count(), 0);
 });
 
 /** Nothing to write is nothing to press — the same rule the menu's catalog
@@ -159,7 +163,7 @@ When("I pick the date {string}", async function (this: OlaiWorld, day: string) {
   await this.press(button(this));
   // The write is done when the picker is gone. ⌘Z after this is the app's
   // undo, not a keystroke into a date input that is still focused.
-  await panel(this).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await anyPanel(this).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 /** A day and a time of day, sent together — the time box is what a person
@@ -201,7 +205,7 @@ When(
  *  the button, which then names the gesture, is still what writes. */
 When("I take the time off in the date picker", async function (this: OlaiWorld) {
   await this.press(this.frontLane().locator(DATE_PICKER_NO_TIME));
-  await this.page.locator(DATE_PICKER_NO_TIME).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(DATE_PICKER_NO_TIME).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 When("I submit the date while updates are delayed", async function (this: OlaiWorld) {

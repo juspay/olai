@@ -84,13 +84,13 @@ When("I open the agenda", async function (this: OlaiWorld) {
 When("I follow the agenda link", async function (this: OlaiWorld) {
   // On a phone the column is behind the burger; on a laptop this does nothing.
   await this.showSidebar();
-  await this.press(this.page.locator(AGENDA_LINK));
+  await this.press(this.wholeWindow().locator(AGENDA_LINK));
 });
 
 /** ...and the same door on the folded strip of icons, landed in the tab in
  *  front. */
 When("I open the Agenda from the rail", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(RAIL_AGENDA));
+  await this.press(this.wholeWindow().locator(RAIL_AGENDA));
   await this.frontLane().locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -155,7 +155,7 @@ Then("the agenda draws no file headings", async function (this: OlaiWorld) {
     .locator(AGENDA_SPINE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.page.locator(`${AGENDA_PAGE} ${DAY_GROUP}`).count(),
+    await this.wholeWindow().locator(`${AGENDA_PAGE} ${DAY_GROUP}`).count(),
     0,
     "the agenda heads a day with the outline its rows came from",
   );
@@ -237,8 +237,7 @@ Then(
 Then(
   "the agenda notes {string}",
   async function (this: OlaiWorld, said: string) {
-    await this.page
-      .locator(AGENDA_QUIET)
+    await this.wholeWindow().locator(AGENDA_QUIET)
       .filter({ hasText: said })
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -264,7 +263,7 @@ Then(
     // A menu write returns before its server revision reaches this page.
     // Wait for the promised absence, not just for the previous frame to draw.
     await this.waitUntil(
-      async () => (await this.page.locator(`${AGENDA_PAGE} ${nodeSelector(id)}`).count()) === 0,
+      async () => (await this.wholeWindow().locator(`${AGENDA_PAGE} ${nodeSelector(id)}`).count()) === 0,
       `the node "${id}" to leave the agenda`,
     );
   },
@@ -390,12 +389,11 @@ const expectMark = async (
   face: string,
   shown: number,
 ): Promise<void> => {
-  await world.page
-    .locator(AGENDA_OWED)
+  await world.wholeWindow().locator(AGENDA_OWED)
     .first()
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.expectChromeAttribute(AGENDA_OWED, "data-owed", face, "the agenda entry");
-  const chip = world.page.locator(AGENDA_COUNT).first();
+  const chip = world.wholeWindow().locator(AGENDA_COUNT).first();
   await world.waitUntil(
     async () => (await chip.innerText().catch(() => "")).trim() === String(shown),
     `the agenda entry to show "${shown}"`,
@@ -460,7 +458,7 @@ Then("the agenda entry is quiet", async function (this: OlaiWorld) {
 Then("the agenda entry wears no count", async function (this: OlaiWorld) {
   await this.expectChromeAttribute(AGENDA_OWED, "data-owed", "quiet", "the agenda entry");
   assert.strictEqual(
-    await this.page.locator(AGENDA_COUNT).count(),
+    await this.wholeWindow().locator(AGENDA_COUNT).count(),
     0,
     "the agenda entry wears a count with nothing owed behind it",
   );
@@ -479,8 +477,7 @@ Then(
  *  a number, and news that went out when the sidebar was put away would be news
  *  nobody could act on. */
 Then("the rail's agenda icon is on fire", async function (this: OlaiWorld) {
-  await this.page
-    .locator(RAIL_AGENDA)
+  await this.wholeWindow().locator(RAIL_AGENDA)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.expectChromeAttribute(RAIL_AGENDA, "data-owed", "overdue", "the rail's agenda icon");
 });

@@ -20,8 +20,8 @@
  * is unique in a SET but not on a SCREEN: two panes showing one file draw every
  * row of it twice, so "the bullet of `knobs`" is a question that needs to say
  * which pane before it has an answer. `OlaiWorld.pane(i)` is one column and
- * `OlaiWorld.everywhere()` is the whole page; both are the world's, because a
- * pane locator is not a drag concern.
+ * `OlaiWorld.frontLane()` is the page in front; both are the world's, because
+ * a pane locator is not a drag concern.
  */
 
 import type { Locator } from "playwright";
