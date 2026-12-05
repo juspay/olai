@@ -31,11 +31,12 @@ Show
 } from "solid-js"
 
 import { Offline } from "@olai/web/client/connection/Offline.tsx"
+import { PluginChange } from "@olai/web/client/connection/PluginChange.tsx"
 import { watchFocus } from "@olai/web/client/connection/focus.ts"
 import { Panes } from "olai-plugin-layout/pane/Panes.tsx"
 import { PluginBanners } from "./Chrome.tsx"
 import { PluginsMounted } from "./Mounted.tsx"
-import { connectionCard, connectionReadout, rosterChanging } from "@olai/web/client/wire.ts"
+import { connectionCard, connectionReadout, pluginsChanging, rosterChanging } from "@olai/web/client/wire.ts"
 import { desktop } from "./layout/live.ts"
 import { drawerOpen as menuOpen,setDrawerOpen as setMenuOpen,sidebarOpen,toggleSidebar } from "./layout/live.ts"
 import { SHELL_LONE,SHELL_SPLIT } from "olai-plugin-layout/sheet"
@@ -84,8 +85,12 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
           human's §5b ruling). It is drawn beside the chrome rather than inside
           the page's arm because it covers the chrome too; WHERE it sits in this
           composition decides nothing about what it paints over, because it is a
-          `<dialog>` in the top layer rather than a box with a number on it. */}
-      <Offline readout={connectionReadout()} memory={focus} rosterChanging={rosterChanging} card={connectionCard} />
+          `<dialog>` in the top layer rather than a box with a number on it.
+          The roster change it is urged by is the page's FIRST composition
+          only: every later one is a plugin change, and the plugin card says
+          that one (`./connection/PluginChange.tsx`, juspay/olai#769). */}
+      <Offline readout={connectionReadout()} memory={focus} rosterChanging={() => rosterChanging() && !pluginsChanging()} card={connectionCard} />
+      <PluginChange changing={pluginsChanging} memory={focus} status={() => connectionReadout().status} card={connectionCard} />
       <For each={props.slots.read(overlays)}>{({value: Overlay})=><Overlay
         toggleDirectory={()=>{if(desktop())toggleSidebar();else setMenuOpen(!menuOpen())}}
       />}</For>

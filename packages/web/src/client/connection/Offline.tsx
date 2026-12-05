@@ -28,17 +28,21 @@
  * ONE OF THE THREE IS HELD BACK, and only the drop nobody asked for. The
  * readout carries `presentingDown` — kolu's grace-windowed "not live"
  * (kolu#2312) — so a drop the wire heals in well under a second never presents
- * the card, and `retired` presents at once. A roster change this app itself
- * asked for (`wire.ts`'s `rosterChanging`) is the exception: it freezes
- * IMMEDIATELY, exactly as it did before the grace existed — and that is
- * load-bearing, not conservative, because the freeze is also the owner of the
- * keyboard hand-back ({@link handBackFocus}): the redial opens the dialog, takes
- * the keyboard, and hands it back when the wire lands. A grace there would
- * remove that lifetime and leave a remounted control holding nothing. The
- * DOORS disagree with the overlay here on purpose: `./reaching.ts` stays
- * instantaneous, because a question sent down a socket that is mid-redial is a
- * question wasted, while a full-screen alarm for the same blink is noise — two
- * clocks for two costs.
+ * the card, and `retired` presents at once. The page's FIRST composition — the
+ * page loading its plugins — is the exception (`wire.ts`'s `rosterChanging`,
+ * handed in only until the page has followed its first roster): it freezes
+ * IMMEDIATELY, and that is load-bearing, not conservative, because the freeze
+ * is also the owner of the keyboard hand-back ({@link handBackFocus}).
+ *
+ * A PLUGIN CHANGE AFTER THAT IS NOT THIS CARD'S. Switching a plugin on or off
+ * keeps the standing wire until the new one is open, so nothing here is down
+ * for it: `./PluginChange.tsx` says it, in its own words, and a plugin change
+ * no longer urges this card. If the wire does drop during one, that is a real
+ * drop, graced like any other, and it reads `Connection lost`. The DOORS
+ * disagree with the overlay on purpose: `./reaching.ts` stays instantaneous,
+ * because a question sent down a socket that is mid-redial is a question
+ * wasted, while a full-screen alarm for the same blink is noise — two clocks
+ * for two costs.
  *
  * DISMISSAL IS ONLY THE WIRE COMING BACK. There is no close button, `Escape`
  * is refused (`onCancel`), and nothing under it can take a keystroke. The one

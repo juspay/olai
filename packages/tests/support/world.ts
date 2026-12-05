@@ -758,6 +758,10 @@ export const RETIRED_GIT_READOUT = "[data-git]";
  *  (`client/connection/Offline.tsx`). `data-connection` on it is the state that
  *  froze it, in the pill's own spelling. */
 export const OFFLINE = selector(TESTID.offline);
+/** THE PLUGIN CARD: up while the page changes which plugins it runs, with
+ *  every key and press stopped (`client/connection/PluginChange.tsx`). A
+ *  popover, so it is in the document always and visible only while up. */
+export const PLUGIN_CHANGE = selector(TESTID.pluginChange);
 /** The button in that surface, and in the fault card — one control, one name. */
 export const RELOAD = selector(TESTID.reload);
 /** In the whole app's place: the CLIENT threw while drawing, and the boundary
@@ -3237,32 +3241,45 @@ export class OlaiWorld extends World {
     }
   }
 
-  /** THE WIRE IS LIVE: the connection card says `live`. Turning a plugin on
-   *  or off, or approving one, changes the roster, and the app closes and
-   *  reopens its socket for it with the page frozen for the whole redial — a
-   *  freeze that swallows every key (`@olai/web`'s
-   *  `client/connection/Offline.tsx`). A step that causes one ends here, so
-   *  the step after it is not pressing into the freeze.
+  /** THE WIRE IS LIVE AND THE PAGE TAKES INPUT: the connection card says
+   *  `live` and the plugin card is down. Turning a plugin on or off, or
+   *  approving one, changes the roster, and while the page changes which
+   *  plugins it runs the plugin card is up and every key and press is stopped
+   *  (`@olai/web`'s `client/connection/PluginChange.tsx`) — usually with the
+   *  connection `live` the whole time, since the standing socket is kept
+   *  until its replacement opens. A step that causes one ends here, so the
+   *  step after it is not pressing into the card.
    *
-   *  ONLY `live` PASSES, and a failure says what the card said instead: its
-   *  last `data-connection`, and for `degraded` the health dot's
-   *  `aria-label`, its own sentence for what is wrong (`Partly connected`
-   *  and the readouts beside it). The dot is drawn in every shape of the app;
-   *  the readout that lists the stopped streams by name is drawn only inside
-   *  its open popover on a desktop. The card is read where it is, never
-   *  waited for — a read with no limit on a card that has left the document
-   *  would never return — so a page with no card is reported as that at the
-   *  deadline. */
+   *  ONLY `live` WITH THE CARD DOWN PASSES, and a failure says what the
+   *  connection card said instead: its last `data-connection`, and for
+   *  `degraded` the health dot's `aria-label`, its own sentence for what is
+   *  wrong (`Partly connected` and the readouts beside it), or that it was
+   *  `live` with the plugin card still up. The dot is drawn in every shape of
+   *  the app; the readout that lists the stopped streams by name is drawn
+   *  only inside its open popover on a desktop. The cards are read where they
+   *  are, never waited for — a read with no limit on a card that has left the
+   *  document would never return — so a page with no card is reported as
+   *  that at the deadline. */
   async connectionLive(describe = "the wire to be live", timeout = HYDRATION_TIMEOUT): Promise<void> {
     let seen = "no connection card in the document"
     try {
       await this.waitUntil(async () => {
         seen = await this.connectionSeen()
-        return seen === "live"
+        if (seen !== "live") return false
+        if (!(await this.pluginCardUp())) return true
+        seen = "live, with the plugin card still up"
+        return false
       }, describe, timeout)
     } catch (error) {
       throw new Error(`${error instanceof Error ? error.message : String(error)}; the connection card last said: ${seen}`)
     }
+  }
+
+  /** Whether the plugin card is up right now, read without waiting. */
+  async pluginCardUp(): Promise<boolean> {
+    const card = this.wholeWindow().locator(PLUGIN_CHANGE).first()
+    if ((await card.count()) === 0) return false
+    return await card.isVisible()
   }
 
   /** What the connection card says right now, read without waiting: its

@@ -257,16 +257,16 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     if (await armed.isEnabled().catch(() => false)) await tap(armed)
     return false
   }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
-  // WAITED FOR THE SERVE'S ANSWER, THEN FOR A LIVE WIRE. An approval moves
-  // the roster, a moved roster redials the tab, and a key pressed during the
-  // redial is swallowed by the connection card over the frozen page. The
-  // page's stage leaves the undecided ones (*review*, *paused*, *building*)
-  // only when the serve says how the plugin stands — on, or short of
-  // something — so waiting for it first narrows the window in which a live
-  // wire is about to drop again. It does not close it: a redial can still
-  // start after this returns, and that belongs with issue 769. (One failing
-  // run, read with the serve's debug log, redialled once after the decision
-  // and again after the plugin's server half mounted.)
+  // WAITED FOR THE SERVE'S ANSWER, THEN FOR A LIVE WIRE AND THE PLUGIN CARD
+  // DOWN. An approval moves the roster, a moved roster changes the tab's
+  // plugins, and a key pressed meanwhile is stopped by the plugin card over
+  // the page. The page's stage leaves the undecided ones (*review*, *paused*,
+  // *building*) only when the serve says how the plugin stands — on, or short
+  // of something — so waiting for it first narrows the window in which the
+  // card is about to go up again. It does not close it: a change can still
+  // start after this returns. (One failing run, read with the serve's debug
+  // log, changed once after the decision and again after the plugin's server
+  // half mounted.)
   const stage = pageFor(this, word).first()
   await this.waitUntil(async () => {
     const now = await stage.getAttribute("data-stage", { timeout: 1_000 }).catch(() => null)

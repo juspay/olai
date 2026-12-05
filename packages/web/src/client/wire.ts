@@ -199,6 +199,21 @@ export const rosterChanging = (): boolean => {
   const want = wantedSignature()
   return want !== undefined && want !== rosterSettled()
 }
+/** The page has finished following the first roster its socket published —
+ *  composed it, or found the bootstrap had already. Before that the page is
+ *  still LOADING: the bootstrap composes from the serve's boot selection, and
+ *  the first published roster can differ from it only in the mount counts the
+ *  boot selection cannot know, which is page load, not a plugin change. */
+const [rosterFollowed, setRosterFollowed] = createSignal(false)
+/**
+ * A PLUGIN CHANGE IN FLIGHT on a page that has composed once — what the
+ * plugin card (`./connection/PluginChange.tsx`) is up for. Until the first
+ * published roster is followed the page is loading, and that is the outage
+ * card's to draw (`./connection/Offline.tsx`); every roster change after it is
+ * a person, or another tab, changing which plugins run. (`rosterSettled` is
+ * first written when the BOOTSTRAP composition ends, which is still the load.)
+ */
+export const pluginsChanging = (): boolean => rosterChanging() && rosterFollowed()
 
 /** Hold the freeze for an imperative redial — a retry, or the bootstrap. */
 const whileRosting = async (run: () => Promise<void>): Promise<void> => {
@@ -536,9 +551,13 @@ runWithOwner(null, () => createRoot(() => {
         // republish that says nothing new. Keeping the wire is the point: every
         // standing subscription on the page survives.
         settle()
+        setRosterFollowed(true)
         return
       }
-      void rerost(want, signs).then(settle)
+      void rerost(want, signs).then(() => {
+        settle()
+        setRosterFollowed(true)
+      })
     },
     // NAMED, because this one has no component above it: a diagnostic about a
     // detached scope says "effect" and nothing else without it.

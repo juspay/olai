@@ -34,7 +34,7 @@
  * something else entirely (it is sealed inside the chat panel, which rides at
  * 30). Nothing was broken and nothing could be read.
  *
- * ## The THREE things above this table, and why they are not in it
+ * ## The FOUR things above this table, and why they are not in it
  *
  * A modal `<dialog>` — one opened with `showModal()` rather than with `show()`
  * or the `open` attribute — is in the browser's TOP LAYER: above every
@@ -52,6 +52,19 @@
  *   - the keyboard-shortcuts sheet it opens (`.../palette/Shortcuts.tsx`),
  *   - the offline freeze (`connection/Offline.tsx`), which arrives last
  *     whenever it arrives at all.
+ *
+ * THE FOURTH IS NOT MODAL: the plugin card (`connection/PluginChange.tsx`), up
+ * while this page changes which plugins it runs. It is a `popover="manual"`,
+ * which enters the top layer without making anything inert — a modal's way in
+ * and out restyles the whole document, twice per switch — so its promise that
+ * nothing underneath is touched is kept by listeners on the WINDOW rather than
+ * by the browser. That is also why a modal standing underneath it does not
+ * open a hole: the palette, open when a switch begins, makes the popover inert
+ * and so untouchable, but the window hears every press and key before the
+ * palette does. It enters on a roster frame, a MESSAGE, so it stands over
+ * whatever was open; nothing can enter over it without a gesture, and it
+ * stops every gesture. It is shown with `showPopover`, not `showModal`, and is
+ * on neither of the sweep's lists below.
  *
  * **NOTHING ENTERS OVER THE FREEZE**, and it is worth saying why rather than
  * arranging it. Dialogs stack in the order they were opened, so a palette
