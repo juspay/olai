@@ -419,6 +419,26 @@ Feature: Saying something to a chat without opening it
     And the Chats row "order" stands "idle"
     And the page has not reloaded
 
+  # A FOLD FOLDED SHUT holds no seat, so with its outline in front the chat
+  # falls asleep under the box; the box was opened while it was awake, since
+  # Say is offered on awake chats only. `Enter` wakes it and sends.
+  @node-idle-fast
+  Scenario: A chat that falls asleep under the box, its fold shut and its outline in front, is said to be asleep, and Enter wakes it and sends
+    When I ask the agent "remember the alcove"
+    And the agent is idle
+    And I close the agent fold
+    And I press Say on the Chats row "order"
+    Then the line above Enter means "asleep"
+    When I type "wake up and answer" into the palette
+    And I press "Enter"
+    Then the Say turns show "you said: wake up and answer"
+    And the Chats row "order" stands "idle"
+    When I press "Escape"
+    And I open the agent fold again
+    Then the agent has answered "wake up and answer" exactly once
+    And the agent has answered "remember the alcove" exactly once
+    And there should be no page errors
+
   # PUT TO SLEEP BY HAND while the box is open: from a second browser tab,
   # which is how a person with two windows does it — the palette is modal in
   # the one it is open in.

@@ -47,8 +47,9 @@ import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
 import { chatsList } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
-import { agentReadings, joinConversation, keptAddress, rowUnsent, type AgentReadings } from "./reading.ts"
-import { conversingOf, LOOK, sendable } from "./roster.ts"
+import { agentReadings, joinConversation, rowUnsent, type AgentReadings } from "./reading.ts"
+import { conversingAt, leaseChat } from "./held-chat.ts"
+import { LOOK, sendable } from "./roster.ts"
 import { heldWhole, lastTwoTurns, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
@@ -61,28 +62,8 @@ export const sayChoice = (key: string): string => `say-${key}`
 const NONE: ReadonlyArray<PaletteOption> = []
 const NO_OPTIONS: Accessor<ReadonlyArray<PaletteOption>> = () => NONE
 
-/** The conversation a chat has to send into, while it has one. */
-const conversingAt = (agents: Roster, key: string): Conversing | null => {
-  const row = agents.at(key)
-  return row === undefined ? null : conversingOf(row)
-}
-const samePair = (a: Conversing | null, b: Conversing | null) => a?.agent === b?.agent && a?.session === b?.session
 /** A conversation's draft, the one its own box reads. */
 const draftOf = (readings: AgentReadings, to: Conversing) => draftIn(readings.ui(to).messages, to)
-
-/**
- * THE HELD CONVERSATION, leased for as long as the calling owner stands: the
- * same key `awakeLeases` holds it by, so this is the object chat's activation
- * already has, and a second lease of it, not a second subscription.
- */
-const leaseChat = (readings: Accessor<AgentReadings | undefined>, agents: Roster, key: string): Accessor<Chat | null> => {
-  const pair = createMemo(() => conversingAt(agents, key), { equals: samePair, name: "say.pair" })
-  return createMemo(() => {
-    const held = readings()
-    const to = pair()
-    return held === undefined || to === null ? null : untrack(() => held.conversation(keptAddress(to), to))
-  }, { name: "say.chat" })
-}
 
 /** What a chat is called, as its row in **Chats** calls it. */
 const nameOf = (agents: Roster, key: string): string => {

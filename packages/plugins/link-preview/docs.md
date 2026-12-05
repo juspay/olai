@@ -15,7 +15,7 @@ A card opens for a link a click would follow to somewhere inside olai, and olai 
 | a document, which is a `.md` file | its opening blocks |
 | a heading in a document | that section |
 | a footnote's number | the footnote[^footnote] |
-| a conversation with an agent | its last two turns |
+| a conversation with an agent | its last two turns[^asleep] |
 | a row that has a conversation on it | the conversation, not the row |
 | nothing | `Nothing at <address>`, and a line saying the target is missing or cannot be found |
 
@@ -42,6 +42,8 @@ Switching link previews off takes the cards away, and the links themselves keep 
 [^pointer]: No card opens for a tap, and none opens for keyboard focus on a device whose pointer is a finger, though a mouse on a device that has both still opens cards. None opens for a link that moves under a pointer that has not itself moved, because the page around it changed: move the pointer onto the link and the card opens.
 
 [^footnote]: A footnote's card opens on its number in a document, in an outline's note or in an agent's answer, and shows the footnote's text without its `↩`. Clicking the number closes the card and scrolls to the footnote, leaving the address alone.
+
+[^asleep]: An agent that is asleep has a card with where it lives, its name and **Asleep**, and none of its turns. Hovering a link to it never wakes it.
 
 [^size]: A card's size: titles and notes are drawn in full rather than cut short, and the card grows to fit them. Where a card would outgrow the window its body scrolls, so every paragraph stays reachable and the foot of the card stays visible.
 

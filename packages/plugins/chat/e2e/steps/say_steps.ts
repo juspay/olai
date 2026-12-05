@@ -475,6 +475,26 @@ When("I press Say on the Chats row {string}, marking the wire first", async func
   await this.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
+/** A HOVER ON A CHAT'S ROW in **Chats**, which draws the link preview's card
+ *  for the chat — found under **Asleep** when it sleeps. The pointer stays. */
+When("I hover the Chats row {string}", async function (this: OlaiWorld, name: string) {
+  await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
+  await chatsRow(this, name).hover();
+});
+
+/** ...with the wire marked first, so everything the hover asks the server is
+ *  counted by the step after. */
+When("I hover the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
+  await this.showSidebar();
+  await revealChat(this, this.nodeId(name));
+  const row = chatsRow(this, name);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  this.markWire();
+  wireFrom.set(this, this.socketAsks?.length ?? 0);
+  await row.hover();
+});
+
 const ALLOWED = ["conversation/seen", "nodes/named"];
 Then("the box asked the server about no conversation", async function (this: OlaiWorld) {
   const frames = (this.socketAsks ?? []).slice(wireFrom.get(this) ?? 0).filter((frame) => !ALLOWED.some((tag) => frame.includes(tag)));

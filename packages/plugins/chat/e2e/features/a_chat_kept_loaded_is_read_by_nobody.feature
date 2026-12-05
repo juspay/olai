@@ -535,3 +535,69 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     Then the agent has answered "after the deadline" exactly once
     And the agent has answered "before the deadline" exactly once
     And there should be no page errors
+
+  # ── a hover reads what is held, and wakes nothing ───────────────────────
+  #
+  # A hover on a chat's row draws its card, and the card reads the
+  # conversation chat's activation already holds for an awake chat: it is not
+  # somebody reading, and it asks the server nothing. A sleeping chat holds
+  # nothing, so its card says where it lives, its name and that it is asleep.
+
+  @node-idle-fast
+  Scenario: Hovering the row of a sleeping chat wakes nothing, and offers no Say
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "before the deadline"
+    Then the agent has answered "before the deadline" exactly once
+    When I close the agent fold
+    And I open the outline "yard.olai"
+    Then the agent "install" stands "asleep"
+    When I hover the Chats row "install"
+    Then the link preview contains "Asleep"
+    And the link preview does not contain "before the deadline"
+    And the agent "install" remains "asleep" across two idle deadlines
+    And the Chats row "install" offers no Say
+    And there should be no page errors
+
+  # HELD, NOT KEPT AWAKE: the card over an awake chat reads the conversation
+  # the activation holds, which is no reader, so the chat still sleeps at its
+  # deadline under the card. The card goes up while the chat works, which
+  # holds it awake on its own; the deadline starts when the work ends.
+  @node-idle-fast
+  Scenario: A card hovered over an awake chat does not keep it awake past its deadline
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "before the deadline"
+    Then the agent has answered "before the deadline" exactly once
+    When I ask the agent "hold"
+    Then the agent is working
+    When I close the agent fold
+    And I open the outline "yard.olai"
+    And I hover the Chats row "install"
+    Then the link preview contains "before the deadline"
+    When the agent is released
+    Then the agent "install" stands "asleep"
+    And there should be no page errors
+
+  @wire
+  Scenario: A hover on an awake chat's row shows its last two turns and asks the server about no conversation
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "the first of three"
+    Then the agent is idle
+    When I ask the agent "the second of three"
+    Then the agent is idle
+    When I ask the agent "the third of three"
+    Then the agent is idle
+    When I hover the Chats row "install", marking the wire first
+    Then the link preview contains "the third of three"
+    And the link preview contains "the second of three"
+    And the link preview does not contain "the first of three"
+    And the box asked the server about no conversation
+    And there should be no page errors
