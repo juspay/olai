@@ -624,6 +624,10 @@ export const ChatEntry = Schema.Union([
 ])
 export type ChatEntry = typeof ChatEntry.Type
 
+/** The wire's own equality for a row: two values that say the same thing are
+ *  the same row, however many times the row was shipped. */
+export const sameEntry = Schema.toEquivalence(ChatEntry)
+
 /**
  * ONE PIECE OF A ROW STILL BEING SAID — the wire's unit while an answer
  * streams, and the reason a five-paragraph answer costs the socket five

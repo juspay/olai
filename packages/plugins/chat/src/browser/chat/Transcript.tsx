@@ -85,6 +85,7 @@ import { facedAt } from "./speakers.ts"
 import type { Faced } from "./Speaker.tsx"
 import { sentOf } from "./spawn.ts"
 import type { Chat } from "./state.ts"
+import { holdEntry } from "./held.ts"
 
 /** A question still waiting on somebody — `./AskForm.tsx`'s row with its own
  *  flag still on. The one thing a press of the attention banner is looking
@@ -404,7 +405,9 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
         <Show when={!markdownWaiting()}>
         <For each={drawnRows()}>
           {(key) => {
-            const entry = props.chat.entry(key)
+            // HELD while it says the same thing (`./held.ts`): a re-shipped
+            // row wakes nothing below.
+            const entry = holdEntry(props.chat.entry(key))
             /** The row drawn directly ABOVE this one, and the only thing a
              *  lane needs that a row cannot see for itself — which is the
              *  whole reason the lane is decided out here rather than inside
