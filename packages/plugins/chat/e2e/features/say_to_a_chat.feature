@@ -177,6 +177,29 @@ Feature: Saying something to a chat without opening it
       | 1280  | 1400   |
       | 390   | 844    |
 
+  # THE BOX IS CAPPED at about the height it had before the scrolling fix, on
+  # a wide window: longer turns scroll inside the reading area. A narrow
+  # window keeps its sheet, pinned top and bottom.
+  Scenario Outline: The box is no taller than its cap at <width> by <height>
+    When I ask the agent "flood"
+    And the agent is idle
+    And I ask the agent "twice"
+    And the agent is idle
+    And the window is <width> by <height>
+    And I press Say on the Chats row "order"
+    Then the Say turns show "said the same thing twice."
+    And the box is no taller than its cap
+    And the Say turns are the one thing in the box that scrolls
+    And the box does not scroll
+    And the palette's footer is inside the window
+    And the palette's footer ends at the bottom of the box
+    And the Say turns stand at their end
+
+    Examples:
+      | width | height |
+      | 1440  | 900    |
+      | 1280  | 1400   |
+
   Scenario Outline: The send buttons stay in the window at <width> by <height>
     When I ask the agent "flood"
     And the agent is idle

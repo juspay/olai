@@ -81,6 +81,8 @@ Three doors open one box inside the palette: **Say** on a chat's row in **Chats*
 
 While the box is aimed, the chat's name stands in front of what you type, in the line above `Enter`, and on both send buttons. Under the line you type on, a scrolling area draws that chat's last two turns in full, and follows a reply as it is written. Above the oldest of them it says **Earlier messages are in the chat itself.**
 
+On a desktop the box stops at 490 pixels at the default text size, or the window if shorter; longer turns scroll inside it.
+
 The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says what that agent said about a message sent while it works ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
 
 An agent that ends its turn for your message, or that has not said what it does, is drawn with a warning glyph and in a heavier weight, not by colour alone.

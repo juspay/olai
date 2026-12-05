@@ -287,6 +287,15 @@ Then("the box does not scroll", async function (this: OlaiWorld) {
   assert.ok(at.height <= at.client + 1, `the box holds ${at.height}px in ${at.client}px`);
 });
 
+/** THE BOX'S CAP on a wide window: 490 px, the height it had before the
+ *  scrolling fix, which is the one number the palette's dialog carries
+ *  (`olai-plugin-navigation`'s `Palette.tsx`). Read off the page. */
+const BOX_CAP = 490;
+Then("the box is no taller than its cap", async function (this: OlaiWorld) {
+  const height = await box(this).evaluate((palette) => palette.closest("dialog")!.getBoundingClientRect().height);
+  assert.ok(height <= BOX_CAP + 1, `the box is ${Math.round(height)}px tall, past its ${BOX_CAP}px cap`);
+});
+
 const footerOf = (world: OlaiWorld) => world.wholeWindow().locator(selector(NAV.paletteFooter));
 
 Then("the palette's footer ends at the bottom of the box", async function (this: OlaiWorld) {

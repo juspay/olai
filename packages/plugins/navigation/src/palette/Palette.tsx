@@ -164,6 +164,15 @@ let paletteRevision = 0
  *  a command, a step, a toggle — draws no link and is unchanged. */
 const TAKEN_AS_PLACES = { [GOES_TO_PLACES]: "" }
 
+/** THE BOX'S HEIGHT ON A DESKTOP: no taller than the window under its top,
+ *  nor than 27.25rem, the height the box had before its body was handed the
+ *  room left — 490 px at olai's default text size, whose root is 18 px
+ *  (`@olai/appearance`'s `sizes.ts`) — so a long body scrolls inside a box of
+ *  the size people knew instead of reaching for the window's foot. In `rem`,
+ *  it grows and shrinks with the text size as the rest of the box does. A
+ *  phone's sheet is pinned top and bottom and has no cap. */
+const BOX_HEIGHT = "md:max-h-[min(27.25rem,calc(100dvh-min(20vh,8rem)-0.75rem))]"
+
 export function Palette(props: {
   readonly goTo: (found: Finding) => void
   /**
@@ -1047,13 +1056,13 @@ export function Palette(props: {
         outside left to press.
 
         IT OWNS ITS HEIGHT, on every width: pinned top and bottom as a sheet on
-        a phone, and no taller than the window under its top on a desktop. It
-        is one column that scrolls nothing itself (`overflow: hidden`, never the
-        browser's `auto` for a dialog): its fixed rows keep their height and
-        the level's body takes what is left (`./LevelView.tsx`), so whatever
-        has to scroll scrolls in there. */}
+        a phone, and on a desktop no taller than the window under its top, nor
+        than its cap (`BOX_HEIGHT`). It is one column that scrolls nothing
+        itself (`overflow: hidden`, never the browser's `auto` for a dialog):
+        its fixed rows keep their height and the level's body takes what is
+        left (`./LevelView.tsx`), so whatever has to scroll scrolls in there. */}
     <dialog
-      class="fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] md:max-h-[calc(100dvh-min(20vh,8rem)-0.75rem)]"
+      class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] ${BOX_HEIGHT}`}
       aria-label="Command palette"
       {...TAKEN_AS_PLACES}
       // A press OUTSIDE puts it away, which is what the full-screen scrim

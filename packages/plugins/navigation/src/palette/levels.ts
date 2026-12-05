@@ -112,10 +112,12 @@ export interface PaletteValue extends LevelBase {
    *  options draws no list at all.
    *
    *  IT IS GIVEN THE ROOM THE BOX HAS LEFT. The palette's box owns the height
-   *  on every width (the window, less its top and a margin); its typed line
-   *  and its footer keep theirs, and the body is a flex column handed what
-   *  remains. A body states no height of its own: the one thing in it that
-   *  scrolls takes `min-h-0 flex-1` and scrolls inside that room.
+   *  on every width: the window less its top and a margin, and on a desktop
+   *  no more than its cap (`./Palette.tsx`'s `BOX_HEIGHT`), so that room is
+   *  capped too. Its typed line and its footer keep theirs, and the body is a
+   *  flex column handed what remains. A body states no height of its own: the
+   *  one thing in it that scrolls takes `min-h-0 flex-1` and scrolls inside
+   *  that room.
    *
    *  THERE IS NO FLOOR. In a window too short for it, that scroller is given
    *  no room at all and gives way first; the typed line, the body's own fixed
