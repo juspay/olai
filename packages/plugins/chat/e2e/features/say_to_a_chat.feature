@@ -130,12 +130,16 @@ Feature: Saying something to a chat without opening it
     Then the Say turns show "still working 6"
     And the Say turns stay where I left them
 
-  # A CHAT SHAPED LIKE A REAL ONE from here on: more than two turns before the
-  # box opens, a long reply and a tool call. With two turns already in the box,
-  # a send drops the oldest from its top, and the area is shorter for a moment
-  # before the new words make it taller again.
-  Scenario: With two turns before it, a plain message sent from the box is followed to the end of its reply
+  # A CHAT SHAPED LIKE A REAL ONE: turns already in the box before it opens, a
+  # long reply, and a tool call (the first scenario has three turns, the
+  # middle one a tool call; the scrolling ones have a tool call in the box).
+  # With two turns already in the box, a send drops the oldest from its top,
+  # and the area is shorter for a moment before the new words make it taller
+  # again.
+  Scenario: With three turns before it, one a tool call, a plain message sent from the box is followed to the end of its reply
     When I ask the agent "flood"
+    And the agent is idle
+    And I ask the agent "twice"
     And the agent is idle
     And I ask the agent "flood"
     And the agent is idle
@@ -200,6 +204,24 @@ Feature: Saying something to a chat without opening it
       | width | height |
       | 390   | 844    |
       | 700   | 1000   |
+
+  # NO FLOOR FOR THE TWO TURNS: in a window too short for them they get no
+  # room at all, and what the box is for — the typed line and the send — is
+  # still in the window and still sends.
+  Scenario: In a window too short for the two turns, the box still sends
+    When I ask the agent "flood"
+    And the agent is idle
+    And the window is 1280 by 250
+    And I press Say on the Chats row "order"
+    Then the Say turns get no room for a line
+    And the palette's footer is inside the window
+    And the box does not scroll
+    When I type "sent from a short window" into the palette
+    And I press "Enter"
+    # THE SEND, read where the short window still shows it: the chat's row
+    # in the sidebar, and the emptied box.
+    Then the Chats row "order" says Sent
+    And the Say box holds ""
 
   # ── answers ───────────────────────────────────────────────────────────
 

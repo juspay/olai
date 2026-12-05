@@ -1447,6 +1447,23 @@ Then(
   },
 );
 
+/** BACK TO THE END BY HAND, to the very top the transcript last jumped to
+ *  when nothing has grown since: the reader is following again. */
+When("I scroll the transcript back to its end", async function (this: OlaiWorld) {
+  await scrollOf(this, Number.MAX_SAFE_INTEGER);
+  await this.waitForFrame();
+});
+
+/** ...ASKED AFTER THE REPLY IS OVER, which is the half the step above cannot
+ *  say: that one is satisfied the first moment the pane is near its end.
+ *  Here two frames are drawn for whatever the last words moved, and the pane
+ *  is read once, at its end exactly. */
+Then("once the reply is over the transcript stands at its end", async function (this: OlaiWorld) {
+  await this.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  const at = await scrollOf(this);
+  assert.ok(at.overflow > 0 && at.fromBottom <= 2, `the transcript stands ${Math.round(at.fromBottom)}px short of its end`);
+});
+
 // ── refusals ───────────────────────────────────────────────────────────
 
 Then("the chat shows a refusal", async function (this: OlaiWorld) {
@@ -1811,6 +1828,13 @@ const heldTool = (world: OlaiWorld) => world.chat(CHAT_TOOL).first();
 
 When("I unfold the tool call", async function (this: OlaiWorld) {
   await heldTool(this).locator(CHAT_TOOL_FOLD).click();
+});
+
+/** ...and shut again, the detail gone from the transcript above whatever is
+ *  still being written under it. */
+When("I fold the tool call shut", async function (this: OlaiWorld) {
+  await heldTool(this).locator(CHAT_TOOL_FOLD).click();
+  await heldTool(this).locator(CHAT_TOOL_DETAIL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 Then(

@@ -1582,6 +1582,42 @@ Feature: Talking to a node agent
     Then the agent is idle
     And the transcript has stayed where I left it
 
+  # THE FOLLOWER IS SHARED with the quick send box (`chat/follow.ts`). A
+  # tool's detail folding shut above a reply still being written makes the
+  # pane shorter, and the browser lowers the top to fit: that is not the
+  # reader, and the pane keeps following.
+  @scratch:chat
+  Scenario: A tool's detail folded shut above a reply still being written leaves the fold following it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "flood"
+    Then the agent is idle
+    When I ask the agent "twice"
+    Then the agent is idle
+    When I unfold the tool call
+    Then the tool call's detail is shown
+    When I ask the agent "talkative"
+    Then the chat eventually shows "still working 2"
+    When I fold the tool call shut
+    Then the agent is idle
+    And once the reply is over the transcript stands at its end
+
+  # A reader who scrolls away and back to the very end, with nothing grown in
+  # between, lands on the top the pane last jumped to: that is following
+  # again, and the next reply is followed.
+  @scratch:chat
+  Scenario: Scrolling away and back to the end follows the next reply again
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "flood"
+    Then the agent is idle
+    And the transcript is scrolled to the newest line
+    When I scroll the transcript to the top
+    And I scroll the transcript back to its end
+    And I ask the agent "flood"
+    Then the agent is idle
+    And once the reply is over the transcript stands at its end
+
   @scratch:chat
   Scenario: Opening a conversation with a transcript lands on the newest line
     When I open the "claude" agent on node "kitchen"

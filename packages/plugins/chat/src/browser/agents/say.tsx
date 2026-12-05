@@ -190,7 +190,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   createEffect(inner, (element) => {
     if (element === undefined || area === undefined) return
     const host = area
-    follower.watch(element)
+    follower.watchContent(element)
     follower.watch(host)
     follower.jump(true)
     return () => { follower.unwatch(element); follower.unwatch(host) }
@@ -201,10 +201,12 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   return <ConversationUIProvider value={props.chat.ui}>
     <WaitingFormsProvider value={createWaitingForms()}>
     <ElapsedProvider live={props.chat.state().status === "thinking"}>
-      <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4 py-2`}
+      {/* NO FLOOR: the area takes what the box has left and gives all of it
+          in a short window, so its padding is the rows', not its own. */}
+      <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4`}
         data-testid={TESTID.chatSayTurns}
         onScroll={follower.scrolled}>
-        <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2">
+        <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2 py-2">
           <Show when={turns().earlier}>
             <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>
           </Show>

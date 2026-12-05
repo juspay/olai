@@ -115,7 +115,13 @@ export interface PaletteValue extends LevelBase {
    *  on every width (the window, less its top and a margin); its typed line
    *  and its footer keep theirs, and the body is a flex column handed what
    *  remains. A body states no height of its own: the one thing in it that
-   *  scrolls takes `min-h-0 flex-1` and scrolls inside that room. */
+   *  scrolls takes `min-h-0 flex-1` and scrolls inside that room.
+   *
+   *  THERE IS NO FLOOR. In a window too short for it, that scroller is given
+   *  no room at all and gives way first; the typed line, the body's own fixed
+   *  lines and the footer keep theirs, so a submit is still in the window. A
+   *  body that keeps padding on its scroller keeps that much, so it puts it on
+   *  what the scroller holds. */
   readonly body?: () => JSX.Element
   /**
    * A SECOND WAY TO SUBMIT, named: drawn as a second button beside the first

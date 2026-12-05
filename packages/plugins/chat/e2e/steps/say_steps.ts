@@ -313,6 +313,13 @@ Then("the Say turns start under the typed line", async function (this: OlaiWorld
   assert.ok(gap <= 2, `${Math.round(gap)}px stand between the typed line and the two turns`);
 });
 
+/** THE TWO TURNS GIVE WAY FIRST: in a window too short for them their area is
+ *  drawn with less room than one line of text takes. */
+Then("the Say turns get no room for a line", async function (this: OlaiWorld) {
+  const room = await this.wholeWindow().locator(TURNS).evaluate((turns) => turns.clientHeight);
+  assert.ok(room < 20, `the two turns are given ${room}px, which holds a line`);
+});
+
 // ── answers ─────────────────────────────────────────────────────────────
 
 const QUESTION = selector(TESTID.chatSayQuestion);
