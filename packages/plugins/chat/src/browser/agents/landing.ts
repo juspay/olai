@@ -53,6 +53,7 @@ export const surfaceOf = (
 ): void => {
   createEffect(() => held.read(), landing => {
     if (landing === undefined) return
-    return landing.surface(element, shown)
+    const withdraw = landing.surface(element, shown)
+    return withdraw
   }, { name: "chats.surface" })
 }
