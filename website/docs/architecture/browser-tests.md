@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,831 entries in 353 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,843 entries in 353 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,831 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,843 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -112,7 +112,7 @@ One row per group of feature files.
 | Zoom, breadcrumbs and folds | 37 | Zooming into a node, folds remembered across a visit, and a permalink whose node is deleted or moved. |
 | The row menu | 42 | The `•••` groups and submenus by mouse, keyboard and touch, and the order in which overlays dismiss. |
 | Search and filtering | 68 | Queries through the real boxes, results that change while the query is open, and narrowing a page in place. |
-| The palette | 71 | Levels and crumbs, value levels, validation, a refused second submit, a step with no second way, modality, and a write whose answer is late. |
+| The palette | 73 | Levels and crumbs, value levels, validation, a refused second submit, a step with no second way, modality, a refusal over a full list, and a write whose answer is late. |
 | Tabs | 78 | Opening, closing, reordering, pinning, per-tab history and scroll, phones, and panes retained across a switch. |
 | Panes, the sidebar and pins | 133 | A second pane with its own navigation, resizing, pinning a file, renaming or removing a pinned file, and where a press in the sidebar, the palette, a plugin's key or a notification lands. |
 | Addresses and links | 74 | What a click, a modifier click and the link menu do with every kind of link, missing targets, and plugin routes in history. |
@@ -127,8 +127,8 @@ One row per group of feature files.
 | A conversation | 221 | Sending, streaming, tool rows and diffs, a missing markdown renderer, refused writes, the newest rows drawn, the chat in the pane beside the page, and a restart with chats still live. |
 | Drafts, completions and context | 83 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
-| Questions and attention | 22 | A question with choices or free text, drafts kept per node, unread conversations, and what rings and what does not. |
-| Node agents | 311 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
+| Questions and attention | 30 | A question with choices or free text, drafts kept per node, unread conversations and the **Asleep** line's count of them, and what rings and what does not. |
+| Node agents | 313 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
 | Tool servers | 14 | Which servers a conversation names, one that fails to start, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
