@@ -33,15 +33,26 @@ Feature: A node agent's conversation unfolds in the outline
     And node agent "install" is unfolded
     And node agent "order" is unfolded
 
+  # A FOLD FOLDED SHUT HOLDS NO SEAT. Line `install … stands "asleep"` below
+  # asserted the old rule on `master` (the shut fold kept `install` idle); it
+  # changes because the human changed the rule. A shut fold still keeps its
+  # transcript and its unsent words, and opening it again wakes the chat.
   @node-idle-fast
-  Scenario: Folding retains the reading and leaving the page releases its idle hold
+  Scenario: A shut fold keeps its conversation but no seat, and opening it again wakes the chat
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
-    And I open the "claude" agent on node "order"
+    And I remember this conversation as "cabinet"
+    And I ask the agent "before folding"
+    Then the agent has answered "before folding" exactly once
+    When I open the "claude" agent on node "order"
     And the node agent's fold is ready
     And I fold node agent "install"
-    Then the agent "install" remains "idle" across two idle deadlines
+    Then the agent "install" stands "asleep"
     And the agent "order" remains "idle" across two idle deadlines
+    When I unfold node agent "install" under its row
+    Then the agent "install" stands "idle"
+    And the panel is in the remembered conversation "cabinet"
+    And the agent has answered "before folding" exactly once
     When I use the fold on node "order"
     And I ask the agent "still reading"
     Then the agent has answered "still reading" exactly once
@@ -68,8 +79,11 @@ Feature: A node agent's conversation unfolds in the outline
     And I reload the page
     Then no agent fold is open
 
+  # ONE DOOR, `Cmd`/`Ctrl` + `J`'s: the next chat waiting in the Chats list's
+  # order, here the first, `install`, though the latest banner names `order`.
+  # The human's decision; on `master` the press opened the newest, `order`.
   @alerts
-  Scenario: A notification opens the first waiting agent's own page even when the latest banner names another
+  Scenario: A notification opens the first waiting agent's own tab even when the latest banner names another
     Given the notification worker is ready
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
@@ -88,7 +102,8 @@ Feature: A node agent's conversation unfolds in the outline
     And the agent is released
     Then the agent "order" stands "needs-you"
     When the notification is pressed
-    Then the zoomed node is "order"
+    Then the chat in front is "install"
+    And the zoomed node is "install"
     And the chat shows a question
     And the panel is open at the question
 
@@ -101,7 +116,7 @@ Feature: A node agent's conversation unfolds in the outline
     And I close the agent fold
     And the agent is released
     Then a notification says "Waiting on your answer"
-    When I unfold node agent "install"
+    When I unfold node agent "install" under its row
     And I choose "birch"
     And I answer the question
     Then the question has been answered

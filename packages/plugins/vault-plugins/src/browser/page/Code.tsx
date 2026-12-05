@@ -75,7 +75,14 @@ export function Code(props: {
    *  plugin, and nothing else. */
   readonly diffing?: boolean
 }) {
-  const choices = createMemo(() => choicesOf(props.source, props.diffing === true))
+  // THE SAME CHOICES WHILE THE FILES ARE THE SAME. The roster hands a new
+  // `source` on every frame, the page included in one behind another tab; a
+  // list rebuilt from it is equal but new, and `shown` below and the `Show`
+  // under it would re-run on every frame with nothing to draw differently.
+  const choices = createMemo(() => choicesOf(props.source, props.diffing === true), {
+    equals: (a, b) => a.length === b.length
+      && a.every((one, at) => one.file === b[at]!.file && one.text === b[at]!.text && one.was === b[at]!.was),
+  })
   const [picked, pick] = createSignal<string>()
   const shown = createMemo(() =>
     choices().find((one) => one.file === picked())

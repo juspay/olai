@@ -87,18 +87,18 @@ export const noticeOf = (plugin: Defined, stage: "review" | "paused" | "broken")
  * One watch over the roster, owned by the activation that calls it. Every
  * listener and every piece of memory here goes with that owner.
  *
- * `go` is WHERE A PRESS LANDS, handed in rather than spelled here: the
+ * `goTo` is WHERE A PRESS LANDS, handed in rather than spelled here: the
  * component that declares navigation already holds this row's route
  * (`../browser.tsx`), and this module composing the URL itself put a page's
  * whole drawing — the route, its glyph — behind every reader of the two
- * sentences below.
+ * sentences below. It goes to the plugin's page as a place.
  */
 export const createPluginAlerts = (
   channel: Channel,
   management: BrowserManagement,
-  go: (word: string) => void,
+  goTo: (word: string) => void,
 ): void => {
-  onCleanup(channel.onPress("plugin", (asked) => go(asked.name)))
+  onCleanup(channel.onPress("plugin", (asked) => goTo(asked.name)))
   const roster = management.roster()
   // WHAT EACH PLUGIN WAS DOING LAST TIME. A plain table rather than a signal:
   // nothing draws it, it is the effect's own memory of the frame before.

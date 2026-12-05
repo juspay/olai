@@ -73,7 +73,7 @@ When(
     // A LOCATOR, because a selector can express this question — the suite's own
     // rule, and the same one the move picker and the edge panel wait on their
     // shortlists with (`data-asked`).
-    await this.page
+    await this.frontLane()
       .locator(`${FILTER_BAR}${attr("data-asked", text.trim())}`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -82,7 +82,7 @@ When(
 );
 
 When("I clear the filter", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(FILTER_CLEAR));
+  await this.press(this.frontLane().locator(FILTER_CLEAR));
 });
 
 // ── what it drew ───────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ Then(
 Then(
   "the filter found {string}",
   async function (this: OlaiWorld, said: string) {
-    await foundCount(this, FILTER_COUNT, said, "filter count");
+    await foundCount(this, this.frontLane().locator(FILTER_COUNT), said, "filter count");
   },
 );
 
@@ -340,8 +340,10 @@ Then(
 Then(
   "the search refuses {int} tokens",
   async function (this: OlaiWorld, many: number) {
+    // THE WINDOW, as `refuses` reads it: one door is the palette, which is
+    // drawn over the panes and in no lane, so the tab in front never holds it.
     await this.waitUntil(
-      async () => (await this.page.locator(SEARCH_REFUSAL).count()) === many,
+      async () => (await this.wholeWindow().locator(SEARCH_REFUSAL).count()) === many,
       `the search refuses ${many} tokens`,
     );
   },
@@ -418,30 +420,29 @@ When("I type {string} into the filter box", async function (this: OlaiWorld, tex
 
 Then("the filter hint offers {string}", async function (this: OlaiWorld, forms: string) {
   const wanted = forms.split(" | ");
-  const hint = this.page.locator(HINT);
+  const hint = this.wholeWindow().locator(HINT);
   await hint.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const offered = await hint.locator(COMPLETION_ITEM).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-id")));
   assert.deepStrictEqual(offered, wanted);
 });
 
 Then("the filter hint is not shown", async function (this: OlaiWorld) {
-  await this.page.locator(HINT).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(HINT).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 Then("no row of the filter hint is chosen", async function (this: OlaiWorld) {
-  const hint = this.page.locator(HINT);
+  const hint = this.wholeWindow().locator(HINT);
   await hint.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(await hint.locator(`${COMPLETION_ITEM}${attr("data-active", "true")}`).count(), 0);
 });
 
 Then("the filter hint's chosen row is {string}", async function (this: OlaiWorld, form: string) {
-  await this.page
-    .locator(`${HINT} ${COMPLETION_ITEM}${attr("data-active", "true")}${attr("data-id", form)}`)
+  await this.wholeWindow().locator(`${HINT} ${COMPLETION_ITEM}${attr("data-active", "true")}${attr("data-id", form)}`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I choose {string} from the filter hint", async function (this: OlaiWorld, form: string) {
-  const row = this.page.locator(`${HINT} ${COMPLETION_ITEM}${attr("data-id", form)}`);
+  const row = this.wholeWindow().locator(`${HINT} ${COMPLETION_ITEM}${attr("data-id", form)}`);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await row.click();
   await this.waitForFrame();
@@ -486,7 +487,7 @@ Then("the filter box asks for a Search key and no corrections", async function (
 
 Then("there is no filter bar", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(FILTER_BAR).count(),
+    await this.wholeWindow().locator(FILTER_BAR).count(),
     0,
     "a filter box is drawn on a page whose address has nowhere to keep one",
   );
@@ -512,7 +513,7 @@ Then(
 // ── the tag, pressed ───────────────────────────────────────────────────
 
 When("I press the tag {string}", async function (this: OlaiWorld, tag: string) {
-  await this.press(this.page.locator(TAG).filter({ hasText: tag }).first());
+  await this.press(this.frontLane().locator(TAG).filter({ hasText: tag }).first());
 });
 
 /** The same press, aimed at ONE ROW'S OWN TITLE — which is a different thing
@@ -523,7 +524,7 @@ When(
   "I press the tag {string} in the row {string}",
   async function (this: OlaiWorld, tag: string, id: string) {
     await this.press(
-      this.page
+      this.frontLane()
         .locator(`${nodeSelector(id)} ${NODE_TITLE} ${TAG}`)
         .filter({ hasText: tag })
         .first(),
@@ -548,7 +549,7 @@ Then("tags on this page are pressable", async function (this: OlaiWorld) {
   // the rows, a snapshot later. Counted immediately, a loaded day page is
   // still empty — "no tag is drawn, so this proves nothing".
   await this.waitUntil(
-    async () => (await this.page.locator(TAG).count()) > 0,
+    async () => (await this.frontLane().locator(TAG).count()) > 0,
     "a tag to be drawn",
   );
 });

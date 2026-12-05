@@ -47,7 +47,7 @@ import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
 import { ChatBeside, useChatBeside } from "./ChatBeside.tsx"
 import { sendAbout } from "./send-about.ts"
-import { agentReadings } from "./reading.ts"
+import { unsentWords } from "../chat/unsent.ts"
 import { nameOfNote } from "./called.ts"
 import { chatRouteOf } from "./route.ts"
 import type { Row } from "./roster.ts"
@@ -105,7 +105,7 @@ function Here(props: { readonly row: Row; readonly path: string }) {
  *
  *  The words are the ACTIVATION's, under this note's own door key, so a
  *  refused start — or leaving the page and coming back — finds them where
- *  they were typed (`./reading.ts`'s `Unsent`).
+ *  they were typed (`../chat/unsent.ts`'s `Unsent`).
  *
  *  WHAT THE NOTE IS CALLED IS THIS ROW'S OWN RULE (`./called.ts`), the one
  *  behind the chat page's title, the sidebar row, the palette and the pane
@@ -117,7 +117,7 @@ function Ask(props: { readonly path: string }) {
   const here = useHere()
   const name = () => nameOfNote(servedDirectory()?.claims(), props.path)
   const owner = () => ({ kind: "door", where: "line", item: itemKey({ kind: "note", path: props.path }) }) as const
-  const draft = () => agentReadings()?.unsent(owner()) ?? ""
+  const draft = () => unsentWords()?.read(owner()) ?? ""
   const [chosen, choose] = createSignal<string>()
   const [starting, setStarting] = createSignal(false)
   const [failure, setFailure] = createSignal<string | null>(null)
@@ -132,7 +132,7 @@ function Ask(props: { readonly path: string }) {
     try {
       const sent = await sendAbout({ item: { kind: "note", path: props.path }, engine: id, text })
       if (sent.started === null) { setFailure(sent.said); return }
-      agentReadings()?.setUnsent(sentFrom, "")
+      unsentWords()?.set(sentFrom, "")
       // ...AND THE CONVERSATION OPENS BESIDE THE NOTE, once: on the press that
       // started it, never on a later visit — a page that opened a pane because
       // a chat exists would reopen it every time the note was read.
@@ -149,7 +149,7 @@ function Ask(props: { readonly path: string }) {
       <input type="text" class="min-w-0 flex-1 bg-transparent text-label outline-none placeholder:text-muted"
         data-testid={TESTID.agentPlainInput} disabled={starting()}
         aria-label={`Ask about ${name()}`} placeholder={`Ask about ${name()}…`}
-        value={draft()} onInput={event => agentReadings()?.setUnsent(owner(), event.currentTarget.value)}
+        value={draft()} onInput={event => unsentWords()?.set(owner(), event.currentTarget.value)}
         onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (composing(event)) return; void send() } }} />
       {/* ONE ENGINE ASKS NOTHING: the picker is drawn exactly where there is a
           choice to make, which is the rule a row's own start keeps

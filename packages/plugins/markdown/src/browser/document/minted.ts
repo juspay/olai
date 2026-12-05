@@ -22,13 +22,13 @@
  */
 
 import type { Edit } from "@olai/surface"
-import type { OpFailure } from "@olai/format"
 import { Result } from "effect"
 
 import type { Undo } from "@olai/edit-history/undoing.ts"
 import type { Router } from "olai-plugin-navigation/routing"
 import { applied } from "../writes.ts"
-import { atFile } from "olai-plugin-navigation/routes"
+import { atFile, type Route } from "olai-plugin-navigation/routes"
+import { screenStill } from "olai-plugin-navigation/places"
 
 let minted: string | null = null
 
@@ -51,10 +51,12 @@ export const consumeMinted = (file: string): boolean => {
  *
  * The note above has to be set before the navigation, or the page mounts,
  * finds nothing minted, and opens reading — an editor hand-off that fails
- * silently, which is the worst kind. Two doors send this today (the sidebar's
- * path box and the day page's + day note) and the roadmap plainly anticipates
- * more, so the sequence lives beside the one-shot rather than as a comment
- * repeated at each call site.
+ * silently, which is the worst kind. The sequence lives beside the one-shot
+ * rather than as a comment repeated at each call site.
+ *
+ * WHERE IT OPENS is going to a place (`olai-plugin-navigation/places`): a
+ * file made with the sidebar's `+` opens in a tab of its own, and the tab
+ * that was in front stays as it was.
  *
  * WHICH document was minted is the SERVER's answer, always — a day note
  * carries a date and the path comes back on the reply — so the navigation
@@ -69,32 +71,20 @@ export const mintAndOpen = async (
   record: Undo["record"],
   router: Router,
 ): Promise<string | null> => {
-  const started = router.workspace()
+  const still = screenStill(router)
   const outcome = await applied(edit, record)
   if (Result.isFailure(outcome)) return outcome.failure.message
   // Creation still landed, but a subsequent navigation or pane gesture owns
   // the screen now. Do not leave an editor hand-off for a later unrelated visit.
-  if (router.workspace() !== started) return null
+  if (!still()) return null
   const file = outcome.success.id
   mintedDocument(file)
-  router.go(atFile(file))
+  router.goTo({ page: atFile(file) })
   return null
 }
 
-/** Open a document minted by a plugin's deliberately narrow procedure. New
- * files have no inverse, so the plugin answer carries only its path. */
-export const openMintedFile = async (
-  asked: Promise<Result.Result<{ readonly file: string }, OpFailure>>,
-  router: Router,
-): Promise<string | null> => {
-  const started = router.workspace()
-  const outcome = await asked
-  if (Result.isFailure(outcome)) return outcome.failure.message
-  if (router.workspace() !== started) return null
-  mintedDocument(outcome.success.file)
-  router.go(atFile(outcome.success.file))
-  return null
-}
-
-export const openCreated = (file: string, router: Router): void => { mintedDocument(file); router.go(atFile(file)) }
+/** OPEN A DOCUMENT ANOTHER PLUGIN JUST MADE, where it says: `land` is handed
+ *  the document's route (a day note lands in its own pane), and the editor
+ *  takes the hand-off when the page draws. */
+export const openCreated = (file: string, land: (route: Route) => void): void => { mintedDocument(file); land(atFile(file)) }
 export const clearMinted = (): void => { minted = null }

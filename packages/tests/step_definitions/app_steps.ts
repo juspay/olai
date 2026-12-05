@@ -27,8 +27,7 @@ When("I open the app", async function (this: OlaiWorld) {
   await this.open("/");
   // The mount point is the one thing every shape of the app shares, so this
   // separates "the bundle never ran" from "the app rendered the wrong thing".
-  await this.page
-    .locator(ROOT)
+  await this.wholeWindow().locator(ROOT)
     .waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
 });
 
@@ -91,7 +90,7 @@ Given("I mark the wire", function (this: OlaiWorld) {
  * pane is what is measured.
  */
 Then("nothing overflows the pane", async function (this: OlaiWorld) {
-  await this.page.locator(ROOT).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(ROOT).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   const panned = await this.page.evaluate(() =>
     [...document.querySelectorAll("main, aside")]
       .filter((pane) => pane.scrollWidth > pane.clientWidth)
@@ -197,4 +196,11 @@ Given("the served directory holds no file at all", function (this: OlaiWorld) {
  * Reconnect workflows keep their tab open and exercise the connection overlay. */
 When("I leave the app", async function (this: OlaiWorld) {
   await this.page.goto("about:blank");
+});
+
+/** HOW BIG THE WINDOW IS, in a scenario that says so outright. Here rather
+ *  than with one row's steps because the features of several spend it, and
+ *  the size of the window is nobody's surface in particular. */
+When("the window is {int} by {int}", async function (this: OlaiWorld, width: number, height: number) {
+  await this.sizeWindow(width, height);
 });

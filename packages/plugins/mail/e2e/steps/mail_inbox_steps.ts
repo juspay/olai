@@ -3,6 +3,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { Given, Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
+import { selector } from "@olai/web/testlib"
+import { TESTID } from "../../src/testids.ts"
+const WAKE_SWITCH = selector(TESTID.mailWakeSwitch)
 const rows = (world: OlaiWorld) => world.chat('[data-rang-by="mail"]')
 const calls = (world: OlaiWorld): Array<{ verb: string; args: string[] }> => {
   const file = join(dirname(world.mailHimalaya!.path), "calls.ndjson")
@@ -31,7 +34,7 @@ When("mail delivers thread {string} titled {string} to the inbox", function(this
 When("mail delivers thread {string} titled {string} outside the inbox", function(this: OlaiWorld, id: string, title: string) { this.mailHimalaya!.deliver(id, title, false) })
 When("the Gmail history cursor expires", function(this: OlaiWorld) { this.mailHimalaya!.expireHistory() })
 const switchWake = async (world: OlaiWorld, on: boolean) => {
-  const button = world.chat('[data-testid="mail-wake-switch"]')
+  const button = world.chat(WAKE_SWITCH)
   await world.waitUntil(async () => await button.count() === 1, "mail wake switch")
   if ((await button.getAttribute("aria-checked") === "true") !== on) await (await world.uncover(button)).click()
   await world.waitUntil(async () => (await button.getAttribute("aria-checked") === "true") === on, `mail wake ${on ? "on" : "off"}`)
@@ -39,7 +42,7 @@ const switchWake = async (world: OlaiWorld, on: boolean) => {
 When("I switch the mail wake on for this conversation", async function(this: OlaiWorld) { await switchWake(this, true) })
 When("I switch the mail wake off for this conversation", async function(this: OlaiWorld) { await switchWake(this, false) })
 Then("the mail wake is off for this conversation", async function(this: OlaiWorld) {
-  assert.equal(await this.chat('[data-testid="mail-wake-switch"]').getAttribute("aria-checked"), "false")
+  assert.equal(await this.chat(WAKE_SWITCH).getAttribute("aria-checked"), "false")
 })
 Then("this conversation has {int} mail wakes", async function(this: OlaiWorld, count: number) {
   const since = Date.now()

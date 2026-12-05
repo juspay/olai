@@ -21,11 +21,20 @@ const fakeRouter = (first: string) => {
   let lane: string | null = null
   let minted = 0
   const said: Array<string> = []
+  const laneOf = (name: () => string | null, shown: () => Workspace) =>
+    ({ workspace: shown, panes: () => panesOf(shown()).map(pane => ({ route: () => pane.route })), info: () => undefined, lane: name, routes })
+  // THE LANES BUILT HIDDEN, after the one in front: what `warmLane` made.
+  const [warmed, setWarmed] = createSignal<ReadonlyArray<ReturnType<typeof laneOf>>>([])
+  const front = laneOf(() => lane, workspace)
   const router = {
     routes,
     workspace,
-    lanes: () => [{ workspace, panes: () => panesOf(workspace()).map(pane => ({ route: () => pane.route })), info: () => undefined, lane: () => lane, routes }],
-    info: () => undefined,
+    lanes: () => [front, ...warmed()],
+    warmLane: (name: string, seed: Workspace) => {
+      said.push(`warm ${name} ${routes.href(panesOf(seed)[0]!.route)}`)
+      setWarmed(all => [...all, laneOf(() => name, () => seed)])
+    },
+    focus: (index: number) => said.push(`focus ${index}`),
     entryKey: () => key,
     lane: () => lane,
     switchLane: (next: string | null, to?: { readonly workspace: Workspace; readonly key?: string }) => {
@@ -285,4 +294,187 @@ test("mirroring one lane never rereads another lane's workspace or labels", () =
     expect(state.tabs.tabs().find(tab => tab.id === "t1")?.href).toBe("/house.olai")
     stopFollow()
   } finally { dispose(); saved.restore() }
+})
+
+/** A split of `left` and `right`, the right one focused. */
+const pair = (left: string, right: string): Workspace => ({
+  layout: { kind: "split", axis: "row", children: [{ layout: { kind: "leaf", route: atFile(left) } }, { layout: { kind: "leaf", route: atFile(right) } }] },
+  focus: 1,
+})
+
+test("the tab already showing a page is brought forward with that pane focused, and nothing opens", () => {
+  withStore("/house.olai", ({ tabs, said, desk }) => {
+    desk(true)
+    tabs.open(pair("notes/plan.md", "garden.olai"), { behind: true })
+    flush()
+    said.length = 0
+    expect(tabs.owner.bringForward({ page: atFile("notes/plan.md") })).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(tabs.tabs().length).toBe(2)
+    expect(said.at(-1)).toBe("focus 0")
+    // A PAGE THE TAB IN FRONT SHOWS needs only its pane focused.
+    said.length = 0
+    expect(tabs.owner.bringForward({ page: atFile("garden.olai") })).toBe(true)
+    expect(said).toEqual(["focus 1"])
+    // ...AND A PAGE NO TAB SHOWS is not opened by this door.
+    expect(tabs.owner.bringForward({ page: atFile("yard.olai") })).toBe(false)
+    expect(tabs.tabs().length).toBe(2)
+  })
+})
+
+/** A TAB REMEMBERED ACROSS A RELOAD AND NOT DRAWN YET is found by the address
+ *  it will show: nothing has made its lane, and the press brings it forward
+ *  all the same rather than opening a second tab on the same page. */
+test("a tab not drawn yet is brought forward by the page it will show", () => {
+  const stored = JSON.stringify({ v: 1, front: "t1", tabs: [
+    { id: "t1", href: "/house.olai", title: "house" },
+    { id: "t2", href: "/garden.olai", title: "garden" },
+  ] })
+  withStore("/house.olai", ({ tabs, said, desk }) => {
+    desk(true)
+    flush()
+    expect(said.filter((one) => one.startsWith("warm"))).toEqual([])
+    said.length = 0
+    expect(tabs.owner.bringForward({ page: atFile("garden.olai") })).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(tabs.tabs().length).toBe(2)
+    expect(said.at(-1)).toBe("focus 0")
+  }, stored)
+})
+
+/** A PINNED LAYOUT IS FOUND BY ITS WHOLE ADDRESS: the same pages in the same
+ *  order, whichever pane has the caret — and only that. */
+test("a layout is brought forward by the tab whose pages are the same, in the same order", () => {
+  withStore("/house.olai", ({ tabs, said, desk }) => {
+    desk(true)
+    tabs.open(pair("notes/plan.md", "garden.olai"), { behind: true })
+    flush()
+    said.length = 0
+    expect(tabs.owner.bringForward({ whole: pair("garden.olai", "notes/plan.md") })).toBe(false)
+    expect(tabs.owner.bringForward({ whole: { ...pair("notes/plan.md", "garden.olai"), focus: 0 } })).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(tabs.tabs().length).toBe(2)
+    // ...KEEPING THE PANE IT HAD FOCUSED: a layout is all its panes.
+    expect(said.at(-1)).toBe("focus 1")
+  })
+})
+
+test("with no strip drawing the tabs, both doors answer false and the set is untouched", () => {
+  withStore("/house.olai", ({ tabs, said }) => {
+    tabs.open(lone(atFile("garden.olai")), { behind: true })
+    flush()
+    said.length = 0
+    expect(tabs.owner.bringForward({ page: atFile("garden.olai") })).toBe(false)
+    expect(tabs.owner.open(lone(atFile("yard.olai")))).toBe(false)
+    flush()
+    expect(said).toEqual([])
+    expect(hrefs(tabs)).toEqual(["/house.olai", "/garden.olai"])
+  })
+})
+
+test("a strip on a desk opens a new tab through the door, in front", () => {
+  withStore("/house.olai", ({ tabs, desk }) => {
+    desk(true)
+    expect(tabs.owner.open(lone(atFile("yard.olai")))).toBe(true)
+    flush()
+    expect(tabs.front()).toBe("t2")
+    expect(hrefs(tabs)).toEqual(["/house.olai", "/yard.olai"])
+  })
+})
+
+test("named tabs are drawn hidden one at a time while a strip draws on a desk, and others are not", async () => {
+  const idle = async () => { for (let turn = 0; turn < 4; turn++) { await new Promise(resolve => setTimeout(resolve, 0)); flush() } }
+  const saved = storage()
+  let dispose = () => {}
+  try {
+    const made = createRoot((stop) => {
+      dispose = stop
+      const fake = fakeRouter("/house.olai")
+      const [desktop, setDesktop] = createSignal(false)
+      return { ...fake, tabs: createTabs(fake.router), desktop, setDesktop }
+    })
+    const { tabs, said } = made
+    const stops = [tabs.draw(made.desktop), tabs.takeLane(), tabs.follow()]
+    const release = tabs.warm(() => new Set(["t1", "t2", "t4"]))
+    flush()
+    // NO STRIP, NO LANE: nothing is drawn ahead.
+    tabs.open(lone(atFile("garden.olai")))
+    flush()
+    await idle()
+    expect(said.filter(line => line.startsWith("warm"))).toEqual([])
+    tabs.close("t2")
+    made.setDesktop(true)
+    flush()
+    for (const file of ["garden.olai", "yard.olai", "finishes.md"]) {
+      tabs.open(lone(atFile(file)), { behind: true })
+      flush()
+    }
+    flush()
+    await idle()
+    // THE FRONT TAB IS NOT DRAWN AGAIN, THE TAB NOBODY NAMED IS NOT DRAWN, AND
+    // THE REST ARE DRAWN IN STRIP ORDER (each was opened right after the front).
+    expect(tabs.front()).toBe("t1")
+    expect(said.filter(line => line.startsWith("warm"))).toEqual(["warm t4 /finishes.md", "warm t2 /garden.olai"])
+    release()
+    for (const stop of stops.reverse()) stop()
+  } finally { dispose(); saved.restore() }
+})
+
+/** The browser's idle queue, held: every wait asked for is kept until this
+ *  test runs it, and a cancelled one is counted rather than dropped quietly. */
+const heldIdle = () => {
+  const asked: Array<() => void> = []
+  const cancelled: Array<number> = []
+  const saved = ["requestIdleCallback", "cancelIdleCallback"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const)
+  Object.defineProperty(globalThis, "requestIdleCallback", { configurable: true, value: (run: () => void) => asked.push(run) })
+  Object.defineProperty(globalThis, "cancelIdleCallback", { configurable: true, value: (handle: number) => { cancelled.push(handle) } })
+  return {
+    asked,
+    cancelled,
+    /** The oldest wait still unspent, run as the browser would run it. */
+    run: () => { asked[cancelled.length]!(); flush() },
+    restore: () => {
+      for (const [name, was] of saved) was ? Object.defineProperty(globalThis, name, was) : Reflect.deleteProperty(globalThis, name)
+    },
+  }
+}
+
+test("a frame that leaves the next tab to draw where it was keeps the idle wait already asked for", () => {
+  const idle = heldIdle()
+  try {
+    withStore("/house.olai", ({ tabs, said, go, desk }) => {
+      desk(true)
+      // [t1 in front, t3 /yard.olai, t2 /garden.olai] — each opened right
+      // after the front — and the two behind are the ones a reading named.
+      for (const file of ["garden.olai", "yard.olai"]) {
+        tabs.open(lone(atFile(file)), { behind: true })
+        flush()
+      }
+      const release = tabs.warm(() => new Set(["t2", "t3"]))
+      flush()
+      expect(idle.asked.length).toBe(1)
+      // A TITLE MIRRORED and A TAB NOBODY NAMED OPENED: the list is a new
+      // list both times, and neither moves the next tab to draw, so the wait
+      // standing is neither cancelled nor asked for again.
+      go(atFile("study.olai"))
+      flush()
+      expect(tabs.tabs()[0]!.href).toBe("/study.olai")
+      tabs.open(lone(atFile("shed.olai")), { behind: true })
+      flush()
+      expect(tabs.tabs().map(tab => tab.id)).toEqual(["t1", "t4", "t3", "t2"])
+      expect(idle.asked.length).toBe(1)
+      expect(idle.cancelled).toEqual([])
+      // The wait kept is the one that draws the tab it was asked for, and the
+      // lane arriving is what asks for the next.
+      idle.run()
+      expect(said.filter(line => line.startsWith("warm"))).toEqual(["warm t3 /yard.olai"])
+      expect(idle.asked.length).toBe(2)
+      idle.run()
+      expect(said.filter(line => line.startsWith("warm"))).toEqual(["warm t3 /yard.olai", "warm t2 /garden.olai"])
+      release()
+    })
+  } finally { idle.restore() }
 })

@@ -38,11 +38,10 @@
  * words a person typed stay in the box that sent them, and the item is left
  * exactly as it was.
  *
- * {@link closeAgent} is one act: the tie taken OFF — and on a note that is BOTH
- * of its keys, because the switch that says where its chat opens is a fact
- * about a chat it no longer has. Nothing has to be opened and nothing has to be
- * recorded — releasing is not superseding, and the seat the tie justified
- * closes by the same reading that opened it.
+ * {@link closeAgent} is one act: the tie taken OFF — on a note, that one key
+ * out of its front matter and nothing else. Nothing has to be opened and
+ * nothing has to be recorded — releasing is not superseding, and the seat the
+ * tie justified closes by the same reading that opened it.
  *
  * ## AND THE REFUSAL IS READ HERE, against the roster rather than the tab
  *
@@ -53,7 +52,7 @@
  * on and two tabs can be looking at one item.
  */
 
-import { itemKey, itemOf, matterWith, type OpFailure, opensValue, sessionValue, UsageFailure } from "@olai/format"
+import { itemKey, itemOf, matterWith, type OpFailure, sessionValue, UsageFailure } from "@olai/format"
 import { Effect } from "effect"
 
 import type { Conversing } from "../sessions.ts"
@@ -88,10 +87,6 @@ export interface Binding {
    * module composes itself.
    */
   readonly key: () => string
-  /** ...AND THE KEY A NOTE'S *opens* SWITCH IS WRITTEN UNDER, for the one
-   *  gesture that touches it here: closing a note's chat takes it off with the
-   *  tie (`./agents.ts`'s `opensKey`). */
-  readonly opensKey: () => string
   /** Serialize binding claims, including a completion reached after sign-in. */
   readonly exclusive: <A>(work: Effect.Effect<A, OpFailure>) => Effect.Effect<A, OpFailure>
   readonly changed?: Effect.Effect<void, OpFailure>
@@ -130,10 +125,9 @@ export const NO_SLEEP_ON_A_NOTE =
  * THE TIE, WRITTEN OR TAKEN OFF, on whichever of the two things carries it —
  * the one place the branch is spelled.
  *
- * `null` is the removal, and on a NOTE it takes the *opens* switch with it: the
- * switch says where that note's chat opens, and a note with no chat has no
- * answer to give. A node's removal is the property op's own, which refuses a
- * key that is not there.
+ * `null` is the removal, which on a note takes the tie's key out of the front
+ * matter and leaves every other key in it alone. A node's removal is the
+ * property op's own, which refuses a key that is not there.
  */
 const tied = (
   binding: Binding,
@@ -142,13 +136,7 @@ const tied = (
 ): Effect.Effect<void, OpFailure> => {
   const at = itemOf(item)
   if (at.kind === "node") return value === null ? binding.remove(at.id) : binding.write(at.id, value)
-  return matterWritten(
-    binding,
-    at.path,
-    value === null
-      ? [[binding.key(), null], [binding.opensKey(), null]]
-      : [[binding.key(), value]],
-  )
+  return matterWritten(binding, at.path, [[binding.key(), value]])
 }
 
 /**
@@ -255,8 +243,8 @@ export const closeAgent = (
  * reading the roster keeps: a session two items name is one of them holding a
  * copied tie, and this verb must not be the way that is made.
  *
- * THE SWITCH IS NOT PART OF IT. `chat-opens` says where a chat opens and is a
- * person's answer about a chat they have; restoring a tie restores the tie.
+ * RESTORING A TIE RESTORES THE TIE, and touches no other key the note's front
+ * matter carries.
  */
 export const retie = (
   binding: Binding,
@@ -315,39 +303,6 @@ export const setSleeping = (
       return yield* new UsageFailure({ reason: `no node agent is bound to this node to mark` })
     }
     yield* binding.mark(input.node, input.on ? "on" : "")
-  })
-
-/**
- * WHERE THIS NOTE'S CHAT OPENS — the switch under a note's chat, written into
- * the note's own front matter beside the tie.
- *
- * ONE ACT, like {@link setSleeping}, and through the same writer the tie goes
- * through ({@link matterWritten}): the key IS the state, a person can type it
- * by hand, and a `git pull` carries their answer to the next machine.
- *
- * BOTH ANSWERS ARE WRITTEN OUT, which is the one place this differs from the
- * sleeping mark: `alone` is the absence's meaning, but it is also the answer
- * the one-time move writes when it seats a chat on a note (`./move.ts`), and
- * a switch that removed the key to say *alone* would leave a reader of the
- * file unable to tell "somebody chose alone" from "nobody has chosen". The
- * reading treats absent and `alone` as the one answer either way
- * (`@olai/format`'s `notesIn`).
- *
- * Refuses a path with no chat on it, for {@link closeAgent}'s reason: the
- * switch says where a conversation opens, and a note with none has nothing to
- * place. A path the directory holds no note at fails the same way — its key
- * is bound to nothing.
- */
-export const setOpens = (
-  binding: Binding,
-  input: { readonly path: string; readonly beside: boolean },
-): Effect.Effect<void, OpFailure> =>
-  Effect.gen(function*() {
-    const item = itemKey({ kind: "note", path: input.path })
-    if (binding.boundAt(item) === null) {
-      return yield* new UsageFailure({ reason: `no chat is tied to \`${input.path}\` to place` })
-    }
-    yield* matterWritten(binding, input.path, [[binding.opensKey(), opensValue(input.beside)]])
   })
 
 /**

@@ -20,7 +20,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TABS_KEY } from "../../src/persist.ts";
 import { CLOSE, DOT, MENU, NEW, SHORTCUT, STRIP, TAB, TITLE } from "../selectors.ts";
 
-const tabAt = (world: OlaiWorld, index: number) => world.page.locator(`${TAB}${attr("data-tab", String(index))}`);
+const tabAt = (world: OlaiWorld, index: number) => world.wholeWindow().locator(`${TAB}${attr("data-tab", String(index))}`);
 
 // Playwright's automatic scrollIntoView moves window scroll for a pinned strip.
 // A real pointer presses it where it is. Reveal clipped tabs horizontally only.
@@ -56,7 +56,7 @@ const pressPinned = async (world: OlaiWorld, target: ReturnType<OlaiWorld["pane"
 };
 
 const tabsNow = async (world: OlaiWorld) =>
-  world.page.locator(TAB).evaluateAll((faces, title) => faces.map((face) => ({
+  world.wholeWindow().locator(TAB).evaluateAll((faces, title) => faces.map((face) => ({
     href: face.getAttribute("data-href"),
     front: face.getAttribute("data-tab-front") === "true",
     // What the tab DRAWS, and what it is CALLED — two facts now: the words in
@@ -89,8 +89,8 @@ const settled = async (world: OlaiWorld): Promise<void> => {
 // ── what the strip draws ───────────────────────────────────────────────
 
 Then("there {word} {int} tab(s)", async function (this: OlaiWorld, _are: string, count: number) {
-  await this.page.locator(STRIP).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await this.page.locator(TAB).count()) === count, `the strip to hold ${count} tabs`);
+  await this.wholeWindow().locator(STRIP).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => (await this.wholeWindow().locator(TAB).count()) === count, `the strip to hold ${count} tabs`);
 });
 
 Then("tab {int} is in front", async function (this: OlaiWorld, index: number) {
@@ -137,7 +137,7 @@ Then("tab {int} carries the address {string}", async function (this: OlaiWorld, 
 });
 
 Then("the tab strip spells no address", async function (this: OlaiWorld) {
-  const strip = this.page.locator(STRIP);
+  const strip = this.wholeWindow().locator(STRIP);
   await strip.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const text = await strip.innerText();
   assert.ok(!text.includes("/"), `the strip reads ${JSON.stringify(text)}, which spells an address`);
@@ -159,7 +159,7 @@ Then("the clipboard holds the link to {string}", async function (this: OlaiWorld
 });
 
 Then("there is no tab strip", async function (this: OlaiWorld) {
-  await this.waitUntil(async () => (await this.page.locator(STRIP).count()) === 0, "no tab strip in the document");
+  await this.waitUntil(async () => (await this.wholeWindow().locator(STRIP).count()) === 0, "no tab strip in the document");
 });
 
 /**
@@ -197,11 +197,15 @@ When("I open node {string} in another tab", async function (this: OlaiWorld, id:
 
 // ── pressing it ────────────────────────────────────────────────────────
 
-When("I press tab {int}", async function (this: OlaiWorld, index: number) {
-  const tab = tabAt(this, index);
+export const pressTab = async (world: OlaiWorld, index: number): Promise<void> => {
+  const tab = tabAt(world, index);
   await tab.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await pressPinned(this, tab);
-  await settled(this);
+  await pressPinned(world, tab);
+  await settled(world);
+};
+
+When("I press tab {int}", async function (this: OlaiWorld, index: number) {
+  await pressTab(this, index);
 });
 
 When("I middle-click tab {int}", async function (this: OlaiWorld, index: number) {
@@ -279,7 +283,7 @@ Then(
 );
 
 When("I press the new tab button", async function (this: OlaiWorld) {
-  await pressPinned(this, this.page.locator(NEW));
+  await pressPinned(this, this.wholeWindow().locator(NEW));
   await settled(this);
 });
 
@@ -304,11 +308,11 @@ When("I drag tab {int} onto tab {int}", async function (this: OlaiWorld, from: n
 // ── the link menu ──────────────────────────────────────────────────────
 
 const chooseFromMenu = async (world: OlaiWorld, entry: string): Promise<void> => {
-  const menu = world.page.locator(MENU);
+  const menu = world.wholeWindow().locator(MENU);
   try { await menu.waitFor({ state: "visible", timeout: POLL_TIMEOUT }); }
   catch (error) { await tabsFailure(world, error); }
   await menu.getByRole("menuitem", { name: entry, exact: true }).click();
-  await world.page.locator(MENU).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await world.wholeWindow().locator(MENU).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   await settled(world);
 };
 
@@ -339,7 +343,7 @@ When("I choose {string} from the menu of the in-page link {string}", async funct
 });
 
 When("I choose {string} from the menu of the contents line {string}", async function (this: OlaiWorld, entry: string, text: string) {
-  const contents = this.page.getByRole("navigation", { name: "Contents" });
+  const contents = this.wholeWindow().getByRole("navigation", { name: "Contents" });
   // Contents arrives shut; a reader opens it before a line is there to press.
   await openDetails(contents.locator("details"));
   const link = contents.getByRole("link", { name: text, exact: true }).first();
@@ -353,12 +357,12 @@ Then("right-clicking the bullet of {string} opens the link menu", async function
   await bullet.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await bullet.click({ button: "right" });
   await this.waitForFrame();
-  await this.page.getByRole("menuitem", { name: "Open in new tab", exact: true }).waitFor({ state: "visible" });
+  await this.wholeWindow().getByRole("menuitem", { name: "Open in new tab", exact: true }).waitFor({ state: "visible" });
 });
 
 When("I widen the window to a desk", async function (this: OlaiWorld) {
   // The laptop the suite lays out at, back from a phone-width visit.
-  await this.page.setViewportSize({ width: 1440, height: 900 });
+  await this.sizeWindow(1440, 900);
   await this.waitForFrame();
 });
 
@@ -379,8 +383,8 @@ When("I press the {string} chord", async function (this: OlaiWorld, name: string
 });
 
 Then("the shortcuts list {string} as {string}", async function (this: OlaiWorld, what: string, keys: string) {
-  await this.page.locator(SHORTCUT).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const rows = await this.page.locator(SHORTCUT).evaluateAll((items) =>
+  await this.wholeWindow().locator(SHORTCUT).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const rows = await this.wholeWindow().locator(SHORTCUT).evaluateAll((items) =>
     items.map((item) => [item.querySelector("span")?.textContent?.trim(), item.querySelector("kbd")?.textContent?.trim()]));
   assert.ok(
     rows.some(([said, spelled]) => said === what && spelled === keys),

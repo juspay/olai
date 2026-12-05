@@ -14,7 +14,7 @@ export interface SidebarProps {
 }
 export interface SidebarSeat {
   readonly Sidebar: (props: SidebarProps) => JSX.Element
-  readonly Rail: (props: { readonly home: () => void }) => JSX.Element
+  readonly Rail: () => JSX.Element
 }
 export const sidebar = location<SidebarSeat>("layout.sidebar", "one")
 

@@ -19,6 +19,7 @@
  *   `onCleanup`, here.
  */
 import { createEffect, createMemo, createRoot, createSignal, getOwner, mapArray, onCleanup, runWithOwner, untrack, type Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Said } from "@olai/web/client/saying.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import type { PaletteAdapter } from "../index.ts"
@@ -54,6 +55,9 @@ export interface Live {
   readonly adapter: PaletteAdapter
   readonly rows: Accessor<ReadonlyArray<PaletteItem>>
   readonly options: Accessor<ReadonlyArray<PaletteOption>>
+  /** What a value level's `open` returned in this scope, handed to its body
+   *  and its submit (`./levels.ts`'s `PaletteValue.open`). */
+  readonly held: unknown
   readonly dispose: () => void
 }
 
@@ -106,7 +110,13 @@ export interface ValueTop extends TopLevel {
   readonly options: ReadonlyArray<PaletteOption>
   readonly chosen: PaletteOption | undefined
 }
-export interface Crumb { readonly serial: number; readonly id: string; readonly label: string }
+export interface Crumb {
+  readonly serial: number
+  readonly id: string
+  readonly label: string
+  /** The level's own mark, drawn in front of the label ({@link PaletteLevel}'s `mark`). */
+  readonly mark?: () => JSX.Element
+}
 
 /** The deepest live level, paired with the step that opened it. The steps are
  *  read only when a level stands, as the memo over them always did. */
@@ -156,8 +166,9 @@ export interface LevelOwner {
   readonly choose: (option: PaletteOption | undefined) => void
   /** Submit the top value level, with `option` when the press that submits
    *  is also the one that chose it: the choice it just wrote is not read
-   *  back until the next flush. */
-  readonly submit: (option?: PaletteOption) => void
+   *  back until the next flush. `second` is the level's second way — nothing
+   *  at a level that offers none. */
+  readonly submit: (option?: PaletteOption, second?: boolean) => void
 }
 
 /** Call inside the drawing's owner: the rows' roots are disposed with it. */
@@ -176,7 +187,11 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   // first, as they always did.
   const owner = getOwner()
 
-  const NONE: Accessor<ReadonlyArray<never>> = () => []
+  // ONE empty list, the same array every read: a fresh `[]` each time is a
+  // value the options memo can never call unchanged, and a value level with no
+  // options of its own reads this one.
+  const EMPTY: ReadonlyArray<never> = []
+  const NONE: Accessor<ReadonlyArray<never>> = () => EMPTY
   const openLive = (step: Step): Live =>
     runWithOwner(owner, () => createRoot((dispose) => {
       const { level, source: adapter } = step
@@ -191,12 +206,23 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
           return NONE
         }
       }
+      // WHAT THE STEP HOLDS, opened before its options in the same scope, so
+      // anything it started ends with them.
+      let held: unknown
+      if (level.kind === "value" && level.open !== undefined) {
+        try {
+          held = level.open(scope)
+        } catch (fault) {
+          console.error(`olai: the palette level "${step.label}" failed to open`, fault)
+        }
+      }
       return {
         serial: step.serial,
         level,
         adapter,
         rows: level.kind === "group" ? computed(level.children, (text, rows) => filterItems(text, rows)) : NONE,
-        options: level.kind === "value" ? computed(level.options, (_text, rows) => rows) : NONE,
+        options: level.kind === "value" && level.options !== undefined ? computed(level.options, (_text, rows) => rows) : NONE,
+        held,
         dispose,
       }
     }))
@@ -282,7 +308,7 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
   })
   const crumbs = createMemo(mapArray(serials, (serial): Crumb => {
     const step = untrack(shape).find((one) => one.serial === serial)!
-    return { serial, id: step.id, label: step.label }
+    return { serial, id: step.id, label: step.label, ...(step.level.mark === undefined ? {} : { mark: step.level.mark }) }
   }), { name: "levels.crumbs" })
   const top = createMemo(() => topOf(standingLives(), path), { name: "levels.top" })
   const valueTop = (): ValueTop | undefined => valueOf(top())
@@ -491,9 +517,10 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
    * out, so a send that takes its own row away still gets to answer (`stands`
    * above); lowering it hands the level back to the ordinary rule.
    */
-  const submit = (option?: PaletteOption) => {
+  const submit = (option?: PaletteOption, second = false) => {
     const at = valueTopNow()
     if (at === undefined) return
+    if (second && at.level.second === undefined) return
     const step = option === undefined ? at.step : { ...at.step, option: option.id }
     const verdict = submitting(at.level, step, at.options)
     if (verdict.kind === "busy") return
@@ -506,11 +533,14 @@ export function createLevelOwner(host: LevelHost): LevelOwner {
     putPath(updateStep(openNow, serial, (step) => ({ ...step, busy: true })))
     host.hush()
     void Promise.resolve()
-      .then(() => at.level.submit(verdict.text, verdict.option, controller.signal))
+      .then(() => at.level.submit(verdict.text, verdict.option, controller.signal, second, at.live.held))
       .then(
         (result) => {
           if (controller.signal.aborted) return
           settle()
+          // A box that stays open after what was typed went starts the next
+          // line blank; a refusal keeps the words where they were.
+          if (result.clear) putPath(updateStep(openNow, serial, (step) => ({ ...step, text: "" })))
           if (result.said) host.say(result.said)
           else if (!result.keepOpen) host.close()
         },

@@ -13,7 +13,7 @@
  */
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface";
-import { onConversationPage, openFold, returnToOutline } from "./node_agent_folds_steps.ts";
+import { onConversationPage, openFold, openFoldItself, returnToOutline } from "./node_agent_folds_steps.ts";
 import * as assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -48,32 +48,13 @@ Given("the harness keeps distinct sessions on disk", function (this: OlaiWorld) 
 import {
   attr,
   CHAT_ASK,
-  CHAT_ASK_CHOICE,
-  CHAT_ASK_DISMISS,
-  CHAT_ASK_OUTCOME,
-  CHAT_ASK_SUBMIT,
-  CHAT_ASK_TEXT,
   CHAT_COMPLETION,
-  CHAT_COMPLETION_ROW,
-  CHAT_COMPLETION_SECTION,
-  CHAT_DIFF,
-  CHAT_DIFF_EXPAND,
-  CHAT_DIFF_GUTTER,
-  CHAT_DIFF_LINE,
-  CHAT_DIFF_MARK,
-  CHAT_DIFF_TEXT,
-  CHAT_DIFF_WHOLESALE,
   CHAT_ENTRY_STREAMING,
   CHAT_INPUT,
-  CHAT_MINE,
   OUTLINES_NUDGE,
-  CHAT_OUTLINE_CHANGE,
-  CHAT_OUTLINE_DIFF,
   CHAT_PANEL,
-  CHAT_REFUSAL,
   CHAT_SAID,
   CHAT_TROUBLE,
-  CHAT_USAGE,
   OUTLINES_STORY,
   expectBefore,
   HYDRATION_TIMEOUT,
@@ -157,6 +138,25 @@ import {
   CHAT_TOOL_FILE,
   CHAT_TOOL_CALLED,
   CHAT_TOOL_REPLY,
+  CHAT_ASK_CHOICE,
+  CHAT_ASK_DISMISS,
+  CHAT_ASK_OUTCOME,
+  CHAT_ASK_SUBMIT,
+  CHAT_ASK_TEXT,
+  CHAT_COMPLETION_ROW,
+  CHAT_COMPLETION_SECTION,
+  CHAT_DIFF,
+  CHAT_DIFF_EXPAND,
+  CHAT_DIFF_GUTTER,
+  CHAT_DIFF_LINE,
+  CHAT_DIFF_MARK,
+  CHAT_DIFF_TEXT,
+  CHAT_DIFF_WHOLESALE,
+  CHAT_MINE,
+  CHAT_OUTLINE_CHANGE,
+  CHAT_OUTLINE_DIFF,
+  CHAT_REFUSAL,
+  CHAT_USAGE,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
@@ -173,16 +173,21 @@ Then("the conversation panel has answered", async function (this: OlaiWorld) {
     return await panel.count() > 0 && await panel.getAttribute("data-status") !== "booting";
   }, "the conversation panel to answer", HYDRATION_TIMEOUT);
 });
-Given("the node agent's fold is ready", async function (this: OlaiWorld) {
-  assert.ok(this.activeAgent, "open a named node agent first");
+/** The fold ready, as a function: a step elsewhere that starts a chat and
+ *  waits for it drives the same wait rather than a second spelling of it. */
+export const nodeAgentFoldIsReady = async (world: OlaiWorld): Promise<void> => {
+  assert.ok(world.activeAgent, "open a named node agent first");
   // A CONVERSATION'S FACE IS WHICHEVER ONE THE ROUTE DREW: the page when the
   // reader came from a Chats row or a permalink, the folder below when they
   // are in the outline. Readiness is the same claim on either.
-  if (!(await onConversationPage(this, this.activeAgent))) await openFold(this, this.activeAgent);
-  await this.waitUntil(async () => {
-    const status = await this.chat(CHAT_PANEL).getAttribute("data-status");
+  if (!(await onConversationPage(world, world.activeAgent))) await openFold(world, world.activeAgent);
+  await world.waitUntil(async () => {
+    const status = await world.chat(CHAT_PANEL).getAttribute("data-status");
     return status === "idle" || status === "thinking";
   }, "the node agent's fold to settle", HYDRATION_TIMEOUT);
+};
+Given("the node agent's fold is ready", async function (this: OlaiWorld) {
+  await nodeAgentFoldIsReady(this);
 });
 
 // ── talking ────────────────────────────────────────────────────────────
@@ -199,9 +204,13 @@ const typeInto = async (world: OlaiWorld, text: string): Promise<void> => {
   await (await chatBox(world)).fill(text);
 };
 
+export const askTheAgent = async (world: OlaiWorld, text: string): Promise<void> => {
+  await typeInto(world, text);
+  await world.chat(CHAT_SEND).click();
+};
+
 When("I ask the agent {string}", async function (this: OlaiWorld, text: string) {
-  await typeInto(this, text);
-  await this.chat(CHAT_SEND).click();
+  await askTheAgent(this, text);
 });
 
 /**
@@ -1040,19 +1049,23 @@ Then(
 
 /** ... and the agent answered it once, which is the half that says the DELIVERY
  *  doubled rather than the drawing. Counted over the agent's own rows. */
+export const answeredExactlyOnce = async (world: OlaiWorld, text: string): Promise<void> => {
+  const said = world.chat(CHAT_SAID).filter({ hasText: text });
+  await said.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  // A beat, so a second answer that was merely on its way fails this rather
+  // than arriving after it.
+  await world.page.waitForTimeout(700);
+  assert.strictEqual(
+    await said.count(),
+    1,
+    `the agent answered "${text}" more than once — the prompt went out twice`,
+  );
+};
+
 Then(
   "the agent has answered {string} exactly once",
   async function (this: OlaiWorld, text: string) {
-    const said = this.chat(CHAT_SAID).filter({ hasText: text });
-    await said.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    // A beat, so a second answer that was merely on its way fails this rather
-    // than arriving after it.
-    await this.page.waitForTimeout(700);
-    assert.strictEqual(
-      await said.count(),
-      1,
-      `the agent answered "${text}" more than once — the prompt went out twice`,
-    );
+    await answeredExactlyOnce(this, text);
   },
 );
 
@@ -1191,7 +1204,7 @@ Then("the chat input still has the caret", async function (this: OlaiWorld) {
  *  being checked the day somebody grows it. */
 const myRow = (world: OlaiWorld, text: string): Locator =>
   world.chat(CHAT_ENTRY)
-    .filter({ has: world.page.locator(CHAT_MINE, { hasText: text }) });
+    .filter({ has: world.wholeWindow().locator(CHAT_MINE, { hasText: text }) });
 
 /** The strip under THAT message, by what became of it. */
 const deliverySaid = (world: OlaiWorld, text: string, fate: string): Locator =>
@@ -1332,16 +1345,25 @@ Then(
   },
 );
 
+/** THE FOLD CLOSED. Coming back from a chat's own page, the row's fold may
+ *  already be shut in the outline that is left (a Chats press opens the chat
+ *  beside its subject rather than in place), so the standing is pressed only
+ *  when it says the fold is open; the claim is the panel gone either way. */
+export const closeTheAgentFold = async (world: OlaiWorld): Promise<void> => {
+  assert.ok(world.activeAgent);
+  await returnToOutline(world, world.activeAgent);
+  const standing = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(world.activeAgent))}`);
+  await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if (await standing.getAttribute("aria-expanded") === "true") await standing.click();
+  await world.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+};
 When("I close the agent fold", async function (this: OlaiWorld) {
-  assert.ok(this.activeAgent);
-  await returnToOutline(this, this.activeAgent);
-  await this.page.locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", this.nodeId(this.activeAgent))}`).click();
-  await this.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await closeTheAgentFold(this);
 });
 When("I open the agent fold again", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
   await returnToOutline(this, this.activeAgent);
-  await openFold(this, this.activeAgent);
+  await openFoldItself(this, this.activeAgent);
 });
 
 Then("the chat says the turn was cancelled", async function (this: OlaiWorld) {
@@ -1371,12 +1393,40 @@ Then("the chat says it once", async function (this: OlaiWorld) {
 /** How far the pane is from the bottom, and how far it could be. Both, because
  *  "at the bottom" is only a claim worth making about a pane that HAS a
  *  bottom to be away from — a transcript shorter than its own window is at the
- *  bottom by construction and would pass every assertion here saying nothing. */
-const scrollOf = (world: OlaiWorld) =>
-  world.chat(CHAT_TRANSCRIPT).evaluate((pane) => ({
-    fromBottom: pane.scrollHeight - pane.scrollTop - pane.clientHeight,
-    overflow: pane.scrollHeight - pane.clientHeight,
-  }));
+ *  bottom by construction and would pass every assertion here saying nothing.
+ *
+ *  AND OF WHATEVER SCROLLS ON THE FACE THIS IS ASKED OF. A fold caps its
+ *  transcript and scrolls it; a chat PAGE *is* the pane, so its transcript
+ *  takes whatever room is left under the bar and the pane's own scrollport
+ *  moves instead (`chat/src/browser/chat/Transcript.tsx:488-508` spells the
+ *  difference out, and `node_agent_page.feature` is the face it was written
+ *  for). Measuring the transcript element on a page measures something that
+ *  never scrolls: `0` from a bottom it does not have. So the scroller is the
+ *  nearest box at or above the transcript that the browser says can scroll —
+ *  the transcript itself in a fold, the pane's scrollport on a page, and the
+ *  document where a lone page has no scrollport of its own.
+ *
+ *  `to` is a place to put it first, so that a step which scrolls and a step
+ *  which reads agree about WHICH box they mean, in one pass through the
+ *  page. */
+const scrollOf = (world: OlaiWorld, to: number | null = null) =>
+  world.chat(CHAT_TRANSCRIPT).evaluate((pane, place: number | null) => {
+    const scrolls = (box: Element): boolean => {
+      const how = box.ownerDocument.defaultView?.getComputedStyle(box).overflowY;
+      return how === "auto" || how === "scroll" || how === "overlay";
+    };
+    let scroller: Element = pane.ownerDocument.scrollingElement ?? pane;
+    for (let box: Element | null = pane; box !== null; box = box.parentElement) {
+      if (!scrolls(box)) continue;
+      scroller = box;
+      break;
+    }
+    if (place !== null) scroller.scrollTop = place;
+    return {
+      fromBottom: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
+      overflow: scroller.scrollHeight - scroller.clientHeight,
+    };
+  }, to);
 
 Then(
   "the transcript is scrolled to the newest line",
@@ -1393,10 +1443,7 @@ Then(
 );
 
 When("I scroll the transcript to the top", async function (this: OlaiWorld) {
-  await this.chat(CHAT_TRANSCRIPT)
-    .evaluate((pane) => {
-      pane.scrollTop = 0;
-    });
+  await scrollOf(this, 0);
   await this.waitUntil(
     async () => (await scrollOf(this)).fromBottom > NEAR,
     "the transcript to be scrolled away from the bottom",
@@ -1415,6 +1462,23 @@ Then(
     );
   },
 );
+
+/** BACK TO THE END BY HAND, to the very top the transcript last jumped to
+ *  when nothing has grown since: the reader is following again. */
+When("I scroll the transcript back to its end", async function (this: OlaiWorld) {
+  await scrollOf(this, Number.MAX_SAFE_INTEGER);
+  await this.waitForFrame();
+});
+
+/** ...ASKED AFTER THE REPLY IS OVER, which is the half the step above cannot
+ *  say: that one is satisfied the first moment the pane is near its end.
+ *  Here two frames are drawn for whatever the last words moved, and the pane
+ *  is read once, at its end exactly. */
+Then("once the reply is over the transcript stands at its end", async function (this: OlaiWorld) {
+  await this.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  const at = await scrollOf(this);
+  assert.ok(at.overflow > 0 && at.fromBottom <= 2, `the transcript stands ${Math.round(at.fromBottom)}px short of its end`);
+});
 
 // ── refusals ───────────────────────────────────────────────────────────
 
@@ -1458,13 +1522,17 @@ Then("the chat shows no refusal", async function (this: OlaiWorld) {
 
 const question = (world: OlaiWorld) => world.chat(CHAT_ASK).first();
 
-Then("the chat shows a question", async function (this: OlaiWorld) {
-  await question(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(
-    async () => (await question(this).getAttribute("data-asking")) === "true",
+export const chatShowsAQuestion = async (world: OlaiWorld): Promise<void> => {
+  await question(world).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(
+    async () => (await question(world).getAttribute("data-asking")) === "true",
     "the question to be waiting for an answer",
     HYDRATION_TIMEOUT,
   );
+};
+
+Then("the chat shows a question", async function (this: OlaiWorld) {
+  await chatShowsAQuestion(this);
 });
 
 Then("the chat shows no question", async function (this: OlaiWorld) {
@@ -1782,6 +1850,13 @@ When("I unfold the tool call", async function (this: OlaiWorld) {
   await heldTool(this).locator(CHAT_TOOL_FOLD).click();
 });
 
+/** ...and shut again, the detail gone from the transcript above whatever is
+ *  still being written under it. */
+When("I fold the tool call shut", async function (this: OlaiWorld) {
+  await heldTool(this).locator(CHAT_TOOL_FOLD).click();
+  await heldTool(this).locator(CHAT_TOOL_DETAIL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+});
+
 Then(
   "the spawn's fold carries {string}",
   async function (this: OlaiWorld, said: string) {
@@ -1939,11 +2014,10 @@ Then(
   "the chat shows {int} diffs of {string}",
   async function (this: OlaiWorld, many: number, file: string) {
     const boxes = this.chat(`${CHAT_DIFF}${attr("data-path", file)}`);
-    await this.page.waitForFunction(
-      ([selector, wanted]) =>
-        document.querySelectorAll(selector as string).length === wanted,
-      [`${CHAT_DIFF}${attr("data-path", file)}`, many] as const,
-      { timeout: HYDRATION_TIMEOUT },
+    await this.waitUntil(
+      async () => (await boxes.count()) === many,
+      `the chat to show ${many} diffs of ${file}`,
+      HYDRATION_TIMEOUT,
     );
     assert.strictEqual(
       await boxes.count(),
@@ -1996,14 +2070,14 @@ Then("the diff is expanded", async function (this: OlaiWorld) {
  * design and draws an ellipsis, not a bar.
  */
 const panned = (world: OlaiWorld, selectors: ReadonlyArray<string>) =>
-  world.page.evaluate((sels: string[]) => {
+  world.frontLane().evaluate((lane, sels: string[]) => {
     const over = (node: Element): boolean => {
       const ox = getComputedStyle(node).overflowX;
       return (ox === "auto" || ox === "scroll") && node.scrollWidth > node.clientWidth + 1;
     };
     const out: Array<string> = [];
     for (const sel of sels) {
-      const root = document.querySelector(sel);
+      const root = lane.querySelector(sel);
       if (root === null) {
         out.push(`${sel} missing`);
         continue;
@@ -2590,7 +2664,7 @@ Then(
     // "the timed call" cannot silently mean a different row from the readout
     // above.
     const timed = this.chat(CHAT_TOOL)
-      .filter({ has: this.page.locator(CHAT_TOOL_ELAPSED) });
+      .filter({ has: this.wholeWindow().locator(CHAT_TOOL_ELAPSED) });
     assert.strictEqual(
       await timed.count(),
       1,
@@ -2784,7 +2858,7 @@ Then(
     const text = await (await chatBox(this)).inputValue();
     const armed = completingIn(text, text.length);
     if (armed !== null && armed.kind === "name") {
-      await answered(this, CHAT_INPUT, armed.query);
+      await answered(this.frontLane(), CHAT_INPUT, armed.query);
     } else {
       await this.waitForFrame();
     }
@@ -2953,7 +3027,7 @@ Then(
 
 When("I start a new conversation", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(CHAT_NEW).click();
+  await this.wholeWindow().locator(CHAT_NEW).click();
 });
 
 Then("the chat is empty", async function (this: OlaiWorld) {
@@ -3007,7 +3081,7 @@ Then("the chat says nothing went wrong", async function (this: OlaiWorld) {
 Then(
   "the list says {string} could not be asked, with {string}",
   async function (this: OlaiWorld, agent: string, reason: string) {
-    const line = this.page.locator(
+    const line = this.frontLane().locator(
       `${CHAT_SESSION_UNREACHABLE}${attr("data-agent", agent)}`,
     );
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -3179,7 +3253,7 @@ Then(
   async function (this: OlaiWorld, title: string) {
     await this.waitUntil(
       async () => {
-        const titles = await this.page
+        const titles = await this.frontLane()
           .locator(NODE_TITLE)
           .evaluateAll((rows) => rows.map((row) => row.textContent ?? ""));
         return titles.some((each) => oneLine(each) === title);
@@ -3656,8 +3730,8 @@ const deliver = async (
 ): Promise<void> => {
   await world.chat(selector(at))
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await world.page.evaluate(
-    ({ specs, kinds, at, clipboard }) => {
+  await world.frontLane().evaluate(
+    (lane, { specs, kinds, at, clipboard }) => {
       const transfer = new DataTransfer();
       for (const spec of specs) {
         const bytes = Uint8Array.from(atob(spec.data), (char) => char.charCodeAt(0));
@@ -3665,7 +3739,7 @@ const deliver = async (
       }
       // Inside an `evaluate`: the world's `attr` cannot be called here, and `at`
       // is a `PluginTestId` — a kebab-case literal from a closed table.
-      const target = document.querySelector(at);
+      const target = lane.querySelector(at);
       for (const kind of kinds) {
         target?.dispatchEvent(
           clipboard
@@ -3730,9 +3804,9 @@ When("the drag moves onto the composer", async function (this: OlaiWorld) {
  *  back, because the alternative is "drop to attach" left lit over a
  *  conversation with nothing over it. */
 const emptyDragAt = (world: OlaiWorld, at: PluginTestId, kind: string): Promise<void> =>
-  world.page.evaluate(({ at, kind }) => {
+  world.frontLane().evaluate((lane, { at, kind }) => {
     // `attr` is unreachable inside an `evaluate`, and `at` is a `PluginTestId`.
-    const target = document.querySelector(at)
+    const target = lane.querySelector(at)
     target?.dispatchEvent(
       new DragEvent(kind, {
         dataTransfer: new DataTransfer(),
@@ -3893,11 +3967,11 @@ When("the drag is cancelled", async function (this: OlaiWorld) {
 });
 
 When("I drag some selected text over the chat panel", async function (this: OlaiWorld) {
-  await this.page.evaluate(({ at }) => {
+  await this.frontLane().evaluate((lane, { at }) => {
     const transfer = new DataTransfer();
     transfer.setData("text/plain", "a sentence being dragged");
     // Same as above: browser-side code, and a `PluginTestId` for a value.
-    const pane = document.querySelector(at);
+    const pane = lane.querySelector(at);
     for (const kind of ["dragenter", "dragover"]) {
       pane?.dispatchEvent(
         new DragEvent(kind, { dataTransfer: transfer, bubbles: true, cancelable: true }),
@@ -4511,7 +4585,12 @@ Then("no attachment upload progress is shown", async function (this: OlaiWorld) 
 });
 
 Then("the attachment file is still being read", async function (this: OlaiWorld) {
-  await this.page.locator('html[data-test-file-reading="held"]').waitFor({ timeout: POLL_TIMEOUT });
+  // On the root element, which the window reading is.
+  await this.waitUntil(
+    async () => (await this.wholeWindow().getAttribute("data-test-file-reading")) === "held",
+    "the attachment file to be held mid-read",
+    POLL_TIMEOUT,
+  );
 });
 
 When("the attachment file read finishes", async function (this: OlaiWorld) {
@@ -4540,7 +4619,7 @@ Then("the pending attachment {string} shows size {string}", async function (this
 When("I reopen the agent fold during a turn", async function (this: OlaiWorld) {
   assert.ok(this.activeAgent);
   await returnToOutline(this, this.activeAgent);
-  await openFold(this, this.activeAgent);
+  await openFoldItself(this, this.activeAgent);
   await this.chat(CHAT_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => await this.chat(CHAT_PANEL).getAttribute("data-status") === "thinking",
     "the reopened panel to show the running turn");
@@ -4728,13 +4807,13 @@ Then("terminal output omits {string}", async function (this: OlaiWorld, text: st
 });
 
 Then("my transcript speaker is {string}", async function (this: OlaiWorld, name: string) {
-  const speaker = this.page.locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
+  const speaker = this.frontLane().locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
   await this.waitUntil(async () => await speaker.getAttribute("data-speaker-name") === name,
     `the human speaker to be ${name}`);
 });
 
 Then("my transcript speaker wears an anonymous silhouette", async function (this: OlaiWorld) {
-  const speaker = this.page.locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
+  const speaker = this.frontLane().locator(`${selector(PLUGIN_TESTID.chatSpeaker)}[data-speaker="human"]`).first();
   await speaker.locator("svg").waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(await speaker.locator("img").count(), 0);
 });
@@ -4774,7 +4853,7 @@ When("I open the nested agent's work", async function (this: OlaiWorld) {
 });
 
 When("I return to the parent agent {string}", async function (this: OlaiWorld, name: string) {
-  await this.page.getByRole("button", { name: `Back to ${name}`, exact: true }).click();
+  await this.frontLane().getByRole("button", { name: `Back to ${name}`, exact: true }).click();
 });
 
 /** Every agent process the server has started so far, read off its own log:

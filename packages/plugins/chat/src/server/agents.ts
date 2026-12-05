@@ -87,7 +87,7 @@ import { type Agents, NO_AGENT_ROSTER } from "olai-plugin-chat/wire"
 
 import { rosterIn } from "../seating.ts"
 import type { Forecast } from "../wire/agents.ts"
-import { OPENS_TYPE, ownKinds, SLEEPING_TYPE, SLEPT_TYPE, SESSION_TYPE } from "../kinds.ts"
+import { ownKinds, SLEEPING_TYPE, SLEPT_TYPE, SESSION_TYPE } from "../kinds.ts"
 
 /** AS MUCH OF A REVISION AS THE ROSTER READS — the records (a node's tie is a
  *  property on its row) and the documents (a note's is in its front matter).
@@ -224,26 +224,6 @@ export interface Roster {
    */
   readonly sleepKeys: () => ReadonlyArray<string>
   /**
-   * WHICH KEY A NOTE'S *opens* SWITCH IS WRITTEN UNDER — {@link key}'s rule
-   * read for the fourth kind this plugin teaches: the vault's own column where
-   * it declared one, and the word this kind claims where it has not.
-   *
-   * IT IS A FRONT-MATTER KEY and not a column, which changes nothing here: a
-   * `.md`'s YAML block is custom values on a document exactly as a row's
-   * properties are custom values on a record, and the declarations fold is the
-   * same one ({@link @olai/format}'s `notesIn` reads it, the note writer writes
-   * it).
-   */
-  readonly opensKey: () => string
-  /**
-   * ...AND EVERY KEY THAT SWITCH COULD BE WRITTEN UNDER — {@link keys}' list
-   * for the fourth kind, and the door's reason for it: the switch is a
-   * person's choice per note (`../policy.ts`'s `OPENS`), so a seated agent's
-   * ticket forbids it, and a board mid-migration declaring two keys of this
-   * kind must have both forbidden or the other is a way in.
-   */
-  readonly opensKeys: () => ReadonlyArray<string>
-  /**
    * WHETHER THIS CHAT IS TIDIED ON ITS OWN CLOCK — a person's answer, read off
    * whichever of this vault's keys for that kind carries one.
    *
@@ -282,12 +262,12 @@ export const roster = (): Roster => {
   // ...and the keys this revision declares each of this plugin's kinds on,
   // resolved in the same breath as the rows and off the same fold.
   //
-  // ONE MAP OVER THE FOUR WORDS, because the kind was the only thing that
-  // varied: a paragraph per kind is how a fifth word would cost a fifth copy
+  // ONE MAP OVER THE THREE WORDS, because the kind was the only thing that
+  // varied: a paragraph per kind is how a fourth word would cost a fourth copy
   // of a rule that is written here once. The claimed word is what a store
   // that has never loaded answers with, and what a vault that declared
   // nothing folds to anyway — see {@link Roster.keys}.
-  const OWN_WORDS = [SESSION_TYPE, SLEPT_TYPE, SLEEPING_TYPE, OPENS_TYPE] as const
+  const OWN_WORDS = [SESSION_TYPE, SLEPT_TYPE, SLEEPING_TYPE] as const
   const claimedOnly = (): ReadonlyMap<string, ReadonlyArray<string>> =>
     new Map(OWN_WORDS.map((word) => [word, [word]]))
   let declaredKeys: ReadonlyMap<string, ReadonlyArray<string>> = claimedOnly()
@@ -341,7 +321,7 @@ export const roster = (): Roster => {
     },
     nodes: () => held,
     reading: () => read?.derived ?? null,
-    // The four declared-key members, each a thin alias over the one map: the
+    // The three declared-key members, each a thin alias over the one map: the
     // names are what a caller asks by, the rule is written once above.
     key: () => keyOf(SESSION_TYPE),
     keys: () => keysOf(SESSION_TYPE),
@@ -355,8 +335,6 @@ export const roster = (): Roster => {
     },
     sleepKey: () => keyOf(SLEEPING_TYPE),
     sleepKeys: () => keysOf(SLEEPING_TYPE),
-    opensKey: () => keyOf(OPENS_TYPE),
-    opensKeys: () => keysOf(OPENS_TYPE),
     sleeps: sleeping,
     nearestAt: nearest,
     rowsWith: (overheard, live, sleep) => joined(held, overheard, live).map(row => {
@@ -419,7 +397,7 @@ export const joined = (
       // A PASS'S OWN QUESTION IS NOT SOMEBODY'S TO ANSWER, so it is not counted
       // here — and this one line is the whole of what keeps a sleep from waking a
       // person. The four faces that alert (the chime, the OS notification, the
-      // badge and the Needs-you listing) all derive from this count or from the
+      // badge and the count beside Chats) all derive from this count or from the
       // standing below, which is why nothing else had to learn about the mark.
       waiting: live.get(agent.id)?.sleep === true ? 0 : live.get(agent.id)?.asking ?? 0,
       ...(live.get(agent.id)?.unopened === true ? { unopened: true } : {}),

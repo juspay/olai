@@ -36,11 +36,17 @@ When(
   "I zoom into the node {string}",
   async function (this: OlaiWorld, id: string) {
     await this.clickWithin(id, ZOOM);
-    await this.page
+    await this.frontLane()
       .locator(ZOOM_TITLE)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
+
+/** A breadcrumb of the page in front, by the words on it: reading on, in the
+ *  pane the crumb is drawn in. */
+When("I press the breadcrumb {string}", async function (this: OlaiWorld, words: string) {
+  await this.press(this.crumbs().filter({ hasText: words }).first());
+});
 
 Given("I open the node {string}", async function (this: OlaiWorld, id: string) {
   await this.openNode(id);
@@ -61,7 +67,7 @@ Then(
 Then(
   "the page names that finished work is hidden",
   async function (this: OlaiWorld) {
-    const said = this.page.locator(EMPTY_UNDER);
+    const said = this.frontLane().locator(EMPTY_UNDER);
     await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.ok(
       /Done flip/i.test(await said.innerText()),
@@ -88,7 +94,7 @@ Then("the landing says {string}", async function (this: OlaiWorld, said: string)
  *  the next one's. */
 Then("the landing's sentence has gone", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(LANDING_SAID).count()) === 0,
+    async () => (await this.wholeWindow().locator(LANDING_SAID).count()) === 0,
     "the landing's said line to take itself away",
   );
 });
@@ -102,7 +108,7 @@ Then("the landing's sentence has gone", async function (this: OlaiWorld) {
  *  here to watch. */
 Then("the landing's sentence has gone with its page", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(LANDING_SAID).count()) === 0,
+    async () => (await this.wholeWindow().locator(LANDING_SAID).count()) === 0,
     "the landing's said line to leave with the page it was said for, well before its own clock would have",
     1_000,
   );
@@ -161,7 +167,7 @@ When(
 // ── a permalink that names nothing ─────────────────────────────────────
 
 Then("a not-found is shown", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(NOT_FOUND)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -237,12 +243,12 @@ When(
   "I follow the waiting mark on {string}",
   async function (this: OlaiWorld, id: string) {
     await this.press(this.within(id, BLOCKED));
-    await this.page.locator(ZOOM_TITLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.frontLane().locator(ZOOM_TITLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 
 Then("a tip says {string}", async function (this: OlaiWorld, said: string) {
-  const tips = this.page.locator(TIP);
+  const tips = this.wholeWindow().locator(TIP);
   // EXACTLY one, in the whole document. The doubled tip the human caught said
   // the right thing twice — two copies of one sentence, a few pixels apart and
   // unreadable — so every assertion about its TEXT passed while the screen was

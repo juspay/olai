@@ -48,13 +48,13 @@ const RAIL: Readonly<Record<string, string>> = {
 const railIcon = (world: OlaiWorld, which: string): Locator => {
   const selector = RAIL[which];
   assert.ok(selector !== undefined, `no rail icon is called ${JSON.stringify(which)}`);
-  return world.page.locator(selector);
+  return world.wholeWindow().locator(selector);
 };
 
 /** ONE ICON FOR THE FILES, as the column has one list of them: of the rail's
  *  named doors, exactly one is about files, and it is the files icon. */
 Then("the rail has one icon for the files", async function (this: OlaiWorld) {
-  const rail = this.page.locator(SIDEBAR_RAIL);
+  const rail = this.wholeWindow().locator(SIDEBAR_RAIL);
   await rail.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const names = await rail.locator("[aria-label]").evaluateAll((doors) => doors.map((door) => door.getAttribute("aria-label") ?? ""));
   const files = names.filter((name) => /outline|document|file|open the sidebar/i.test(name));

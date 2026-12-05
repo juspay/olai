@@ -125,8 +125,8 @@ const freshStart = async (world: OlaiWorld, engine: string): Promise<void> => {
   await fresh.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await fresh.first().click()
   const menu = selector(TESTID.agentEngineMenu)
-  await world.page.locator(`${menu} [role="menuitem"]${attr("data-engine", engine)}`).click()
-  await world.page.getByRole("group", { name: "Confirm fresh start", exact: true })
+  await world.wholeWindow().locator(`${menu} [role="menuitem"]${attr("data-engine", engine)}`).click()
+  await world.wholeWindow().getByRole("group", { name: "Confirm fresh start", exact: true })
     .getByRole("button", { name: "Start fresh chat", exact: true }).click()
 }
 

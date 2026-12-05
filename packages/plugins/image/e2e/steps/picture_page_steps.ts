@@ -16,7 +16,7 @@ import { IMAGE_VIEW, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 Then("the picture that is the page is fetched first", async function (this: OlaiWorld) {
-  const picture = this.page.locator(IMAGE_VIEW);
+  const picture = this.frontLane().locator(IMAGE_VIEW);
   await picture.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // EAGER, said rather than defaulted: the page would look the same with
   // `lazy` on a fast machine and be a frame of nothing on a slow one.

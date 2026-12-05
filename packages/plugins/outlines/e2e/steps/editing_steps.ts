@@ -128,13 +128,13 @@ When(
       await title.click();
     }
     await this.waitForFrame();
-    await this.page
+    await this.frontLane()
       .locator(`${TITLE_EDITOR}:visible`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     // This general editing step means the end, including truncated titles.
     // The near-start step separately tests pointer caret placement.
-    await this.page.locator(`${TITLE_EDITOR}:visible`).first().press("ControlOrMeta+End");
+    await this.frontLane().locator(`${TITLE_EDITOR}:visible`).first().press("ControlOrMeta+End");
   },
 );
 
@@ -152,7 +152,7 @@ When(
       position: { x: Math.min(8, box.width / 4), y: box.height / 2 },
     });
     await this.waitForFrame();
-    await this.page
+    await this.frontLane()
       .locator(`${TITLE_EDITOR}:visible`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -164,18 +164,21 @@ When(
   async function (this: OlaiWorld, file: string) {
     // Not "I open the outline": that step waits for a TREE, and an outline
     // that holds nothing has no rows to draw one from — what it has instead is
-    // the line this feature is about.
+    // the line this feature is about. In the tab in front: a press in the
+    // sidebar opens the file in a tab of its own.
     await this.showSidebar();
     await this.outlineLink(file).click();
-    await this.page
+    await this.frontLane()
       .locator(START_LINE)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 
+/** The empty outline's line in the tab in front: a tab behind may draw the
+ *  same empty outline (the front page is the first outline there is). */
 When("I start the first line", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(START_LINE).first());
-  await this.page
+  await this.press(this.frontLane().locator(START_LINE).first());
+  await this.frontLane()
     .locator(`${TITLE_EDITOR}:visible`)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -224,7 +227,7 @@ When("a DOM reorder briefly removes and refocuses the title editor", async funct
   // Force the browser ordering that a keyed row move can produce: blur fires
   // during removal while isConnected is still true; focus returns before the
   // DOM update task ends. A synchronous blur handler mistakes this for leaving.
-  await this.page.locator(`${TITLE_EDITOR}:visible`).first().evaluate((element) => {
+  await this.frontLane().locator(`${TITLE_EDITOR}:visible`).first().evaluate((element) => {
     if (document.activeElement !== element) throw new Error("title editor is not focused");
     const parent = element.parentNode!;
     const next = element.nextSibling;
@@ -287,7 +290,7 @@ When(
  *  rather than counting `ArrowLeft` presses — what a scenario is about is
  *  "mid-word", not "five characters in". */
 const openEditor = async (world: OlaiWorld): Promise<Locator> => {
-  const editor = world.page.locator(`${TITLE_EDITOR}:visible`).first();
+  const editor = world.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
   await editor.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return editor;
 };
@@ -371,14 +374,14 @@ When("I click the first new row", async function (this: OlaiWorld) {
   // the oldest blank — the one resume has to re-find after a commit re-aims
   // it. Pointer writes are not on the key counter; the next step waits for
   // what the click wrote.
-  const row = this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first();
+  const row = this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first();
   await this.press(row);
 });
 
 When("I focus the first parked row and type {string} immediately", async function (this: OlaiWorld, text: string) {
   // One browser task: the previous row's asynchronous save cannot finish
   // between the focus event and this input. No editor internals are touched.
-  await this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().evaluate((element, value) => {
+  await this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().evaluate((element, value) => {
     const input = element as HTMLInputElement;
     input.focus();
     input.value = value;
@@ -391,7 +394,7 @@ When("I click the page away from the drafts", async function (this: OlaiWorld) {
   // first title-editor in the document, and parked ghosts keep one of those
   // standing, so the place never changes. Focus leaving the live input is
   // the receipt that the empty drafts were parked rather than closed.
-  await this.page.locator("main").click({ position: { x: 4, y: 4 } });
+  await this.frontLane().locator("main").first().click({ position: { x: 4, y: 4 } });
   await this.waitForFrame();
   await this.waitUntil(async () => {
     const inADraft = await this.page.evaluate((sel) => {
@@ -406,11 +409,12 @@ When("I click away from the editor", async function (this: OlaiWorld) {
   // Somewhere in the pane that is not a row: a blur, and nothing else — and
   // then the caret LEAVES, which is the same receipt the keys wait for and for
   // the same reason: a blur commits through the same queue, so a draft still
-  // open on that line is this tab still waiting to hear.
+  // open on that line is this tab still waiting to hear. THE TAB IN FRONT'S
+  // pane: a tab behind keeps its own panes drawn.
   await leavingTheLine(
     this,
     async () => {
-      await this.page.locator("main").click({ position: { x: 4, y: 4 } });
+      await this.frontLane().locator("main").first().click({ position: { x: 4, y: 4 } });
       await this.waitForFrame();
     },
     "the caret to leave the line the click was away from",
@@ -422,7 +426,7 @@ When("I click away from the editor", async function (this: OlaiWorld) {
 Then(
   "the row being typed holds {string}",
   async function (this: OlaiWorld, text: string) {
-    const editor = this.page.locator(`${TITLE_EDITOR}:visible`).first();
+    const editor = this.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
     await editor.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => (await editor.inputValue()) === text,
@@ -446,7 +450,7 @@ Then("the row being typed has the focus", async function (this: OlaiWorld) {
 });
 
 When("I return to the row being typed", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(`${TITLE_EDITOR}:visible`).first());
+  await this.press(this.frontLane().locator(`${TITLE_EDITOR}:visible`).first());
 });
 
 /** Where a line's text starts, on screen. What "the same depth" means to a
@@ -461,7 +465,7 @@ Then(
   async function (this: OlaiWorld, id: string) {
     const draft = await textLeftOf(
       this,
-      this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first(),
+      this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first(),
     );
     const row = await textLeftOf(this, this.nodeTitle(id));
     assert.ok(
@@ -480,7 +484,7 @@ Then(
 
 Then("no other row holds the caret", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(`${NODE}[data-editing="true"]`).count(),
+    await this.frontLane().locator(`${NODE}[data-editing="true"]`).count(),
     1,
     "more than one row says it holds the caret",
   );
@@ -507,7 +511,7 @@ Then(
     // The same promise as the title's `the caret is at offset` — the click
     // measured the place under the finger, and the caret is expected AT it,
     // not at the end of the source.
-    const editor = this.page.locator(DESC_EDITOR).first();
+    const editor = this.frontLane().locator(DESC_EDITOR).first();
     await this.waitUntil(
       async () =>
         (await editor.evaluate(
@@ -526,7 +530,7 @@ Then("no row is being edited", async function (this: OlaiWorld) {
 });
 
 Then("a new row is being typed", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(NEW_ROW)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -598,7 +602,7 @@ Then(
     // above which" is what a reader is looking at.
     await expectBefore(
       this,
-      this.page.locator(`${nodeSelector(first)}, ${nodeSelector(second)}`),
+      this.frontLane().locator(`${nodeSelector(first)}, ${nodeSelector(second)}`),
       "data-node-id",
       first,
       second,
@@ -614,7 +618,7 @@ Then(
     await this.waitUntil(async () => {
       const first = await idTitled(this, title);
       if (first === null) return false;
-      const drawn = await this.page
+      const drawn = await this.frontLane()
         .locator(NODE)
         .evaluateAll((all) => all.map((element) => element.getAttribute("data-node-id")));
       return drawn.indexOf(first) !== -1 && drawn.indexOf(first) < drawn.indexOf(second);
@@ -629,7 +633,7 @@ Then(
       const first = await idTitled(this, firstTitle);
       const second = await idTitled(this, secondTitle);
       if (first === null || second === null) return false;
-      const drawn = await this.page
+      const drawn = await this.frontLane()
         .locator(NODE)
         .evaluateAll((all) => all.map((element) => element.getAttribute("data-node-id")));
       return drawn.indexOf(first) !== -1 && drawn.indexOf(first) < drawn.indexOf(second);
@@ -638,7 +642,7 @@ Then(
 );
 
 const idTitled = async (world: OlaiWorld, title: string): Promise<string | null> =>
-  world.page.locator(NODE).evaluateAll((rows, selectors) => {
+  world.frontLane().locator(NODE).evaluateAll((rows, selectors) => {
     // Read one DOM snapshot. Between separate count/innerText awaits, an idle
     // save can land and redraw the row under the locator.
     for (const row of rows) {
@@ -667,7 +671,7 @@ Then(
       // The LIVE ghost — the one with the caret in it. Parked ones are
       // inputs too, so the unadorned selector finds all of them: picking
       // `.first()` answered with a PARKED line the day a scenario drew two.
-      const editor = this.page.locator(`${NEW_ROW}:focus-within`).first();
+      const editor = this.frontLane().locator(`${NEW_ROW}:focus-within`).first();
       if ((await editor.count()) === 0) return false;
       const above = await editor.boundingBox();
       const of = await title.boundingBox();
@@ -693,7 +697,7 @@ Then(
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(async () => {
       // The LIVE ghost — parked ones hold inputs too, and `.first()` draws // one of them out of a cluster, not the line being typed.
-      const draft = this.page.locator(`${NEW_ROW}:focus-within`).first();
+      const draft = this.frontLane().locator(`${NEW_ROW}:focus-within`).first();
       if ((await draft.count()) === 0) return false;
       const box = await draft.boundingBox();
       const li = await row.boundingBox();
@@ -718,7 +722,7 @@ Then(
     await belowTitle.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await aboveTitle.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(async () => {
-      const editor = this.page.locator(`${TITLE_EDITOR}:visible`).first();
+      const editor = this.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
       if ((await editor.count()) === 0) return false;
       const b = await belowTitle.boundingBox();
       const a = await aboveTitle.boundingBox();
@@ -740,7 +744,7 @@ Then(
   "the row being typed is drawn immediately after {string}",
   async function (this: OlaiWorld, id: string) {
     await this.waitUntil(async () => {
-      const rows = await this.page
+      const rows = await this.frontLane()
         .locator(NODE)
         .evaluateAll((found) =>
           found.map((row) => [
@@ -1115,7 +1119,7 @@ Then("the selected text in the line is {string}", async function (this: OlaiWorl
 });
 
 When("I select {string} backwards in the note", async function (this: OlaiWorld, text: string) {
-  const field = this.page.locator(DESC_EDITOR).first();
+  const field = this.frontLane().locator(DESC_EDITOR).first();
   await field.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await field.evaluate((element, wanted) => {
     const input = element as HTMLTextAreaElement;
@@ -1126,7 +1130,7 @@ When("I select {string} backwards in the note", async function (this: OlaiWorld,
 });
 
 Then("the note retains the backward selection {string}", async function (this: OlaiWorld, expected: string) {
-  const field = this.page.locator(DESC_EDITOR).first();
+  const field = this.frontLane().locator(DESC_EDITOR).first();
   await field.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(() => field.evaluate((element, text) => {
     const input = element as HTMLTextAreaElement;
@@ -1137,7 +1141,7 @@ Then("the note retains the backward selection {string}", async function (this: O
 
 const parkedInputs = new WeakMap<OlaiWorld, import("@olai/tests/harness/playwright.ts").ElementHandle<HTMLElement | SVGElement>>();
 When("I remember the first parked input", async function (this: OlaiWorld) {
-  const input = await this.page.locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().elementHandle();
+  const input = await this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().elementHandle();
   assert.ok(input);
   parkedInputs.set(this, input);
 });
@@ -1236,7 +1240,7 @@ Then("the title of {string} is being typed", async function (this: OlaiWorld, id
  *  is what makes "which row is pointed at" a question a scenario can ask. */
 Then("no row is pointed at", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(`${NODE}[data-focused="true"]`).count()) === 0,
+    async () => (await this.wholeWindow().locator(`${NODE}[data-focused="true"]`).count()) === 0,
     "no row to wear the ring a reference puts on the row it points at",
   );
 });
@@ -1370,7 +1374,7 @@ When("the pointer is off every row", async function (this: OlaiWorld) {
   // A corner of the page no row can be under. `I click the title of …` leaves
   // the pointer ON the row it pressed, which is a hand on that row and would
   // be ordinary hover chrome — the report's state is a hand nowhere.
-  await this.page.locator("body").hover({ position: { x: 2, y: 2 } });
+  await this.wholeWindow().locator("body").hover({ position: { x: 2, y: 2 } });
   await this.waitForFrame();
 });
 
@@ -1414,11 +1418,11 @@ Then("the row being typed shows its furniture", async function (this: OlaiWorld)
  * not being drawn, and the step below stops it on purpose.
  */
 When("I watch the line being typed", async function (this: OlaiWorld) {
-  await this.page.evaluate((editor) => {
+  await this.frontLane().evaluate((lane, editor) => {
     const seen: Array<{ editors: number; focused: boolean }> = []
     const look = () => {
       seen.push({
-        editors: document.querySelectorAll(editor).length,
+        editors: lane.querySelectorAll(editor).length,
         focused: document.activeElement?.matches(editor) ?? false,
       })
       frame = requestAnimationFrame(look)

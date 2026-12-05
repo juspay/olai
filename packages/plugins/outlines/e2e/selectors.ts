@@ -48,6 +48,9 @@ export const EDGE_DROP = selector(TESTID.edgeDrop);
 export const EDGE_SEARCH = selector(TESTID.edgeSearch);
 /** One hit in it; `data-id` is the node it would name. */
 export const EDGE_HIT = selector(TESTID.edgeHit);
+/** One PROPERTY on one of those hits — the third line of its row. `data-key`
+ *  is which fact it is showing. */
+export const EDGE_HIT_PROP = selector(TESTID.edgeHitProp);
 /** What the last edge WRITE said — a refusal verbatim (the loop an `after`
  *  would close), or a nudge. `data-tone` is which mood. Never the same line as
  *  a refused SEARCH. */

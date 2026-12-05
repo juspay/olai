@@ -56,6 +56,9 @@ const HARNESS = "omp"
 export const ENGINE: Registering = {
   name: NAME,
   leg: OMP,
+  // A message sent while Oh My Pi works replaces the turn: the running turn
+  // ends cancelled and the new message is answered.
+  midTurn: "ends",
   harness: { name: HARNESS, variable: OMP_ENV },
   at: (where): Adapter | NotHere => {
     // TRIMMED: a variable holding nothing but spaces is a person's empty and

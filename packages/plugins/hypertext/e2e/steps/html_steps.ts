@@ -85,7 +85,7 @@ When("I open the page {string}", async function (this: OlaiWorld, file: string) 
  *  failure says "there is no preview" rather than timing out on something
  *  inside one. */
 const preview = async (world: OlaiWorld) => {
-  const frame = world.page.locator(HYPERTEXT_PREVIEW);
+  const frame = world.frontLane().locator(HYPERTEXT_PREVIEW);
   await frame.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   return frame;
 };
@@ -95,13 +95,13 @@ const preview = async (world: OlaiWorld) => {
  *  in there can reach a testid out here, which is the point. */
 const inside = async (world: OlaiWorld) => {
   await preview(world);
-  return world.page.frameLocator(HYPERTEXT_PREVIEW);
+  return world.frontLane().frameLocator(HYPERTEXT_PREVIEW);
 };
 
 Then(
   "the page says the file could not be read",
   async function (this: OlaiWorld) {
-    await this.page
+    await this.frontLane()
       .locator(BODY_REFUSED)
       .first()
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -579,7 +579,7 @@ const untilHeights = async (
   // element `preview` just waited on, so asking it here would be the same round
   // trip twice on every tick. Both handles are lazy and re-resolve at use.
   const element = await preview(world);
-  const inner = world.page.frameLocator(HYPERTEXT_PREVIEW);
+  const inner = world.frontLane().frameLocator(HYPERTEXT_PREVIEW);
   const reading = async (): Promise<Heights> => {
     // Independent reads of two different documents, so they go together rather
     // than one after the other.
@@ -910,7 +910,7 @@ Then(
   "the section {string} is on screen",
   async function (this: OlaiWorld, anchor: string) {
     const element = await preview(this);
-    const inner = this.page.frameLocator(HYPERTEXT_PREVIEW);
+    const inner = this.frontLane().frameLocator(HYPERTEXT_PREVIEW);
     await inner.locator("body").waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(async () => {
       const [frameTop, insideTop, tall] = await Promise.all([
@@ -1018,7 +1018,7 @@ Then(
  *  been waited for, so it is a fact about the page that arrived. */
 Then("the preview says nothing about the link", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(HYPERTEXT_SAID).count(),
+    await this.wholeWindow().locator(HYPERTEXT_SAID).count(),
     0,
     "the preview drew a refusal about a click it answered perfectly well",
   );
@@ -1030,7 +1030,7 @@ Then("the preview says nothing about the link", async function (this: OlaiWorld)
  *  a fact about the page that arrived rather than about one still arriving. */
 Then("there is no preview on this page", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(HYPERTEXT_PREVIEW).count(),
+    await this.wholeWindow().locator(HYPERTEXT_PREVIEW).count(),
     0,
     "a preview frame is still on the page, so this is not the page the link opened",
   );
@@ -1566,14 +1566,14 @@ Then("there is no way to edit this page", async function (this: OlaiWorld) {
   // control before the page has drawn would pass for the wrong reason.
   await preview(this);
   assert.strictEqual(
-    await this.page.locator(DOCUMENT_EDIT).count(),
+    await this.wholeWindow().locator(DOCUMENT_EDIT).count(),
     0,
     "this page offers an Edit control for a file the ops layer will refuse to write",
   );
 });
 
 Then("there is a way to edit this page", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(DOCUMENT_EDIT)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });

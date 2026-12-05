@@ -16,8 +16,8 @@ import { selector } from "@olai/web/testlib";
 
 import { TAB } from "../selectors.ts";
 
-const stripOf = (world: OlaiWorld) => world.page.locator(selector(LAYOUT_TESTID.mainStrip));
-const barBox = (world: OlaiWorld) => world.box(world.page.locator(APP_HEADER), "the bar");
+const stripOf = (world: OlaiWorld) => world.wholeWindow().locator(selector(LAYOUT_TESTID.mainStrip));
+const barBox = (world: OlaiWorld) => world.box(world.wholeWindow().locator(APP_HEADER), "the bar");
 const bottom = (box: Box): number => box.y + box.height;
 const readingMenu = (world: OlaiWorld, pane: number, row: number) =>
   world.pane(pane).locator(`${NODE}${attr("data-node-id", `pinned-child-${row}`)} ${NODE_MENU}`);
@@ -41,7 +41,7 @@ Then("the tabs stand in the app header", async function (this: OlaiWorld) {
 /** THE TAB IN FRONT IS THE TOP OF ITS PAGE: its foot is the bar's foot, and
  *  at its foot the pointer finds the tab rather than the bar's hairline. */
 Then("the front tab meets the page", async function (this: OlaiWorld) {
-  const tab = this.page.locator(`${TAB}[data-tab-front="true"]`);
+  const tab = this.wholeWindow().locator(`${TAB}[data-tab-front="true"]`);
   const header = await barBox(this);
   const box = await this.box(tab, "the front tab");
   assert.ok(Math.abs(bottom(box) - bottom(header)) <= 1,
@@ -73,7 +73,7 @@ Then("the heading {string} lands just below the bar", async function (this: Olai
 
 Then("the split fills the viewport below the bar", async function (this: OlaiWorld) {
   const bar = await barBox(this);
-  const panes = await this.page.locator(PANE_HEADER).evaluateAll((elements) => elements.map((element) => {
+  const panes = await this.wholeWindow().locator(PANE_HEADER).evaluateAll((elements) => elements.map((element) => {
     const box = element.parentElement!.getBoundingClientRect();
     return { top: box.top, bottom: box.bottom };
   }));
@@ -116,7 +116,7 @@ Then("pane {int} pins its {word} heading to its scrollport", async function (thi
 
 Then("the lone node header pins below the bar", async function (this: OlaiWorld) {
   const bar = await barBox(this);
-  const header = await this.box(this.page.locator(ZOOM_TITLE).locator("xpath=ancestor::header"), "node header");
+  const header = await this.box(this.frontLane().locator(ZOOM_TITLE).locator("xpath=ancestor::header"), "node header");
   assert.ok(await this.page.evaluate(() => scrollY > 100));
   assert.ok(Math.abs(header.y - bottom(bar)) <= 2, JSON.stringify({ header, bar }));
 });
@@ -133,12 +133,12 @@ When("I position reading row {int} for an upward menu in pane {int}", async func
   });
   await this.waitForFrame();
   await trigger.click();
-  await this.page.locator(NODE_MENU_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(NODE_MENU_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the upward menu of reading row {int} in pane {int} clears the bar and uses the viewport reserve", async function (this: OlaiWorld, row: number, index: number) {
   const bar = await barBox(this);
-  const menu = this.page.locator(NODE_MENU_PANEL);
+  const menu = this.wholeWindow().locator(NODE_MENU_PANEL);
   const trigger = readingMenu(this, index, row);
   await this.waitUntil(async () => {
     const box = await menu.boundingBox();
@@ -175,7 +175,7 @@ When("I hover the blocked heading just below the bar", async function (this: Ola
 });
 
 Then("the lifted tip stays below the bar", async function (this: OlaiWorld) {
-  const tip = this.page.locator(TIP);
+  const tip = this.wholeWindow().locator(TIP);
   await tip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const bar = await barBox(this);
   const box = await this.box(tip, "lifted tip");

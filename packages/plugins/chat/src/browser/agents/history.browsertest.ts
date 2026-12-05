@@ -16,24 +16,42 @@ import { createHistory, historySeat, holdHistory } from "./history.ts"
 
 test("a node's seat keeps what the frame that wrote it could not", () => {
   const history = createHistory()
-  const seat = history.seat("door-live")
+  const seat = history.seat("pane-1", "door-live")
   expect(seat.read()).toEqual({ _tag: "shut" })
   seat.write({ _tag: "open", over: true })
   flush()
   // ...the SAME node, read again: a second History in a rebuilt panel asks its
   // own seat and hears the reader's press.
-  expect(history.seat("door-live").read()).toEqual({ _tag: "open", over: true })
+  expect(history.seat("pane-1", "door-live").read()).toEqual({ _tag: "open", over: true })
   // ...and shutting is the reader's too, and it sticks.
   seat.write({ _tag: "shut" })
   flush()
-  expect(history.seat("door-live").read()).toEqual({ _tag: "shut" })
+  expect(history.seat("pane-1", "door-live").read()).toEqual({ _tag: "shut" })
 })
 
 test("one node's history is not another's", () => {
   const history = createHistory()
-  history.seat("door-live").write({ _tag: "open", over: true })
+  history.seat("pane-1", "door-live").write({ _tag: "open", over: true })
   flush()
-  expect(history.seat("kitchen").read()).toEqual({ _tag: "shut" })
+  expect(history.seat("pane-1", "kitchen").read()).toEqual({ _tag: "shut" })
+})
+
+/** THE DEFECT THIS KEY EXISTS FOR: one node's conversation is drawn in its
+ *  row's fold and on its own page at the same time, and the fold stays mounted
+ *  in the tab behind. With one fact per node both pickers were up at once, and
+ *  the hidden one answered the dismissal a press on the front list's row made
+ *  — shutting the row out from under the press (`./History.tsx`). */
+test("one node's history in two panes is two lists", () => {
+  const history = createHistory()
+  history.seat("pane-2", "door-live").write({ _tag: "open", over: true })
+  flush()
+  expect(history.seat("pane-1", "door-live").read()).toEqual({ _tag: "shut" })
+  expect(history.seat("pane-2", "door-live").read()).toEqual({ _tag: "open", over: true })
+  // ...and shutting the one does not shut the other.
+  history.seat("pane-1", "door-live").write({ _tag: "open", over: true })
+  history.seat("pane-2", "door-live").write({ _tag: "shut" })
+  flush()
+  expect(history.seat("pane-1", "door-live").read()).toEqual({ _tag: "open", over: true })
 })
 
 test("the door answers the activation that holds it, and a seat with none at all", () => {
@@ -43,15 +61,15 @@ test("the door answers the activation that holds it, and a seat with none at all
   const release = holdHistory(activation.history)
   flush()
   try {
-    const held = historySeat(() => "door-live")
+    const held = historySeat(() => "pane-1", () => "door-live")
     held.write({ _tag: "open", over: true })
     flush()
-    expect(historySeat(() => "door-live").read()).toEqual({ _tag: "open", over: true })
+    expect(historySeat(() => "pane-1", () => "door-live").read()).toEqual({ _tag: "open", over: true })
     release()
     flush()
     // No activation, no memory — and a picker that still works, which is what
     // the absent arm is for rather than a throw inside a render.
-    const none = historySeat(() => "door-live")
+    const none = historySeat(() => "pane-1", () => "door-live")
     expect(none.read()).toEqual({ _tag: "shut" })
     none.write({ _tag: "open", over: true })
     flush()
@@ -69,11 +87,11 @@ test("a rebuilt activation starts shut", () => {
   let second: (() => void) | undefined
   flush()
   try {
-    historySeat(() => "door-live").write({ _tag: "open", over: true })
+    historySeat(() => "pane-1", () => "door-live").write({ _tag: "open", over: true })
     flush()
     second = holdHistory(rebuilt.history)
     flush()
-    expect(historySeat(() => "door-live").read()).toEqual({ _tag: "shut" })
+    expect(historySeat(() => "pane-1", () => "door-live").read()).toEqual({ _tag: "shut" })
   } finally {
     first()
     second?.()

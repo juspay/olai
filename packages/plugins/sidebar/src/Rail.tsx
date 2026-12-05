@@ -23,6 +23,7 @@ import { setSidebarOpen } from "./shell.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { For } from "solid-js"
 import { railEntries } from "./contract.ts"
+import { PRESSES_GO_TO_PLACES } from "olai-plugin-navigation/places"
 
 /** How big an icon on this rail is. Spelled once because five buttons draw one
  *  — three inline here and two that are the directory's own glyphs
@@ -31,16 +32,12 @@ import { railEntries } from "./contract.ts"
  *  notice about the number. */
 const ICON = "size-4"
 
-export function Rail(props: {
-  readonly slots: RendererSlots
-  /** Navigate without a full Link tree — the rail is outside the router
-   *  provider on some screens, so it takes a callback the shell already has. */
-  readonly home: () => void
-}) {
+export function Rail(props: { readonly slots: RendererSlots }) {
   return (
     <div
       class="olai-frame sticky top-[var(--height-header)] hidden h-[calc(100dvh-var(--height-header))] w-[var(--width-rail)] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-rule py-2 md:flex"
       data-testid={TESTID.sidebarRail}
+      {...PRESSES_GO_TO_PLACES}
       aria-label="Sidebar"
     >
       {/* The one word this button has, said twice on purpose: the tip is what

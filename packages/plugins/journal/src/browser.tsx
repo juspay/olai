@@ -147,14 +147,14 @@ export const components = {
     const circuit = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       // Registration finishes before navigation publishes the route face, so
       // readiness is handed to the circuit rather than gating its creation:
-      // a press answered before go can name the agenda prints as the home
+      // a press answered before goTo can name the agenda prints as the home
       // address.
       const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute), { name: "journalRemindersReady" })
       // The services this activation was handed, as values: the hold above
       // publishes them to the faces, and is not read back here, where its
       // write has not been applied yet.
       return { dispose, ...createReminders({ today: useToday(), owed: owedToday, state, ready,
-        channel, called: named.called, go: route.go }) }
+        channel, called: named.called, goTo: route.goTo }) }
     }))), ({ dispose }) => Effect.sync(dispose))
     // THE PRESS ON A DUE NOTICE IS THIS ACTIVATION'S CLAIM, held here rather
     // than from inside the circuit's graph: the channel hands a press that

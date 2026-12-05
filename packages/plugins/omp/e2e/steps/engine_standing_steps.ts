@@ -41,7 +41,7 @@ const greyed = selector(TESTID.agentEngineMissing)
  *  every row, so a greyed row would show up as one rather than hide among the
  *  pickable ones. */
 const drawn = (world: OlaiWorld): Promise<ReadonlyArray<ReadonlyArray<string | null>>> =>
-  world.page.locator(`${menu} [role="menuitem"]`).evaluateAll(rows =>
+  world.wholeWindow().locator(`${menu} [role="menuitem"]`).evaluateAll(rows =>
     rows.map(row => [row.getAttribute("data-engine"), row.getAttribute("aria-disabled")])
   )
 
@@ -57,7 +57,7 @@ Given("I note this scenario's serving process", function(this: OlaiWorld) {
 })
 
 Then("the agent menu offers what this machine has, and not omp", async function(this: OlaiWorld) {
-  const choices = this.page.locator(menu)
+  const choices = this.wholeWindow().locator(menu)
   await choices.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   // ONLY WHAT WORKS, in bundle order: omp is enabled but missing, so it is not
   // a row here at all — greyed or otherwise.
@@ -121,8 +121,8 @@ Then("no engine installation advice is drawn in the inspector", async function(t
 /** Plural advice without coupling this engine's bench to a sibling's name. */
 Then("the no-agent face explains multiple missing engines including omp", async function(this: OlaiWorld) {
   const advice = `${selector(TESTID.chatNoAgent)} ${selector(TESTID.chatInstall)}`
-  await this.page.locator(`${advice}${attr("data-engine", "omp")}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  const rows = this.page.locator(advice)
+  await this.frontLane().locator(`${advice}${attr("data-engine", "omp")}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  const rows = this.frontLane().locator(advice)
   assert.ok(await rows.count() > 1, "each missing engine gets its own advice")
   for (const sentence of await rows.allInnerTexts()) assert.match(sentence, /— .+/)
 })

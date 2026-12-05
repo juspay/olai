@@ -3,7 +3,8 @@
  * chat cell; it only decides how the wire's answer looks. */
 
 import type { AgentStanding, NodeAgentRow } from "olai-plugin-chat/wire"
-import { NEEDS_YOU_DOT } from "../../attention.ts"
+import type { Conversing } from "../../sessions.ts"
+import { awake, NEEDS_YOU_DOT } from "../../attention.ts"
 
 export type Standing = AgentStanding
 
@@ -25,16 +26,27 @@ export type Row = NodeAgentRow & { readonly unread: boolean }
 export const talking = (row: Pick<NodeAgentRow, "session" | "unopened"> | undefined): boolean =>
   row !== undefined && (row.session !== null || row.unopened === true)
 
-/**
- * IS THIS AGENT AWAKE — doing something, with a process behind it?
- *
- * FOUR STANDINGS, in the order a person cares about them: it wants you, it is
- * busy, it is starting, it is ready. This is the LIST's question
- * (`./activity-order.ts`) and the DOT's (`./Agents.tsx`): what leads the
- * column, and what the colour on a row means.
- */
-export const AWAKE: ReadonlyArray<Standing> = ["needs-you", "working", "waking", "idle"]
-export const awake = (standing: Standing): boolean => AWAKE.includes(standing)
+/** The conversation a row has to send into: a session, from an open that was
+ *  not refused. */
+export const conversingOf = (row: Pick<NodeAgentRow, "engine" | "session" | "unopened">): Conversing | null =>
+  row.session === null || row.unopened === true ? null : { agent: row.engine, session: row.session }
+
+/** ...while it is awake: the chats the activation leases (`./reading.ts`),
+ *  the quick send lists (`./say.tsx`) and wear a **Say** button. */
+export const sendable = (row: Pick<NodeAgentRow, "engine" | "standing" | "session" | "unopened">): boolean =>
+  awake(row.standing) && conversingOf(row) !== null
+
+/** ...AND A CHAT ASLEEP: it has a session and is not awake — what the quick
+ *  send box's hint counts as "not offered" (`./say.tsx`). Not the complement
+ *  of {@link sendable}: an asleep chat whose last open was refused is still
+ *  a chat asleep. */
+export const asleepChat = (row: Pick<NodeAgentRow, "standing" | "session">): boolean =>
+  !awake(row.standing) && row.session !== null
+
+/** WHEN A CHAT WAS LAST HEARD: the line it last said, or else when its row
+ *  was last edited. The fold's order (`./chats-order.ts`) and a row's "ago"
+ *  (`./Agents.tsx`) both read it. */
+export const lastHeard = (row: Pick<NodeAgentRow, "said" | "changed">): string | undefined => row.said?.at ?? row.changed
 
 /**
  * ...AND IS IT HOLDING A SEAT — which is a different question, by exactly one
@@ -52,9 +64,9 @@ export const awake = (standing: Standing): boolean => AWAKE.includes(standing)
 export const seated = (standing: Standing): boolean => awake(standing) || standing === "gone"
 
 /** What each standing is called, how it is painted, and what it means. One table
- *  is read by every face that says HOW AN AGENT STANDS — the Needs you region's
- *  dot, the aside on the outline row, the palette row's hint, and the Chats
- *  row's dot, which is drawn for an awake agent and for no other
+ *  is read by every face that says HOW AN AGENT STANDS — the Chats row's dot
+ *  and its mark on the folded strip, the aside on the outline row, the palette
+ *  row's hint. The dot is drawn for a chat holding a seat and for no other
  *  (`./Agents.tsx`: a sleeping chat is a thing that is there, not a thing that
  *  is doing something). A row carries its standing as `data-standing` whatever
  *  it draws.
@@ -66,9 +78,9 @@ export const seated = (standing: Standing): boolean => awake(standing) || standi
  *  a preference can delete is a cue that stops being told to the reader who
  *  needed it most, so the fact is drawn twice: a ring that is there whatever
  *  the reader asked for, and a pulse on top of it for whoever is happy to
- *  watch things move. `doing` is not available to say it with — the Chats
- *  column paints a row that NEEDS YOU in that colour, and two standings one
- *  colour apart from nothing is the bug this paragraph is about.
+ *  watch things move. `doing` is not available to say it with — it is the
+ *  needs-you dot, and two standings one colour apart from nothing is the bug
+ *  this paragraph is about.
  *
  *  AND THE HALO IS AN `outline`, NOT A `ring`, WHICH IS THE SAME ARGUMENT ONE
  *  PREFERENCE FURTHER ON. Tailwind's `ring-*` compiles to a `box-shadow`, and

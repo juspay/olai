@@ -113,8 +113,7 @@ export const createHolding = (chat: Chat): Holding => {
   // remounts and node switches, but changes when its temporary files go away,
   // even if a restart reopens the same durable harness session.
   const empty = bin()
-  const current = createMemo(() => {
-    const scope = chat.state().uploadScope
+  const binOf = (scope: string | null) => {
     if (scope == null) return empty
     let value = held.get(scope)
     if (value === undefined) {
@@ -122,15 +121,25 @@ export const createHolding = (chat: Chat): Holding => {
       held.set(scope, value)
     }
     return value
-  })
+  }
+  const current = createMemo(() => binOf(chat.state().uploadScope))
 
   return {
     pending: () => current().pending(),
     sending: () => current().sending(),
     progress: () => current().progress(),
     take: async (files) => {
-      const owner = current()
-      const scope = chat.state().uploadScope
+      // A CONVERSATION CLOSED UNDER THE PAGE is asked to open first, and the
+      // files are filed under the lifetime it gets — not the empty one it had
+      // while asleep, where their chips would never be drawn. An open that is
+      // refused takes none of them, and says why in its own words.
+      let scope = chat.state().uploadScope
+      if (chat.state().closed === true) {
+        const opened = await chat.lifetime()
+        if ("why" in opened) return chat.refuse([opened.why])
+        scope = opened.scope
+      }
+      const owner = binOf(scope)
       const { taking, refusals } = sorting(files)
       // One gesture, one answer: the last one's is cleared as this one starts,
       // and everything this one has to say is said when it ends. Said file by
@@ -149,7 +158,10 @@ export const createHolding = (chat: Chat): Holding => {
         // Other gestures have their own tokens in the same bin. Each callback
         // updates only the owner captured here.
         for (const { file, token } of uploads) {
-          if (chat.state().uploadScope !== scope) break
+          // ANOTHER LIFETIME SINCE, not one still arriving: the state may
+          // carry the opened lifetime a moment after the answer did.
+          const now = chat.state().uploadScope
+          if (now !== null && now !== scope) break
           const answer = await chat.attach(file, bytes => owner.track(token, bytes, file.size))
           owner.finish([token])
           if (answer._tag === "refused") reasons.push(answer.failure.reason)
@@ -162,7 +174,7 @@ export const createHolding = (chat: Chat): Holding => {
         // Includes queued files skipped on a scope change and failed reads.
         owner.finish(uploads.map(({ token }) => token))
       }
-      if (chat.state().uploadScope === scope) chat.refuse(reasons)
+      if (chat.state().uploadScope === scope || chat.state().uploadScope === null) chat.refuse(reasons)
     },
     remove: (name) =>
       current().setPending((already) => already.filter((attachment) => attachment.name !== name)),

@@ -15,7 +15,7 @@ import { Effect } from "effect"
 import { claims, declarationsOf, frontmatterIn, matterWith, type Reading } from "@olai/format"
 import { readingOf, setOf, TEST_CLAIMS } from "@olai/format/testlib"
 
-import { OPENS_TYPE, ownKinds, SESSION_TYPE } from "../kinds.ts"
+import { ownKinds, SESSION_TYPE } from "../kinds.ts"
 import { applyMoves, movesIn } from "./move.ts"
 
 /** One board: a row titled for a note, the note, and whatever else a case
@@ -128,10 +128,7 @@ const applied = (
     if (!move.untieOnly) {
       texts.set(
         move.path,
-        matterWith(texts.get(move.path) ?? "", [
-          [SESSION_TYPE, move.value],
-          [OPENS_TYPE, "alone"],
-        ]),
+        matterWith(texts.get(move.path) ?? "", [[SESSION_TYPE, move.value]]),
       )
     }
     const row = left.find((one) => one.id === move.row)
@@ -168,7 +165,24 @@ test("nothing is lost: every row and every conversation id is still there afterw
   expect([...now].sort()).toEqual([...before].sort())
   // The prose is byte-for-byte what it was, under the block that was added.
   expect(after.documents[0]?.[1]).toContain("# Plan\n\nthe kitchen\n")
-  expect(frontmatterIn(after.documents[0]?.[1] ?? "")[OPENS_TYPE]).toBe("alone")
+})
+
+/** AN OLDER OLAI'S `chat-opens:` LINE IS NOBODY'S TO MOVE. olai stopped reading
+ *  the key, so a note that carries one is a note like any other here: the move
+ *  writes the tie and leaves the line exactly where the person's file has it,
+ *  neither rewritten nor taken away. */
+test("a note that already carries `chat-opens:` keeps that line byte for byte", () => {
+  const was = "---\nchat-opens: beside\ntopic: kitchen\n---\n\n# Plan\n"
+  const after = applied(
+    [{ id: "chat-plan", ord: "a0", title: "[plan](/notes/plan.md)", custom: { "chat-agent-session": "claude:sess-1" } }],
+    [["notes/plan.md", was]],
+  )
+  expect(after.documents[0]?.[1])
+    .toBe("---\nchat-opens: beside\ntopic: kitchen\nchat-agent-session: claude:sess-1\n---\n\n# Plan\n")
+  // ...and the note is on the roster exactly as one with no such line is.
+  expect(after.moves).toEqual([
+    { row: "chat-plan", path: "notes/plan.md", value: "claude:sess-1", untieOnly: false },
+  ])
 })
 
 test("a second run over the vault the first one made asks for nothing", () => {
@@ -214,7 +228,6 @@ const applier = (at: Reading & { readonly outlineRow: string }, served = true) =
     doc: (path) => Effect.sync(() => void docs.push(path)),
     remove: (row) => Effect.sync(() => void removed.push(row)),
     key: () => SESSION_TYPE,
-    opensKey: () => OPENS_TYPE,
     log: (line) => Effect.sync(() => void said.push(line)),
   }))
   return { ran, docs, removed, said, reads }

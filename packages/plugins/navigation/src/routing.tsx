@@ -5,6 +5,7 @@ import { type Accessor,createContext,createMemo,useContext } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { elsewhereOf, ELSEWHERE_SELECTOR } from "./elsewhere.ts"
+import { gestureOf, PLACES_SELECTOR, type Finding } from "./places.ts"
 import type { Landing } from "./landing.ts"
 import type { RevealState } from "./reveal.ts"
 import { usePane } from "./pane/context.tsx"
@@ -111,14 +112,44 @@ export interface Router {
   readonly resize: (widths: ReadonlyArray<number>) => void
   readonly reorder: (from: number, to: number) => void
   readonly lane: Accessor<string | null>
+  /**
+   * GO TO A PLACE — found by `found`, opened as `open` (the page alone, or
+   * the layout, when not named). The tab that already shows it comes
+   * forward, else it opens in a tab of its own, else — no tab owner, or no
+   * strip drawn — it goes in place. The one rule, and the one door every
+   * asker goes through (`./places.ts`).
+   *
+   * THE WINDOW'S RULE, WHICHEVER ROUTER IS ASKED: a lane's router hands the
+   * question to the window's navigation, so a face that holds only the
+   * router it is drawn under — a box in the sidebar, a button on a page —
+   * goes to a place by the same rule as a press in the sidebar.
+   */
+  readonly goTo: (found: Finding, open?: Workspace) => void
+}
 
+/**
+ * WHAT A TAB OWNER LENDS NAVIGATION — the two doors the rule for going to a
+ * place spends (`./places.ts`), without naming the plugin that keeps the
+ * tabs. Supplied through {@link NavigationRouter.offerTabs} and withdrawn with
+ * its answer. Navigation is their one caller.
+ */
+export interface TabOwner {
+  /** Open `workspace` in a new tab in front; answers whether a tab was
+   *  opened. An owner whose tabs are not being drawn answers `false`, and the
+   *  place goes in place. */
+  readonly open: (workspace: Workspace) => boolean
+  /** Bring forward the tab that already shows what `found` names (`./places.ts`'s
+   *  `shownIn`), with that pane focused; answers whether there was one. An
+   *  owner whose tabs are not being drawn answers `false`. */
+  readonly bringForward: (found: Finding) => boolean
 }
 
 /** Window-wide controls belong to the declared navigation service, never to
  * the lane router handed to a page. */
 export interface NavigationRouter extends Router {
-  readonly offerTabs: (open: (workspace: Workspace) => void) => () => void
-  readonly openTab: (workspace: Workspace) => boolean
+  /** The tab owner's doors, lent for as long as the answer is not called. One
+   *  owner at a time: a second offer throws. */
+  readonly offerTabs: (owner: TabOwner) => () => void
   readonly lanes: Accessor<readonly Lane[]>
   /** Layouts register content visibility independently. Any shown registration draws
    * the front lane; with no registrations the front lane is shown. */
@@ -144,6 +175,14 @@ export interface NavigationRouter extends Router {
   readonly switchLane: (lane: string | null, to?: { readonly workspace: Workspace; readonly key?: string }) => string
   /** Entries of this lane are dead from now on: a traversal passes over them. */
   readonly forgetLane: (lane: string) => void
+  /**
+   * MAKE A LANE WITHOUT SHOWING IT: the lane named `lane` is built holding
+   * `workspace` and drawn hidden, so a later {@link switchLane} to it finds its
+   * pages already there. Nothing on screen moves and history is not touched.
+   * A lane that already exists is left as it is. It goes as any lane goes:
+   * {@link forgetLane}, or a switch to `null`.
+   */
+  readonly warmLane: (lane: string, workspace: Workspace) => void
 }
 
 // OPTIONAL: a face drawn outside a router (the sidebar, a test) asks for it
@@ -394,26 +433,36 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
   const { destination, router, index, anchor, tabs } = target
   const workspace = workspaceFor(destination)
   /**
-   * A PANE THAT KEEPS WHAT IT IS DRAWING sends a plain press to the pane next
-   * to it instead of swallowing itself (`./elsewhere.ts` is the rule and the
-   * argument). `Alt` is untouched: it has always meant "to the right".
+   * WHICH KIND OF GESTURE THIS IS (`./places.ts`'s `gestureOf`), read once.
    *
-   * ASKED ONLY OF A PRESS THAT NAMES ONE PAGE. A whole-window address names
-   * every pane at once, so it has no "other pane" to land in — a reader who
-   * presses one asked for that window, which is the sentence a pinned one
-   * says too.
+   * TO A PLACE: a plain press under a face that marks its presses as going to
+   * a place, asked of the window's navigation by the one rule. `placesOwner`
+   * is that navigation, and only where the press is marked: the window's own
+   * listener hands it in, and a reader that has none (a preview card, the
+   * frame bridge) READS ON even under a mark, as it holds no such face.
    */
-  if (intent === "go" && anchor.dataset.linkIntent === "new-tab" && tabs?.openTab(workspace)) { /* served by tabs */ }
-  else if (destination.kind === "layout") {
-    if (intent === "go") router.open(workspace)
+  const placesOwner = anchor.closest(PLACES_SELECTOR) === null ? undefined : tabs
+  const gesture = gestureOf(intent, placesOwner !== undefined)
+  if (placesOwner !== undefined && gesture === "go to a place") {
+    placesOwner.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
+  } else if (gesture === "beside") {
+    // BESIDE: to the right of the pane pressed in, whatever that pane keeps —
+    // `Alt` has always meant "to the right".
+    if (destination.kind === "page") router.openRight(index, destination.route, intent === "new-pane")
     else router.openWorkspaceRight(index, workspace, intent === "new-pane")
-  } else if (intent === "go") {
+  } else if (destination.kind === "layout") {
+    // READ ON, A WHOLE WINDOW: it names every pane at once, so it has no
+    // "other pane" to land in — a reader who presses one asked for that window.
+    router.open(workspace)
+  } else {
+    // READ ON, ONE PAGE: a pane that keeps what it is drawing sends the press
+    // to the pane next to it instead of swallowing itself (`./elsewhere.ts` is
+    // the rule and the argument); any other pane goes there itself.
     const elsewhere = anchor.closest(ELSEWHERE_SELECTOR) === null ? null : elsewhereOf(index)
     if (elsewhere === null) router.goIn(index, destination.route)
     else if (elsewhere.kind === "into") router.goIn(elsewhere.index, destination.route)
     else router.openRight(elsewhere.from, destination.route)
   }
-  else router.openRight(index, destination.route, intent === "new-pane")
   // What the anchor is told it followed, for its own after-step: the doors
   // that have one listen for it from their `ref`.
   anchor.dispatchEvent(new CustomEvent("olai-navigated"))

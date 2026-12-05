@@ -2,31 +2,49 @@ import assert from "node:assert/strict";
 import { When, Then } from "@olai/tests/harness/runner.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import {
-  CHAT_DIFF,
   CHAT_PANEL,
   NODE_TITLE,
   OFFLINE,
   attr,
-  CHAT_GRIP,
   CHAT_INPUT,
   SIDEBAR,
   POLL_TIMEOUT,
 } from "@olai/tests/harness/world.ts";
 import {
+  CHAT_DIFF,
   CHAT_ENTRY,
   CHAT_DROP,
+  CHAT_GRIP,
 } from "../selectors.ts";
 import { aimAtVisible, carryPointer, titleOf, pressBullet } from "@olai/tests/harness/dragging.ts";
 
+/** WHERE THE COMPOSER IS once the conversation has arrived and the composer
+ *  has stopped moving. A fold opened a moment ago is still taking its rows,
+ *  and each one pushes the composer down: a box measured before they landed
+ *  was the place it had left by the time the pointer got there, and the carry
+ *  landed on the conversation's header. */
+const settledComposer = async (world: OlaiWorld) => {
+  await world.waitUntil(async () => await world.chat(CHAT_PANEL).first().getAttribute("data-session-id") !== null,
+    "the conversation to arrive");
+  let box = await world.box(world.chat(CHAT_INPUT), "composer");
+  await world.waitUntil(async () => {
+    await world.waitForFrame();
+    const now = await world.box(world.chat(CHAT_INPUT), "composer");
+    const still = now.x === box.x && now.y === box.y && now.width === box.width && now.height === box.height;
+    box = now;
+    return still;
+  }, "the composer to hold still");
+  return box;
+};
 When("I carry row {string} over the conversation", async function(this: OlaiWorld, id: string) {
-  const box = await this.box(this.chat(CHAT_INPUT), "composer");
-  await pressBullet(this, this.everywhere(), id);
+  const box = await settledComposer(this);
+  await pressBullet(this, this.frontLane(), id);
   await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I drop row {string} into the conversation", async function(this: OlaiWorld, id: string) {
-  const box = await this.box(this.chat(CHAT_INPUT), "composer");
-  await pressBullet(this, this.everywhere(), id);
+  const box = await settledComposer(this);
+  await pressBullet(this, this.frontLane(), id);
   await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.page.mouse.up();
@@ -37,7 +55,7 @@ Then("the conversation offers {string}", async function(this: OlaiWorld, sentenc
   await this.waitUntil(async () => (await this.chat(CHAT_DROP).textContent())?.trim() === sentence, sentence);
 });
 Then("no conversation is lit for a carry", async function(this: OlaiWorld) {
-  await this.page.locator(`${CHAT_DROP}[data-carrying]`).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${CHAT_DROP}[data-carrying]`).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I quote the last {string} row into the conversation", async function(this: OlaiWorld, kind: string) {
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last();
@@ -49,7 +67,7 @@ When("I quote the last {string} row into the conversation", async function(this:
   await this.page.mouse.up();
 });
 When("I drop sidebar file {string} into the conversation", async function(this: OlaiWorld, path: string) {
-  const source = await this.box(this.page.locator(SIDEBAR).locator(`a${attr("data-file", path)}`), "file row");
+  const source = await this.box(this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`), "file row");
   const target = await this.box(this.chat(CHAT_INPUT), "composer");
   await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -70,8 +88,8 @@ When("I hold the last {string} transcript row", async function(this: OlaiWorld, 
   await this.holdDown(row);
 });
 When("I hold sidebar file {string}", async function(this: OlaiWorld, path: string) {
-  await this.page.locator(SIDEBAR).locator(`a${attr("data-file", path)}`).scrollIntoViewIfNeeded();
-  await this.holdDown(this.page.locator(SIDEBAR).locator(`a${attr("data-file", path)}`));
+  await this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`).scrollIntoViewIfNeeded();
+  await this.holdDown(this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`));
 });
 When("I drop the last message above outline row {string}", async function(this: OlaiWorld, id: string) {
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
@@ -82,10 +100,10 @@ When("I drop the last message above outline row {string}", async function(this: 
   await this.page.mouse.up();
 });
 Then("the outline contains {string}", async function(this: OlaiWorld, title: string) {
-  await this.page.locator(NODE_TITLE).filter({ hasText: title }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().locator(NODE_TITLE).filter({ hasText: title }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("the outline does not contain {string}", async function(this: OlaiWorld, title: string) {
-  await this.page.locator(NODE_TITLE).filter({ hasText: title }).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(NODE_TITLE).filter({ hasText: title }).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I carry the last {string} row over the conversation", async function(this: OlaiWorld, kind: string) {
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last();
@@ -95,7 +113,13 @@ When("I carry the last {string} row over the conversation", async function(this:
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I press the last transcript grip without travelling", async function(this: OlaiWorld) {
-  const entry = this.chat(CHAT_ENTRY).last();
+  // THE LAST GRIP, not the last row's: a row with nothing to carry draws none,
+  // and the notice olai writes after a conversation's first message can land
+  // after the reply, so the last row may be one of those.
+  const entries = this.chat(CHAT_ENTRY);
+  let at = (await entries.count()) - 1;
+  while (at > 0 && (await entries.nth(at).locator("..").locator(CHAT_GRIP).count()) === 0) at -= 1;
+  const entry = entries.nth(Math.max(at, 0));
   await entry.hover();
   try {
     await entry.locator("..").locator(CHAT_GRIP).first().click();
@@ -115,7 +139,7 @@ When("I press the last transcript grip without travelling", async function(this:
       `${cause instanceof Error ? cause.message : String(cause)}\n` +
         `transcript rows, in order:\n  ${rows.join("\n  ")}\n` +
         `panel data-status=${await read(panel, "data-status")} data-pending-sends=${await read(panel, "data-pending-sends")}\n` +
-        `connection data-connection=${await read(this.page.locator(OFFLINE).first(), "data-connection")}`,
+        `connection data-connection=${await read(this.wholeWindow().locator(OFFLINE).first(), "data-connection")}`,
     );
   }
 });
@@ -161,7 +185,7 @@ Then("the streaming answer has no grip", async function(this: OlaiWorld) {
   await row.locator("..").locator(CHAT_GRIP).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 When("I carry sidebar file {string} over the conversation", async function(this: OlaiWorld, path: string) {
-  const source = await this.box(this.page.locator(SIDEBAR).locator(`a${attr("data-file", path)}`), "file row"), target = await this.box(this.chat(CHAT_INPUT), "composer");
+  const source = await this.box(this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`), "file row"), target = await this.box(this.chat(CHAT_INPUT), "composer");
   await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -170,7 +194,7 @@ When("I send these words to the agent:", async function(this: OlaiWorld, text: s
   await this.chat(CHAT_INPUT).press("Enter");
 });
 Then("the carried node has the note {string}", async function(this: OlaiWorld, note: string) {
-  await this.page.getByText(note, { exact: true }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().getByText(note, { exact: true }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I drop the message from pane {int} above row {string} in pane {int}", async function(this: OlaiWorld, sourcePane: number, id: string, targetPane: number) {
   const entry = this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
@@ -209,12 +233,12 @@ Then("the address still contains {string}", async function(this: OlaiWorld, path
 });
 Then("the carry refusal names {string}", async function(this: OlaiWorld, words: string) {
   const { SELECTION_SAID } = await import("@olai/tests/harness/world.ts");
-  await this.waitUntil(async () => (await this.page.locator(SELECTION_SAID).textContent())?.includes(words) ?? false, "carry refusal");
+  await this.waitUntil(async () => (await this.frontLane().locator(SELECTION_SAID).textContent())?.includes(words) ?? false, "carry refusal");
 });
 
 Then("transcript grips leave the lane rail and words clear", async function(this: OlaiWorld) {
   const { CHAT_LANE, CHAT_PREVIEW } = await import("../selectors.ts");
-  const lanes = this.page.locator(CHAT_PREVIEW).locator(CHAT_LANE);
+  const lanes = this.frontLane().locator(CHAT_PREVIEW).locator(CHAT_LANE);
   assert.ok(await lanes.count() > 0, "the shelf draws lane rows");
   for (const lane of await lanes.all()) {
     const grip = lane.locator(CHAT_GRIP).first();
@@ -228,5 +252,5 @@ Then("transcript grips leave the lane rail and words clear", async function(this
 });
 
 When("I click sidebar file {string}", async function(this: OlaiWorld, path: string) {
-  await this.page.locator(SIDEBAR).locator(`a${attr("data-file", path)}`).click();
+  await this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`).click();
 });

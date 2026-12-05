@@ -33,7 +33,7 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
-import { TESTID } from "../../src/testids.ts";
+import { CHATS_ROSTER, CHATS_ROW, openAsleep, revealChat, seatedChat } from "../chats_rows.ts";
 import {
   ASK_ENGINE,
   ASK_INPUT,
@@ -55,8 +55,7 @@ import {
  *  cucumber process with no browser in it. */
 const ABOUT_ROW = "chat-about-page";
 
-const ROW = selector(TESTID.agentRow);
-const ROSTER = selector(TESTID.agentRoster);
+
 /** The palette row's second line — navigation's id, through the harness's
  *  combined table, because a plugin may not import the registry. */
 const PALETTE_PLACE = selector(PLUGIN_TESTID.paletteItemPlace);
@@ -72,10 +71,9 @@ const line = (world: OlaiWorld): Locator => world.frontLane().locator(CHAT_LINE)
 
 /** The box that starts a chat, in the line or on the chat's own page. */
 const box = (world: OlaiWorld, where: string): Locator =>
-  world.page.locator(`${CHAT_ABOUT}${attr("data-where", where)}`);
+  world.frontLane().locator(`${CHAT_ABOUT}${attr("data-where", where)}`);
 
-const chatsRow = (world: OlaiWorld, name: string): Locator =>
-  world.page.locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
+
 
 /**
  * Type into one of the door's two boxes and send. The box keeps its own
@@ -244,15 +242,6 @@ When("I ask about this page {string}", async function (this: OlaiWorld, text: st
   await askFrom(this, "line", text);
 });
 
-/** THE TWO-COLUMN BUTTON on a Chats row: the chat's page in the pane beside
- *  the focused one, or a focus on the pane that already has it. */
-When("I open the Chats row {string} beside", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
-  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  this.activeAgent = name;
-  await this.press(this.page.locator(`${ROSTER} ${CHAT_BESIDE}${attr("data-agent", this.nodeId(name))}`));
-});
 
 /** What the door said instead of starting one — a refused start, above all:
  *  the words stay in the box and the sentence is beside them. `data-where`
@@ -390,16 +379,15 @@ const heightOf = async (world: OlaiWorld, locator: Locator, what: string): Promi
   (await world.box(locator, what)).height;
 
 Then("the Agents palette row {string} is no taller than the row {string}", async function (this: OlaiWorld, marked: string, plain: string) {
-  const rowOf = (name: string) => this.page.locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
+  const rowOf = (name: string) => this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
   const tall = await heightOf(this, rowOf(marked), `the palette row for ${marked}`);
   const flat = await heightOf(this, rowOf(plain), `the palette row for ${plain}`);
   assert.ok(tall <= flat + 1, `the palette row for ${marked} is ${tall}px tall beside ${flat}px for ${plain} — its mark is drawn in no box`);
 });
 
 Then("the Chats row {string} is no taller than the row {string}", async function (this: OlaiWorld, marked: string, plain: string) {
-  await this.showSidebar();
-  const tall = await heightOf(this, chatsRow(this, marked), `the Chats row for ${marked}`);
-  const flat = await heightOf(this, chatsRow(this, plain), `the Chats row for ${plain}`);
+  const tall = await heightOf(this, await revealChat(this, this.nodeId(marked)), `the Chats row for ${marked}`);
+  const flat = await heightOf(this, await revealChat(this, this.nodeId(plain)), `the Chats row for ${plain}`);
   assert.ok(tall <= flat + 1, `the Chats row for ${marked} is ${tall}px tall beside ${flat}px for ${plain} — its mark is drawn in no box`);
 });
 
@@ -408,20 +396,20 @@ Then("the Chats row {string} is no taller than the row {string}", async function
 // ── the palette's door ─────────────────────────────────────────────────
 
 Then("the palette offers a chat about this page", async function (this: OlaiWorld) {
-  await this.page.locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`)
+  await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 Then("the palette offers no chat about this page", async function (this: OlaiWorld) {
   // The list is answered as the palette opens; wait for SOMETHING to be in it
   // before reading an absence, or every page passes this.
-  await this.page.locator(PALETTE_ITEM).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => await this.page.locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`).count() === 0,
+  await this.wholeWindow().locator(PALETTE_ITEM).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`).count() === 0,
     "the palette to offer no chat about this page");
 });
 
 When("I open chat about this page from the palette", async function (this: OlaiWorld) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", ABOUT_ROW)}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(row);
 });
@@ -431,8 +419,7 @@ When("I open chat about this page from the palette", async function (this: OlaiW
 /** THE NAME AND THE MARK, in the sidebar's Chats: a note's chat is its note's
  *  name, wearing the mark that kind of file wears. */
 Then("the Chats row {string} reads {string} with a file mark", async function (this: OlaiWorld, name: string, reads: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => (await row.locator(CHAT_NAME).innerText()).trim() === reads,
     `the Chats row to read ${JSON.stringify(reads)}`);
@@ -442,8 +429,7 @@ Then("the Chats row {string} reads {string} with a file mark", async function (t
 /** A node's chat reads its row's title and wears no file mark, which is the
  *  other half of the same promise. */
 Then("the Chats row {string} reads {string} with no file mark", async function (this: OlaiWorld, name: string, reads: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () =>
     (await row.locator(CHAT_NAME).innerText()).trim() === reads && await row.locator(CHAT_FILE_MARK).count() === 0,
@@ -451,31 +437,39 @@ Then("the Chats row {string} reads {string} with no file mark", async function (
 });
 
 Then("there is no Chats row for the note {string}", async function (this: OlaiWorld, note: string) {
-  await this.showSidebar();
+  await openAsleep(this);
   await this.waitUntil(async () =>
-    await this.page.locator(`${ROSTER} ${ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
+    await this.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
     `the Chats list to drop the note ${note}`, HYDRATION_TIMEOUT);
 });
 
-When("I press the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
+/** THE DOOR, WHICHEVER CHAT: pressing a row is how a person opens a chat that
+ *  is asleep as much as one holding a seat, so this one opens the **Asleep**
+ *  fold to reach the row — and now fails when no row ever comes. What the
+ *  press OPENED is each scenario's own claim below it. */
+export const pressChatsRow = async (world: OlaiWorld, name: string): Promise<void> => {
+  const row = await revealChat(world, world.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  this.activeAgent = name;
-  await this.press(row);
+  world.activeAgent = name;
+  await world.press(row);
+};
+
+When("I press the Chats row {string}", async function (this: OlaiWorld, name: string) {
+  await pressChatsRow(this, name);
 });
 
+/** ...AND WHICH ROW IS LIT, which is a claim about a chat holding a seat: the
+ *  row is read where the list keeps the seated ones, so a chat that went to
+ *  sleep and folded away cannot answer it (`seatedChat`). */
 Then("the Chats row {string} is current", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
+  const row = await seatedChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === "page",
     `the Chats row for ${name} to be the current page`);
 });
 
 Then("the Chats row {string} is not current", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = chatsRow(this, name);
+  const row = await seatedChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === null,
     `the Chats row for ${name} to stop being the current page`);
@@ -484,7 +478,7 @@ Then("the Chats row {string} is not current", async function (this: OlaiWorld, n
 
 /** ...and the palette's, whose second line says where the note is. */
 Then("the Agents palette row {string} reads {string} placed {string}", async function (this: OlaiWorld, name: string, reads: string, place: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(name)}`)}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const words = await row.innerText();
   assert.ok(words.includes(reads), `the palette row reads ${JSON.stringify(reads)}, and read ${JSON.stringify(words)}`);

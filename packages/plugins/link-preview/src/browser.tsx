@@ -6,6 +6,7 @@ import { Popper } from "@kobalte/core/popper"
 import { navigation, linkPreviews, type Route, type LinkPreview } from "olai-plugin-navigation/contract"
 import { PaneProvider } from "olai-plugin-navigation/pane"
 import { RouterProvider, targetOf } from "olai-plugin-navigation/routing"
+import { focusedRoute } from "olai-plugin-navigation/workspace"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { overlays } from "olai-plugin-layout/contract"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -55,7 +56,13 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
       return pane < 0 ? undefined : { element, pane, footnote }
     }
     const target = targetOf(nav, element, nav)
-    const route = target?.destination.kind === "page" ? target.destination.route : undefined
+    // A LINK WHOSE DESTINATION IS A WHOLE LAYOUT — a **Chats** row carries the
+    // pair its press opens, a pin carries the layout it saved — is previewed
+    // by the pane the layout lands with the caret in, which is the page the
+    // person is going to read.
+    const route = target?.destination.kind === "page" ? target.destination.route
+      : target?.destination.kind === "layout" ? focusedRoute(target.destination.workspace)
+      : undefined
     return route && matchPreview(slots.read(linkPreviews), route)
       ? { element, route, pane: target!.index }
       : undefined

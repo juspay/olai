@@ -46,6 +46,7 @@ import {
   CONNECTION,
   HEALTH,
   HEALTH_PANEL,
+  FRONT_LANE,
   HYDRATION_TIMEOUT,
   PANE,
   PADI_PILL,
@@ -53,7 +54,9 @@ import {
   PLUGIN_CONFIRM,
   PLUGIN_CONFIRM_KEEP,
   PLUGIN_CONFIRM_OFF,
+  PLUGIN_DEFAULTS_GONE,
   PLUGIN_GROUP,
+  PLUGIN_SUMMARY_GONE,
   PLUGIN_SWITCH,
   PLUGINS_PANEL,
   PLUGINS_REFUSED,
@@ -91,14 +94,12 @@ When("I open the preferences", async function (this: OlaiWorld) {
 });
 
 Then("the preferences are open", async function (this: OlaiWorld) {
-  await this.page
-    .locator(PREFS_PANEL)
+  await this.wholeWindow().locator(PREFS_PANEL)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the preferences are shut", async function (this: OlaiWorld) {
-  await this.page
-    .locator(PREFS_PANEL)
+  await this.wholeWindow().locator(PREFS_PANEL)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I press Escape on the preferences", async function (this: OlaiWorld) {
@@ -112,13 +113,13 @@ When("I press Escape on the preferences", async function (this: OlaiWorld) {
  *  and opened with `Enter` first; where the door stands on its own (a phone's
  *  drawer, a page with no drawer) it is focused directly. */
 When("I focus the preferences trigger", async function (this: OlaiWorld) {
-  const trigger = this.page.locator(PREFS_TRIGGER).locator("visible=true");
-  const dot = this.page.locator(HEALTH);
+  const trigger = this.wholeWindow().locator(PREFS_TRIGGER).locator("visible=true");
+  const dot = this.wholeWindow().locator(HEALTH);
   await dot.or(trigger).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   if (!(await trigger.isVisible()) && await dot.isVisible()) {
     await dot.focus();
     await pressed(this, "Enter");
-    await this.page.locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.wholeWindow().locator(HEALTH_PANEL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   }
   await trigger.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await trigger.focus();
@@ -156,8 +157,8 @@ Then("the preferences panel has the focus", async function (this: OlaiWorld) {
  * asking is that the cycle's ends join up to the trigger.
  */
 const endControl = (world: OlaiWorld, which: "first" | "last"): Promise<string> =>
-  world.page.evaluate((end) => {
-    const panel = document.querySelector('[data-testid="prefs-panel"]');
+  world.page.evaluate(([end, panelSelector]) => {
+    const panel = document.querySelector(panelSelector);
     const controls = [
       ...(panel?.querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
@@ -168,7 +169,7 @@ const endControl = (world: OlaiWorld, which: "first" | "last"): Promise<string> 
     const id = el.getAttribute("data-testid");
     const value = el.getAttribute("data-value");
     return `${id ?? el.tagName.toLowerCase()}${value === null ? "" : `=${value}`}`;
-  }, which);
+  }, [which, PREFS_PANEL] as const);
 
 Then(
   "the {word} control in the preferences has the focus",
@@ -194,7 +195,7 @@ Then(
     // further ("only"); the shared groups share the other. What this step is
     // about is the FIRST of those, which is the one a person reads under the
     // rows this browser actually owns.
-    const said = await this.page.locator(PREFS_SCOPE).allInnerTexts();
+    const said = await this.wholeWindow().locator(PREFS_SCOPE).allInnerTexts();
     assert.ok(
       said.some((one) => /this browser only/i.test(one)),
       `the panel's scope lines say ${JSON.stringify(said)}, none of which says ` +
@@ -214,13 +215,13 @@ Then(
  *  its ANCHOR rather than the bar: on a desktop the health dot, whose list the
  *  Preferences line stands in; elsewhere the door itself. */
 Then("the preferences panel opens downward, clear of the bar", async function (this: OlaiWorld) {
-  const header = await this.box(this.page.locator(APP_HEADER), "the app header");
-  const dot = this.page.locator(HEALTH);
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
+  const dot = this.wholeWindow().locator(HEALTH);
   const trigger = await this.box(
-    (await dot.isVisible()) ? dot : this.page.locator(PREFS_TRIGGER).locator("visible=true"),
+    (await dot.isVisible()) ? dot : this.wholeWindow().locator(PREFS_TRIGGER).locator("visible=true"),
     "what the panel hangs off",
   );
-  const panel = await this.box(this.page.locator(PREFS_PANEL), "the preferences");
+  const panel = await this.box(this.wholeWindow().locator(PREFS_PANEL), "the preferences");
   assert.ok(
     panel.y >= trigger.y + trigger.height - 1,
     `the panel starts at y=${Math.round(panel.y)} and its trigger ends at ` +
@@ -256,7 +257,7 @@ Then("the preferences panel opens downward, clear of the bar", async function (t
  * panel's fold: sideways is never the panel's to scroll, downward always is.
  */
 Then("the preferences panel fits the screen", async function (this: OlaiWorld) {
-  const panel = this.page.locator(PREFS_PANEL);
+  const panel = this.wholeWindow().locator(PREFS_PANEL);
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const viewport = this.viewport();
   const box = await this.box(panel, "the preferences");
@@ -268,10 +269,10 @@ Then("the preferences panel fits the screen", async function (this: OlaiWorld) {
     box.y >= -1 && box.y + box.height <= viewport.height + 1,
     `the panel spans y=${Math.round(box.y)}..${Math.round(box.y + box.height)} on a ${viewport.height}px screen — it should scroll inside itself`,
   );
-  const measured = await panel.evaluate((el) => {
+  const measured = await panel.evaluate((el, rowSelector) => {
     const edge = el.getBoundingClientRect();
     const outside = [
-      ...el.querySelectorAll<HTMLElement>('[data-testid="prefs-row"], button, select, input'),
+      ...el.querySelectorAll<HTMLElement>(`${rowSelector}, button, select, input`),
     ]
       .map((one) => ({ one, at: one.getBoundingClientRect() }))
       .filter(({ at }) => at.width > 0 && (at.left < edge.left - 1 || at.right > edge.right + 1))
@@ -284,7 +285,7 @@ Then("the preferences panel fits the screen", async function (this: OlaiWorld) {
       page: document.documentElement.scrollWidth > window.innerWidth + 1,
       outside,
     };
-  });
+  }, PREFS_ROW);
   assert.ok(!measured.overflows, "the panel scrolls sideways");
   assert.ok(!measured.page, "the page scrolls sideways with the panel open");
   assert.deepStrictEqual(measured.outside, [], "a row or a control sits past the panel's edge");
@@ -303,8 +304,7 @@ Then("the preferences panel fits the screen", async function (this: OlaiWorld) {
  *  removed, so it is read as a person would: visible or not. */
 const headings = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
   await showPreferences(world.page);
-  return await world.page
-    .locator(`${PREFS_PANEL} ${selector(TESTID.prefsGroup)}`)
+  return await world.wholeWindow().locator(`${PREFS_PANEL} ${selector(TESTID.prefsGroup)}`)
     .evaluateAll((all) =>
       all
         .filter((one) => one.getClientRects().length > 0)
@@ -330,8 +330,7 @@ Then(
   "the preferences have no {string} heading",
   async function (this: OlaiWorld, group: string) {
     await showPreferences(this.page);
-    await this.page
-      .locator(`${PREFS_PANEL} ${selector(TESTID.prefsGroup)}${attr("aria-label", group)}`)
+    await this.wholeWindow().locator(`${PREFS_PANEL} ${selector(TESTID.prefsGroup)}${attr("aria-label", group)}`)
       .waitFor({ state: "hidden", timeout: POLL_TIMEOUT })
       .catch(async () => {
         assert.fail(`the preferences still carry ${JSON.stringify(group)}; they are headed ${JSON.stringify((await headings(this)).join(", "))}`);
@@ -376,8 +375,8 @@ const setSwitch = async (
 
 /** A row by the label a person reads beside its control. */
 const rowLabelled = (world: OlaiWorld, label: string): Locator =>
-  world.page.locator(PREFS_ROW).filter({
-    has: world.page.locator(`[role="group"]${attr("aria-label", label)}`),
+  world.wholeWindow().locator(PREFS_ROW).filter({
+    has: world.wholeWindow().locator(`[role="group"]${attr("aria-label", label)}`),
   });
 
 Then(
@@ -466,15 +465,16 @@ const outlineNamedBy = (href: string | null): string | undefined => {
  *  until the named file arrives (`createReading`'s swap). The flip is drawn
  *  from the held reading, so a wait on any done-flip prefs-choice matches
  *  the previous page and the press (or the Then) is lost when the swap
- *  remounts it. */
-const flipOfAddressed = async (page: Page) => {
-  const href = await page
+ *  remounts it. `front` is the page in front of whichever browser tab asks:
+ *  this scenario's (`frontLane()`), or a second one's. */
+const flipOfAddressed = async (front: Locator) => {
+  const href = await front
     .locator(`${PANE}${FOCUSED_PANE}:visible`)
     .getAttribute("data-href");
   const named = outlineNamedBy(href);
   return named === undefined
-    ? page.locator(`${FOCUSED_PANE}:visible ${DONE_FLIP}`)
-    : page.locator(`${FOCUSED_PANE}:visible ${DONE_FLIP}${attr("data-file", named)}`);
+    ? front.locator(`${FOCUSED_PANE}:visible ${DONE_FLIP}`)
+    : front.locator(`${FOCUSED_PANE}:visible ${DONE_FLIP}${attr("data-file", named)}`);
 };
 
 /** The `finished` box beside the FOCUSED pane's filter: this page's own say.
@@ -486,15 +486,15 @@ const flipOfAddressed = async (page: Page) => {
  *  alone, so "I show the done nodes" on a page that shows them is not a press
  *  that would hide them — the same idempotent ask the two segments were. */
 const flipDone = async (
-  page: Page,
+  front: Locator,
   word: "shown" | "hidden",
 ): Promise<void> => {
-  const flip = await flipOfAddressed(page);
+  const flip = await flipOfAddressed(front);
   const box = flip.locator(attr("data-testid", TESTID.doneToggle));
   await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if ((await box.isChecked()) !== (word === "shown")) await box.click();
   await flip
-    .and(page.locator(`${DONE_FLIP}${attr("data-shown", word === "shown" ? "true" : "false")}`))
+    .and(front.locator(`${DONE_FLIP}${attr("data-shown", word === "shown" ? "true" : "false")}`))
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 };
 
@@ -504,9 +504,9 @@ Then(
     if (word !== "shown" && word !== "hidden") {
       throw new Error(`Done is "shown" or "hidden", not "${word}"`);
     }
-    const flip = await flipOfAddressed(this.page);
+    const flip = await flipOfAddressed(this.frontLane());
     await flip
-      .and(this.page.locator(`${DONE_FLIP}${attr("data-shown", word === "shown" ? "true" : "false")}`))
+      .and(this.wholeWindow().locator(`${DONE_FLIP}${attr("data-shown", word === "shown" ? "true" : "false")}`))
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const box = flip.locator(attr("data-testid", TESTID.doneToggle));
     assert.strictEqual(await box.isChecked(), word === "shown", `the finished box is not ${word === "shown" ? "ticked" : "clear"}`);
@@ -517,7 +517,7 @@ Then(
 Then(
   "the finished box is named {string}",
   async function (this: OlaiWorld, name: string) {
-    const flip = await flipOfAddressed(this.page);
+    const flip = await flipOfAddressed(this.frontLane());
     await flip.getByRole("checkbox", { name, exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
@@ -525,7 +525,7 @@ Then(
 Then(
   "the finished box's tooltip says {string}",
   async function (this: OlaiWorld, said: string) {
-    const flip = await flipOfAddressed(this.page);
+    const flip = await flipOfAddressed(this.frontLane());
     // The sentence is the app's own tip for a pointer and a visually hidden
     // copy right after the group for everybody else — it was a `title`, which
     // only a pointer could ever reach. This reads the copy a reader is given.
@@ -536,7 +536,7 @@ Then(
 );
 
 Then("the finished box offers no reset", async function (this: OlaiWorld) {
-  const flip = await flipOfAddressed(this.page);
+  const flip = await flipOfAddressed(this.frontLane());
   await flip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => (await flip.locator(attr("data-testid", TESTID.doneRelease)).count()) === 0,
     "no reset beside the finished box");
@@ -545,8 +545,8 @@ Then("the finished box offers no reset", async function (this: OlaiWorld) {
 /** THE ONE LINE on a phone: the box and the finished toggle share a row, the
  *  toggle's word is not cut, and each is a finger's target. */
 Then("the filter and the finished box share one line", async function (this: OlaiWorld) {
-  const flip = await flipOfAddressed(this.page);
-  const input = this.page.locator(`${FOCUSED_PANE} ${attr("data-testid", TESTID.filterInput)}`);
+  const flip = await flipOfAddressed(this.frontLane());
+  const input = this.frontLane().locator(`${FOCUSED_PANE} ${attr("data-testid", TESTID.filterInput)}`);
   const a = await input.boundingBox();
   const b = await flip.boundingBox();
   assert.ok(a !== null && b !== null, "the filter or the finished box is not on screen");
@@ -564,16 +564,16 @@ Then("the filter and the finished box share one line", async function (this: Ola
 });
 
 Then("the Done flip is this page's own", async function (this: OlaiWorld) {
-  const flip = await flipOfAddressed(this.page);
+  const flip = await flipOfAddressed(this.frontLane());
   await flip
-    .and(this.page.locator(`${DONE_FLIP}${attr("data-own", "true")}`))
+    .and(this.wholeWindow().locator(`${DONE_FLIP}${attr("data-own", "true")}`))
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the Done flip is the panel's answer", async function (this: OlaiWorld) {
-  const flip = await flipOfAddressed(this.page);
+  const flip = await flipOfAddressed(this.frontLane());
   await flip
-    .and(this.page.locator(`${DONE_FLIP}:not(${attr("data-own", "true")})`))
+    .and(this.wholeWindow().locator(`${DONE_FLIP}:not(${attr("data-own", "true")})`))
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -604,32 +604,30 @@ When(
  *  scrim is its own way out.
  */
 const prefsAway = async (world: OlaiWorld): Promise<void> => {
-  const trigger = world.page.locator(PREFS_TRIGGER).locator("visible=true");
+  const trigger = world.wholeWindow().locator(PREFS_TRIGGER).locator("visible=true");
   if (await trigger.isVisible()) await world.press(trigger);
-  else await world.page.locator(PREFS_PANEL).press("Escape");
-  await world.page
-    .locator(PREFS_PANEL)
+  else await world.wholeWindow().locator(PREFS_PANEL).press("Escape");
+  await world.wholeWindow().locator(PREFS_PANEL)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
-  const scrim = world.page.locator(SIDEBAR_SCRIM);
+  const scrim = world.wholeWindow().locator(SIDEBAR_SCRIM);
   if (await scrim.isVisible().catch(() => false)) {
     // The burger rather than the scrim: the drawer is nearly the scrim's
     // whole width on a phone, and the scrim click would have to thread the
     // sliver beside it. The header is the one place the scrim deliberately
     // does NOT cover (`#101`'s ruling, right above the scrim), so the
     // toggle is the door that always works.
-    await world.press(world.page.locator(SIDEBAR_TOGGLE));
-    await world.page
-      .locator(SIDEBAR_BODY)
+    await world.press(world.wholeWindow().locator(SIDEBAR_TOGGLE));
+    await world.wholeWindow().locator(SIDEBAR_BODY)
       .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   }
 };
 
 When("I hide the done nodes", async function (this: OlaiWorld) {
-  await flipDone(this.page, "hidden");
+  await flipDone(this.frontLane(), "hidden");
 });
 
 When("I show the done nodes", async function (this: OlaiWorld) {
-  await flipDone(this.page, "shown");
+  await flipDone(this.frontLane(), "shown");
 });
 
 /** The release door is `reset` — not a second press. The box's gestures are
@@ -637,7 +635,7 @@ When("I show the done nodes", async function (this: OlaiWorld) {
  *  the panel, and it is drawn exactly while the page holds its own word
  *  (client/filter/DoneFlip.tsx). */
 When("I hand the page's Done pick back to the panel", async function (this: OlaiWorld) {
-  const flip = await flipOfAddressed(this.page);
+  const flip = await flipOfAddressed(this.frontLane());
   await flip.locator(attr("data-testid", TESTID.doneRelease)).click();
 });
 
@@ -657,7 +655,7 @@ When("I hand the page's Done pick back to the panel", async function (this: Olai
 When("a second tab shows the done on this page", async function (this: OlaiWorld) {
   const other = await this.context.newPage();
   await other.goto(this.page.url());
-  await flipDone(other, "shown");
+  await flipDone(other.locator(FRONT_LANE), "shown");
 });
 
 /**
@@ -727,7 +725,7 @@ Then(
  *  document — there is no flip to press: the question it answers was never
  *  there (client/filter/DoneFlip.tsx's reaching argument). */
 Then("this page offers no Done flip", async function (this: OlaiWorld) {
-  const flips = this.page.locator(`${FOCUSED_PANE}:visible ${DONE_FLIP}`);
+  const flips = this.frontLane().locator(`${FOCUSED_PANE}:visible ${DONE_FLIP}`);
   await flips
     .first()
     .waitFor({ state: "detached", timeout: POLL_TIMEOUT })
@@ -1002,7 +1000,7 @@ Then(
  *  reason. */
 When("I open the plugins panel", async function (this: OlaiWorld) {
   if ((await this.pluginsPanel().count()) > 0) return;
-  const trigger = this.page.locator(PLUGINS_TRIGGER).locator("visible=true");
+  const trigger = this.wholeWindow().locator(PLUGINS_TRIGGER).locator("visible=true");
   // On a desktop the door is a row at the foot of the health popover, so the
   // popover is put up first; on a phone it is the drawer's row, as it was.
   await this.waitUntil(async () => {
@@ -1019,7 +1017,7 @@ When("I open the plugins panel", async function (this: OlaiWorld) {
 When("I close the plugins panel", async function (this: OlaiWorld) {
   // A flip publishes its row before the replacement socket finishes opening.
   // Wait for the reconnecting dialog to release pointer and keyboard input.
-  await this.page.locator(selector(TESTID.offline)).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(selector(TESTID.offline)).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => await this.pluginsPanel().locator(`${PLUGIN_SWITCH}[aria-disabled="true"]`).count() === 0, "the panel controls to finish reconciling");
   // Escape, on every width: on a desktop the row that opened it went with the
   // health popover (picking it shuts the popover), and on a phone the panel
@@ -1028,16 +1026,16 @@ When("I close the plugins panel", async function (this: OlaiWorld) {
   // elsewhere on the page is a click-away), so shut it only while it is up —
   // and keep asking, because a rebuilt shell puts a held-open panel back.
   await this.waitUntil(async () => {
-    if ((await this.pluginsPanel().count()) === 0) return (await this.page.locator(PLUGINS_PANEL).count()) === 0;
+    if ((await this.pluginsPanel().count()) === 0) return (await this.wholeWindow().locator(PLUGINS_PANEL).count()) === 0;
     await this.pluginsPanel().press("Escape").catch(() => undefined);
-    return (await this.page.locator(PLUGINS_PANEL).count()) === 0;
+    return (await this.wholeWindow().locator(PLUGINS_PANEL).count()) === 0;
   }, "the plugins panel to be shut");
   // Picking the Plugins row already shut the health popover; should a step
   // before this one have left it up anyway, shut it the way a person would —
   // its dot again. Nothing is left over the page for the next step.
-  const health = this.page.locator(HEALTH_PANEL);
+  const health = this.wholeWindow().locator(HEALTH_PANEL);
   if (await health.isVisible()) {
-    await this.press(this.page.locator(HEALTH));
+    await this.press(this.wholeWindow().locator(HEALTH));
     await health.waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   }
 });
@@ -1124,7 +1122,7 @@ Then(
 Then(
   "the plugins panel was started {string}",
   async function (this: OlaiWorld, said: string) {
-    const foot = this.page.locator(`${PLUGINS_PANEL} ${PLUGINS_STARTED}`);
+    const foot = this.wholeWindow().locator(`${PLUGINS_PANEL} ${PLUGINS_STARTED}`);
     await foot.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const line = (await foot.innerText()).replaceAll("\n", " ");
     assert.ok(
@@ -1233,7 +1231,7 @@ Then(
     // popover the dot opens) carries `data-stopped` beside it.
     await this.expectChromeAttribute(HEALTH, "data-connection", "live", "the connection", HYDRATION_TIMEOUT);
     const [stopped, state] = await this.readStatus(async () => {
-      const chip = this.page.locator(CONNECTION).first();
+      const chip = this.wholeWindow().locator(CONNECTION).first();
       await chip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       return [(await chip.getAttribute("data-stopped")) ?? "", await chip.getAttribute("data-connection")] as const;
     });
@@ -1269,12 +1267,11 @@ Then(
   async function (this: OlaiWorld, word: string) {
     // A row of the health popover on a desktop, so it is read with the
     // popover up and put away again after.
-    const reached = await this.readStatus(() => this.page
-      .locator(`${PADI_PILL}${attr("data-padi", word)}`)
+    const reached = await this.readStatus(() => this.wholeWindow().locator(`${PADI_PILL}${attr("data-padi", word)}`)
       .first()
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
       .then(() => null, async () => {
-        const pill = this.page.locator(PADI_PILL).first();
+        const pill = this.wholeWindow().locator(PADI_PILL).first();
         return (await pill.count()) === 0 ? "no pill at all" : await pill.getAttribute("data-padi");
       }));
     if (reached !== null) {
@@ -1409,7 +1406,7 @@ Then(
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const group = this.pluginsPanel()
       .locator(`${PLUGIN_GROUP}${attr("data-section", section)}`)
-      .filter({ has: this.page.locator(`${PREFS_ROW}${attr("data-pref", `plugin-${plugin}`)}`) });
+      .filter({ has: this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", `plugin-${plugin}`)}`) });
     try {
       await group.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     } catch {
@@ -1481,7 +1478,7 @@ When(
     // A serve that just re-read its settings file may be redialling: the
     // reconnecting dialog takes every press until the wire is back, so wait
     // for it to go first, as closing the panel does.
-    await this.page.locator(selector(TESTID.offline)).waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
+    await this.connectionLive("the wire to be live before the switch");
     const row = await shownRow(this, plugin);
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const current = await switchOn(this, plugin);
@@ -1501,13 +1498,16 @@ When(
     // The row can leave the panel for that whole recomposition. A 15s poll
     // gives up while the row is still on its way back.
     const deadline = Date.now() + 60_000;
+    // The shell is built on navigation. Switching that row off takes the bar
+    // with it, so there is no switch left to read — the row is off — and no
+    // connection card left to wait on either.
+    const shellGone = async (): Promise<boolean> =>
+      pick === "off" && (await this.pluginsPanel().count()) === 0
+        && (await this.wholeWindow().locator(PLUGINS_TRIGGER).locator("visible=true").count()) === 0;
     let last: unknown;
     while (Date.now() < deadline) {
       try {
-        // The shell is built on navigation. Switching that row off takes the
-        // bar with it, so there is no switch left to read — the row is off.
-        if (pick === "off" && (await this.pluginsPanel().count()) === 0
-          && (await this.page.locator(PLUGINS_TRIGGER).locator("visible=true").count()) === 0) return;
+        if (await shellGone()) return;
         await (await shownRow(this, plugin)).locator(wanted).waitFor({
           state: "visible",
           timeout: 1000,
@@ -1519,13 +1519,19 @@ When(
       }
     }
     if (last !== undefined) throw last;
+    // ASKED AGAIN after the row read off: the shell can leave after that read,
+    // and a page it took with it has no card to wait on.
+    if (await shellGone()) return;
+    await this.connectionLive(`the wire to be live again after switching ${plugin} ${pick}`);
   },
 );
 
 /** Chat's outline contributions leave and return with its browser activation. */
 Then("chat controls are {word} the outline", async function(this: OlaiWorld, presence: string) {
   assert.ok(presence === "in" || presence === "gone-from");
-  await this.page.locator(`${selector(TESTID.agentStart)}, ${selector(TESTID.agentStanding)}`).first().waitFor({
+  // IN THE OUTLINE IN FRONT when they are there; GONE means gone everywhere.
+  const where = presence === "in" ? this.frontLane() : this.wholeWindow();
+  await where.locator(`${selector(TESTID.agentStart)}, ${selector(TESTID.agentStanding)}`).first().waitFor({
     state: presence === "in" ? "attached" : "detached", timeout: POLL_TIMEOUT,
   });
 });
@@ -1535,7 +1541,7 @@ Then("chat controls are {word} the outline", async function(this: OlaiWorld, pre
 Then(
   "the plugins panel refuses with {string}",
   async function (this: OlaiWorld, said: string) {
-    const refused = this.page.locator(`${PLUGINS_PANEL} ${PLUGINS_REFUSED}`);
+    const refused = this.wholeWindow().locator(`${PLUGINS_PANEL} ${PLUGINS_REFUSED}`);
     await refused.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const line = await refused.innerText();
     assert.ok(
@@ -1561,35 +1567,35 @@ Then("the plugin {string} has no browser warning", async function (this: OlaiWor
 });
 
 Then("the plugins panel shows no refusal", async function (this: OlaiWorld) {
-  await this.page.locator(`${PLUGINS_PANEL} ${PLUGINS_REFUSED}`).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${PLUGINS_PANEL} ${PLUGINS_REFUSED}`).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 Then("the plugin {string} has inline controls", async function (this: OlaiWorld, plugin: string) {
   const row = await detailOf(this, plugin);
-  assert.equal(await row.locator('[data-testid="plugin-defaults"], [data-testid="plugin-summary"]').count(), 0);
-  const knobs = row.locator('[data-testid="plugin-knob"]');
+  assert.equal(await row.locator(`${PLUGIN_DEFAULTS_GONE}, ${PLUGIN_SUMMARY_GONE}`).count(), 0);
+  const knobs = row.locator(selector(TESTID.pluginKnob));
   assert.ok(await knobs.count() > 0);
   for (const knob of await knobs.all()) assert.equal(await knob.isVisible(), true);
 });
 Then("the plugin {string} marks {string} as authored by {string}", async function (this: OlaiWorld, plugin: string, key: string, author: string) {
   const row = await detailOf(this, plugin);
   await this.waitUntil(async () => await row.locator(`${PLUGIN_CONFIG}${attr("data-config", key)}`).getAttribute("data-set-by") === author, "the author mark");
-  const knob = row.locator(`[data-testid="plugin-knob"]${attr("data-config", key)}`);
+  const knob = row.locator(`${selector(TESTID.pluginKnob)}${attr("data-config", key)}`);
   if (await knob.count()) {
-    assert.equal(await knob.locator('[data-testid="plugin-source"]').count(), author === "vault" ? 1 : 0);
+    assert.equal(await knob.locator(selector(TESTID.pluginSource)).count(), author === "vault" ? 1 : 0);
     if (author === "vault") {
       // The dot is a mark, so the sentence it stands for is a visually hidden
       // twin beside it rather than a `title` only a pointer could reach.
       assert.equal(
-        (await knob.locator('[data-testid="plugin-source"] + span').textContent())?.trim(),
+        (await knob.locator(`${selector(TESTID.pluginSource)} + span`).textContent())?.trim(),
         "set in Settings.olai",
       );
-      assert.equal(await knob.locator('[data-testid="plugin-reset"]').isVisible(), true);
+      assert.equal(await knob.locator(selector(TESTID.pluginReset)).isVisible(), true);
     }
   }
 });
 When("I follow the policy link for {string}", async function (this: OlaiWorld, plugin: string) {
-  await (await detailOf(this, plugin)).locator('[data-testid="plugin-config-link"]').click();
+  await (await detailOf(this, plugin)).locator(selector(TESTID.pluginConfigLink)).click();
 });
 Then("the policy link targets node {string}", async function (this: OlaiWorld, node: string) {
   await this.waitUntil(async () => this.page.url().includes(node), "the policy node in the address");
@@ -1597,7 +1603,7 @@ Then("the policy link targets node {string}", async function (this: OlaiWorld, n
 Then("the plugin {string} has no policy link", async function (this: OlaiWorld, plugin: string) {
   // No panel means no link. Navigation being off takes the bar with it.
   if ((await this.pluginsPanel().count()) === 0) return;
-  await (await shownRow(this, plugin)).locator('[data-testid="plugin-config-link"]').waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await (await shownRow(this, plugin)).locator(selector(TESTID.pluginConfigLink)).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 Then("the plugin {string} keeps its control visible when {string} becomes {string}", async function (this: OlaiWorld, plugin: string, key: string, value: string) {
   await this.waitUntil(async () => await configurationValue((await detailOf(this, plugin)).locator(`${PLUGIN_CONFIG}${attr("data-config", key)}`)) === value, "the new default reading");
@@ -1609,7 +1615,7 @@ Then("the plugin {string} is running", async function (this: OlaiWorld, plugin: 
   await (await shownRow(this, plugin)).locator(`${PLUGIN_SWITCH}[aria-checked="true"]`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("the commit ledger includes the settings switch", async function (this: OlaiWorld) {
-  const group = this.page.locator(`${selector(TESTID.commitGroup)}${attr("data-file", "_olai/Settings.olai")}`);
+  const group = this.wholeWindow().locator(`${selector(TESTID.commitGroup)}${attr("data-file", "_olai/Settings.olai")}`);
   await group.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.ok((await group.innerText()).includes("journal"), "the journal namespace is recorded as an ordinary node change");
 });

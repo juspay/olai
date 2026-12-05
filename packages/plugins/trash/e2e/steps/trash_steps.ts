@@ -46,16 +46,16 @@ const trashRow = (id: string): string => `${TRASH_ROW}${attr("data-node-id", id)
  *  on a phone. */
 Then("the Trash door is pinned at the sidebar's foot", async function (this: OlaiWorld) {
   await this.showSidebar();
-  const door = this.page.locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`);
+  const door = this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`);
   await door.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.page.locator(`${SIDEBAR_BODY} ${TRASH_LINK}`).count(), 0, "the Trash scrolls with the list");
+  assert.strictEqual(await this.wholeWindow().locator(`${SIDEBAR_BODY} ${TRASH_LINK}`).count(), 0, "the Trash scrolls with the list");
   const box = await door.boundingBox();
   const viewport = this.page.viewportSize();
   assert.ok(box !== null && viewport !== null && box.y + box.height <= viewport.height, "the Trash door is below the fold");
 });
 
 Then("the Trash door is at least a finger's size", async function (this: OlaiWorld) {
-  const box = await this.page.locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`).boundingBox();
+  const box = await this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`).boundingBox();
   assert.ok(box !== null && box.height >= 44, `the Trash door is ${box?.height}px tall, under the 44px target`);
 });
 
@@ -65,19 +65,19 @@ Then("the Trash door is the current page", async function (this: OlaiWorld) {
 });
 
 When("I tap the Trash door", async function (this: OlaiWorld) {
-  await this.press(this.page.locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`), "tap");
-  await this.page.locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.press(this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`), "tap");
+  await this.frontLane().locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I open the Trash from the rail", async function (this: OlaiWorld) {
-  await this.page.locator(RAIL_TRASH).click();
-  await this.page.locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(RAIL_TRASH).click();
+  await this.frontLane().locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I open the Trash", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(TRASH_LINK).click();
-  await this.page
+  await this.wholeWindow().locator(TRASH_LINK).click();
+  await this.frontLane()
     .locator(TRASH_PAGE)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -85,7 +85,7 @@ When("I open the Trash", async function (this: OlaiWorld) {
 Then(
   "the Trash lists the node {string}",
   async function (this: OlaiWorld, id: string) {
-    await this.page
+    await this.frontLane()
       .locator(trashRow(id))
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
@@ -126,14 +126,14 @@ Then(
 Then("the Trash is empty", async function (this: OlaiWorld) {
   // The empty line is the assertion, not a zero row count: a trash that
   // failed to draw at all has no rows either.
-  await this.page
+  await this.frontLane()
     .locator(TRASH_EMPTY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When(
   "I put back {string} from the Trash",
   async function (this: OlaiWorld, id: string) {
-    const row = this.page.locator(trashRow(id)).first();
+    const row = this.frontLane().locator(trashRow(id)).first();
     // The verb is hover-revealed on a pointer device, the gutter's own
     // manner; the hover is what a person does to reach it.
     await row.hover();
@@ -149,9 +149,9 @@ When(
  *  are the ancestor TITLES — so they are reached the way a reader reaches
  *  them: by the words on the row. */
 const titledRow = (world: OlaiWorld, title: string) =>
-  world.page
+  world.frontLane()
     .locator(TRASH_ROW)
-    .filter({ has: world.page.getByText(title, { exact: true }) })
+    .filter({ has: world.wholeWindow().getByText(title, { exact: true }) })
     .last();
 
 When(
@@ -203,7 +203,7 @@ Then(
 Then(
   "the Trash under {string} says {string}",
   async function (this: OlaiWorld, id: string, text: string) {
-    const line = this.page.locator(`${trashRow(id)} ${TRASH_SAID}`).first();
+    const line = this.frontLane().locator(`${trashRow(id)} ${TRASH_SAID}`).first();
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await line.innerText()), text);
     assert.strictEqual(
@@ -237,16 +237,16 @@ Then(
  *  asking, working — so every step here reaches it by the same selector rather
  *  than by the words on it, which is the same fact its testid records. */
 const pressEmptyTrash = async (world: OlaiWorld): Promise<void> => {
-  await world.page
+  await world.frontLane()
     .locator(TRASH_EMPTY_VERB)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await world.page.locator(TRASH_EMPTY_VERB).click();
+  await world.frontLane().locator(TRASH_EMPTY_VERB).click();
 };
 
 /** The FIRST press: it raises the question and writes nothing. */
 When("I press Empty trash", async function (this: OlaiWorld) {
   await pressEmptyTrash(this);
-  await this.page
+  await this.frontLane()
     .locator(TRASH_EMPTY_CONFIRM)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -258,7 +258,7 @@ When("I press Empty trash", async function (this: OlaiWorld) {
  *  so a step that lands before the question is drawn fails as a missing
  *  question rather than by quietly arming one. */
 When("I confirm emptying the Trash", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(TRASH_EMPTY_CONFIRM)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await pressEmptyTrash(this);
@@ -266,7 +266,7 @@ When("I confirm emptying the Trash", async function (this: OlaiWorld) {
 });
 
 When("I confirm emptying the Trash while updates are delayed", async function (this: OlaiWorld) {
-  await this.page.locator(TRASH_EMPTY_CONFIRM).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().locator(TRASH_EMPTY_CONFIRM).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await pressEmptyTrash(this);
 });
 
@@ -275,7 +275,7 @@ Then("the Trash is not asking for confirmation", async function (this: OlaiWorld
 });
 
 When("I cancel emptying the Trash", async function (this: OlaiWorld) {
-  await this.page.locator(TRASH_EMPTY_CANCEL).click();
+  await this.frontLane().locator(TRASH_EMPTY_CANCEL).click();
   await expectGone(
     this,
     TRASH_EMPTY_CONFIRM,
@@ -289,7 +289,7 @@ When("I cancel emptying the Trash", async function (this: OlaiWorld) {
 Then(
   "the Trash asks {string}",
   async function (this: OlaiWorld, text: string) {
-    const line = this.page.locator(TRASH_EMPTY_CONFIRM).first();
+    const line = this.frontLane().locator(TRASH_EMPTY_CONFIRM).first();
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await line.innerText()), text);
   },
@@ -305,7 +305,7 @@ Then("the Trash does not offer Empty trash", async function (this: OlaiWorld) {
 });
 
 Then("the Trash offers Empty trash", async function (this: OlaiWorld) {
-  await this.page
+  await this.frontLane()
     .locator(TRASH_EMPTY_VERB)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -316,7 +316,7 @@ Then("the Trash offers Empty trash", async function (this: OlaiWorld) {
 Then(
   "the Trash says {string}",
   async function (this: OlaiWorld, text: string) {
-    const line = this.page.locator(TRASH_PAGE_SAID).first();
+    const line = this.frontLane().locator(TRASH_PAGE_SAID).first();
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await line.innerText()), text);
     assert.strictEqual(

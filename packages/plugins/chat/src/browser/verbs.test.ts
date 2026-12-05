@@ -16,7 +16,7 @@ const roster = (bound?: Row, installed = engines): Roster => ({
   missing: () => null,
   chats: () => null, askChats: () => {}, starts: createStarts(),
 })
-const node: Row = { id: "one", title: "One", kind: "node", beside: false, file: "house.olai", engine: "claude", session: null, memory: 0, standing: "unbound", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
+const node: Row = { id: "one", title: "One", kind: "node", file: "house.olai", engine: "claude", session: null, memory: 0, standing: "unbound", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
 
 /** What a menu draws of the answer: each entry's words, and a choice's options. */
 const drawn = (actions: ReadonlyArray<RowAction>) => actions.map(action => "choices" in action

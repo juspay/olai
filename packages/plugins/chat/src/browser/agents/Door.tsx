@@ -9,7 +9,7 @@
 import { createSignal, type Accessor } from "solid-js"
 import { type AgentItem, itemKey } from "@olai/format"
 import { TESTID } from "../../testids.ts"
-import { agentReadings } from "./reading.ts"
+import { unsentWords } from "../chat/unsent.ts"
 import { AskBox } from "./AskBox.tsx"
 import { ABOUT_NODE, ABOUT_NOTE, sendAbout, type Sent } from "./send-about.ts"
 
@@ -26,8 +26,8 @@ export function AboutBox(props: {
   readonly started?: (sent: Sent & { readonly started: string }) => void
 }) {
   const owner = () => ({ kind: "door", where: props.where, item: itemKey(props.item()) }) as const
-  const draft = () => agentReadings()?.unsent(owner()) ?? ""
-  const setDraft = (text: string) => agentReadings()?.setUnsent(owner(), text)
+  const draft = () => unsentWords()?.read(owner()) ?? ""
+  const setDraft = (text: string) => unsentWords()?.set(owner(), text)
   const [starting, setStarting] = createSignal(false)
   const [failure, setFailure] = createSignal<string | null>(null)
   const send = async (engine: string) => {
@@ -39,7 +39,7 @@ export function AboutBox(props: {
     try {
       const sent = await sendAbout({ item: props.item(), engine, text })
       if (sent.started === null) { setFailure(sent.said); return }
-      agentReadings()?.setUnsent(sentFrom, "")
+      unsentWords()?.set(sentFrom, "")
       props.started?.({ ...sent, started: sent.started })
     } finally { setStarting(false) }
   }

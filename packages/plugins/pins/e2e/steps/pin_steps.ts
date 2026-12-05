@@ -30,7 +30,7 @@ const PIN_REMOVE = selector(TESTID.pinRemove);
 const PIN_RENAME = selector(TESTID.pinRename);
 
 Then("no pin drop line is shown", async function (this: OlaiWorld) {
-  await this.page.locator(selector(TESTID.pinDropLine)).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(selector(TESTID.pinDropLine)).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 
 /** The file the shelf IS. Named once here, in the fixture's outline format, so
@@ -45,12 +45,11 @@ const pinAt = (world: OlaiWorld, address: string) =>
   // argument, and the suite's one escaper is what keeps a value with a quote
   // in it from becoming a selector that means something else
   // (`selectors.test.ts` sweeps for the hand-built shape).
-  world.page.locator(`${PIN}${attr("data-at", address)}`);
+  world.wholeWindow().locator(`${PIN}${attr("data-at", address)}`);
 
 /** Every address on the shelf, in the order it is drawn. */
 const shelved = async (world: OlaiWorld): Promise<ReadonlyArray<string>> =>
-  await world.page
-    .locator(PIN)
+  await world.wholeWindow().locator(PIN)
     .evaluateAll((rows) => rows.map((one) => one.getAttribute("data-at") ?? ""));
 
 /** The shelf, made out of nothing but addresses — the write an AGENT makes,
@@ -102,15 +101,15 @@ When(
 
 /** The palette command toggles the focused page. */
 const choosePin = async (world: OlaiWorld, kind: "page" | "layout") => {
-  if (!await world.page.locator(PALETTE_INPUT).isVisible()) await pressed(world, "ControlOrMeta+k");
-  await world.page.locator(PALETTE_INPUT).fill("pin");
-  await world.page.locator(PALETTE_ITEM).filter({ hasText: new RegExp(`(?:Pin|Unpin) this ${kind}`) }).first().click();
+  if (!await world.wholeWindow().locator(PALETTE_INPUT).isVisible()) await pressed(world, "ControlOrMeta+k");
+  await world.wholeWindow().locator(PALETTE_INPUT).fill("pin");
+  await world.wholeWindow().locator(PALETTE_ITEM).filter({ hasText: new RegExp(`(?:Pin|Unpin) this ${kind}`) }).first().click();
   // A pointer command is complete when the panel answers, not merely when
   // keyboard work is quiet. Navigating sooner can withdraw its pending write.
   await world.waitUntil(async () =>
-    await world.page.locator(PALETTE).count() === 0
-    || await world.page.locator(PALETTE_SAID).count() > 0
-    || await world.page.locator(PALETTE_INPUT).inputValue().catch(() => null) !== "pin",
+    await world.wholeWindow().locator(PALETTE).count() === 0
+    || await world.wholeWindow().locator(PALETTE_SAID).count() > 0
+    || await world.wholeWindow().locator(PALETTE_INPUT).inputValue().catch(() => null) !== "pin",
     "the pin command to write or ask for a name");
   await keysSettled(world);
 };
@@ -145,7 +144,7 @@ When("I rename the pin {string}", async function (this: OlaiWorld, address: stri
   await this.showSidebar();
   await pinAt(this, address).hover();
   await pinAt(this, address).locator(PIN_RENAME).click({ force: true });
-  await this.page.locator(PALETTE_INPUT).waitFor({
+  await this.wholeWindow().locator(PALETTE_INPUT).waitFor({
     state: "visible",
     timeout: POLL_TIMEOUT,
   });
@@ -204,7 +203,7 @@ When("I tap the unpin of {string}", async function (this: OlaiWorld, address: st
  * keystroke that keeps the chord one press away from what it always did.
  */
 When("I name the pin {string}", async function (this: OlaiWorld, name: string) {
-  const box = this.page.locator(PALETTE_INPUT);
+  const box = this.wholeWindow().locator(PALETTE_INPUT);
   await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await box.fill(name);
   await box.press("Enter");
@@ -383,7 +382,7 @@ Then(
 Then(
   "the editor holds {string}",
   async function (this: OlaiWorld, text: string) {
-    const editor = this.page.locator(TITLE_EDITOR).first();
+    const editor = this.frontLane().locator(TITLE_EDITOR).first();
     await editor.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(await editor.inputValue(), text);
   },
@@ -417,7 +416,7 @@ Then("the node {string} draws no tag", async function (this: OlaiWorld, id: stri
 
 Then("the pinned shelf is not drawn", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(SHELF).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(SHELF).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 Then(

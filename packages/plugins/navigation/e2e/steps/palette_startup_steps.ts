@@ -52,7 +52,7 @@ When("I open the node {string} through a held reconnect", async function(this: O
   state.holding = true;
   this.noteOutage();
   await this.context.setOffline(true);
-  await this.page.getByTestId(TESTID.offline).waitFor({ state: "visible" });
+  await this.wholeWindow().getByTestId(TESTID.offline).waitFor({ state: "visible" });
   const settle = this.settle;
   let painted!: () => void;
   const atPaint = new Promise<void>(resolve => { painted = resolve; });
@@ -86,12 +86,12 @@ When("the requested page reading is released", function(this: OlaiWorld) {
 
 Then("page shortcuts leave the retained page untouched", async function(this: OlaiWorld) {
   await this.page.keyboard.press("ControlOrMeta+k");
-  await this.page.getByTestId(TESTID.paletteInput).waitFor();
-  assert.equal(await this.page.getByTestId(TESTID.paletteItem).filter({ hasText: "Mark: Done" }).count(), 0,
+  await this.wholeWindow().getByTestId(TESTID.paletteInput).waitFor();
+  assert.equal(await this.wholeWindow().getByTestId(TESTID.paletteItem).filter({ hasText: "Mark: Done" }).count(), 0,
     "the palette must not offer actions on the retained page");
   // This is real typing, not fill(): navigation/search input must remain usable.
   await this.page.keyboard.type("cabinet");
-  assert.equal(await this.page.getByTestId(TESTID.paletteInput).inputValue(), "cabinet");
+  assert.equal(await this.wholeWindow().getByTestId(TESTID.paletteInput).inputValue(), "cabinet");
   await this.page.keyboard.press("Escape");
   const before = await this.page.evaluate(key => localStorage.getItem(key), DONE_OVERRIDES_KEY);
   await this.page.keyboard.press("ControlOrMeta+o");
@@ -100,12 +100,12 @@ Then("page shortcuts leave the retained page untouched", async function(this: Ol
 });
 
 Then("the retained page shows its loading cue", async function(this: OlaiWorld) {
-  await this.page.getByTestId(TESTID.pane).getByRole("status").filter({ hasText: "Loading…" }).waitFor();
+  await this.wholeWindow().getByTestId(TESTID.pane).getByRole("status").filter({ hasText: "Loading…" }).waitFor();
 });
 
 Then("the open palette has no retained page actions", async function(this: OlaiWorld) {
-  assert.equal(await this.page.getByTestId(TESTID.paletteItem).filter({ hasText: "Mark: Done" }).count(), 0);
-  await this.page.getByTestId(TESTID.palette).getByRole("status").filter({ hasText: "Loading…" }).waitFor();
+  assert.equal(await this.wholeWindow().getByTestId(TESTID.paletteItem).filter({ hasText: "Mark: Done" }).count(), 0);
+  await this.wholeWindow().getByTestId(TESTID.palette).getByRole("status").filter({ hasText: "Loading…" }).waitFor();
 });
 
 When("I request the node {string} while its page answer is held", async function(this: OlaiWorld, id: string) {
@@ -124,7 +124,7 @@ When("the requested page reading fails", function(this: OlaiWorld) {
 });
 
 Then("the retained page reports the failed request", async function(this: OlaiWorld) {
-  await this.page.getByTestId(TESTID.pane).getByRole("status").filter({ hasText: "Could not load page:" }).waitFor();
+  await this.wholeWindow().getByTestId(TESTID.pane).getByRole("status").filter({ hasText: "Could not load page:" }).waitFor();
 });
 
 Then("only the injected page failure was reported", function(this: OlaiWorld) {
@@ -132,7 +132,7 @@ Then("only the injected page failure was reported", function(this: OlaiWorld) {
 });
 
 When("I click the retained page link to {string}", async function(this: OlaiWorld, id: string) {
-  await this.page.getByTestId(TESTID.pane).locator(`a${attr("href", `/#${id}`)}`).first().click();
+  await this.wholeWindow().getByTestId(TESTID.pane).locator(`a${attr("href", `/#${id}`)}`).first().click();
 });
 
 Then("browser keys and outside typing remain available", async function(this: OlaiWorld) {
@@ -148,7 +148,7 @@ Then("normal node navigation records its pending intervals", async function(this
   const samples: number[] = [];
   for (let index = 0; index < 20; index++) {
     const id = index % 2 === 0 ? "mint" : "order";
-    const milliseconds = await this.page.getByTestId(TESTID.pane).evaluate((pane, id) => new Promise<number>(resolve => {
+    const milliseconds = await this.wholeWindow().getByTestId(TESTID.pane).evaluate((pane, id) => new Promise<number>(resolve => {
       const body = pane.querySelector("[aria-busy]")!;
       let start: number | undefined;
       const observer = new MutationObserver(() => {
@@ -170,7 +170,7 @@ Then("normal node navigation records its pending intervals", async function(this
 });
 
 Then("the retained row refuses edits but keeps browser and escape keys", async function(this: OlaiWorld) {
-  const editor = this.page.getByTestId(TESTID.titleEditor);
+  const editor = this.wholeWindow().getByTestId(TESTID.titleEditor);
   const before = await editor.inputValue();
   await editor.focus();
   const prevented = await editor.evaluate(el => ["r", "f"].map(key => {

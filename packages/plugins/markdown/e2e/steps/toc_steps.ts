@@ -44,7 +44,9 @@ import {
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-const contents = (world: OlaiWorld) => world.page.locator(TOC);
+/** THE CONTENTS OF THE TAB IN FRONT: a document gone to from the sidebar
+ *  opens in a tab of its own, and the one behind keeps its contents drawn. */
+const contents = (world: OlaiWorld) => world.frontLane().locator(TOC);
 
 /** One line of the contents, or one heading of the document, in the form the
  *  two are compared in. */
@@ -65,7 +67,7 @@ interface Line {
  * is not one of them.
  */
 const headings = async (world: OlaiWorld, within: "document" | "note"): Promise<Line[]> => {
-  const block = within === "document" ? world.documentBody() : world.page.locator(DESC).first();
+  const block = within === "document" ? world.documentBody() : world.frontLane().locator(DESC).first();
   const read = await block.locator(HEADINGS).evaluateAll((nodes) =>
     nodes.filter((node) => !node.matches("section[data-footnotes] > h2.sr-only")).map((node) => ({
       fragment: node.querySelector<HTMLAnchorElement>("a[href]")?.hash.slice(1) ?? node.id,
@@ -128,7 +130,7 @@ Then(
   async function (this: OlaiWorld) {
     await contents(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const listed: Line[] = (
-      await this.page.locator(TOC_LINK).evaluateAll((nodes) =>
+      await this.frontLane().locator(TOC_LINK).evaluateAll((nodes) =>
         nodes.map((node) => ({
           text: node.textContent ?? "",
           fragment: new URL((node as HTMLAnchorElement).href).hash.slice(1),
@@ -163,7 +165,7 @@ Then(
     await contents(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     // `textContent`, not `innerText`: the lines are read whether or not the
     // block is open, and a shut `<details>` draws none of them.
-    const listed = (await this.page.locator(TOC_LINK).evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""))).map(oneLine);
+    const listed = (await this.frontLane().locator(TOC_LINK).evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""))).map(oneLine);
     assert.deepStrictEqual(listed, expected.split(", "));
   },
 );
@@ -175,7 +177,7 @@ Then("there is no contents on the page", async function (this: OlaiWorld) {
   // HOLD that the contents is not there.
   await this.waitUntil(
     async () =>
-      (await this.page.locator(`${DESC}, ${DOCUMENT_BODY}`).count()) > 0,
+      (await this.frontLane().locator(`${DESC}, ${DOCUMENT_BODY}`).count()) > 0,
     "the page to have drawn a note or a document",
   );
   assert.strictEqual(
@@ -210,7 +212,7 @@ When(
   "I follow the contents line {string}",
   async function (this: OlaiWorld, text: string) {
     await openDetails(contents(this));
-    await this.press(this.page.locator(TOC_LINK).filter({ hasText: text }).first());
+    await this.press(this.frontLane().locator(TOC_LINK).filter({ hasText: text }).first());
   },
 );
 

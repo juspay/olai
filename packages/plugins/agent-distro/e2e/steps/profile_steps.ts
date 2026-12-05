@@ -66,7 +66,7 @@ Given("the served directory carries a profile that asks for a secret", function(
  *  A held boot draws no fold at all — the node is not bound to an agent until
  *  one is open — so the fold's absence is the whole of the claim. */
 Then("node {string} has no conversation open yet", async function(this: OlaiWorld, node: string) {
-  const fold = this.page.locator(
+  const fold = this.wholeWindow().locator(
     `${selector(TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`,
   )
   assert.equal(await fold.count(), 0, `node ${JSON.stringify(node)} to have no conversation open yet`)

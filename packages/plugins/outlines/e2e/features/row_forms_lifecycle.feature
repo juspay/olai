@@ -146,15 +146,31 @@ Feature: Row forms retain drafts and submission state across page changes
     Then the date picker holds "2026-08-10"
     And there should be no page errors
 
+  # The pane leaves the page by reading on, and returns by Back.
   Scenario: Explicit navigation discards an unsubmitted date draft
     Given I open the outline "house.olai"
     When I open the date picker on "order"
     And I draft the date "2026-10-14"
-    And I click the outline "garden.olai"
-    And I click the outline "house.olai"
-    Then the date picker is closed
+    And I zoom into the node "install"
+    And I go back
+    Then the node "order" is shown
+    And the date picker is closed
+    And there is 1 tab
     When I open the date picker on "order"
     Then the date picker holds "2026-08-10"
+    And there should be no page errors
+
+  Scenario: A sidebar press leaves the date draft standing in the tab that holds it
+    Given I open the outline "house.olai"
+    When I open the date picker on "order"
+    And I draft the date "2026-10-14"
+    And I click the outline "garden.olai"
+    Then there are 2 tabs
+    And the date picker is closed
+    When I click the outline "house.olai"
+    Then there are 2 tabs
+    And the date picker is open
+    And the date picker holds "2026-10-14"
     And there should be no page errors
 
   Scenario: Phone panes of the same outline keep independent date drafts

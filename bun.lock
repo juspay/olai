@@ -1037,6 +1037,7 @@
         "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
+        "olai-plugin-navigation": "workspace:*",
         "olai-plugin-ui-renderer": "workspace:*",
         "solid-js": "^2.0.4",
       },

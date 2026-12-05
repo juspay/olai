@@ -70,6 +70,7 @@ import {
   PAGE_TRUST_STOP,
   PAGE_USES,
   PAGE_VERB,
+  anyPageFor,
   pageFor,
   SETTINGS_FILE,
   shownPage,
@@ -79,10 +80,10 @@ import {
 /** The page in front of this scenario, whichever plugin it is about — for the
  *  assertions that are about the page a step just opened rather than about a
  *  named plugin. */
-const open = (world: OlaiWorld) => world.page.locator(`${PAGE}:visible`).first()
+const open = (world: OlaiWorld) => world.frontLane().locator(`${PAGE}:visible`).first()
 
 const knob = (world: OlaiWorld, key: string) =>
-  world.page.locator(`${PAGE} ${PAGE_KNOB}${attr("data-key", key)}`)
+  world.frontLane().locator(`${PAGE} ${PAGE_KNOB}${attr("data-key", key)}`)
 
 // ── getting there ──────────────────────────────────────────────────────
 
@@ -110,8 +111,8 @@ Then("the plugin page is about {string}", async function (this: OlaiWorld, word:
  *  or a link from another vault — and the page's own arm is the honest answer
  *  to it, rather than a route that falls through to a not-found. */
 Then("there is no plugin called {string}", async function (this: OlaiWorld, word: string) {
-  await this.page.locator(PAGE_MISSING).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  assert.equal(await pageFor(this, word).count(), 0, `a page was drawn for "${word}", which this vault has no folder for`)
+  await this.frontLane().locator(PAGE_MISSING).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  assert.equal(await anyPageFor(this, word).count(), 0, `a page was drawn for "${word}", which this vault has no folder for`)
 })
 
 // ── which of the six ───────────────────────────────────────────────────
@@ -138,7 +139,7 @@ Then("the plugin page is {string}", async function (this: OlaiWorld, stage: stri
  *  it yet*, *changed since you turned it on* — which is the half that tells a
  *  person what the word means for them. */
 Then("the plugin page's status says {string}", async function (this: OlaiWorld, said: string) {
-  const line = this.page.locator(`${PAGE} ${PAGE_STATE}`).first()
+  const line = this.frontLane().locator(`${PAGE} ${PAGE_STATE}`).first()
   await this.waitUntil(
     async () => ((await line.innerText()).includes(said)),
     `the status line to say ${JSON.stringify(said)}`,
@@ -167,7 +168,7 @@ Then("the plugin page does not say {string}", async function (this: OlaiWorld, s
  *  page that stopped saying so would be the one page in this product that must
  *  not. */
 Then("the plugin page says what running it costs", async function (this: OlaiWorld) {
-  const said = this.page.locator(`${PAGE} ${PAGE_TRUST_SAID}:visible`).first()
+  const said = this.frontLane().locator(`${PAGE} ${PAGE_TRUST_SAID}:visible`).first()
   await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   const words = await said.innerText()
   assert.ok(
@@ -190,8 +191,10 @@ Then("the plugin page says what running it costs", async function (this: OlaiWor
  *
  * It walks to the page and back, so a scenario whose subject is the OUTLINE
  * (the chip the plugin draws) can say *approve it* in one line and go on
- * looking at the rows. Going back is a history move rather than an open: the
- * document is the same document, which is the thing those scenarios assert.
+ * looking at the rows. The plugin's page is a place, so it opens in a tab of
+ * its own where a strip draws tabs, and the way back is the tab that was left
+ * (`returnTo`): the document is the same document, which is the thing those
+ * scenarios assert.
  */
 When("I approve the plugin {string}", async function (this: OlaiWorld, word: string) {
   const was = this.place()
@@ -203,7 +206,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
   // so that is what this does, until the settings file carries the decision.
   // The scenarios ABOUT the disarming assert it directly rather than through
   // this step.
-  const read = this.page.locator(PAGE_MOVED_READ).first()
+  const read = this.frontLane().locator(PAGE_MOVED_READ).first()
   // Read it again FIRST where the page asks: a disarmed page has no verb at
   // all, so a wait for one would spend the step's whole budget on a screen
   // that is waiting for this press.
@@ -254,10 +257,23 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     if (await armed.isEnabled().catch(() => false)) await tap(armed)
     return false
   }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
-  if (this.place() !== was) {
-    await this.page.goBack()
-    await this.waitUntil(() => Promise.resolve(this.place() === was), `to be back at ${was}`)
-  }
+  // WAITED FOR THE SERVE'S ANSWER, THEN FOR A LIVE WIRE. An approval moves
+  // the roster, a moved roster redials the tab, and a key pressed during the
+  // redial is swallowed by the connection card over the frozen page. The
+  // page's stage leaves the undecided ones (*review*, *paused*, *building*)
+  // only when the serve says how the plugin stands — on, or short of
+  // something — so waiting for it first narrows the window in which a live
+  // wire is about to drop again. It does not close it: a redial can still
+  // start after this returns, and that belongs with issue 769. (One failing
+  // run, read with the serve's debug log, redialled once after the decision
+  // and again after the plugin's server half mounted.)
+  const stage = pageFor(this, word).first()
+  await this.waitUntil(async () => {
+    const now = await stage.getAttribute("data-stage", { timeout: 1_000 }).catch(() => null)
+    return now !== null && now !== "review" && now !== "paused" && now !== "building"
+  }, `the serve to answer the approval of "${word}"`, HYDRATION_TIMEOUT)
+  await this.connectionLive(`the wire to be live again after approving "${word}"`)
+  await this.returnTo(was)
 })
 
 /** ...and the second of the three, under `•••`: a plugin somebody is
@@ -266,7 +282,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
 When("I always trust changes to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_TRUST_ALWAYS).first()
+  const row = this.wholeWindow().locator(PAGE_TRUST_ALWAYS).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
   await this.waitUntil(
@@ -288,6 +304,7 @@ When("I switch the plugin {string} off on its page", async function (this: OlaiW
     () => Promise.resolve(consentOf(this, word)?.["on"] === "no"),
     `the switch of "${word}" to reach ${SETTINGS_FILE}`,
   )
+  await this.connectionLive(`the wire to be live again after switching "${word}" off`)
 })
 
 Then("the plugin page's verb is {string}", async function (this: OlaiWorld, which: string) {
@@ -296,7 +313,7 @@ Then("the plugin page's verb is {string}", async function (this: OlaiWorld, whic
   // state a scenario that has just rewritten a half puts itself in. Reading
   // again is what a person does there; the scenarios ABOUT the disarming
   // assert it directly rather than through this step.
-  const read = this.page.locator(`${PAGE} ${PAGE_MOVED_READ}`).first()
+  const read = this.frontLane().locator(`${PAGE} ${PAGE_MOVED_READ}`).first()
   if (await read.isVisible().catch(() => false)) await this.press(read)
   const verb = verbOf(this)
   await verb.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
@@ -310,6 +327,7 @@ When("I press the plugin page verb", async function (this: OlaiWorld) {
   const verb = verbOf(this)
   await verb.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(verb)
+  await this.connectionLive("the wire to be live again after the plugin page's verb")
 })
 
 /**
@@ -323,10 +341,10 @@ When("I press the plugin page verb", async function (this: OlaiWorld) {
  * stands in its place — so the absence and the block are asserted together.
  */
 Then("the plugin page has disarmed its verbs", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_MOVED}`).first()
+  await this.frontLane().locator(`${PAGE} ${PAGE_MOVED}`).first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(
-    await this.page.locator(`${PAGE} ${PAGE_VERB}:visible`).count(),
+    await this.wholeWindow().locator(`${PAGE} ${PAGE_VERB}:visible`).count(),
     0,
     "the page still offers a verb over a version this reader has not been shown",
   )
@@ -337,7 +355,7 @@ Then("the plugin page has disarmed its verbs", async function (this: OlaiWorld) 
  *  after the render they were looking at without saying they have seen it. */
 When("I read the plugin {string} again", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
-  const read = this.page.locator(`${PAGE} ${PAGE_MOVED_READ}`).first()
+  const read = this.frontLane().locator(`${PAGE} ${PAGE_MOVED_READ}`).first()
   await read.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(read)
 })
@@ -347,7 +365,7 @@ When("I read the plugin {string} again", async function (this: OlaiWorld, word: 
 /** *What it does*: the README's own heading and first paragraph, rendered —
  *  markdown's claim, drawn by markdown, on the plugin's page. */
 Then("the plugin page's README says {string}", async function (this: OlaiWorld, said: string) {
-  const readme = this.page.locator(`${PAGE} ${PAGE_README}`).first()
+  const readme = this.frontLane().locator(`${PAGE} ${PAGE_README}`).first()
   await this.waitUntil(
     async () => (await readme.innerText()).includes(said),
     `the README on the page to say ${JSON.stringify(said)}`,
@@ -358,7 +376,7 @@ Then("the plugin page's README says {string}", async function (this: OlaiWorld, 
  *  drawn with no directory to judge its links by, so each is the path as
  *  written, relative to the README. */
 Then("the plugin page's README links {string} to {string}", async function (this: OlaiWorld, words: string, address: string) {
-  const link = this.page.locator(`${PAGE} ${PAGE_README} a`).filter({ hasText: words }).first()
+  const link = this.frontLane().locator(`${PAGE} ${PAGE_README} a`).filter({ hasText: words }).first()
   await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.waitUntil(async () => (await link.getAttribute("href")) === address, `the README's link ${JSON.stringify(words)} to go to ${address}`)
 })
@@ -368,7 +386,7 @@ Then("the plugin page's README links {string} to {string}", async function (this
  *  front matter handed to a renderer as body is drawn as text above the
  *  title — so the page cuts it exactly as the note page does. */
 Then("the plugin page's README does not say {string}", async function (this: OlaiWorld, said: string) {
-  const readme = this.page.locator(`${PAGE} ${PAGE_README}`).first()
+  const readme = this.frontLane().locator(`${PAGE} ${PAGE_README}`).first()
   await readme.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   // A beat, so prose still arriving fails this rather than landing after it.
   await this.page.waitForTimeout(500)
@@ -381,7 +399,7 @@ Then("the plugin page's README does not say {string}", async function (this: Ola
  *  hands no fence to a face. Found as the code block Markdown draws for an
  *  unclaimed fence, and the plugin's own drawing is nowhere in the README. */
 Then("the plugin page's README draws its {word} block as code", async function (this: OlaiWorld, language: string) {
-  const readme = this.page.locator(`${PAGE} ${PAGE_README}`).first()
+  const readme = this.frontLane().locator(`${PAGE} ${PAGE_README}`).first()
   await readme.locator(`pre code.language-${language}`).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(await readme.locator("[data-olai-block]").count(), 0, `the README hands a ${language} fence to a face`)
 })
@@ -390,7 +408,7 @@ Then("the plugin page's README draws its {word} block as code", async function (
  *  the author wrote in prose — the kinds it teaches, the slots it draws into,
  *  the services it names. */
 Then("the plugin page says it uses {string}", async function (this: OlaiWorld, said: string) {
-  const uses = this.page.locator(`${PAGE} ${PAGE_USES}`)
+  const uses = this.frontLane().locator(`${PAGE} ${PAGE_USES}`)
   await this.waitUntil(
     async () => (await uses.allInnerTexts()).some((text) => text.includes(said)),
     `*What it uses* to name ${JSON.stringify(said)}`,
@@ -398,7 +416,7 @@ Then("the plugin page says it uses {string}", async function (this: OlaiWorld, s
 })
 
 Then("the plugin page's folder is {string}", async function (this: OlaiWorld, folder: string) {
-  const line = this.page.locator(`${PAGE} ${PAGE_FOLDER}`).first()
+  const line = this.frontLane().locator(`${PAGE} ${PAGE_FOLDER}`).first()
   await this.waitUntil(
     async () => (await line.innerText()).includes(folder),
     `the page to name the folder ${JSON.stringify(folder)}`,
@@ -414,7 +432,7 @@ Then("the plugin page's folder is {string}", async function (this: OlaiWorld, fo
  */
 Then("the plugin page's code tabs are {string}", async function (this: OlaiWorld, files: string) {
   const wanted = files.split(",").map((file) => file.trim())
-  const tabs = this.page.locator(`${PAGE} ${PAGE_CODE_TAB}`)
+  const tabs = this.frontLane().locator(`${PAGE} ${PAGE_CODE_TAB}`)
   await this.waitUntil(async () => {
     const drawn = await tabs.evaluateAll((all) => all.map((one) => one.getAttribute("data-file")))
     return JSON.stringify(drawn) === JSON.stringify(wanted)
@@ -422,11 +440,11 @@ Then("the plugin page's code tabs are {string}", async function (this: OlaiWorld
 })
 
 When("I open the plugin page's {string} tab", async function (this: OlaiWorld, file: string) {
-  await this.press(this.page.locator(`${PAGE} ${PAGE_CODE_TAB}${attr("data-file", file)}`).first())
+  await this.press(this.frontLane().locator(`${PAGE} ${PAGE_CODE_TAB}${attr("data-file", file)}`).first())
 })
 
 Then("the plugin page's code is {string}", async function (this: OlaiWorld, file: string) {
-  const code = this.page.locator(`${PAGE} ${PAGE_CODE}`).first()
+  const code = this.frontLane().locator(`${PAGE} ${PAGE_CODE}`).first()
   await this.waitUntil(
     async () => (await code.getAttribute("data-file")) === file,
     `the drawn code block to be ${file}`,
@@ -434,7 +452,7 @@ Then("the plugin page's code is {string}", async function (this: OlaiWorld, file
 })
 
 Then("the plugin page's code names {string}", async function (this: OlaiWorld, said: string) {
-  const code = this.page.locator(`${PAGE} ${PAGE_CODE}`).first()
+  const code = this.frontLane().locator(`${PAGE} ${PAGE_CODE}`).first()
   await this.waitUntil(
     async () => (await code.innerText()).includes(said),
     `the drawn source to carry ${JSON.stringify(said)}`,
@@ -449,7 +467,7 @@ Then("the plugin page's code names {string}", async function (this: OlaiWorld, s
  * changed is one class name, and that is the whole of the new decision.
  */
 const diffLine = (world: OlaiWorld, kind: string) =>
-  world.page.locator(`${PAGE} ${PAGE_DIFF} ${attr("data-line", kind)}`)
+  world.frontLane().locator(`${PAGE} ${PAGE_DIFF} ${attr("data-line", kind)}`)
 
 Then("the plugin page's diff removes {string}", async function (this: OlaiWorld, said: string) {
   await this.waitUntil(
@@ -475,11 +493,11 @@ Then("the plugin page's diff keeps {string}", async function (this: OlaiWorld, s
 })
 
 Then("the plugin page draws no diff", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_DIFF}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(`${PAGE} ${PAGE_DIFF}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
 Then("the plugin page's banner says {string}", async function (this: OlaiWorld, said: string) {
-  const banner = this.page.locator(`${PAGE} ${PAGE_BANNER}`).first()
+  const banner = this.frontLane().locator(`${PAGE} ${PAGE_BANNER}`).first()
   await this.waitUntil(
     async () => (await banner.innerText()).includes(said),
     `the banner to say ${JSON.stringify(said)}`,
@@ -487,7 +505,7 @@ Then("the plugin page's banner says {string}", async function (this: OlaiWorld, 
 })
 
 Then("the plugin page draws no banner", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_BANNER}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(`${PAGE} ${PAGE_BANNER}`).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
 // ── the conversation that built it ─────────────────────────────────────
@@ -496,7 +514,7 @@ Then("the plugin page draws no banner", async function (this: OlaiWorld) {
  *  say it. */
 Then("the plugin page offers to ask for a change", async function (this: OlaiWorld) {
   await openedMore(this)
-  await this.page.locator(PAGE_ASK_CHANGE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(PAGE_ASK_CHANGE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 /** ...and pressing it, which opens the chat ABOUT this page in the pane
@@ -505,7 +523,7 @@ Then("the plugin page offers to ask for a change", async function (this: OlaiWor
 When("I ask for a change to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_ASK_CHANGE).first()
+  const row = this.wholeWindow().locator(PAGE_ASK_CHANGE).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
 })
@@ -521,11 +539,11 @@ When("I ask for a change to the plugin {string}", async function (this: OlaiWorl
  * missing in words instead.
  */
 Then("the plugin page offers nobody to ask", async function (this: OlaiWorld) {
-  await this.page.locator(PAGE).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  assert.equal(await this.page.locator(PAGE_ASK_CHANGE).count(), 0, "a plugin with no agent offered an *Ask…* row")
-  assert.equal(await this.page.locator(`${PAGE} ${PAGE_ASK}`).count(), 0, "a plugin with no agent drew the *Ask* spot")
+  await this.frontLane().locator(PAGE).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  assert.equal(await this.wholeWindow().locator(PAGE_ASK_CHANGE).count(), 0, "a plugin with no agent offered an *Ask…* row")
+  assert.equal(await this.wholeWindow().locator(`${PAGE} ${PAGE_ASK}`).count(), 0, "a plugin with no agent drew the *Ask* spot")
   assert.equal(
-    await this.page.locator(`${PAGE} ${PAGE_VERB}${attr("data-verb", "ask-fix")}`).count(),
+    await this.wholeWindow().locator(`${PAGE} ${PAGE_VERB}${attr("data-verb", "ask-fix")}`).count(),
     0,
     "a plugin with no chat offered *Ask Claude to fix it*",
   )
@@ -585,7 +603,7 @@ Then("the plugin page setting {string} is refused", async function (this: OlaiWo
 })
 
 Then("the plugin page has no settings", async function (this: OlaiWorld) {
-  await this.page.locator(`${PAGE} ${PAGE_KNOB}`).first()
+  await this.wholeWindow().locator(`${PAGE} ${PAGE_KNOB}`).first()
     .waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
@@ -601,11 +619,11 @@ Then("the plugin page has no settings", async function (this: OlaiWorld) {
  * every other step's `:visible` the right question.
  */
 Then("the plugin page's verb is in the foot", async function (this: OlaiWorld) {
-  const foot = this.page.locator(`${PAGE} ${PAGE_FOOT}`).first()
+  const foot = this.frontLane().locator(`${PAGE} ${PAGE_FOOT}`).first()
   await foot.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await foot.locator(PAGE_VERB).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await foot.locator(PAGE_TRUST_SAID).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  const elsewhere = this.page.locator(`${PAGE} ${PAGE_VERB}:visible`)
+  const elsewhere = this.wholeWindow().locator(`${PAGE} ${PAGE_VERB}:visible`)
   assert.equal(
     await elsewhere.count(),
     1,
@@ -652,7 +670,7 @@ Then("the plugin page is the one I marked", async function (this: OlaiWorld) {
 When("I stop trusting changes to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_TRUST_STOP).first()
+  const row = this.wholeWindow().locator(PAGE_TRUST_STOP).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
   await this.waitUntil(
@@ -666,7 +684,7 @@ When("I stop trusting changes to the plugin {string}", async function (this: Ola
 Then("the plugin {string} offers to {string} trusting changes", async function (this: OlaiWorld, word: string, way: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(way === "stop" ? PAGE_TRUST_STOP : PAGE_TRUST_ALWAYS).first()
+  const row = this.wholeWindow().locator(way === "stop" ? PAGE_TRUST_STOP : PAGE_TRUST_ALWAYS).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.page.keyboard.press("Escape")
 })
@@ -680,10 +698,10 @@ Then("the plugin {string} offers to {string} trusting changes", async function (
 When("I delete the plugin {string} from its page", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)
-  const row = this.page.locator(PAGE_DELETE).first()
+  const row = this.wholeWindow().locator(PAGE_DELETE).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(row)
-  const confirm = this.page.locator(PAGE_DELETE_CONFIRM).first()
+  const confirm = this.wholeWindow().locator(PAGE_DELETE_CONFIRM).first()
   await confirm.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(confirm)
 })
@@ -692,7 +710,7 @@ When("I delete the plugin {string} from its page", async function (this: OlaiWor
  *  it had finished (a conversation abandoned halfway). */
 When("I read the unfinished plugin {string} anyway", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
-  const button = this.page.locator(`${PAGE} ${PAGE_READ_ANYWAY}`).first()
+  const button = this.frontLane().locator(`${PAGE} ${PAGE_READ_ANYWAY}`).first()
   await button.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(button)
 })
@@ -701,7 +719,7 @@ When("I read the unfinished plugin {string} anyway", async function (this: OlaiW
  *  nothing at all where there was no dock to open, which on a handset is
  *  always. */
 Then("the plugin page says {string} came of asking", async function (this: OlaiWorld, said: string) {
-  const line = this.page.locator(`${PAGE} ${PAGE_ASK_SAID}`).first()
+  const line = this.frontLane().locator(`${PAGE} ${PAGE_ASK_SAID}`).first()
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.waitUntil(
     async () => (await line.innerText()).includes(said),
@@ -720,7 +738,7 @@ Then("the plugin page says {string} came of asking", async function (this: OlaiW
  */
 Then("the conversation building {string} is beside the page", async function (this: OlaiWorld, word: string) {
   const key = chatKeyFor(word)
-  await this.page.locator(`${CHAT_PAGE}${attr("data-item", key)}`)
+  await this.frontLane().locator(`${CHAT_PAGE}${attr("data-item", key)}`)
     .first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   // ...AND IT IS THE CONVERSATION THE SUITE NOW ADDRESSES, the same way the
   // one the mint opened is (`./new_plugin_steps.ts`): a press on this page is
@@ -740,7 +758,7 @@ Then("the conversation building {string} is beside the page", async function (th
  */
 Then("the plugin {string} has written {string}", async function (this: OlaiWorld, word: string, file: string) {
   await shownPage(this, word)
-  const row = this.page.locator(`${PAGE} ${attr("data-file", file)}`).first()
+  const row = this.frontLane().locator(`${PAGE} ${attr("data-file", file)}`).first()
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.waitUntil(
     async () => (await row.getAttribute("data-written")) === "yes",

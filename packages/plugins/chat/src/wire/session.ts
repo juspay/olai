@@ -17,9 +17,20 @@ export type Conversing = typeof Conversing.Type
  *  node is still bound to it, holding nothing otherwise. Without it, the pair
  *  is a visit — an earlier chat somebody chose — and is opened wherever it
  *  lives. Absent is a visit, so every caller that does not say keeps the
- *  meaning a pair always had. */
+ *  meaning a pair always had.
+ *
+ *  WITH `kept` AS WELL, the browser is only keeping the conversation loaded,
+ *  with nothing on screen asking for it: the scheduler hands it over if a seat
+ *  already holds it, opens and wakes nothing for it, and does not count it as
+ *  somebody reading when it decides who sleeps or who gives up a seat. A page
+ *  that shows the conversation says so separately, by reading the same pair
+ *  without `kept`. */
 export const PanelAddress = Schema.Union([
-  Schema.Struct({ ...Conversing.fields, current: Schema.optionalKey(Schema.Literal(true)) }),
+  Schema.Struct({
+    ...Conversing.fields,
+    current: Schema.optionalKey(Schema.Literal(true)),
+    kept: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.Struct({ node: Schema.String }),
 ])
 export type PanelAddress = typeof PanelAddress.Type

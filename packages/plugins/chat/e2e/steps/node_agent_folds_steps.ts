@@ -13,13 +13,19 @@ import {
   CHAT_PANEL,
   CHAT_INPUT,
   PANE,
+  PANE_CLOSE,
+  PANE_HEADER,
+  PANE_TAB,
   ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
 import {
+  CHAT_SESSION_LIST,
+  CHAT_SESSIONS,
   CHAT_TRANSCRIPT,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
+import { CHATS_ROSTER, CHATS_ROW, revealChat } from "../chats_rows.ts";
 
 const fold = (world: OlaiWorld, node: string) => world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}:visible`);
 const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
@@ -40,8 +46,11 @@ const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`$
 const chatPageOf = (world: OlaiWorld, node: string) =>
   world.frontLane().locator(`${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", world.nodeId(node))}`);
 
+/** IN THE TAB IN FRONT, like every other face step: a press on a chat leaves
+ *  the tab it was pressed from drawn behind, and a conversation found there
+ *  is one nobody is looking at. */
 export const onConversationPage = async (world: OlaiWorld, node: string) =>
-  (await world.page.locator(`${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}`).count()) > 0
+  (await world.frontLane().locator(`${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}`).count()) > 0
   || (await chatPageOf(world, node).count()) > 0;
 
 /** The file the page in front says it is about: the pane's own drawn file on a
@@ -55,23 +64,87 @@ const fileBehind = async (world: OlaiWorld, node: string): Promise<string | null
   return await world.frontLane().locator(`${PANE}[data-pane-focused="true"]`).first().getAttribute("data-drawn-file");
 };
 
+/** EITHER FACE OF THE PAIR a press on a chat opens, as a selector: the
+ *  subject's zoom page and the chat's own page. */
+const conversationFace = (world: OlaiWorld, node: string) =>
+  `:is(${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}, ${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", world.nodeId(node))})`;
+
+/**
+ * THE PAIR A PRESS ON A CHAT MADE, PUT AWAY — so that the outline can be what
+ * the tab in front SHOWS, rather than a third thing beside it.
+ *
+ * That press opens a tab holding two panes: the node's zoom page beside the
+ * chat's own page. A press in the sidebar moves ONE PANE, so the other half
+ * would be left standing there — and the node's zoom page draws the same row,
+ * with the same standing control and the same fold under it. The tab in front
+ * would hold the row twice, and every step asking for "the fold of kitchen"
+ * would be asking a question with two answers.
+ *
+ * THE × ON THE PANE'S HEADER is what a person has for a pane they are done
+ * with, and it is the gesture to use here rather than opening the outline in
+ * a tab of its own: a fold is remembered by the tab it was opened in, and the
+ * scenarios this door serves go on to press the fold the press left open.
+ *
+ * Only the conversation's OWN faces are closed — a pane a scenario put beside
+ * the outline on purpose is left where it is — and never the LAST pane, which
+ * the app refuses to close: the one that survives is the one the press below
+ * takes back to the outline.
+ *
+ * A PHONE draws one pane at a time under a strip of pane tabs, with no × on a
+ * header; there the pane is brought in front with its pane tab and closed
+ * with the close chord, which is that layout's verb for it.
+ */
+const closeTheFacesBeside = async (world: OlaiWorld, node: string) => {
+  const panes = world.frontLane().locator(PANE);
+  for (let left = await panes.count(); left > 1; left = await panes.count()) {
+    const face = panes.filter({ has: world.wholeWindow().locator(conversationFace(world, node)) }).first();
+    if (await face.count() === 0) return;
+    const index = await face.getAttribute("data-pane");
+    assert.ok(index !== null, `the pane drawing ${node}'s conversation does not say which it is`);
+    const close = world.frontLane().locator(`${PANE_HEADER}${attr("data-pane", index)} ${PANE_CLOSE}`);
+    if (await close.count() > 0) {
+      await close.first().click();
+    } else {
+      const tab = world.frontLane().locator(`${PANE_TAB}${attr("data-pane", index)}`);
+      if (await tab.count() === 0) return;
+      await tab.click();
+      await world.page.keyboard.press("ControlOrMeta+Shift+w");
+    }
+    await world.waitUntil(async () => await panes.count() < left,
+      `the pane beside ${node}'s outline to close`);
+  }
+};
+
 export const returnToOutline = async (world: OlaiWorld, node: string) => {
   if (!(await onConversationPage(world, node))) return;
+  // Read where the node lives while the chat's page is still there to say so.
   const file = await fileBehind(world, node);
   assert.ok(file, `the page in front says nothing about where ${node} is`);
+  // THE PAIR IS PUT AWAY FIRST, so that one pane is left to move. Closing
+  // after the press below would be a race against it: the press lands a frame
+  // or two later, and the pane closed in between is whichever half had not
+  // changed yet — which left the chat's page alone in the tab.
+  await closeTheFacesBeside(world, node);
   // THE SIDEBAR'S OWN ROW for that file, rather than a crumb: a chat page has
   // no breadcrumb — it belongs to one item, and the trail above a file it is
   // not drawing would be a trail to somewhere else. The press is in-app, so
-  // this tab keeps its folds and its drafts.
-  if (await world.crumbs().getByText(file, { exact: true }).count() > 0) {
-    await world.crumbs().getByText(file, { exact: true }).first().click();
-  } else {
-    await world.showSidebar();
-    const link = world.outlineLink(file);
-    await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await link.click();
+  // this tab keeps its folds and its drafts. A tab that already held the
+  // outline beside the chat needs no press at all — closing the chat's pane
+  // left it showing — and the conversation's own face going is what says the
+  // press landed.
+  if (await onConversationPage(world, node)) {
+    if (await world.crumbs().getByText(file, { exact: true }).count() > 0) {
+      await world.crumbs().getByText(file, { exact: true }).first().click();
+    } else {
+      await world.showSidebar();
+      const link = world.outlineLink(file);
+      await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+      await link.click();
+    }
+    await world.waitUntil(async () => !(await onConversationPage(world, node)),
+      `the outline to take the place of ${node}'s conversation in the tab in front`,
+      HYDRATION_TIMEOUT);
   }
-  await world.waitForFrame();
   // THE DOOR PROMISES THE OUTLINE, not just an address: a step that presses
   // the row's history a frame later used to meet a tree (and a fold) still
   // being built. Wait for the row to be drawn, and — when the row says its
@@ -79,7 +152,7 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
   const control = standing(world, node);
   await control.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   if (await control.getAttribute("aria-expanded") === "true") {
-    const box = world.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
+    const box = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
     await box.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await world.waitUntil(async () => {
       const before = await box.boundingBox();
@@ -92,10 +165,14 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
   }
 };
 
-/** Press a row that opens a conversation, then come back to its outline row so
- *  a fold verb has something to press. The page's own HEAD, not its
- *  conversation: an unbound agent has no conversation face, and this door
- *  still gets back. */
+/** Press a row that opens a conversation, then come back to its outline row
+ *  with that conversation open under it — which is what the press did before
+ *  a chat had a tab of its own, and what every scenario using this door goes
+ *  on to read. The row's own fold is pressed open where the press left it
+ *  folded: the face the press itself made went away with the pair.
+ *
+ *  A row whose agent is not bound has no conversation and no fold; this door
+ *  still gets back to it, which is what the palette and menu steps want. */
 export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: string) => {
   await world.showSidebar();
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -103,20 +180,66 @@ export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: str
   await world.waitUntil(() => onConversationPage(world, node),
     `the conversation's own page for ${node}`, POLL_TIMEOUT);
   await returnToOutline(world, node);
+  const control = standing(world, node);
+  if (await control.count() === 0) return;
+  if (await control.getAttribute("data-standing") === "unbound") return;
+  if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
+  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 };
 
-export const openAgentRowInOutline = (world: OlaiWorld, node: string) =>
-  openRowInOutline(world, world.page.locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
+/** ...BY ITS ROSTER ROW, wherever **Chats** keeps it: a chat holding no seat
+ *  is under the folded **Asleep** line, which this opens first
+ *  (`../chats_rows.ts`'s `revealChat`). */
+export const openAgentRowInOutline = async (world: OlaiWorld, node: string) => {
+  await revealChat(world, world.nodeId(node));
+  await openRowInOutline(world, world.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", world.nodeId(node))}`), node);
+};
 
-export const openFold = async (world: OlaiWorld, node: string) => {
-  world.activeAgent = node;
-  // A newly opened browser can draw the outline before its agent property
-  // face arrives. Use the sidebar only when the target row is absent.
+/** The row's own standing control, pressed: the shared half of both doors
+ *  below. A newly opened browser can draw the outline before its agent
+ *  property face arrives, so the sidebar is used only when the row is
+ *  absent. */
+const pressTheFoldOpen = async (world: OlaiWorld, node: string) => {
   if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
   const control = standing(world, node);
   await control.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
-  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+};
+
+/** EITHER FACE OF THE CONVERSATION — the fold below its outline row, or its
+ *  own page in a pane of the tab in front (a restored desk, an *Open
+ *  beside*). For a step that only needs the conversation to be addressable:
+ *  a conversation is drawn once, so where a pane already holds its page the
+ *  row's fold is one line saying so and there is nothing to unfold.
+ *
+ *  Asked of the page itself rather than of its agent line: on a desktop
+ *  column that line is the status bar on the composer, and the head above it
+ *  is drawn hidden. */
+export const openFold = async (world: OlaiWorld, node: string) => {
+  world.activeAgent = node;
+  const drawn = async () => await chatPageOf(world, node).count() > 0;
+  if (await drawn()) return;
+  if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
+  if (await drawn()) return;
+  await pressTheFoldOpen(world, node);
+  // EITHER FACE: a restored desk can arrive in the pane beside this row while
+  // the press is in flight, and then the fold is that one line for good.
+  await world.waitUntil(async () => await fold(world, node).isVisible() || await drawn(),
+    `a face for ${node}'s conversation`, HYDRATION_TIMEOUT);
+};
+
+/** ...AND THE FOLD ITSELF, for a scenario that is ABOUT the fold — what it
+ *  holds, that it opens again mid-turn, what a sleeping pass wrote under the
+ *  row. Those claims are made of the fold's own transcript, so a page face
+ *  standing in for it would leave every one of them reading an empty
+ *  locator: this one fails there instead. */
+export const openFoldItself = async (world: OlaiWorld, node: string) => {
+  world.activeAgent = node;
+  await pressTheFoldOpen(world, node);
+  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+    .catch(() => {
+      throw new Error(`no agent fold under ${node}'s row — this scenario is about the fold, and the conversation's page is not one`);
+    });
 };
 Given("I open the {string} agent on node {string}", async function(this: OlaiWorld, engine: string, node: string) {
   this.activeAgent = node;
@@ -131,7 +254,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
   // row is tapped, so a phone takes the row menu (a long press) instead.
   if (await pill.count() && await pill.isVisible()) {
     await this.press(pill);
-    const menu = this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu));
+    const menu = this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu));
     await this.waitUntil(async () => await menu.isVisible() || await fold(this, node).isVisible(), "a choice or the new conversation", HYDRATION_TIMEOUT);
     if (await menu.isVisible()) {
       // Scenarios name an engine by id or by its full display name. Neither
@@ -147,7 +270,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
     // node's whole box is the wrong target: with children, its middle is a
     // child's row, and the menu that opens is the child's.
     else await this.hold(this.within(node, NODE_GUTTER));
-    const menu = this.page.locator(NODE_MENU_PANEL);
+    const menu = this.wholeWindow().locator(NODE_MENU_PANEL);
     await menu.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     // One entry, however many agents: the verb itself with one, a submenu of
     // the agents with several (`data-action` is the bare `chat:start-agent`).
@@ -157,7 +280,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
     const opens = await start.getAttribute("data-action") === "chat:start-agent";
     await start.click();
     if (opens) {
-      const sub = this.page.locator(`${selector(PLUGIN_TESTID.nodeMenuSub)}${attr("data-sub", "chat:start-agent")}`);
+      const sub = this.wholeWindow().locator(`${selector(PLUGIN_TESTID.nodeMenuSub)}${attr("data-sub", "chat:start-agent")}`);
       await sub.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       await sub.locator(attr("data-action", `chat:start-agent-${engine}`))
         .or(sub.getByRole("menuitem", { name: engine, exact: true })).click();
@@ -165,9 +288,20 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
   }
   await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
+/** BACK TO THE CONVERSATION, whichever face it has: most scenarios that say
+ *  this are on their way to the panel after a reload or a restart, and a
+ *  conversation whose page a restored tab already holds has no fold to
+ *  open. */
 When("I unfold node agent {string}", async function(this: OlaiWorld, node: string) {
   await returnToOutline(this, node);
   await openFold(this, node);
+});
+/** ...AND THE FOLD ITSELF, for a scenario that is about the fold: it must end
+ *  with a fold open under the row, and fails where the conversation's page
+ *  stands in for one. */
+When("I unfold node agent {string} under its row", async function(this: OlaiWorld, node: string) {
+  await returnToOutline(this, node);
+  await openFoldItself(this, node);
 });
 When("I use the fold on node {string}", async function(this: OlaiWorld, node: string) {
   await returnToOutline(this, node);
@@ -175,17 +309,25 @@ When("I use the fold on node {string}", async function(this: OlaiWorld, node: st
   this.activeAgent = node;
 });
 /** The face switch itself, named: fold verbs already say it; a scenario that
- *  needs a row (a menu, a sibling, a property) says it here. */
+ *  needs a row (a menu, a sibling, a property) says it here. THE
+ *  CONVERSATION'S outline, so the conversation is under its row when it
+ *  ends: an outline reached from a chat's own tab may never have had the
+ *  row's fold open. */
 When("I return to the conversation's outline", async function(this: OlaiWorld) {
   assert.ok(this.activeAgent, "open a named node agent first");
-  await returnToOutline(this, this.activeAgent);
+  const node = this.activeAgent;
+  await returnToOutline(this, node);
+  const control = standing(this, node);
+  if (await control.count() === 0 || await control.getAttribute("data-standing") === "unbound") return;
+  if (await control.getAttribute("aria-expanded") !== "true") await this.press(control);
+  await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 Then("the history picker on {string} is still open", async function(this: OlaiWorld, node: string) {
-  const fold = this.page.locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);
-  const trigger = fold.locator('[data-testid="chat-sessions"]');
+  const fold = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);
+  const trigger = fold.locator(CHAT_SESSIONS);
   await trigger.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await trigger.getAttribute("aria-expanded"), "true", "the history picker shut under a roster frame");
-  await fold.locator('[data-testid="chat-session-list"]').waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await fold.locator(CHAT_SESSION_LIST).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("node agent {string} is folded", async function(this: OlaiWorld, node: string) {
   await fold(this, node).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
@@ -198,7 +340,8 @@ Then("the fold on {string} holds its transcript and composer", async function(th
   await owned.locator(CHAT_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await owned.locator(CHAT_TRANSCRIPT).count(), 1);
   assert.equal(await owned.locator(CHAT_PANEL).count(), 1);
-  assert.ok(await owned.evaluate((el, id) => el.closest('[data-testid="node"]')?.getAttribute("data-node-id") === id, this.nodeId(node)));
+  assert.ok(await owned.evaluate((el, node) => el.closest(node.selector)?.getAttribute("data-node-id") === node.id,
+    { selector: selector(PLUGIN_TESTID.node), id: this.nodeId(node) }));
 });
 
 When("I point at row {string} in outline {string}", async function(this: OlaiWorld, node: string, file: string) {

@@ -29,7 +29,7 @@ const OPTION = attr("data-testid", "palette-option");
  *  to say (`packages/tests/kinds.test.ts`), and a path says enough. */
 const itemKey = (world: OlaiWorld, name: string) => name.includes("/") ? `/${name}` : world.nodeId(name);
 const itemId = (world: OlaiWorld, name: string) => `new-chat-at-${itemKey(world, name)}`;
-const itemRows = (world: OlaiWorld) => world.page.locator(`${PALETTE_ITEM}${attr("data-id", "new-chat-", "^=")}`);
+const itemRows = (world: OlaiWorld) => world.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", "new-chat-", "^=")}`);
 const itemIds = (world: OlaiWorld) => itemRows(world).evaluateAll(all => all.map(one => one.getAttribute("data-id") ?? ""));
 const sessionOf = (node: { custom?: unknown }) => {
   const custom = node.custom as Record<string, unknown> | undefined;
@@ -108,17 +108,17 @@ When("the stored chats have been listed", async function(this: OlaiWorld) {
 
 When("I press new chat in Chats", async function(this: OlaiWorld) {
   await this.showSidebar();
-  await this.press(this.page.locator(fresh));
+  await this.press(this.wholeWindow().locator(fresh));
 });
 When("I press {string} on new chat in Chats", async function(this: OlaiWorld, key: string) {
   await this.showSidebar();
-  const plus = this.page.locator(fresh);
+  const plus = this.wholeWindow().locator(fresh);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await plus.focus();
   await this.page.keyboard.press(key);
 });
 When("I choose agent menu engine {string}", async function(this: OlaiWorld, engine: string) {
-  await this.page.locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).click();
 });
 
 // ── the item level ─────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ When("I choose agent menu engine {string}", async function(this: OlaiWorld, engi
 /** The item rows, in order, by scenario name. Waits for the list to settle,
  *  since the server answers after the level opens. */
 Then("the new chat items are {string}", async function(this: OlaiWorld, names: string) {
-  await this.page.locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const wanted = names.trim() === "" ? [] : names.split(",").map(name => itemId(this, name.trim()));
   await this.waitUntil(async () => JSON.stringify(await itemIds(this)) === JSON.stringify(wanted), `the items to be ${wanted.join(",")}`)
     .catch(() => undefined);
@@ -134,20 +134,20 @@ Then("the new chat items are {string}", async function(this: OlaiWorld, names: s
   // holding only the refusal row look the same through `itemIds`, and they
   // are two different failures.
   assert.deepEqual(await itemIds(this), wanted,
-    `the new chat items — the level reads ${JSON.stringify(await this.page.locator(PALETTE).innerText())}`);
+    `the new chat items — the level reads ${JSON.stringify(await this.wholeWindow().locator(PALETTE).innerText())}`);
 });
 Then("the new chat items include {string}", async function(this: OlaiWorld, name: string) {
-  await this.page.locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 Then("the new chat items do not include {string}", async function(this: OlaiWorld, name: string) {
-  await this.page.locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // A beat for the server's answer, then the absence must hold NOW.
   await this.page.waitForTimeout(700);
-  assert.equal(await this.page.locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`).count(), 0);
+  assert.equal(await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`).count(), 0);
 });
 /** No row draws an item that lives in `file`. */
 Then("the new chat items name nothing in {string}", async function(this: OlaiWorld, file: string) {
-  await this.page.locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(PALETTE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.page.waitForTimeout(700);
   const texts = await itemRows(this).allTextContents();
   assert.ok(texts.every(text => !text.includes(file)), `an item names ${file}: ${texts.join(" | ")}`);
@@ -155,30 +155,30 @@ Then("the new chat items name nothing in {string}", async function(this: OlaiWor
 /** The row of an item that already has one says so, and its press opens that
  *  conversation rather than asking for a message. */
 Then("the new chat item {string} says it has a chat", async function(this: OlaiWorld, name: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => (await row.innerText()).includes("has a chat"), `the row for ${name} to say it has a chat`);
 });
 Then("the new chat item {string} does not say it has a chat", async function(this: OlaiWorld, name: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.ok(!(await row.innerText()).includes("has a chat"));
 });
 Then("the new chat item {string} is named {string}", async function(this: OlaiWorld, name: string, label: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => (await row.innerText()).includes(label), `the row for ${name} to read ${label}`);
 });
 When("I choose the new chat item {string}", async function(this: OlaiWorld, name: string) {
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", itemId(this, name))}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(row);
 });
 /** From the root list: the palette row, then the item level. */
 When("I open new chat from the palette", async function(this: OlaiWorld) {
-  await this.page.locator(PALETTE_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.page.locator(PALETTE_INPUT).fill("new chat");
-  const row = this.page.locator(`${PALETTE_ITEM}${attr("data-id", "new-chat")}`);
+  await this.wholeWindow().locator(PALETTE_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(PALETTE_INPUT).fill("new chat");
+  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", "new-chat")}`);
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(row);
 });
@@ -200,18 +200,18 @@ When("another writer removes the node {string} from {string}", async function(th
 // ── the message level ──────────────────────────────────────────────────
 
 When("I choose new chat engine {string}", async function(this: OlaiWorld, engine: string) {
-  const option = this.page.locator(OPTION).filter({ hasText: engine });
+  const option = this.wholeWindow().locator(OPTION).filter({ hasText: engine });
   await option.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(option.first());
 });
 When("I type new chat draft {string}", async function(this: OlaiWorld, text: string) {
-  await this.page.locator(PALETTE_INPUT).fill(text);
+  await this.wholeWindow().locator(PALETTE_INPUT).fill(text);
 });
 When("I send the new chat draft", async function(this: OlaiWorld) {
-  await this.page.locator(PALETTE_INPUT).press("Enter");
+  await this.wholeWindow().locator(PALETTE_INPUT).press("Enter");
 });
 Then("the new chat draft is {string}", async function(this: OlaiWorld, text: string) {
-  await this.waitUntil(async () => await this.page.locator(PALETTE_INPUT).inputValue() === text, "the words kept in the box");
+  await this.waitUntil(async () => await this.wholeWindow().locator(PALETTE_INPUT).inputValue() === text, "the words kept in the box");
 });
 
 // ── what it started ────────────────────────────────────────────────────
@@ -226,7 +226,7 @@ Then("the new chat draft is {string}", async function(this: OlaiWorld, text: str
 Then("the new conversation is unfolded as {string} with engine {string}", async function(this: OlaiWorld, name: string, engine: string) {
   const key = itemKey(this, name);
   // The agent line: the page's head, or a desktop chat page's status bar.
-  const head = this.page.locator(`${selector(PLUGIN_TESTID.agentPageHead)}${attr("data-agent", key)}, ${selector(PLUGIN_TESTID.agentPageFoot)}${attr("data-agent", key)} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first();
+  const head = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentPageHead)}${attr("data-agent", key)}, ${selector(PLUGIN_TESTID.agentPageFoot)}${attr("data-agent", key)} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first();
   await head.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => String(tieOf(this, name) ?? "").startsWith(`${engine}:`),
     `${name} to carry a ${engine} session`, HYDRATION_TIMEOUT);
@@ -242,13 +242,13 @@ Then("the item {string} carries a chat on {string}", async function(this: OlaiWo
   this.activeAgent = name;
 });
 Then("new chat in Chats is starting", async function(this: OlaiWorld) {
-  await this.waitUntil(async () => await this.page.locator(fresh).getAttribute("aria-busy") === "true", "creation to stay pending");
+  await this.waitUntil(async () => await this.wholeWindow().locator(fresh).getAttribute("aria-busy") === "true", "creation to stay pending");
 });
 Then("new chat in Chats is not starting", async function(this: OlaiWorld) {
-  await this.waitUntil(async () => await this.page.locator(fresh).getAttribute("aria-busy") !== "true", "creation to settle");
+  await this.waitUntil(async () => await this.wholeWindow().locator(fresh).getAttribute("aria-busy") !== "true", "creation to settle");
 });
 Then("new chat says {string}", async function(this: OlaiWorld, message: string) {
-  await this.page.locator(selector(PLUGIN_TESTID.agentRoster)).getByText(message, { exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentRoster)).getByText(message, { exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 /** NOTHING WAS STARTED ANYWHERE — the whole served directory, since a chat
  *  belongs to a node of any outline or to a note's own front matter. */

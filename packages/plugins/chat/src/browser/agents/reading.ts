@@ -1,4 +1,4 @@
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, createStore, getOwner, onCleanup, runWithOwner } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, createStore, getOwner, mapArray, onCleanup, runWithOwner } from "solid-js"
 import { createNewChat } from "./new-chat.ts"
 import { createPreviews } from "../chat/previews.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
@@ -10,52 +10,18 @@ import { createAsked } from "../chat/attention/asked.ts"
 import type { Roster } from "./answered.tsx"
 import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
+import { sendable } from "./roster.ts"
 
-/** WHO UNSENT WORDS ARE FOR: a chat (its page's plain composer, and the chat
- *  a door's start left waiting at sign-in), or one door's box on an item —
- *  the line at the top of a note and a chat page's are two boxes
- *  (`./Door.tsx`), each keyed by the item it is about. */
-export type Unsent =
-  | { readonly kind: "row"; readonly node: string }
-  | { readonly kind: "door"; readonly where: "line" | "page"; readonly item: string }
+/** The address every awake chat is held by: one spelling, since the lease,
+ *  a page following the chat and the quick send share a reading only by it. */
+export const keptAddress = (to: Conversing): PanelAddress => ({ ...to, current: true, kept: true })
 
 export const createAgentReadings = (agents: Roster) => {
   const newChat = createNewChat()
   const page = createPageOwners<PageSession>()
   const previews = createPreviews()
-  /** THE REVEAL REQUESTS THIS ACTIVATION HAS HEARD, one ticket number per
-   *  node, written where the press is ({@link createAgentReadings.reveal}).
-   *
-   *  A PRESS IS NOT ADDRESSED TO A PANEL. The banner names a node, and whether
-   *  anything is drawing that node's conversation yet is not a fact about the
-   *  request: the panel is being opened by the same press, and its rows land
-   *  later still. Kept here, the request outlives all of that and whichever
-   *  transcript draws the node reads it ({@link ../chat/Transcript.tsx}) and
-   *  marks the number it has answered beside it. It used to be parked in a
-   *  plain set and handed on by an effect that wrote the panel's own signal,
-   *  which ran that transcript twice for one frame of rows (Solid's
-   *  EFFECT_RELAY_TEAR). */
-  const [reveals, setReveals] = createStore<Record<string, number | undefined>>({})
   type View = { node: () => string; chat: () => Chat | null; shown: () => boolean }
   const [views, setViews] = createSignal<readonly View[]>([])
-  /** UNSENT WORDS THAT HAVE NO CONVERSATION YET, owned by the activation and
-   *  kept by who they are for ({@link Unsent}). A page or a line is drawn and
-   *  taken down for reasons that have nothing to do with the person; the words
-   *  outlive every one of them, and go into the conversation's own composer
-   *  once it opens (`./Page.tsx`). */
-  const [unsent, setUnsent] = createStore<Record<string, string | undefined>>({})
-  /** ...AND THE SAME WORDS AS A PLAIN RECORD BESIDE THE STORE, written where
-   *  they are written.
-   *
-   *  For the one reader that must not be woken by them: the hand-over
-   *  (`./Page.tsx`) is woken by the CONVERSATION opening, and the words are
-   *  what it moves. Reading the store there made an effect that wrote one of
-   *  its own inputs — the clear woke it again, and the frame in between showed
-   *  the words in two places at once (Solid's EFFECT_WRITES_OWN_SOURCE). */
-  const kept = new Map<string, string>()
-  const unsentKey = (owner: Unsent) => owner.kind === "row"
-    ? JSON.stringify(["row", owner.node])
-    : JSON.stringify(["door", owner.where, owner.item])
   const isShown = (chat: Chat) => views().some(view => view.chat() === chat && view.shown())
   /** THE CONVERSATION OF A NODE AGENT THAT THE PAGE IS SHOWING, if any: the
    *  node's bound session, and a reading of it that is on screen.
@@ -91,12 +57,6 @@ export const createAgentReadings = (agents: Roster) => {
   }
   const [visits, setVisits] = createStore<Record<string, Visited | undefined>>({})
   const [resumed, setResumed] = createStore<Record<string, Visited | undefined>>({})
-  type Surface = { readonly element: () => HTMLElement | undefined; readonly shown: () => boolean }
-  /** Where a door lands: Needs you, and the Chats list, drawn below the files
-   *  — where the phone's Chats thumb lands when nothing needs anybody. */
-  const surfaces = { needs: new Set<Surface>(), roster: new Set<Surface>() }
-  const drawnIn = (rows: ReadonlySet<Surface>) =>
-    [...rows].find(row => row.shown() && row.element()?.isConnected === true)
   let alive = true
   onCleanup(() => { alive = false; for (const entry of conversations.values()) entry.dispose(); conversations.clear(); for (const stop of [...awaitingEmpty.values()]) stop(); for (const entry of cache.values()) entry.dispose(); cache.clear() })
   const ui = (to: PanelAddress) => {
@@ -174,65 +134,69 @@ export const createAgentReadings = (agents: Roster) => {
     }
     return result
   }, { name: "agents.readings" })
+  /** ONE LEASE ON ONE CONVERSATION, for as long as the caller's owner lives —
+   *  the page that draws it ({@link ./conversation-reading.ts}), or the lease
+   *  below that keeps an awake chat loaded. The last lease to go disposes it:
+   *  its three subscriptions and every row it held. */
+  const conversation = (to: PanelAddress, expected: Conversing | null): Chat => {
+    // FOLLOWED AND VISITED ARE TWO READINGS of one pair, since the server
+    // answers them differently; the `ui` below stays keyed by the pair, so
+    // a draft stays with the conversation whichever way it is read.
+    const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true, to.kept === true] : ["node", to.node])
+    let entry = conversations.get(key)
+    if (entry === undefined) {
+      entry = runWithOwner(owner, () => createRoot(dispose => {
+        const value = createChat(to, { expected, ui: ui(to) })
+        value.ui.question.bind(createAsked(value))
+        return { value, dispose, leases: 0 }
+      }))
+      conversations.set(key, entry)
+    }
+    const held = entry
+    held.leases++
+    onCleanup(() => {
+      if (--held.leases !== 0 || conversations.get(key) !== held) return
+      conversations.delete(key)
+      held.dispose()
+    })
+    return held.value
+  }
+  /**
+   * EVERY AWAKE CHAT STAYS LOADED, whether or not anything draws it.
+   *
+   * A press on a chat used to wait for its conversation: the page it left
+   * dropped the last lease, the conversation was disposed, and the page it
+   * went to subscribed afresh and was sent its newest rows again. So this
+   * activation holds one lease of its own per awake chat, asked for by the
+   * same key a page following that chat asks for its rows by — the node's
+   * CURRENT session, KEPT — so the page finds it held and is sent nothing.
+   *
+   * A KEEPER, NOT A READER. What the server does for a kept address, and what
+   * it does not, is `../../wire/session.ts`'s `PanelAddress`: this lease asks
+   * by one and so keeps the rows loaded and nothing more. What keeps an agent
+   * awake is a page showing it (`./conversation-reading.ts`).
+   *
+   * TAKEN when the roster says the agent is awake and has a session, and
+   * RELEASED when it is not any more: it went to sleep, it was closed, or its
+   * row went. A fresh start is a new session and so a new key: the old lease
+   * goes as the new one is taken. Withdrawing chat disposes this activation's
+   * root, which ends every lease with it. At most eight agents are awake at
+   * once, so this is bounded by the scheduler and not by the list.
+   *
+   * A pair as a string key, so the list compares by value and a roster frame
+   * that moved no awake chat's session takes and releases nothing.
+   */
+  const awakePairs = createMemo(() => agents.rows()
+    .filter(sendable)
+    .map((row) => JSON.stringify([row.engine, row.session])),
+  { name: "agents.awakePairs", equals: (a, b) => a.length === b.length && a.every((one, at) => one === b[at]) })
+  const awakeLeases = mapArray(awakePairs, (pair) => {
+    const [agent, session] = JSON.parse(pair) as [string, string]
+    conversation(keptAddress({ agent, session }), { agent, session })
+  })
+  createEffect(awakeLeases, () => {}, { name: "agents.awakeLeases" })
   return {
-    agents, ui, page, newChat, retainUI,
-    conversation: (to: PanelAddress, expected: Conversing | null) => {
-      // FOLLOWED AND VISITED ARE TWO READINGS of one pair, since the server
-      // answers them differently; the `ui` below stays keyed by the pair, so
-      // a draft stays with the conversation whichever way it is read.
-      const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true] : ["node", to.node])
-      let entry = conversations.get(key)
-      if (entry === undefined) {
-        entry = runWithOwner(owner, () => createRoot(dispose => {
-          const value = createChat(to, { expected, ui: ui(to) })
-          value.ui.question.bind(createAsked(value))
-          return { value, dispose, leases: 0 }
-        }))
-        conversations.set(key, entry)
-      }
-      const held = entry
-      held.leases++
-      onCleanup(() => {
-        if (--held.leases !== 0 || conversations.get(key) !== held) return
-        conversations.delete(key)
-        held.dispose()
-      })
-      return held.value
-    },
-    /** The unsent words for `owner`, and the setter that replaces them. */
-    unsent: (owner: Unsent) => unsent[unsentKey(owner)] ?? "",
-    /** ...and the same words read as a fact rather than as a subscription, for
-     *  a reader whose own writing clears them ({@link kept}). */
-    unsentNow: (owner: Unsent) => kept.get(unsentKey(owner)) ?? "",
-    setUnsent: (owner: Unsent, text: string) => {
-      const key = unsentKey(owner)
-      if (text === "") kept.delete(key)
-      else kept.set(key, text)
-      setUnsent((all) => {
-        if (text === "") delete all[key]
-        else all[key] = text
-      })
-    },
-    // THE ELEMENT COMES AS AN ACCESSOR, not as the element: a `ref` callback
-    // runs with no owner in Solid 2, so the registration — which is cleaned up
-    // with the component that made it — is done in the body and the ref only
-    // keeps the element (`./Agents.tsx`).
-    //
-    // ...AND THE ANSWER IS THE WITHDRAWAL, not an `onCleanup` of this
-    // activation's: the component reads WHICH readings are held in an effect's
-    // compute ({@link surfaceOf}), so a withdrawn activation's registration
-    // leaves with the effect's own cleanup and the replacement's is made
-    // against the reading that replaced it.
-    surface: (which: "needs" | "roster", element: () => HTMLElement | undefined, shown: () => boolean) => {
-      const row = { element, shown }
-      surfaces[which].add(row)
-      return () => { surfaces[which].delete(row) }
-    },
-    focusNeeds: () => { drawnIn(surfaces.needs)?.element()?.focus() },
-    /** The conversations, as a door lands on them: Needs you when anything is
-     *  waiting on a person, else the Chats list — focused, so the column
-     *  scrolls it into view wherever it stands. */
-    focusConversations: () => { (drawnIn(surfaces.needs) ?? drawnIn(surfaces.roster))?.element()?.focus() },
+    agents, ui, page, newChat, retainUI, conversation,
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
       setVisits((all) => { if (to === undefined) delete all[node]; else said(all, node, to) })
@@ -243,13 +207,7 @@ export const createAgentReadings = (agents: Roster) => {
       setResumed((all) => { said(all, node, to) })
     },
     resuming: (node: string) => resumed[node],
-    /** Somebody pressed the banner for this node's conversation. */
-    reveal: (node: string) => setReveals((all) => { all[node] = (all[node] ?? 0) + 1 }),
-    /** ...and the number of presses a transcript of this node has to answer
-     *  for — the ticket it marks against its own ({@link reveals}). */
-    revealsAsked: (node: string) => reveals[node] ?? 0,
     at: (node: string) => readings().get(node),
-    isShown,
     shownChat,
     /** One view of a node's conversation, for as long as it is drawn — and the
      *  answer takes it out again ({@link joinConversation}, which owns the
@@ -268,35 +226,14 @@ export const holdAgentReadings = held.hold
 export const agentReadings = held.read
 
 /**
- * ONE SURFACE REGISTERED WITH WHICHEVER READINGS ARE HELD — the chat column's
- * two landing places (`./Agents.tsx`), as a tracked read rather than a value
- * taken once in a component body.
- *
- * The compute is the whole of the reactive read, so an activation that leaves
- * takes its registration with it and one that arrives gets the surface the
- * component is still drawing.
- */
-export const surfaceOf = (
-  which: "needs" | "roster",
-  element: () => HTMLElement | undefined,
-  shown: () => boolean,
-): void => {
-  createEffect(() => held.read(), readings => {
-    if (readings === undefined) return
-    const withdraw = readings.surface(which, element, shown)
-    return withdraw
-  })
-}
-
-/**
  * A VIEW OF ONE NODE'S CONVERSATION, joined to whichever readings are held.
  *
  * Two registrations, each an effect whose compute does every reactive read —
  * the readings themselves included — and whose apply hands back the
  * withdrawal: the view the panel is, and the lease on its conversation's UI.
  * A banner's press is NOT one of them: the request is the node's and the
- * transcript reads it where it is kept ({@link createAgentReadings}'s
- * reveals), rather than a panel being handed it by an effect.
+ * transcript reads it where it is kept (`./reveals.ts`), rather than a panel
+ * being handed it by an effect.
  */
 export const joinConversation = (
   readings: Accessor<AgentReadings | undefined>,

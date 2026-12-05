@@ -83,7 +83,7 @@ Switching `markdown` off takes away document pages and the read and write proced
 
     The pages of the kinds olai only shows, such as a `.csv` or a picture, draw no line, and nor does any page with chat switched off.
 
-[^keys]: A chat about this document is kept in the file's own frontmatter, under two keys. `chat-agent-session` says which conversation the document is having. `chat-opens` says whether opening that chat brings the document with it. olai refuses a write by an agent that changes or drops the tie, so you move either key by editing the file yourself.
+[^keys]: A chat about this document is kept in the file's own frontmatter, under one key. `chat-agent-session` says which conversation the document is having. olai refuses a write by an agent that changes or drops that tie, so you move the key by editing the file yourself.
 
 <details>
 <summary>What other plugins contribute</summary>

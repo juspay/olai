@@ -3,12 +3,14 @@ import { Show } from "solid-js"
  * ONE PIN, drawn: a door, what it is called right now, what it is narrowed by,
  * and the way to take it off the shelf.
  *
- * Page pins use `<Link>` for pane navigation. Layout pins ask navigation to
- * open the normalized workspace, including on modifier clicks. What it adds is the press that TRAVELS, which the
- * shelf turns into a reorder (`./Shelf.tsx`); the click that follows one is
- * swallowed on the way down, exactly as a bullet swallows the click after a
- * drag (`../drag/Handle.tsx`), because by the time it bubbled the browser
- * would already be following the link a reader used as a handle.
+ * Both kinds of pin are plain anchors under the sidebar's mark that presses go
+ * to a place: a page pin through `<Link>`, a whole-window pin with its layout's
+ * address, and the window's one listener does the rest. What it adds is the
+ * press that TRAVELS, which the shelf turns into a reorder (`./Shelf.tsx`);
+ * the click that follows one is swallowed on the way down, exactly as a
+ * bullet swallows the click after a drag (`../drag/Handle.tsx`), because by
+ * the time it bubbled the browser would already be following the link a
+ * reader used as a handle.
  *
  * WHAT IT IS CALLED IS NOT STORED ANYWHERE: a pin holds an address, and the
  * name is what the SERVER says that address is called on the frame this is
@@ -107,7 +109,7 @@ export function Pin(props: {
         // else's. The name opens with the words the face draws, so the two
         // cannot come apart.
         <Tip text={props.pin.bare}>
-          <a data-link-intent={props.pin.target.kind === "layout" ? "new-tab" : undefined} href={href()} class={ROW} data-testid={TESTID.pinLink}
+          <a href={href()} class={ROW} data-testid={TESTID.pinLink}
             aria-current={props.current ? "page" : undefined} aria-label={`${props.pin.name}, ${props.pin.bare}`}>
             <Face target={props.pin.target} name={props.pin.name} />
           </a>

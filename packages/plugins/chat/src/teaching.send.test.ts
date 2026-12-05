@@ -47,7 +47,6 @@ const FIXTURE = join(import.meta.dirname, "fixtures", "teaching-agent.ts")
  *  what `Options.agentAt` answers with (`@olai/format`'s {@link NodeAgent}). */
 const SPACES: NodeAgent = {
   kind: "node",
-  beside: false,
   id: "spaces",
   file: "lanes.olai",
   title: "Xyne Spaces — the org OS",

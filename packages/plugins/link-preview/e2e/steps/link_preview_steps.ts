@@ -2,14 +2,16 @@ import * as assert from "node:assert/strict"
 import { readFileSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import { Given, When, Then } from "@olai/tests/harness/runner.ts"
-import { attr } from "@olai/tests/harness/world.ts"
+import { attr, DESC, SEE_REFS, TITLE_EDITOR, ZOOM } from "@olai/tests/harness/world.ts"
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
+import { selector } from "@olai/web/testlib"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { TESTID } from "../../src/testids.ts"
 import { TESTID as MARKDOWN } from "@olai/markdown-ui/testids.ts"
 import { BLOCK_ROOT } from "@olai/markdown-ui/root.ts"
 
-const card = (world: OlaiWorld) => world.page.getByTestId(TESTID.linkPreview)
-const link = (world: OlaiWorld, label: string) => world.page.locator('[data-testid="desc"] a').getByText(label, { exact: true }).first()
+const card = (world: OlaiWorld) => world.wholeWindow().getByTestId(TESTID.linkPreview)
+const link = (world: OlaiWorld, label: string) => world.frontLane().locator(`${DESC} a`).getByText(label, { exact: true }).first()
 const records = () => [
   { id: "preview-source", ord: "a0", title: "Preview source", desc: "[target](/#preview-target) [dead](/#preview-missing) [row](/preview.olai#preview-target) [wrong row](/house.olai#preview-target) [outline](/preview.olai) [document](/preview.md) [heading](/preview.md#section-1) [missing heading](/preview.md#absent) [local](#preview-target) [external](https://example.com)", see: ["preview-target"] },
   { id: "preview-parent", ord: "a1", title: "Preview parent" },
@@ -53,7 +55,7 @@ Then("the link preview is read-only and fits the viewport", async function (this
   const bounds = (await card(this).boundingBox())!
   assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= this.page.viewportSize()!.height + 1)
   await card(this).getByText("Preview target #sample", { exact: false }).first().click()
-  assert.equal(await card(this).locator('[data-testid="title-editor"]').count(), 0)
+  assert.equal(await card(this).locator(TITLE_EDITOR).count(), 0)
 })
 When("I make the preview note an active editor", async function (this: OlaiWorld) { await link(this, "target").evaluate(el => el.parentElement!.setAttribute("contenteditable", "true")) })
 When("I change the preview target on disk", function (this: OlaiWorld) { write(this, records().map(row => row.id === "preview-target" ? { ...row, title: "Changed preview target" } : row)) })
@@ -88,15 +90,15 @@ When("I set the preview plugin {string} {word} on disk", async function (this: O
   this.writeServed("_olai/Settings.olai", rows.map(row => JSON.stringify(row)).join("\n"))
   await this.page.waitForTimeout(700)
 })
-Then("the preview overlay is removed", async function (this: OlaiWorld) { await this.page.locator('[data-link-preview-overlay]').waitFor({ state: "detached" }) })
-When("I hover the preview see link", async function (this: OlaiWorld) { await this.page.locator('[data-testid="see-refs"] a').first().hover() })
+Then("the preview overlay is removed", async function (this: OlaiWorld) { await this.wholeWindow().locator('[data-link-preview-overlay]').waitFor({ state: "detached" }) })
+When("I hover the preview see link", async function (this: OlaiWorld) { await this.frontLane().locator(`${SEE_REFS} a`).first().hover() })
 When("I expand the preview backlinks", async function (this: OlaiWorld) {
-  const summary = this.page.getByTestId("backlinks-summary")
+  const summary = this.frontLane().getByTestId(PLUGIN_TESTID.backlinksSummary)
   await summary.click()
 })
-When("I hover the preview backlink", async function (this: OlaiWorld) { await this.page.locator('[data-testid="backlinks"] a[href="/#preview-source"]').first().hover() })
-When("I hover the chat preview reference {string}", async function (this: OlaiWorld, id: string) { await this.page.locator(`a[href="/#${encodeURIComponent(id)}"]`).last().hover() })
-When("I hover the conversation preview link {string}", async function (this: OlaiWorld, id: string) { await this.page.locator(`a${attr("href", `/#${id}`)}`).first().hover() })
+When("I hover the preview backlink", async function (this: OlaiWorld) { await this.frontLane().locator(`${selector(PLUGIN_TESTID.backlinks)} a[href="/#preview-source"]`).first().hover() })
+When("I hover the chat preview reference {string}", async function (this: OlaiWorld, id: string) { await this.frontLane().locator(`a[href="/#${encodeURIComponent(id)}"]`).last().hover() })
+When("I hover the conversation preview link {string}", async function (this: OlaiWorld, id: string) { await this.frontLane().locator(`a${attr("href", `/#${id}`)}`).first().hover() })
 
 When("I dismiss the link preview with Escape", async function (this: OlaiWorld) { await this.page.keyboard.press("Escape") })
 
@@ -104,7 +106,7 @@ When("I remove the preview source links on disk", function (this: OlaiWorld) {
   write(this, records().map(row => row.id === "preview-source" ? { ...row, desc: "The links have been removed." } : row))
 })
 
-When("I hover the editing row permalink", async function (this: OlaiWorld) { await this.page.locator('[data-editing="true"] [data-testid="zoom"]').hover() })
+When("I hover the editing row permalink", async function (this: OlaiWorld) { await this.frontLane().locator(`[data-editing="true"] ${ZOOM}`).hover() })
 
 Then("the qualified preview requested only the target node", function (this: OlaiWorld) {
   assert.ok(this.socketAskedSince("page/get", "preview-target") > 0)
@@ -178,7 +180,7 @@ Then("the preview source has no description token", async function (this: OlaiWo
 /** A footnote's marker on the page by its number — the same reach the
  *  markdown steps give it, so one scenario's two steps name one marker. */
 const marker = (world: OlaiWorld, number: string) =>
-  world.page.locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first()
+  world.frontLane().locator("a[data-footnote-ref]").filter({ hasText: new RegExp(`^${number}$`) }).first()
 Given("the preview source has footnotes", async function (this: OlaiWorld) {
   write(this, records().map(row => row.id === "preview-source" && "desc" in row ? { ...row, desc: `${row.desc}\n\nBrass[^b] and oak[^o].\n\n[^b]: Brass note, with [nested](/#preview-destination).\n[^o]: Oak note.` } : row))
   await marker(this, "1").waitFor({ state: "visible" })

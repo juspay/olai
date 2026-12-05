@@ -35,6 +35,7 @@
  * answer is ignored once it has.
  */
 import type { Accessor } from "solid-js"
+import type { JSX } from "@solidjs/web"
 import type { Said } from "@olai/web/client/saying.ts"
 import type { PaletteItem } from "./items.ts"
 
@@ -43,6 +44,10 @@ import type { PaletteItem } from "./items.ts"
 export interface PaletteRunResult {
   readonly keepOpen?: boolean
   readonly said?: Said
+  /** A value level that stays open EMPTIES ITS BOX: what was typed went, and
+   *  the next line starts blank. Without it the text stays, which is what a
+   *  refusal wants. */
+  readonly clear?: boolean
 }
 
 /** What a level's own function is handed, once, when the level opens. */
@@ -72,6 +77,10 @@ interface LevelBase {
   readonly placeholder?: string
   /** A non-interactive line under the rows ("Type to find any node"). */
   readonly hint?: string
+  /** Drawn in front of this level's crumb — a mark that says what the level
+   *  is about at a glance, such as a state dot. The crumb's words are the
+   *  row's label either way. */
+  readonly mark?: () => JSX.Element
 }
 
 /** A level that lists rows. */
@@ -80,28 +89,81 @@ export interface PaletteGroup extends LevelBase {
   /** Static rows are filtered by the typed text; a function does its own
    *  matching. Rows may carry a `section` heading and a second-line `place`. */
   readonly children: LevelRows<PaletteItem>
+  /** OPENS WITH NOTHING CHOSEN, as the root list does: no row is lit and
+   *  Enter does nothing until a character or an arrow chooses one. For a
+   *  level whose rows are things a person must aim at on purpose. Absent, the
+   *  first row is lit, as every level's has been. */
+  readonly unchosen?: boolean
 }
 
-/** A level that takes a line of text and exactly one option. */
-export interface PaletteValue extends LevelBase {
+/** A level that takes a line of text and at most one option. `H` is what it
+ *  holds while it is open ({@link PaletteValue.open}). */
+export interface PaletteValue<H = unknown> extends LevelBase {
   readonly kind: "value"
   /** What the box starts holding. */
   readonly initial?: string
-  /** Never filtered by typing. The first is chosen unless `chosen` names one. */
-  readonly options: LevelRows<PaletteOption>
+  /**
+   * WHAT THE STEP HOLDS WHILE IT IS OPEN — a lease, a subscription, a draft
+   * kept in step with what is typed. Run once, in the step's own scope, when
+   * the step opens; anything it starts there (an effect, an `onCleanup`) ends
+   * when the step closes, or when the palette is drawn anew over it, which
+   * runs it again in the new scope. What it returns is handed to {@link body}
+   * and to {@link submit}, so the step's two halves share one of it. A level
+   * that holds nothing leaves it out, and is handed `undefined`.
+   */
+  readonly open?: (scope: LevelScope) => H
+  /** Never filtered by typing. The first is chosen unless `chosen` names one.
+   *  A level with a body and no options draws no list. */
+  readonly options?: LevelRows<PaletteOption>
   readonly chosen?: string
   /** The word on the submit button and the footer's Enter hint. */
   readonly submitLabel?: string
+  /** THE LEVEL'S OWN FACE, drawn under the options and above the footer, in
+   *  the drawing's owner: what the text is about to go to, read live. A level
+   *  without one draws its options and nothing more; one with a body and no
+   *  options draws no list at all.
+   *
+   *  IT IS GIVEN THE ROOM THE BOX HAS LEFT. The palette's box owns the height
+   *  on every width: the window less its top and a margin, and on a desktop
+   *  no more than its cap (`./box.ts`'s `BOX_HEIGHT`), so that room is
+   *  capped too. Its typed line and its footer keep theirs, and the body is a
+   *  flex column handed what remains. A body states no height of its own: the
+   *  one thing in it that scrolls takes `min-h-0 flex-1` and scrolls inside
+   *  that room.
+   *
+   *  THERE IS NO FLOOR. In a window too short for it, that scroller is given
+   *  no room at all and gives way first; the typed line, the body's own fixed
+   *  lines and the footer keep theirs, so a submit is still in the window. A
+   *  body that keeps padding on its scroller keeps that much, so it puts it on
+   *  what the scroller holds.
+   *
+   *  A METHOD, NOT A `readonly` PROPERTY, and {@link submit} likewise: the two
+   *  take `held: H`, and TypeScript checks a method's parameters both ways
+   *  where a function property's are checked strictly. That is what lets a
+   *  level holding a particular `H` (the quick send's chat) still be a
+   *  `PaletteLevel`, whose value is `PaletteValue<unknown>`. TypeScript has no
+   *  `readonly` for a method signature; nothing reassigns either. */
+  body?(held: H): JSX.Element
+  /**
+   * A SECOND WAY TO SUBMIT, named: drawn as a second button beside the first
+   * and taken by `⌘Enter` / `Ctrl+Enter` in the box (`@olai/web`'s `listKey`,
+   * its `second` answer). `submit` is told which way was used. A level without
+   * one has one button, and the key does nothing in its box.
+   */
+  readonly second?: { readonly label: string }
   /** A sentence refuses the submit and keeps the level up. */
   readonly validate?: (text: string, option: PaletteOption | undefined) => string | null
   /** Asynchronous; answers like a `run` row. A second submit while this is in
    *  flight is refused. Check `signal.aborted` before acting on anything the
-   *  palette no longer shows. */
-  readonly submit: (
+   *  palette no longer shows. `second` is whether it came by the
+   *  {@link second} way. `held` is what {@link open} returned. */
+  submit(
     text: string,
     option: PaletteOption | undefined,
     signal: AbortSignal,
-  ) => Promise<PaletteRunResult>
+    second: boolean,
+    held: H,
+  ): Promise<PaletteRunResult>
 }
 
 export type PaletteLevel = PaletteGroup | PaletteValue

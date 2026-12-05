@@ -103,7 +103,7 @@ Then(
     // stream's first frame, a round trip later. Sampling `main` the tick the
     // header docks is how this scenario stuck on "Reading…" under load
     // (documents.feature:340, #375's first CI run).
-    const said = this.page.locator(NOTHING);
+    const said = this.frontLane().locator(NOTHING);
     try {
       await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     } catch {
@@ -111,7 +111,7 @@ Then(
       // a hang logs the face that stayed (`stuck on "Reading…"`) in the
       // step error itself, the way the assert below names pane text.
       const stuck = oneLine(
-        await this.page.locator("main").innerText().catch(() => ""),
+        await this.frontLane().locator("main").first().innerText().catch(() => ""),
       );
       throw new Error(
         `timed out waiting for the pane to say there is no document ${JSON.stringify(file)}: stuck on ${JSON.stringify(stuck)}`,
@@ -218,8 +218,9 @@ Then("the document draws no rule", async function (this: OlaiWorld) {
  *  position, so a scenario says which fact it is reading. Scoped to the
  *  PAGE, not the body: the run sits under the path heading, and a step that
  *  looked at the rendered markdown would be asking the wrong surface. */
+const documentLineSelector = (key: string) => `${DOCUMENT_PAGE} ${PROP}${attr("data-key", key)}`;
 const documentLine = (world: OlaiWorld, key: string) =>
-  world.page.locator(`${DOCUMENT_PAGE} ${PROP}${attr("data-key", key)}`);
+  world.frontLane().locator(documentLineSelector(key));
 
 Then(
   "the document shows the property {string} holding {string}",
@@ -243,7 +244,7 @@ Then(
 Then("the document shows no property {string}", async function (this: OlaiWorld, key: string) {
   await this.frontLane().locator(`${DOCUMENT_PAGE}:visible`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await documentLine(this, key).count(),
+    await this.wholeWindow().locator(documentLineSelector(key)).count(),
     0,
     `the document page draws \`${key}\` as a property chip`,
   );
@@ -259,7 +260,7 @@ Then("the document shows no properties", async function (this: OlaiWorld) {
     timeout: HYDRATION_TIMEOUT,
   });
   assert.strictEqual(
-    await this.page.locator(`${DOCUMENT_PAGE} ${PROPS}`).count(),
+    await this.wholeWindow().locator(`${DOCUMENT_PAGE} ${PROPS}`).count(),
     0,
     "the document page draws a properties run, and this step says it has nothing to draw",
   );
@@ -394,7 +395,7 @@ Then(
 
 // Follow the selected occurrence's own note, excluding nested rows.
 When("I follow the document link on {string}", async function(this: OlaiWorld, id: string) {
-  const zoomed = await this.page.locator(`${ZOOM_TITLE}${attr("data-node-id", id)}`).count() > 0;
+  const zoomed = await this.frontLane().locator(`${ZOOM_TITLE}${attr("data-node-id", id)}`).count() > 0;
   const row = this.visibleNode(id).first();
   if (!zoomed && await row.getAttribute("data-note-open") !== "true") await row.locator(NOTE_MARK).first().click();
   const link = row.locator(`${DESC}:not(:scope ${NODE} ${DESC})`).locator("a").first();
@@ -412,8 +413,7 @@ When("I follow the document link on {string}", async function(this: OlaiWorld, i
 When(
   "I open what points at the document",
   async function (this: OlaiWorld) {
-    await this.page
-      .locator(`${DOCUMENT_REFERRERS_SUMMARY}:visible`)
+    await this.wholeWindow().locator(`${DOCUMENT_REFERRERS_SUMMARY}:visible`)
       .click({ timeout: HYDRATION_TIMEOUT });
   },
 );
@@ -434,6 +434,16 @@ Then(
       (await rows.allTextContents()).map((text) => oneLine(text)),
       wanted,
     );
+  },
+);
+
+// …and one of them FOLLOWED, by the words on it: reading on from the
+// document's own page, in the pane it is drawn in — the way out of a document
+// that stands while its editor is open.
+When(
+  "I follow {string} in what points at the document",
+  async function (this: OlaiWorld, words: string) {
+    await this.press(this.frontLane().locator(`${DOCUMENT_REFERRER}:visible`).filter({ hasText: words }).first());
   },
 );
 

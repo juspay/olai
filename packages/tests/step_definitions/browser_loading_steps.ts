@@ -47,13 +47,13 @@ const retryInPanel = (world: OlaiWorld) =>
 /** The host's own card when the renderer itself cannot start: `olai couldn't
  *  start`, the reason, and `Try again` (or `Reload page` once a retry cannot
  *  help). Plain DOM, drawn with no renderer at all (`host/boot-status.ts`). */
-const startupCard = (world: OlaiWorld) => world.page.getByRole("alert", { name: "olai couldn't start" });
+const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: "olai couldn't start" });
 
 /** Where a retry cannot help — the failed module is cached — the offer becomes
  *  a reload: `Reload page` on the startup card, or `Reload` in the failed
  *  row's detail in the plugins panel. */
 const reloadOffer = (world: OlaiWorld) =>
-  world.page.getByRole("button", { name: /^Reload( page)?$/ }).first();
+  world.wholeWindow().getByRole("button", { name: /^Reload( page)?$/ }).first();
 
 When("I retry the failed browser activation", async function (this: OlaiWorld) {
   await retryInPanel(this).click();
@@ -117,12 +117,12 @@ Then("browser startup has recovered", async function (this: OlaiWorld) {
 });
 
 Then("the sidebar plugin has no rendered column or rail", async function (this: OlaiWorld) {
-  await this.page.getByTestId(TESTID.sidebar).waitFor({ state: "detached" });
-  await this.page.getByTestId(TESTID.sidebarRail).waitFor({ state: "detached" });
+  await this.wholeWindow().getByTestId(TESTID.sidebar).waitFor({ state: "detached" });
+  await this.wholeWindow().getByTestId(TESTID.sidebarRail).waitFor({ state: "detached" });
 });
 
 Then("the sidebar plugin has a rendered column", async function (this: OlaiWorld) {
-  await this.page.getByTestId(TESTID.sidebar).waitFor({ state: "visible" });
+  await this.wholeWindow().getByTestId(TESTID.sidebar).waitFor({ state: "visible" });
 });
 
 const dependencyFailures = new WeakMap<OlaiWorld, { requests: number; available: boolean }>();
@@ -158,7 +158,7 @@ When("the static dependency can be fetched again", function (this: OlaiWorld) {
 
 Then("browser recovery offers a reload for the cached dependency failure", async function (this: OlaiWorld) {
   await reloadOffer(this).waitFor({ state: "visible" });
-  await this.page.getByRole("button", { name: "Try again", exact: true }).waitFor({ state: "detached" });
+  await this.wholeWindow().getByRole("button", { name: "Try again", exact: true }).waitFor({ state: "detached" });
   assert.equal(dependencyFailures.get(this)?.requests, 1, "retrying an entry cannot refetch its cached failed dependency");
 });
 

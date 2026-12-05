@@ -32,11 +32,17 @@ import { useShown } from "olai-plugin-navigation/routing"
  * nothing is a cost with no reader.
  */
 
-import type { ChatEntry } from "olai-plugin-chat/wire"
+import type { ChatEntry, ChatState } from "olai-plugin-chat/wire"
 import { createContext, useContext } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
 import { createNow, elapsedOf } from "./elapsed.ts"
+
+/** A TURN IS RUNNING in this conversation: the agent is thinking, or a
+ *  background task it started is still being watched. The one answer to when
+ *  an {@link ElapsedProvider}'s clock ticks, for every host of the rows. */
+export const turnRunning = (state: Pick<ChatState, "status" | "watching">): boolean =>
+  state.status === "thinking" || state.watching.length > 0
 
 /** What the transcript says about how long a row has been running. */
 type Elapsed = (entry: ChatEntry) => string | null

@@ -14,13 +14,15 @@ Feature: Tabs in the header
     And the tab strip spells no address
     And there should be no page errors
 
-  Scenario: Following a door changes the tab in front and keeps the count
+  Scenario: Following a door in the sidebar opens its page in a tab of its own, in front
     Given I open the outline "house.olai"
     When I click the outline "garden.olai"
-    Then there is 1 tab
-    And tab 0 holds "/garden.olai"
-    And tab 0 is titled "garden"
-    And tab 0 carries the address "/garden.olai"
+    Then there are 2 tabs
+    And tab 1 is in front
+    And tab 0 holds "/house.olai"
+    And tab 1 holds "/garden.olai"
+    And tab 1 is titled "garden"
+    And tab 1 carries the address "/garden.olai"
     And there should be no page errors
 
   Scenario: Open in new tab from a link's menu adds a tab behind
@@ -40,10 +42,12 @@ Feature: Tabs in the header
     And there is 1 tab
     And there should be no page errors
 
-  Scenario: Open from a link's menu follows the link in the tab in front
+  Scenario: Open from a sidebar link's menu goes where a press on the link goes
     Given I open the outline "house.olai"
     When I choose "Open" from the menu of the outline link "garden.olai"
-    Then there is 1 tab
+    Then there are 2 tabs
+    And tab 1 is in front
+    And tab 0 holds "/house.olai"
     And the address is "/garden.olai"
     And there should be no page errors
 

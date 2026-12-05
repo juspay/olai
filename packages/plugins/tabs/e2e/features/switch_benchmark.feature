@@ -1,5 +1,4 @@
-@skip
-@scratch:chat
+@scratch:chat @shipped-build @alone
 Feature: Measure retained transcript switches
   Scenario: Compare browser layout costs for a split with hundreds of chat rows
     Given I open the outline "house.olai"

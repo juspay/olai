@@ -32,7 +32,7 @@ import { PAGE, PANEL_NEW, SECTION, SECTION_EMPTY, SECTION_MARK, SECTION_NEW, SEC
 
 Then("the sidebar has a Plugins section", async function (this: OlaiWorld) {
   await this.showSidebar()
-  await this.page.locator(SECTION).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  await this.wholeWindow().locator(SECTION).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
 /**
@@ -45,7 +45,7 @@ Then("the sidebar has a Plugins section", async function (this: OlaiWorld) {
 Then("the sidebar has no Plugins section", async function (this: OlaiWorld) {
   await this.showSidebar()
   await this.waitUntil(
-    async () => (await this.page.locator(SECTION).count()) === 0,
+    async () => (await this.wholeWindow().locator(SECTION).count()) === 0,
     "the Plugins section to leave the sidebar",
   )
 })
@@ -61,7 +61,7 @@ Then("the sidebar has no Plugins section", async function (this: OlaiWorld) {
  */
 Then("no plugin page is drawn", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(PAGE).count()) === 0,
+    async () => (await this.wholeWindow().locator(PAGE).count()) === 0,
     "the plugin page to be absent",
   )
 })
@@ -71,7 +71,7 @@ Then("no plugin page is drawn", async function (this: OlaiWorld) {
 Then("the Plugins section lists {string}", async function (this: OlaiWorld, words: string) {
   await this.showSidebar()
   const wanted = words.trim() === "" ? [] : words.split(",").map((word) => word.trim())
-  const rows = this.page.locator(`${SECTION} ${SECTION_ROW}`)
+  const rows = this.wholeWindow().locator(`${SECTION} ${SECTION_ROW}`)
   await this.waitUntil(async () => {
     const drawn = await rows.evaluateAll((all) => all.map((one) => one.getAttribute("data-plugin")))
     return JSON.stringify(drawn) === JSON.stringify(wanted)
@@ -148,12 +148,12 @@ Then("the Plugins section does not list {string}", async function (this: OlaiWor
  *  drawn only where the palette is there to open. */
 Then("the Plugins section offers a new plugin", async function (this: OlaiWorld) {
   await this.showSidebar()
-  await this.page.locator(`${SECTION} ${SECTION_NEW}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  await this.wholeWindow().locator(`${SECTION} ${SECTION_NEW}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
 When("I press the Plugins section's plus", async function (this: OlaiWorld) {
   await this.showSidebar()
-  await this.press(this.page.locator(`${SECTION} ${SECTION_NEW}`))
+  await this.press(this.wholeWindow().locator(`${SECTION} ${SECTION_NEW}`))
 })
 
 /**
@@ -167,7 +167,7 @@ When("I press the Plugins section's plus", async function (this: OlaiWorld) {
  */
 Then("the Plugins section invites a first plugin saying {string}", async function (this: OlaiWorld, said: string) {
   await this.showSidebar()
-  const row = this.page.locator(`${SECTION} ${SECTION_EMPTY}`)
+  const row = this.wholeWindow().locator(`${SECTION} ${SECTION_EMPTY}`)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal((await row.innerText()).trim(), said)
   assert.equal(await row.evaluate((one) => one.tagName.toLowerCase()), "button")
@@ -178,14 +178,14 @@ Then("the Plugins section invites a first plugin saying {string}", async functio
 Then("the Plugins section invites no first plugin", async function (this: OlaiWorld) {
   await this.showSidebar()
   await this.waitUntil(
-    async () => (await this.page.locator(`${SECTION} ${SECTION_EMPTY}`).count()) === 0,
+    async () => (await this.wholeWindow().locator(`${SECTION} ${SECTION_EMPTY}`).count()) === 0,
     "the first-plugin row to leave the Plugins section",
   )
 })
 
 When("I press the Plugins section's first plugin row", async function (this: OlaiWorld) {
   await this.showSidebar()
-  await this.press(this.page.locator(`${SECTION} ${SECTION_EMPTY}`))
+  await this.press(this.wholeWindow().locator(`${SECTION} ${SECTION_EMPTY}`))
 })
 
 /**
@@ -274,6 +274,6 @@ Then("the Plugins row {string} is not current", async function (this: OlaiWorld,
  *  rather than a list of words they chose. */
 Then("the Plugins section is headed {string}", async function (this: OlaiWorld, heading: string) {
   await this.showSidebar()
-  await this.page.locator(SECTION).getByRole("heading", { name: heading, exact: true })
+  await this.wholeWindow().locator(SECTION).getByRole("heading", { name: heading, exact: true })
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })

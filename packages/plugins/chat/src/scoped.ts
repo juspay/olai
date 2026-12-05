@@ -83,7 +83,12 @@ export interface Chat extends Panel {
    *  for it — no history seat, no root panel, no load, no session listing —
    *  and it holds only the reader's own registration, because the page that
    *  asked is one roster frame behind and asks again when that frame arrives.
-   *  A visit and a node address never answer `null`. */
+   *  A visit and a node address never answer `null`.
+   *
+   *  A pair asked for as `kept` is the browser keeping a conversation it is
+   *  not showing: it answers the panel only if a seat already holds it live,
+   *  `null` otherwise, opens and wakes nothing, and its reader counts for
+   *  nothing a seat is decided by (`keepers`, below). */
   readonly reading: (to: PanelAddress, observer: ReadingObserver) => Effect.Effect<Panel | null, OpFailure, Scope.Scope>
   /** Apply a browser gesture only to the conversation it was drawn for. */
   readonly inConversation: <A>(to: PanelAddress, scope: string | null | undefined, use: (panel: Panel) => Effect.Effect<A, OpFailure>) => Effect.Effect<A, OpFailure>
@@ -338,6 +343,15 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
     const readers = new Map<string, Set<ReadingObserver>>()
     const readerNodes = new Map<ReadingObserver, string>()
     const nodeReaders = new Map<string, Set<ReadingObserver>>()
+    /**
+     * THE READERS THAT ONLY KEEP A CONVERSATION — a browser holding an awake
+     * chat loaded so that going to it draws what it already has, with nothing
+     * on screen asking for it ({@link Chat.reading}'s `kept`). They are sent
+     * every frame a reader is sent, and they are not readers to anything that
+     * decides a seat: the idle timer, the room a ninth agent needs, the budget
+     * a reader hands back when it leaves. They never open or wake anything.
+     */
+    const keepers = new Set<ReadingObserver>()
     let knownEngines = new Set(here(options.roster()).map(row => row.id))
     const readingKey = (to: Conversing) => JSON.stringify([to.agent, to.session])
     const listeners = (state: ReturnType<Panel["state"]>) => {
@@ -351,7 +365,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         ?? (slot.openingFor === null ? undefined : readers.get(readingKey(slot.openingFor)))
         ?? (slot.readingFor === null ? undefined : readers.get(readingKey(slot.readingFor))) ?? []),
     ])
-    const read = (slot: NodeSlot) => (readingListeners(slot)?.size ?? 0) > 0
+    const read = (slot: NodeSlot) => [...readingListeners(slot)].some((reader) => !keepers.has(reader))
       || [...readerNodes.values()].includes(slot.node)
     /** A panel standing still: no turn, no question, nobody being watched. The
      *  shape of a state frame that says nothing has happened
@@ -572,6 +586,14 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         closing.set(slot, done)
         slot.closing = true
         slot.closeReason = reason
+        // ...AND EVERY READING OF IT IS TOLD, whatever closed it: the rows it
+        // was last sent, with no upload lifetime and the conversation said to
+        // be closed. The stop publishes nothing, so without this a page kept
+        // the token of a process that is gone and every send was refused.
+        // Telling asks for nothing: a chat put to sleep stays asleep until a
+        // reading asks for it to be opened again (`server/readings.ts`).
+        const told = { ...slot.shown, uploadScope: null, closed: true as const }
+        for (const reader of readingListeners(slot)) reader.state(told)
         nodes.delete(slot.key)
         if (active.kind === "node" && active.slot === slot) activateRoot()
         liveMoved()
@@ -1277,22 +1299,44 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             return slot.panel
           })))
         }
+        const kept = to.kept === true
         yield* Effect.acquireRelease(Effect.sync(() => {
           const key = readingKey(to)
           const held = readers.get(key) ?? new Set<ReadingObserver>()
           held.add(observer)
           readers.set(key, held)
+          if (kept) keepers.add(observer)
           return { key, held }
         }), ({ key, held }) => Effect.sync(() => {
           const node = readerNodes.get(observer)
           readerNodes.delete(observer)
+          keepers.delete(observer)
           held.delete(observer)
           if (held.size === 0 && readers.get(key) === held) readers.delete(key)
-          released(node)
+          // A keeper was never a reader, so it hands no budget back.
+          if (!kept) released(node)
         }))
-        const into = (slot: NodeSlot) => Effect.gen(function*() {
+        /**
+         * A KEPT READING ASKS FOR NOTHING. It is handed the conversation if a
+         * seat already holds it, live and not on its way out, and every frame
+         * after that; with none it holds nothing and answers `null`, and the
+         * frames start when somebody else opens the conversation. It acquires
+         * no seat, loads nothing and touches no budget, so an agent nobody is
+         * reading still sleeps on its idle deadline and still gives its seat
+         * to a ninth.
+         */
+        if (kept) {
+          const live = [...nodes.values()].find((slot) => !slot.closing && !slot.history
+            && agentIn(slot.panel.state())?.id === to.agent && slot.panel.state().session?.id === to.session)
+          if (live === undefined) return null
+          observer.state(live.panel.state())
+          observer.transcript(whole(live.panel))
+          return live.panel
+        }
+        const into = (slot: NodeSlot, fresh = false) => Effect.gen(function*() {
           const state = slot.panel.state()
-          if (state.session?.id !== to.session || agentIn(state)?.id !== to.agent || state.status === "gone") {
+          const loads = state.session?.id !== to.session || agentIn(state)?.id !== to.agent || state.status === "gone"
+          if (loads) {
             // An agent's refusal is conversation state, not a broken wire.
             // Keep the reader so Unopened can show it and retry explicitly.
             slot.openingFor = to
@@ -1303,6 +1347,18 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           if (!slot.history) yield* flush(slot)
           observer.state(slot.panel.state())
           observer.transcript(whole(slot.panel))
+          // ...AND THE KEEPERS OF THIS PAIR are handed it whole too, when this
+          // is what opened it: one that arrived while nothing held it has had
+          // only the frames since. A seat that already held the pair has sent
+          // them every frame, and a claim taken again each time a tab comes
+          // forward would otherwise resend the whole conversation on a switch.
+          if (loads || fresh) {
+            for (const keeper of readers.get(readingKey(to)) ?? []) {
+              if (!keepers.has(keeper) || keeper === observer) continue
+              keeper.state(slot.panel.state())
+              keeper.transcript(whole(slot.panel))
+            }
+          }
           return slot.panel
         })
         /**
@@ -1324,7 +1380,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             const binding = settledBinding(slot, nodeAt(node.id))
             if (binding !== readingKey(to) || slot.lagging.has(binding)) return { panel: null, unused: fresh ? slot : null }
             readerNodes.set(observer, node.id)
-            return { panel: yield* into(slot), unused: null }
+            return { panel: yield* into(slot, fresh), unused: null }
           })))
           // A SEAT MADE ONLY TO SAY NO GOES AGAIN: the binding moved while it
           // was being acquired, so nothing asked for it. Unless somebody has
@@ -1346,7 +1402,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           return panel
         }
         readerNodes.set(observer, place.node.id)
-        return yield* inNodeConversation(place, to, into)
+        return yield* inNodeConversation(place, to, (slot) => into(slot))
       })
 
     /**
@@ -1381,7 +1437,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         const apply = (panel: Panel) => matches(panel) && (scope === undefined || scope === panel.state().uploadScope)
           ? use(panel)
           : refuse()
-        const held = [...nodes.values()].find(slot => matches(slot.panel))
+        // A CALL CARRYING A SCOPE names the very seat it acquired, and the
+        // scope is that seat's own: two seats can hold one pair — two items
+        // tied to the same conversation — and the first of them is not the one
+        // a send from the second was written in.
+        const held = [...nodes.values()].find(slot => matches(slot.panel) && scope !== undefined && scope === slot.panel.state().uploadScope)
+          ?? [...nodes.values()].find(slot => matches(slot.panel))
         if (held !== undefined) return working(held.node, held.history ? to : undefined, ({ slot }) =>
           // A slot that is on its way OUT is not one a caller that has nothing
           // to say to it — a read — may hold, and the acquisition this runs
@@ -1394,7 +1455,10 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         if (scope !== undefined || !mayOpen) return refuse()
         // A pair asked for as the node's current chat that no longer is one
         // matches nothing to act on either.
-        return Effect.scoped(Effect.flatMap(reading(to, { state: () => {}, transcript: () => {} }),
+        // A gesture is somebody acting on the conversation, so it opens it as
+        // its current chat would be opened, never as a keeper.
+        const acted = "node" in to ? to : { agent: to.agent, session: to.session, ...(to.current === true ? { current: true as const } : {}) }
+        return Effect.scoped(Effect.flatMap(reading(acted, { state: () => {}, transcript: () => {} }),
           (panel) => panel === null ? refuse() : apply(panel)))
       })
 

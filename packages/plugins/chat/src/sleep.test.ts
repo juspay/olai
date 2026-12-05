@@ -17,7 +17,6 @@ import { HARNESS_MEMORY_OFF } from "./teaching.ts"
 
 const AGENT: NodeAgent = {
   kind: "node",
-  beside: false,
   id: "health",
   file: "house.olai",
   title: "Health",

@@ -107,6 +107,29 @@ Feature: The ⌘K palette writes
     And the command palette is open
     And the node "demo" has status "done"
 
+  # THE LIST GIVES WAY. The box is capped and scrolls nothing itself, so a
+  # refusal drawn over the full list takes its room from the list, which
+  # scrolls; the typed line, the refusal and the footer keep theirs.
+  Scenario: A refusal over the full list stays inside the box in a short window, and the list still scrolls to its end
+    Given the window is 1280 by 560
+    And I open the node "demo"
+    When I press the palette shortcut
+    And I choose "Mark: Doing" from the palette
+    Then the palette says "`take out the old counters` is done. Undo that first — nothing should decide on your behalf that finished work is not finished."
+    And nothing in the palette's box ends below the box
+    And the palette list's last row can be scrolled into the box
+
+  Scenario: A refusal of four lines over the full list stays inside the box in a tall window
+    Given the node "demo" in "house.olai" is titled "take out the old counters, the cracked tiles behind the sink, the shelf liner in every lower cabinet, the brackets that held the old range hood above the stove, and the dented kick plate under the dishwasher by the back door" on disk
+    And the window is 1440 by 900
+    And I open the node "demo"
+    When I press the palette shortcut
+    And I choose "Mark: Doing" from the palette
+    Then the palette says "`take out the old counters, the cracked tiles behind the sink, the shelf liner in every lower cabinet, the brackets that held the old range hood above the stove, and the dented kick plate under the dishwasher by the back door` is done. Undo that first — nothing should decide on your behalf that finished work is not finished."
+    And the palette's said line runs to at least 4 lines
+    And nothing in the palette's box ends below the box
+    And the palette list's last row can be scrolled into the box
+
   Scenario: A write that landed with something to say says it here too
     # The rollup's nudge reaches the person who caused the write, in the other
     # mood — which is what `data-tone` is for. `split the mint` is the last

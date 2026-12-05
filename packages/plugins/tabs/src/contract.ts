@@ -99,6 +99,14 @@ export interface TabsState {
   /** A reading of which tabs wear a dot and how it is painted, from whoever
    *  knows; the answer is its release. */
   readonly dot: (dots: Dots) => () => void
+  /**
+   * A reading of which tabs are worth drawing before they are first shown,
+   * from whoever knows; the answer is its release. While a strip draws the
+   * tabs, the set builds each such tab's page hidden, one at a time when the
+   * browser is idle, so the first press on it shows a page that is already
+   * there. A tab nobody names is still only an address until it is shown.
+   */
+  readonly warm: (ids: Accessor<ReadonlySet<string>>) => () => void
 }
 
 /** The live tab set, offered by the row for its activation. */

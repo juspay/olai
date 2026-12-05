@@ -29,9 +29,8 @@
  *
  * ## The three cases, and why the third does nothing
  *
- * A note with NO tie takes the row's, plus `chat-opens: alone` — the switch the
- * person has not chosen yet, written out so the file says what it does rather
- * than relying on an absence. A note that ALREADY carries the same tie is a
+ * A note with NO tie takes the row's, and nothing else of the note's front
+ * matter is touched. A note that ALREADY carries the same tie is a
  * move that was half done (olai wrote the note, then the serve stopped before
  * the row was untied): the note is right, so only the row is untied. A note
  * carrying a DIFFERENT tie has its own chat, and a migration that overwrote it
@@ -51,7 +50,6 @@ import {
   isPutAway,
   isRegular,
   type OpFailure,
-  OPENS_ALONE,
   notesClaimed,
   notesIn,
   type PropDeclarations,
@@ -65,7 +63,7 @@ import {
 import { Effect } from "effect"
 
 import { matterWritten, type Binding } from "./binding.ts"
-import { OPENS_TYPE, ownKinds, SESSION_TYPE } from "../kinds.ts"
+import { ownKinds, SESSION_TYPE } from "../kinds.ts"
 
 /** ONE MOVE: the row to untie, the note to tie, the value they share, and
  *  whether the note already says it (in which case only the row moves). */
@@ -96,7 +94,7 @@ export const movesIn = (
   // `notesIn`'s answer, canonically spelled, and the comparison below is then
   // between two values written by one rule.
   const ties = new Map(
-    notesIn(reading.set, reading.claims, declarations, SESSION_TYPE, OPENS_TYPE)
+    notesIn(reading.set, reading.claims, declarations, SESSION_TYPE)
       .map((note) => [note.file, sessionValue(note.engine, note.session)] as const),
   )
   const moves: Array<Move> = []
@@ -133,7 +131,7 @@ export const movesIn = (
  *  removal, which are the binding's own ({@link ./binding.ts}), plus the
  *  reading to judge, the one fact that says whether a reading is worth asking
  *  for at all, and somewhere to say what happened. */
-export interface Mover extends Pick<Binding, "text" | "doc" | "remove" | "key" | "opensKey"> {
+export interface Mover extends Pick<Binding, "text" | "doc" | "remove" | "key"> {
   /**
    * WHETHER THIS BUILD SERVES NOTES — the file-kind registry's own answer
    * (`@olai/format`'s `notesClaimed` over `FileKinds`), asked BEFORE the
@@ -213,12 +211,7 @@ export const applyMoves = (mover: Mover): Effect.Effect<boolean, OpFailure> =>
     for (const move of moves) {
       const done = yield* Effect.result(Effect.gen(function*() {
         if (!move.untieOnly) {
-          yield* matterWritten(mover, move.path, [
-            [mover.key(), move.value],
-            // The note's chat opens on its own until somebody says otherwise
-            // (`../kinds.ts`'s `chat-opens`, `@olai/format`'s own word).
-            [mover.opensKey(), OPENS_ALONE],
-          ])
+          yield* matterWritten(mover, move.path, [[mover.key(), move.value]])
         }
         yield* mover.remove(move.row)
       }))

@@ -795,6 +795,13 @@ export const PLUGIN_CONFIRM_KEEP = selector(TESTID.pluginConfirmKeep);
 export const PLUGINS_REFUSED = selector(TESTID.pluginsRefused);
 /** A row's config, as data under it. `data-config` is the key. */
 export const PLUGIN_CONFIG = `:is(${selector(TESTID.pluginConfig)}, ${selector(TESTID.pluginKnob)})`;
+/** THE TWO IDS THE INLINE CONTROLS REPLACED. Nothing draws them and no row's
+ *  table holds them — `plugin-inspector`'s `rows.test.ts` holds that as an
+ *  equality — so they cannot be built from one. They are here because a step
+ *  still asserts their ABSENCE, which is the one claim a retired name is still
+ *  worth making, and the harness is where a name two rows' steps spend lives. */
+export const PLUGIN_SUMMARY_GONE = `[data-testid="plugin-summary"]`;
+export const PLUGIN_DEFAULTS_GONE = `[data-testid="plugin-defaults"]`;
 /** THE SOURCE OF A PLUGIN THE VAULT DEFINES, drawn under the rows — the two
  *  halves as somebody wrote them, which is the thing a person is being asked to
  *  read. `data-plugin` is the word and `data-version` is the hash it is
@@ -864,50 +871,24 @@ export const CHAT_ENTRY_STREAMING =
   `${selector(PLUGIN_TESTID.chatEntry)}[data-kind="agent"][data-streaming="true"]`;
 
 
-/** In the file list it opens: the box that narrows it, and one offered file
- *  (`data-file` is the path a press scopes this conversation to). */
-export const CHAT_WAKE_QUERY = selector(PLUGIN_TESTID.chatWakeQuery);
-export const CHAT_WAKE_FILE = selector(PLUGIN_TESTID.chatWakeFile);
-export const CHAT_DIFF = selector(PLUGIN_TESTID.chatDiff);
-export const CHAT_DIFF_LINE = selector(PLUGIN_TESTID.chatDiffLine);
-export const CHAT_DIFF_GUTTER = selector(PLUGIN_TESTID.chatDiffGutter);
-export const CHAT_DIFF_MARK = selector(PLUGIN_TESTID.chatDiffMark);
-export const CHAT_DIFF_TEXT = selector(PLUGIN_TESTID.chatDiffText);
-export const CHAT_DIFF_EXPAND = selector(PLUGIN_TESTID.chatDiffExpand);
-export const CHAT_DIFF_WHOLESALE = selector(PLUGIN_TESTID.chatDiffWholesale);
-export const CHAT_OUTLINE_DIFF = selector(PLUGIN_TESTID.chatOutlineDiff);
-export const CHAT_OUTLINE_CHANGE = selector(PLUGIN_TESTID.chatOutlineChange);
 export const OUTLINES_STORY = selector(PLUGIN_TESTID.outlinesStory);
 export const OUTLINES_NUDGE = selector(PLUGIN_TESTID.outlinesNudge);
-export const CHAT_REFUSAL = selector(PLUGIN_TESTID.chatRefusal);
-export const CHAT_USAGE = selector(PLUGIN_TESTID.chatUsage);
+/** The line a turn's trouble is drawn on, and the agent's question with the
+ *  box it is answered in — read by other rows' steps as well as chat's
+ *  (alerts, agent-distro), which is why they are still here. */
 export const CHAT_TROUBLE = selector(PLUGIN_TESTID.chatTrouble);
 export const CHAT_ASK = selector(PLUGIN_TESTID.chatAsk);
-export const CHAT_ASK_CHOICE = selector(PLUGIN_TESTID.chatAskChoice);
-export const CHAT_ASK_TEXT = selector(PLUGIN_TESTID.chatAskText);
-export const CHAT_ASK_SUBMIT = selector(PLUGIN_TESTID.chatAskSubmit);
-export const CHAT_ASK_DISMISS = selector(PLUGIN_TESTID.chatAskDismiss);
-export const CHAT_ASK_OUTCOME = selector(PLUGIN_TESTID.chatAskOutcome);
-export const CHAT_GRIP = selector(PLUGIN_TESTID.chatGrip);
 export const CHAT_INPUT = selector(PLUGIN_TESTID.chatInput);
-/** The shortlist over the message box, and one row of it. Both lists the
- *  composer completes draw the same box — the agent's commands under a `/`,
- *  what the directory holds under an `@` — so the row is named by its
- *  `data-value` (the command's name, the file's path, the node's id) and the
- *  box by its `data-kind`. The `@` list holds two BLOCKS, each with a label
- *  over its first row (`data-section`), which is a label and never a row: the
- *  arrows do not land on it. */
+/** The shortlist over the message box. Both lists the composer completes draw
+ *  the same box — the agent's commands under a `/`, what the directory holds
+ *  under an `@` — told apart by its `data-kind`. Its ROWS are chat's own
+ *  (`olai-plugin-chat`'s `e2e/selectors.ts`). */
 export const CHAT_COMPLETION = selector(PLUGIN_TESTID.chatCompletion);
-export const CHAT_COMPLETION_ROW = selector(PLUGIN_TESTID.chatCompletionRow);
-export const CHAT_COMPLETION_SECTION = selector(PLUGIN_TESTID.chatCompletionSection);
 /** What the agent said, rendered. Reached by the scenarios that ask whether an
  *  id INSIDE it became a reference — everything else about an answer is read
  *  off the transcript as text. */
 export const CHAT_SAID = selector(PLUGIN_TESTID.chatSaid);
-/** What YOU typed, quoted. The other half of `CHAT_SAID`: a scenario that
- *  asks whether the human's words sat apart from the agent's finds them here,
- *  never by filtering the transcript for a string both speakers might use. */
-export const CHAT_MINE = selector(PLUGIN_TESTID.chatMine);
+
 /** A node named in the panel and pressable, by the id it points at. One
  *  selector for all three shapes — a chip, the node an olai write was about,
  *  and an id the agent wrote in its own prose — because they are one
@@ -2068,27 +2049,60 @@ export class OlaiWorld extends World {
     return addressOf(new URL(this.page.url()));
   }
 
+  /**
+   * BACK TO A PLACE the reader left by going somewhere else — the way a
+   * person would get there, which is decided by one fact of the scenario:
+   * whether a strip of tabs is drawn.
+   *
+   * Going to a place opens or brings forward a tab
+   * (`olai-plugin-navigation/places`), so where a strip is drawn the place
+   * left behind is still in a tab of its own, and that tab is the way back —
+   * there must be one, and a scenario whose going stopped opening a tab fails
+   * here rather than finding another way. Where no strip is drawn (a phone,
+   * the tabs plugin off) the going replaced the pane, and Back is the way.
+   */
+  async returnTo(place: string): Promise<void> {
+    if (this.place() === place) return;
+    if (await this.page.locator(selector(PLUGIN_TESTID.tabsStrip)).isVisible()) {
+      await this.press(this.page.locator(`${selector(PLUGIN_TESTID.tabsTab)}${attr("data-href", place)}`).first());
+    } else {
+      await this.page.goBack();
+    }
+    await this.waitUntil(() => Promise.resolve(this.place() === place), `to be back at ${place}`);
+  }
+
   /** One sidebar entry, by the relative path it stands for. */
   outlineLink(file: string): Locator {
     return this.fileLink(OUTLINE_LINK, file);
   }
 
-  /** ONE PANE of the workspace, by its index — the scope every question about
-   *  a split has to be asked in. A node id is unique in a SET and not on a
-   *  SCREEN: two panes showing one file draw every row of it twice, so
-   *  "the bullet of `knobs`" has no answer until a step says which column it
-   *  means. Spelled once here for the reason every other selector is. */
+  /** THE PAGE IN FRONT: the tab the reader is looking at. Every step that
+   *  reads what a page draws reads it here, so a page a tab behind still
+   *  holds (drawn, out of sight) is never mistaken for the one on screen. */
   frontLane(): Locator { return this.page.locator(FRONT_LANE); }
 
+  /** ...AND THE WHOLE WINDOW, the other reading, for the three things that are
+   *  not a page's: the chrome around the tabs (the sidebar, the header, the
+   *  strip, the plugins panel), the portals drawn at the body (menus, the
+   *  palette, completions), and a claim that something is drawn NOWHERE,
+   *  which has to count a tab behind as well. A step file reads through one of
+   *  these two and never through `page.locator` itself
+   *  (`../steps_read_by_name.test.ts`).
+   *
+   *  `:scope` rather than `:root`: from the page it is the document's root,
+   *  and as the inner locator of a `has` filter it is the element filtered,
+   *  so `filter({ has: world.wholeWindow().locator(x) })` asks what it always
+   *  asked. */
+  wholeWindow(): Locator { return this.page.locator(":scope"); }
+
+  /** ONE PANE of the workspace in front, by its index — the scope every
+   *  question about a split has to be asked in. A node id is unique in a SET
+   *  and not on a SCREEN: two panes showing one file draw every row of it
+   *  twice, so "the bullet of `knobs`" has no answer until a step says which
+   *  column it means. Spelled once here for the reason every other selector
+   *  is. */
   pane(index: number): Locator {
     return this.frontLane().locator(`${PANE}${attr("data-pane", String(index))}`);
-  }
-
-  /** Where a row is looked for when the step does NOT name a pane: the whole
-   *  page. The unscoped answer, as a scope — so the helpers that take one do
-   *  not need a second arity for the lone case. */
-  everywhere(): Locator {
-    return this.frontLane();
   }
 
   /** One node in the tree, by id. Ids are unique across the whole loaded set,
@@ -2511,6 +2525,20 @@ export class OlaiWorld extends World {
   }
 
   /**
+   * HOW BIG THE WINDOW IS — the one door a step has to the viewport.
+   *
+   * Five steps set it in their own words (a phone, a desk, a split, a given
+   * width by height), and each reached into `page` to do it. What they have
+   * in common is this and nothing else, so the reach lives here and the words
+   * stay theirs. A step that also wants a frame drawn after the resize waits
+   * for one itself, because which of them needs that is the step's own
+   * business.
+   */
+  async sizeWindow(width: number, height: number): Promise<void> {
+    await this.page.setViewportSize({ width, height });
+  }
+
+  /**
    * Shrink the viewport until the page has somewhere to scroll TO, and say so
    * if it has not.
    *
@@ -2524,7 +2552,7 @@ export class OlaiWorld extends World {
    * would otherwise leave the scenario after it passing over nothing.
    */
   async shrinkToScroll(width: number, height: number): Promise<void> {
-    await this.page.setViewportSize({ width, height });
+    await this.sizeWindow(width, height);
     await this.waitForFrame();
     const room = await this.page.evaluate(() => ({
       page: document.documentElement.scrollHeight,
@@ -2733,6 +2761,19 @@ export class OlaiWorld extends World {
    *  the person reading the screen either way. */
   visibleChildNodes(id: string): Locator {
     return this.node(id).locator(`${NODE}:visible`);
+  }
+
+  /**
+   * WHICH PAGE A PANE OF THE PAIR IS SHOWING, by the address drawn on it.
+   *
+   * One assertion, because two steps make it: `pane {int} is showing {string}`
+   * (`olai-plugin-layout`'s `pane_steps.ts`) and `the chat in front is
+   * {string}` (`olai-plugin-chat`'s `chats_press_steps.ts`), which is that
+   * claim about the pair's right pane. Here rather than in either row's
+   * `e2e/`, because a row's steps may not import another row's.
+   */
+  async paneShows(index: number, href: string): Promise<void> {
+    await this.expectAttribute(`${PANE}${attr("data-pane", String(index))}`, "data-href", href, `pane ${index}`);
   }
 
   /** Wait for something to carry `attribute="expected"`, and say what it
@@ -3194,6 +3235,51 @@ export class OlaiWorld extends World {
       }
       await this.page.waitForTimeout(100);
     }
+  }
+
+  /** THE WIRE IS LIVE: the connection card says `live`. Turning a plugin on
+   *  or off, or approving one, changes the roster, and the app closes and
+   *  reopens its socket for it with the page frozen for the whole redial — a
+   *  freeze that swallows every key (`@olai/web`'s
+   *  `client/connection/Offline.tsx`). A step that causes one ends here, so
+   *  the step after it is not pressing into the freeze.
+   *
+   *  ONLY `live` PASSES, and a failure says what the card said instead: its
+   *  last `data-connection`, and for `degraded` the health dot's
+   *  `aria-label`, its own sentence for what is wrong (`Partly connected`
+   *  and the readouts beside it). The dot is drawn in every shape of the app;
+   *  the readout that lists the stopped streams by name is drawn only inside
+   *  its open popover on a desktop. The card is read where it is, never
+   *  waited for — a read with no limit on a card that has left the document
+   *  would never return — so a page with no card is reported as that at the
+   *  deadline. */
+  async connectionLive(describe = "the wire to be live", timeout = HYDRATION_TIMEOUT): Promise<void> {
+    let seen = "no connection card in the document"
+    try {
+      await this.waitUntil(async () => {
+        seen = await this.connectionSeen()
+        return seen === "live"
+      }, describe, timeout)
+    } catch (error) {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}; the connection card last said: ${seen}`)
+    }
+  }
+
+  /** What the connection card says right now, read without waiting: its
+   *  `data-connection`, with the health dot's `aria-label` beside a
+   *  `degraded`, or that no card is drawn. */
+  private async connectionSeen(): Promise<string> {
+    // COUNTED, THEN READ: a card that was just counted answers at once, and
+    // one that left in between costs a second, not the whole deadline.
+    const now = { timeout: 1_000 }
+    const card = this.wholeWindow().locator(OFFLINE).first()
+    if ((await card.count()) === 0) return "no connection card in the document"
+    const state = await card.getAttribute("data-connection", now).catch(() => null)
+    if (state === null) return "a connection card with no state"
+    if (state !== "degraded") return state
+    const dot = this.wholeWindow().locator(HEALTH).first()
+    const said = (await dot.count()) === 0 ? null : await dot.getAttribute("aria-label", now).catch(() => null)
+    return said === null ? "degraded" : `degraded (${said})`
   }
 
   /** Where a `.html` preview's frame was pointed when a scenario looked, so a

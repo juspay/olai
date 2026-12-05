@@ -91,6 +91,61 @@ test("a send waits for its keyed opening, and disposal settles a queued gesture 
   }
 })
 
+/** A SEND THAT COULD NOT OPEN SAYS THE OPEN'S OWN REASON, and a kept reading —
+ *  which opens nothing, so the refusal it carries is the last open somebody
+ *  asked for — asks again when acted on again; a reading of its own answers at
+ *  once, since its own attempt waits for a seat by itself. */
+test("a refused open is said in its own words, and only a kept reading acted on again asks again", async () => {
+  const FULL = "All 8 agents are awake — put one to sleep in Chats."
+  const asleep = (session: string): ChatState => ({ ...CHAT_OFF, status: "idle", closed: true, session: { id: session, title: null, updatedAt: null } })
+  const refusal = (session: string): ChatState => ({ ...CHAT_OFF, status: "idle", unopened: { what: session, why: FULL } })
+  const states = new Map<string, Queue.Enqueue<unknown>>()
+  const opens: Array<string> = []
+  const sent: Array<unknown> = []
+  let full = true
+  const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
+    unary: (tag, input) => Effect.sync(() => {
+      if (tag.split("/").at(-1) !== "open") { sent.push(input); return undefined }
+      const session = (input as { conv: Conversing }).conv.session
+      opens.push(session)
+      return full ? refusal(session) : { ...CHAT_OFF, status: "idle", uploadScope: `woken-${session}`, session: { id: session, title: null, updatedAt: null } }
+    }),
+    stream: (tag, input) => Stream.callback<unknown>(queue => Effect.sync(() => {
+      const to = input as Conversing
+      if (tag.split("/").at(-2) === "state") {
+        states.set(to.session, queue)
+        Queue.offerUnsafe(queue, asleep(to.session))
+      } else Queue.offerUnsafe(queue, { kind: "snapshot", entries: [] })
+    })),
+  }, () => true) }))
+  const activation = Scope.makeUnsafe()
+  await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
+  const kept = createRoot(dispose => ({ dispose, chat: createChat({ agent: "alpha", session: "kept", current: true, kept: true }) }))
+  const own = createRoot(dispose => ({ dispose, chat: createChat({ agent: "alpha", session: "own" }) }))
+  try {
+    await settle()
+    expect(await kept.chat.send("first words", [], [])).toBe(false)
+    expect(kept.chat.refused()?.message).toBe(`${FULL} Your message was kept.`)
+    expect(await own.chat.send("first words", [], [])).toBe(false)
+    expect(own.chat.refused()?.message).toBe(`${FULL} Your message was kept.`)
+    expect(opens).toEqual(["kept", "own"])
+    // THE REFUSAL IS ON THE STATE NOW, as the server tells both readings.
+    Queue.offerUnsafe(states.get("kept")!, refusal("kept"))
+    Queue.offerUnsafe(states.get("own")!, refusal("own"))
+    await settle()
+    full = false
+    expect(await own.chat.send("again", [], [])).toBe(false)
+    expect(own.chat.refused()?.message).toBe(`${FULL} Your message was kept.`)
+    expect(opens).toEqual(["kept", "own"])
+    expect(await kept.chat.send("again", [], [])).toBe(true)
+    expect(opens).toEqual(["kept", "own", "kept"])
+    expect(sent).toEqual([{ conv: { agent: "alpha", session: "kept", current: true, kept: true }, scope: "woken-kept", text: "again", attachments: [], context: [] }])
+  } finally {
+    kept.dispose(); own.dispose(); wire.dispose()
+    await Effect.runPromise(Scope.close(activation, Exit.void))
+  }
+})
+
 test("a paragraph opening wakes the row that grows and the row that stopped, not every row", async () => {
   // Every row asks "am I the one growing" of one shared memo, and each message
   // that opens a paragraph moves it: read directly, that woke every row in the
@@ -251,9 +306,9 @@ test("a refused fresh start signs in through the node while keeping the previous
   }, () => true) }))
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
-  const [row, setRow] = createSignal<Row>({ id: "one", kind: "node", beside: false, file: "Work.olai", title: "one", engine: "alpha", session: "old", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null })
+  const [row, setRow] = createSignal<Row>({ id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "old", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null })
   const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row(), chatOf: () => row(), named: one => ({ name: one.title }), rows: () => [row()], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
-  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true) }))
+  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true, () => true) }))
   try {
     await settle()
     const previous = view.reading.chat()!.ui
@@ -283,9 +338,11 @@ test("a refused fresh start signs in through the node while keeping the previous
 
 /** WHAT A PAGE ASKS FOR SAYS WHETHER IT FOLLOWS THE NODE. The node's chat —
  *  read off the roster, or visited by hand while the node is bound to it — is
- *  asked for as the node's current chat, which the server serves only while
- *  it still is; an earlier chat is asked for as a plain visit. */
-test("a page asks for the node's chat as current and for an earlier chat as a visit", async () => {
+ *  read from the reading that only KEEPS it loaded, and claimed as the node's
+ *  current chat, which the server serves only while it still is and which is
+ *  the page saying somebody is reading it; an earlier chat is asked for as a
+ *  plain visit, neither kept nor current. */
+test("a page keeps the node's chat, claims it as current, and asks for an earlier chat as a visit", async () => {
   const asked: Array<unknown> = []
   const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
     unary: () => Effect.void,
@@ -297,21 +354,27 @@ test("a page asks for the node's chat as current and for an earlier chat as a vi
   }, () => true) }))
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
-  const row: Row = { id: "one", kind: "node", beside: false, file: "Work.olai", title: "one", engine: "alpha", session: "now", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
+  const row: Row = { id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "now", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
   const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
-  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true) }))
+  const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true, () => true) }))
+  const followed = [
+    { agent: "alpha", session: "now", current: true, kept: true },
+    { agent: "alpha", session: "now", current: true },
+  ]
   try {
     await settle()
-    expect(asked).toEqual([{ agent: "alpha", session: "now", current: true }])
+    expect(asked).toEqual(expect.arrayContaining(followed))
+    expect(asked).toHaveLength(followed.length)
     // Visiting the chat the node is bound to is still following it: the
-    // same reading, nothing asked again.
+    // same readings, nothing asked again.
     owner.reading.visit("one", { agent: "alpha", session: "now" })
     await settle()
-    expect(asked).toEqual([{ agent: "alpha", session: "now", current: true }])
+    expect(asked).toHaveLength(followed.length)
     owner.reading.visit("one", { agent: "alpha", session: "earlier" })
     await settle()
     expect(asked.at(-1)).toEqual({ agent: "alpha", session: "earlier" })
     expect(Object.hasOwn(asked.at(-1) as object, "current")).toBe(false)
+    expect(Object.hasOwn(asked.at(-1) as object, "kept")).toBe(false)
   } finally {
     view.dispose(); owner.dispose(); wire.dispose()
     await Effect.runPromise(Scope.close(activation, Exit.void))

@@ -1,24 +1,29 @@
 import type { Router } from "olai-plugin-navigation/routing"
+import type { Attention } from "../../../attention.ts"
 import { agentReadings } from "../../agents/reading.ts"
-import { needing } from "../../agents/attention-order.ts"
-import { zoomNode } from "olai-plugin-navigation/routes"
-import { unfold } from "../../agents/folding.ts"
+import { chatsLanding } from "../../agents/landing.ts"
+import { reveals } from "../../agents/reveals.ts"
+import { goToNextNeeding } from "../../agents/focus.ts"
 
-/** The notification intentionally identifies no conversation. It lands on the
- *  conversation's own page (`/zoom/#id`), the same page the rows open; `unfold`
- *  is the outline's tab-local memory, and `reveal` is held by
- *  `agents/reading.ts` until a view is shown. */
-export const createReveal = (router: Router) => {
+/** A PRESS ON A "NEEDS YOU" NOTIFICATION, by the human's decision one door
+ *  with `Cmd`/`Ctrl` + `J` and the count beside **Chats**: the next chat
+ *  waiting on an answer in the list's order after the chat in front, which
+ *  may be another chat than the one the banner names, landed in its own tab
+ *  or as the pair in one (`../../agents/focus.ts`'s `goToNextNeeding`), which
+ *  marks it visited. What is left here is the half the landing cannot do:
+ *  `reveal`, held by `../../agents/reveals.ts` until the conversation is
+ *  drawn, puts the question on screen; and with nothing waiting — answered in
+ *  another tab between the banner and the press — the window the press
+ *  focused puts the caret in the conversation already drawn. */
+export const createReveal = (router: Router, isCurrent: Attention["isCurrent"]) => {
   return () => {
     const held = agentReadings()
-    const first = needing(held?.agents.rows() ?? []).find(row => row.standing === "needs-you")
-    if (first === undefined) {
-      held?.focusNeeds()
+    if (held === undefined) return
+    const went = goToNextNeeding(router, held.agents, isCurrent)
+    if (went === undefined) {
+      chatsLanding()?.focus()
       return
     }
-    held?.visit(first.id)
-    router.go(zoomNode(first.id))
-    unfold(first.id)
-    held?.reveal(first.id)
+    reveals()?.reveal(went.id)
   }
 }

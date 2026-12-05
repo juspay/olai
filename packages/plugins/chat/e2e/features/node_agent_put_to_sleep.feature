@@ -20,8 +20,8 @@ Feature: Putting one agent to sleep hands its seat back and keeps the chat
     And I ask the agent "the cabinets are in"
     Then the agent has answered "the cabinets are in" exactly once
     And I remember this conversation as "cabinets"
-    # BOTH ARE AWAKE, and both wear the dot that says so. `install` spoke last,
-    # so it leads — which is what makes the move below visible.
+    # BOTH ARE AWAKE, and both wear the dot that says so. The list is by the
+    # name each row shows, so `install the cabinets` leads.
     And Chats lists "install order"
     And the Chats row "install" wears the "Idle" dot
     And the Chats row "order" wears the "Idle" dot
@@ -30,12 +30,13 @@ Feature: Putting one agent to sleep hands its seat back and keeps the chat
     # is looking at the column, not at the chat they are done with.
     When I open the outline "yard.olai"
     And I open the Chats menu of "install"
-    Then the Chats menu offers "Put to sleep, Tidy memory, Close the chat"
+    Then the Chats menu offers "Open beside, Put to sleep, Tidy memory, Close the chat"
     When I choose "Put to sleep" from the Chats menu
     Then the agent "install" stands "asleep"
     And the Chats row "install" wears no dot
-    # ...AND IT SORTS BELOW WHAT IS AWAKE, whatever it last said: `install` is
-    # still the newest speech in this directory and is now the second row.
+    # ...AND IT LEAVES THE LIST PROPER FOR THE FOLD UNDER IT: a seat is what
+    # puts a row above the **Asleep** line, and `install` has handed its seat
+    # back, so it is drawn below `order` whatever it last said.
     And Chats lists "order install"
     # THE BINDING IS UNTOUCHED — this is the whole difference from closing the
     # agent, and the restart is what proves it is on disk rather than in a tab.
@@ -83,14 +84,14 @@ Feature: Putting one agent to sleep hands its seat back and keeps the chat
     And I ask the agent "ask"
     Then the chat shows a question
     When I open the outline "yard.olai"
-    Then Needs you lists "install"
+    Then the Chats count reads "1 needs you"
     # A QUESTION IS A TURN THAT HAS NOT MOVED, so a chat that went to sleep
-    # still owing one would leave a *Needs you* row for an answer nothing is
+    # still owing one would leave the list counting an answer nothing is
     # waiting for. The questions are withdrawn with the process.
     When I open the Chats menu of "install"
     And I choose "Put to sleep" from the Chats menu
     Then the agent "install" stands "asleep"
-    And Needs you is absent
+    And the Chats count is not drawn
     And there should be no page errors
 
   Scenario: A chat that is already asleep is not offered the verb
@@ -105,7 +106,7 @@ Feature: Putting one agent to sleep hands its seat back and keeps the chat
     And I choose "Put to sleep" from the Chats menu
     Then the agent "install" stands "asleep"
     # NOTHING TO HAND BACK IS NOTHING TO OFFER. A verb drawn on a row where it
-    # could only be refused teaches a person nothing; the other two stay.
+    # could only be refused teaches a person nothing; the other three stay.
     When I open the Chats menu of "install"
-    Then the Chats menu offers "Tidy memory, Close the chat"
+    Then the Chats menu offers "Open beside, Tidy memory, Close the chat"
     And there should be no page errors

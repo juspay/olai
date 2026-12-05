@@ -31,6 +31,10 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
+What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
+
+While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+
 Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
 
 </details>
@@ -74,7 +78,7 @@ Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's wo
 
 ## Long conversations and restarts
 
-A conversation opens with its newest sixty messages.[^scroll] A restart reopens up to eight that were open.[^restart]
+A conversation opens with its newest sixty messages.[^scroll] A restart reopens up to eight that were open.[^restart][^loaded]
 
 [^plugin]: Each agent is a plugin, one of the parts the **Plugins** panel lists. Switching that plugin off takes away the choice of that agent and leaves the other agents alone ([choosing what runs](settings.md)). Which rows and documents can have a chat, and every way to start one, are on [node agents](node-agents.md).
 
@@ -98,7 +102,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     You can sign in before a conversation exists: the first start records only which agent you chose, and the conversation is written down once the agent opens one.
 
-[^where]: The top line holds the row or document's name, how the chat stands and **Open plan beside ›**, with the path beside them on a desktop. It stays in view as you scroll, on a desktop and on a phone. **Open plan beside ›** puts the row or document beside the conversation ([node agents](node-agents.md)). Open a chat from **Chats**, a document's top line, or a row with an agent.
+[^where]: The top line holds the row or document's name, how the chat stands, and the path — beside the name on a desktop window taller than 540 pixels, under it otherwise. It stays in view as you scroll. Open a chat from **Chats**, a document's top line, or a row with an agent.
+
+    Pressing the name puts the row or document in the pane you are in and moves the conversation to a pane on its right, or goes to the pane already showing it. On a phone it opens that row or document in the next tab along ([node agents](node-agents.md)).
 
 [^line]: The agent line carries the agent's icon and name, and one of these states: **Starting…**, **Working…**, **Waiting on you**, **Ready**, **Not running** or **Not set up**. Its buttons sit at the right: **Fresh start** and **Close**. **Close** unties the chat from the row or document, and olai then shows that conversation nowhere ([node agents](node-agents.md)).
 
@@ -140,6 +146,8 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^restart]: On starting again, olai reopens those conversations, most recently used first, before any browser asks for one. A reopened conversation is closed 48 hours after it was last used, however many restarts fall in that time, and one already older than that when olai starts is dropped. The entry for an agent whose plugin is off waits, so switching that plugin back on brings the conversation back.
 
+[^loaded]: A chat whose agent is awake keeps its conversation loaded in this browser, whether or not anything draws it, so going to that chat draws the messages it already had. A page left open on a chat that slept keeps its messages. What keeps an agent awake, and what wakes a sleeping one, is on [node agents](node-agents.md).
+
 <details>
 <summary>The agent's settings, <code>/model</code>, and models after a restart</summary>
 
@@ -169,6 +177,8 @@ When the agent asks you something through a form, the form is the only thing dra
 A turn that ends having produced nothing gets a notice naming the agent and asking you to check that it is signed in, and that its provider key is set in the environment olai itself runs in.
 
 When the agent refuses to open a conversation, olai says **The agent couldn't open a chat.** with the agent's reason, a **Try again** button, and, where this is the row's current chat, **Start fresh chat**. Two other refusals have screens of their own: a chat this machine has no record of, and every seat being taken ([node agents](node-agents.md)).
+
+A message, a resend or a file you attach to a chat olai could not open gives that refusal's reason; the file is not attached.
 
 </details>
 

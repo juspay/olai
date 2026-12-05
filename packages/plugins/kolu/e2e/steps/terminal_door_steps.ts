@@ -24,18 +24,22 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 
 import { attr } from "@olai/tests/harness/selectors.ts";
 
-import { APP_HEADER, type OlaiWorld, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { APP_HEADER, type OlaiWorld, POLL_TIMEOUT, PROP, PROP_VALUE } from "@olai/tests/harness/world.ts";
+
+import { selector } from "@olai/web/testlib";
+
+import { TESTID } from "../../src/testids.ts";
 
 import { pipGlyph } from "@kolu/solid-statepip/pipVariant";
 
 /** The pip glyph a row running Antigravity CLI draws: kolu#2443's kind word. */
 const ANTIGRAVITY = "antigravity";
 
-const BLOCK = `[data-testid="terminal-block"]`;
+const BLOCK = selector(TESTID.terminalBlock);
 const ROW = `[data-dock-row]`;
-const SAYS = `[data-testid="terminal-says"]`;
-const PANE = `[data-testid="terminal-pane"]`;
-const SCREEN = `[data-testid="terminal-screen"]`;
+const SAYS = selector(TESTID.terminalSays);
+const PANE = selector(TESTID.terminalPane);
+const SCREEN = selector(TESTID.terminalScreen);
 
 /** The block on ONE node's `terminal` property. Scoped through the row rather
  *  than found globally: a page draws several, and a bare `terminal-block` would
@@ -148,9 +152,9 @@ Then(
     // THE OTHER HALF OF THE ABSENT STATE, and the half a reader of a disabled
     // serve actually cares about: the record is untouched. A value that vanished
     // with the plugin would be the display deciding a fact stopped being one.
-    const chip = this.node(id).locator(`[data-testid="prop"][data-key="terminal"]`).first();
+    const chip = this.node(id).locator(`${PROP}${attr("data-key", "terminal")}`).first();
     await chip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const drawn = await chip.locator(`[data-testid="prop-value"]`).first().textContent();
+    const drawn = await chip.locator(PROP_VALUE).first().textContent();
     assert.ok(
       drawn !== null && drawn.trim() !== "",
       `${id} should still draw its terminal value as text — it drew ${JSON.stringify(drawn)}`,
@@ -168,7 +172,7 @@ Then(
     const value = await blockOn(this, id).getAttribute("data-terminal");
     assert.ok(value !== null && value !== "", `the ${id} block should name its terminal`);
     const drawn = await blockOn(this, id)
-      .locator(`[data-testid="prop-value"]`)
+      .locator(PROP_VALUE)
       .first()
       .textContent();
     assert.equal(drawn?.trim(), value);
@@ -196,8 +200,7 @@ Then(
 );
 
 Then("no snapshot pane is open", async function (this: OlaiWorld) {
-  await this.page
-    .locator(PANE)
+  await this.wholeWindow().locator(PANE)
     .first()
     .waitFor({ state: "detached", timeout: POLL_TIMEOUT })
     .catch(async () => {
@@ -216,8 +219,7 @@ Then(
     // budget before concluding. Six attaches a quarter second apart is inside
     // the suite's ordinary bound — it was not, while the backoff was an
     // argument with no code under it.
-    const refused = this.page
-      .locator(`${SCREEN}[data-state="refused"]`)
+    const refused = this.wholeWindow().locator(`${SCREEN}[data-state="refused"]`)
       .first();
     await refused.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const said = await refused.textContent();
@@ -231,14 +233,14 @@ Then(
 
 // ── the header's padi readout ────────────────────────────────────────────
 
-const PADI = `[data-testid="padi"]`;
+const PADI = selector(TESTID.padi);
 
 Then(
   "the padi indicator says {string}",
   async function (this: OlaiWorld, status: string) {
     // A row of the health popover on a desktop, read with it up.
     await this.readStatus(async () => {
-      const pill = this.page.locator(PADI).first();
+      const pill = this.wholeWindow().locator(PADI).first();
       await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       // The STATE as an attribute rather than the label's words: the closed set
       // is the contract, and a label that changed wording would fail a scenario
@@ -263,13 +265,13 @@ Then(
     // Waited through the HEADER, so a count of zero cannot pass on a bar that
     // had not drawn yet — which is the failure a bare count would have here,
     // and it would pass forever.
-    await this.page.locator(APP_HEADER).first().waitFor({
+    await this.wholeWindow().locator(APP_HEADER).first().waitFor({
       state: "visible",
       timeout: POLL_TIMEOUT,
     });
     // ...and counted with the health popover UP, where the row would be: shut,
     // it draws no readout rows at all, and zero would prove nothing.
-    const rows = await this.readStatus(() => this.page.locator(PADI).count());
+    const rows = await this.readStatus(() => this.wholeWindow().locator(PADI).count());
     assert.equal(
       rows,
       0,
@@ -284,7 +286,7 @@ Then(
     // The SENTENCE, off `aria-label` rather than a tooltip a mouse has to
     // find. A skew that did not name both versions would leave a reader
     // knowing something is wrong and not which way to move.
-    const said = await this.readStatus(() => this.page.locator(PADI).first().getAttribute("aria-label"));
+    const said = await this.readStatus(() => this.wholeWindow().locator(PADI).first().getAttribute("aria-label"));
     assert.ok(
       said?.includes(says),
       `the padi indicator should explain "${says}" — it said "${said}"`,
@@ -302,7 +304,7 @@ Then(
       (await pane.getAttribute("class"))?.includes("olai-live"),
       "the pane should wear the solid live border",
     );
-    assert.equal(await pane.locator(`[data-testid="terminal-live"]`).count(), 1);
+    assert.equal(await pane.locator(selector(TESTID.terminalLive)).count(), 1);
   },
 );
 
@@ -312,7 +314,7 @@ Then(
     // READ OFF THE TERMINAL'S OWN ROWS. xterm draws into its DOM, so what a
     // person can see is what the emulator laid out — an assertion against the
     // bytes olai sent would pass on a pane that never painted them.
-    const screen = this.page.locator(`${SCREEN}[data-state="attached"]`).first();
+    const screen = this.wholeWindow().locator(`${SCREEN}[data-state="attached"]`).first();
     await screen.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => ((await screen.textContent()) ?? "").includes(text),

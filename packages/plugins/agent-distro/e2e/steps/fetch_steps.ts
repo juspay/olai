@@ -39,7 +39,7 @@ const said = selector(TESTID.chatSaid)
 
 /** One menu row, by the engine it offers. */
 const engineRow = (world: OlaiWorld, engine: string) =>
-  world.page.locator(`${menu} [role="menuitem"]${attr("data-engine", engine)}`)
+  world.wholeWindow().locator(`${menu} [role="menuitem"]${attr("data-engine", engine)}`)
 
 /** WHERE THIS SCENARIO'S SERVER KEEPS WHAT THIS ROW WROTE DOWN — the spawn's
  *  own state root (the harness's, which made it) read through this row's own
@@ -103,7 +103,7 @@ Then("the agent menu row for {string} says it downloads on first use", async fun
 })
 
 Then("the agent menu has no row for {string}", async function(this: OlaiWorld, engine: string) {
-  await this.page.locator(menu).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  await this.wholeWindow().locator(menu).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal(await engineRow(this, engine).count(), 0)
 })
 
@@ -192,7 +192,7 @@ When("I pick {string} in the agent menu", async function(this: OlaiWorld, engine
 When("I start a fresh conversation on {string} in the open panel", async function(this: OlaiWorld, engine: string) {
   await this.chat(selector(TESTID.chatFreshSession)).first().click()
   await engineRow(this, engine).click()
-  await this.page.getByRole("group", { name: "Confirm fresh start", exact: true })
+  await this.wholeWindow().getByRole("group", { name: "Confirm fresh start", exact: true })
     .getByRole("button", { name: "Start fresh chat", exact: true }).click()
 })
 
@@ -200,7 +200,7 @@ When("I start a fresh conversation on {string} in the open panel", async functio
  *  person pressed is where the download is drawn, since the conversation has
  *  no fold yet. */
 Then("the node {string} says it is downloading the agent", async function(this: OlaiWorld, node: string) {
-  const line = this.page.locator(`${fetching}${attr("data-agent", this.nodeId(node))}${attr("data-step", "downloading")}`)
+  const line = this.wholeWindow().locator(`${fetching}${attr("data-agent", this.nodeId(node))}${attr("data-step", "downloading")}`)
   await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   const words = (await line.innerText()).trim()
   // ...AND IT SAYS WHAT IT IS DOING. A line with a `data-step` and no words
@@ -213,7 +213,7 @@ Then("the node {string} says it is downloading the agent", async function(this: 
  *  engine is being asked whether it answers on it. A scenario reads it on a
  *  copy published slow enough to answer to be read. */
 Then("the node {string} says it is checking the agent", async function(this: OlaiWorld, node: string) {
-  const line = this.page.locator(`${fetching}${attr("data-agent", this.nodeId(node))}${attr("data-step", "checking")}`)
+  const line = this.wholeWindow().locator(`${fetching}${attr("data-agent", this.nodeId(node))}${attr("data-step", "checking")}`)
   await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   const words = (await line.innerText()).trim()
   assert.match(words, /^Checking that /)
@@ -248,7 +248,7 @@ Then("the conversation panel says it is checking the agent", async function(this
  *  keeps saying it: a sentence that vanished after a few seconds would leave
  *  a person looking at a pill that did nothing. */
 Then("the start on node {string} fails, saying {string}", async function(this: OlaiWorld, node: string, words: string) {
-  const line = this.page.locator(`${selector(TESTID.chatStartTrouble)}${attr("data-agent", this.nodeId(node))}`)
+  const line = this.wholeWindow().locator(`${selector(TESTID.chatStartTrouble)}${attr("data-agent", this.nodeId(node))}`)
   await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   const said = await line.innerText()
   assert.ok(said.includes(words), `the start's failure to mention ${JSON.stringify(words)}, and it says ${JSON.stringify(said)}`)
@@ -267,7 +267,7 @@ Then("the start on node {string} fails, saying {string}", async function(this: O
  * exactly the claim a line that vanishes breaks.
  */
 Then("the start on node {string} fails and keeps saying so", async function(this: OlaiWorld, node: string) {
-  const line = this.page.locator(`${selector(TESTID.chatStartTrouble)}${attr("data-agent", this.nodeId(node))}`)
+  const line = this.wholeWindow().locator(`${selector(TESTID.chatStartTrouble)}${attr("data-agent", this.nodeId(node))}`)
   await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   const first = (await line.innerText()).trim()
   assert.ok(first.length > 0, "the start's failure to say something")

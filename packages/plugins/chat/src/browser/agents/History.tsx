@@ -2,6 +2,7 @@ import { createMemo, For, Show, untrack } from "solid-js"
 import { Schema } from "effect"
 import { SessionInfo } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
+import { usePane } from "olai-plugin-navigation/pane"
 import { historySeat } from "./history.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { Conversation } from "../chat/Conversation.tsx"
@@ -24,6 +25,10 @@ const sameSession = (a: SessionInfo, b: SessionInfo | undefined): boolean =>
  * the reader, never the node's current binding. */
 export function History(props: { readonly chat: Chat; readonly node: string }) {
   const agents = useAgents()
+  // ...AND THE PANE IT HANGS IN, which is what its seat is kept per
+  // (`./history.ts`): this node's conversation is drawn in its row's fold and
+  // on its own page at once, and a list is one reader's gesture on ONE of them.
+  const pane = usePane()
   const agent = () => agents.at(props.node)
   // THE LIST IS THE PANE'S, not this frame's: the seat is chat's activation
   // (`./history.ts`), so a panel rebuilt by a roster answer — a restart's
@@ -31,7 +36,7 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
   // back with the list the reader opened still up.
   const picker = createInlinePicker<true>(
     { opening: () => { agents.askChats(); return true } },
-    historySeat(() => props.node),
+    historySeat(() => pane?.id ?? "screen", () => props.node),
   )
   /** THE EARLIER CHATS OF THIS ONE, compared by what the list SAYS rather than
    *  by the array the listing handed back: a re-ask answers with fresh objects

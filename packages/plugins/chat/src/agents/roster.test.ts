@@ -111,6 +111,15 @@ describe("who is offered", () => {
     }
   })
 
+  test("what a message mid-turn does travels from the registration to the row a person picks, and absent stays absent", () => {
+    const declared: Engine = { ...present("ends"), midTurn: "ends" }
+    const found = table([declared, present("silent")])
+    expect(pickable(found)).toEqual([
+      { id: "ends", name: "ends (a name)", midTurn: "ends" },
+      { id: "silent", name: "silent (a name)" },
+    ])
+  })
+
   test("no engines at all is an empty table, and the fold says which reason", () => {
     // A file policy or a build can leave every engine row disabled. Nothing
     // was probed, so no engine-owned install advice can be invented.

@@ -5,6 +5,7 @@ import { selector } from "@olai/ui-primitives/testids.ts"
 import { TESTID as CHAT } from "olai-plugin-chat/testids"
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids"
 import { attr } from "@olai/tests/harness/selectors.ts"
+import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts"
 import { TAB } from "../selectors.ts"
 
 When("I open every benchmark tool detail", { timeout: 120_000 }, async function (this: OlaiWorld) {
@@ -36,7 +37,7 @@ Then("I measure both retained lane hiding strategies", { timeout: 120_000 }, asy
     for (const mode of ["display", "content", "content", "display"] as const) {
       await this.page.evaluate(mode => { document.documentElement.dataset.benchmarkHide = mode }, mode)
       for (let turn = 0; turn < 12; turn++) {
-        const target = this.page.locator(`${TAB}${attr("data-tab", String(turn % 2 === 0 ? 1 : 0))}`)
+        const target = this.wholeWindow().locator(`${TAB}${attr("data-tab", String(turn % 2 === 0 ? 1 : 0))}`)
         const point = await target.boundingBox()
         assert.ok(point)
         await this.page.evaluate(() => {
@@ -57,7 +58,7 @@ Then("I measure both retained lane hiding strategies", { timeout: 120_000 }, asy
     for (const [mode, values] of Object.entries(samples)) {
       values.sort((a, b) => a - b)
       assert.equal(values.length, 10)
-      console.log(`lane-switch-benchmark ${JSON.stringify({ mode, rows: 300, samples: values, medianMs: values[5], p95Ms: values[9] })}`)
+      console.log(`lane-switch-benchmark ${JSON.stringify({ mode, build: expectedClient() ?? "unset", rows: 300, samples: values, medianMs: values[5], p95Ms: values[9] })}`)
     }
   } finally {
     await style.evaluate(element => element.parentNode?.removeChild(element))

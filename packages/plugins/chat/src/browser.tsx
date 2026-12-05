@@ -2,12 +2,10 @@ import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
-import { drawnIn } from "./browser/agents/beside.ts"
-import { chatRouteOf } from "./browser/agents/route.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
 import { Landings } from "@olai/plugin-api"
 import { holdLandings } from "./browser/landings.ts"
-import { OPENS_KIND, SESSION_KIND } from "./binding.ts"
+import { SESSION_KIND } from "./binding.ts"
 import { browserManagement } from "@olai/surface/management"
 import { holdPluginRoster } from "./browser/plugin-roster.ts"
 /**
@@ -24,9 +22,9 @@ import type {} from "olai-plugin-navigation/slots"
 import type {} from "olai-plugin-outlines/slots"
 import type {} from "olai-plugin-sidebar/slots"
 import { slotContracts } from "./slots.ts"
-import type { Attention, AttentionRow } from "./attention.ts"
+import { chatState, type Attention, type AttentionRow } from "./attention.ts"
 import type { Route } from "olai-plugin-navigation/routes"
-import { itemKey, itemOf } from "@olai/format"
+import { itemOf } from "@olai/format"
 import {Clocks} from "@olai/plugin-api"
 import {fileAccess} from "olai-plugin-vault/contract"
 import { definePlugin, Faces, Slots, Wired, Offers } from "@olai/plugin-api"
@@ -37,11 +35,14 @@ import { createFolding, holdFolding } from "./browser/agents/folding.ts"
 import { createCloses, holdCloses } from "./browser/agents/closing.ts"
 import { createDrawnTitles, holdDrawnTitles } from "./browser/agents/called.ts"
 import { createHistory, holdHistory } from "./browser/agents/history.ts"
-import { NeedsYou, Chats } from "./browser/agents/Agents.tsx"
+import { Chats } from "./browser/agents/Agents.tsx"
+import { followAsleepFold } from "./browser/agents/asleep-fold.ts"
+import { ChatsRail } from "./browser/agents/ChatsRail.tsx"
+import { railEntries } from "olai-plugin-sidebar/contract"
 import { AgentsProvider, createAgents } from "./browser/agents/answered.tsx"
 import { rowVerbs } from "./browser/verbs.tsx"
 import { agentAboveOf } from "./browser/agents/above.ts"
-import { focusAgent } from "./browser/agents/focus.ts"
+import { besideItem, focusAgent, goToNextNeeding } from "./browser/agents/focus.ts"
 import { CrumbMark } from "./browser/agents/AgentAbove.tsx"
 import { trackCamera } from "./browser/chat/camera.ts"
 import { Fold } from "./browser/agents/Fold.tsx"
@@ -52,8 +53,13 @@ import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
 import { browserState as outlineBrowser } from "olai-plugin-outlines/contract"
 import { holdPages } from "./browser/pages.ts"
 import { agentReadings, createAgentReadings, holdAgentReadings } from "./browser/agents/reading.ts"
+import { createUnsentWords, holdUnsentWords } from "./browser/chat/unsent.ts"
+import { createSentMarks, holdSentMarks } from "./browser/agents/sent.ts"
+import { createChatsLanding, holdChatsLanding } from "./browser/agents/landing.ts"
+import { createReveals, holdReveals } from "./browser/agents/reveals.ts"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createAgentPalette } from "./browser/agents/AgentPalette.ts"
+import { openSay } from "./browser/agents/say.tsx"
 import { navigation as navigationService, paletteAdapters, paletteControl } from "olai-plugin-navigation/contract"
 import { holdNavigation, holdPalette, navigation as heldNavigation } from "./browser/navigation.ts"
 import { holdFaces } from "./browser/faces.ts"
@@ -114,6 +120,13 @@ export default definePlugin({
       const folding = createFolding()
       return {
         dispose, agents, engines: enginesService(agents), readings: createAgentReadings(agents), folding, history: createHistory(),
+        // CHATS' UNSENT WORDS that no conversation holds yet, and their moves
+        // to and from a conversation's draft (`./browser/chat/unsent.ts`).
+        unsent: createUnsentWords(),
+        // ...a chat's row saying **Sent** for a moment, where a door lands on
+        // the Chats list, and the banner presses a transcript is to answer
+        // (`./browser/agents/sent.ts`, `landing.ts`, `reveals.ts`).
+        sent: createSentMarks(), landing: createChatsLanding(), reveals: createReveals(),
         // WHICH CHATS THIS READER CLOSED, for the page that would otherwise
         // offer a person their own press back (`./browser/agents/closing.ts`).
         closes: createCloses(),
@@ -123,10 +136,14 @@ export default definePlugin({
         titles: createDrawnTitles(),
         // WHICH PAGE A CHAT IS ABOUT, for a tab's dot: chat's own reading of
         // which item a page is (`./browser/agents/here.ts`).
-        isCurrent: (route: Route, row: AttentionRow) => isCurrent(servedDirectory()?.claims(), route, row, folding.unfolded(row.id)),
+        isCurrent: isCurrentHere,
       }
     }))), state => Effect.sync(state.dispose))
     yield* Effect.acquireRelease(Effect.sync(() => holdAgentReadings(state.readings)), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(() => holdUnsentWords(state.unsent)), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(() => holdSentMarks(state.sent)), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(() => holdChatsLanding(state.landing)), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(() => holdReveals(state.reveals)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdFolding(state.folding)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdCloses(state.closes)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdDrawnTitles(state.titles)), stop => Effect.sync(stop))
@@ -155,10 +172,37 @@ export default definePlugin({
       "app.route",
       defineSelfDrawnPage(chatPage, props => <AgentsProvider value={state.agents}><ChatPage item={props.value} /></AgentsProvider>),
     )
-    yield* slots.register("sidebar.section", { said: "Needs you", body: () => <AgentsProvider value={state.agents}><NeedsYou /></AgentsProvider> })
-    // The chats are a list a reader goes to on purpose, so they stand after
-    // the files; *Needs you* above stays the column's one alarm.
-    yield* slots.register("sidebar.section", { said: SECTION, place: "bottom", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
+    // THE CHATS, FIRST AMONG THE SECTIONS: every chat holding a seat, and the
+    // rest folded under them (`./browser/agents/Agents.tsx`). Above the pins
+    // and the files, because it is where a person running several
+    // conversations goes between them; its count is the column's alarm for an
+    // agent waiting on an answer.
+    yield* slots.register("sidebar.section", { said: SECTION, place: "top", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
+    // ...and whether its **Asleep** line is folded, followed for as long as this
+    // activation stands (`./browser/agents/asleep-fold.ts`).
+    yield* Effect.acquireRelease(Effect.sync(followAsleepFold), stop => Effect.sync(stop))
+    // THE SAME CHATS ON THE FOLDED STRIP, one mark each with its dot, for as
+    // long as this activation stands (`./browser/agents/ChatsRail.tsx`).
+    yield* (yield* rendererSlots).contribute(railEntries, () => <AgentsProvider value={state.agents}><ChatsRail /></AgentsProvider>)
+    // `Cmd`/`Ctrl` + `J`, AND ITS PALETTE ROW: the next chat that needs you,
+    // after the one in front, in the list's order. A command rather than a
+    // face, so it works with the sidebar off and goes with chat.
+    yield* slots.register("app.command", {
+      id: "chat-next-needing",
+      label: "Go to the next chat that needs you",
+      hint: "A chat waiting on your answer",
+      search: "next chat needs you waiting question answer agent",
+      chord: { key: "j", whileEditing: true },
+      run: () => {
+        const nav = heldNavigation()
+        if (nav !== undefined) goToNextNeeding(nav, state.agents, state.isCurrent)
+      },
+    })
+    // `Cmd`/`Ctrl` + `U`: SAY TO A CHAT, the palette's quick send, opened at
+    // its choosing step with nothing chosen (`./browser/agents/say.tsx`).
+    // Works while typing, and goes with chat; the shortcuts sheet lists it
+    // under what plugins add.
+    yield* slots.register("app.keys", { key: "u", whileEditing: true, said: "Say to a chat", press: () => openSay() })
     // The palette is handed the roster it reads. A provider around it would
     // not do: Solid 2 reads a provider's children only where they are drawn,
     // and these are drawn nowhere.
@@ -184,16 +228,13 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
-    // NEITHER OF THIS PLUGIN'S TWO WRITTEN KEYS IS DRAWN AS A PROPERTY. The
-    // tie and the switch are what a chat IS and how it opens, and both are
-    // already on screen as themselves — the row's own face, and the line at
-    // the top of a note with its alone/beside switch. Drawn as chips as well
-    // they are the same fact twice, spelled as machinery
+    // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
+    // chat IS, and it is already on screen as itself — the row's own face.
+    // Drawn as a chip as well it is the same fact twice, spelled as machinery
     // (`chat-agent-session claude:sess-…`). The aside reads the activation
     // roster once per row; only opening a fold acquires a conversation.
     // Unbound rows offer a start gesture.
     yield* slots.register("outline.row.placement", SESSION_KIND, { inRows: false })
-    yield* slots.register("outline.row.placement", OPENS_KIND, { inRows: false })
     yield* slots.register("outline.row.aside", props => <AgentsProvider value={state.agents}><Standing {...props} /></AgentsProvider>)
     // THE MARK A BOUND ANCESTOR'S CRUMB WEARS — outlines draws this per crumb
     // in every trail it owns, and search's place line draws it too, so the
@@ -228,7 +269,7 @@ import { createAttention } from "./browser/chat/attention/attention.ts"
 import { createRoot, runWithOwner, Show } from "solid-js"
 import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
-import { isCurrent } from "./browser/agents/here.ts"
+import { isCurrentHere } from "./browser/agents/here.ts"
 import { holdShell } from "./browser/shell.ts"
 export const components = {
   /** THE PHONE'S THUMB, DECLARED — a component of its own because it needs
@@ -281,12 +322,10 @@ export const components = {
         // Nothing here is kept, so there is nothing here to go stale.
         //
         // THE DRAWN-ONCE RULE, as every face in this row reads it
-        // (`./browser/agents/beside.ts`): a pane that already has this
-        // conversation is focused rather than a second one opened — including
-        // the pane the press came from, which is already there.
-        const at = drawnIn(router.panes().map((pane) => pane.route()), itemKey(item))
-        if (at !== null) router.focus(at)
-        else router.openRight(from, chatRouteOf(item))
+        // (`./browser/agents/focus.ts`'s `besideItem`): a pane that already
+        // has this conversation is focused rather than a second one opened —
+        // including the pane the press came from, which is already there.
+        besideItem(router, item, from)
       },
     } satisfies BesideDoor))
   }) }),
@@ -316,11 +355,18 @@ export const components = {
     const management = yield* browserManagement
     yield* Effect.acquireRelease(Effect.sync(() => holdPluginRoster(management)), stop => Effect.sync(stop))
   }) }),
-  attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService], apply: Effect.gen(function*() {
+  /** WHAT A PRESS ON A "NEEDS YOU" NOTIFICATION DOES, and the chime and the
+   *  count before it (`./browser/chat/attention/attention.ts`). The press is
+   *  `Cmd`/`Ctrl` + `J`'s door, so it reads which chat the page in front is
+   *  about from the row's own state, declared as `chat.state`. That makes the
+   *  whole of attention wait on it: without `chat.state`, the chime and the
+   *  badge are down too, not only the press. */
+  attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService, chatState], apply: Effect.gen(function*() {
     const router = yield* navigationService
     const channel = yield* alertsChannel
+    const chats = yield* chatState
     yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-      createAttention(router, channel)
+      createAttention(router, channel, chats.isCurrent)
       return dispose
     }))), dispose => Effect.sync(dispose))
   }) }),

@@ -121,15 +121,16 @@ const showChips = async (
  *  palettes can be compared on the page they paint. */
 const pick = async (world: OlaiWorld, theme: string): Promise<void> => {
   await showChips(world);
-  await world.press(world.page.locator(`${THEME_CHIP}${attr("data-value", theme)}`));
+  await world.press(world.wholeWindow().locator(`${THEME_CHIP}${attr("data-value", theme)}`));
   await world.expectChromeAttribute("html", THEME_ATTRIBUTE, theme, "the page");
 };
 
 // ── what the page is in ────────────────────────────────────────────────
 
-/** The theme `<html>` NAMES, or null for the page nobody has picked on. */
+/** The theme `<html>` NAMES, or null for the page nobody has picked on. The
+ *  window reading IS the root element, so its attribute is read off it. */
 const namedTheme = (world: OlaiWorld): Promise<string | null> =>
-  world.page.locator("html").getAttribute(THEME_ATTRIBUTE);
+  world.wholeWindow().getAttribute(THEME_ATTRIBUTE);
 
 Then("the page names no theme", async function (this: OlaiWorld) {
   // No attribute is not "no theme": it is the DEFAULT, which the sheet paints
@@ -192,7 +193,7 @@ const FOLLOW = selector(TESTID.themeFollow);
 
 When("I hand the theme back to the system", async function (this: OlaiWorld) {
   await showChips(this);
-  await this.press(this.page.locator(FOLLOW));
+  await this.press(this.wholeWindow().locator(FOLLOW));
   await this.waitUntil(
     async () => (await namedTheme(this)) === null,
     "the page to stop naming a theme",
@@ -232,7 +233,7 @@ Then("the page paints the {string} default", async function (this: OlaiWorld, sc
 
 /** The Theme row, by the preference it sets. */
 const themeRow = (world: OlaiWorld) =>
-  world.page.locator(`${PREFS_ROW}${attr("data-pref", "theme")}`);
+  world.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", "theme")}`);
 
 /**
  * Every row of the table, picked and read back off the page it paints.
@@ -276,7 +277,7 @@ Then("every palette paints the page it names", async function (this: OlaiWorld) 
  *  layout, so the lines are compared at one instant. */
 const swatchBoxes = async (world: OlaiWorld): Promise<ReadonlyMap<string, Box>> => {
   await showChips(world);
-  const measured = await world.page.locator(THEME_CHIP).evaluateAll((elements) =>
+  const measured = await world.wholeWindow().locator(THEME_CHIP).evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect();
       return {
@@ -347,7 +348,7 @@ Then("every theme swatch is inside the preferences panel, and a finger's size", 
   // 44px is the target both mobile platforms print in their guidelines; the
   // swatch's disc is smaller, and the button around it is the target.
   const boxes = await swatchBoxes(this);
-  const panel = await this.box(this.page.locator(PREFS_PANEL), "the preferences panel");
+  const panel = await this.box(this.wholeWindow().locator(PREFS_PANEL), "the preferences panel");
   const wrong: Array<string> = [];
   for (const name of THEME_NAMES) {
     const box = boxes.get(name);
@@ -462,7 +463,7 @@ Then(
     // ONE snapshot of every chip, so "exactly one is in force" and "the rest
     // say so" are read off the same instant rather than two milliseconds apart.
     await showChips(this);
-    const chips = await this.page.locator(THEME_CHIP).evaluateAll((elements) =>
+    const chips = await this.wholeWindow().locator(THEME_CHIP).evaluateAll((elements) =>
       elements.map((element) => ({
         value: (element as HTMLElement).dataset.value ?? null,
         pressed: element.getAttribute("aria-pressed"),

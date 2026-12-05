@@ -35,7 +35,7 @@ Then("every sidebar part of {string} is {word} in this tab", async function(this
   assert.ok(state === "present" || state === "absent");
   await this.showSidebar();
   for (const one of selectors) {
-    await this.page.locator(one).first().waitFor({
+    await this.wholeWindow().locator(one).first().waitFor({
       state: state === "present" ? "attached" : "detached",
       timeout: HYDRATION_TIMEOUT,
     });
@@ -46,7 +46,7 @@ Then("the directory feature {string} is {word} in this tab", async function(this
   const selector = contributions[feature];
   assert.ok(selector, `unknown directory feature ${feature}`);
   assert.ok(state === "present" || state === "absent");
-  await this.page.locator(selector).first().waitFor({
+  await this.wholeWindow().locator(selector).first().waitFor({
     state: state === "present" ? "attached" : "detached",
     timeout: HYDRATION_TIMEOUT,
   });
@@ -56,7 +56,7 @@ Then("the surviving title editor has keyboard focus", async function(this: OlaiW
   // Another tab's switch is not this tab's activation receipt. Once the
   // contribution actually changed, await its redial and browser focus restore.
   // Inspect focus; never repair a lost caret with a test-authored focus().
-  await this.page.locator(OFFLINE).waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(OFFLINE).waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
   await this.page.waitForFunction(selector => document.activeElement?.matches(selector) === true, TITLE_EDITOR);
 });
 
@@ -81,7 +81,7 @@ Then("the surviving title editor has keyboard focus", async function(this: OlaiW
 Then(
   "the page has {int} overlay socket(s)",
   async function (this: OlaiWorld, many: number) {
-    const sockets = this.page.locator("[data-olai-overlay]");
+    const sockets = this.wholeWindow().locator("[data-olai-overlay]");
     await this.waitUntil(
       async () => (await sockets.count()) === many,
       `${many} overlay socket(s) on the page, and there are ${await sockets.count()}`,

@@ -1,38 +1,26 @@
 @scratch:chat
-Feature: A press in Chats opens the conversation the way its item says
+Feature: A press in Chats opens the chat's own desk
   The sidebar's **Chats** lists the nodes and notes that have a chat, each
-  named by its item. A press opens that chat's page — alone, or, for a note
-  whose switch says *beside*, the note on the left with the conversation on
-  its right and the focus on the conversation. The layout is the address, so
-  the split a press opens is the split a reload restores. A node has nowhere
-  to keep a switch, so a node's chat always opens alone.
+  named by its item. A plain press goes to that chat's DESK — a TAB holding
+  the item on the left and the conversation on its right, the caret in the
+  conversation. Where no tab holds it one opens in front; where a tab does, it
+  comes forward instead, and a pane of the tab in front that is already
+  showing it is simply focused. The layout is the address, so the pair a press
+  opens is the pair a reload restores.
 
   A README's chat is named after its folder wherever a chat is named, because
   every plugin's builder chat would otherwise read `README`.
 
-  Scenario: A note whose chat opens alone opens the chat page by itself
+  Scenario: A press on a note's chat opens the note and the conversation together
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then there are 1 panes
-    And the chat page is about the note "notes/plan.md" named "plan"
-    And the chat page says it opens "alone"
-    And there should be no page errors
-
-  Scenario: A note whose chat opens beside opens the note and the chat together
-    Given the vault holds "notes/plan.md" saying "# Plan"
-    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    And I press the opens switch
-    Then the note "notes/plan.md" says it opens "beside"
-    When I open the outline "house.olai"
-    And I press the Chats row "plan-chat"
     Then there are 2 panes
     And pane 0 is showing "/notes/plan.md"
     And pane 1 is showing "/chat/notes/plan.md"
     And pane 1 is focused
+    And the chat page conversation is ready
     # THE LAYOUT IS THE ADDRESS: a reload opens the same two panes.
     When I reload the page
     Then there are 2 panes
@@ -41,125 +29,108 @@ Feature: A press in Chats opens the conversation the way its item says
     And pane 1 is focused
     And there should be no page errors
 
-  # ...AND IT DOES NOT TAKE THE READER'S OTHER PANES WITH IT. A *beside* press
-  # is the same two verbs *Open beside* spends — the pane it lands in becomes
-  # the note, the chat opens to its right — and not a fresh two-pane workspace
-  # that replaced whatever was open.
-  Scenario: A Chats press on a beside note keeps the panes that are already open
+  # ...AND IT TAKES NONE OF THE READER'S PANES WITH IT. The pair opens in a
+  # tab of its own, so the outline somebody was reading is still there, whole,
+  # one tab away — a press in a list of chats opens a conversation, it never
+  # closes a page somebody arranged.
+  Scenario: A Chats press leaves the tab the reader arranged exactly as it was
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    And I press the opens switch
-    Then the note "notes/plan.md" says it opens "beside"
     # TWO PANES A READER ARRANGED, neither of them about this chat.
-    When I open the outline "house.olai"
-    And I alt-click the zoom of "install"
+    When I alt-click the zoom of "install"
     Then there are 2 panes
     And pane 1 is focused
     When I press the Chats row "plan-chat"
-    Then there are 3 panes
-    # THE OUTLINE IS STILL THERE: nothing closed to make room.
+    Then there are 2 tabs
+    And tab 1 is in front
+    And there are 2 panes
+    And pane 0 is showing "/notes/plan.md"
+    And pane 1 is showing "/chat/notes/plan.md"
+    And pane 1 is focused
+    And the chat page conversation is ready
+    # THE READER'S OWN TAB IS UNTOUCHED, both columns of it.
+    When I press tab 0
+    Then there are 2 panes
     And pane 0 is showing "/house.olai"
-    And pane 1 is showing "/notes/plan.md"
-    And pane 2 is showing "/chat/notes/plan.md"
-    And pane 2 is focused
-    And the chat page conversation is ready
+    And pane 1 is showing "/zoom/#install"
     And there should be no page errors
 
-  # ...AND THE PANE TO THE RIGHT IS NOT THE PANE IT TAKES. The chat goes in as
-  # a NEW column between the note and whatever was next to it: a press in a
-  # list of chats opens a conversation, it never closes a page somebody
-  # arranged.
-  Scenario: A Chats press on a beside note overwrites no pane, with two open
+  # ...AND THE SAME WITH THREE COLUMNS ARRANGED, which is where overwriting
+  # one would be cheapest: the press opens its own tab, so a reader with three
+  # panes keeps all three of them, in their order, each showing what it showed
+  # — the one thing a press on a Chats row must never spend.
+  Scenario: A Chats press leaves a three-pane tab's panes untouched
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    And I press the opens switch
-    Then the note "notes/plan.md" says it opens "beside"
-    When I open the outline "house.olai"
-    And I alt-click the zoom of "install"
-    Then there are 2 panes
-    # THE PRESS LANDS IN THE FIRST PANE, which is the one with a neighbour to
-    # lose.
-    When I focus pane 0
-    And I press the Chats row "plan-chat"
-    Then there are 3 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 2 is showing "/zoom/#install"
-    And pane 1 is focused
-    And the chat page conversation is ready
-    And there should be no page errors
-
-  # ...AND PRESSED AGAIN IT OPENS NOTHING AT ALL. The note and the
-  # conversation are both on screen, which is the whole of what this switch
-  # asks for, so a second press has nothing left to open and only goes to the
-  # conversation. A press that opened the note again each time grew a column
-  # a press, which is the complaint this stands against.
-  Scenario: A Chats press on a beside note pressed again changes nothing
-    Given the vault holds "notes/plan.md" saying "# Plan"
-    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    And I press the opens switch
-    Then the note "notes/plan.md" says it opens "beside"
-    When I open the outline "house.olai"
-    And I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
-    # THE SECOND PRESS: the same two panes, in the same order.
-    When I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
-    # ...AND THE THIRD, from the note's own pane this time.
-    When I focus pane 0
-    And I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
-    And the chat page conversation is ready
-    And there should be no page errors
-
-  Scenario: A Chats press on a beside note overwrites no pane, with three open
-    Given the vault holds "notes/plan.md" saying "# Plan"
-    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    And I press the opens switch
-    Then the note "notes/plan.md" says it opens "beside"
-    # THREE PANES A READER ARRANGED, and the press lands in the leftmost.
-    When I open the outline "house.olai"
-    And I alt-click the zoom of "install"
+    # THREE PANES A READER ARRANGED, none of them about this chat.
+    When I alt-click the zoom of "install"
     And I alt-click the zoom of "hinges" in pane 1
     Then there are 3 panes
+    And pane 0 is showing "/house.olai"
+    And pane 1 is showing "/zoom/#install"
+    And pane 2 is showing "/zoom/#hinges"
+    # THE PRESS LANDS WITH THE LEFTMOST PANE FOCUSED, which is the pane that
+    # would be overwritten by a press that opened in place.
     When I focus pane 0
     And I press the Chats row "plan-chat"
-    Then there are 4 panes
+    Then there are 2 tabs
+    And tab 1 is in front
+    And there are 2 panes
     And pane 0 is showing "/notes/plan.md"
     And pane 1 is showing "/chat/notes/plan.md"
-    # BOTH OF THE READER'S OTHER COLUMNS ARE STILL THERE, in the order they
-    # were in.
-    And pane 2 is showing "/zoom/#install"
-    And pane 3 is showing "/zoom/#hinges"
+    And pane 1 is focused
+    And the chat page conversation is ready
+    # THE READER'S TAB, WHOLE: three panes, in the order they were in.
+    When I press tab 0
+    Then there are 3 panes
+    And pane 0 is showing "/house.olai"
+    And pane 1 is showing "/zoom/#install"
+    And pane 2 is showing "/zoom/#hinges"
+    And there should be no page errors
+
+  # ...AND PRESSED AGAIN IT OPENS NOTHING AT ALL. The chat has a desk now, so
+  # a second press brings that tab forward — a press that opened a second pair
+  # each time grew a tab a press, which is the complaint this stands against.
+  Scenario: A Chats press on a chat that has a desk brings its tab forward
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the outline "house.olai"
+    When I press the Chats row "plan-chat"
+    Then there are 2 tabs
+    And tab 1 is in front
+    When I press tab 0
+    Then tab 0 is in front
+    # THE SECOND PRESS: the same tab, the same two panes, and no third tab.
+    When I press the Chats row "plan-chat"
+    Then there are 2 tabs
+    And tab 1 is in front
+    And there are 2 panes
+    And pane 0 is showing "/notes/plan.md"
+    And pane 1 is showing "/chat/notes/plan.md"
+    # ...AND A THIRD PRESS WITH THE DESK ALREADY IN FRONT only moves the
+    # caret: the pane that has the conversation is focused where it stands.
+    When I focus pane 0
+    And I press the Chats row "plan-chat"
+    Then there are 2 tabs
+    And there are 2 panes
     And pane 1 is focused
     And the chat page conversation is ready
     And there should be no page errors
 
-  Scenario: A node's chat opens alone whatever else is on screen
+  Scenario: A node's chat opens beside the node's own page
     Given I open the outline "house.olai"
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I press the Chats row "install"
-    Then there are 1 panes
+    Then there are 2 panes
+    # A ROW HAS NO FILE TO OPEN, so what stands on the left is the row itself,
+    # zoomed.
+    And pane 0 is showing "/zoom/#install"
+    And pane 1 is showing "/chat/install"
+    And pane 1 is focused
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
-    And the chat page has no opens switch
     And there should be no page errors
 
   Scenario: A README's chat is named after its folder
@@ -171,22 +142,27 @@ Feature: A press in Chats opens the conversation the way its item says
     Then the chat page is about the note "plugins/swatch/README.md" named "swatch"
     And there should be no page errors
 
+  # ON A PHONE NO STRIP DRAWS TABS, so the pair a press opens opens IN PLACE:
+  # the panes are the phone's own strip of tabs, the note first and the
+  # conversation in front of it.
   @phone
-  Scenario: On a phone the chat is the whole screen, and the way back stays in view
+  Scenario: On a phone a press opens the pair in place, and the way back stays in view
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then the chat page is about the note "notes/plan.md" named "plan"
-    # BESIDE NAMES NOTHING HERE: the panes are a strip of tabs, so the door
-    # reads *Open plan ›* and puts the note in the next tab.
-    And the chat page offers to open "plan"
-    When I press Open beside on the chat page
     Then the pane tabs are shown
-    And the pane tabs read "plan · chat | plan"
-    # THE CHAT IS THE FIRST TAB and the note the one the press added, so the
-    # way back to the conversation is one tap.
-    When I tap pane tab 0
+    And the pane tabs read "plan | plan · chat"
+    And the chat page is about the note "notes/plan.md" named "plan"
+    # THE CHAT'S NAME IS THE DOOR TO THE NOTE, and beside names nothing here:
+    # the panes are a strip, so it reads *Open plan* — and the note is in it
+    # already, so the press goes to that tab rather than adding a second one.
+    And the chat's name offers to open "plan"
+    When I press the chat's name on its page
+    Then the pane tabs read "plan | plan · chat"
+    And pane 0 is focused
+    # ...AND THE WAY BACK TO THE CONVERSATION IS ONE TAP.
+    When I tap pane tab 1
     Then the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     # A CONVERSATION LONGER THAN THE SCREEN, and read to its end — which is
@@ -199,16 +175,16 @@ Feature: A press in Chats opens the conversation the way its item says
     And the chat page's head stays in view
     And there should be no page errors
 
-  # ...AND WITH THE CHAT ALONE, which is the default and the case with no
-  # strip at all: the page's own head is the way back, so it is the thing that
-  # must not scroll away.
+  # ...AND WITH THE CHAT ALONE, which is what an address handed to somebody
+  # opens and the case with no strip at all: the page's own head is the way
+  # back, so it is the thing that must not scroll away.
   @phone
   Scenario: On a phone the chat alone keeps its way back to the note in view
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then there are 1 panes
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And there are 1 panes
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     When I ask the agent "flood"
@@ -217,22 +193,23 @@ Feature: A press in Chats opens the conversation the way its item says
     Then the chat page's head stays in view
     # ...and the way back is ON that head: one press puts the note in the next
     # tab.
-    And the chat page offers to open "plan"
-    When I press Open beside on the chat page
+    And the chat's name offers to open "plan"
+    When I press the chat's name on its page
     Then the pane tabs are shown
     And the pane tabs read "plan · chat | plan"
     And there should be no page errors
 
-  # THE PHONE HAS ONE PANE AT A TIME, so a chat opened there is the screen: the
-  # head, the conversation and the composer are all within it, with nothing to
-  # scroll the window itself and the composer against the bottom edge.
+  # THE PHONE SHOWS ONE PANE AT A TIME, so a chat opened there is the screen:
+  # the head, the conversation and the composer are all within it, with
+  # nothing to scroll the window itself and the composer against the bottom
+  # edge — under the strip the note beside it draws.
   @phone
   Scenario: On a phone the chat page is the whole screen with its composer at the bottom
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then there are 1 panes
+    Then the pane tabs read "plan | plan · chat"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     And the chat page fills the phone screen
@@ -251,9 +228,12 @@ Feature: A press in Chats opens the conversation the way its item says
   Scenario: On a phone the conversation gets most of the screen, upright and on its side
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then the chat page is about the note "notes/plan.md" named "plan"
+    # THE CHAT ALONE, which is what its own address opens and the only shape
+    # a window scrolls on a handset: a pair of panes is two columns on a
+    # screen turned on its side, and each column scrolls itself.
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     When I ask the agent "flood"
     And the agent is idle
@@ -281,14 +261,16 @@ Feature: A press in Chats opens the conversation the way its item says
   Scenario: On a phone split each tab keeps its place and the chat opens at its end
     Given the vault holds a note long enough to scroll "notes/plan.md"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then the chat page is about the note "notes/plan.md" named "plan"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
-    # A CONVERSATION LONGER THAN THE SCREEN, and the note beside it as a tab.
+    # A CONVERSATION LONGER THAN THE SCREEN, and the note beside it as a tab:
+    # the chat's name is the door, and where the panes are a strip it puts the
+    # note in the NEXT tab and goes there.
     When I ask the agent "flood"
     And the agent is idle
-    And I press Open beside on the chat page
+    And I press the chat's name on its page
     Then the pane tabs read "plan · chat | plan"
     And pane 1 is focused
     # THE NOTE IS READ PART WAY DOWN and left there.
@@ -316,13 +298,13 @@ Feature: A press in Chats opens the conversation the way its item says
     Given the vault holds a note long enough to scroll "notes/plan.md"
     And the vault holds a note long enough to scroll "notes/cabinets.md"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then the chat page is about the note "notes/plan.md" named "plan"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
-    When I press Open beside on the chat page
+    When I press the chat's name on its page
     Then the pane tabs read "plan · chat | plan"
     And pane 1 is focused
     # THE NOTE IS READ PART WAY DOWN and left there.

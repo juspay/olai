@@ -64,9 +64,11 @@ export interface Minting {
   /** Every word this serve has — built rows and vault folders alike, so a name
    *  that would collide is refused while it is still being typed. */
   readonly taken: () => ReadonlyArray<string>
-  /** Go to the new plugin's page. The palette does not navigate: `mint` answers
-   *  an address and where a press lands is the tab's business. */
-  readonly go: (word: string) => void
+  /** Go to the new plugin's page, as a place (`olai-plugin-navigation/places`):
+   *  it is a page taken in the palette, so it opens in a tab of its own where
+   *  a strip draws tabs. The palette does not navigate: `mint` answers an
+   *  address and where the page lands is navigation's rule. */
+  readonly goTo: (word: string) => void
 }
 
 /**
@@ -164,7 +166,7 @@ const nameLevel = (minting: Minting, sentence: string, engine: string): PaletteV
     // who has moved on would be the palette stealing their page back.
     if (signal.aborted) return {}
     if (result._tag === "Failure") return { keepOpen: true, said: { tone: "alarm", text: result.failure.message } }
-    minting.go(result.success.name)
+    minting.goTo(result.success.name)
     // THE FOLDER EXISTS, SO THE BOX IS DONE. A mint that could not start a
     // builder — no chat on this serve, no agent on this machine, a start the
     // engine refused — still made the plugin, and the PAGE says so in its own

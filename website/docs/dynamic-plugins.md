@@ -77,7 +77,7 @@ approve source nobody has read. Look again, read what it says, and approve that.
 <details>
 <summary>When olai notifies you, and when it stays quiet</summary>
 
-You ask for a plugin and then go and do something else, so three events reach you wherever you are: as a system notification, as a mark on the plugin's row in the sidebar, and on the plugin's page.
+You ask for a plugin and go do something else, so three events reach you: as a system notification, a mark on the plugin's row in the sidebar, and on its page.
 
 | Event | What has happened |
 | --- | --- |
@@ -85,7 +85,7 @@ You ask for a plugin and then go and do something else, so three events reach yo
 | **Paused** | a plugin that was running stopped, because its code changed |
 | **Couldn't start** | the plugin's `apply` threw an error, or one of its code files will not compile |
 
-Nothing else notifies you. A plugin starting is not news, because you pressed the button, and one being built is not news, because you asked for it.
+Nothing else notifies you. A plugin starting is not news, because you pressed the button, and one being built is not news, because you asked for it. Clicking a notification opens the plugin's page as a sidebar click does.
 
 </details>
 

@@ -11,6 +11,7 @@
     "src/address/address.ts": 2,
     "src/live.ts": 9,
     "src/pane/state.ts": 17,
+    "src/places.ts": 3,
     "src/routing.tsx": 1,
     "src/workspace.ts": 179
   },

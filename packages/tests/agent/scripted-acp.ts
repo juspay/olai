@@ -123,6 +123,9 @@ import { nativeActivity } from "./native-activity.ts"
  *   ask later    the same, HELD until released — so a scenario can look away
  *                before the question lands, which is what the chat panel's
  *                attention alerts are about
+ *   ask two      ask TWO at once, both on the wire together — the shape that
+ *                leaves a conversation with two questions waiting, which is
+ *                what the chat row's count is counting
  *   askstrict    ask one with a REQUIRED, typed field, the way an MCP server does
  *   plan         ask to leave plan mode, the way the adapter does
  *   permit       ask permission for an ops tool, which needs no person
@@ -2667,6 +2670,57 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // at a person who has since looked away. So the scenario asks, goes
     // elsewhere, and then releases.
     if (argument === "later") await released()
+    // `ask two` asks TWO AT ONCE, which is what the protocol allows and what
+    // two MCP servers reaching a person in the same turn look like: both
+    // requests are on the wire together, so the conversation has two
+    // questions still waiting on a human and every count drawn from them —
+    // the chat row's, the panel's — has something to be wrong about.
+    if (argument === "two") {
+      const both = await Promise.all([
+        request("elicitation/create", {
+          mode: "form",
+          sessionId,
+          toolCallId: `call-${++nextMcpId}`,
+          message: "Which cabinets should I order?",
+          requestedSchema: {
+            type: "object",
+            properties: {
+              question_0: {
+                type: "string",
+                title: "Cabinets",
+                oneOf: [
+                  { const: "oak", title: "oak", description: "the ones in the drawing" },
+                  { const: "birch", title: "birch" },
+                ],
+              },
+            },
+          },
+        }),
+        request("elicitation/create", {
+          mode: "form",
+          sessionId,
+          toolCallId: `call-${++nextMcpId}`,
+          message: "How many handles should I order?",
+          requestedSchema: {
+            type: "object",
+            properties: {
+              question_0: {
+                type: "string",
+                title: "Handles",
+                oneOf: [
+                  { const: "brass", title: "brass" },
+                  { const: "steel", title: "steel" },
+                ],
+              },
+            },
+          },
+        }),
+      ])
+      if (endedCancelled(id)) return
+      say(`you answered: ${JSON.stringify(both)}`)
+      reply(id, { stopReason: "end_turn" })
+      return
+    }
     const answer = await request("elicitation/create", {
       mode: "form",
       sessionId,

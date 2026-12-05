@@ -34,13 +34,15 @@
 import { CARET_EDITOR, COMPLETIONS, EDIT_REFUSAL, NEW_ROW, NODE } from "./world.ts";
 import type { OlaiWorld } from "./world.ts";
 
-/** Is anything being typed at all? */
+/** Is anything being typed at all, on the page in front? A tab behind keeps
+ *  its own drafts, and they are not what ⌘Z is answered from. */
 const somethingIsBeingTyped = async (world: OlaiWorld): Promise<boolean> =>
-  (await world.page.locator(CARET_EDITOR).count()) > 0;
+  (await world.frontLane().locator(CARET_EDITOR).count()) > 0;
 
-/** Anything the page could be saying about why a gesture did nothing. */
+/** Anything the page in front could be saying about why a gesture did
+ *  nothing. */
 const refused = async (world: OlaiWorld): Promise<boolean> =>
-  (await world.page.locator(EDIT_REFUSAL).count()) > 0;
+  (await world.frontLane().locator(EDIT_REFUSAL).count()) > 0;
 
 /** The `!`, `#`/`@` or `((` widget over the line (`client/complete/`), gone —
  *  which is what BOTH of its keys and a pointer's take answer with: a
@@ -48,8 +50,9 @@ const refused = async (world: OlaiWorld): Promise<boolean> =>
  *  puts the token away. What the choice then WROTE is the scenario's own
  *  assertion, and those poll. */
 export const theListIsGone = async (world: OlaiWorld): Promise<void> => {
+  // GONE FROM THE WINDOW: the widget is drawn over the line, at the body.
   await world.waitUntil(
-    async () => (await world.page.locator(COMPLETIONS).count()) === 0,
+    async () => (await world.wholeWindow().locator(COMPLETIONS).count()) === 0,
     "the completion list to go",
   );
 };

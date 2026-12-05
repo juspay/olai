@@ -52,7 +52,7 @@ Feature: Closing a node's agent releases it, and the conversation stays the engi
   Scenario: Closing from the Chats row menu releases the node as well
     When I open the outline "yard.olai"
     And I open the Chats menu of "install"
-    Then the Chats menu offers "Put to sleep, Tidy memory, Close the chat"
+    Then the Chats menu offers "Open beside, Put to sleep, Tidy memory, Close the chat"
     When I choose "Close the chat" from the Chats menu
     Then the agents roster has no row for "install"
 

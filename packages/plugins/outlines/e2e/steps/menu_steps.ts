@@ -55,7 +55,7 @@ import { revealGutter } from "./outline_tree_steps.ts";
  *  the subject of all of them, and one spelling of "wait for it" is what keeps
  *  them from waiting on it several slightly different ways. */
 const panelOf = async (world: OlaiWorld) => {
-  const panel = world.page.locator(NODE_MENU_PANEL);
+  const panel = world.wholeWindow().locator(NODE_MENU_PANEL);
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return panel;
 };
@@ -84,7 +84,7 @@ const pathOf = (label: string): ReadonlyArray<string> =>
 
 /** One open submenu, by the label of the entry that opened it. */
 const subOf = (world: OlaiWorld, label: string): Locator =>
-  world.page.locator(`${NODE_MENU_SUB}${attr("aria-label", label)}`);
+  world.wholeWindow().locator(`${NODE_MENU_SUB}${attr("aria-label", label)}`);
 
 /** The entry of `level` whose label is exactly `label`, or `undefined`. Read
  *  as one list and indexed, so `Collapse all` is never taken for `Collapse`. */
@@ -200,11 +200,18 @@ const pressDots = async (world: OlaiWorld, id: string): Promise<void> => {
   await world.waitForFrame();
 };
 
+/** The `•••` opened and its panel waited for — the step below as a function,
+ *  so a step in another row that opens a row's menu as part of a longer
+ *  gesture drives it exactly the way this one does. */
+export const openNodeMenu = async (world: OlaiWorld, id: string): Promise<void> => {
+  await pressDots(world, id);
+  await panelOf(world);
+};
+
 When(
   "I open the node menu of {string}",
   async function (this: OlaiWorld, id: string) {
-    await pressDots(this, id);
-    await panelOf(this);
+    await openNodeMenu(this, id);
   },
 );
 
@@ -436,7 +443,7 @@ Then("the caret is nowhere", async function (this: OlaiWorld) {
  *  under a row nobody is pointing at. */
 Then("the node menu is closed", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(NODE_MENU_PANEL).count()) === 0,
+    async () => (await this.wholeWindow().locator(NODE_MENU_PANEL).count()) === 0,
     "the node menu panel to be gone",
   );
 });
@@ -498,7 +505,7 @@ Then(
 Then(
   "the node menu's said line takes the pointer where it crosses the section heading of {string}",
   async function (this: OlaiWorld, id: string) {
-    const said = this.page.locator(NODE_MENU_SAID);
+    const said = this.wholeWindow().locator(NODE_MENU_SAID);
     await said.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const heading = this.within(id, NODE_GUTTER);
     const over = await this.box(said, "the node menu's said line");
@@ -592,24 +599,33 @@ Then(
   },
 );
 
+/** One entry of the open menu, pressed — the step below as a function, for the
+ *  same reason {@link openNodeMenu} is one. */
+export const chooseFromNodeMenu = async (world: OlaiWorld, label: string): Promise<void> => {
+  const item = await entry(world, label);
+  const startingNode = label.startsWith("Start an agent") ? world.menuNode : null;
+  // A tall menu scrolls independently of the outline. Reveal the item in
+  // that scrollport before the page's sticky-cover check hit-tests it.
+  // Roster updates may replace an entry while Playwright waits for scroll
+  // stability. Scroll the currently resolved entry, then let press resolve
+  // and hit-test the live locator again before it actually clicks.
+  await item.evaluate(element => element.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  await world.waitForFrame();
+  await world.press(item);
+  if (startingNode !== null) {
+    // IN THE TAB IN FRONT: a press on a chat opens that chat's own tab and
+    // the tab it was pressed from stays drawn, so this row's fold is two
+    // elements across the window and neither of them is the wrong one.
+    const owned = world.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(startingNode))}`);
+    await world.waitUntil(async () => await owned.isVisible() || await world.wholeWindow().locator(NODE_MENU_SAID).isVisible(), "the start action to finish", HYDRATION_TIMEOUT);
+    if (await owned.isVisible()) world.activeAgent = startingNode;
+  }
+};
+
 When(
   "I choose {string} from the node menu",
   async function (this: OlaiWorld, label: string) {
-    const item = await entry(this, label);
-    const startingNode = label.startsWith("Start an agent") ? this.menuNode : null;
-    // A tall menu scrolls independently of the outline. Reveal the item in
-    // that scrollport before the page's sticky-cover check hit-tests it.
-    // Roster updates may replace an entry while Playwright waits for scroll
-    // stability. Scroll the currently resolved entry, then let press resolve
-    // and hit-test the live locator again before it actually clicks.
-    await item.evaluate(element => element.scrollIntoView({ block: "nearest", inline: "nearest" }));
-    await this.waitForFrame();
-    await this.press(item);
-    if (startingNode !== null) {
-      const owned = this.page.locator(`${selector(TESTID.agentFold)}${attr("data-agent", this.nodeId(startingNode))}`);
-      await this.waitUntil(async () => await owned.isVisible() || await this.page.locator(NODE_MENU_SAID).isVisible(), "the start action to finish", HYDRATION_TIMEOUT);
-      if (await owned.isVisible()) this.activeAgent = startingNode;
-    }
+    await chooseFromNodeMenu(this, label);
   },
 );
 
@@ -620,7 +636,7 @@ When(
 Then(
   "the node menu asks {string}",
   async function (this: OlaiWorld, question: string) {
-    const asked = this.page.locator(NODE_MENU_CONFIRM);
+    const asked = this.wholeWindow().locator(NODE_MENU_CONFIRM);
     await asked.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await asked.innerText()), question);
   },
@@ -628,7 +644,7 @@ Then(
 
 Then("the node menu is not asking anything", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(NODE_MENU_CONFIRM).count()) === 0,
+    async () => (await this.wholeWindow().locator(NODE_MENU_CONFIRM).count()) === 0,
     "the confirm to be gone from the panel",
   );
 });
@@ -644,7 +660,7 @@ Then("the node menu is not asking anything", async function (this: OlaiWorld) {
 const said = async (
   world: OlaiWorld,
 ): Promise<{ readonly text: string; readonly tone: string | null }> => {
-  const line = world.page.locator(NODE_MENU_SAID);
+  const line = world.wholeWindow().locator(NODE_MENU_SAID);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return { text: oneLine(await line.innerText()), tone: await line.getAttribute("data-tone") };
 };
@@ -687,7 +703,7 @@ Then(
 Then(
   "the node menu of {string} says nothing",
   async function (this: OlaiWorld, id: string) {
-    const line = this.page.locator(NODE_MENU_SAID);
+    const line = this.wholeWindow().locator(NODE_MENU_SAID);
     const said = await line.count();
     assert.strictEqual(
       said,
@@ -880,7 +896,7 @@ Then(
 Then("the node menu stays below the app header", async function (this: OlaiWorld) {
   const panel = await panelOf(this);
   await this.waitUntil(async () => {
-    const [menu, header] = await Promise.all([panel.boundingBox(), this.page.locator(selector(TESTID.appHeader)).boundingBox()]);
+    const [menu, header] = await Promise.all([panel.boundingBox(), this.wholeWindow().locator(selector(TESTID.appHeader)).boundingBox()]);
     return menu !== null && header !== null && menu.y >= header.y + header.height;
   }, "the menu to leave its first entry below the app header");
 });

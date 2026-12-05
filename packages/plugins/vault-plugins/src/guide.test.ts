@@ -38,18 +38,19 @@ const regionOf = (page: string): string => {
   return source.slice(from + GUIDE_START.length, to).trim()
 }
 
-test("the shipped authoring guide is the two docs' own guide regions", () => {
+test("the shipped authoring guide is the docs' own guide regions", () => {
   const region = DOCS.map(regionOf).join("\n\n")
   if (GUIDE === region) return
   // THE FAILURE CARRIES THE FIX, because the two files are a copy apart and
   // the person who moved one is the person who has to move the other. There
   // is no recipe to name: a command that knew this file's path would have to
   // live outside this package, where the fence refuses to let a plugin's
-  // directory be spelled at all.
+  // directory be spelled at all. The pages are spelled from `DOCS`, so a page
+  // added to the guide is named here without anybody remembering to.
   writeFileSync(join(dirname(fileURLToPath(import.meta.url)), "guide.next.md"), `${region}\n`)
   throw new Error(
-    "`guide.md` is what every agent reads and it no longer matches the guide regions of "
-      + "website/docs/dynamic-plugins.md and website/docs/dynamic-plugins-examples.md.\nThe regions as the pages "
+    "`guide.md` is what every agent reads and it does not match the guide regions of "
+      + `${DOCS.map((page) => `website/docs/${page}`).join(", ")}.\nThe regions as the pages `
       + "now have them have been written beside it as `guide.next.md`: read the difference, then "
       + "replace `guide.md` with it and delete that file.",
   )

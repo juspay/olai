@@ -1,22 +1,23 @@
 Feature: The sidebar reads in one order, and its buttons wait for a pointer
-  The column reads where to go (Agenda, Today, the inbox), what needs you,
-  your own things (the pinned pages, then the files), then the conversations,
-  then the plugins, with Trash pinned at the foot. Chats and Plugins are lists
-  a person goes to on purpose, so they stand below the files; a section a
-  plugin adds without saying where stands above them.
+  The column reads where to go (Agenda, Today, the inbox), then your
+  conversations, then your own things (the pinned pages, then the files),
+  then the plugins, with Trash pinned at the foot. Chats stands above the
+  pinned pages and the files, because the chats are what a person comes back
+  to; Plugins is a list a person goes to on purpose, so it stands below the
+  files, and a section a plugin adds without saying where stands above them.
 
   Every `+` and chevron in the column is drawn while the pointer is in the
   column or the keyboard is on it, and always on a touch screen. At rest the
   column is names and counts.
 
   @corpus:good
-  Scenario: On a desktop the files come before the chats and the plugins
+  Scenario: On a desktop the chats come before the files, and the plugins last
     Given I open the outline "house.olai"
     Then the sidebar reads, top to bottom:
       | Agenda  |
       | Today   |
-      | Files   |
       | Chats   |
+      | Files   |
       | Plugins |
       | Trash   |
     And there should be no page errors
@@ -31,14 +32,14 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     Then the sidebar reads, top to bottom:
       | Agenda  |
       | Today   |
-      | Files   |
       | Chats   |
+      | Files   |
       | Plugins |
       | Trash   |
     And there should be no page errors
 
   @scratch:good
-  Scenario: The inbox and the pinned pages stand above the files
+  Scenario: The inbox stands above the chats, and the pinned pages below them
     Given I open the outline "house.olai"
     And the directory has the pins:
       | /zoom/#order |
@@ -49,28 +50,29 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
       | Agenda  |
       | Today   |
       | Inbox   |
+      | Chats   |
       | Pinned  |
       | Files   |
-      | Chats   |
       | Plugins |
     And there should be no page errors
 
-  # What needs you stands above your own files: an agent waiting on a person
-  # is the one thing in the column that is owed now, and the Chats list it
-  # comes from stays below the files.
+  # A chat waiting on a person is said beside the Chats heading, by the count
+  # that leads to it — there is no second section for it, and the list itself
+  # does not move: the row keeps its place among the chats, above the files.
   @scratch:chat
-  Scenario: A chat waiting on you stands above the files, and Chats below them
+  Scenario: A chat waiting on you is counted beside the heading, and Chats stays above the files
     Given I open the outline "house.olai"
     When I open the node menu of "install"
     And I choose "Start an agent" from the node menu
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    And Needs you lists "install"
+    And the Chats count reads "1 needs you"
+    And the Chats row "install" has 1 waiting questions
     And the sidebar reads, top to bottom:
-      | Needs you |
-      | Files     |
-      | Chats     |
+      | Agenda |
+      | Chats  |
+      | Files  |
     And there should be no page errors
 
   # Chats and Plugins hold their places when the other is gone.
@@ -93,8 +95,8 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     Then the sidebar draws no "Plugins"
     And the sidebar reads, top to bottom:
       | Agenda |
-      | Files  |
       | Chats  |
+      | Files  |
       | Trash  |
     And there should be no page errors
 

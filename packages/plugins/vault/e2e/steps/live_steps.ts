@@ -326,7 +326,7 @@ const drawn = async (
   world: OlaiWorld,
   file: string,
 ): Promise<{ ids: string[]; sites: string[] }> => {
-  const rendered = await world.page
+  const rendered = await world.frontLane()
     .locator(`${NODE}${attr("data-file", file)}`)
     .evaluateAll((nodes) =>
       nodes.map((node) => ({
@@ -403,8 +403,7 @@ Then(
 Then(
   "the outline {string} is marked unreadable",
   async function (this: OlaiWorld, file: string) {
-    await this.page
-      .locator(`${OUTLINE_LINK}${attr("data-file", file)}[data-broken="true"]`)
+    await this.wholeWindow().locator(`${OUTLINE_LINK}${attr("data-file", file)}[data-broken="true"]`)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
@@ -416,7 +415,7 @@ When(
     // of this one is that there will never be a tree to wait for.
     await this.showSidebar();
     await this.outlineLink(file).click();
-    await this.page
+    await this.frontLane()
       .locator(`${OUTLINE_FAILURE}${attr("data-file", file)}`)
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
@@ -425,14 +424,14 @@ When(
 Then(
   "the outline failure shows an error at {string}",
   async function (this: OlaiWorld, site: string) {
-    await expectSiteIn(this.page.locator(OUTLINE_FAILURE), site, "this outline's place");
+    await expectSiteIn(this.frontLane().locator(OUTLINE_FAILURE), site, "this outline's place");
   },
 );
 
 Then(
   "the outline failure shows an error with code {string}",
   async function (this: OlaiWorld, code: string) {
-    await expectCodeIn(this.page.locator(OUTLINE_FAILURE), code, "this outline's place");
+    await expectCodeIn(this.frontLane().locator(OUTLINE_FAILURE), code, "this outline's place");
   },
 );
 
@@ -447,7 +446,7 @@ Then(
 Then(
   "the outline failure does not show an error at {string}",
   async function (this: OlaiWorld, site: string) {
-    const failure = this.page.locator(OUTLINE_FAILURE);
+    const failure = this.frontLane().locator(OUTLINE_FAILURE);
     await failure.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const rows = await rowsIn(failure);
     assert.ok(
@@ -461,8 +460,7 @@ Then(
 // ── the whole set, held ────────────────────────────────────────────────
 
 Then("the stale banner is shown", async function (this: OlaiWorld) {
-  await this.page
-    .locator(STALE_BANNER)
+  await this.wholeWindow().locator(STALE_BANNER)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
@@ -483,8 +481,7 @@ Then(
   // something that knows nothing about what it was waiting for.
   { timeout: BACKSTOP_STEP_TIMEOUT },
   async function (this: OlaiWorld) {
-    await this.page
-      .locator(STALE_BANNER)
+    await this.wholeWindow().locator(STALE_BANNER)
       .waitFor({ state: "visible", timeout: BACKSTOP_TIMEOUT });
   },
 );
@@ -492,7 +489,7 @@ Then(
 Then(
   "the stale banner says {string}",
   async function (this: OlaiWorld, text: string) {
-    const banner = this.page.locator(STALE_BANNER);
+    const banner = this.wholeWindow().locator(STALE_BANNER);
     await banner.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.ok(
       (await banner.innerText()).includes(text),
@@ -503,7 +500,7 @@ Then(
 
 Then("the stale banner is gone", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(STALE_BANNER).count()) === 0,
+    async () => (await this.wholeWindow().locator(STALE_BANNER).count()) === 0,
     "the banner is gone, so the set on disk validates again",
   );
 });
@@ -524,7 +521,7 @@ Then("the stale banner is gone", async function (this: OlaiWorld) {
 Then(
   "the stale banner names {int} file(s)",
   async function (this: OlaiWorld, many: number) {
-    const banner = this.page.locator(STALE_BANNER);
+    const banner = this.wholeWindow().locator(STALE_BANNER);
     await banner.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(
       await banner.locator(BROKEN_FILE_LINE).count(),
@@ -548,7 +545,7 @@ Then(
 Then(
   "the stale banner names {string} as {string}",
   async function (this: OlaiWorld, file: string, state: string) {
-    const banner = this.page.locator(STALE_BANNER);
+    const banner = this.wholeWindow().locator(STALE_BANNER);
     await banner.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const line = banner.locator(
       `${BROKEN_FILE_LINE}${attr("data-file", file)}${attr("data-state", state)}`,
@@ -579,7 +576,7 @@ Then(
 Then(
   "the stale banner links to {string}",
   async function (this: OlaiWorld, file: string) {
-    const banner = this.page.locator(STALE_BANNER);
+    const banner = this.wholeWindow().locator(STALE_BANNER);
     await banner.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const link = banner.locator(`${BROKEN_FILE_LINK}${attr("data-file", file)}`);
     await link
@@ -602,7 +599,7 @@ Then(
  * holds that construction in place from the outside.
  */
 Then("the stale banner enumerates nothing", async function (this: OlaiWorld) {
-  const banner = this.page.locator(STALE_BANNER);
+  const banner = this.wholeWindow().locator(STALE_BANNER);
   await banner.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(
     await banner.locator(ERROR_ROW).count(),

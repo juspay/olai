@@ -218,14 +218,14 @@ export const notesClaimed = (claims: Iterable<Claim>): boolean => {
  *
  * A reading of the RECORD and nothing else: which kind of item it is, where it
  * is, what it is called, which engine and which conversation the binding names,
- * how big its memory is, and whether it opens beside the page. Everything a
- * person actually WATCHES — is it working, what did it last say — is about what
- * that conversation is doing, which is not a fact about a vault at all.
+ * and how big its memory is. Everything a person actually WATCHES — is it
+ * working, what did it last say — is about what that conversation is doing,
+ * which is not a fact about a vault at all.
  *
  * ONE SHAPE FOR BOTH KINDS, rather than a roster of nodes and a roster of
- * notes: every face that draws a chat draws the same row, and the two facts
- * that differ — which kind it is, and whether it opens beside — are fields
- * rather than a second collection a face could forget to read.
+ * notes: every face that draws a chat draws the same row, and the one fact
+ * that differs — which kind of item carries it — is a field rather than a
+ * second collection a face could forget to read.
  */
 export const NodeAgent = Schema.Struct({
   /** WHICH KIND OF ITEM carries this chat: an outline row, or a `.md`. */
@@ -281,16 +281,6 @@ export const NodeAgent = Schema.Struct({
    * tidy.
    */
   memory: Schema.Int,
-  /**
-   * WHETHER THIS CHAT OPENS BESIDE the page rather than alone — a note's
-   * `chat-opens` switch, read here so every face asks the roster rather than
-   * the front matter.
-   *
-   * ALWAYS `false` FOR A NODE, which is the honest shape rather than an
-   * optional field: the switch is written in a note's own front matter, and a
-   * row has nowhere to write one.
-   */
-  beside: Schema.Boolean,
 })
 export type NodeAgent = typeof NodeAgent.Type
 
@@ -427,7 +417,6 @@ export const agentsIn = (
       engine: said.engine,
       session: said.session,
       memory: under(derived, located.node.id),
-      beside: false,
     }]
   })
 }
@@ -529,11 +518,11 @@ export const noteTitle = (claims: Claims, path: string): string => {
  * naming no engine names no chat, and what has been put away is not on the
  * roster.
  *
- * TWO WORDS AND NOT ONE, because a note carries two declared kinds: the
- * binding, and the switch that says whether its chat opens BESIDE the page.
- * The switch is read here rather than at a face for the roster's own reason —
- * a row of the roster is everything the set says about one chat, so a face
- * draws the row instead of going back to the file.
+ * ONE WORD, the binding: a note that carries it has a chat, and nothing else
+ * about where that chat is drawn is a fact about the file. A note's front
+ * matter may hold keys olai has no meaning for — `chat-opens`, which an older
+ * olai wrote and this one neither reads nor rewrites, is one of them — and
+ * they are carried through verbatim like any other custom key.
  *
  * NO MEMORY COUNT and nothing to tidy: the note is the memory, so `memory` is
  * `0` for every row this answers with ({@link NodeAgent}'s own field says
@@ -544,7 +533,6 @@ export const notesIn = (
   claims: Claims,
   declarations: PropDeclarations,
   sessionWord: string,
-  opensWord: string,
 ): NodeAgents => {
   // THE LICENCE BEFORE THE WALK, exactly as the node reading asks it: a vault
   // that declares no such kind pays one walk of its declarations rather than
@@ -555,7 +543,6 @@ export const notesIn = (
     const held = textDeclaredAs(declarations, { custom: note.props }, sessionWord)
     const said = held === undefined ? null : sessionIn(held)
     if (said === null) return []
-    const opens = textDeclaredAs(declarations, { custom: note.props }, opensWord)?.trim()
     return [{
       kind: "note" as const,
       id: itemKey({ kind: "note", path: note.path }),
@@ -564,22 +551,9 @@ export const notesIn = (
       engine: said.engine,
       session: said.session,
       memory: 0,
-      beside: opens === OPENS_BESIDE,
     }]
   })
 }
-
-/** THE TWO WORDS THE OPENS SWITCH IS WRITTEN IN, and the one of them that
- *  means anything: every other spelling, and the absence of the key, is a
- *  chat that opens alone. Exported, so the reading here and the writer a
- *  package away (`olai-plugin-chat`'s `server/binding.ts`, and the kind that
- *  admits a hand-written value) cannot come to disagree about either word —
- *  the pair `sessionIn`/`sessionValue` already is for the tie beside it. */
-export const OPENS_BESIDE = "beside"
-export const OPENS_ALONE = "alone"
-
-/** ...and the value a gesture writes for the answer it has. */
-export const opensValue = (beside: boolean): string => beside ? OPENS_BESIDE : OPENS_ALONE
 
 /**
  * COULD A CHAT BE SEATED ON THIS NOTE — {@link seatableIn}'s question for the

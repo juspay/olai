@@ -33,9 +33,8 @@ import { fileMark } from "../kinds.ts"
 import { pluginsChanging } from "../plugin-roster.ts"
 import { byActivity } from "./activity-order.ts"
 import { sendAbout } from "./send-about.ts"
-import { focusAgent } from "./focus.ts"
+import { focusAgent, placeOf } from "./focus.ts"
 import { itemHere } from "./here.ts"
-import { chatRouteOf } from "./route.ts"
 import { talking } from "./roster.ts"
 import { ITEMS_LIMIT, itemRows, type ItemRow } from "./where.ts"
 import type { ItemLocation } from "olai-plugin-chat/wire"
@@ -152,16 +151,17 @@ const rowOf = (owner: NewChatOwner, agents: Roster) => (row: ItemRow): PaletteIt
     // are looking at.
     //
     // BY THE ITEM AND NOT BY THE ROSTER ROW, because the row may be one frame
-    // behind the start that made it: a chat just started opens ALONE, because
-    // a start writes no `chat-opens` switch at all (`../../server/binding.ts`
-    // writes the session key and nothing else) and an absent switch reads as
-    // alone, and every later press reads the row and obeys it (`./focus.ts`).
+    // behind the start that made it: a chat's place is said by its item
+    // (`./focus.ts`'s `placeOf`), so the press lands where its row's would.
     opened: started => {
       const nav = navigation()
       if (nav === undefined) return
       const held = agents.at(started)
       if (held !== undefined) focusAgent(nav, held)
-      else nav.go(chatRouteOf(itemOf(item.key)))
+      else {
+        const place = placeOf(itemOf(item.key))
+        nav.goTo(place.found, place.open)
+      }
     },
   }) } }
 }

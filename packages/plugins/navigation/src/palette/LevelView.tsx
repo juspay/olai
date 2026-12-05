@@ -15,6 +15,8 @@ import type { PaletteItem } from "./items.ts"
 import type { Crumb, Live } from "./level-owner.ts"
 import type { PaletteOption } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
+import { LIST_ROOM } from "./box.ts"
+import { secondChord } from "@olai/web/client/keys.ts"
 
 /**
  * WHICH ROWS START A SECTION — a heading per row id, kept per key.
@@ -65,7 +67,7 @@ export function LevelView(props: {
   readonly onSelect: (item: PaletteItem) => void
   readonly onNavigate: () => void
   readonly onOption: (option: PaletteOption) => void
-  readonly onSubmit: () => void
+  readonly onSubmit: (second?: boolean) => void
 }) {
   const router = useRouter()
   const rowHeading = createHeadings(() => props.items)
@@ -80,9 +82,11 @@ export function LevelView(props: {
     </p>
   )
   const busy = () => props.busy
+  /** The level's own face, where it has one (`./levels.ts`'s `body`). */
+  const body = () => props.live.level.kind === "value" ? props.live.level.body : undefined
   return (
     <div
-      class="flex min-h-0 flex-1 flex-col md:flex-none"
+      class="flex min-h-0 flex-1 flex-col"
       data-testid={TESTID.paletteLevel}
       data-id={props.crumb.id}
       data-kind={props.live.level.kind}
@@ -93,7 +97,7 @@ export function LevelView(props: {
         when={props.options}
         fallback={
           <ul
-            class="m-0 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
+            class={`${LIST_ROOM} list-none`}
             data-testid={TESTID.paletteList}
           >
             <For
@@ -113,6 +117,7 @@ export function LevelView(props: {
                     href={actionHref(router.routes, item().action)}
                     onNavigate={props.onNavigate}
                     label={item().label}
+                    mark={item().mark}
                     from={item().from}
                     needles={props.needles}
                     hint={item().hint ?? (item().action.kind === "level" ? "›" : undefined)}
@@ -133,8 +138,12 @@ export function LevelView(props: {
         }
       >
         {(options) => (
+          // A LEVEL WITH A BODY AND NOTHING TO CHOOSE draws no list: an empty
+          // one stood between the typed line and the body, taking the room
+          // the body is given below.
+          <Show when={options().length > 0 || props.live.level.hint !== undefined || body() === undefined}>
           <div
-            class="m-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
+            class={LIST_ROOM}
             role="radiogroup"
             aria-label={props.crumb.label}
             data-testid={TESTID.paletteList}
@@ -177,7 +186,15 @@ export function LevelView(props: {
             </For>
             <LevelHint text={props.live.level.hint} tag="p" />
           </div>
+          </Show>
         )}
+      </Show>
+      {/* THE LEVEL'S OWN FACE, under its options and above the footer, in this
+          drawing's owner: it goes when the level does. It is handed the room
+          the box has left (`./levels.ts`'s `body`), as a column that shrinks
+          to it: what in it must scroll scrolls inside that room. */}
+      <Show when={body()} keyed>
+        {(drawn) => <div class="flex min-h-0 flex-1 flex-col">{drawn.call(props.live.level, props.live.held)}</div>}
       </Show>
       <div
         class="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-rule px-4 py-2 text-caption text-muted"
@@ -202,7 +219,25 @@ export function LevelView(props: {
                 <span hidden={busy()}><kbd>↵</kbd> {level().submitLabel ?? "Submit"}</span>
                 <span hidden={!busy()}>Working…</span>
               </button>
-              <span><kbd class="text-ink">↑↓</kbd> choose</span>
+              {/* THE SECOND WAY, where the level offers one: its own button,
+                  and the key that takes it, spelled for this machine — and
+                  drawn only where there is such a key: a touch screen with no
+                  pointer that hovers has no ⌘ or Ctrl to press. */}
+              <Show when={level().second}>{(second) =>
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-control bg-pill px-2 py-0.5 font-medium text-ink hover:bg-rule disabled:cursor-default disabled:opacity-60"
+                  data-testid={TESTID.paletteSubmitSecond}
+                  disabled={busy()}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => props.onSubmit(true)}
+                >
+                  <span class="[@media(hover:none)_and_(pointer:coarse)]:hidden" data-testid={TESTID.paletteSubmitSecondKey}><kbd>{secondChord()}</kbd>{" "}</span>{second().label}
+                </button>}
+              </Show>
+              <Show when={(props.options ?? []).length > 0}>
+                <span><kbd class="text-ink">↑↓</kbd> choose</span>
+              </Show>
             </>
           )}
         </Show>

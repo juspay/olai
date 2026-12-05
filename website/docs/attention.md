@@ -4,7 +4,7 @@ olai interrupts you for one thing: an agent that stopped and is waiting for your
 
 ## When an agent is waiting on you
 
-A turn that stops on a question never times out.[^form] If that conversation is in front of you, nothing rings.[^front] Otherwise three things happen at once: a short chime,[^chime] a system notification,[^notification] and a count on olai's icon.[^icon] Looking at the conversation clears all three.[^clear] A turn that simply finishes rings nothing, on purpose.[^silent]
+A turn that stops on a question never times out.[^form] If that conversation is in front of you, nothing rings.[^front] Otherwise three things happen at once: a short chime,[^chime] a system notification,[^notification] and a count on olai's icon.[^icon][^count] Looking at the conversation clears all three.[^clear] A turn that simply finishes rings nothing, on purpose.[^silent]
 
 ## Choosing what reaches you
 
@@ -14,7 +14,7 @@ Three rows under **Notifications** in preferences decide this, and all three sta
 
 ## What you have not read yet
 
-An agent that answers while you are looking elsewhere leaves an unread mark.[^mark] Two places show it: the conversation's row in **Chats**, and the browser tab.[^places] Looking at the conversation clears it.[^clears][^limits] What you read is not reported anywhere.[^private]
+An agent that answers while you are looking elsewhere leaves an unread mark.[^mark] Three places show it: its row in **Chats**, the **Asleep** line, and the browser tab.[^places] Looking at the conversation clears it.[^clears][^limits] What you read is not reported anywhere.[^private]
 
 ## Letting a plugin interrupt a conversation
 
@@ -30,7 +30,11 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
 [^chime]: The chime is one short sound, two notes long.
 
-[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and opens the first agent in **Needs you** order on its own page, at the question. With nothing waiting, it opens no page.
+[^count]: The sidebar counts the waiting chats too. Beside the **Chats** heading a count reads **1 needs you**, or **2 need you**. Pressing it goes to the next waiting chat, as `Cmd` + `J` on a Mac and `Ctrl` + `J` elsewhere do ([node agents](node-agents.md)).
+
+    Each chat whose agent holds a seat wears a dot on its row as well, coloured for what that agent is doing. A chat that is not running is waiting for nothing, so the count leaves it out.
+
+[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and does what `Cmd`/`Ctrl` + `J` does. The next chat waiting on your answer, in the **Chats** list's order after the one in front, comes forward in its own tab, or opens beside its row in one, at the question. With several waiting, that may be another chat than the one the notification names. With nothing waiting, it opens nothing.
 
 [^icon]: The mark on olai's icon carries how many agents are waiting. A browser tab that is not an installed olai marks its name and its icon instead, because only an installed olai can mark the icon in your dock.
 
@@ -44,9 +48,11 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
 [^mark]: The unread mark is left by an agent that answered while you were not looking at its conversation, and you meet it when you next look. It is bookkeeping rather than an alert: nothing chimes, nothing is notified and olai's icon says nothing.
 
-[^places]: The conversation's row in **Chats** is drawn in bold and reads *Unread* to a screen reader, and its age line still says when the agent spoke. The browser tab holding that conversation wears a faint dot, quieter than the dot a waiting question draws. Where both apply, the question's dot is the one drawn.
+[^places]: The conversation's row in **Chats** is drawn in bold and reads *Unread* to a screen reader, and its age line still says when the agent spoke. The **Asleep** line says how many of the sleeping chats are unread, as **1 unread** in bold, whether that line is folded or open. The browser tab holding that conversation wears a faint dot, quieter than the dot a waiting question draws. Where both apply, the question's dot is the one drawn.
 
 [^clears]: The moment the conversation is on screen in a focused window, the mark comes off in every tab of this olai at once, and stays off across a reload, because the server records that you saw it. A conversation you are already reading never shows the mark.
+
+    A chat the palette's **Say to a chat** box is aimed at counts as read the same way, so nothing rings for it and it leaves no mark while the box is open on it ([giving an agent work](giving-an-agent-work.md)).
 
 [^limits]: olai marks only what it heard, so a conversation driven from a terminal, and a conversation no row claims, have no line to be unread about. A turn that adds no prose of its own shows the line before it again, so an agent that repeats itself word for word does not make its row unread a second time.
 

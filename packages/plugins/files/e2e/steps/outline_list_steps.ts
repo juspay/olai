@@ -41,14 +41,13 @@ const folderToggle = (world: OlaiWorld, path: string) =>
   world.fileDir(path).locator(":scope > button, :scope > span > button").first();
 
 Then("the outline list is shown", async function (this: OlaiWorld) {
-  await this.page
-    .locator(FILE_LIST)
+  await this.wholeWindow().locator(FILE_LIST)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 Then("no outline list is shown", async function (this: OlaiWorld) {
   assert.strictEqual(
-    await this.page.locator(FILE_LIST).count(),
+    await this.wholeWindow().locator(FILE_LIST).count(),
     0,
     "the sidebar is on screen; an invalid set shows the error view INSTEAD of it",
   );
@@ -58,10 +57,10 @@ Then(
   "the outline list has {int} entries",
   async function (this: OlaiWorld, expected: number) {
     await this.showSidebar();
-    const links = this.page.locator(`${FILE_LIST} ${OUTLINE_LINK}`);
-    await this.page.getByTestId(TESTID.sidebarFiles).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    const links = this.wholeWindow().locator(`${FILE_LIST} ${OUTLINE_LINK}`);
+    await this.wholeWindow().getByTestId(TESTID.sidebarFiles).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     // An empty ul has no visible box, but must be mounted before counting.
-    await this.page.locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+    await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     const files = () => links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-file")))
     // The list follows the directory on the watcher's clock: a step that
     // removed files a moment ago may find the list still redrawing. Wait for
@@ -228,25 +227,30 @@ Then(
   },
 );
 
+/**
+ * WHERE A SCENARIO STARTS: the outline's own address, opened cold — one tab
+ * holding that page, the way a bookmark arrives.
+ *
+ * It used to open `/` and press the sidebar's entry. A press in the sidebar
+ * GOES TO A PLACE now (`olai-plugin-navigation/places`): it would leave `/` in
+ * a tab of its own behind the outline, and the start of every scenario would
+ * be two tabs where it means one. The press itself is `I click the outline`,
+ * and what it does is the subject of the features that use that.
+ */
+export const openOutline = async (world: OlaiWorld, file: string): Promise<void> => {
+  await world.openDocument(file);
+  // A ROW OF THIS FILE, not any outline-tree: the shape `open` waits for is
+  // the chrome, and the tree arrives after it.
+  await treeOf(world, file).waitFor({
+    state: "visible",
+    timeout: POLL_TIMEOUT,
+  });
+};
+
 Given(
   "I open the outline {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.open("/");
-    // On a phone the list is behind the burger; on a laptop this does nothing.
-    await this.showSidebar();
-    const link = this.outlineLink(file);
-    await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await link.click();
-    // A ROW OF THIS FILE, not any outline-tree. `/` is the first outline
-    // (`Daily/2026-08.olai` in the good corpus); createReading HOLDS that
-    // tree while the named outline is in flight, so waiting for the
-    // container matches the previous page. One rAF is vsync, not the swap
-    // — darwin + parallel workers loses that window (#445's row-jump), and
-    // the next step's Done flip is then the held page's prefs-choice.
-    await treeOf(this, file).waitFor({
-      state: "visible",
-      timeout: POLL_TIMEOUT,
-    });
+    await openOutline(this, file);
   },
 );
 
@@ -273,8 +277,7 @@ Then(
     await this.showSidebar();
     // The LIST first: asking a locator for a count the frame before the tree
     // is painted answers zero for a folder that is about to be drawn.
-    await this.page
-      .locator(FILE_LIST)
+    await this.wholeWindow().locator(FILE_LIST)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(
       await this.fileDir(path).count(),
@@ -361,7 +364,7 @@ Then(
     // merely display:none — the same contract a collapsed outline node has
     // for its children.
     assert.strictEqual(
-      await this.page.locator(`${DOCUMENT_LINK}${attr("data-file", file)}`).count(),
+      await this.wholeWindow().locator(`${DOCUMENT_LINK}${attr("data-file", file)}`).count(),
       0,
       `the document "${file}" is still in the tree after its folder collapsed`,
     );
@@ -461,7 +464,7 @@ const drawnAs = async (
 /** The tree's top level as drawn, in order: a folder by its path and a
  *  trailing slash, a file by its path. */
 const topLevel = (world: OlaiWorld): Promise<ReadonlyArray<string>> =>
-  world.page.locator(FILE_LIST).evaluate((list) => [...list.children].map((item) => {
+  world.wholeWindow().locator(FILE_LIST).evaluate((list) => [...list.children].map((item) => {
     const path = item.getAttribute("data-path");
     if (path !== null) return `${path}/`;
     return item.querySelector("[data-file]")?.getAttribute("data-file") ?? "?";
@@ -469,7 +472,7 @@ const topLevel = (world: OlaiWorld): Promise<ReadonlyArray<string>> =>
 
 Then("the file list is headed {string}", async function(this: OlaiWorld, heading: string) {
   await this.showSidebar();
-  const head = this.page.getByTestId(TESTID.sidebarFiles).locator("h2").first();
+  const head = this.wholeWindow().getByTestId(TESTID.sidebarFiles).locator("h2").first();
   await head.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   // textContent, not innerText: the heading is drawn in capitals by CSS, and
   // what it SAYS is the sentence-case word.
@@ -478,13 +481,13 @@ Then("the file list is headed {string}", async function(this: OlaiWorld, heading
 
 Then("the sidebar has no Reference section", async function(this: OlaiWorld) {
   await this.showSidebar();
-  await this.page.locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
-  assert.equal(await this.page.locator(SIDEBAR).getByText("Reference", { exact: true }).count(), 0, "the sidebar still draws a Reference section");
+  await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  assert.equal(await this.wholeWindow().locator(SIDEBAR).getByText("Reference", { exact: true }).count(), 0, "the sidebar still draws a Reference section");
 });
 
 Then("the file list's top level reads {string}", async function(this: OlaiWorld, expected: string) {
   await this.showSidebar();
-  await this.page.locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   const wanted = expected.split(",").map((one) => one.trim());
   await this.waitUntil(async () => JSON.stringify(await topLevel(this)) === JSON.stringify(wanted),
     `the file list's top level to read ${wanted.join(", ")}`).catch(async () => {
@@ -494,7 +497,7 @@ Then("the file list's top level reads {string}", async function(this: OlaiWorld,
 
 Then("the folder {string} appears once in the file list", async function(this: OlaiWorld, path: string) {
   await this.showSidebar();
-  const folders = this.page.locator(`${FILE_LIST} ${FILE_DIR}${attr("data-path", path)}`);
+  const folders = this.wholeWindow().locator(`${FILE_LIST} ${FILE_DIR}${attr("data-path", path)}`);
   await folders.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.equal(await folders.count(), 1, `the folder "${path}" is drawn more than once`);
 });
@@ -521,7 +524,7 @@ Then("the file list marks {string} as the open file", async function(this: OlaiW
 Then("the open folders in the file list are {string}", async function(this: OlaiWorld, expected: string) {
   await this.showSidebar();
   const wanted = expected === "none" ? [] : expected.split(",").map((one) => one.trim());
-  const open = () => this.page.locator(`${FILE_LIST} ${FILE_DIR}[data-collapsed="false"]`)
+  const open = () => this.wholeWindow().locator(`${FILE_LIST} ${FILE_DIR}[data-collapsed="false"]`)
     .evaluateAll((folders) => folders.map((folder) => folder.getAttribute("data-path") ?? "?").sort());
   await this.waitUntil(async () => JSON.stringify(await open()) === JSON.stringify([...wanted].sort()),
     `the open folders to be ${expected}`).catch(async () => {

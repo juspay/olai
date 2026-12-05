@@ -42,7 +42,7 @@ const EDGE = 1;
 const rowLineOf = (id: string): string => `[data-row-key$="/${id}"]`;
 
 Then("the app header is at the top of the viewport", async function (this: OlaiWorld) {
-  const header = await this.box(this.page.locator(APP_HEADER), "the app header");
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
   assert.ok(
     header.y >= -EDGE && header.y <= EDGE,
     `the header's top edge is at y=${Math.round(header.y)} — in flow it goes ` +
@@ -71,7 +71,7 @@ Then(
       [HEADER_SEARCH_OPEN, "header-search-open"],
       [HEALTH, "health"],
     ] as const) {
-      const found = await this.topmostTestidOver(this.page.locator(selector), name);
+      const found = await this.topmostTestidOver(this.wholeWindow().locator(selector), name);
       assert.strictEqual(
         found,
         name,
@@ -100,7 +100,7 @@ When(
     // the list before they are. A one-shot querySelector in that window is
     // how the phone twin said `no row line for [data-row-key$="/install"]`
     // under petit-load (the_header_sticks.feature:93).
-    const row = this.page.locator(rowLineOf(id));
+    const row = this.wholeWindow().locator(rowLineOf(id));
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const before = await this.page.evaluate(() => scrollY);
     await row.evaluate((el) => {
@@ -135,9 +135,9 @@ When(
 Then(
   "the row {string} is clear of the pinned section {string}",
   async function (this: OlaiWorld, id: string, sectionId: string) {
-    const row = this.page.locator(rowLineOf(id));
+    const row = this.wholeWindow().locator(rowLineOf(id));
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const section = this.page.locator(rowLineOf(sectionId));
+    const section = this.wholeWindow().locator(rowLineOf(sectionId));
     await section.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 
     const landed = await this.page.evaluate(
@@ -191,7 +191,7 @@ Then(
   async function (this: OlaiWorld, text: string) {
     const heading = this.documentBody().locator(HEADINGS).filter({ hasText: text }).first();
     await heading.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const header = await this.box(this.page.locator(APP_HEADER), "the app header");
+    const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
     const seam = header.y + header.height;
 
     const landed = await heading.evaluate((node) => ({
@@ -222,7 +222,7 @@ Then(
  */
 Then("nothing stands between the app header and the page", async function (this: OlaiWorld) {
   await this.waitUntil(async () => {
-    const header = await this.box(this.page.locator(APP_HEADER), "the app header");
+    const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
     const page = await this.box(this.frontLane(), "the page in front");
     return Math.abs(page.y - (header.y + header.height)) <= EDGE;
   }, "the page in front to start at the bar's bottom edge");
@@ -231,7 +231,7 @@ Then("nothing stands between the app header and the page", async function (this:
 /** The bar is as tall as its own token says, whether or not tabs fill its
  *  seat: an empty seat must not collapse it, and a filled one must not grow it. */
 Then("the app header wears its own height", async function (this: OlaiWorld) {
-  const header = await this.box(this.page.locator(APP_HEADER), "the app header");
+  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
   const token = Number.parseFloat(await resolvedStyle(this, "height:var(--height-header)", "height"));
   assert.ok(token > 0, "--height-header resolved to nothing");
   assert.ok(Math.abs(header.height - token) <= EDGE,
@@ -252,12 +252,12 @@ Then(
   async function (this: OlaiWorld, column: string) {
     const under = column === "rail" ? SIDEBAR_RAIL : SIDEBAR;
     await this.waitUntil(async () => {
-      const side = await this.box(this.page.locator(under), `the ${column}`);
-      const name = await this.box(this.page.locator(WORDMARK).locator(".."), "the name's cell");
-      const tabs = await this.box(this.page.locator(MAIN_STRIP), "the tabs");
+      const side = await this.box(this.wholeWindow().locator(under), `the ${column}`);
+      const name = await this.box(this.wholeWindow().locator(WORDMARK).locator(".."), "the name's cell");
+      const tabs = await this.box(this.wholeWindow().locator(MAIN_STRIP), "the tabs");
       const page = await this.box(this.frontLane(), "the page in front");
       const centred = column !== "rail" || await (async () => {
-        const leaf = await this.box(this.page.locator(WORDMARK).locator("svg").first(), "the leaf");
+        const leaf = await this.box(this.wholeWindow().locator(WORDMARK).locator("svg").first(), "the leaf");
         return Math.abs((leaf.x + leaf.width / 2) - (side.x + side.width / 2)) <= EDGE;
       })();
       return Math.abs(name.x - side.x) <= EDGE

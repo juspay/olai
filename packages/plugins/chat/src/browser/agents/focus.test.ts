@@ -1,15 +1,17 @@
-/** WHERE A **Chats** PRESS LANDS — the whole of `./focus.ts`'s `chatTarget`,
- *  as a table over the layout that is open.
+/** WHERE A CHAT PRESS GOES — `./focus.ts`'s `placeOf` as a table, and
+ *  `focusAgent` as a caller of navigation's one rule for going to a place,
+ *  holding no verb of the router's but that one.
  *
- *  A press is a thing a person repeats, so every answer here is about what a
- *  SECOND press does: a conversation is drawn once and a note is opened once,
- *  and a door pressed twice that grew a column each time is the bug this
- *  table stands against. */
+ *  WHICH of the rule's answers a press gets — the pane in front focused, a
+ *  tab brought forward, a new tab, or in place — is navigation's own table
+ *  (`olai-plugin-navigation`'s `places.test.ts`). What is chat's is what the
+ *  place IS: found by the chat's own page, opened as the pair. */
 import { describe, expect, test } from "bun:test"
+import type { Finding } from "olai-plugin-navigation/places"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 import { panesOf, type Workspace } from "olai-plugin-navigation/workspace"
 
-import { chatTarget } from "./focus.ts"
+import { besideAgent, type BesideDoors, focusAgent, focusNextNeeding, placeOf, type PressDoors } from "./focus.ts"
 import { chatRouteOf } from "./route.ts"
 import type { Row } from "./roster.ts"
 
@@ -18,59 +20,103 @@ const CHAT = chatRouteOf(NOTE)
 const PLAN = atFile("notes/plan.md")
 const HOUSE = atFile("house.olai")
 const INSTALL = zoomNode("install")
+const NODE_CHAT = chatRouteOf({ kind: "node", id: "install" })
 
 const row = (over: Partial<Row> = {}): Row => ({
-  id: "/notes/plan.md", kind: "note", beside: true, file: "notes/plan.md", title: "plan",
+  id: "/notes/plan.md", kind: "note", file: "notes/plan.md", title: "plan",
   engine: "one", session: "s1", memory: 0, waiting: 0, standing: "idle",
   said: null, seen: null, unread: false, sleeps: false, sleep: null, ...over,
 })
 
-/** A layout of panes, left to right, with one of them focused. */
-const open = (routes: ReadonlyArray<Route>, focus: number): Workspace => ({
-  layout: { kind: "split", axis: "row", children: routes.map((route) => ({ layout: { kind: "leaf", route } })) },
-  focus,
+/** A workspace's panes, left to right, and the one with the caret. */
+const shape = (workspace: Workspace) => ({ routes: panesOf(workspace).map((pane) => pane.route), focus: workspace.focus })
+
+describe("the place a press on a chat goes to", () => {
+  test("a note's chat is found by its own page and opened as the note and its chat", () => {
+    const place = placeOf(NOTE)
+    expect(place.found).toEqual({ page: CHAT })
+    // THE PAIR IS THE NOTE AND ITS CHAT, the chat focused: a desk is a tab of
+    // its own, so nothing in front is overwritten.
+    expect(shape(place.open)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
+  })
+
+  test("a node's chat opens beside the node's own page", () => {
+    const place = placeOf({ kind: "node", id: "install" })
+    expect(place.found).toEqual({ page: NODE_CHAT })
+    expect(shape(place.open)).toEqual({ routes: [INSTALL, NODE_CHAT], focus: 1 })
+  })
 })
 
-/** What a target opens, as the list of panes and the one with the caret. */
-const landed = (here: Workspace, over: Partial<Row> = {}): { routes: ReadonlyArray<Route>; focus: number } => {
-  const target = chatTarget(row(over), here)
-  if (target.kind !== "layout") throw new Error("this press opened a page rather than a layout")
-  return { routes: panesOf(target.workspace).map((pane) => pane.route), focus: target.workspace.focus }
-}
+describe("a press is a caller of navigation's rule", () => {
+  /** The one door a press may spend. Typed as chat's `PressDoors`, so a press
+   *  that reached for any other verb of the router's would not compile. */
+  const doors = () => {
+    const asked: Array<{ readonly found: Finding; readonly open: Workspace | undefined }> = []
+    const nav: PressDoors = { goTo: (found, open) => { asked.push({ found, open }) } }
+    return { nav, asked }
+  }
 
-describe("a Chats press on a note whose chat opens beside", () => {
-  // THE SECOND PRESS. The note and its chat are both on screen, which is the
-  // whole of what this press is for, so there is nothing left to open.
-  test("with the note and its chat already open, nothing opens and the chat is focused", () => {
-    expect(landed(open([PLAN, CHAT], 1))).toEqual({ routes: [PLAN, CHAT], focus: 1 })
-    expect(landed(open([PLAN, CHAT], 0))).toEqual({ routes: [PLAN, CHAT], focus: 1 })
-    // ...wherever in the layout the pair happens to be.
-    expect(landed(open([HOUSE, PLAN, CHAT], 0))).toEqual({ routes: [HOUSE, PLAN, CHAT], focus: 2 })
+  test("a press asks navigation to go to the chat's place, once, and does nothing else", () => {
+    const { nav, asked } = doors()
+    focusAgent(nav, row())
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.found).toEqual({ page: CHAT })
+    expect(shape(asked[0]!.open!)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
+  })
+})
+
+describe("Alt + click, Alt + Shift + click, and Open beside", () => {
+  const doors = (routes: ReadonlyArray<Route>, focused: number) => {
+    const asked: Array<string> = []
+    const nav: BesideDoors = {
+      panes: () => routes.map((route) => ({ route: () => route })) as never,
+      focus: (index) => { asked.push(`focus ${index}`) },
+      focusIndex: () => focused,
+      openRight: (from, route, forceNew) => { asked.push(`right of ${from}${forceNew === true ? " anew" : ""}: ${JSON.stringify(route)}`) },
+    }
+    return { nav, asked }
+  }
+
+  test("the chat goes to the right of the pane with the caret, in the tab in front", () => {
+    const { nav, asked } = doors([HOUSE, INSTALL], 0)
+    besideAgent(nav, row())
+    expect(asked).toEqual([`right of 0: ${JSON.stringify(CHAT)}`])
   })
 
-  // A NOTE ALREADY OPEN IS THE PANE THE CHAT GOES BESIDE, rather than a
-  // second copy of it somewhere else: the conversation is a new column to the
-  // RIGHT of the note that is there, and no page anybody arranged is lost.
-  test("with the note open and no chat, the conversation opens beside that pane", () => {
-    expect(landed(open([HOUSE, PLAN, INSTALL], 0)))
-      .toEqual({ routes: [HOUSE, PLAN, CHAT, INSTALL], focus: 2 })
+  test("a chat already in a pane of this tab is focused there instead", () => {
+    const { nav, asked } = doors([HOUSE, CHAT], 0)
+    besideAgent(nav, row())
+    expect(asked).toEqual(["focus 1"])
   })
 
-  // NOTHING ABOUT THIS NOTE IS OPEN: the pane the press lands in becomes the
-  // note and the chat opens to its right, taking no neighbour's column.
-  test("with neither open, the pane pressed in becomes the note and the chat opens beside it", () => {
-    expect(landed(open([HOUSE, INSTALL], 1)))
-      .toEqual({ routes: [HOUSE, PLAN, CHAT], focus: 2 })
+  /** `Alt` + `Shift` is "a pane of its own" everywhere in the app, so it
+   *  opens one even where the chat is already drawn beside. */
+  test("Alt + Shift forces a new pane, drawn once or not", () => {
+    const { nav, asked } = doors([HOUSE, CHAT], 0)
+    besideAgent(nav, row(), true)
+    expect(asked).toEqual([`right of 0 anew: ${JSON.stringify(CHAT)}`])
+  })
+})
+
+describe("the next chat that needs you", () => {
+  const needs = (id: string) => row({ id, kind: "node", file: "house.olai", title: id, standing: "needs-you" })
+  const idle = (id: string) => row({ id, kind: "node", file: "house.olai", title: id })
+  const pressed = (seated: ReadonlyArray<Row>, front: string | undefined) => {
+    const asked: Array<string> = []
+    const nav: PressDoors = {
+      goTo: (found) => { if ("page" in found) asked.push(JSON.stringify(found.page)) },
+    }
+    focusNextNeeding(nav, seated, (one) => one.id === front)
+    return asked
+  }
+
+  test("goes to the next waiting chat after the one in front, wrapping", () => {
+    const list = [needs("a"), idle("b"), needs("c")]
+    expect(pressed(list, "a")).toEqual([JSON.stringify(chatRouteOf({ kind: "node", id: "c" }))])
+    expect(pressed(list, "c")).toEqual([JSON.stringify(chatRouteOf({ kind: "node", id: "a" }))])
   })
 
-  // THE CHAT ALONE IS ALREADY DRAWN: the press puts the note under the caret
-  // and goes to the conversation, which is the pair this switch asks for.
-  test("with the chat open and the note nowhere, the pressed pane becomes the note", () => {
-    expect(landed(open([HOUSE, CHAT], 0)))
-      .toEqual({ routes: [PLAN, CHAT], focus: 1 })
-  })
-
-  test("a chat that opens alone is a page, whatever is on screen", () => {
-    expect(chatTarget(row({ beside: false }), open([PLAN, CHAT], 0))).toEqual({ kind: "page", route: CHAT })
+  test("does nothing with none waiting", () => {
+    expect(pressed([idle("a"), idle("b")], "a")).toEqual([])
   })
 })

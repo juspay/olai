@@ -27,14 +27,14 @@ const SAID = selector(TESTID.fileDeleteSaid)
 const POLL_TIMEOUT = 5000
 
 const pressDelete = async (world: OlaiWorld): Promise<void> => {
-  await world.page.locator(VERB).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  await world.page.locator(VERB).click()
+  await world.wholeWindow().locator(VERB).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await world.wholeWindow().locator(VERB).click()
 }
 
 Then("both file deletion choices fit the screen", async function (this: OlaiWorld) {
   const width = await this.page.evaluate(() => innerWidth)
   for (const control of [VERB, CANCEL]) {
-    const box = await this.page.locator(control).boundingBox()
+    const box = await this.wholeWindow().locator(control).boundingBox()
     assert.ok(box, `${control} is visible`)
     assert.ok(box.x >= 0 && box.x + box.width <= width + 1,
       `${control} spans ${box.x}..${box.x + box.width} in a ${width}px screen`)
@@ -43,7 +43,7 @@ Then("both file deletion choices fit the screen", async function (this: OlaiWorl
 
 When("I press Delete file", async function (this: OlaiWorld) {
   await pressDelete(this)
-  await this.page.locator(ASKING).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(ASKING).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 /** …the SECOND press, which is the one that deletes. Named separately for the
@@ -51,15 +51,15 @@ When("I press Delete file", async function (this: OlaiWorld) {
  *  mean entirely different things, and a scenario that says so cannot be
  *  misread by whoever copies the pattern next. */
 When("I confirm deleting the file", async function (this: OlaiWorld) {
-  await this.page.locator(ASKING).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(ASKING).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await pressDelete(this)
   await this.waitForFrame()
 })
 
 When("I cancel deleting the file", async function (this: OlaiWorld) {
-  await this.page.locator(CANCEL).click()
+  await this.wholeWindow().locator(CANCEL).click()
   await this.waitUntil(
-    async () => (await this.page.locator(ASKING).count()) === 0,
+    async () => (await this.wholeWindow().locator(ASKING).count()) === 0,
     "the question is still up after Cancel",
   )
 })
@@ -67,7 +67,7 @@ When("I cancel deleting the file", async function (this: OlaiWorld) {
 Then(
   "the deletion asks {string}",
   async function (this: OlaiWorld, text: string) {
-    const line = this.page.locator(ASKING).first()
+    const line = this.wholeWindow().locator(ASKING).first()
     await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
     const said = (await line.innerText()).replace(/\s+/g, " ").trim()
     if (said !== text) {
@@ -101,7 +101,7 @@ Then(
   async function (this: OlaiWorld, text: string) {
     await this.waitUntil(
       async () => {
-        const lines = await this.page.locator(SAID).allInnerTexts()
+        const lines = await this.wholeWindow().locator(SAID).allInnerTexts()
         return lines.some((line) => line.replace(/\s+/g, " ").trim() === text)
       },
       `the file's delete to be refused ${JSON.stringify(text)}`,
@@ -111,11 +111,11 @@ Then(
 
 Then("the file's delete is not offered", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.page.locator(VERB).count()) === 0,
+    async () => (await this.wholeWindow().locator(VERB).count()) === 0,
     "a delete control is drawn where none belongs",
   )
 })
 
 Then("the file's delete is offered", async function (this: OlaiWorld) {
-  await this.page.locator(VERB).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(VERB).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })

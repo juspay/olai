@@ -99,7 +99,7 @@ Then("the document shows its own markdown source", async function (this: OlaiWor
 Then(
   "the document says its renderer never came",
   async function (this: OlaiWorld) {
-    const failed = this.page.locator(`${DOCUMENT_BODY}[data-markdown="failed"]`);
+    const failed = this.frontLane().locator(`${DOCUMENT_BODY}[data-markdown="failed"]`);
     await failed.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const text = await failed.innerText();
     assert.ok(
@@ -134,7 +134,7 @@ Then(
 Then("the document is waiting illegibly", async function (this: OlaiWorld) {
   await waitsIllegibly(
     this,
-    this.page.locator(`${DOCUMENT_BODY}${WAITING}`),
+    this.frontLane().locator(`${DOCUMENT_BODY}${WAITING}`),
     "the document",
   );
 });
@@ -147,7 +147,7 @@ Then("the document is not waiting", async function (this: OlaiWorld) {
   await this.documentBody().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await stopsWaiting(
     this,
-    this.page.locator(`${DOCUMENT_BODY}${WAITING}`),
+    this.wholeWindow().locator(`${DOCUMENT_BODY}${WAITING}`),
     "the document",
   );
 });
