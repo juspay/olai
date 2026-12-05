@@ -725,3 +725,52 @@ When("I move the palette cursor to {string}", async function(this: OlaiWorld, la
   }
   assert.fail(`the palette cursor did not reach ${label}`);
 });
+
+// ── the box's own shape ────────────────────────────────────────────────
+//
+// The dialog and its footer, which belong to the palette whatever step is
+// drawn in it: these were written in chat's `say_steps.ts`, where the quick
+// send box first needed them, and read nothing of chat's.
+
+/** THE BOX'S CAP on a wide window at the default text size: 490 px, the
+ *  height it had before the scrolling fix. Written down here, not read off
+ *  the page: the palette's dialog carries it as 27.25rem (`Palette.tsx`),
+ *  which is 490.5 px at the default size's 18 px root, the one size these
+ *  scenarios run at. */
+const BOX_CAP = 490;
+/** The palette's dialog, measured off the page. */
+const boxHeight = (world: OlaiWorld) =>
+  world.wholeWindow().locator(PALETTE).evaluate((palette) => palette.closest("dialog")!.getBoundingClientRect().height);
+
+Then("the box is no taller than its cap", async function (this: OlaiWorld) {
+  const height = await boxHeight(this);
+  assert.ok(height <= BOX_CAP + 1, `the box is ${Math.round(height)}px tall, past its ${BOX_CAP}px cap`);
+});
+
+/** ...and with more than it can hold, it stands AT its cap: a box that had
+ *  collapsed would pass the step above. */
+Then("the box reaches its cap", async function (this: OlaiWorld) {
+  const height = await boxHeight(this);
+  assert.ok(height >= BOX_CAP - 1, `the box is ${Math.round(height)}px tall, short of its ${BOX_CAP}px cap`);
+});
+
+Then("the box is shorter than its cap", async function (this: OlaiWorld) {
+  const height = await boxHeight(this);
+  assert.ok(height < BOX_CAP - 1, `the box is ${Math.round(height)}px tall, at its ${BOX_CAP}px cap`);
+});
+
+const footerOf = (world: OlaiWorld) => world.wholeWindow().locator(selector(TESTID.paletteFooter));
+
+Then("the palette's footer ends at the bottom of the box", async function (this: OlaiWorld) {
+  const at = await footerOf(this).evaluate((footer) => {
+    const dialog = footer.closest("dialog")!;
+    return { footer: footer.getBoundingClientRect().bottom,
+      box: dialog.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dialog).borderBottomWidth) };
+  });
+  assert.ok(Math.abs(at.footer - at.box) <= 1, `the footer ends at ${at.footer}px and the box at ${at.box}px`);
+});
+
+Then("the palette's footer is inside the window", async function (this: OlaiWorld) {
+  const at = await footerOf(this).evaluate((footer) => ({ bottom: footer.getBoundingClientRect().bottom, window: window.innerHeight }));
+  assert.ok(at.bottom <= at.window, `the footer ends ${Math.round(at.bottom - at.window)}px below the window`);
+});

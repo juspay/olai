@@ -255,17 +255,29 @@ const box = (world: OlaiWorld) => world.wholeWindow().locator(PALETTE);
 
 /** EVERY ELEMENT IN THE BOX THAT SCROLLS, the dialog included: allowed to
  *  scroll, and holding more than it shows. Named by its test id, or its tag
- *  where it has none. */
-Then("the Say turns are the one thing in the box that scrolls", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const scrolling = await box(this).evaluate((palette) => {
+ *  where it has none. One scan for both claims below — "the two turns are the
+ *  only one" and "there is none" are the same reading, answered differently. */
+const scrollersInBox = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  await world.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return await box(world).evaluate((palette) => {
     const dialog = palette.closest("dialog")!;
     return [dialog, ...dialog.querySelectorAll("*")].filter((element) => {
       const overflow = getComputedStyle(element).overflowY;
       return (overflow === "auto" || overflow === "scroll") && element.scrollHeight > element.clientHeight + 1;
     }).map((element) => element.getAttribute("data-testid") ?? element.tagName.toLowerCase());
   });
+};
+
+Then("the Say turns are the one thing in the box that scrolls", async function (this: OlaiWorld) {
+  const scrolling = await scrollersInBox(this);
   assert.deepEqual(scrolling, [TESTID.chatSayTurns], `what scrolls in the box is ${JSON.stringify(scrolling)}`);
+});
+
+/** NOTHING IN THE BOX SCROLLS: nothing in it that may scroll holds more than
+ *  it shows. With `the box does not scroll`, everything fits. */
+Then("nothing in the box scrolls", async function (this: OlaiWorld) {
+  const scrolling = await scrollersInBox(this);
+  assert.deepEqual(scrolling, [], `what holds more than it shows in the box is ${JSON.stringify(scrolling)}`);
 });
 
 /** NOTHING IN THE BOX REACHES PAST IT, whatever its overflow says. */
@@ -277,59 +289,8 @@ Then("the box does not scroll", async function (this: OlaiWorld) {
   assert.ok(at.height <= at.client + 1, `the box holds ${at.height}px in ${at.client}px`);
 });
 
-/** THE BOX'S CAP on a wide window at the default text size: 490 px, the
- *  height it had before the scrolling fix. Written down here, not read off
- *  the page: the palette's dialog carries it as 27.25rem
- *  (`olai-plugin-navigation`'s `Palette.tsx`), which is 490.5 px at the
- *  default size's 18 px root, the one size these scenarios run at. */
-const BOX_CAP = 490;
-const boxHeight = (world: OlaiWorld) =>
-  box(world).evaluate((palette) => palette.closest("dialog")!.getBoundingClientRect().height);
-Then("the box is no taller than its cap", async function (this: OlaiWorld) {
-  const height = await boxHeight(this);
-  assert.ok(height <= BOX_CAP + 1, `the box is ${Math.round(height)}px tall, past its ${BOX_CAP}px cap`);
-});
-
-/** ...and with more than it can hold, it stands AT its cap: a box that had
- *  collapsed would pass the step above. */
-Then("the box reaches its cap", async function (this: OlaiWorld) {
-  const height = await boxHeight(this);
-  assert.ok(height >= BOX_CAP - 1, `the box is ${Math.round(height)}px tall, short of its ${BOX_CAP}px cap`);
-});
-
-Then("the box is shorter than its cap", async function (this: OlaiWorld) {
-  const height = await boxHeight(this);
-  assert.ok(height < BOX_CAP - 1, `the box is ${Math.round(height)}px tall, at its ${BOX_CAP}px cap`);
-});
-
-/** NOTHING IN THE BOX SCROLLS: nothing in it that may scroll holds more than
- *  it shows. With `the box does not scroll`, everything fits. */
-Then("nothing in the box scrolls", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const scrolling = await box(this).evaluate((palette) => {
-    const dialog = palette.closest("dialog")!;
-    return [dialog, ...dialog.querySelectorAll("*")]
-      .filter((element) => element.scrollHeight > element.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(element).overflowY))
-      .map((element) => element.getAttribute("data-testid") ?? element.tagName.toLowerCase());
-  });
-  assert.deepEqual(scrolling, [], `what holds more than it shows in the box is ${JSON.stringify(scrolling)}`);
-});
-
-const footerOf = (world: OlaiWorld) => world.wholeWindow().locator(selector(NAV.paletteFooter));
-
-Then("the palette's footer ends at the bottom of the box", async function (this: OlaiWorld) {
-  const at = await footerOf(this).evaluate((footer) => {
-    const dialog = footer.closest("dialog")!;
-    return { footer: footer.getBoundingClientRect().bottom,
-      box: dialog.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dialog).borderBottomWidth) };
-  });
-  assert.ok(Math.abs(at.footer - at.box) <= 1, `the footer ends at ${at.footer}px and the box at ${at.box}px`);
-});
-
-Then("the palette's footer is inside the window", async function (this: OlaiWorld) {
-  const at = await footerOf(this).evaluate((footer) => ({ bottom: footer.getBoundingClientRect().bottom, window: window.innerHeight }));
-  assert.ok(at.bottom <= at.window, `the footer ends ${Math.round(at.bottom - at.window)}px below the window`);
-});
+// The box's CAP and the palette's FOOTER are the palette's own shape, and
+// their steps live with it (`olai-plugin-navigation`'s `palette_steps.ts`).
 
 /** NOTHING STANDS BETWEEN THE TYPED LINE AND THE TWO TURNS — the step's body
  *  starts under the box row, its rule line apart. */
