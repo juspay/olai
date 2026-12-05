@@ -28,6 +28,9 @@ export const TESTID = {
   /** THE REDIRECT the row tells a person to register, drawn only when it is
    *  knowable (`data-mail-redirect` carries the same string). */
   mailRedirect: "mail-redirect",
+  /** THE PER-CONVERSATION WAKE SWITCH — chat's wake slot as this plugin draws
+   *  it (`./browser/Wake.tsx`); `aria-checked` is the whole of its state. */
+  mailWakeSwitch: "mail-wake-switch",
 } as const
 
 import type {} from "@olai/ui-primitives/testids.ts"

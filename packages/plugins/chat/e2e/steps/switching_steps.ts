@@ -27,7 +27,6 @@ import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
 import { CHAT_INPUT, CHAT_PANEL, FRONT_LANE, type OlaiWorld } from "@olai/tests/harness/world.ts";
-import { TESTID } from "../../src/testids.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 import { CHAT_ENTRY, CHAT_PAGE, CHAT_TOOL_FOLD } from "../selectors.ts";
 import { chatRow, CHATS_ROSTER, CHATS_ROW } from "../chats_rows.ts";
@@ -71,8 +70,8 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
   }, {
     row: `${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", key)}`,
     front: FRONT_LANE,
-    page: `${selector(TESTID.chatPage)}${attr("data-item", key)}`,
-    entry: selector(TESTID.chatEntry),
+    page: `${CHAT_PAGE}${attr("data-item", key)}`,
+    entry: CHAT_ENTRY,
     key,
   });
   await world.page.mouse.click(point.x + point.width / 3, point.y + point.height / 2);
@@ -138,7 +137,7 @@ When("I time one press on each of the Chats rows {string} as {string}, each at m
  */
 Then("the tabs drawn ahead and laid out with their conversations number {int}", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
   const lanes = this.wholeWindow().locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "false")}${attr("data-laid-out", "true")}`)
-  const ready = lanes.filter({ has: this.wholeWindow().locator(`${selector(TESTID.chatPage)} ${CHAT_PANEL}[data-session-id]`) })
+  const ready = lanes.filter({ has: this.wholeWindow().locator(`${CHAT_PAGE} ${CHAT_PANEL}[data-session-id]`) })
   await this.waitUntil(async () => await ready.count() === count, `${count} tabs to be drawn ahead and laid out with their conversations`, 60_000);
   // ...and one frame more, so what the browser laid out is behind it.
   await this.waitForFrame();
@@ -208,14 +207,14 @@ When("I open the first tool detail in pane {int}", async function (this: OlaiWor
   assert.ok(id, "the tool fold sits in no transcript row");
   openedTool.set(this, id);
   await fold.click();
-  const opened = this.pane(index).locator(`${selector(TESTID.chatEntry)}${attr("data-entry-id", id)} ${CHAT_TOOL_FOLD}`);
+  const opened = this.pane(index).locator(`${CHAT_ENTRY}${attr("data-entry-id", id)} ${CHAT_TOOL_FOLD}`);
   await this.waitUntil(async () => await opened.getAttribute("aria-expanded") === "true", `the tool detail of ${id} to open in pane ${index}`);
 });
 
 Then("the first tool detail in pane {int} is still open", async function (this: OlaiWorld, index: number) {
   const id = openedTool.get(this);
   assert.ok(id, "open a tool detail first");
-  const opened = this.pane(index).locator(`${selector(TESTID.chatEntry)}${attr("data-entry-id", id)} ${CHAT_TOOL_FOLD}`);
+  const opened = this.pane(index).locator(`${CHAT_ENTRY}${attr("data-entry-id", id)} ${CHAT_TOOL_FOLD}`);
   assert.equal(await opened.getAttribute("aria-expanded"), "true", `the tool detail of ${id} is not open in pane ${index}`);
 });
 

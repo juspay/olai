@@ -37,6 +37,7 @@ import {
   AFTER_REFS,
   EDGE_DROP,
   EDGE_HIT,
+  EDGE_HIT_PROP,
   EDGE_PANEL,
   EDGE_SAID,
   EDGE_SEARCH,
@@ -153,7 +154,7 @@ Then(
       .locator(EDGE_HIT)
       .filter({ hasText: title })
       .first()
-      .locator(`[data-testid="edge-hit-prop"]${attr("data-key", key)}`);
+      .locator(`${EDGE_HIT_PROP}${attr("data-key", key)}`);
     await prop.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.equal((await prop.innerText()).trim(), `${key} ${value}`);
   },

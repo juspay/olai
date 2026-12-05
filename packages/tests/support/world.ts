@@ -795,6 +795,13 @@ export const PLUGIN_CONFIRM_KEEP = selector(TESTID.pluginConfirmKeep);
 export const PLUGINS_REFUSED = selector(TESTID.pluginsRefused);
 /** A row's config, as data under it. `data-config` is the key. */
 export const PLUGIN_CONFIG = `:is(${selector(TESTID.pluginConfig)}, ${selector(TESTID.pluginKnob)})`;
+/** THE TWO IDS THE INLINE CONTROLS REPLACED. Nothing draws them and no row's
+ *  table holds them — `plugin-inspector`'s `rows.test.ts` holds that as an
+ *  equality — so they cannot be built from one. They are here because a step
+ *  still asserts their ABSENCE, which is the one claim a retired name is still
+ *  worth making, and the harness is where a name two rows' steps spend lives. */
+export const PLUGIN_SUMMARY_GONE = `[data-testid="plugin-summary"]`;
+export const PLUGIN_DEFAULTS_GONE = `[data-testid="plugin-defaults"]`;
 /** THE SOURCE OF A PLUGIN THE VAULT DEFINES, drawn under the rows — the two
  *  halves as somebody wrote them, which is the thing a person is being asked to
  *  read. `data-plugin` is the word and `data-version` is the hash it is

@@ -10,20 +10,23 @@ import {
   PADI_FEED,
   PADI_FEED_FOOT,
   PADI_FEED_WRENCH,
+  PADI_PILL,
   POLL_TIMEOUT,
   SIDEBAR_BODY,
   SIDEBAR_FOOT,
   TRASH_LINK,
   type OlaiWorld,
 } from "@olai/tests/harness/world.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import { selector } from "@olai/web/testlib";
 import {
   VAULT_GROUP,
   VAULT_LINK,
 } from "../selectors.ts";
 
-/** The pill, spelled once: the readout's stepping stone is the same link
- *  `terminal_door_steps.ts` asserts its faces on. */
-const PADI_PILL = '[data-testid="padi"]'
+/** The feed, or the word it draws when there is nothing in it: the drawer is
+ *  up either way, and only then is a missing foot a fact about the foot. */
+const FEED_OR_EMPTY = `${selector(PLUGIN_TESTID.eventsFeed)}, ${selector(PLUGIN_TESTID.eventsEmpty)}`
 
 /** One row of the vault group, by file: the attribute is built the module's
  *  one way (`../support/selectors.ts`) — a file's name carries whatever a
@@ -52,7 +55,7 @@ Then("the drawer offers watch settings", async function(this: OlaiWorld) {
 })
 
 Then("the drawer has no foot", async function(this: OlaiWorld) {
-  await visible(this, '[data-testid="events-feed"], [data-testid="events-empty"]')
+  await visible(this, FEED_OR_EMPTY)
   await this.wholeWindow().locator(PADI_FEED_FOOT).waitFor({ state: "hidden", timeout: POLL_TIMEOUT })
   assert.equal(
     await this.wholeWindow().locator(PADI_FEED_FOOT).count(),

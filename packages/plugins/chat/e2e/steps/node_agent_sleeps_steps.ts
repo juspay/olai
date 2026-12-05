@@ -317,12 +317,14 @@ When("I press Tidy memory on the strip", async function (this: OlaiWorld) {
  * press; `aria-checked` IS the mark, so the wait after the press is the
  * assertion, and the words beside it are the same fact for a reader.
  *
- * THE SHAPE OF THE ROW THAT ALREADY HAD A SWITCH there, word for word, including
- * the literal testid: a plugin's own switch is addressed by its own name in the
- * row that owns it, and this is chat's.
+ * THE SHAPE OF THE ROW THAT ALREADY HAD A SWITCH there: a plugin's own switch
+ * is addressed by its own name in the row that owns it, and this is chat's —
+ * through chat's own table, so a rename is a type error here rather than a
+ * step that finds nothing.
  */
+const SLEEP_SWITCH = selector(TESTID.chatSleepSwitch);
 const switchSleep = async (world: OlaiWorld, on: boolean) => {
-  const button = world.chat('[data-testid="chat-sleep-switch"]');
+  const button = world.chat(SLEEP_SWITCH);
   await world.waitUntil(async () => await button.count() === 1, "the sleep switch in the strip");
   if ((await button.getAttribute("aria-checked") === "true") !== on) await (await world.uncover(button)).click();
   await world.waitUntil(
@@ -340,11 +342,11 @@ When("I switch sleep when idle off for this conversation", async function (this:
 });
 
 Then("sleep when idle is on for this conversation", async function (this: OlaiWorld) {
-  assert.equal(await this.chat('[data-testid="chat-sleep-switch"]').getAttribute("aria-checked"), "true");
+  assert.equal(await this.chat(SLEEP_SWITCH).getAttribute("aria-checked"), "true");
 });
 
 Then("sleep when idle is off for this conversation", async function (this: OlaiWorld) {
-  assert.equal(await this.chat('[data-testid="chat-sleep-switch"]').getAttribute("aria-checked"), "false");
+  assert.equal(await this.chat(SLEEP_SWITCH).getAttribute("aria-checked"), "false");
 });
 
 /** HOW MANY PASSES A SCENARIO HAS SEEN on a node, so the next "has been

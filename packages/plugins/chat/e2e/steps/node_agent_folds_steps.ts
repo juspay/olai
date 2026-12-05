@@ -19,6 +19,8 @@ import {
   ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
 import {
+  CHAT_SESSION_LIST,
+  CHAT_SESSIONS,
   CHAT_TRANSCRIPT,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -322,10 +324,10 @@ When("I return to the conversation's outline", async function(this: OlaiWorld) {
 });
 Then("the history picker on {string} is still open", async function(this: OlaiWorld, node: string) {
   const fold = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);
-  const trigger = fold.locator('[data-testid="chat-sessions"]');
+  const trigger = fold.locator(CHAT_SESSIONS);
   await trigger.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await trigger.getAttribute("aria-expanded"), "true", "the history picker shut under a roster frame");
-  await fold.locator('[data-testid="chat-session-list"]').waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await fold.locator(CHAT_SESSION_LIST).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("node agent {string} is folded", async function(this: OlaiWorld, node: string) {
   await fold(this, node).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
@@ -338,7 +340,8 @@ Then("the fold on {string} holds its transcript and composer", async function(th
   await owned.locator(CHAT_INPUT).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await owned.locator(CHAT_TRANSCRIPT).count(), 1);
   assert.equal(await owned.locator(CHAT_PANEL).count(), 1);
-  assert.ok(await owned.evaluate((el, id) => el.closest('[data-testid="node"]')?.getAttribute("data-node-id") === id, this.nodeId(node)));
+  assert.ok(await owned.evaluate((el, node) => el.closest(node.selector)?.getAttribute("data-node-id") === node.id,
+    { selector: selector(PLUGIN_TESTID.node), id: this.nodeId(node) }));
 });
 
 When("I point at row {string} in outline {string}", async function(this: OlaiWorld, node: string, file: string) {

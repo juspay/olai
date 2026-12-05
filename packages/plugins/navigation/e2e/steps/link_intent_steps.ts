@@ -1,7 +1,22 @@
 import * as assert from "node:assert/strict"
 import { Given, When, Then } from "@olai/tests/harness/runner.ts"
-import { attr } from "@olai/tests/harness/world.ts"
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
+import { attr, DESC, PALETTE_ITEM, SEE_REFS, ZOOM } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
+import { selector } from "@olai/web/testlib"
+
+const TOC = selector(PLUGIN_TESTID.toc)
+const TOC_LINK = selector(PLUGIN_TESTID.tocLink)
+const BACKLINKS = selector(PLUGIN_TESTID.backlinks)
+const BREADCRUMBS = selector(PLUGIN_TESTID.breadcrumbs)
+const RAIL_TRASH = selector(PLUGIN_TESTID.railTrash)
+const LINK_PREVIEW = selector(PLUGIN_TESTID.linkPreview)
+const CHAT_SAID = selector(PLUGIN_TESTID.chatSaid)
+const CHAT_NODE_REF = selector(PLUGIN_TESTID.chatNodeRef)
+const AGENT_ROW = selector(PLUGIN_TESTID.agentRow)
+const AGENT_STANDING = selector(PLUGIN_TESTID.agentStanding)
+const NODE_GUTTER = selector(PLUGIN_TESTID.nodeGutter)
+const NOTE_MARK = selector(PLUGIN_TESTID.noteMark)
 
 /** Each surface's link — in the tab in front where the surface is a page's
  *  own (a tab behind may draw the same page), in the window where it is the
@@ -9,24 +24,24 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 const link = (world: OlaiWorld, surface: string) => {
   const page = world.frontLane()
   switch (surface) {
-    case "note": return page.locator('[data-testid="desc"] a').getByText("target", { exact: true }).first()
-    case "see": return page.locator('[data-testid="see-refs"] a').first()
-    case "bullet": return page.locator('[data-testid="zoom"]').first()
+    case "note": return page.locator(`${DESC} a`).getByText("target", { exact: true }).first()
+    case "see": return page.locator(`${SEE_REFS} a`).first()
+    case "bullet": return page.locator(ZOOM).first()
     case "title": return page.locator('[data-node-id="title-link"] a[href="/#preview-target"]').first()
     case "document": return page.getByRole("link", { name: "target row", exact: true }).first()
-    case "toc": return page.locator('[data-testid="toc-link"]').getByText("End", { exact: true }).first()
-    case "backlink": return page.locator('[data-testid="backlinks"] a[href="/#preview-source"]').first()
-    case "breadcrumb": return page.locator('[data-testid="breadcrumbs"] a[href="/#preview-target"]').first()
-    case "palette": return world.wholeWindow().locator('[data-testid="palette-item"][href="/#preview-target"]').first()
+    case "toc": return page.locator(TOC_LINK).getByText("End", { exact: true }).first()
+    case "backlink": return page.locator(`${BACKLINKS} a[href="/#preview-source"]`).first()
+    case "breadcrumb": return page.locator(`${BREADCRUMBS} a[href="/#preview-target"]`).first()
+    case "palette": return world.wholeWindow().locator(`${PALETTE_ITEM}[href="/#preview-target"]`).first()
     case "files-rail": return world.wholeWindow().getByTestId("rail-files")
     case "dated": return page.locator('[data-node-id="dated-link"] a[href="/#preview-target"]').first()
-    case "rail": return world.wholeWindow().locator('[data-testid="rail-trash"]').first()
-    case "card": return world.wholeWindow().locator('[data-testid="link-preview"] a').getByText("nested", { exact: true }).first()
+    case "rail": return world.wholeWindow().locator(RAIL_TRASH).first()
+    case "card": return world.wholeWindow().locator(`${LINK_PREVIEW} a`).getByText("nested", { exact: true }).first()
     case "html": return page.frameLocator('iframe').first().getByRole("link", { name: "target row", exact: true })
-    case "chat-written": return page.locator('[data-testid="chat-said"] a').getByText("the order row", { exact: true }).last()
-    case "chat-code": return page.locator('[data-testid="chat-said"] a[data-node-chip]').filter({ hasText: "order" }).last()
-    case "chat-reference": return page.locator('[data-testid="chat-node-ref"][href="/#order"]').last()
-    case "roster": return world.wholeWindow().locator('[data-testid="agent-row"][data-agent="kitchen"]').first()
+    case "chat-written": return page.locator(`${CHAT_SAID} a`).getByText("the order row", { exact: true }).last()
+    case "chat-code": return page.locator(`${CHAT_SAID} a[data-node-chip]`).filter({ hasText: "order" }).last()
+    case "chat-reference": return page.locator(`${CHAT_NODE_REF}[href="/#order"]`).last()
+    case "roster": return world.wholeWindow().locator(`${AGENT_ROW}[data-agent="kitchen"]`).first()
     case "heading": return page.getByRole("link", { name: "the end", exact: true }).first()
     default: throw new Error(`Unknown surface ${surface}`)
   }
@@ -84,7 +99,7 @@ Given("the unified document links are served", function(this: OlaiWorld) {
 Given("I prepare the unified {string} surface", async function(this: OlaiWorld, surface: string) {
   if (["document", "heading", "toc"].includes(surface)) {
     await this.open("/intent.md")
-    if (surface === "toc" && !(await this.frontLane().getByTestId("toc").getAttribute("open") !== null)) await this.frontLane().locator('[data-testid="toc"] summary').click()
+    if (surface === "toc" && !(await this.frontLane().getByTestId(PLUGIN_TESTID.toc).getAttribute("open") !== null)) await this.frontLane().locator(`${TOC} summary`).click()
   } else if (surface === "title") await this.open("/preview.olai")
   else if (surface === "html") await this.open("/intent.html")
   else if (surface === "backlink") {
@@ -163,9 +178,9 @@ Given("local fragment examples are served", function(this: OlaiWorld) {
   this.writeServed(LOCAL_DOCUMENT, LOCAL_FRAGMENTS)
 })
 Then("the local {string} fragment stays in its content", async function(this: OlaiWorld, kind: string) {
-  const root = kind.startsWith("chat") ? this.frontLane().locator('[data-testid="chat-said"]').last()
+  const root = kind.startsWith("chat") ? this.frontLane().locator(CHAT_SAID).last()
     : kind.startsWith("document") ? this.documentBody()
-    : this.frontLane().locator('[data-node-id="preview-source"] [data-testid="desc"]').last()
+    : this.frontLane().locator(`[data-node-id="preview-source"] ${DESC}`).last()
   const anchor = kind.includes("footnote") ? root.locator('a[data-footnote-ref]').first() : root.getByRole("link", { name: "local", exact: true })
   await anchor.waitFor({ state: "visible" })
   assert.ok((await anchor.getAttribute("href"))?.startsWith("#"))
@@ -192,7 +207,7 @@ Given("a dated title link is served", function(this: OlaiWorld) {
   this.writeServed("preview.olai", [...rows, { id: "dated-link", ord: "b0", title: "[Dated target](/#preview-target)", date: "2026-10-04", todo: "2026-10-04" }].map(row => JSON.stringify(row)).join("\n"))
 })
 Then("the dated link leaves its row unselected on Ctrl-click", async function(this: OlaiWorld) {
-  const row = this.frontLane().locator('[data-node-id="dated-link"] [data-testid="node-gutter"]').first()
+  const row = this.frontLane().locator(`[data-node-id="dated-link"] ${NODE_GUTTER}`).first()
   const before = await row.getAttribute("data-active")
   const anchor = link(this, "dated")
   await anchor.evaluate(el => window.addEventListener("click", event => event.preventDefault(), { once: true }))
@@ -222,7 +237,7 @@ Given("a relative row link is served in a nested outline", function(this: OlaiWo
   this.writeServed("sub/deep.olai", JSON.stringify({ id: "nested-target", ord: "a0", title: "Nested target" }))
 })
 When("I click the relative row link", async function(this: OlaiWorld) {
-  await this.frontLane().locator('[data-node-id="nested-source"] [data-testid="desc"] a').getByText("sibling row", { exact: true }).first().click()
+  await this.frontLane().locator(`[data-node-id="nested-source"] ${DESC} a`).getByText("sibling row", { exact: true }).first().click()
 })
 Then("no page says it was not found", async function(this: OlaiWorld) {
   assert.equal(await this.wholeWindow().getByText("Page not found", { exact: true }).count(), 0)
@@ -230,13 +245,13 @@ Then("no page says it was not found", async function(this: OlaiWorld) {
 
 When("I open local fragments at {string}", async function(this: OlaiWorld, address: string) {
   await this.open(address)
-  if (!address.startsWith("/zoom/") && address !== `/${LOCAL_DOCUMENT}`) await this.frontLane().locator('[data-node-id="preview-source"] [data-testid="note-mark"]').click()
+  if (!address.startsWith("/zoom/") && address !== `/${LOCAL_DOCUMENT}`) await this.frontLane().locator(`[data-node-id="preview-source"] ${NOTE_MARK}`).click()
 })
 Then("the files sidebar remains collapsed", async function(this: OlaiWorld) {
   assert.equal(await this.wholeWindow().getByTestId("sidebar-collapse").isVisible(), false)
 })
 Then("the roster has not unfolded the conversation", async function(this: OlaiWorld) {
-  assert.equal(await this.frontLane().locator('[data-testid="agent-standing"][data-agent="kitchen"]').getAttribute("aria-expanded"), "false")
+  assert.equal(await this.frontLane().locator(`${AGENT_STANDING}[data-agent="kitchen"]`).getAttribute("aria-expanded"), "false")
 })
 Then("holding the dated link does not open the row menu", async function(this: OlaiWorld) {
   await this.hold(link(this, "dated"))

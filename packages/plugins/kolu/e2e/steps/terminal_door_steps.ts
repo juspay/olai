@@ -24,18 +24,22 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 
 import { attr } from "@olai/tests/harness/selectors.ts";
 
-import { APP_HEADER, type OlaiWorld, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { APP_HEADER, type OlaiWorld, POLL_TIMEOUT, PROP, PROP_VALUE } from "@olai/tests/harness/world.ts";
+
+import { selector } from "@olai/web/testlib";
+
+import { TESTID } from "../../src/testids.ts";
 
 import { pipGlyph } from "@kolu/solid-statepip/pipVariant";
 
 /** The pip glyph a row running Antigravity CLI draws: kolu#2443's kind word. */
 const ANTIGRAVITY = "antigravity";
 
-const BLOCK = `[data-testid="terminal-block"]`;
+const BLOCK = selector(TESTID.terminalBlock);
 const ROW = `[data-dock-row]`;
-const SAYS = `[data-testid="terminal-says"]`;
-const PANE = `[data-testid="terminal-pane"]`;
-const SCREEN = `[data-testid="terminal-screen"]`;
+const SAYS = selector(TESTID.terminalSays);
+const PANE = selector(TESTID.terminalPane);
+const SCREEN = selector(TESTID.terminalScreen);
 
 /** The block on ONE node's `terminal` property. Scoped through the row rather
  *  than found globally: a page draws several, and a bare `terminal-block` would
@@ -148,9 +152,9 @@ Then(
     // THE OTHER HALF OF THE ABSENT STATE, and the half a reader of a disabled
     // serve actually cares about: the record is untouched. A value that vanished
     // with the plugin would be the display deciding a fact stopped being one.
-    const chip = this.node(id).locator(`[data-testid="prop"][data-key="terminal"]`).first();
+    const chip = this.node(id).locator(`${PROP}${attr("data-key", "terminal")}`).first();
     await chip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const drawn = await chip.locator(`[data-testid="prop-value"]`).first().textContent();
+    const drawn = await chip.locator(PROP_VALUE).first().textContent();
     assert.ok(
       drawn !== null && drawn.trim() !== "",
       `${id} should still draw its terminal value as text — it drew ${JSON.stringify(drawn)}`,
@@ -168,7 +172,7 @@ Then(
     const value = await blockOn(this, id).getAttribute("data-terminal");
     assert.ok(value !== null && value !== "", `the ${id} block should name its terminal`);
     const drawn = await blockOn(this, id)
-      .locator(`[data-testid="prop-value"]`)
+      .locator(PROP_VALUE)
       .first()
       .textContent();
     assert.equal(drawn?.trim(), value);
@@ -229,7 +233,7 @@ Then(
 
 // ── the header's padi readout ────────────────────────────────────────────
 
-const PADI = `[data-testid="padi"]`;
+const PADI = selector(TESTID.padi);
 
 Then(
   "the padi indicator says {string}",
@@ -300,7 +304,7 @@ Then(
       (await pane.getAttribute("class"))?.includes("olai-live"),
       "the pane should wear the solid live border",
     );
-    assert.equal(await pane.locator(`[data-testid="terminal-live"]`).count(), 1);
+    assert.equal(await pane.locator(selector(TESTID.terminalLive)).count(), 1);
   },
 );
 

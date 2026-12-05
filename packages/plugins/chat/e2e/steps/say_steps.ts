@@ -9,8 +9,9 @@ import assert from "node:assert/strict";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
-import { PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts";
+import { FRONT_LANE, PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID as NAV } from "olai-plugin-navigation/testids";
+import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 import { TESTID } from "../../src/testids.ts";
 import { chatRow, revealChat } from "../chats_rows.ts";
 import { titleOf } from "@olai/tests/harness/dragging.ts";
@@ -25,17 +26,20 @@ const SUBMIT = selector(NAV.paletteSubmit);
 /** Where the window is: its address, which lane is in front, how many lanes
  *  there are, and which pane of the lane in front is focused — the pane the
  *  caret goes back to — which is what a send that "stays" must leave as it
- *  was. */
-const whereAmI = async (world: OlaiWorld) => world.page.evaluate(() => {
-  const lanes = [...document.querySelectorAll('[data-testid="lane"]')];
-  const front = lanes.find((lane) => lane.getAttribute("data-lane-front") === "true") ?? document.body;
+ *  was.
+ *
+ *  The three selectors are handed in, because the inside of `evaluate` is
+ *  where a spelling of one hides from every guard the suite has. */
+const whereAmI = async (world: OlaiWorld) => world.page.evaluate(({ lane, front, pane }) => {
+  const lanes = [...document.querySelectorAll(lane)];
+  const inFront = lanes.find((one) => one.matches(front)) ?? document.body;
   return {
     href: location.href,
-    front: lanes.indexOf(front),
+    front: lanes.indexOf(inFront),
     lanes: lanes.length,
-    pane: front.querySelector('[data-pane][data-pane-focused="true"]')?.getAttribute("data-pane") ?? null,
+    pane: inFront.querySelector(pane)?.getAttribute("data-pane") ?? null,
   };
-});
+}, { lane: selector(LAYOUT.lane), front: FRONT_LANE, pane: `[data-pane]${attr("data-pane-focused", "true")}` });
 const noted = new WeakMap<OlaiWorld, Awaited<ReturnType<typeof whereAmI>>>();
 
 When("I press Say on the Chats row {string}", async function (this: OlaiWorld, name: string) {

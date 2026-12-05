@@ -8,7 +8,7 @@ import * as assert from "node:assert";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Then, When } from "@olai/tests/harness/runner.ts";
-import { PLUGIN_CONFIRM, PLUGIN_CONFIRM_OFF, PLUGIN_SWITCH, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { PALETTE, PLUGIN_CONFIRM, PLUGIN_CONFIRM_OFF, PLUGIN_SWITCH, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 interface Hand {
@@ -153,7 +153,7 @@ When("the settings file switches the row {string} {word}", function (this: OlaiW
 /** The palette's overlay is gone with the row that draws it — not closed. */
 Then("the palette is not drawn", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.wholeWindow().locator('[data-testid="palette"]').count()) === 0,
+    async () => (await this.wholeWindow().locator(PALETTE).count()) === 0,
     "the palette's overlay to leave with its layout",
     60_000,
   );

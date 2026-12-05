@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { Given, When, Then } from "@olai/tests/harness/runner.ts"
 import { TESTID } from "@olai/tests/harness/testids.ts"
 import { selector } from "@olai/web/testlib"
-import { attr, POLL_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts"
+import { attr, PLUGIN_DEFAULTS_GONE, PLUGIN_SUMMARY_GONE, POLL_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts"
 import type { Locator } from "@olai/tests/harness/playwright.ts"
 
 /** A row's disclosure: the name button, which only a row with something to
@@ -37,7 +37,7 @@ export const openServerSection = async (world: OlaiWorld): Promise<Locator> => {
  * naming the group, since a shell remount can redraw the group around it.
  */
 export const shownLine = async (world: OlaiWorld, name: string): Promise<Locator> => {
-  const row = world.pluginsPanel().locator(`[data-testid="prefs-row"]${attr("data-pref", `plugin-${name}`)}`)
+  const row = world.pluginsPanel().locator(`${selector(TESTID.prefsRow)}${attr("data-pref", `plugin-${name}`)}`)
   await row.waitFor({ state: "attached", timeout: POLL_TIMEOUT })
   const opened = await row.evaluate((el) => {
     const details = el.closest("details")
@@ -110,7 +110,7 @@ Then("the plugin {string} line reads {string} beside its labelled enable switch"
   // being it, which is also WCAG 2.5.3's rule about the visible words.
   assert.equal(await line.getByRole("switch", { name: new RegExp(`^Enable ${label}\\b`) }).count(), 1)
   assert.equal(await line.locator(".plugins-status").count(), 0)
-  assert.equal(await row.locator('[data-testid="plugin-summary"], [data-testid="plugin-defaults"]').count(), 0)
+  assert.equal(await row.locator(`${PLUGIN_SUMMARY_GONE}, ${PLUGIN_DEFAULTS_GONE}`).count(), 0)
 })
 When("I focus the enable switch for {string}", async function(this: OlaiWorld, name: string) {
   await (await this.showPluginRow(name)).locator(selector(TESTID.pluginSwitch)).focus()
@@ -247,7 +247,7 @@ Then("the plugins panel remains open", async function(this: OlaiWorld) {
 Then("the plugin {string} is off without prose", async function(this: OlaiWorld, name: string) {
   const row = await this.showPluginRow(name)
   await this.waitUntil(async () => await row.locator(selector(TESTID.pluginSwitch)).getAttribute("aria-checked") === "false", "the off switch")
-  assert.equal(await row.locator('[data-testid="prefs-hint"]').count(), 0)
+  assert.equal(await row.locator(selector(TESTID.prefsHint)).count(), 0)
   assert.equal(await row.getAttribute("data-off"), "true")
 })
 Then("the plugin {string} has a session-only switch ring", async function(this: OlaiWorld, name: string) {

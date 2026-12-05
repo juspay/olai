@@ -54,7 +54,9 @@ import {
   PLUGIN_CONFIRM,
   PLUGIN_CONFIRM_KEEP,
   PLUGIN_CONFIRM_OFF,
+  PLUGIN_DEFAULTS_GONE,
   PLUGIN_GROUP,
+  PLUGIN_SUMMARY_GONE,
   PLUGIN_SWITCH,
   PLUGINS_PANEL,
   PLUGINS_REFUSED,
@@ -155,8 +157,8 @@ Then("the preferences panel has the focus", async function (this: OlaiWorld) {
  * asking is that the cycle's ends join up to the trigger.
  */
 const endControl = (world: OlaiWorld, which: "first" | "last"): Promise<string> =>
-  world.page.evaluate((end) => {
-    const panel = document.querySelector('[data-testid="prefs-panel"]');
+  world.page.evaluate(([end, panelSelector]) => {
+    const panel = document.querySelector(panelSelector);
     const controls = [
       ...(panel?.querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
@@ -167,7 +169,7 @@ const endControl = (world: OlaiWorld, which: "first" | "last"): Promise<string> 
     const id = el.getAttribute("data-testid");
     const value = el.getAttribute("data-value");
     return `${id ?? el.tagName.toLowerCase()}${value === null ? "" : `=${value}`}`;
-  }, which);
+  }, [which, PREFS_PANEL] as const);
 
 Then(
   "the {word} control in the preferences has the focus",
@@ -267,10 +269,10 @@ Then("the preferences panel fits the screen", async function (this: OlaiWorld) {
     box.y >= -1 && box.y + box.height <= viewport.height + 1,
     `the panel spans y=${Math.round(box.y)}..${Math.round(box.y + box.height)} on a ${viewport.height}px screen — it should scroll inside itself`,
   );
-  const measured = await panel.evaluate((el) => {
+  const measured = await panel.evaluate((el, rowSelector) => {
     const edge = el.getBoundingClientRect();
     const outside = [
-      ...el.querySelectorAll<HTMLElement>('[data-testid="prefs-row"], button, select, input'),
+      ...el.querySelectorAll<HTMLElement>(`${rowSelector}, button, select, input`),
     ]
       .map((one) => ({ one, at: one.getBoundingClientRect() }))
       .filter(({ at }) => at.width > 0 && (at.left < edge.left - 1 || at.right > edge.right + 1))
@@ -283,7 +285,7 @@ Then("the preferences panel fits the screen", async function (this: OlaiWorld) {
       page: document.documentElement.scrollWidth > window.innerWidth + 1,
       outside,
     };
-  });
+  }, PREFS_ROW);
   assert.ok(!measured.overflows, "the panel scrolls sideways");
   assert.ok(!measured.page, "the page scrolls sideways with the panel open");
   assert.deepStrictEqual(measured.outside, [], "a row or a control sits past the panel's edge");
@@ -1564,30 +1566,30 @@ Then("the plugins panel shows no refusal", async function (this: OlaiWorld) {
 
 Then("the plugin {string} has inline controls", async function (this: OlaiWorld, plugin: string) {
   const row = await detailOf(this, plugin);
-  assert.equal(await row.locator('[data-testid="plugin-defaults"], [data-testid="plugin-summary"]').count(), 0);
-  const knobs = row.locator('[data-testid="plugin-knob"]');
+  assert.equal(await row.locator(`${PLUGIN_DEFAULTS_GONE}, ${PLUGIN_SUMMARY_GONE}`).count(), 0);
+  const knobs = row.locator(selector(TESTID.pluginKnob));
   assert.ok(await knobs.count() > 0);
   for (const knob of await knobs.all()) assert.equal(await knob.isVisible(), true);
 });
 Then("the plugin {string} marks {string} as authored by {string}", async function (this: OlaiWorld, plugin: string, key: string, author: string) {
   const row = await detailOf(this, plugin);
   await this.waitUntil(async () => await row.locator(`${PLUGIN_CONFIG}${attr("data-config", key)}`).getAttribute("data-set-by") === author, "the author mark");
-  const knob = row.locator(`[data-testid="plugin-knob"]${attr("data-config", key)}`);
+  const knob = row.locator(`${selector(TESTID.pluginKnob)}${attr("data-config", key)}`);
   if (await knob.count()) {
-    assert.equal(await knob.locator('[data-testid="plugin-source"]').count(), author === "vault" ? 1 : 0);
+    assert.equal(await knob.locator(selector(TESTID.pluginSource)).count(), author === "vault" ? 1 : 0);
     if (author === "vault") {
       // The dot is a mark, so the sentence it stands for is a visually hidden
       // twin beside it rather than a `title` only a pointer could reach.
       assert.equal(
-        (await knob.locator('[data-testid="plugin-source"] + span').textContent())?.trim(),
+        (await knob.locator(`${selector(TESTID.pluginSource)} + span`).textContent())?.trim(),
         "set in Settings.olai",
       );
-      assert.equal(await knob.locator('[data-testid="plugin-reset"]').isVisible(), true);
+      assert.equal(await knob.locator(selector(TESTID.pluginReset)).isVisible(), true);
     }
   }
 });
 When("I follow the policy link for {string}", async function (this: OlaiWorld, plugin: string) {
-  await (await detailOf(this, plugin)).locator('[data-testid="plugin-config-link"]').click();
+  await (await detailOf(this, plugin)).locator(selector(TESTID.pluginConfigLink)).click();
 });
 Then("the policy link targets node {string}", async function (this: OlaiWorld, node: string) {
   await this.waitUntil(async () => this.page.url().includes(node), "the policy node in the address");
@@ -1595,7 +1597,7 @@ Then("the policy link targets node {string}", async function (this: OlaiWorld, n
 Then("the plugin {string} has no policy link", async function (this: OlaiWorld, plugin: string) {
   // No panel means no link. Navigation being off takes the bar with it.
   if ((await this.pluginsPanel().count()) === 0) return;
-  await (await shownRow(this, plugin)).locator('[data-testid="plugin-config-link"]').waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await (await shownRow(this, plugin)).locator(selector(TESTID.pluginConfigLink)).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 Then("the plugin {string} keeps its control visible when {string} becomes {string}", async function (this: OlaiWorld, plugin: string, key: string, value: string) {
   await this.waitUntil(async () => await configurationValue((await detailOf(this, plugin)).locator(`${PLUGIN_CONFIG}${attr("data-config", key)}`)) === value, "the new default reading");

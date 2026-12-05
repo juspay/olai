@@ -20,8 +20,12 @@
  * world's page and is not what this is about. The world itself is where the
  * two names are made, so it is the one file that reads the page bare.
  *
- * A read inside `page.evaluate` is not seen here: one that looks for page
- * content is handed the page in front as its root instead.
+ * A read inside `page.evaluate` is not read here at all — it is a string this
+ * file never parses — so a selector used in there comes IN as an argument of
+ * `evaluate`, built outside it from a testid table. That is the second rule
+ * below: a `data-testid` selector written out as text is a spelling of a
+ * name whose owner cannot see it, and a step that looks for page content
+ * inside `evaluate` is handed the page in front as its root.
  */
 
 import { expect, test } from "bun:test";
@@ -46,6 +50,25 @@ test("no step or helper reads the world's page without saying which reading it m
       // NAMED BY WHAT IT READS: the stripped text has lost its block
       // comments, so a line number here would not be the file's.
       return [...code.matchAll(BARE)].map((hit) => `${file}: ${code.slice(hit.index, hit.index + 80).replace(/\s+/g, " ")}`);
+    });
+  expect(found).toEqual([]);
+});
+
+/** A selector spelled as text: `[data-testid="lane"]`, wherever it is
+ *  written. The id belongs to the row that draws it, and `selector()` off
+ *  that row's own table is the one spelling the compiler checks. */
+const WRITTEN_OUT = /\[data-testid="/g;
+
+/** Where the spellings are allowed to be: each row's own selector file, and
+ *  the world, which is the harness's. */
+const SELECTOR_FILES = /^packages\/(plugins\/[^/]+\/e2e\/selectors|tests\/support\/world)\.ts$/;
+
+test("no step or helper writes a data-testid selector out as text", () => {
+  const found = tracked(import.meta.filename)
+    .filter((file) => READERS.test(file) && !SELECTOR_FILES.test(file) && exists(file))
+    .flatMap((file) => {
+      const code = withoutComments(read(file));
+      return [...code.matchAll(WRITTEN_OUT)].map((hit) => `${file}: ${code.slice(hit.index, hit.index + 60).replace(/\s+/g, " ")}`);
     });
   expect(found).toEqual([]);
 });

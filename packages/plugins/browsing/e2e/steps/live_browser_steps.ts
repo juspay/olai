@@ -14,14 +14,14 @@ import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { After, Given, Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
-import { HYDRATION_TIMEOUT, POLL_TIMEOUT, SIDEBAR_BODY, SIDEBAR_RAIL } from "@olai/tests/harness/world.ts"
+import { HYDRATION_TIMEOUT, PANE, POLL_TIMEOUT, SIDEBAR_BODY, SIDEBAR_RAIL } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { TESTID as CHAT } from "olai-plugin-chat/testids"
 import { TESTID } from "olai-plugin-browsing/testids"
 
 const id = (name: string) => attr("data-testid", name)
 const paneAt = (world: OlaiWorld, index: number) =>
-  world.frontLane().locator(`[data-testid="pane"]${attr("data-pane", String(index))}`)
+  world.frontLane().locator(`${PANE}${attr("data-pane", String(index))}`)
 const pageIn = (world: OlaiWorld, index: number) => paneAt(world, index).locator(id(TESTID.browserPage))
 
 /** The pages a scenario drives: a button that renames the tab, and a box
