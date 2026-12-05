@@ -37,10 +37,10 @@
  */
 
 import { expect, test, spyOn } from "bun:test"
-import { type Accessor, createRoot, createSignal, flush, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, flush, untrack } from "solid-js"
 
 import type { FileKindsState } from "../file-surface.ts"
-import { wikilinkPath, type BrokenFile } from "@olai/format"
+import { fileKind, wikilinkPath, type BrokenFile, type Claims } from "@olai/format"
 import { TEST_CLAIMS } from "@olai/format/testlib/claims"
 import type { Head, Manifest } from "../wire.ts"
 import type { CollectionFoldOptions } from "@kolu/surface/solid"
@@ -153,6 +153,7 @@ const live = () => {
        *  one before them both. */
       publishClaims: (claims: FileKindsState | null) => { publishClaims(claims); flush() },
       claims: directory.claims,
+      asked: directory.asked,
       kindOf: directory.kindOf,
       outlineRow: directory.outlineRow,
       reads: () => reads,
@@ -686,5 +687,79 @@ test("a file-kinds frame that repeats the last one hands back the very table and
   expect(directory.names()).toBe(names)
   directory.publishClaims({ ...frame(), claims: frame().claims.filter((claim) => claim.kind !== "csv") })
   expect(directory.claims()).not.toBe(table)
+  directory.stop()
+})
+
+/** The claims frame every keyed case starts from: the test table, as the
+ *  cell carries it — fresh objects each time, as the wire's are. */
+const kindsFrame = (without?: string): FileKindsState => ({
+  claims: [...TEST_CLAIMS.byKind.values()].filter((claim) => claim.kind !== without).map((claim) => ({ ...claim })),
+  outlineRow: "outlines",
+})
+
+/** A memo per question, each counting how often it ran — the shape of a
+ *  drawing asking the directory one thing. */
+const counted = (directory: Live, questions: Record<string, (claims: Claims) => unknown>) => {
+  const runs: Record<string, number> = {}
+  const stop = createRoot((dispose) => {
+    for (const [name, question] of Object.entries(questions)) {
+      runs[name] = 0
+      const memo = createMemo(() => {
+        runs[name] = (runs[name] ?? 0) + 1
+        return directory.asked(question)
+      })
+      createEffect(memo, () => {})
+    }
+    return dispose
+  })
+  flush()
+  const since = (fn: () => void): Record<string, number> => {
+    const before = { ...runs }
+    fn()
+    return Object.fromEntries(Object.entries(runs).map(([name, count]) => [name, count - (before[name] ?? 0)]))
+  }
+  return { since, stop }
+}
+
+test("a kind leaving wakes only the readers that asked about it", () => {
+  // A drawing asks the table a few things — what a link's file is, whether a
+  // name has a suffix — and a kind that leaves is news only to the drawings
+  // that asked about it (juspay/olai#766). One that walks the whole table
+  // asked about everything, and is woken too.
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const readers = counted(directory, {
+    document: (claims) => fileKind(claims, "a.md"),
+    table: (claims) => fileKind(claims, "data.csv"),
+    walk: (claims) => [...claims.byKind.keys()],
+  })
+  expect(readers.since(() => directory.publishClaims(kindsFrame("csv")))).toEqual({ document: 0, table: 1, walk: 1 })
+  readers.stop()
+  directory.stop()
+})
+
+test("a repeated file-kinds frame wakes no reader", () => {
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const readers = counted(directory, {
+    document: (claims) => fileKind(claims, "a.md"),
+    walk: (claims) => [...claims.byKind.keys()],
+  })
+  expect(readers.since(() => directory.publishClaims(kindsFrame()))).toEqual({ document: 0, walk: 0 })
+  readers.stop()
+  directory.stop()
+})
+
+test("the name index is not rebuilt when a kind no served path falls under leaves", () => {
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const names = directory.names()
+  directory.publishClaims(kindsFrame("csv"))
+  expect(directory.names()).toBe(names)
+  expect(directory.kindOf("house.olai")).toBe("outline-olai")
+  // ...and one a served path does fall under is a new index.
+  directory.publishClaims(kindsFrame("outline-olai"))
+  expect(directory.names()).not.toBe(names)
+  expect(directory.kindOf("house.olai")).toBeNull()
   directory.stop()
 })

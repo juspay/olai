@@ -134,12 +134,12 @@
  * kept.
  */
 
-import { fileKind, namesOf } from "@olai/format"
+import { answerOf, asking, fileKind, keysOf, namesOf, sameAnswer, type ClaimKey } from "@olai/format"
 import { claims as makeClaims, sameClaims, type Claims, type BrokenFile, type Names } from "@olai/format"
 import type { FileKindsState } from "../file-surface.ts"
 import type { Head, Manifest } from "../wire.ts"
 import type { CollectionFold, CollectionFoldOptions } from "@kolu/surface/solid"
-import { type Accessor, createMemo } from "solid-js"
+import { type Accessor, createMemo, createProjection, untrack } from "solid-js"
 
 import { sortByPath } from "@olai/web/client/paths.ts"
 import { sameList, sameMap } from "@olai/web/client/same.ts"
@@ -167,7 +167,18 @@ import { sameList, sameMap } from "@olai/web/client/same.ts"
 export type Standing = "reading" | "never" | "loaded"
 
 export interface Directory {
+  /** The whole table, for a reader that wants all of it. A reader that asks a
+   *  few things of it — a drawing, a lookup — asks through {@link asked}. */
   readonly claims: Accessor<Claims>
+  /**
+   * ASK THE TABLE, AND BE WOKEN ONLY BY WHAT WAS ASKED (juspay/olai#766).
+   * `ask` is run on the current table — a plain value, through a view that
+   * notes each answer read off it — and the caller is subscribed to those
+   * answers alone: a kind that leaves wakes the readers that asked about it,
+   * and a reader that walked the whole table asked about every kind. Reading
+   * `claims()` instead wakes a reader for any change to the table.
+   */
+  readonly asked: <A>(ask: (claims: Claims) => A) => A
   readonly outlineRow: Accessor<string | undefined>
   readonly kindOf: (path: string) => string | null
   /** Which of the three states this tab's directory is in — see
@@ -510,6 +521,32 @@ export const createDirectory = (
       return makeClaims([])
     }
   }, { name: "vault.claims", equals: sameClaims })
+  /**
+   * THE TABLE'S ANSWERS, ONE PER KEY ({@link ClaimKey}) — a derived store over
+   * the claims, so a reader subscribes to the one answer it read and not to
+   * the table. A frame that leaves an answer as it was writes nothing to that
+   * key (compared by `sameAnswer` against the table this last published), and
+   * a key the table no longer answers is taken out. Made here, under the
+   * owner `createDirectory` is called inside, and gone with it.
+   */
+  let published: Claims | undefined
+  const answers = createProjection<Partial<Record<ClaimKey, unknown>>>((draft) => {
+    const table = claims()
+    const keys = keysOf(table)
+    const now = new Set<string>(keys)
+    for (const key of Object.keys(draft) as Array<ClaimKey>) if (!now.has(key)) delete draft[key]
+    for (const key of keys) {
+      const next = answerOf(table, key)
+      if (published === undefined || !(key in draft) || !sameAnswer(key, answerOf(published, key), next)) draft[key] = next
+    }
+    published = table
+  }, {})
+  const asked = <A,>(ask: (claims: Claims) => A): A => {
+    const view = asking(untrack(claims))
+    const answer = ask(view.claims)
+    for (const key of view.asked) void answers[key]
+    return answer
+  }
   // THE SET IS ITS PATHS, and the fold hands back a fresh array for frames
   // that moved none of them — a head republished, a reconnect re-seeding the
   // accumulator — so by identity the name index, the membership set and every
@@ -523,8 +560,9 @@ export const createDirectory = (
   })
   return {
     claims,
+    asked,
     outlineRow: () => fileKinds()?.outlineRow,
-    kindOf: path => fileKind(claims(), path),
+    kindOf: path => asked((table) => fileKind(table, path)),
     // THE ONE PLACE THE TWO SOURCES ARE READ TOGETHER, which is the whole
     // reason the cell is handed in here rather than read by the shell: they are
     // two members on two channels, either can arrive first, and only a reader
@@ -575,7 +613,7 @@ export const createDirectory = (
     // membership snapshot — one index per snapshot, kept by whoever still held
     // the set, owned by nobody. The paths and the claims are this module's,
     // and so is the index of them now.
-    names: createMemo(() => namesOf(claims(), heldPaths()), { name: "vault.names" }),
+    names: createMemo(() => asked((table) => namesOf(table, heldPaths())), { name: "vault.names" }),
     // The ERRORS are compared as well as the keys, and by IDENTITY —
     // `sameMap`'s default, and right here because a head's `broken` is replaced
     // exactly when the frame carrying it is. Comparing the key sets alone would

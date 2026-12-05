@@ -4,7 +4,7 @@
  * reads it).
  */
 import type { Address } from "../address.ts"
-import { type Claims, fileKind, stemOf } from "../kinds.ts"
+import { type Claims, fileKind, stemOf, tableOf } from "../kinds.ts"
 import { basenameOf, byPath } from "../paths.ts"
 
 /**
@@ -58,7 +58,10 @@ export const namesOf = (claims: Claims, paths: Iterable<string>): Names => {
     if (prose) filed(documents, stem, path)
     keys.set(path, `[[${prose ? stem : whole}`)
   }
-  return { claims, served, documents, everything, stems, keys }
+  // THE TABLE ITSELF, never a view it was read through (`../kinds.ts`'s
+  // `asking`): the index is compared with the claims a reader holds by
+  // identity, and a view is nobody's table.
+  return { claims: tableOf(claims), served, documents, everything, stems, keys }
 }
 
 /**
