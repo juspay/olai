@@ -47,7 +47,8 @@ import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
 import { chatsList } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
-import { agentReadings, joinConversation, rowUnsent, type AgentReadings } from "./reading.ts"
+import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
+import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { conversingAt, leaseChat } from "./held-chat.ts"
 import { LOOK, sendable } from "./roster.ts"
 import { heldWhole, lastTwoTurns, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
@@ -258,7 +259,7 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       const to = conversingAt(agents, key)
       if (readings === undefined) return ""
       const drafted = to === null ? "" : untrack(() => draftOf(readings, to).text())
-      return drafted !== "" ? drafted : readings.unsentNow(rowUnsent(key))
+      return drafted !== "" ? drafted : unsentWords()?.now(rowUnsent(key)) ?? ""
     },
     options: (scope) => {
       const readings = agentReadings()
@@ -272,29 +273,28 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue => {
       // WHAT IS TYPED IS THE CHAT'S DRAFT, written as it is typed, so the
       // chat's own box holds the same words. Words a step left for this chat
       // while it was not open (below) are the box's again once it shows them:
-      // one home for them at a time, so nothing hands them over twice.
+      // one home for them at a time (`../chat/unsent.ts`).
+      const words = unsentWords()
       const left = rowUnsent(key)
       let last: Conversing | null = null
       createEffect(() => ({ text: scope.typed(), to: conversingAt(agents, key) }), ({ text, to }) => {
         if (to === null) return
         last = to
         draftOf(readings, to).set(text)
-        if (text !== "" && readings.unsentNow(left) === text) readings.setUnsent(left, "")
+        words?.taken(left, text)
       }, { name: "say.draft" })
       // ...AND WORDS LEFT IN A BOX AIMED AT A CHAT THAT IS NOT OPEN — asleep,
-      // or refused a seat — go to the activation, which keeps unsent words for
-      // a conversation that has none yet and hands them to the chat's own box
-      // when it opens (`./Page.tsx`). A draft held only in the conversation's
-      // UI would go with that UI, which nothing holds while the chat is shut.
+      // or refused a seat — leave its conversation for the activation's
+      // keeping, and go to the chat's own box when it opens (`./Page.tsx`).
+      // A draft held only in the conversation's UI would go with that UI,
+      // which nothing holds while the chat is shut.
       onCleanup(() => untrack(() => {
         const to = last
         if (to === null) return
-        const words = draftOf(readings, to).text()
-        if (words === "") return
-        const state = chat()?.state()
-        if (state !== undefined && openScope(state) !== null) return
-        draftOf(readings, to).set("")
-        readings.setUnsent(left, words)
+        words?.leave(left, readings.ui(to).messages, to, () => {
+          const state = chat()?.state()
+          return state !== undefined && openScope(state) !== null
+        })
       }))
       return NO_OPTIONS
     },

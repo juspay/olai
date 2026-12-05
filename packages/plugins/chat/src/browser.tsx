@@ -55,6 +55,7 @@ import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
 import { browserState as outlineBrowser } from "olai-plugin-outlines/contract"
 import { holdPages } from "./browser/pages.ts"
 import { agentReadings, createAgentReadings, holdAgentReadings } from "./browser/agents/reading.ts"
+import { createUnsentWords, holdUnsentWords } from "./browser/chat/unsent.ts"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createAgentPalette } from "./browser/agents/AgentPalette.ts"
 import { openSay } from "./browser/agents/say.tsx"
@@ -118,6 +119,9 @@ export default definePlugin({
       const folding = createFolding()
       return {
         dispose, agents, engines: enginesService(agents), readings: createAgentReadings(agents), folding, history: createHistory(),
+        // CHATS' UNSENT WORDS that no conversation holds yet, and their moves
+        // to and from a conversation's draft (`./browser/chat/unsent.ts`).
+        unsent: createUnsentWords(),
         // WHICH CHATS THIS READER CLOSED, for the page that would otherwise
         // offer a person their own press back (`./browser/agents/closing.ts`).
         closes: createCloses(),
@@ -131,6 +135,7 @@ export default definePlugin({
       }
     }))), state => Effect.sync(state.dispose))
     yield* Effect.acquireRelease(Effect.sync(() => holdAgentReadings(state.readings)), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(() => holdUnsentWords(state.unsent)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdFolding(state.folding)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdCloses(state.closes)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdDrawnTitles(state.titles)), stop => Effect.sync(stop))

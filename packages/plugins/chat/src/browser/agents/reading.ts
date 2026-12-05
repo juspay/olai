@@ -12,17 +12,6 @@ import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
 import { sendable } from "./roster.ts"
 
-/** WHO UNSENT WORDS ARE FOR: a chat (its page's plain composer, and the chat
- *  a door's start left waiting at sign-in), or one door's box on an item —
- *  the line at the top of a note and a chat page's are two boxes
- *  (`./Door.tsx`), each keyed by the item it is about. */
-export type Unsent =
-  | { readonly kind: "row"; readonly node: string }
-  | { readonly kind: "door"; readonly where: "line" | "page"; readonly item: string }
-
-/** ...the first of them, by the chat's node. */
-export const rowUnsent = (node: string): Unsent => ({ kind: "row", node })
-
 /** The address every awake chat is held by: one spelling, since the lease,
  *  a page following the chat and the quick send share a reading only by it. */
 export const keptAddress = (to: Conversing): PanelAddress => ({ ...to, current: true, kept: true })
@@ -50,24 +39,6 @@ export const createAgentReadings = (agents: Roster) => {
   const [reveals, setReveals] = createStore<Record<string, number | undefined>>({})
   type View = { node: () => string; chat: () => Chat | null; shown: () => boolean }
   const [views, setViews] = createSignal<readonly View[]>([])
-  /** UNSENT WORDS THAT HAVE NO CONVERSATION YET, owned by the activation and
-   *  kept by who they are for ({@link Unsent}). A page or a line is drawn and
-   *  taken down for reasons that have nothing to do with the person; the words
-   *  outlive every one of them, and go into the conversation's own composer
-   *  once it opens (`./Page.tsx`). */
-  const [unsent, setUnsent] = createStore<Record<string, string | undefined>>({})
-  /** ...AND THE SAME WORDS AS A PLAIN RECORD BESIDE THE STORE, written where
-   *  they are written.
-   *
-   *  For the one reader that must not be woken by them: the hand-over
-   *  (`./Page.tsx`) is woken by the CONVERSATION opening, and the words are
-   *  what it moves. Reading the store there made an effect that wrote one of
-   *  its own inputs — the clear woke it again, and the frame in between showed
-   *  the words in two places at once (Solid's EFFECT_WRITES_OWN_SOURCE). */
-  const kept = new Map<string, string>()
-  const unsentKey = (owner: Unsent) => owner.kind === "row"
-    ? JSON.stringify(["row", owner.node])
-    : JSON.stringify(["door", owner.where, owner.item])
   const isShown = (chat: Chat) => views().some(view => view.chat() === chat && view.shown())
   /** THE CONVERSATION OF A NODE AGENT THAT THE PAGE IS SHOWING, if any: the
    *  node's bound session, and a reading of it that is on screen.
@@ -272,20 +243,6 @@ export const createAgentReadings = (agents: Roster) => {
     /** Whether this chat was just sent to from a place that does not show it. */
     sent: (key: string) => sentMarks[key] !== undefined,
     markSent,
-    /** The unsent words for `owner`, and the setter that replaces them. */
-    unsent: (owner: Unsent) => unsent[unsentKey(owner)] ?? "",
-    /** ...and the same words read as a fact rather than as a subscription, for
-     *  a reader whose own writing clears them ({@link kept}). */
-    unsentNow: (owner: Unsent) => kept.get(unsentKey(owner)) ?? "",
-    setUnsent: (owner: Unsent, text: string) => {
-      const key = unsentKey(owner)
-      if (text === "") kept.delete(key)
-      else kept.set(key, text)
-      setUnsent((all) => {
-        if (text === "") delete all[key]
-        else all[key] = text
-      })
-    },
     // THE ELEMENT COMES AS AN ACCESSOR, not as the element: a `ref` callback
     // runs with no owner in Solid 2, so the registration — which is cleaned up
     // with the component that made it — is done in the body and the ref only

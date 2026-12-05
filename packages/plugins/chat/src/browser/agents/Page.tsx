@@ -14,7 +14,8 @@ import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
 import { pageReadings } from "../pages.ts"
 import { chatWire } from "../wire.ts"
 import { useAgents } from "./answered.tsx"
-import { agentReadings, rowUnsent } from "./reading.ts"
+import { agentReadings } from "./reading.ts"
+import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { createConversation } from "./conversation-reading.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
@@ -50,14 +51,15 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
   // the accessor is this one rather than whichever is held later.
   const { pair, chat } = createConversation(() => reading, () => node, shown, front)
   // THE CHAT'S UNSENT WORDS are the activation's, not this session's
-  // (`./reading.ts`'s `unsent`): a seat is taken down and put back whenever one
+  // (`../chat/unsent.ts`): a seat is taken down and put back whenever one
   // roster frame cannot read the chat on its note, and a start waiting at a
   // sign-in spends several, so words held here would die with the session.
+  const words = unsentWords()!
   const unsent = rowUnsent(node)
-  const draft = () => reading.unsent(unsent)
-  const setDraft = (text: string) => reading.setUnsent(unsent, text)
+  const draft = () => words.read(unsent)
+  const setDraft = (text: string) => words.set(unsent, text)
   /** Words put in front of what the box already holds. */
-  const before = (words: string) => setDraft(draft() === "" ? words : `${words}\n${draft()}`)
+  const before = (text: string) => words.before(unsent, text)
   const [starting, setStarting] = createSignal(false)
   const [failure, setFailure] = createSignal<string | null>(null)
   // THE WORDS GO INTO THE CONVERSATION the moment there is one to put them in
@@ -84,22 +86,19 @@ function createPageSession(node: string, shown: Accessor<boolean>, front: Access
   // naming none (or `unopened`). A row that named a session before its open
   // succeeded would hand the words to a conversation that may never open.
   //
-  // The words are read as a fact in the apply (`./reading.ts`'s `unsentNow`)
-  // rather than tracked in the compute. They are what this effect CLEARS:
-  // reading them was reading its own input, so the clear woke it a second
-  // time and the frame between the two had the same words in the box and in
-  // the composer below it (Solid's EFFECT_WRITES_OWN_SOURCE).
+  // The words are read as a fact in the apply (`../chat/unsent.ts`'s `now`,
+  // which `enter` reads) rather than tracked in the compute. They are what
+  // this effect CLEARS: reading them was reading its own input, so the clear
+  // woke it a second time and the frame between the two had the same words in
+  // the box and in the composer below it (Solid's EFFECT_WRITES_OWN_SOURCE).
   createEffect(() => {
     const value = chat()
     const to = pair()
     if (value === null || to === null || reading.agents.at(node)?.unopened === true) return null
-    return { ui: value.ui, key: draftKeyOf(to) }
+    return { ui: value.ui, to }
   }, handover => {
     if (handover === null) return
-    const text = reading.unsentNow(unsent)
-    if (text === "") return
-    keepMessage(handover.ui.messages, handover.key, text, true)
-    setDraft("")
+    words.enter(unsent, handover.ui.messages, handover.to)
   }, { name: "chat.page.handover" })
   const ready = (to: Conversing): Promise<Chat | null> => new Promise(resolve => {
     if (!alive) { resolve(null); return }
