@@ -1498,13 +1498,16 @@ When(
     // The row can leave the panel for that whole recomposition. A 15s poll
     // gives up while the row is still on its way back.
     const deadline = Date.now() + 60_000;
+    // The shell is built on navigation. Switching that row off takes the bar
+    // with it, so there is no switch left to read — the row is off — and no
+    // connection card left to wait on either.
+    const shellGone = async (): Promise<boolean> =>
+      pick === "off" && (await this.pluginsPanel().count()) === 0
+        && (await this.wholeWindow().locator(PLUGINS_TRIGGER).locator("visible=true").count()) === 0;
     let last: unknown;
     while (Date.now() < deadline) {
       try {
-        // The shell is built on navigation. Switching that row off takes the
-        // bar with it, so there is no switch left to read — the row is off.
-        if (pick === "off" && (await this.pluginsPanel().count()) === 0
-          && (await this.wholeWindow().locator(PLUGINS_TRIGGER).locator("visible=true").count()) === 0) return;
+        if (await shellGone()) return;
         await (await shownRow(this, plugin)).locator(wanted).waitFor({
           state: "visible",
           timeout: 1000,
@@ -1516,6 +1519,9 @@ When(
       }
     }
     if (last !== undefined) throw last;
+    // ASKED AGAIN after the row read off: the shell can leave after that read,
+    // and a page it took with it has no card to wait on.
+    if (await shellGone()) return;
     await this.connectionLive(`the wire to be live again after switching ${plugin} ${pick}`);
   },
 );

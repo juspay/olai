@@ -3242,14 +3242,40 @@ export class OlaiWorld extends World {
    *  reopens its socket for it with the page frozen for the whole redial — a
    *  freeze that swallows every key (`@olai/web`'s
    *  `client/connection/Offline.tsx`). A step that causes one ends here, so
-   *  the step after it is not pressing into the freeze. */
+   *  the step after it is not pressing into the freeze.
+   *
+   *  ONLY `live` PASSES, and a failure says what the card said instead: its
+   *  last `data-connection`, and for `degraded` what stopped, in the health
+   *  dot's own words. The card is read where it is, never waited for — a read
+   *  with no limit on a card that has left the document would never return —
+   *  so a page with no card is reported as that at the deadline. */
   async connectionLive(describe = "the wire to be live", timeout = HYDRATION_TIMEOUT): Promise<void> {
-    await this.waitUntil(
-      async () =>
-        (await this.wholeWindow().locator(OFFLINE).first().getAttribute("data-connection", { timeout: 0 }).catch(() => null)) === "live",
-      describe,
-      timeout,
-    );
+    let seen = "no connection card in the document"
+    try {
+      await this.waitUntil(async () => {
+        seen = await this.connectionSeen()
+        return seen === "live"
+      }, describe, timeout)
+    } catch (error) {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}; the connection card last said: ${seen}`)
+    }
+  }
+
+  /** What the connection card says right now, read without waiting: its
+   *  `data-connection`, with the streams that stopped beside a `degraded`
+   *  (the connection readout's `data-stopped`), or that no card is drawn. */
+  private async connectionSeen(): Promise<string> {
+    // COUNTED, THEN READ: a card that was just counted answers at once, and
+    // one that left in between costs a second, not the whole deadline.
+    const now = { timeout: 1_000 }
+    const card = this.wholeWindow().locator(OFFLINE).first()
+    if ((await card.count()) === 0) return "no connection card in the document"
+    const state = await card.getAttribute("data-connection", now).catch(() => null)
+    if (state === null) return "a connection card with no state"
+    if (state !== "degraded") return state
+    const readout = this.wholeWindow().locator(CONNECTION).first()
+    const stopped = (await readout.count()) === 0 ? null : await readout.getAttribute("data-stopped", now).catch(() => null)
+    return stopped === null ? "degraded" : `degraded, stopped: ${stopped}`
   }
 
   /** Where a `.html` preview's frame was pointed when a scenario looked, so a
