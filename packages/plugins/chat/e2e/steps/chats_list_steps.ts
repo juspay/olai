@@ -33,17 +33,12 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import type { Page } from "@olai/tests/harness/playwright.ts";
 
 import { TESTID } from "../../src/testids.ts";
+import { chatRow, CHATS_ROSTER } from "../chats_rows.ts";
 
-const ROSTER = selector(TESTID.agentRoster);
-const ROW = selector(TESTID.agentRow);
 const NAME = selector(TESTID.chatName);
 const ASLEEP_FOLD = selector(TESTID.agentAsleepFold);
 const WORKING_FOR = selector(TESTID.agentWorkingFor);
 const RAIL_CHAT = selector(TESTID.railChat);
-
-/** One row of the list, by the name the scenario gave the chat. */
-const rowOf = (world: OlaiWorld, name: string) =>
-  world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
 
 /** One chat's mark on the folded column's strip. */
 const markOf = (world: OlaiWorld, name: string) =>
@@ -60,7 +55,7 @@ const markOf = (world: OlaiWorld, name: string) =>
  *  from a line reading zero. */
 Then("the Chats list draws no Asleep fold", async function (this: OlaiWorld) {
   await this.showSidebar();
-  await this.wholeWindow().locator(ROSTER).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.wholeWindow().locator(CHATS_ROSTER).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.wholeWindow().locator(ASLEEP_FOLD).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
@@ -137,8 +132,7 @@ Given("the vault holds {int} sleeping chat(s) edited after today", function (thi
  * only waited for one.
  */
 Then("the Chats row {string} counts how long it has been working", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const out = rowOf(this, name).locator(WORKING_FOR);
+  const out = (await chatRow(this, this.nodeId(name))).locator(WORKING_FOR);
   await out.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
     async () => /^(\d+s|\d+m \d+s|\d+h \d+m)$/.test((await out.innerText()).trim()),
@@ -156,8 +150,7 @@ Then("the Chats row {string} counts how long it has been working", async functio
  * anything above it is still bold.
  */
 Then("the Chats row {string} is drawn bold", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = rowOf(this, name);
+  const row = await chatRow(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
     async () => (await row.getAttribute("data-unread")) === "true",
@@ -279,8 +272,7 @@ When("I press the Chats strip mark {string}", async function (this: OlaiWorld, n
 let openedTab: Page | null = null;
 
 When("I open the link menu of the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = rowOf(this, name);
+  const row = await chatRow(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
   await row.click({ button: "right" });
@@ -297,8 +289,7 @@ When("I choose {string} from the Chats row's link menu", async function (this: O
  *  Both are left to the browser by the row's press handler, and both land on
  *  whatever the href says. */
 When("I {word}-click the Chats row {string} into a browser tab", async function (this: OlaiWorld, gesture: string, name: string) {
-  await this.showSidebar();
-  const row = rowOf(this, name);
+  const row = await chatRow(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
   const coming = this.page.context().waitForEvent("page", { timeout: HYDRATION_TIMEOUT });

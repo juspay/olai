@@ -23,7 +23,7 @@ import {
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
-import { revealChat } from "./node_agent_sidebar_steps.ts";
+import { CHATS_ROSTER, CHATS_ROW, revealChat } from "../chats_rows.ts";
 
 const fold = (world: OlaiWorld, node: string) => world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}:visible`);
 const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
@@ -187,11 +187,10 @@ export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: str
 
 /** ...BY ITS ROSTER ROW, wherever **Chats** keeps it: a chat holding no seat
  *  is under the folded **Asleep** line, which this opens first
- *  (`./node_agent_sidebar_steps.ts`'s `revealChat`). */
+ *  (`../chats_rows.ts`'s `revealChat`). */
 export const openAgentRowInOutline = async (world: OlaiWorld, node: string) => {
-  await world.showSidebar();
   await revealChat(world, world.nodeId(node));
-  await openRowInOutline(world, world.wholeWindow().locator(`${selector(PLUGIN_TESTID.agentRoster)} ${selector(PLUGIN_TESTID.agentRow)}${attr("data-agent", world.nodeId(node))}`), node);
+  await openRowInOutline(world, world.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", world.nodeId(node))}`), node);
 };
 
 /** The row's own standing control, pressed: the shared half of both doors

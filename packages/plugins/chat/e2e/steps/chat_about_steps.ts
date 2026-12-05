@@ -33,8 +33,7 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
-import { TESTID } from "../../src/testids.ts";
-import { openAsleep, revealChat, seatedChat } from "./node_agent_sidebar_steps.ts";
+import { CHATS_ROSTER, CHATS_ROW, openAsleep, revealChat, seatedChat } from "../chats_rows.ts";
 import {
   ASK_ENGINE,
   ASK_INPUT,
@@ -56,8 +55,7 @@ import {
  *  cucumber process with no browser in it. */
 const ABOUT_ROW = "chat-about-page";
 
-const ROW = selector(TESTID.agentRow);
-const ROSTER = selector(TESTID.agentRoster);
+
 /** The palette row's second line — navigation's id, through the harness's
  *  combined table, because a plugin may not import the registry. */
 const PALETTE_PLACE = selector(PLUGIN_TESTID.paletteItemPlace);
@@ -75,8 +73,7 @@ const line = (world: OlaiWorld): Locator => world.frontLane().locator(CHAT_LINE)
 const box = (world: OlaiWorld, where: string): Locator =>
   world.frontLane().locator(`${CHAT_ABOUT}${attr("data-where", where)}`);
 
-const chatsRow = (world: OlaiWorld, name: string): Locator =>
-  world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
+
 
 /**
  * Type into one of the door's two boxes and send. The box keeps its own
@@ -389,11 +386,8 @@ Then("the Agents palette row {string} is no taller than the row {string}", async
 });
 
 Then("the Chats row {string} is no taller than the row {string}", async function (this: OlaiWorld, marked: string, plain: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(marked));
-  await revealChat(this, this.nodeId(plain));
-  const tall = await heightOf(this, chatsRow(this, marked), `the Chats row for ${marked}`);
-  const flat = await heightOf(this, chatsRow(this, plain), `the Chats row for ${plain}`);
+  const tall = await heightOf(this, await revealChat(this, this.nodeId(marked)), `the Chats row for ${marked}`);
+  const flat = await heightOf(this, await revealChat(this, this.nodeId(plain)), `the Chats row for ${plain}`);
   assert.ok(tall <= flat + 1, `the Chats row for ${marked} is ${tall}px tall beside ${flat}px for ${plain} — its mark is drawn in no box`);
 });
 
@@ -425,9 +419,7 @@ When("I open chat about this page from the palette", async function (this: OlaiW
 /** THE NAME AND THE MARK, in the sidebar's Chats: a note's chat is its note's
  *  name, wearing the mark that kind of file wears. */
 Then("the Chats row {string} reads {string} with a file mark", async function (this: OlaiWorld, name: string, reads: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => (await row.locator(CHAT_NAME).innerText()).trim() === reads,
     `the Chats row to read ${JSON.stringify(reads)}`);
@@ -437,9 +429,7 @@ Then("the Chats row {string} reads {string} with a file mark", async function (t
 /** A node's chat reads its row's title and wears no file mark, which is the
  *  other half of the same promise. */
 Then("the Chats row {string} reads {string} with no file mark", async function (this: OlaiWorld, name: string, reads: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () =>
     (await row.locator(CHAT_NAME).innerText()).trim() === reads && await row.locator(CHAT_FILE_MARK).count() === 0,
@@ -447,10 +437,9 @@ Then("the Chats row {string} reads {string} with no file mark", async function (
 });
 
 Then("there is no Chats row for the note {string}", async function (this: OlaiWorld, note: string) {
-  await this.showSidebar();
   await openAsleep(this);
   await this.waitUntil(async () =>
-    await this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
+    await this.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", keyOf(note))}`).count() === 0,
     `the Chats list to drop the note ${note}`, HYDRATION_TIMEOUT);
 });
 
@@ -459,9 +448,7 @@ Then("there is no Chats row for the note {string}", async function (this: OlaiWo
  *  fold to reach the row — and now fails when no row ever comes. What the
  *  press OPENED is each scenario's own claim below it. */
 export const pressChatsRow = async (world: OlaiWorld, name: string): Promise<void> => {
-  await world.showSidebar();
-  await revealChat(world, world.nodeId(name));
-  const row = chatsRow(world, name);
+  const row = await revealChat(world, world.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   world.activeAgent = name;
   await world.press(row);
@@ -475,18 +462,14 @@ When("I press the Chats row {string}", async function (this: OlaiWorld, name: st
  *  row is read where the list keeps the seated ones, so a chat that went to
  *  sleep and folded away cannot answer it (`seatedChat`). */
 Then("the Chats row {string} is current", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await seatedChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await seatedChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === "page",
     `the Chats row for ${name} to be the current page`);
 });
 
 Then("the Chats row {string} is not current", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await seatedChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await seatedChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await row.getAttribute("aria-current") === null,
     `the Chats row for ${name} to stop being the current page`);

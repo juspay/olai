@@ -40,11 +40,9 @@ import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@ol
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
-import { openAsleep, revealChat } from "./node_agent_sidebar_steps.ts";
+import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep, revealChat } from "../chats_rows.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 
-const ROSTER = selector(PLUGIN_TESTID.agentRoster);
-const ROW = selector(PLUGIN_TESTID.agentRow);
 const DOOR = selector(PLUGIN_TESTID.agentDoor);
 const SAID = selector(PLUGIN_TESTID.agentSaid);
 const REFUSED = selector(PLUGIN_TESTID.agentRefused);

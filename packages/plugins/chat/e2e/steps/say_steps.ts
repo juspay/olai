@@ -12,21 +12,15 @@ import { attr } from "@olai/tests/harness/selectors.ts";
 import { PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID as NAV } from "olai-plugin-navigation/testids";
 import { TESTID } from "../../src/testids.ts";
-import { revealChat } from "./node_agent_sidebar_steps.ts";
+import { chatRow, revealChat } from "../chats_rows.ts";
 import { titleOf } from "@olai/tests/harness/dragging.ts";
 import { TITLE_EDITOR } from "@olai/tests/harness/world.ts";
 import { CHAT_TOOL, CHAT_TOOL_DETAIL, CHAT_TOOL_FOLD } from "../selectors.ts";
 
-const ROSTER = selector(TESTID.agentRoster);
-const ROW = selector(TESTID.agentRow);
 const SAY = selector(TESTID.chatSay);
 const LINE = selector(TESTID.chatSayLine);
 const CRUMB = selector(NAV.paletteCrumb);
 const SUBMIT = selector(NAV.paletteSubmit);
-
-/** A Chats row, by the node its chat is on. */
-const chatsRow = (world: OlaiWorld, name: string) =>
-  world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(name))}`);
 
 /** Where the window is: its address, which lane is in front, how many lanes
  *  there are, and which pane of the lane in front is focused — the pane the
@@ -45,9 +39,7 @@ const whereAmI = async (world: OlaiWorld) => world.page.evaluate(() => {
 const noted = new WeakMap<OlaiWorld, Awaited<ReturnType<typeof whereAmI>>>();
 
 When("I press Say on the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await row.hover();
   await this.press(this.wholeWindow().locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`));
@@ -55,7 +47,6 @@ When("I press Say on the Chats row {string}", async function (this: OlaiWorld, n
 });
 
 Then("the Chats row {string} offers no Say", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
   await revealChat(this, this.nodeId(name));
   await this.waitUntil(async () => await this.wholeWindow().locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`).count() === 0,
     `the Chats row for ${name} to offer no Say`);
@@ -165,8 +156,7 @@ Then("I am where I was", async function (this: OlaiWorld) {
 });
 
 Then("the Chats row {string} says Sent", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await chatsRow(this, name).locator(selector(TESTID.agentSent)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await (await chatRow(this, this.nodeId(name))).locator(selector(TESTID.agentSent)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 /** NOTHING WENT TO ANY CHAT: no message and no answer left this tab since the
@@ -498,9 +488,7 @@ Then("the caret is back where it was", async function (this: OlaiWorld) {
  *  wherever it is drawn. */
 const wireFrom = new WeakMap<OlaiWorld, number>();
 When("I press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.hover();
   const button = this.wholeWindow().locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`);
   await button.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -516,17 +504,13 @@ When("I press Say on the Chats row {string}, marking the wire first", async func
 /** A HOVER ON A CHAT'S ROW in **Chats**, which draws the link preview's card
  *  for the chat — found under **Asleep** when it sleeps. The pointer stays. */
 When("I hover the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  await chatsRow(this, name).hover();
+  await (await revealChat(this, this.nodeId(name))).hover();
 });
 
 /** ...with the wire marked first, so everything the hover asks the server is
  *  counted by the step after. */
 When("I hover the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  await revealChat(this, this.nodeId(name));
-  const row = chatsRow(this, name);
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   this.markWire();
   wireFrom.set(this, this.socketAsks?.length ?? 0);

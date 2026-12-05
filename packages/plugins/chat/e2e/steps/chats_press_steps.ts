@@ -22,16 +22,13 @@ import { selector } from "@olai/web/testlib";
 import { attr, HYDRATION_TIMEOUT, PANE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { TESTID } from "../../src/testids.ts";
+import { chatRow } from "../chats_rows.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
 
-const ROSTER = selector(TESTID.agentRoster);
-const ROW = selector(TESTID.agentRow);
 const LANE = selector(LAYOUT.lane);
 
 When("I alt-click the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
-  const row = this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
+  const row = await chatRow(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
   await this.press(row, "click", ["Alt"]);

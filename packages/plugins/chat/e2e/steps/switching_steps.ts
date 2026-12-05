@@ -29,10 +29,8 @@ import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
 import { CHAT_INPUT, CHAT_PANEL, FRONT_LANE, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
-import { CHAT_TOOL_FOLD } from "../selectors.ts";
-
-const ROSTER = selector(TESTID.agentRoster);
-const ROW = selector(TESTID.agentRow);
+import { CHAT_ENTRY, CHAT_PAGE, CHAT_TOOL_FOLD } from "../selectors.ts";
+import { chatRow, CHATS_ROSTER, CHATS_ROW } from "../chats_rows.ts";
 
 /** The names a step was given, one comma-separated list. */
 const names = (list: string): ReadonlyArray<string> => list.split(",").map((one) => one.trim()).filter((one) => one !== "");
@@ -40,7 +38,7 @@ const names = (list: string): ReadonlyArray<string> => list.split(",").map((one)
 /** One press on a Chats row, timed by the clock above. */
 const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
   const key = world.nodeId(name);
-  const row = world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", key)}`);
+  const row = await chatRow(world, key);
   await row.waitFor({ state: "visible" });
   await world.intoReach(row);
   const point = await row.boundingBox();
@@ -71,7 +69,7 @@ const timePress = async (world: OlaiWorld, name: string): Promise<number> => {
       requestAnimationFrame(tick);
     }, { once: true, capture: true });
   }, {
-    row: `${ROSTER} ${ROW}${attr("data-agent", key)}`,
+    row: `${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", key)}`,
     front: FRONT_LANE,
     page: `${selector(TESTID.chatPage)}${attr("data-item", key)}`,
     entry: selector(TESTID.chatEntry),
@@ -222,8 +220,7 @@ Then("the first tool detail in pane {int} is still open", async function (this: 
 });
 
 Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async function (this: OlaiWorld, name: string, standing: string) {
-  await this.showSidebar();
-  const row = this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", this.nodeId(name))}`);
+  const row = await chatRow(this, this.nodeId(name));
   await this.waitUntil(async () => await row.getAttribute("data-standing") === standing,
     `the Chats row for ${name} to stand ${standing}`, 60_000);
 });
@@ -244,7 +241,7 @@ Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async functi
 When("{int} held turns are released", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
   await this.showSidebar();
   const marker = path.join(this.scratch(), MARKER.release);
-  const working = this.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-standing", "working")}`);
+  const working = this.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-standing", "working")}`);
   const before = await working.count();
   assert.ok(before >= count, `${count} held turns to release, and ${before} chats are working`);
   const ended = async () => before - await working.count() >= count;
