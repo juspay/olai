@@ -3229,6 +3229,21 @@ export class OlaiWorld extends World {
     }
   }
 
+  /** THE WIRE IS LIVE: the connection card says `live`. Turning a plugin on
+   *  or off, or approving one, changes the roster, and the app closes and
+   *  reopens its socket for it with the page frozen for the whole redial — a
+   *  freeze that swallows every key (`@olai/web`'s
+   *  `client/connection/Offline.tsx`). A step that causes one ends here, so
+   *  the step after it is not pressing into the freeze. */
+  async connectionLive(describe = "the wire to be live", timeout = HYDRATION_TIMEOUT): Promise<void> {
+    await this.waitUntil(
+      async () =>
+        (await this.wholeWindow().locator(OFFLINE).first().getAttribute("data-connection", { timeout: 0 }).catch(() => null)) === "live",
+      describe,
+      timeout,
+    );
+  }
+
   /** Where a `.html` preview's frame was pointed when a scenario looked, so a
    *  later step can claim the frame was NOT re-pointed by something that
    *  happened elsewhere. The address carries the component's own visit counter

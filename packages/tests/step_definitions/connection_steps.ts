@@ -401,12 +401,7 @@ When("the wire blinks", async function (this: OlaiWorld) {
   await live.server.close()
   // The redial is the app's own; this waits for the page to say it landed,
   // because the two assertions that follow are about what happened meanwhile.
-  await this.waitUntil(
-    async () =>
-      (await this.wholeWindow().locator(OFFLINE).first().getAttribute("data-connection", { timeout: 0 }).catch(() => null)) === "live",
-    "the wire to come back live after the blink",
-    HYDRATION_TIMEOUT,
-  )
+  await this.connectionLive("the wire to come back live after the blink")
 })
 
 Then("the offline overlay never appeared", async function (this: OlaiWorld) {

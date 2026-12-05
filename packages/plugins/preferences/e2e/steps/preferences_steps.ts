@@ -1476,7 +1476,7 @@ When(
     // A serve that just re-read its settings file may be redialling: the
     // reconnecting dialog takes every press until the wire is back, so wait
     // for it to go first, as closing the panel does.
-    await this.wholeWindow().locator(selector(TESTID.offline)).waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
+    await this.connectionLive("the wire to be live before the switch");
     const row = await shownRow(this, plugin);
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     const current = await switchOn(this, plugin);
@@ -1514,6 +1514,7 @@ When(
       }
     }
     if (last !== undefined) throw last;
+    await this.connectionLive(`the wire to be live again after switching ${plugin} ${pick}`);
   },
 );
 

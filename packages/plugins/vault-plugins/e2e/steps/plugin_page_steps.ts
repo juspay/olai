@@ -257,6 +257,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     if (await armed.isEnabled().catch(() => false)) await tap(armed)
     return false
   }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
+  await this.connectionLive(`the wire to be live again after approving "${word}"`)
   await this.returnTo(was)
 })
 
@@ -288,6 +289,7 @@ When("I switch the plugin {string} off on its page", async function (this: OlaiW
     () => Promise.resolve(consentOf(this, word)?.["on"] === "no"),
     `the switch of "${word}" to reach ${SETTINGS_FILE}`,
   )
+  await this.connectionLive(`the wire to be live again after switching "${word}" off`)
 })
 
 Then("the plugin page's verb is {string}", async function (this: OlaiWorld, which: string) {
@@ -310,6 +312,7 @@ When("I press the plugin page verb", async function (this: OlaiWorld) {
   const verb = verbOf(this)
   await verb.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.press(verb)
+  await this.connectionLive("the wire to be live again after the plugin page's verb")
 })
 
 /**
