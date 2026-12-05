@@ -166,10 +166,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
   # A Chats press makes a tab for the chat it goes to. A tab that is not in
   # front keeps its conversation loaded and holds no seat: only a chat on
   # screen, work that is running or a question waiting keeps an agent awake.
-  # The outline a chat was started in is left, as a person leaves it, so that
-  # its folded conversation is not on screen either: a press in the sidebar
-  # goes to another page in a tab of its own, and a Chats press puts the
-  # outline's tab behind.
+  # A fold folded shut is not on screen either. The outline a chat was started
+  # in is left, as a person leaves it: a press in the sidebar goes to another
+  # page in a tab of its own, and a Chats press puts the outline's tab behind.
 
   @node-idle-fast
   Scenario: A chat whose own tab is behind sleeps at its deadline, and its tab answers a send
@@ -292,12 +291,9 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     When I close the agent fold
     And I press the Chats row "task-8"
     Then the chat page conversation is ready
-    # THE OUTLINE IS LEFT AND COME BACK TO, as a person leaves it: a fold
-    # folded on the page in front still holds its chat's seat
-    # (`node_agent_idle_lifecycle.feature`), so the outline's tab is closed
-    # and the outline opened afresh from the sidebar, in a tab of its own.
-    When I close tab 0 with its button
-    And I click the outline "capacity.olai"
+    # BACK TO THE OUTLINE BY ITS TAB, its eight folds shut: none of them holds
+    # a seat, so nothing on the page in front keeps a chat awake.
+    When I press tab 0
     Then there are 9 tabs
     And the agent "task-1" stands "idle"
     And the agent "task-8" stands "idle"
@@ -327,4 +323,215 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I click the outline "yard.olai"
     Then the agent "install" stands "working"
     And the agent "install" remains "working" across two idle deadlines
+    And there should be no page errors
+
+  # ── a fold folded shut ───────────────────────────────────────────────
+  #
+  # A fold folded shut is not on screen, so it holds no seat: its chat stays
+  # loaded, sleeps at its deadline like any chat nobody is reading, and wakes
+  # when the fold is opened or when something is sent to it.
+
+  Scenario: Eight chats from one outline, their folds shut, allow a ninth, with the outline's tab left open
+    Given the harness keeps distinct sessions on disk
+    And I rewrite "capacity.olai" as:
+      """
+      {"id":"task-1","ord":"a0","title":"capacity task 1"}
+      {"id":"task-2","ord":"a1","title":"capacity task 2"}
+      {"id":"task-3","ord":"a2","title":"capacity task 3"}
+      {"id":"task-4","ord":"a3","title":"capacity task 4"}
+      {"id":"task-5","ord":"a4","title":"capacity task 5"}
+      {"id":"task-6","ord":"a5","title":"capacity task 6"}
+      {"id":"task-7","ord":"a6","title":"capacity task 7"}
+      {"id":"task-8","ord":"a7","title":"capacity task 8"}
+      {"id":"task-9","ord":"a8","title":"capacity task 9"}
+      """
+    And I open the outline "capacity.olai"
+    When I open the node menu of "task-1"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 1"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 1"
+    Then the agent has answered "message for task 1" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-2"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 2"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 2"
+    Then the agent has answered "message for task 2" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-3"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 3"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 3"
+    Then the agent has answered "message for task 3" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-4"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 4"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 4"
+    Then the agent has answered "message for task 4" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-5"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 5"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 5"
+    Then the agent has answered "message for task 5" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-6"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 6"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 6"
+    Then the agent has answered "message for task 6" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-7"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 7"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 7"
+    Then the agent has answered "message for task 7" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-8"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 8"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 8"
+    Then the agent has answered "message for task 8" exactly once
+    When I close the agent fold
+    # NEVER LEFT: the outline stays in front, its eight folds shut.
+    Then there is 1 tab
+    When I open the node menu of "task-9"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 9"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 9"
+    Then the agent has answered "message for task 9" exactly once
+    And the agent "task-1" stands "asleep"
+    And the agent "task-2" stands "idle"
+    And the agent "task-9" stands "idle"
+    And there is 1 tab
+    And there should be no page errors
+
+  Scenario: Eight chats from one outline, their folds shut, away by the sidebar and back by the outline's tab, allow a ninth
+    Given the harness keeps distinct sessions on disk
+    And I rewrite "capacity.olai" as:
+      """
+      {"id":"task-1","ord":"a0","title":"capacity task 1"}
+      {"id":"task-2","ord":"a1","title":"capacity task 2"}
+      {"id":"task-3","ord":"a2","title":"capacity task 3"}
+      {"id":"task-4","ord":"a3","title":"capacity task 4"}
+      {"id":"task-5","ord":"a4","title":"capacity task 5"}
+      {"id":"task-6","ord":"a5","title":"capacity task 6"}
+      {"id":"task-7","ord":"a6","title":"capacity task 7"}
+      {"id":"task-8","ord":"a7","title":"capacity task 8"}
+      {"id":"task-9","ord":"a8","title":"capacity task 9"}
+      """
+    And I open the outline "capacity.olai"
+    When I open the node menu of "task-1"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 1"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 1"
+    Then the agent has answered "message for task 1" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-2"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 2"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 2"
+    Then the agent has answered "message for task 2" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-3"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 3"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 3"
+    Then the agent has answered "message for task 3" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-4"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 4"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 4"
+    Then the agent has answered "message for task 4" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-5"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 5"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 5"
+    Then the agent has answered "message for task 5" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-6"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 6"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 6"
+    Then the agent has answered "message for task 6" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-7"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 7"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 7"
+    Then the agent has answered "message for task 7" exactly once
+    When I close the agent fold
+    When I open the node menu of "task-8"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 8"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 8"
+    Then the agent has answered "message for task 8" exactly once
+    When I close the agent fold
+    When I click the outline "yard.olai"
+    Then there are 2 tabs
+    When I press tab 0
+    And I open the node menu of "task-9"
+    And I choose "Start an agent" from the node menu
+    Then the panel header names the node agent "capacity task 9"
+    And the node agent's fold is ready
+    And I ask the agent "message for task 9"
+    Then the agent has answered "message for task 9" exactly once
+    And the agent "task-1" stands "asleep"
+    And the agent "task-2" stands "idle"
+    And the agent "task-9" stands "idle"
+    And there should be no page errors
+
+  @node-idle-fast
+  Scenario: A fold folded shut sleeps at its deadline with its outline in front
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "before the deadline"
+    Then the agent has answered "before the deadline" exactly once
+    When I close the agent fold
+    Then the agent "install" stands "asleep"
+    And there is 1 tab
+    And there should be no page errors
+
+  # SOMETHING SAID FIRST, so the conversation is one the agent can load again
+  # when it is woken.
+  @node-idle-fast
+  Scenario: Opening a fold whose chat slept wakes it, with the same conversation and its words
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I remember this conversation as "cabinet"
+    And I ask the agent "before the deadline"
+    Then the agent has answered "before the deadline" exactly once
+    When I close the agent fold
+    Then the agent "install" stands "asleep"
+    When I open the agent fold again
+    Then the agent "install" stands "idle"
+    And the panel is in the remembered conversation "cabinet"
+    And the agent has answered "before the deadline" exactly once
+    When I ask the agent "after the deadline"
+    Then the agent has answered "after the deadline" exactly once
+    And the agent has answered "before the deadline" exactly once
     And there should be no page errors

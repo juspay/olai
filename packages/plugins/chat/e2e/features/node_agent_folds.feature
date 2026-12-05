@@ -33,15 +33,26 @@ Feature: A node agent's conversation unfolds in the outline
     And node agent "install" is unfolded
     And node agent "order" is unfolded
 
+  # A FOLD FOLDED SHUT HOLDS NO SEAT. Line `install … stands "asleep"` below
+  # asserted the old rule on `master` (the shut fold kept `install` idle); it
+  # changes because the human changed the rule. A shut fold still keeps its
+  # transcript and its unsent words, and opening it again wakes the chat.
   @node-idle-fast
-  Scenario: Folding retains the reading and leaving the page releases its idle hold
+  Scenario: A shut fold keeps its conversation but no seat, and opening it again wakes the chat
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
-    And I open the "claude" agent on node "order"
+    And I remember this conversation as "cabinet"
+    And I ask the agent "before folding"
+    Then the agent has answered "before folding" exactly once
+    When I open the "claude" agent on node "order"
     And the node agent's fold is ready
     And I fold node agent "install"
-    Then the agent "install" remains "idle" across two idle deadlines
+    Then the agent "install" stands "asleep"
     And the agent "order" remains "idle" across two idle deadlines
+    When I unfold node agent "install" under its row
+    Then the agent "install" stands "idle"
+    And the panel is in the remembered conversation "cabinet"
+    And the agent has answered "before folding" exactly once
     When I use the fold on node "order"
     And I ask the agent "still reading"
     Then the agent has answered "still reading" exactly once

@@ -13,7 +13,7 @@ import { chatWire } from "../wire.ts"
  *  replaced — and an earlier chat is asked for as a visit.
  *
  *  `shown` is whether this view is drawn (a folded fold is not); `front` is
- *  whether the tab it stands in is the one in front, which is what decides
+ *  whether the tab it stands in is the one in front. The two together decide
  *  the seat ({@link claim}). */
 export const createConversation = (
   reading: Accessor<AgentReadings | undefined>,
@@ -82,19 +82,22 @@ export const createConversation = (
     return view
   })
   /**
-   * THE PAGE SAYS IT IS READING — WHILE ITS TAB IS IN FRONT. The rows above
-   * are the followed pair's kept reading, which asks the server for nothing;
-   * this is the same pair asked for as the node's current chat, which opens or
-   * wakes it and holds its seat. A view in a tab behind gives the claim up and
-   * keeps the rows: a Chats press makes a tab for every chat it goes to, and a
-   * seat held by each of them would keep every chat a person has visited awake
-   * and fill the eight. Coming back to the tab takes the claim again, which
-   * wakes a chat that slept meanwhile, as opening its page does. Only its
-   * state is subscribed, and nothing reads it: its subscription is the claim.
+   * THE PAGE SAYS IT IS READING — WHILE IT IS DRAWN, IN THE TAB IN FRONT. The
+   * rows above are the followed pair's kept reading, which asks the server for
+   * nothing; this is the same pair asked for as the node's current chat, which
+   * opens or wakes it and holds its seat. A seat is held by a chat on screen,
+   * and a view that is not on screen gives the claim up and keeps the rows:
+   * a fold folded shut, and a view in a tab behind. A Chats press makes a tab
+   * for every chat it goes to, and a seat held by each of them would keep
+   * every chat a person has visited awake and fill the eight; so would every
+   * conversation folded under its row on the page in front. Opening the fold
+   * or coming back to the tab takes the claim again, which wakes a chat that
+   * slept meanwhile, as opening its page does. Only its state is subscribed,
+   * and nothing reads it: its subscription is the claim.
    */
   const claim = createMemo<PanelAddress | null>(() => {
     const to = pair()
-    return to !== null && front() && reading() !== undefined && hasPanel() && following() ? { ...to, current: true } : null
+    return to !== null && shown() && front() && reading() !== undefined && hasPanel() && following() ? { ...to, current: true } : null
   }, {
     name: "chat.claim",
     equals: (a, b) => a === b || (a !== null && b !== null && "session" in a && "session" in b && a.agent === b.agent && a.session === b.session),
