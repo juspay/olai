@@ -5,7 +5,8 @@ import { noClaimFor, unclaimedFileMessage } from "./kinds.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
-import { bareOf, bodyKind, claims, fileKind, isFetched, nameOf, stemOf, textKind, unkept, mintExt, sameClaims, type Claim } from "./kinds.ts"
+import { answerOf, asking, bareOf, bodyKind, claims, fileKind, isFetched, nameOf, noteAsked, stemOf, tableOf, textKind, unkept, mintExt, sameClaims, type Claim } from "./kinds.ts"
+import { hasSuffix } from "./links/names.ts"
 import { WALK_CLAIMS } from "@olai/format/testlib/claims"
 import { bareOfWalked, fileKindWalked, nameOfWalked, pathsFor, stemOfWalked } from "./walks.testlib.ts"
 import { inboxIn } from "./node.ts"
@@ -273,4 +274,39 @@ test("a path's claim is found by lookup exactly as the walk found it", () => {
         .toEqual({ path, kind: fileKindWalked(table, path), bare: bareOfWalked(table, path), stem: stemOfWalked(table, path), name: nameOfWalked(table, path) })
     }
   }
+})
+
+// AN ASKING SAYS WHAT IT READ. A drawing reads a few answers off the table —
+// one suffix, one kind — and a reader woken by any change to the whole table
+// would draw again for a kind it never touched (juspay/olai#766). The view
+// answers exactly as the table does and notes each key it was asked.
+test("a lookup through an asking notes the keys it read and nothing else", () => {
+  const one = asking(TEST_CLAIMS)
+  expect(fileKind(one.claims, "notes/a.md")).toBe("markdown")
+  expect([...one.asked].sort()).toEqual([`ext:${DOCUMENT_EXT}`, "kind:markdown"])
+
+  const folded = asking(TEST_CLAIMS)
+  expect(hasSuffix(folded.claims, "Figures.CSV")).toBe(true)
+  expect([...folded.asked]).toEqual([`folded:${mintExt(TEST_CLAIMS, "csv")!}`])
+
+  const none = asking(TEST_CLAIMS)
+  expect(fileKind(none.claims, "README")).toBeNull()
+  expect([...none.asked]).toEqual([])
+
+  const walked = asking(TEST_CLAIMS)
+  expect([...walked.claims.byKind.values()]).toEqual([...TEST_CLAIMS.byKind.values()])
+  expect([...walked.asked]).toEqual(["all"])
+})
+
+test("an asking is over its table: one answer per key, and the table itself back", () => {
+  const view = asking(TEST_CLAIMS)
+  expect(tableOf(view.claims)).toBe(TEST_CLAIMS)
+  expect(tableOf(TEST_CLAIMS)).toBe(TEST_CLAIMS)
+  expect(answerOf(TEST_CLAIMS, "kind:markdown")).toBe(TEST_CLAIMS.byKind.get("markdown"))
+  expect(answerOf(TEST_CLAIMS, `ext:${DOCUMENT_EXT}`)).toBe("markdown")
+  expect(answerOf(TEST_CLAIMS, "prose")).toBe(TEST_CLAIMS.prose)
+  expect(answerOf(TEST_CLAIMS, "all")).toBe(TEST_CLAIMS)
+  noteAsked(view.claims, ["pictures"])
+  noteAsked(TEST_CLAIMS, ["pictures"])
+  expect([...view.asked]).toEqual(["pictures"])
 })

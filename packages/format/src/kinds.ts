@@ -151,6 +151,131 @@ export const sameClaims = (a: Claims, b: Claims): boolean => {
 }
 
 /**
+ * ONE ANSWER THE TABLE GIVES — what a reader can be said to have read off it.
+ * A kind's claim, the kind a suffix names (as written, or in lower case), one
+ * of the two lists, or `all`: a walk of a whole map, or its size, which is an
+ * answer about every row at once.
+ */
+export type ClaimKey = `kind:${string}` | `ext:${string}` | `folded:${string}` | "prose" | "pictures" | "all"
+
+/** What marks a NOTING VIEW: the table it answers from and the keys it was
+ *  asked. A symbol rather than a side table, so the view carries its own
+ *  bookkeeping and nothing outlives it. */
+const NOTING = Symbol("asking")
+interface Noting {
+  readonly table: Claims
+  readonly asked: Set<ClaimKey>
+}
+type Viewed = Claims & { readonly [NOTING]?: Noting }
+
+/** A map answering as `map` does, noting each key looked up under `prefix`
+ *  and noting `all` for a walk or a count. */
+const notingMap = <V>(map: ReadonlyMap<string, V>, prefix: "kind" | "ext" | "folded", asked: Set<ClaimKey>): ReadonlyMap<string, V> => {
+  const walked = (): ReadonlyMap<string, V> => {
+    asked.add("all")
+    return map
+  }
+  return {
+    get: (key) => {
+      asked.add(`${prefix}:${key}`)
+      return map.get(key)
+    },
+    has: (key) => {
+      asked.add(`${prefix}:${key}`)
+      return map.has(key)
+    },
+    get size() { return walked().size },
+    keys: () => walked().keys(),
+    values: () => walked().values(),
+    entries: () => walked().entries(),
+    forEach: (each, self) => walked().forEach(each, self),
+    [Symbol.iterator]: () => walked()[Symbol.iterator](),
+  }
+}
+
+/**
+ * THE SAME TABLE, NOTING WHAT IS READ OFF IT — `claims` answers exactly as the
+ * table does, and `asked` collects the {@link ClaimKey} of every answer read
+ * through it. A reader that hands the view to a drawing learns which answers
+ * that drawing depends on, and can be woken when one of those moves rather
+ * than when anything in the table does (juspay/olai#766).
+ */
+export const asking = (claims: Claims): { readonly claims: Claims; readonly asked: ReadonlySet<ClaimKey> } => {
+  const table = tableOf(claims)
+  const asked = new Set<ClaimKey>()
+  const view: Viewed = {
+    byKind: notingMap(table.byKind, "kind", asked),
+    byExt: notingMap(table.byExt, "ext", asked),
+    folded: notingMap(table.folded, "folded", asked),
+    get prose() {
+      asked.add("prose")
+      return table.prose
+    },
+    get pictures() {
+      asked.add("pictures")
+      return table.pictures
+    },
+    [NOTING]: { table, asked },
+  }
+  return { claims: view, asked }
+}
+
+/** The table a noting view answers from, and a plain table itself. */
+export const tableOf = (claims: Claims): Claims => (claims as Viewed)[NOTING]?.table ?? claims
+
+/** Note `keys` as read through a noting view — what a reader that answered
+ *  from memory says it read the first time. Nothing on a plain table. */
+export const noteAsked = (claims: Claims, keys: Iterable<ClaimKey>): void => {
+  const noting = (claims as Viewed)[NOTING]
+  if (noting !== undefined) for (const key of keys) noting.asked.add(key)
+}
+
+/** What the table answers for one key, read off the table rather than off a
+ *  view, so asking for it notes nothing. */
+export const answerOf = (claims: Claims, key: ClaimKey): unknown => {
+  const table = tableOf(claims)
+  if (key === "prose") return table.prose
+  if (key === "pictures") return table.pictures
+  if (key === "all") return table
+  const colon = key.indexOf(":")
+  const name = key.slice(colon + 1)
+  switch (key.slice(0, colon)) {
+    case "kind": return table.byKind.get(name)
+    case "ext": return table.byExt.get(name)
+    default: return table.folded.get(name)
+  }
+}
+
+/** Every key the table has an answer for. A key it has none for answers
+ *  `undefined`, which is an answer too, and needs no entry. */
+export const keysOf = (claims: Claims): ReadonlyArray<ClaimKey> => {
+  const table = tableOf(claims)
+  return [
+    ...[...table.byKind.keys()].map((kind): ClaimKey => `kind:${kind}`),
+    ...[...table.byExt.keys()].map((ext): ClaimKey => `ext:${ext}`),
+    ...[...table.folded.keys()].map((ext): ClaimKey => `folded:${ext}`),
+    "prose",
+    "pictures",
+    "all",
+  ]
+}
+
+/** Two answers to one key that say the same thing: a claim by
+ *  {@link sameClaim}, a list entry by entry, the whole table by
+ *  {@link sameClaims}, and a kind's name by itself. */
+export const sameAnswer = (key: ClaimKey, a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (a === undefined || b === undefined) return false
+  if (key === "all") return sameClaims(a as Claims, b as Claims)
+  if (key === "prose" || key === "pictures") {
+    const was = a as ReadonlyArray<string>
+    const now = b as ReadonlyArray<string>
+    return was.length === now.length && was.every((ext, at) => ext === now[at])
+  }
+  return key.startsWith("kind:") && sameClaim(a as Claim, b as Claim)
+}
+
+/**
  * THE CLAIM A PATH FALLS UNDER, or none.
  *
  * A suffix is the whole of the question for five of the six kinds. It cannot be
