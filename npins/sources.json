@@ -9,9 +9,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "852ec7d2b86ca7d7a507204ae5d61d483490fab4",
-      "url": "https://github.com/juspay/agent-distro/archive/852ec7d2b86ca7d7a507204ae5d61d483490fab4.tar.gz",
-      "hash": "sha256-ZEiKuWpFi1j+HHYRGWEFpPqzMZn4zxNa4Doi3RtFLtk="
+      "revision": "58c96b51e363ef0782101c01a8a4594c4bbf9a3e",
+      "url": "https://github.com/juspay/agent-distro/archive/58c96b51e363ef0782101c01a8a4594c4bbf9a3e.tar.gz",
+      "hash": "sha256-/beInkCaJvHrbtrKF3ZXl9NFPJlW3OS0N34yhTXlAgw="
     },
     "cordis": {
       "type": "Git",
@@ -61,9 +61,9 @@
       },
       "branch": "master",
       "submodules": false,
-      "revision": "f4015449a5d4558173a53008c01bcd25e370253d",
-      "url": "https://github.com/juspay/kolu/archive/f4015449a5d4558173a53008c01bcd25e370253d.tar.gz",
-      "hash": "sha256-zKqBXTY6LVjrf4vl+K1A7EKS/wfvM5jW8zurmcI0b8k="
+      "revision": "b47542235e1bd366946006d1edffd126919bc998",
+      "url": "https://github.com/juspay/kolu/archive/b47542235e1bd366946006d1edffd126919bc998.tar.gz",
+      "hash": "sha256-xm7THgYDazlOl6u2rKKPNEHeaK04tlbShleQEnF2p0M="
     },
     "nixpkgs": {
       "type": "Git",
