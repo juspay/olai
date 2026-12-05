@@ -31,15 +31,13 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 import {
   attr,
-  CHAT_MINE,
   CHAT_INPUT,
-  CHAT_WAKE_FILE,
-  CHAT_WAKE_QUERY,
   NODE_REF_ANY,
   POLL_TIMEOUT,
 } from "@olai/tests/harness/world.ts";
 import {
   CHAT_ENTRY,
+  CHAT_MINE,
   CHAT_PLUGIN_MARK,
   CHAT_RANG,
   CHAT_RANG_BODY,
@@ -48,6 +46,8 @@ import {
   CHAT_RESEND,
   CHAT_WAKE,
   CHAT_WAKE_FAULT,
+  CHAT_WAKE_FILE,
+  CHAT_WAKE_QUERY,
   CHAT_WAKE_WAITING,
   CHAT_WAKE_PICKER,
 } from "../selectors.ts";

@@ -871,50 +871,24 @@ export const CHAT_ENTRY_STREAMING =
   `${selector(PLUGIN_TESTID.chatEntry)}[data-kind="agent"][data-streaming="true"]`;
 
 
-/** In the file list it opens: the box that narrows it, and one offered file
- *  (`data-file` is the path a press scopes this conversation to). */
-export const CHAT_WAKE_QUERY = selector(PLUGIN_TESTID.chatWakeQuery);
-export const CHAT_WAKE_FILE = selector(PLUGIN_TESTID.chatWakeFile);
-export const CHAT_DIFF = selector(PLUGIN_TESTID.chatDiff);
-export const CHAT_DIFF_LINE = selector(PLUGIN_TESTID.chatDiffLine);
-export const CHAT_DIFF_GUTTER = selector(PLUGIN_TESTID.chatDiffGutter);
-export const CHAT_DIFF_MARK = selector(PLUGIN_TESTID.chatDiffMark);
-export const CHAT_DIFF_TEXT = selector(PLUGIN_TESTID.chatDiffText);
-export const CHAT_DIFF_EXPAND = selector(PLUGIN_TESTID.chatDiffExpand);
-export const CHAT_DIFF_WHOLESALE = selector(PLUGIN_TESTID.chatDiffWholesale);
-export const CHAT_OUTLINE_DIFF = selector(PLUGIN_TESTID.chatOutlineDiff);
-export const CHAT_OUTLINE_CHANGE = selector(PLUGIN_TESTID.chatOutlineChange);
 export const OUTLINES_STORY = selector(PLUGIN_TESTID.outlinesStory);
 export const OUTLINES_NUDGE = selector(PLUGIN_TESTID.outlinesNudge);
-export const CHAT_REFUSAL = selector(PLUGIN_TESTID.chatRefusal);
-export const CHAT_USAGE = selector(PLUGIN_TESTID.chatUsage);
+/** The line a turn's trouble is drawn on, and the agent's question with the
+ *  box it is answered in — read by other rows' steps as well as chat's
+ *  (alerts, agent-distro), which is why they are still here. */
 export const CHAT_TROUBLE = selector(PLUGIN_TESTID.chatTrouble);
 export const CHAT_ASK = selector(PLUGIN_TESTID.chatAsk);
-export const CHAT_ASK_CHOICE = selector(PLUGIN_TESTID.chatAskChoice);
-export const CHAT_ASK_TEXT = selector(PLUGIN_TESTID.chatAskText);
-export const CHAT_ASK_SUBMIT = selector(PLUGIN_TESTID.chatAskSubmit);
-export const CHAT_ASK_DISMISS = selector(PLUGIN_TESTID.chatAskDismiss);
-export const CHAT_ASK_OUTCOME = selector(PLUGIN_TESTID.chatAskOutcome);
-export const CHAT_GRIP = selector(PLUGIN_TESTID.chatGrip);
 export const CHAT_INPUT = selector(PLUGIN_TESTID.chatInput);
-/** The shortlist over the message box, and one row of it. Both lists the
- *  composer completes draw the same box — the agent's commands under a `/`,
- *  what the directory holds under an `@` — so the row is named by its
- *  `data-value` (the command's name, the file's path, the node's id) and the
- *  box by its `data-kind`. The `@` list holds two BLOCKS, each with a label
- *  over its first row (`data-section`), which is a label and never a row: the
- *  arrows do not land on it. */
+/** The shortlist over the message box. Both lists the composer completes draw
+ *  the same box — the agent's commands under a `/`, what the directory holds
+ *  under an `@` — told apart by its `data-kind`. Its ROWS are chat's own
+ *  (`olai-plugin-chat`'s `e2e/selectors.ts`). */
 export const CHAT_COMPLETION = selector(PLUGIN_TESTID.chatCompletion);
-export const CHAT_COMPLETION_ROW = selector(PLUGIN_TESTID.chatCompletionRow);
-export const CHAT_COMPLETION_SECTION = selector(PLUGIN_TESTID.chatCompletionSection);
 /** What the agent said, rendered. Reached by the scenarios that ask whether an
  *  id INSIDE it became a reference — everything else about an answer is read
  *  off the transcript as text. */
 export const CHAT_SAID = selector(PLUGIN_TESTID.chatSaid);
-/** What YOU typed, quoted. The other half of `CHAT_SAID`: a scenario that
- *  asks whether the human's words sat apart from the agent's finds them here,
- *  never by filtering the transcript for a string both speakers might use. */
-export const CHAT_MINE = selector(PLUGIN_TESTID.chatMine);
+
 /** A node named in the panel and pressable, by the id it points at. One
  *  selector for all three shapes — a chip, the node an olai write was about,
  *  and an id the agent wrote in its own prose — because they are one

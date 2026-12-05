@@ -284,3 +284,46 @@ export const CHAT_BESIDE = selector(TESTID.chatBeside);
 export const CHAT_PAGE_GONE = selector(TESTID.chatPageGone);
 export const CHAT_PAGE_UNTIED = selector(TESTID.chatPageUntied);
 export const CHAT_RETIE = selector(TESTID.chatRetie);
+
+// ── what moved here from the harness's world ───────────────────────────
+//
+// These were in `packages/tests/support/world.ts`, which says in its own
+// header that a row keeps its own selectors. Every step that reads one of
+// them is this row's, so they are this row's — the ones other rows' steps
+// read (the panel, the box, a streaming row, what the agent said, the ask,
+// the trouble line, the completion box) stay in the world, because that is
+// what the world is for.
+
+/** In the file list it opens: the box that narrows it, and one offered file
+ *  (`data-file` is the path a press scopes this conversation to). */
+export const CHAT_WAKE_QUERY = selector(TESTID.chatWakeQuery);
+export const CHAT_WAKE_FILE = selector(TESTID.chatWakeFile);
+export const CHAT_DIFF = selector(TESTID.chatDiff);
+export const CHAT_DIFF_LINE = selector(TESTID.chatDiffLine);
+export const CHAT_DIFF_GUTTER = selector(TESTID.chatDiffGutter);
+export const CHAT_DIFF_MARK = selector(TESTID.chatDiffMark);
+export const CHAT_DIFF_TEXT = selector(TESTID.chatDiffText);
+export const CHAT_DIFF_EXPAND = selector(TESTID.chatDiffExpand);
+export const CHAT_DIFF_WHOLESALE = selector(TESTID.chatDiffWholesale);
+export const CHAT_OUTLINE_DIFF = selector(TESTID.chatOutlineDiff);
+export const CHAT_OUTLINE_CHANGE = selector(TESTID.chatOutlineChange);
+export const CHAT_REFUSAL = selector(TESTID.chatRefusal);
+export const CHAT_USAGE = selector(TESTID.chatUsage);
+export const CHAT_ASK_CHOICE = selector(TESTID.chatAskChoice);
+export const CHAT_ASK_TEXT = selector(TESTID.chatAskText);
+export const CHAT_ASK_SUBMIT = selector(TESTID.chatAskSubmit);
+export const CHAT_ASK_DISMISS = selector(TESTID.chatAskDismiss);
+export const CHAT_ASK_OUTCOME = selector(TESTID.chatAskOutcome);
+export const CHAT_GRIP = selector(TESTID.chatGrip);
+/** One row of the shortlist over the message box, and the label over a block
+ *  of them. Both lists the composer completes draw the same box — the agent's
+ *  commands under a `/`, what the directory holds under an `@` — so a row is
+ *  named by its `data-value` and a block's label by its `data-section`, which
+ *  is a label and never a row: the arrows do not land on it. */
+export const CHAT_COMPLETION_ROW = selector(TESTID.chatCompletionRow);
+export const CHAT_COMPLETION_SECTION = selector(TESTID.chatCompletionSection);
+/** What YOU typed, quoted. The other half of the world's `CHAT_SAID`: a
+ *  scenario that asks whether the human's words sat apart from the agent's
+ *  finds them here, never by filtering the transcript for a string both
+ *  speakers might use. */
+export const CHAT_MINE = selector(TESTID.chatMine);

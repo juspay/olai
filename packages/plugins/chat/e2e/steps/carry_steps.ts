@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import { When, Then } from "@olai/tests/harness/runner.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import {
-  CHAT_DIFF,
   CHAT_PANEL,
   NODE_TITLE,
   OFFLINE,
   attr,
-  CHAT_GRIP,
   CHAT_INPUT,
   SIDEBAR,
   POLL_TIMEOUT,
 } from "@olai/tests/harness/world.ts";
 import {
+  CHAT_DIFF,
   CHAT_ENTRY,
   CHAT_DROP,
+  CHAT_GRIP,
 } from "../selectors.ts";
 import { aimAtVisible, carryPointer, titleOf, pressBullet } from "@olai/tests/harness/dragging.ts";
 
