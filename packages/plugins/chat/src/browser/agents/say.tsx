@@ -48,6 +48,7 @@ import { focusAgent } from "./focus.ts"
 import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { conversingAt, leaseChat } from "./held-chat.ts"
+import { answerHeld, deliver } from "./deliver.ts"
 import { LOOK, sendable } from "./roster.ts"
 import { heldWhole, lastTwoTurns, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
@@ -86,16 +87,6 @@ const openChat = (agents: Roster, key: string): void => {
   goToChat(agents, key)
 }
 
-/** The newest question this conversation is still waiting on, read now. */
-const waitingQuestion = (chat: Chat): AskEntry | undefined => untrack(() => {
-  const keys = chat.rows()
-  for (let at = keys.length - 1; at >= 0; at--) {
-    const asked = liveAsk(chat.entry(keys[at]!)())
-    if (asked !== undefined) return asked
-  }
-  return undefined
-})
-
 /**
  * A QUESTION THE CHAT IS WAITING ON, as the box draws it: its words, and —
  * when it is one set of choices — the choices, one press each, answered
@@ -109,7 +100,7 @@ function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; rea
   const choose = (field: string, value: string) => {
     if (sending()) return
     setSending(true)
-    props.chat.answer(props.entry.id, [{ key: field, values: [value] }], () => setSending(false))
+    void answerHeld(props.chat, props.entry.id, field, value).then(() => setSending(false))
   }
   return <div class="rounded-control border border-rule p-2" data-testid={TESTID.chatSayQuestion}
     data-entry-id={props.entry.id} data-whole={whole() === null ? "false" : "true"}>
@@ -308,27 +299,12 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
       }
       const chat = held()
       if (chat == null) return { keepOpen: true, said: { tone: "alarm", text: `${nameOf(agents, key)} has no conversation to send to.` } }
-      // A QUESTION THE BOX HOLDS WHOLE IS ANSWERED BY WHAT IS TYPED, in the
-      // person's own words, as the form's own box does: into the box the agent
-      // paired with the choices, or the choice field itself where it paired none.
-      const asked = waitingQuestion(chat)
-      const whole = asked === undefined ? null : heldWhole(asked.ask)
-      let took: boolean
-      if (asked !== undefined && whole !== null) {
-        await new Promise<void>((done) => chat.answer(asked.id, [{ key: (whole.own ?? whole.field).key, values: [words] }], done))
-        took = chat.refused() === null
-      } else {
-        // A CHAT THAT FELL ASLEEP UNDER THE BOX is woken by this send: the held
-        // conversation asks for itself to be opened first (`../chat/state.ts`'s
-        // `askOpen`), and a wake that is refused is a refused send.
-        took = await chat.send(words, [], [])
-        if (took) agentReadings()?.markSent(key)
-      }
+      const delivered = await deliver(chat, key, words)
       if (signal.aborted) return {}
       // WHAT WENT IS NO LONGER A DRAFT; what did not go stays the chat's own.
       const to = conversingAt(agents, key)
       const readings = agentReadings()
-      if (took && to !== null && readings !== undefined) draftOf(readings, to).set("")
+      if (delivered.went && to !== null && readings !== undefined) draftOf(readings, to).set("")
       // THE SECOND WAY OPENS THE CHAT EITHER WAY. A refused send's reason is on
       // the conversation, as for a send refused there, and its words go to the
       // chat's own box: the step's cleanup leaves them for a chat that is not
@@ -337,7 +313,7 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
         goToChat(agents, key)
         return {}
       }
-      if (!took) return { keepOpen: true, said: { tone: "alarm", text: chat.refused()?.message ?? "That wasn't sent." } }
+      if (!delivered.went) return { keepOpen: true, said: { tone: "alarm", text: delivered.why } }
       return { keepOpen: true, clear: true }
     },
   }
