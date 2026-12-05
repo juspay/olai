@@ -273,7 +273,7 @@ Then("the sleep item and the wake faces share one strip", async function (this: 
  * the head growing another row of chrome.
  */
 When("I narrow the window to a phone's width", async function (this: OlaiWorld) {
-  await this.page.setViewportSize({ width: 420, height: 800 });
+  await this.sizeWindow(420, 800);
 });
 
 Then("the standing line has wrapped", async function (this: OlaiWorld) {

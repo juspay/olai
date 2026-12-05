@@ -2544,6 +2544,20 @@ export class OlaiWorld extends World {
   }
 
   /**
+   * HOW BIG THE WINDOW IS — the one door a step has to the viewport.
+   *
+   * Five steps set it in their own words (a phone, a desk, a split, a given
+   * width by height), and each reached into `page` to do it. What they have
+   * in common is this and nothing else, so the reach lives here and the words
+   * stay theirs. A step that also wants a frame drawn after the resize waits
+   * for one itself, because which of them needs that is the step's own
+   * business.
+   */
+  async sizeWindow(width: number, height: number): Promise<void> {
+    await this.page.setViewportSize({ width, height });
+  }
+
+  /**
    * Shrink the viewport until the page has somewhere to scroll TO, and say so
    * if it has not.
    *
@@ -2557,7 +2571,7 @@ export class OlaiWorld extends World {
    * would otherwise leave the scenario after it passing over nothing.
    */
   async shrinkToScroll(width: number, height: number): Promise<void> {
-    await this.page.setViewportSize({ width, height });
+    await this.sizeWindow(width, height);
     await this.waitForFrame();
     const room = await this.page.evaluate(() => ({
       page: document.documentElement.scrollHeight,

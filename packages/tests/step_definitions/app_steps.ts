@@ -197,3 +197,10 @@ Given("the served directory holds no file at all", function (this: OlaiWorld) {
 When("I leave the app", async function (this: OlaiWorld) {
   await this.page.goto("about:blank");
 });
+
+/** HOW BIG THE WINDOW IS, in a scenario that says so outright. Here rather
+ *  than with one row's steps because the features of several spend it, and
+ *  the size of the window is nobody's surface in particular. */
+When("the window is {int} by {int}", async function (this: OlaiWorld, width: number, height: number) {
+  await this.sizeWindow(width, height);
+});

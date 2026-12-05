@@ -362,7 +362,7 @@ Then("right-clicking the bullet of {string} opens the link menu", async function
 
 When("I widen the window to a desk", async function (this: OlaiWorld) {
   // The laptop the suite lays out at, back from a phone-width visit.
-  await this.page.setViewportSize({ width: 1440, height: 900 });
+  await this.sizeWindow(1440, 900);
   await this.waitForFrame();
 });
 

@@ -245,10 +245,9 @@ Then("once the reply is over the Say turns stand at their end", async function (
 });
 
 // ── the box's room ─────────────────────────────────────────────────────
-
-When("the window is {int} by {int}", async function (this: OlaiWorld, width: number, height: number) {
-  await this.page.setViewportSize({ width, height });
-});
+//
+// The window's own size is set by `the window is {int} by {int}`, which more
+// than this row's features spend (`@olai/tests`' `app_steps.ts`).
 
 /** The palette's dialog, the box the step is drawn in, read off the page. */
 const box = (world: OlaiWorld) => world.wholeWindow().locator(PALETTE);

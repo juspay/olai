@@ -246,7 +246,7 @@ When("I scroll pane {int} to the bottom", async function(this: OlaiWorld, index:
 })
 
 When("I resize the split window to {int} by {int}", async function(this: OlaiWorld, width: number, height: number) {
-  await this.page.setViewportSize({ width, height })
+  await this.sizeWindow(width, height)
 })
 
 Then("the split workspace stays within the window", async function(this: OlaiWorld) {

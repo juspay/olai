@@ -116,7 +116,7 @@ When("I expand the pane rail {int}", async function (this: OlaiWorld, index: num
 });
 
 When("I shrink the window to a phone", async function (this: OlaiWorld) {
-  await this.page.setViewportSize({ width: 390, height: 844 });
+  await this.sizeWindow(390, 844);
   await this.waitForFrame();
 });
 
