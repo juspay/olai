@@ -30,7 +30,7 @@
  * module of theirs that reached navigation's `routing.tsx` would drag a
  * renderer in with it.
  */
-import { type AgentItem, itemOf } from "@olai/format"
+import { type AgentItem, itemKey, itemOf } from "@olai/format"
 import type { NavigationRouter } from "olai-plugin-navigation/routing"
 import type { Finding } from "olai-plugin-navigation/places"
 import { lone, navigateIn, openRight, type Workspace } from "olai-plugin-navigation/workspace"
@@ -94,10 +94,20 @@ export const focusAgent = (nav: PressDoors, row: Row): void => {
  * the subject as well.
  */
 export type BesideDoors = Pick<NavigationRouter, "panes" | "focus" | "focusIndex" | "openRight">
-export const besideAgent = (nav: BesideDoors, row: Row, forceNew = false): void => {
-  const at = forceNew ? null : drawnIn(nav.panes().map((pane) => pane.route()), row.id)
+/** THE CHAT OF `item`, BESIDE PANE `from`: the pane that already draws it is
+ *  focused — the drawn-once rule (`./beside.ts`), which counts the pane the
+ *  press came from — or else it opens to that pane's right; `forceNew` skips
+ *  the rule and opens a pane of its own. The one spelling of "open the chat
+ *  beside", for the row's press and menu here and for chat's `beside` door
+ *  other plugins call (`../../browser.tsx`). */
+export const besideItem = (nav: BesideDoors, item: AgentItem, from: number, forceNew = false): void => {
+  const at = forceNew ? null : drawnIn(nav.panes().map((pane) => pane.route()), itemKey(item))
   if (at !== null) nav.focus(at)
-  else nav.openRight(nav.focusIndex(), chatRouteOf(itemOf(row.id)), forceNew)
+  else nav.openRight(from, chatRouteOf(item), forceNew)
+}
+/** ...for a row of Chats, from the pane with the caret, and marked visited. */
+export const besideAgent = (nav: BesideDoors, row: Row, forceNew = false): void => {
+  besideItem(nav, itemOf(row.id), nav.focusIndex(), forceNew)
   agentReadings()?.visit(row.id)
 }
 /**

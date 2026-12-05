@@ -2,8 +2,6 @@ import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
-import { drawnIn } from "./browser/agents/beside.ts"
-import { chatRouteOf } from "./browser/agents/route.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
 import { Landings } from "@olai/plugin-api"
 import { holdLandings } from "./browser/landings.ts"
@@ -26,7 +24,7 @@ import type {} from "olai-plugin-sidebar/slots"
 import { slotContracts } from "./slots.ts"
 import { chatState, type Attention, type AttentionRow } from "./attention.ts"
 import type { Route } from "olai-plugin-navigation/routes"
-import { itemKey, itemOf } from "@olai/format"
+import { itemOf } from "@olai/format"
 import {Clocks} from "@olai/plugin-api"
 import {fileAccess} from "olai-plugin-vault/contract"
 import { definePlugin, Faces, Slots, Wired, Offers } from "@olai/plugin-api"
@@ -44,7 +42,7 @@ import { railEntries } from "olai-plugin-sidebar/contract"
 import { AgentsProvider, createAgents } from "./browser/agents/answered.tsx"
 import { rowVerbs } from "./browser/verbs.tsx"
 import { agentAboveOf } from "./browser/agents/above.ts"
-import { focusAgent, goToNextNeeding } from "./browser/agents/focus.ts"
+import { besideItem, focusAgent, goToNextNeeding } from "./browser/agents/focus.ts"
 import { CrumbMark } from "./browser/agents/AgentAbove.tsx"
 import { trackCamera } from "./browser/chat/camera.ts"
 import { Fold } from "./browser/agents/Fold.tsx"
@@ -324,12 +322,10 @@ export const components = {
         // Nothing here is kept, so there is nothing here to go stale.
         //
         // THE DRAWN-ONCE RULE, as every face in this row reads it
-        // (`./browser/agents/beside.ts`): a pane that already has this
-        // conversation is focused rather than a second one opened — including
-        // the pane the press came from, which is already there.
-        const at = drawnIn(router.panes().map((pane) => pane.route()), itemKey(item))
-        if (at !== null) router.focus(at)
-        else router.openRight(from, chatRouteOf(item))
+        // (`./browser/agents/focus.ts`'s `besideItem`): a pane that already
+        // has this conversation is focused rather than a second one opened —
+        // including the pane the press came from, which is already there.
+        besideItem(router, item, from)
       },
     } satisfies BesideDoor))
   }) }),
