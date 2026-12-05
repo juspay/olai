@@ -70,7 +70,7 @@ test("the bundle catalogue keeps every owner distinct, including shared renderer
 })
 
 test("the permanent web host owns only its boot overlay identifiers", () => {
-  expect(boot).toEqual({ offline: "offline", reload: "reload" })
+  expect(boot).toEqual({ offline: "offline", pluginChange: "plugin-change", reload: "reload" })
 })
 
 describe("the plugins' testids are disjoint", () => {
