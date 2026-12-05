@@ -71,6 +71,7 @@ import {
   bodyKind,
   bodyOf,
   type BrokenFile,
+  type Document,
   faceOf,
 
   nodesOf,
@@ -82,7 +83,7 @@ import {
   verdictOf,
 } from "@olai/format"
 import { seeded } from "@olai/format/testlib"
-import { decodedVault } from "@olai/format/testlib/scope"
+import { decodedFile } from "@olai/format/testlib/scope"
 import type { Snapshot } from "@olai/store"
 import type { DocumentEntry } from "olai-plugin-markdown/wire"
 import { documentProjection } from "olai-plugin-markdown/projection"
@@ -339,61 +340,63 @@ export const revisionsOf = (
   steps: ReadonlyArray<Step>,
 ): ReadonlyArray<Snapshot<Reading>> => {
   const held = new Map(vault)
-  const revisions: Array<Snapshot<Reading>> = [{
-    rev: 1,
-    value: readingOf(held),
-    changed: [...held.keys()],
-    removed: [],
-  }]
+  // DECODED THE WAY THE STORE DECODES: once per file, and again only where a
+  // revision moved it. Re-reading the whole directory per revision proved the
+  // same thing and cost the real vault's 59 files — nearly 900 KB against one
+  // outline and 400 KB against another — once per revision, which is why the
+  // test took 25 s and a busy box timed it out.
+  const decoded = new Map<string, Result.Result<Document, Verdict>>()
+  for (const [file, text] of held) decoded.set(file, decodeOf(file, text))
+  let rev = 0
+  const snapshot = (changed: ReadonlyArray<string>, removed: ReadonlyArray<string>): Snapshot<Reading> => ({
+    rev: ++rev,
+    value: reading(TEST_CLAIMS, assemble(TEST_CLAIMS, decoded)),
+    changed,
+    removed,
+  })
+  const revisions: Array<Snapshot<Reading>> = [snapshot([...held.keys()], [])]
   for (const step of steps) {
     const changed: Array<string> = []
     const removed: Array<string> = []
     for (const [file, text] of step.writes ?? []) {
       held.set(file, text)
+      decoded.set(file, decodeOf(file, text))
       changed.push(file)
     }
     for (const file of step.deletes ?? []) {
       // A delete of a path nothing holds is not a removal — the probe reports
       // what the LISTING lost, and it never held this.
-      if (held.delete(file)) removed.push(file)
+      if (held.delete(file)) {
+        decoded.delete(file)
+        removed.push(file)
+      }
     }
     // A RESYNC-SHAPED REVISION: the file goes, the whole listing is re-decoded
     // (so `changed` names every path that is left), and `removed` names nobody
     // at all — because the table the diff would have been taken against was
     // thrown away first. See {@link Step.forgotten}.
     const forgot = (step.forgotten ?? []).filter((file) => held.delete(file))
+    for (const file of forgot) decoded.delete(file)
     if (forgot.length > 0) {
       for (const file of held.keys()) if (!changed.includes(file)) changed.push(file)
     }
-    revisions.push({
-      rev: revisions.length + 1,
-      value: readingOf(held),
-      changed,
-      removed,
-    })
+    revisions.push(snapshot(changed, removed))
   }
   return revisions
 }
 
-/** The vault decoded and assembled, the way a probe's codec would — through
- *  `@olai/format/testlib/scope`'s own decode, with the one thing that decode
- *  cannot express ({@link REFUSED}) put in beside it. */
-const readingOf = (vault: ReadonlyMap<string, string>): Reading => {
-  const decoded = decodedVault(vault)
-  for (const [file, text] of vault) {
-    if (text !== REFUSED) continue
-    decoded.set(
-      file,
-      Result.fail<Verdict>(verdictOf([{
-        file,
-        line: 0,
-        code: "unreadable-file",
-        message: "EACCES — this file is in the directory and will not open.",
-      }])),
-    )
-  }
-  return reading(TEST_CLAIMS, assemble(TEST_CLAIMS, decoded))
-}
+/** A file of the vault decoded, with the one breakage `@olai/format/testlib/
+ *  scope`'s decode cannot express: a file in the listing that will not open. */
+const decodeOf = (file: string, text: string): Result.Result<Document, Verdict> =>
+  text === REFUSED ? unreadable(file) : decodedFile(file, text)
+
+const unreadable = (file: string): Result.Result<Document, Verdict> =>
+  Result.fail<Verdict>(verdictOf([{
+    file,
+    line: 0,
+    code: "unreadable-file",
+    message: "EACCES — this file is in the directory and will not open.",
+  }]))
 
 // ── the subscriber ─────────────────────────────────────────────────────
 

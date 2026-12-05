@@ -389,14 +389,16 @@ test("a page keeps the node's chat, claims it as current, and asks for an earlie
  * read: the frames are written from outside the panel's root and every claim
  * reads back what the fold and the memos over it made of them.
  *
- * A NODE ADDRESS, because it is the one whose session moves: a conversation
- * asked for by `{ agent, session }` is pinned to one for its whole life, and
- * what these say is what the tab holds when the node is re-pointed under it.
+ * A NODE ADDRESS BY DEFAULT, because it is the one whose session moves: what
+ * the first two say is what the tab holds when the node is re-pointed under
+ * it. A conversation asked for by `{ agent, session }` is pinned to one for
+ * its whole life, so the third passes that address and asks what the tab holds
+ * when the state cell's answer simply lands late.
  */
 const said = (id: string, seq: number, text: string): readonly [string, unknown] =>
   [id, { kind: "user", id, seq, since: "2026-09-11T00:00:00Z", text }]
 
-const panel = async () => {
+const panel = async (conv: Parameters<typeof createChat>[0] = { node: "one" }) => {
   const queues = new Map<string, Queue.Enqueue<unknown>>()
   const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
     unary: () => Effect.void,
@@ -406,7 +408,7 @@ const panel = async () => {
   }, () => true) }))
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
-  const opened = createRoot(dispose => ({ dispose, chat: createChat({ node: "one" }) }))
+  const opened = createRoot(dispose => ({ dispose, chat: createChat(conv) }))
   await settle()
   return {
     chat: opened.chat,
@@ -442,6 +444,40 @@ test("a reconnect whose window moved past the held rows keeps them", async () =>
     expect(under.chat.rows()).toEqual(["user:1", "user:2", "user:3"])
     expect(under.chat.entry("user:1")()?.text).toBe("hello")
     expect(under.chat.earlier()).toBe(0)
+  } finally {
+    await under.close()
+  }
+})
+
+/**
+ * ...AND THE OTHER ADDRESS, whose session the chat already knows. A
+ * conversation opened from history is asked for by its own session, so its
+ * subscribe's first frame IS that session's whole transcript — the state
+ * cell only confirms it, and may land after the rows have.
+ *
+ * This is the shape the throttled-link scenario lost: the whole conversation
+ * arrived before the state cell named the session, the registration snapshot
+ * was skipped, the late session id minted the map again, and the reconnect's
+ * newest-window re-ship left the tab holding 60 of 104 rows.
+ */
+test("a session-bound chat keeps the whole transcript that arrived before the state cell named it", async () => {
+  const under = await panel({ agent: "alpha", session: "older" })
+  try {
+    const whole = Array.from({ length: 104 }, (_, at) => said(`user:${at}`, at, `row ${at}`))
+    // The conversation, opened: every row arrives first.
+    under.snapshot(whole)
+    await settle()
+    // ...and the state cell's answer comes after it.
+    under.serving("older")
+    await settle()
+    expect(under.chat.rows().length).toBe(104)
+    // A reconnect re-ships the newest window only; the rows above it are the
+    // tab's, not the server's.
+    under.snapshot(whole.slice(44))
+    await settle()
+    expect(under.chat.rows().length).toBe(104)
+    expect(under.chat.rows()[0]).toBe("user:0")
+    expect(under.chat.entry("user:0")()?.text).toBe("row 0")
   } finally {
     await under.close()
   }

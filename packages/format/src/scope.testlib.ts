@@ -541,18 +541,24 @@ export const decodedVault = (
   vault: ReadonlyMap<string, string>,
 ): Map<string, Result.Result<Document, Verdict>> => {
   const decoded = new Map<string, Result.Result<Document, Verdict>>()
-  for (const [file, text] of vault) {
-    decoded.set(
-      file,
-      // A file with no BODY KIND is an outline — the one kind that holds
-      // records rather than text, which is what makes it the else of this.
-      bodyKind(TEST_CLAIMS, file) === null
-        ? Result.mapError(parseOutline(file, text, TEST_CLAIMS), verdictOf)
-        : Result.succeed<Document>(bodiedDocument(TEST_CLAIMS, file, text)),
-    )
-  }
+  for (const [file, text] of vault) decoded.set(file, decodedFile(file, text))
   return decoded
 }
+
+/**
+ * ONE FILE, decoded — the map above's arm, exported because a caller replaying
+ * revisions re-decodes only the files that moved, the way the store does,
+ * rather than the whole directory per revision.
+ */
+export const decodedFile = (
+  file: string,
+  text: string,
+): Result.Result<Document, Verdict> =>
+  // A file with no BODY KIND is an outline — the one kind that holds
+  // records rather than text, which is what makes it the else of this.
+  bodyKind(TEST_CLAIMS, file) === null
+    ? Result.mapError(parseOutline(file, text, TEST_CLAIMS), verdictOf)
+    : Result.succeed<Document>(bodiedDocument(TEST_CLAIMS, file, text))
 
 export const readingOfVault = (vault: ReadonlyMap<string, string>): Reading =>
   reading(TEST_CLAIMS, assemble(TEST_CLAIMS, decodedVault(vault)))
