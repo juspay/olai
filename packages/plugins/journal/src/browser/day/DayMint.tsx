@@ -41,8 +41,7 @@ export function DayMint(props: { readonly date: string }) {
       const started = pane?.route()
       const answer = await runAsync(journalWire().procedures.note.mint({ date }))
       if (Result.isFailure(answer)) { if (props.date === date) setSaid(answer.failure.message) }
-      else if (pane !== undefined && router.panes().includes(pane) && pane.route() === started && useDocumentActions() === actions) actions.openCreated(answer.success.file, { ...router, go: route => router.goIn(pane.index(), route) })
-
+      else if (pane !== undefined && router.panes().includes(pane) && pane.route() === started && useDocumentActions() === actions) actions.openCreated(answer.success.file, route => router.goIn(pane.index(), route))
     } finally {
       setSending(false)
     }

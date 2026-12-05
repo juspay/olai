@@ -95,6 +95,18 @@ export const shownIn = (same: SamePage, workspace: Workspace, found: Finding): n
   return panesOf(workspace).findIndex((pane) => same(pane.route, found.page))
 }
 
+/** THE SCREEN AS A WRITE FOUND IT: read before a write that will make a page,
+ *  and asked after it — `true` while the workspace is still the one the write
+ *  started on. A write that makes a page goes to it only then: if a navigation
+ *  or a pane gesture has moved the screen meanwhile, the person is elsewhere
+ *  now and the made page is not pushed in front of them. The one spelling of
+ *  that guard, for every door that mints a page (a new document, a new
+ *  outline). */
+export const screenStill = (router: Pick<Router, "workspace">): (() => boolean) => {
+  const started = router.workspace()
+  return () => router.workspace() === started
+}
+
 /** How a gesture landed — the table {@link goToPlace} is held to. */
 export type Arrival = "brought forward" | "opened in a tab" | "in place"
 

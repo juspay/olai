@@ -35,6 +35,7 @@ import { NewFile } from "../files.tsx"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { applied } from "../writes.ts"
 import { atFile } from "olai-plugin-navigation/routes"
+import { screenStill } from "olai-plugin-navigation/places"
 
 /** The item this door puts in the Files heading's `+` menu — none while no
  *  outline row is configured, the same condition the box below is drawn on. */
@@ -59,14 +60,14 @@ export function NewOutline() {
         return <NewFile
           making={making}
           create={async (file) => {
-            const started = router.workspace()
+            const still = screenStill(router)
             const outcome = await applied({ verb: "outlineNew", file }, undo.record)
             if (Result.isFailure(outcome)) return outcome.failure.message
             // WHERE it landed is the ANSWER's, not the box's: the ops layer says
             // which file the write produced, and reading it back off what was typed
             // would be a second spelling of a path (`../document/minted.ts`'s rule).
             // It opens as a place: a tab of its own (`olai-plugin-navigation/places`).
-            if (router.workspace() === started) router.goTo({ page: atFile(outcome.success.file) })
+            if (still()) router.goTo({ page: atFile(outcome.success.file) })
             return null
           }}
         />

@@ -35,7 +35,7 @@ export interface MarkdownBrowser {
 export const browserState = serviceTag<MarkdownBrowser>("markdown.browser-state")
 import { location } from "@olai/plugin-api/contracts"
 import type { JSX } from "@solidjs/web"
-import type { Router } from "olai-plugin-navigation/contract"
+import type { Route } from "olai-plugin-navigation/contract"
 export const documentBodies = location<(props: {readonly file: string}) => JSX.Element>("markdown.body", "one")
 /**
  * WHAT A ROW THAT MINTS A DOCUMENT DOES WITH THE ANSWER — open it, in the
@@ -61,7 +61,9 @@ export const documentBodies = location<(props: {readonly file: string}) => JSX.E
  * withdrawal is the runtime's, and the button is drawn or not drawn by the
  * journal's own reading of a service it named.
  */
-export interface DocumentActions { readonly openCreated: (file: string, router: Router) => void }
+/** `land` is handed the made document's route: where it opens is the
+ *  caller's (a day note stays in the pane that asked for it). */
+export interface DocumentActions { readonly openCreated: (file: string, land: (route: Route) => void) => void }
 export const documentEditing = serviceTag<DocumentActions>("markdown.editing")
 import type { ReferrerMemory } from "@olai/ui-primitives/referrer-memory.ts"
 /** THE REFERRERS SECTION'S OPEN-STATE MEMORY, as this plugin's activation

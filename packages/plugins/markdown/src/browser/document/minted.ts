@@ -27,7 +27,8 @@ import { Result } from "effect"
 import type { Undo } from "@olai/edit-history/undoing.ts"
 import type { Router } from "olai-plugin-navigation/routing"
 import { applied } from "../writes.ts"
-import { atFile } from "olai-plugin-navigation/routes"
+import { atFile, type Route } from "olai-plugin-navigation/routes"
+import { screenStill } from "olai-plugin-navigation/places"
 
 let minted: string | null = null
 
@@ -70,17 +71,20 @@ export const mintAndOpen = async (
   record: Undo["record"],
   router: Router,
 ): Promise<string | null> => {
-  const started = router.workspace()
+  const still = screenStill(router)
   const outcome = await applied(edit, record)
   if (Result.isFailure(outcome)) return outcome.failure.message
   // Creation still landed, but a subsequent navigation or pane gesture owns
   // the screen now. Do not leave an editor hand-off for a later unrelated visit.
-  if (router.workspace() !== started) return null
+  if (!still()) return null
   const file = outcome.success.id
   mintedDocument(file)
   router.goTo({ page: atFile(file) })
   return null
 }
 
-export const openCreated = (file: string, router: Router): void => { mintedDocument(file); router.go(atFile(file)) }
+/** OPEN A DOCUMENT ANOTHER PLUGIN JUST MADE, where it says: `land` is handed
+ *  the document's route (a day note lands in its own pane), and the editor
+ *  takes the hand-off when the page draws. */
+export const openCreated = (file: string, land: (route: Route) => void): void => { mintedDocument(file); land(atFile(file)) }
 export const clearMinted = (): void => { minted = null }
