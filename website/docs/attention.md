@@ -34,7 +34,7 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
     Each chat whose agent holds a seat wears a dot on its row as well, coloured for what that agent is doing. A chat that is not running is waiting for nothing, so the count leaves it out.
 
-[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and opens the chat that asked most recently, at the question: its own tab comes forward, or it opens beside its row in a tab of its own, as a click in the sidebar would. With nothing waiting, it opens nothing.
+[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and does what `Cmd`/`Ctrl` + `J` does. The next chat waiting on your answer, in the **Chats** list's order after the one in front, comes forward in its own tab, or opens beside its row in one, at the question. With several waiting, that may be another chat than the one the notification names. With nothing waiting, it opens nothing.
 
 [^icon]: The mark on olai's icon carries how many agents are waiting. A browser tab that is not an installed olai marks its name and its icon instead, because only an installed olai can mark the icon in your dock.
 

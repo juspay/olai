@@ -24,7 +24,7 @@ import type {} from "olai-plugin-navigation/slots"
 import type {} from "olai-plugin-outlines/slots"
 import type {} from "olai-plugin-sidebar/slots"
 import { slotContracts } from "./slots.ts"
-import type { Attention, AttentionRow } from "./attention.ts"
+import { chatState, type Attention, type AttentionRow } from "./attention.ts"
 import type { Route } from "olai-plugin-navigation/routes"
 import { itemKey, itemOf } from "@olai/format"
 import {Clocks} from "@olai/plugin-api"
@@ -344,16 +344,16 @@ export const components = {
     const management = yield* browserManagement
     yield* Effect.acquireRelease(Effect.sync(() => holdPluginRoster(management)), stop => Effect.sync(stop))
   }) }),
-  /** WHAT A QUESTION WAITING ON A PERSON RAISES — the chime, the count, the
-   *  banner — and what a press on the banner does
-   *  (`./browser/chat/attention/attention.ts`). It needs the alerts channel and
-   *  navigation, and nothing of the roster's offer, so the chime and the badge
-   *  do not wait on it. */
-  attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService], apply: Effect.gen(function*() {
+  /** WHAT A PRESS ON A "NEEDS YOU" NOTIFICATION DOES, and the chime and the
+   *  count before it (`./browser/chat/attention/attention.ts`). The press is
+   *  `Cmd`/`Ctrl` + `J`'s door, so it reads which chat the page in front is
+   *  about from the row's own state, declared as `chat.state`. */
+  attention: definePlugin({ name: "attention", needs: [alertsChannel, navigationService, chatState], apply: Effect.gen(function*() {
     const router = yield* navigationService
     const channel = yield* alertsChannel
+    const chats = yield* chatState
     yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-      createAttention(router, channel)
+      createAttention(router, channel, chats.isCurrent)
       return dispose
     }))), dispose => Effect.sync(dispose))
   }) }),

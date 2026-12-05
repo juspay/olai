@@ -79,8 +79,9 @@ Feature: A node agent's conversation unfolds in the outline
     And I reload the page
     Then no agent fold is open
 
-  # WHICH CHAT is `master`'s: the one that asked most recently. WHERE it lands
-  # is the rule's: its own tab, as its pair.
+  # ONE DOOR, `Cmd`/`Ctrl` + `J`'s: the next chat waiting in the Chats list's
+  # order, here the first, `install`, though the latest banner names `order`.
+  # The human's decision; on `master` the press opened the newest, `order`.
   @alerts
   Scenario: A notification opens the first waiting agent's own tab even when the latest banner names another
     Given the notification worker is ready
@@ -101,8 +102,8 @@ Feature: A node agent's conversation unfolds in the outline
     And the agent is released
     Then the agent "order" stands "needs-you"
     When the notification is pressed
-    Then the chat in front is "order"
-    And the zoomed node is "order"
+    Then the chat in front is "install"
+    And the zoomed node is "install"
     And the chat shows a question
     And the panel is open at the question
 

@@ -1,6 +1,7 @@
 /**
  * THE CHATS LIST'S ORDER, as pure functions over the roster — the sidebar's
  * **Chats** (`./Agents.tsx`), the folded strip's marks, and `Cmd`/`Ctrl` + `J`
+ * with the "needs you" notification's press
  * all read the same answer, so a person who learns where a chat sits in one
  * finds it there in the others.
  *
@@ -52,11 +53,6 @@ export const chatsList = (rows: ReadonlyArray<Row>, nameOf: (row: Row) => string
  *  what `Cmd`/`Ctrl` + `J` walks. A chat that is not running asks nothing. */
 export const needingYou = (rows: ReadonlyArray<Row>): ReadonlyArray<Row> =>
   rows.filter((row) => row.standing === "needs-you")
-
-/** WHICH CHAT A "NEEDS YOU" NOTIFICATION OPENS: of the chats waiting on an
- *  answer, the one that spoke most recently. */
-export const newestNeeding = (rows: ReadonlyArray<Row>): Row | undefined =>
-  needingYou(rows).toSorted((a, b) => newestFirst(a.said?.at, b.said?.at))[0]
 
 /**
  * THE NEXT CHAT THAT NEEDS YOU after the one in front, in the list's order,

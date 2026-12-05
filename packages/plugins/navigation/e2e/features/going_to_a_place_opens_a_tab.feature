@@ -619,18 +619,18 @@ Feature: Going to a place opens or brings forward a tab
     And tab 2 is in front
     And there should be no page errors
 
-  # WHERE they land is one rule: the chat's place. WHICH chat is two jobs: the
-  # key walks the waiting chats in the Chats list's order after the one in
-  # front; the notification opens the one that asked most recently.
+  # ONE DOOR for "take me to the chat that needs me", by the human's decision:
+  # the key and the notification's press both open the next chat waiting in
+  # the Chats list's order after the one in front, which may be another chat
+  # than the one the banner names. On `master` the press opened the newest.
   @scratch:chat @alerts
-  Scenario: Cmd/Ctrl + J and the "needs you" notification land the same way, and choose their chat each by its own job
+  Scenario: Cmd/Ctrl + J and the "needs you" notification are one door
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     And the notification worker is ready
-    # EACH SPEAKS BEFORE IT ASKS, so which one asked most recently is a fact
-    # the roster carries.
+    # EACH SPEAKS BEFORE IT ASKS, as a chat does.
     When I ask the agent "hello"
     Then the agent is idle
     When I ask the agent "ask later"
@@ -650,9 +650,9 @@ Feature: Going to a place opens or brings forward a tab
     And tab 2 is in front
     And pane 0 is showing "/zoom/#kitchen"
     And pane 1 is showing "/chat/kitchen"
-    # TWO WAITING, `order` asking after `kitchen`: the key takes `kitchen`,
-    # first in the list, and the notification `order`, the newest. `order`
-    # asks at once (`askstrict`), so no second release is needed.
+    # TWO WAITING, `order` asking after `kitchen`. From the same page in
+    # front, the key and the press open the same chat: `kitchen`, first in
+    # the list. `order` asks at once (`askstrict`), so no second release.
     When I press tab 0
     And I open the "claude" agent on node "order"
     And the node agent's fold is ready
@@ -669,9 +669,19 @@ Feature: Going to a place opens or brings forward a tab
     And pane 1 is showing "/chat/kitchen"
     When I press tab 1
     And the notification is pressed
-    Then there are 4 tabs
+    Then there are 3 tabs
     And tab 2 is in front
+    And pane 1 is showing "/chat/kitchen"
+    # PRESSED AGAIN FROM THERE, each goes on to the other waiting chat.
+    When I press "ControlOrMeta+j"
+    Then there are 4 tabs
+    And tab 3 is in front
     And pane 0 is showing "/zoom/#order"
+    And pane 1 is showing "/chat/order"
+    When I press tab 2
+    And the notification is pressed
+    Then there are 4 tabs
+    And tab 3 is in front
     And pane 1 is showing "/chat/order"
     And there should be no page errors
 
