@@ -108,7 +108,14 @@ export interface PaletteValue extends LevelBase {
   readonly submitLabel?: string
   /** THE LEVEL'S OWN FACE, drawn under the options and above the footer, in
    *  the drawing's owner: what the text is about to go to, read live. A level
-   *  without one draws its options and nothing more. */
+   *  without one draws its options and nothing more; one with a body and no
+   *  options draws no list at all.
+   *
+   *  IT IS GIVEN THE ROOM THE BOX HAS LEFT. The palette's box owns the height
+   *  on every width (the window, less its top and a margin); its typed line
+   *  and its footer keep theirs, and the body is a flex column handed what
+   *  remains. A body states no height of its own: the one thing in it that
+   *  scrolls takes `min-h-0 flex-1` and scrolls inside that room. */
   readonly body?: () => JSX.Element
   /**
    * A SECOND WAY TO SUBMIT, named: drawn as a second button beside the first

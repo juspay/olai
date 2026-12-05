@@ -81,9 +81,11 @@ export function LevelView(props: {
     </p>
   )
   const busy = () => props.busy
+  /** The level's own face, where it has one (`./levels.ts`'s `body`). */
+  const body = () => props.live.level.kind === "value" ? props.live.level.body : undefined
   return (
     <div
-      class="flex min-h-0 flex-1 flex-col md:flex-none"
+      class="flex min-h-0 flex-1 flex-col"
       data-testid={TESTID.paletteLevel}
       data-id={props.crumb.id}
       data-kind={props.live.level.kind}
@@ -135,6 +137,10 @@ export function LevelView(props: {
         }
       >
         {(options) => (
+          // A LEVEL WITH A BODY AND NOTHING TO CHOOSE draws no list: an empty
+          // one stood between the typed line and the body, taking the room
+          // the body is given below.
+          <Show when={options().length > 0 || props.live.level.hint !== undefined || body() === undefined}>
           <div
             class="m-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1 md:max-h-72 md:flex-none"
             role="radiogroup"
@@ -179,12 +185,15 @@ export function LevelView(props: {
             </For>
             <LevelHint text={props.live.level.hint} tag="p" />
           </div>
+          </Show>
         )}
       </Show>
       {/* THE LEVEL'S OWN FACE, under its options and above the footer, in this
-          drawing's owner: it goes when the level does. */}
-      <Show when={props.live.level.kind === "value" ? props.live.level.body : undefined} keyed>
-        {(body) => body()}
+          drawing's owner: it goes when the level does. It is handed the room
+          the box has left (`./levels.ts`'s `body`), as a column that shrinks
+          to it: what in it must scroll scrolls inside that room. */}
+      <Show when={body()} keyed>
+        {(drawn) => <div class="flex min-h-0 flex-1 flex-col">{drawn()}</div>}
       </Show>
       <div
         class="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-rule px-4 py-2 text-caption text-muted"

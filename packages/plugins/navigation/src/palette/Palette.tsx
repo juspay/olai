@@ -1044,9 +1044,16 @@ export function Palette(props: {
         The box is the SHEET rather than the viewport for the pointer's sake:
         light dismiss below measures a press against this element's own
         rectangle, and a dialog stretched over the whole window would have no
-        outside left to press. */}
+        outside left to press.
+
+        IT OWNS ITS HEIGHT, on every width: pinned top and bottom as a sheet on
+        a phone, and no taller than the window under its top on a desktop. It
+        is one column that scrolls nothing itself (`overflow: hidden`, never the
+        browser's `auto` for a dialog): its fixed rows keep their height and
+        the level's body takes what is left (`./LevelView.tsx`), so whatever
+        has to scroll scrolls in there. */}
     <dialog
-      class="fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)]"
+      class="fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] md:max-h-[calc(100dvh-min(20vh,8rem)-0.75rem)]"
       aria-label="Command palette"
       {...TAKEN_AS_PLACES}
       // A press OUTSIDE puts it away, which is what the full-screen scrim
@@ -1117,7 +1124,7 @@ export function Palette(props: {
     >
       <Show when={paletteOpen()}>
         <div
-          class="flex h-full min-h-0 w-full flex-col md:h-auto"
+          class="flex min-h-0 w-full flex-1 flex-col"
           data-testid={TESTID.palette}
         >
           {/* THE BOX ROW: a crumb per open level, then the input. A crumb is

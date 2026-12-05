@@ -130,6 +130,77 @@ Feature: Saying something to a chat without opening it
     Then the Say turns show "still working 6"
     And the Say turns stay where I left them
 
+  # A CHAT SHAPED LIKE A REAL ONE from here on: more than two turns before the
+  # box opens, a long reply and a tool call. With two turns already in the box,
+  # a send drops the oldest from its top, and the area is shorter for a moment
+  # before the new words make it taller again.
+  Scenario: With two turns before it, a plain message sent from the box is followed to the end of its reply
+    When I ask the agent "flood"
+    And the agent is idle
+    And I ask the agent "flood"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    And I type "a plain message" into the palette
+    And I press "Enter"
+    Then the Say turns show "you said: a plain message"
+    And once the reply is over the Say turns stand at their end
+
+  Scenario: With two turns before it, a long reply asked for from the box is followed to its last line
+    When I ask the agent "flood"
+    And the agent is idle
+    And I ask the agent "flood"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    And I type "flood" into the palette
+    And I press "Enter"
+    Then the Say turns show "line 39"
+    And once the reply is over the Say turns stand at their end
+
+  Scenario Outline: Only the two turns scroll in the box, at <width> by <height>
+    When I ask the agent "flood"
+    And the agent is idle
+    And I ask the agent "twice"
+    And the agent is idle
+    And the window is <width> by <height>
+    And I press Say on the Chats row "order"
+    Then the Say turns show "said the same thing twice."
+    And the Say turns are the one thing in the box that scrolls
+    And the box does not scroll
+    And the palette's footer ends at the bottom of the box
+
+    Examples:
+      | width | height |
+      | 1280  | 1400   |
+      | 390   | 844    |
+
+  Scenario Outline: The send buttons stay in the window at <width> by <height>
+    When I ask the agent "flood"
+    And the agent is idle
+    And the window is <width> by <height>
+    And I press Say on the Chats row "order"
+    Then the Say turns show "line 39"
+    And the palette's footer is inside the window
+    And the box does not scroll
+
+    Examples:
+      | width | height |
+      | 1280  | 330    |
+      | 844   | 390    |
+      | 700   | 330    |
+
+  Scenario Outline: The two turns start under the typed line at <width> by <height>
+    When I ask the agent "flood"
+    And the agent is idle
+    And the window is <width> by <height>
+    And I press Say on the Chats row "order"
+    Then the Say turns show "line 39"
+    And the Say turns start under the typed line
+
+    Examples:
+      | width | height |
+      | 390   | 844    |
+      | 700   | 1000   |
+
   # ── answers ───────────────────────────────────────────────────────────
 
   Scenario: A press on a question's choice answers it and stays in the box

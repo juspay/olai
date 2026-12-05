@@ -3,10 +3,10 @@
  *
  * One number, in a module of its own, for the reason {@link ./live.ts}'s
  * constant is: two places measure this slack and they must measure the same
- * one. The pane decides whether a reader is following the newest line by it
- * ({@link ./Transcript.tsx}), and the browser suite asserts against the same
- * threshold — anything under a line or two and a smooth scroll mid-flight
- * reads as "the reader scrolled away".
+ * one. The follower decides whether a reader is following the newest line by
+ * it ({@link ./follow.ts}, for the pane and the quick send box alike), and the
+ * browser suite asserts against the same threshold — anything under a line or
+ * two and a smooth scroll mid-flight reads as "the reader scrolled away".
  *
  * WHY IT IS NOT ON THE PANE it belongs to, which is where it started: a step
  * definition importing a COMPONENT to read a number drags that component's

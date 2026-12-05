@@ -48,41 +48,17 @@ import { createWaitingForms, WaitingFormsProvider } from "./waiting-forms.ts"
  * providers would be two timers and two subscriptions to a chat cell that moves
  * several times a turn.
  *
- * FOLLOWING THE BOTTOM is the other half of this file, and it is two questions
- * that were being answered as one:
+ * FOLLOWING THE BOTTOM is the other half of this file, and its rule is not
+ * written here: it is `./follow.ts`, the one module the quick send box's two
+ * turns use as well, so the two cannot drift. What stays here is the pane's
+ * own part: which element scrolls (the pane in a fold, whatever the page
+ * scrolls in on a chat's page), and when a person arrives.
  *
- *   - **is the reader following?** A decision they make by scrolling, so it is
- *     recorded when they scroll and at no other time. It used to be re-derived
- *     from the scroll position AFTER new content had already been added — by
- *     which point a paragraph taller than the slack had pushed the bottom out
- *     of reach, the answer came back "not following", and the panel stopped
- *     following at exactly the moment there was something to follow.
- *   - **has anything arrived?** A `ResizeObserver` on the content, because the
- *     thing that grows is not the thing the row list reports. Rows are KEYS,
- *     so the list is unchanged while an answer streams into a row that already
- *     exists — an effect watching it fires once for the paragraph and never
- *     again for the four hundred tokens that fill it.
- *
- * Leaving a reader alone when they have scrolled away is the part worth
- * keeping: being yanked to the newest token while reading what the agent did
- * two turns ago is worse than a panel that never scrolled at all.
- *
- * OPENING A CONVERSATION is not that question. The session id is the
- * conversation's identity; when it changes (or first appears) the reader has
- * just opened this chat, and the newest line is where they start. following is
- * reset so a scroll-away in the previous conversation cannot leave this one
- * stuck at the top. The jump is instant — assigning `scrollTop`, no animation
- * — because an open is a place, not a motion.
- *
- * The jump is not a reader scroll, but the event it schedules cannot be
- * ignored with a flag around the assignment: Chromium (149, and the suite's
- * Playwright) dispatches `scroll` asynchronously, at a rendering update, so
- * a boolean held across the write is already false when the handler runs.
- * What we remember instead is the `scrollTop` we assigned. An event that
- * lands on that value is our jump — or growth that did not move the top —
- * and if a follow is still owed and we are no longer at the bottom, the
- * handler re-jumps rather than stamping following false. An event that
- * lands somewhere else is the reader.
+ * OPENING A CONVERSATION is arriving. The session id is the conversation's
+ * identity; when it changes (or first appears) the reader has just opened this
+ * chat, and the newest line is where they start — following again, so a
+ * scroll-away in the previous conversation cannot leave this one stuck at the
+ * top. The jump is instant, because an open is a place, not a motion.
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
@@ -98,7 +74,8 @@ import { agentReadings } from "../agents/reading.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
-import { NEAR } from "./near.ts"
+import { createFollower } from "./follow.ts"
+import { READING_AREA } from "./reading-area.ts"
 import { useConversationUI } from "./ui.tsx"
 import { railOf, sameRail } from "./rail.ts"
 import { createPrevious } from "./previous.ts"
@@ -179,87 +156,20 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     if (above === 0) props.chat.loadEarlier()
   }
   const router = useMaybeRouter()
-  let grown: ResizeObserver | undefined
   let pane: HTMLDivElement | undefined
   let content: HTMLDivElement | undefined
   let outer: HTMLElement | undefined
-  const scrollPane = () => props.page ? outer : pane
-  /** Should new text pull the view down with it? True until the reader scrolls
-   *  away from the bottom, and true again the moment they come back. */
-  let following = true
+  /** FOLLOWING THE NEWEST WORDS, the one rule both hosts of a conversation's
+   *  rows keep (`./follow.ts`): the scroller is the pane in a fold and
+   *  whatever the page scrolls in on a chat's page, and the rows begin where
+   *  the pane does. */
+  const follower = createFollower({ scroller: () => props.page ? outer : pane, rows: () => pane, shown })
+  /** While the view comes back on screen, a frame passes before it is put back
+   *  at its end, and a scroll in that frame is the browser's, not a reader's. */
   let restoringVisibility = true
-  /** The `scrollTop` we last assigned. A later `scroll` event that still sits
-   *  here is our jump, not the reader — the event is dispatched after the
-   *  assignment returns, so a boolean around the write cannot see it. */
-  let assignedTop = Number.NaN
-  /** WHERE THE ROWS BEGIN in the host's content, and where its scroll was, as
-   *  of the last scroll we handled or made — so a `scroll` event can be told
-   *  from a hand. The browser's scroll anchoring keeps the row under the
-   *  reader's eye still while something ABOVE it grows or shrinks, and the way
-   *  it does that is by moving `scrollTop` by exactly that much: forward when
-   *  the page's head grew, BACK when it shrank. A follower who is six pixels
-   *  short of the bottom because the head lost six pixels has not scrolled
-   *  away, and reading that move as a reader's released following for the
-   *  rest of the turn (`retained_chat.feature`, a hidden conversation
-   *  resuming). The rows' own start is what moves when the head does — and
-   *  only then: text landing in the rows and the pinned foot growing under
-   *  them leave it where it was — so a scroll that equals its move is
-   *  anchoring, and any other is a hand. A fold's host is the rows' own pane,
-   *  whose start is always nought, so nothing changes there. */
-  let seenStart = Number.NaN
-  let seenTop = Number.NaN
-  const startOf = (host: HTMLElement): number => {
-    if (pane === undefined || host === pane) return 0
-    const top = pane.getBoundingClientRect().top
-    return host === document.documentElement ? top + window.scrollY : top - host.getBoundingClientRect().top + host.scrollTop
-  }
-  const measure = (host: HTMLElement): { readonly above: number; readonly top: number } => {
-    const start = startOf(host)
-    const moved = { above: start - seenStart, top: host.scrollTop - seenTop }
-    seenStart = start
-    seenTop = host.scrollTop
-    return moved
-  }
-
-  const atBottom = (): boolean => {
-    const host = scrollPane()
-    return host !== undefined && host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
-  }
-
-  /** `on` is whether this pane is on screen, read by the caller where it
-   *  stands: at the event for a listener, an observer or a frame, and in the
-   *  first function of an effect that calls this from its second. */
-  const jump = (on: boolean): void => {
-    if (!on) return
-    const host = scrollPane()
-    if (host === undefined) return
-    host.scrollTop = host.scrollHeight
-    assignedTop = host.scrollTop
-    measure(host)
-  }
-  const scrolled = () => {
-    if (!shown() || restoringVisibility) return
-    const host = scrollPane()
-    if (host === undefined) return
-    const moved = measure(host)
-    // Browser anchoring can move the scroll forward before ResizeObserver
-    // sees new rows. While following, that forward move is not a reader
-    // scrolling away — and neither is a move, either way, of exactly what
-    // the rows' start moved by (`measure`). A move that is neither is a hand,
-    // and an upward one releases following at once. Within two pixels, not
-    // one: `scrollTop` is the browser's rounding of a fractional layout, and a
-    // six-and-a-half-pixel head reads as six here and seven there.
-    const anchored = moved.above !== 0 && Math.abs(moved.top - moved.above) < 2
-    if (Number.isFinite(assignedTop) && (Math.abs(host.scrollTop - assignedTop) < 1
-      || (following && (host.scrollTop > assignedTop || anchored)))) {
-      // TO THE FOOT EXACTLY, not merely "near enough": a follower left within
-      // `NEAR` of the bottom by an anchoring move has the last line of the
-      // answer under the pinned composer, where a press cannot reach it.
-      if (following && host.scrollTop !== assignedTop) jump(true)
-      return
-    }
-    following = atBottom()
-  }
+  const scrolled = () => { if (!restoringVisibility) follower.scrolled() }
+  /** Whether the geometry is watched yet: from the first settled drawing on. */
+  let watching = false
 
   let listening: Window | HTMLElement | undefined
   let scrollMode: string | undefined
@@ -272,12 +182,12 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     while (parent !== null && !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement
     const next = parent ?? document.documentElement
     if (outer !== next) {
-      if (outer !== undefined) grown?.unobserve(outer)
+      if (outer !== undefined && watching) follower.unwatch(outer)
       outer = next
-      grown?.observe(outer)
+      if (watching) follower.watch(outer)
     }
     const target = outer === document.documentElement ? window : outer
-    measure(next)
+    follower.measure(next)
     if (listening === target) return
     listening?.removeEventListener("scroll", scrolled)
     listening = target
@@ -290,7 +200,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     const frame = requestAnimationFrame(() => {
       const now = shown()
       bindScroll(now)
-      if (following) jump(now)
+      if (follower.following()) follower.jump(now)
       restoringVisibility = false
     })
     return () => { cancelAnimationFrame(frame) }
@@ -298,38 +208,25 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   onSettled(() => {
     if (content === undefined || pane === undefined) return
     bindScroll(shown())
-    if (props.page) jump(shown())
+    if (props.page) follower.jump(shown())
     // Content growing does NOT move `scrollTop`, so the browser fires no scroll
-    // event for it. New text is followed from here. The jump's own `scroll`
-    // arrives later and is recognised by `assignedTop`, not by a flag.
-    grown = new ResizeObserver(() => {
-      if (following) jump(shown())
-    })
-    grown.observe(content)
-    // ... AND THE PANE ITSELF, which is the same fact from the other end and was
-    // missing. Something above the transcript can take room away from it —
-    // a shelf opening onto a subagent's calls ({@link ./Preview.tsx}), the
-    // strip wrapping to a third line as a fan-out grows, the phone's sheet
-    // moving between its snaps — and a SHORTER pane leaves `scrollTop` exactly
-    // where it was while the bottom moves away from it. No scroll event (the
-    // top did not move, and shrinking a scroller only raises its maximum) and
-    // no content event (the content's own box is unchanged), so a reader who
-    // was at the bottom silently is not any more, with their own last message
-    // under the fold. The rule is the one this file already keeps — a follow
-    // that is owed is honoured whenever the geometry moves — and it was only
-    // ever watching half the geometry.
-    grown.observe(pane)
-    let stopResizing: (() => void) | undefined
-    if (props.page) {
-      if (outer !== undefined) grown.observe(outer)
-      const resized = () => { const on = shown(); bindScroll(on); if (following) jump(on) }
-      window.addEventListener("resize", resized)
-      stopResizing = () => window.removeEventListener("resize", resized)
-    }
-    return () => {
-      stopResizing?.()
-      grown?.disconnect()
-    }
+    // event for it: new text is followed from the follower's observer.
+    watching = true
+    follower.watch(content)
+    // ... AND THE PANE ITSELF, which is the same fact from the other end.
+    // Something above the transcript can take room away from it — a shelf
+    // opening onto a subagent's calls ({@link ./Preview.tsx}), the strip
+    // wrapping to a third line as a fan-out grows, the phone's sheet moving
+    // between its snaps — and a SHORTER pane leaves `scrollTop` exactly where
+    // it was while the bottom moves away from it, with no scroll event and no
+    // content event. A follow that is owed is honoured whenever the geometry
+    // moves, and that is half the geometry.
+    follower.watch(pane)
+    if (props.page && outer !== undefined) follower.watch(outer)
+    if (!props.page) return
+    const resized = () => { bindScroll(shown()); follower.moved() }
+    window.addEventListener("resize", resized)
+    return () => window.removeEventListener("resize", resized)
   })
 
   // Opening a conversation is not "new text arrived while reading". The
@@ -343,8 +240,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id, on }) => {
     if (id === opened) return
     opened = id
-    following = true
-    jump(on)
+    follower.arrive()
+    follower.jump(on)
   })
 
   /**
@@ -403,8 +300,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     // Nothing to show and the conversation is still arriving: stay asked.
     if (waiting === undefined && !found.whole) return
     honoured = found.ticket
-    following = true
-    if (waiting === undefined) jump(true)
+    follower.arrive()
+    if (waiting === undefined) follower.jump(true)
     else waiting.scrollIntoView({ block: "center" })
   })
 
@@ -492,8 +389,9 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // `min-height: auto` will not shrink below the content, so a long turn
       // grows the pane instead of overflowing it — and the parent
       // (`./DropTarget.tsx`) becomes the scrollport, carrying the composer
-      // away with the rows. `overscroll-contain` stops a wheel at the end of
-      // this pane from moving the page beside it.
+      // away with the rows. A fold's pane is a reading area (`./reading-area.ts`):
+      // the scroller and the positioned box its rows are laid out in, and
+      // `overscroll-contain` stops a wheel at its end from moving the page.
       // A FOLD caps the window, because a conversation under a row must not
       // push the rest of the outline off the screen; a chat PAGE is the pane,
       // so its transcript takes whatever is left under the bar. And a fold OFF
@@ -502,7 +400,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // moment it was drawn. It keeps the room it last had while skipped.
       style={props.page ? undefined : { "max-height": "24rem", "content-visibility": "auto", "contain-intrinsic-size": "auto 24rem" }}
       class={["min-w-0 px-3 py-2 text-ink", {
-        "olai-scroll flex-1 overflow-x-hidden overflow-y-auto overscroll-contain": !props.page,
+        [`${READING_AREA} olai-scroll flex-1 overflow-x-hidden`]: !props.page,
         "min-h-0": previewing() === null,
         "min-h-[7rem]": previewing() !== null,
       }]}

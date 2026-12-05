@@ -234,6 +234,79 @@ Then("the Say turns stay where I left them", async function (this: OlaiWorld) {
   assert.ok(at.top + at.client < at.height - 4, "the area followed to its end although the person had scrolled up");
 });
 
+/** ...ASKED AFTER THE REPLY IS OVER, which is the half the step above cannot
+ *  say: that one is satisfied the first moment the area is at its end, while a
+ *  reply is still being written. Here the line above `Enter` has gone back to
+ *  idle, two frames have been drawn for whatever the last words moved, and
+ *  only then is the area read, once. */
+Then("once the reply is over the Say turns stand at their end", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => await this.page.locator(LINE).getAttribute("data-meaning") === "idle",
+    "the chat under the box to be idle");
+  await this.page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  const at = await scrollOf(this);
+  assert.ok(at.top + at.client >= at.height - 4,
+    `the last two turns stand ${Math.round(at.height - at.top - at.client)}px short of their end`);
+});
+
+// ── the box's room ─────────────────────────────────────────────────────
+
+When("the window is {int} by {int}", async function (this: OlaiWorld, width: number, height: number) {
+  await this.page.setViewportSize({ width, height });
+});
+
+/** The palette's dialog, the box the step is drawn in, read off the page. */
+const box = (world: OlaiWorld) => world.page.locator(PALETTE);
+
+/** EVERY ELEMENT IN THE BOX THAT SCROLLS, the dialog included: allowed to
+ *  scroll, and holding more than it shows. Named by its test id, or its tag
+ *  where it has none. */
+Then("the Say turns are the one thing in the box that scrolls", async function (this: OlaiWorld) {
+  await this.page.locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const scrolling = await box(this).evaluate((palette) => {
+    const dialog = palette.closest("dialog")!;
+    return [dialog, ...dialog.querySelectorAll("*")].filter((element) => {
+      const overflow = getComputedStyle(element).overflowY;
+      return (overflow === "auto" || overflow === "scroll") && element.scrollHeight > element.clientHeight + 1;
+    }).map((element) => element.getAttribute("data-testid") ?? element.tagName.toLowerCase());
+  });
+  assert.deepEqual(scrolling, [TESTID.chatSayTurns], `what scrolls in the box is ${JSON.stringify(scrolling)}`);
+});
+
+/** NOTHING IN THE BOX REACHES PAST IT, whatever its overflow says. */
+Then("the box does not scroll", async function (this: OlaiWorld) {
+  const at = await box(this).evaluate((palette) => {
+    const dialog = palette.closest("dialog")!;
+    return { height: dialog.scrollHeight, client: dialog.clientHeight };
+  });
+  assert.ok(at.height <= at.client + 1, `the box holds ${at.height}px in ${at.client}px`);
+});
+
+const footerOf = (world: OlaiWorld) => world.page.locator(selector(NAV.paletteFooter));
+
+Then("the palette's footer ends at the bottom of the box", async function (this: OlaiWorld) {
+  const at = await footerOf(this).evaluate((footer) => {
+    const dialog = footer.closest("dialog")!;
+    return { footer: footer.getBoundingClientRect().bottom,
+      box: dialog.getBoundingClientRect().bottom - parseFloat(getComputedStyle(dialog).borderBottomWidth) };
+  });
+  assert.ok(Math.abs(at.footer - at.box) <= 1, `the footer ends at ${at.footer}px and the box at ${at.box}px`);
+});
+
+Then("the palette's footer is inside the window", async function (this: OlaiWorld) {
+  const at = await footerOf(this).evaluate((footer) => ({ bottom: footer.getBoundingClientRect().bottom, window: window.innerHeight }));
+  assert.ok(at.bottom <= at.window, `the footer ends ${Math.round(at.bottom - at.window)}px below the window`);
+});
+
+/** NOTHING STANDS BETWEEN THE TYPED LINE AND THE TWO TURNS — the step's body
+ *  starts under the box row, its rule line apart. */
+Then("the Say turns start under the typed line", async function (this: OlaiWorld) {
+  const gap = await this.page.locator(TURNS).evaluate((turns, input) => {
+    const row = document.querySelector(input)!.parentElement!;
+    return turns.getBoundingClientRect().top - row.getBoundingClientRect().bottom;
+  }, PALETTE_INPUT);
+  assert.ok(gap <= 2, `${Math.round(gap)}px stand between the typed line and the two turns`);
+});
+
 // ── answers ─────────────────────────────────────────────────────────────
 
 const QUESTION = selector(TESTID.chatSayQuestion);

@@ -41,6 +41,8 @@ import { ElapsedProvider } from "../chat/elapsing.tsx"
 import { openScope, type Chat } from "../chat/state.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
 import { createWaitingForms, WaitingFormsProvider } from "../chat/waiting-forms.ts"
+import { createFollower } from "../chat/follow.ts"
+import { READING_AREA } from "../chat/reading-area.ts"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
 import { chatsList } from "./chats-order.ts"
@@ -165,6 +167,13 @@ function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; rea
  * message sent appears at once, a reply is drawn as it is written, and the
  * area follows the newest line unless the person has scrolled up. It reads
  * the held conversation and asks the server for nothing.
+ *
+ * FOLLOWING IS THE CHAT PANE'S RULE, not a copy of it (`../chat/follow.ts`):
+ * a send that drops the oldest turn from the top makes the area shorter for a
+ * moment, and the browser's move to fit is not the person scrolling up. The
+ * area is a reading area (`../chat/reading-area.ts`), so the rows' hidden
+ * labels stay inside it, and it states no height: it takes what the palette's
+ * box has left for this step's body.
  */
 function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   const turns = createMemo(() => lastTwoTurns(props.chat.rows(), (key) => props.chat.entry(key)()?.kind, props.chat.earlier()), {
@@ -172,30 +181,19 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
     name: "say.turns",
   })
   let area: HTMLDivElement | undefined
-  /** Whether the area is following the newest line: true until the person
-   *  scrolls up, and again once they scroll back to the end.
-   *
-   *  ONLY A SCROLL UP STOPS IT. The area's own move to its end fires a scroll
-   *  event too, and a reply still growing can make the area taller between
-   *  that move and its event — read as "not at the end", which used to stop
-   *  the following for good while nobody had touched the area. */
-  let follow = true
-  let lastTop = 0
-  const atEnd = (at: HTMLDivElement) => at.scrollTop + at.clientHeight >= at.scrollHeight - 4
-  const toEnd = () => { if (area !== undefined && follow) area.scrollTop = area.scrollHeight }
-  const scrolled = () => {
-    if (area === undefined) return
-    if (area.scrollTop < lastTop) follow = atEnd(area)
-    else if (atEnd(area)) follow = true
-    lastTop = area.scrollTop
-  }
+  // THE ROWS' ELEMENT TWICE: as a plain value for the follower, which reads
+  // it from scroll events and observers where nothing tracks, and as a signal
+  // for the effect below, which waits for it to be drawn.
+  let rows: HTMLElement | undefined
   const [inner, setInner] = createSignal<HTMLElement>()
+  const follower = createFollower({ scroller: () => area, rows: () => rows, shown: () => true })
   createEffect(inner, (element) => {
-    if (element === undefined) return
-    const grown = new ResizeObserver(toEnd)
-    grown.observe(element)
-    toEnd()
-    return () => grown.disconnect()
+    if (element === undefined || area === undefined) return
+    const host = area
+    follower.watch(element)
+    follower.watch(host)
+    follower.jump(true)
+    return () => { follower.unwatch(element); follower.unwatch(host) }
   }, { name: "say.follow" })
   // WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, given here as the
   // transcript gives it: the conversation's own UI, an elapsed clock that
@@ -203,10 +201,10 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   return <ConversationUIProvider value={props.chat.ui}>
     <WaitingFormsProvider value={createWaitingForms()}>
     <ElapsedProvider live={props.chat.state().status === "thinking"}>
-      <div ref={(element) => { area = element }} class="max-h-[33vh] min-h-0 overflow-y-auto px-4 py-2"
+      <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 flex-1 px-4 py-2`}
         data-testid={TESTID.chatSayTurns}
-        onScroll={scrolled}>
-        <div ref={setInner} class="flex flex-col gap-2">
+        onScroll={follower.scrolled}>
+        <div ref={(element) => { rows = element; setInner(element) }} class="flex flex-col gap-2">
           <Show when={turns().earlier}>
             <p class="m-0 text-caption text-muted" data-testid={TESTID.chatSayEarlier}>Earlier messages are in the chat itself.</p>
           </Show>
@@ -241,7 +239,7 @@ function SayBody(props: { readonly agents: Roster; readonly at: string }) {
     const meaning = sayMeaning(row?.standing, talking ?? null)
     return sayLine(meaning, nameOf(props.agents, props.at), talking?.name ?? row?.engine ?? "The agent")
   }, { name: "say.line" })
-  return <div class="flex shrink-0 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
+  return <div class="flex min-h-0 flex-1 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
     <Show when={chat()} keyed>{(held) => <Turns chat={held} open={() => openChat(props.agents, props.at)} />}</Show>
     {/* ANNOUNCED WHEN IT CHANGES (`role="status"`, polite): a reader who
         cannot see the line still hears that the chat started working, fell
@@ -250,11 +248,11 @@ function SayBody(props: { readonly agents: Roster; readonly at: string }) {
         reader with no colour still sees — the glyph drawn by CSS so the
         line's words are the line's words. */}
     <p role="status" aria-live="polite"
-      class={`m-0 px-4 py-2 text-label text-ink ${line().loud ? "bg-doing/10 font-medium before:mr-1.5 before:content-['⚠']" : ""}`}
+      class={`m-0 shrink-0 px-4 py-2 text-label text-ink ${line().loud ? "bg-doing/10 font-medium before:mr-1.5 before:content-['⚠']" : ""}`}
       data-testid={TESTID.chatSayLine} data-meaning={line().meaning} data-loud={line().loud ? "true" : "false"}>
       {line().before}<b class="font-semibold">{line().chat}</b>{line().after}
     </p>
-    <div class="flex justify-end px-4 pb-2">
+    <div class="flex shrink-0 justify-end px-4 pb-2">
       <button type="button" class="cursor-pointer text-caption text-accent hover:underline"
         data-testid={TESTID.chatSayOpen}
         onMouseDown={(event) => event.preventDefault()}
