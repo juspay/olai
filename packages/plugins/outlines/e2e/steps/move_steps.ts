@@ -92,6 +92,18 @@ Then("no move picker is open", async function (this: OlaiWorld) {
   );
 });
 
+/** The same claim of ONE PAGE: the tab in front draws no picker, whatever a
+ *  tab behind still holds. A press in the sidebar opens a tab and leaves the
+ *  old page standing in the one behind, so the whole-window reading above
+ *  would count that one and this is the reading a scenario about the page in
+ *  front has to make. */
+Then("no move picker is open in the tab in front", async function (this: OlaiWorld) {
+  await this.waitUntil(
+    async () => (await this.frontLane().locator(MOVE_PICKER).count()) === 0,
+    "the move picker to be gone from the tab in front",
+  );
+});
+
 // ── choosing a destination ─────────────────────────────────────────────
 
 When(
