@@ -446,6 +446,8 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
    * outside the window.
    */
   const holding = createMemo(() => {
+    // The read IS the lifetime: a node's map is minted again when the serve
+    // says the session under it moved.
     if (bound === null) sessionId()
     const held = new Map<string, ChatEntry>()
     /** The `fold` call below SEEDS FROM THE HELD STORE, which is still serving
