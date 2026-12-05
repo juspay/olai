@@ -540,17 +540,26 @@ export const openDynamic = (
       if (request !== null) yield* write(request)
       return true
     }),
-    remove: (name) => Effect.gen(function*() {
+    remove: (name) => Effect.uninterruptible(Effect.gen(function*() {
       const one = seen.find((one) => one.name === name)
       if (one === undefined) return false
       // THE FOLDER'S OWN ORDER rather than the set's, so the writes a ledger
       // records read the way the page lists the files: prose, server, face,
       // then every other code file by path.
+      //
+      // AND THE SEQUENCE IS NOT INTERRUPTIBLE, which is a property of the
+      // caller rather than of tidiness: the moment this plugin's files leave
+      // the roster, the tab that pressed **Delete** replaces its connection,
+      // and a call still in flight on the old wire is cancelled
+      // (`@olai/web`'s `client/run.ts`). Arriving here that is an interrupt,
+      // and it used to land between the two halves — files gone, the decision
+      // about them still in the settings file for good. Three writes is as
+      // long as this can take; a delete that has begun finishes.
       for (const file of one.holds) yield* write({ op: "delete", file: `${one.folder}${file}` })
       const node = one.consent.node
       if (node !== undefined) yield* write({ op: "trash", id: node.node.id })
       return true
-    }),
+    })),
     checked: (name, version) => Effect.gen(function*() {
       const one = seen.find((one) => one.name === name)
       if (one === undefined) return false
