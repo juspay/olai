@@ -51,7 +51,7 @@ import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
 import { alertsChannel as noticeChannel } from "olai-plugin-alerts/contract"
 import { engines as engineRoster } from "olai-plugin-chat/browser-engines"
 import { chatBeside as besideDoor } from "olai-plugin-chat/beside"
-import { navigation as appRouter, paletteAdapters, paletteControl } from "olai-plugin-navigation/contract"
+import { navigation as appRouter, paletteAdapters, paletteControl, type Router } from "olai-plugin-navigation/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { Effect } from "effect"
 import { createRoot, runWithOwner, Show } from "solid-js"
@@ -67,6 +67,11 @@ import { PluginPage } from "./browser/Page.tsx"
 import { pluginPage } from "./browser/route.ts"
 import { Section } from "./browser/Section.tsx"
 import { slotContracts } from "./slots.ts"
+
+/** GO TO A PLUGIN'S OWN PAGE, as a place: the new-plugin palette row and a
+ *  plugin's alert both spend it. */
+const toPluginPage = (lane: Pick<Router, "goTo">) =>
+  (word: string): void => lane.goTo({ page: pluginPage.to({ word }) })
 
 /** The slots this row hangs faces in are declared by their owners; naming the
  *  contracts here is what types the registrations against them. */
@@ -149,7 +154,7 @@ export const components = {
         // plugin may take neither, and a name that would collide is refused
         // while it is still being typed rather than after a round trip.
         taken: () => taken.read()?.built.map((plugin) => plugin.name) ?? [],
-        goTo: (word) => lane.goTo({ page: pluginPage.to({ word }) }),
+        goTo: toPluginPage(lane),
       })],
     })
   }) }),
@@ -199,7 +204,7 @@ export const components = {
     const management = yield* browserManagement
     const lane = yield* appRouter
     yield* Effect.acquireRelease(
-      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => { createPluginAlerts(channel, management, (word) => lane.goTo({ page: pluginPage.to({ word }) })); return dispose }))),
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => { createPluginAlerts(channel, management, toPluginPage(lane)); return dispose }))),
       (dispose) => Effect.sync(dispose),
     )
   }) }),
