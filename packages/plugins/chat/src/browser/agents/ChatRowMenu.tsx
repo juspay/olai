@@ -11,9 +11,10 @@
  * (`../verbs.tsx`'s `chatVerbs`), so the two menus cannot drift.
  *
  * CHEAP UNTIL PRESSED. This component is a button; the primitive it opens is
- * the far side of a dynamic import (`./ChatRowPanel.tsx`). Up to ten of these
- * are drawn, and a sidebar that mounted ten Kobalte menus nobody opened would
- * pay for all of them on every roster frame.
+ * the far side of a dynamic import (`./ChatRowPanel.tsx`). One is drawn on
+ * every row in Chats — each seated chat, and each asleep one drawn under the
+ * folded line — and a sidebar that mounted a Kobalte menu per row nobody
+ * opened would pay for all of them on every roster frame.
  *
  * AND NOT DRAWN AT ALL BELOW md, which is the same rule the outline's `•••`
  * keeps (`@olai/ui-primitives`'s `MENU_CELL`): that is a fact about ROOM, and

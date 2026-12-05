@@ -261,8 +261,6 @@ export const TESTID = {
    *  the engine's own store and nothing is deleted, but olai lists it
    *  nowhere afterwards. */
   chatCloseAgent: "chat-close-agent",
-  /** ... and why one did not happen: the node had no agent to close. */
-  chatCloseSaid: "chat-close-said",
 
   // ── the conversation, wherever it is drawn ────────────────────────
   /** A conversation's root — under a row's fold, at the foot of a node page,

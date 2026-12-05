@@ -397,7 +397,7 @@ export const joined = (
       // A PASS'S OWN QUESTION IS NOT SOMEBODY'S TO ANSWER, so it is not counted
       // here — and this one line is the whole of what keeps a sleep from waking a
       // person. The four faces that alert (the chime, the OS notification, the
-      // badge and the Needs-you listing) all derive from this count or from the
+      // badge and the count beside Chats) all derive from this count or from the
       // standing below, which is why nothing else had to learn about the mark.
       waiting: live.get(agent.id)?.sleep === true ? 0 : live.get(agent.id)?.asking ?? 0,
       ...(live.get(agent.id)?.unopened === true ? { unopened: true } : {}),

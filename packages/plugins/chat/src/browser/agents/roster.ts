@@ -36,6 +36,13 @@ export const conversingOf = (row: Pick<NodeAgentRow, "engine" | "session" | "uno
 export const sendable = (row: Pick<NodeAgentRow, "engine" | "standing" | "session" | "unopened">): boolean =>
   awake(row.standing) && conversingOf(row) !== null
 
+/** ...AND A CHAT ASLEEP: it has a session and is not awake — what the quick
+ *  send box's hint counts as "not offered" (`./say.tsx`). Not the complement
+ *  of {@link sendable}: an asleep chat whose last open was refused is still
+ *  a chat asleep. */
+export const asleepChat = (row: Pick<NodeAgentRow, "standing" | "session">): boolean =>
+  !awake(row.standing) && row.session !== null
+
 /** WHEN A CHAT WAS LAST HEARD: the line it last said, or else when its row
  *  was last edited. The fold's order (`./chats-order.ts`) and a row's "ago"
  *  (`./Agents.tsx`) both read it. */

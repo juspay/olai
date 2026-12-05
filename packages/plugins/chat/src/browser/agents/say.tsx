@@ -32,7 +32,6 @@ import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { agentIn, type AgentStanding, type AskEntry } from "olai-plugin-chat/wire"
 
-import { awake } from "../../attention.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { draftIn } from "../chat/message-draft.ts"
@@ -49,7 +48,7 @@ import { agentReadings, joinConversation, type AgentReadings } from "./reading.t
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { conversingAt, leaseChat } from "./held-chat.ts"
 import { answerHeld, deliver } from "./deliver.ts"
-import { LOOK, sendable } from "./roster.ts"
+import { asleepChat, LOOK, sendable } from "./roster.ts"
 import { heldWhole, lastTwoTurns, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
@@ -342,7 +341,7 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
     unchosen: true,
     placeholder: "Which chat?",
     get hint() {
-      const asleep = agents.rows().filter((row) => !awake(row.standing) && row.session !== null).length
+      const asleep = agents.rows().filter(asleepChat).length
       if (awakeChats(agents).length === 0) return "No chat is awake. Only awake chats are offered."
       return asleep === 0 ? "Awake chats only." : `Awake chats only. ${asleep} asleep ${asleep === 1 ? "is" : "are"} not offered.`
     },
