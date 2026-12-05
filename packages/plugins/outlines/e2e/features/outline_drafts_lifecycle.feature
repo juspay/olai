@@ -84,6 +84,7 @@ Feature: Unfinished outline rows survive an unrelated plugin change
     Then 0 new rows are being typed
     And there should be no page errors
 
+  # The pane leaves the page by reading on, and returns by Back.
   Scenario: Explicit navigation discards the old page's parked rows
     Given I open the outline "house.olai"
     When I click the title of "handles"
@@ -92,7 +93,23 @@ Feature: Unfinished outline rows survive an unrelated plugin change
     And I switch the plugin "journal" off
     And I close the plugins panel
     Then a new row is being typed
-    When I click the outline "garden.olai"
-    And I click the outline "house.olai"
+    When I zoom into the node "kitchen"
+    And I go back
     Then 0 new rows are being typed
+    And there is 1 tab
+    And there should be no page errors
+
+  Scenario: A sidebar press leaves the parked row standing in the tab that holds it
+    Given I open the outline "house.olai"
+    When I click the title of "handles"
+    And I press "Enter"
+    And I open the plugins panel
+    And I switch the plugin "journal" off
+    And I close the plugins panel
+    Then a new row is being typed
+    When I click the outline "garden.olai"
+    Then there are 2 tabs
+    When I click the outline "house.olai"
+    Then there are 2 tabs
+    And 1 new rows are being typed
     And there should be no page errors
