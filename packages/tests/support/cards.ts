@@ -34,6 +34,9 @@ export interface CardsSeen {
   readonly connection: ReadonlyArray<string>;
   readonly ups: ReadonlyArray<CardUp>;
   readonly modal: boolean;
+  /** Every line the plugin card read while it was watched, each time it
+   *  changed to it — so "said N times" is a count of changes, not a sample. */
+  readonly lines: ReadonlyArray<string>;
 }
 
 const GLOBAL = "__olaiCardsSeen";
@@ -41,7 +44,7 @@ const GLOBAL = "__olaiCardsSeen";
 export const watchCards = async (world: OlaiWorld): Promise<void> => {
   await world.page.evaluate(
     ([outage, plugins, name]) => {
-      const seen = { connection: [] as string[], ups: [] as Array<{ card: string; title: string; line: string }>, modal: false };
+      const seen = { connection: [] as string[], ups: [] as Array<{ card: string; title: string; line: string }>, modal: false, lines: [] as string[] };
       (window as unknown as Record<string, unknown>)[name] = seen;
       const words = (card: Element) => ({
         title: card.querySelector("h2")?.textContent ?? "",
@@ -84,6 +87,17 @@ export const watchCards = async (world: OlaiWorld): Promise<void> => {
         const target = event.target;
         if (target instanceof Element && target.matches(plugins) && (event as ToggleEvent).newState === "open") wentUp("plugins", target);
       }, true);
+      // THE PLUGIN CARD'S LINE, each time it changes: the card stays in the
+      // document whether up or not, so its own text is watched.
+      const card = document.querySelector(plugins);
+      if (card !== null) {
+        const line = (): string => card.querySelector("p")?.textContent ?? "";
+        seen.lines.push(line());
+        new MutationObserver(() => {
+          const now = line();
+          if (now !== seen.lines.at(-1)) seen.lines.push(now);
+        }).observe(card, { subtree: true, childList: true, characterData: true });
+      }
     },
     [OFFLINE, PLUGIN_CHANGE, GLOBAL] as const,
   );

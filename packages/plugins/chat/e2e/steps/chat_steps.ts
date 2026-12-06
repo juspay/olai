@@ -532,9 +532,6 @@ When("I arm a long history on the next stored conversation", function (this: Ola
 When("I arm a conversation of {int} answers on the next stored conversation", function (this: OlaiWorld, count: number) {
   fs.writeFileSync(path.join(this.scratch(), MARKER.answers), String(count));
 });
-When("I arm a conversation of {int} answers, one in ten naming {string}, on the next stored conversation", function (this: OlaiWorld, count: number, file: string) {
-  fs.writeFileSync(path.join(this.scratch(), MARKER.answers), `${count} ${file}`);
-});
 
 /** THE WINDOW'S OTHER HALF IS THE DOOR: a reconnect ships the recent rows and
  *  leaves the older ones behind a press. This waits for it to be drawn and for

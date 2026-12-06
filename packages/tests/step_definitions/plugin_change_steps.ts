@@ -90,6 +90,73 @@ When("I type {string} under the plugin card", async function (this: OlaiWorld, w
   await this.page.keyboard.type(words);
 });
 
+/** A KEY GOING DOWN NOW and coming up later — under the card, if a change
+ *  begins between the two. */
+When("I hold down {string}", async function (this: OlaiWorld, key: string) {
+  await this.page.keyboard.down(key);
+});
+When("I let go of {string} under the plugin card", async function (this: OlaiWorld, key: string) {
+  await cardUp(this);
+  await this.page.keyboard.up(key);
+});
+
+/** HOW MANY TIMES THE PLUGIN CARD CHANGED TO A LINE while it was watched. */
+Then("the plugin card said {string} {int} time(s)", async function (this: OlaiWorld, line: string, times: number) {
+  const { lines } = await cardsSeen(this);
+  assert.strictEqual(lines.filter((one) => one === line).length, times, `the plugin card's lines: ${JSON.stringify(lines)}`);
+});
+
+// ── what the card leaves to the browser ───────────────────────────────
+
+const KEPT = "__olaiKeysKept";
+
+/** EVERY KEY GOING DOWN UNDER THE CARD, and whether its browser default was
+ *  cancelled — read on the window after the card's own listener has run (a
+ *  listener added later on the same target runs later). Planted once the card
+ *  is up, so the card's listener is the earlier one. A key the browser acts
+ *  on itself cannot be made to act by a scripted keyboard in this browser, so
+ *  what is held here is what the page does to decide it: leave it alone. */
+When("I watch which keys keep the browser's default", async function (this: OlaiWorld) {
+  await cardUp(this);
+  await this.page.evaluate((name) => {
+    const seen: Array<{ key: string; kept: boolean }> = [];
+    (window as unknown as Record<string, unknown>)[name] = seen;
+    const modifiers = new Set(["Shift", "Control", "Alt", "Meta"]);
+    window.addEventListener("keydown", (event) => {
+      if (modifiers.has(event.key)) return;
+      const chord = `${event.ctrlKey ? "Control+" : ""}${event.metaKey ? "Meta+" : ""}${event.altKey ? "Alt+" : ""}${event.key}`;
+      seen.push({ key: chord, kept: !event.defaultPrevented });
+    }, true);
+  }, KEPT);
+});
+
+Then("the keys that kept the browser's default were {string}, and {string} did not", async function (this: OlaiWorld, kept: string, prevented: string) {
+  const seen = await this.page.evaluate((name) => (window as unknown as Record<string, Array<{ key: string; kept: boolean }> | undefined>)[name] ?? null, KEPT);
+  assert.ok(seen !== null, "nothing watched the keys: plant `I watch which keys keep the browser's default` first");
+  const list = (text: string): ReadonlyArray<string> => text.split(",").map((one) => one.trim()).filter((one) => one !== "");
+  assert.deepStrictEqual(seen.filter((one) => one.kept).map((one) => one.key), list(kept), `the keys seen: ${JSON.stringify(seen)}`);
+  assert.deepStrictEqual(seen.filter((one) => !one.kept).map((one) => one.key), list(prevented), `the keys seen: ${JSON.stringify(seen)}`);
+});
+
+// ── the page's loads ──────────────────────────────────────────────────
+
+const loads = new WeakMap<OlaiWorld, { count: number }>();
+
+/** COUNT EVERY LOAD of the page in front from here on: a reload the browser
+ *  makes is one, whatever asked for it. */
+Given("I count the page's loads", function (this: OlaiWorld) {
+  const counter = { count: 0 };
+  loads.set(this, counter);
+  this.page.on("load", () => { counter.count += 1 });
+});
+
+Then("the page loaded {int} time(s)", async function (this: OlaiWorld, times: number) {
+  const counter = loads.get(this);
+  assert.ok(counter !== undefined, "nothing is counting this page's loads: plant `I count the page's loads` first");
+  await this.waitUntil(() => Promise.resolve(counter.count >= times), `the page to load ${times} time(s)`);
+  assert.strictEqual(counter.count, times);
+});
+
 /** A PRESS WHERE THE CONTROL IS DRAWN, with the mouse, because the card is
  *  over it: a locator's own click would wait for the control to be uncovered,
  *  and a person's hand does not. */

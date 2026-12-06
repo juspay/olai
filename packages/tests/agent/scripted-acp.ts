@@ -3748,12 +3748,11 @@ const replay = async (): Promise<void> => {
     // stands between each two: about two rows an answer, and the call's
     // output stays short so the rows are the answers' prose.
     if (existsSync(`${cwd}/${MARKER.answers}`)) {
-      const [count = "0", naming] = readFileSync(`${cwd}/${MARKER.answers}`, "utf8").trim().split(/\s+/)
+      const count = Number(readFileSync(`${cwd}/${MARKER.answers}`, "utf8").trim() || "0")
       rmSync(`${cwd}/${MARKER.answers}`, { force: true })
-      for (let answer = 0; answer < Number(count); answer++) {
-        const named = naming !== undefined && answer % 10 === 0 ? ` and [the figures](${naming})` : ""
+      for (let answer = 0; answer < count; answer++) {
         say(
-          `## Answer ${answer}\n\nThe **quick** brown fox jumps over the _lazy_ dog, see [the finishes](finishes.md)${named} and \`code ${answer}\`.\n\n` +
+          `## Answer ${answer}\n\nThe **quick** brown fox jumps over the _lazy_ dog, see [the finishes](finishes.md) and \`code ${answer}\`.\n\n` +
             `- a first point about item ${answer}\n- a second point, with a [link](https://example.invalid/${answer})\n- a third point\n\n` +
             `\`\`\`ts\nconst answer${answer} = ${answer} * 2\n\`\`\`\n\nA closing paragraph of plain words, so answer ${answer} is as long as an answer is.\n`,
         )

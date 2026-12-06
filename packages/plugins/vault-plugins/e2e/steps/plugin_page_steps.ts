@@ -785,7 +785,11 @@ const holding = new WeakMap<OlaiWorld, Map<string, (url: URL) => boolean>>()
 
 /** SIT ON IT, so a scenario can stand inside the page's change of plugins —
  *  the page asks for the half and waits for it, and the change is not done
- *  until it lands. Only on this tab's page: another tab is not held. */
+ *  until it lands. Only on this tab's page: another tab is not held.
+ *
+ *  THE FIRST ASK ONLY. The change in flight is the one the scenario stands
+ *  in; a page loaded again after it (a reload the scenario made) asks afresh,
+ *  and that ask goes through, so the new page can finish loading. */
 Given("the browser half of the plugin {string} is held up", async function (this: OlaiWorld, word: string) {
   const held: Route[] = []
   this.heldChunks.set(heldKey(word), held)
@@ -793,7 +797,12 @@ Given("the browser half of the plugin {string} is held up", async function (this
   const mine = holding.get(this) ?? new Map<string, (url: URL) => boolean>()
   mine.set(word, matches)
   holding.set(this, mine)
-  await this.page.route(matches, (route) => { held.push(route) })
+  let asked = false
+  await this.page.route(matches, async (route) => {
+    if (asked) return route.continue()
+    asked = true
+    held.push(route)
+  })
 })
 
 /** THE PAGE IS WAITING ON IT: the request has been made and is being held,

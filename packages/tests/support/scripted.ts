@@ -139,10 +139,8 @@ export const MARKER = {
   /** Make the next replay of `an older conversation` a stored conversation
    *  of N ANSWERS, each its own row and each long enough to be read: a
    *  heading, a paragraph with a link and code, a list and a fence. The file
-   *  holds the count, and optionally after it a file name that one answer in
-   *  ten names in a link (`300`, `750 figures.csv`). What a plugin switch
-   *  costs a page grows with the rows drawn, so this is the conversation a
-   *  scenario about that cost opens. */
+   *  holds the count. What a plugin switch costs a page grows with the rows
+   *  drawn, so this is the conversation a scenario about that cost opens. */
   answers: ".agent-answers",
   /** ... and the next session OPEN, whichever verb asked for it: the window
    *  between picking an agent and having a conversation. */
