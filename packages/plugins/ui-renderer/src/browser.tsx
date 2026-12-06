@@ -16,6 +16,7 @@ import { Effect } from "effect"
 import { createRoot, createSignal, Errored, For, runWithOwner, untrack } from "solid-js"
 import { render } from "@solidjs/web"
 import { name, root } from "./index.ts"
+import { rememberFaces } from "./remembered.ts"
 
 export default definePlugin({
   name,
@@ -33,7 +34,14 @@ export default definePlugin({
       return untrack(() => slots.read(slot))
     } }, reading, rank)
     yield* (yield* Offers).own("legacy-slots", compatibility.forOwner)
-    yield* (yield* Offers).own("faces", () => compatibility.faces)
+    // ONE ANSWER PER SLOT, compared by what it holds (`./remembered.ts`): a
+    // reader of one slot wakes for that slot, not for the table's counter.
+    // Its memos are this activation's, let go with its scope.
+    const remembered = yield* Effect.acquireRelease(
+      Effect.sync(() => rememberFaces(compatibility.faces)),
+      (made) => Effect.sync(made.dispose),
+    )
+    yield* (yield* Offers).own("faces", () => remembered.faces)
     yield* (yield* Offers).own("integrations", () => compatibility.management)
     yield* (yield* Offers).own("slots", (owner) => ({
       ...slots.forOwner(owner), read: slots.read, inspect: slots.inspect,
