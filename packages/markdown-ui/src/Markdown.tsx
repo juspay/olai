@@ -40,7 +40,7 @@ import { intentOf } from "@olai/surface"
  * document whose renderer never came would otherwise be a page of source with
  * no explanation.
  */
-import { asking, noteAsked, tableOf, type ClaimKey, type Claims, type Names, wikilinkPath } from "@olai/format"
+import { noteAsked, tableOf, type ClaimKey, type Claims, type Names, wikilinkPath } from "@olai/format"
 import { createComponent, createEffect, createMemo, createRoot, getOwner, onCleanup, runWithOwner, Show } from "solid-js"
 import { insert, type JSX } from "@solidjs/web"
 
@@ -54,14 +54,13 @@ import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
 import { EMBED_ATTRIBUTE } from "./rewrite/embeds.ts"
 import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
-import type { AskTable } from "./table.ts"
+import { ASKED_NOTHING, madeAsking, type AskTable } from "./table.ts"
 
 /** A block's drawing and the answers it read off the table to make it. */
 interface Drawn {
   readonly html: string
   readonly asked: ReadonlySet<ClaimKey>
 }
-const ASKED_NOTHING: ReadonlySet<ClaimKey> = new Set()
 /** The same drawing: the same HTML, made from the same answers. */
 const sameDrawn = (was: Drawn | undefined, now: Drawn | undefined): boolean =>
   was === now || (was !== undefined && now !== undefined && was.html === now.html
@@ -167,10 +166,8 @@ export function Markdown(props: {
     const table = props.table
     if (table === undefined) return { html: draw(undefined), asked: ASKED_NOTHING }
     return table((claims) => {
-      const noting = asking(claims)
-      const html = draw(noting.claims)
-      noteAsked(claims, noting.asked)
-      return { html, asked: noting.asked }
+      const made = madeAsking(claims, draw)
+      return { html: made.value, asked: made.asked }
     })
   }, { equals: sameDrawn })
   const html = createMemo(() => {

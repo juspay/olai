@@ -4,8 +4,17 @@ import { describe, expect, test } from "bun:test"
 import type { AgentItem } from "@olai/format"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 
-import { besideIn, besideOf, drawnByKey, drawnIn } from "./beside.ts"
+import { besideOf, drawnByKey, drawnIn } from "./beside.ts"
 import { chatRouteOf } from "./route.ts"
+
+/** THE RULE, spelled from first principles over one key: the pane drawing
+ *  the chat, as seen from pane `here`, with the pane that draws told `null`.
+ *  The cases below hold it to literal answers, and the last block holds the
+ *  page's one-walk form (`drawnByKey` + `besideOf`) to it. */
+const besideIn = (routes: ReadonlyArray<Route>, key: string, here: number): number | null => {
+  const at = drawnIn(routes, key)
+  return at === null || at === here ? null : at
+}
 
 const NOTE: AgentItem = { kind: "note", path: "notes/plan.md" }
 const NODE: AgentItem = { kind: "node", id: "install" }

@@ -50,7 +50,8 @@
  * is the "show what you wrote" fallback, and marking it up is exactly what it
  * is refusing to do.
  */
-import { asking, noteAsked, tableOf, type ClaimKey, type Claims, type Names } from "@olai/format"
+import { noteAsked, tableOf, type ClaimKey, type Claims, type Names } from "@olai/format"
+import { ASKED_NOTHING, madeAsking } from "./table.ts"
 import type { Element, ElementContent, Root, RootContent, Text } from "hast"
 
 import { NO_NEEDLES } from "@olai/markdown-ui/lit.ts"
@@ -117,7 +118,6 @@ interface RememberedTitle {
   readonly asked: ReadonlySet<ClaimKey>
 }
 const renderings = new WeakMap<Claims, WeakMap<object, Map<string, RememberedTitle>>>()
-const ASKED_NOTHING: ReadonlySet<ClaimKey> = new Set()
 const CACHE_LIMIT = 1024
 
 /**
@@ -192,7 +192,7 @@ export const renderTitle = (
   const plain = plainTitle(title, needles)
   if (plain !== null) {
     return needles.length === 0
-      ? remember(plainTitles, title, plain)
+      ? remember(plainTitles, title, finished(plain))
       : finished(plain)
   }
 
@@ -233,23 +233,17 @@ export const renderTitle = (
     return { html: escapeHtml(title), waiting: markdownWaiting() }
   }
 
-  const noting = table === undefined ? undefined : asking(table)
-  const drawing = finished(build(noting?.claims, title, from, links, needles, names))
-  if (claims !== undefined && noting !== undefined) noteAsked(claims, noting.asked)
-  if (rendered.size >= CACHE_LIMIT) rendered.clear()
-  rendered.set(key, { drawing, asked: noting?.asked ?? ASKED_NOTHING })
-  return drawing
+  const made = claims === undefined
+    ? { value: build(undefined, title, from, links, needles, names), asked: ASKED_NOTHING }
+    : madeAsking(claims, (view) => build(view, title, from, links, needles, names))
+  return remember(rendered, key, { drawing: finished(made.value), asked: made.asked }).drawing
 }
 
-const remember = (
-  cache: Map<string, TitleDrawing>,
-  key: string,
-  html: string,
-): TitleDrawing => {
+/** Keep `value` under `key`; past the cap, the whole cache is dropped first. */
+const remember = <V,>(cache: Map<string, V>, key: string, value: V): V => {
   if (cache.size >= CACHE_LIMIT) cache.clear()
-  const drawing = finished(html)
-  cache.set(key, drawing)
-  return drawing
+  cache.set(key, value)
+  return value
 }
 
 const build = (

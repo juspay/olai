@@ -10,7 +10,7 @@
  * the directory is a plugin's: the door is a function shape, and the plugin's
  * `asked` is one.
  */
-import type { Claims } from "@olai/format"
+import { asking, noteAsked, type ClaimKey, type Claims } from "@olai/format"
 
 export type AskTable = <A>(ask: (claims: Claims) => A) => A
 
@@ -18,3 +18,20 @@ export type AskTable = <A>(ask: (claims: Claims) => A) => A
  *  which is how a drawing with no claims has always been made. */
 export const throughTable = <A,>(table: AskTable | undefined, draw: (claims: Claims | undefined) => A): A =>
   table === undefined ? draw(undefined) : table(draw)
+
+/** What a drawing made with no table asked of it. */
+export const ASKED_NOTHING: ReadonlySet<ClaimKey> = new Set()
+
+/**
+ * MAKE A DRAWING THROUGH A NOTING VIEW of `claims`, and say what it read: the
+ * keys are noted on `claims` too (a view a caller is already noting through
+ * hears them), and handed back so a drawing kept in memory can note them
+ * again each time it is handed out. The one spelling of that protocol for
+ * every cache in this package (juspay/olai#766).
+ */
+export const madeAsking = <A,>(claims: Claims, make: (claims: Claims) => A): { readonly value: A; readonly asked: ReadonlySet<ClaimKey> } => {
+  const view = asking(claims)
+  const value = make(view.claims)
+  noteAsked(claims, view.asked)
+  return { value, asked: view.asked }
+}

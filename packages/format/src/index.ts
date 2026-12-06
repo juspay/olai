@@ -1307,8 +1307,7 @@ export {
   sameMovingRequest,
 } from "./moving.ts"
 
-export { claims, sameClaims, type Claim, type Claims } from "./kinds.ts"
-export { answerOf, asking, keysOf, noteAsked, sameAnswer, tableOf, type ClaimKey } from "./kinds.ts"
+export { answerOf, asking, claims, keysOf, noteAsked, sameAnswer, sameClaims, tableOf, type Claim, type ClaimKey, type Claims } from "./kinds.ts"
 export type { OutlineFormat } from "./format.ts"
 
 export { mintExt, parserFor } from "./kinds.ts"

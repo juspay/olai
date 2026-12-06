@@ -39,7 +39,8 @@
  * without waiting for anything, which is what keeps a tree of rows off this
  * path entirely.
  */
-import { asking, noteAsked, tableOf, type ClaimKey, type Claims, type Names } from "@olai/format"
+import { noteAsked, tableOf, type ClaimKey, type Claims, type Names } from "@olai/format"
+import { madeAsking } from "./table.ts"
 import { styleTags } from "./tags.ts"
 import type { Element } from "hast"
 import type { Root } from "hast"
@@ -156,12 +157,10 @@ const renderingOf = (
     return hit.rendered
   }
 
-  const noting = asking(table)
-  const result = render(noting.claims, source, from, shape, names, asked)
-  noteAsked(claims, noting.asked)
+  const made = madeAsking(claims, (view) => render(view, source, from, shape, names, asked))
   if (rendered.size >= CACHE_LIMIT) rendered.clear()
-  rendered.set(key, { rendered: result, asked: noting.asked })
-  return result
+  rendered.set(key, { rendered: made.value, asked: made.asked })
+  return made.value
 }
 
 /** A block's HTML, with what the caller {@link Asked} for. */

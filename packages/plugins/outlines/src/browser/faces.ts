@@ -9,14 +9,12 @@
  * Private to this package, for `olai-plugin-layout`'s `faces.ts` reason.
  */
 import type {} from "../slots.ts"
-import { type Faces, heldFaces } from "@olai/plugin-api"
+import { heldFaces } from "@olai/plugin-api"
 
 // EACH SLOT'S ANSWER IS ALREADY REMEMBERED AND COMPARED by the renderer that
 // offers `Faces` (`olai-plugin-ui-renderer`'s `remembered.ts`), so a reader
 // here wakes only when its own slot's faces change; nothing is repeated here.
-const faces = heldFaces()
-export const { hung, dressed } = faces
-export const holdFaces = (value: Faces) => faces.hold(value)
+export const { hold: holdFaces, hung, dressed } = heldFaces()
 export const rowAsides = () => hung("outline.row.aside")
 export const crumbAsides = () => hung("outline.crumb.aside")
 export const rowFolds = () => hung("outline.row.fold")
