@@ -9,6 +9,7 @@ import { supplyManagement } from "../host/management.ts"
 import { connectSocket } from "./connection/socket.ts"
 import { createDiary, mintTab, printToConsole, type Timers } from "./connection/diary.ts"
 import { createOutbox } from "./connection/outbox.ts"
+import { reachableOf } from "./connection/reaching.ts"
 import { relayDiary } from "./connection/relay.ts"
 import { subscriptionLiveness } from "@kolu/surface/subscriptions"
 import { clip, type LinkEvent, STARVED_LIMIT } from "@olai/log/link"
@@ -475,15 +476,21 @@ export const firstRoster: Promise<void> = new Promise<void>((resolve) => {
   setTimeout(resolve, FIRST_ROSTER_MS)
 })
 
+/** Whether the wire carries a question, as one yes/no (`./connection/
+ *  reaching.ts`'s `reachableOf`). Assigned by the root below, which owns it
+ *  for the life of the page. */
+let reachableAnswer: Accessor<boolean> = () => false
+
 // The roster this page draws from, for the life of the page: the module's
 // root, detached like the diary's above.
 runWithOwner(null, () => createRoot(() => {
+  reachableAnswer = reachableOf(live.readout)
   const roster = live.core.cells.plugins.use()
   // PENDING is not the empty roster. A cell that has not answered says
   // nothing about which plugins are running, and dialling none of them
   // because of it would be this page inventing a policy.
   const built = createMemo(() => roster.value()?.built, { name: "roster-rows" })
-  /** Which mount of the row that signs a socket in is standing — the one
+  /** Which provider of the trusted sign-in headers is standing — the one
    *  roster fact that can move the connection itself. */
   const upgrade = createMemo(() => roster.value()?.upgrade, { name: "roster-upgrade" })
   /**
@@ -594,6 +601,10 @@ export const olai = live.core
 
 /** Kolu owns reconnecting, degraded and terminal retirement state. */
 export const connectionReadout = live.readout
+
+/** CAN A QUESTION REACH THE SERVER — one answer every door shares, which
+ *  moves when the answer does rather than with every reconnect attempt. */
+export const connectionReachable = (): boolean => reachableAnswer()
 
 /** Say that the card over a frozen page went up or came down. */
 export const connectionCard = (card: Extract<LinkEvent, { readonly _tag: "Card" }>): void => diary.say(card)

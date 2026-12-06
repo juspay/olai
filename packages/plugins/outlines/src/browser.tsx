@@ -69,9 +69,8 @@ import { OutlinePageView } from "./browser/PageView.tsx"
 import { clearEditorMemory } from "./browser/edit/memory.ts"
 import { PreferenceRows } from "./browser/PreferenceRows.tsx"
 import { runAsync } from "@olai/web/client/run.ts"
-import { connectionReadout } from "@olai/web/client/wire.ts"
+import { connectionReachable } from "@olai/web/client/wire.ts"
 import { client } from "./client.ts"
-import { reachable } from "@olai/web/client/connection/reaching.ts"
 
 /**
  * WHAT THIS ROW OWNS IN A TAB, built once and OFFERED — not announced.
@@ -130,7 +129,7 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
         rowElements: createRowElements(),
       }
       createRefiling({ ask: request => runAsync(client().procedures.nodes.homes(request)),
-        reachable: () => reachable(connectionReadout()) })
+        reachable: connectionReachable })
       return owned
     }))
     const references: References = { reveal: revealNode, home: nodeHome, focused: focusedNode, declare: createDeclared, failure: declaringFailure }
