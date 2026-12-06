@@ -41,7 +41,7 @@
 import { codecFor } from "@olai/ops"
 import { emitter } from "@olai/log"
 import { definePlugin } from "@olai/plugin-api"
-import { Directory, Kinds, Offers, Ops, opsEvents, Vault, VaultSettings, vaultEvents } from "@olai/plugin-api/services"
+import { ConfigurationWatch, Directory, Kinds, Offers, Ops, opsEvents, Vault, VaultSettings, vaultEvents } from "@olai/plugin-api/services"
 import { make as makeOps, type VaultSettings as Settings } from "@olai/ops"
 import { NodeServices } from "@effect/platform-node"
 import { Deferred, Effect, Stream } from "effect"
@@ -56,12 +56,30 @@ export { Config } from "./format.ts"
 
 export default definePlugin({
   name,
-  needs: [Kinds, Offers, VaultSettings],
+  needs: [Kinds, Offers, VaultSettings, ConfigurationWatch],
   config: Config,
+  /**
+   * A SETTINGS EDIT DOES NOT TAKE THE STORE WITH IT. `format` names the row used
+   * to mint new outlines and nothing the store serves; restarting this fiber
+   * would withdraw `Directory`, `Ops` and `Vault`, unload every row that stands
+   * on them and — in the browser — throw away every conversation and outline
+   * already drawn. So the row follows the settings file itself, as git, kolu
+   * and mail do, and hands the new name to the two places that read it.
+   */
+  configUpdates: "live",
   apply: (config: Config) => Effect.gen(function*() {
     const settings = (yield* VaultSettings) as Settings
     const offers = yield* Offers
-    yield* offers.own("outline-row", () => config.format)
+    /** The row `format` names, kept current by the watch below. Seeded from the
+     *  reader's reading because a live row is handed the schema's default at
+     *  apply, not the file's value. */
+    const watch = yield* ConfigurationWatch
+    let format = (watch.current()?.rows.get(name)?.config as Partial<Config> | undefined)?.format ?? config.format
+    yield* Effect.forkScoped(Stream.runForEach(watch.changes, (reading) => Effect.sync(() => {
+      const live = (reading?.rows.get(name)?.config as Partial<Config> | undefined)?.format
+      if (live !== undefined) format = live
+    })))
+    yield* offers.own("outline-row", () => () => format)
     const say = yield* emitter
     const directory = yield* openDirectory(settings.root, codecFor(settings.kinds, settings.claims, heardBy(say)), settings.runtime)
     const refusals = opsEvents()
@@ -70,7 +88,9 @@ export default definePlugin({
         ...directory,
         kinds: settings.kinds,
         claims: settings.claims,
-        format: config.format,
+        // A LIVE name, so a new outline is minted with the row the settings
+        // file names now rather than the one it named when this gate opened.
+        get format() { return format },
         ledger: settings.ledger,
         search: settings.search,
         onRefusal: (request, failure, writer) => refusals.tell({ op: request.op, failure, writer }),

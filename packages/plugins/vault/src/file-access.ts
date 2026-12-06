@@ -3,7 +3,7 @@
 
 import { bodyKind, samePageReading, type FiledPageReading } from "@olai/format"
 import type { VaultSettings as Settings } from "@olai/ops"
-import { definePlugin, Directory, Ops, FileKinds, VaultSettings, Surfaces, Vault } from "@olai/plugin-api/services"
+import { ConfigurationWatch, definePlugin, Directory, Ops, FileKinds, VaultSettings, Surfaces, Vault } from "@olai/plugin-api/services"
 import type { Store } from "@olai/ops"
 import { Effect, Stream } from "effect"
 import { followSubscription } from "./subscription.ts"
@@ -22,7 +22,7 @@ import { openBodyReader } from "./server/body-reader.ts"
 import { OutlineRow } from "./format.ts"
 
 export default definePlugin({
-  name: "file-access", needs: [Directory, Ops, Vault, Surfaces, FileKinds, VaultSettings, OutlineRow],
+  name: "file-access", needs: [Directory, Ops, Vault, Surfaces, FileKinds, VaultSettings, OutlineRow, ConfigurationWatch],
   apply: Effect.gen(function*() {
     const store = (yield* Directory).store as Store
     const vault = yield* Vault
@@ -33,10 +33,18 @@ export default definePlugin({
     const outlineRow = yield* OutlineRow
     const readBody = yield* openBodyReader(path => store.body(path), () => settings.claims.current)
     const kindState = (): FileKindsState => ({
-      outlineRow,
+      outlineRow: outlineRow(),
       claims: [...kinds.current().values()].map(({ format: _format, ...claim }) => claim),
     })
     const fileKinds = inMemoryStore<FileKindsState | null>(kindState())
+    // THE ROW `format` NAMES IS A LIVE SETTING, so the cell that tells the
+    // browser which file kind mints new outlines follows the settings file
+    // rather than the value this activation opened with.
+    const watch = yield* ConfigurationWatch
+    yield* Effect.forkScoped(Stream.runForEach(watch.changes, () => Effect.sync(() => {
+      if (fileKinds.get()?.outlineRow === outlineRow()) return
+      fileKinds.set(kindState())
+    })))
     let ctx: SurfaceRuntime<typeof surface.spec>["ctx"] | undefined
     let held: Projection<Head> | undefined
     const empty = new Map<string, Head>()

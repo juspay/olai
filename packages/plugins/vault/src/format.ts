@@ -11,5 +11,7 @@ export const Config = Schema.Struct({
 export type Config = typeof Config.Type
 
 /** The main component owns decoded row config; file access declares this
- * dependency rather than reaching into another activation. */
-export const OutlineRow = serviceTag<string>("vault.outline-row")
+ * dependency rather than reaching into another activation. It is an ACCESSOR
+ * because `format` is followed live: a settings edit hands back a new name and
+ * the surface's file-kinds cell is republished without restarting the row. */
+export const OutlineRow = serviceTag<() => string>("vault.outline-row")
