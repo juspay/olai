@@ -1528,6 +1528,17 @@ When(
   },
 );
 
+/** THE SWITCH A PERSON PRESSED STILL HAS THE KEYBOARD once the plugins have
+ *  changed: the plugin card took nothing from it, and handed it back if the
+ *  page moved it (`@olai/web`'s `client/connection/PluginChange.tsx`). */
+Then("the switch of the plugin {string} has the keyboard", async function (this: OlaiWorld, plugin: string) {
+  await this.waitUntil(
+    async () => await (await shownRow(this, plugin)).locator(PLUGIN_SWITCH).first()
+      .evaluate((element) => element === document.activeElement).catch(() => false),
+    `the switch of "${plugin}" to have the keyboard`,
+  );
+});
+
 /** Chat's outline contributions leave and return with its browser activation. */
 Then("chat controls are {word} the outline", async function(this: OlaiWorld, presence: string) {
   assert.ok(presence === "in" || presence === "gone-from");

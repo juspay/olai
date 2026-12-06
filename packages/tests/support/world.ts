@@ -892,6 +892,9 @@ export const CHAT_COMPLETION = selector(PLUGIN_TESTID.chatCompletion);
  *  id INSIDE it became a reference — everything else about an answer is read
  *  off the transcript as text. */
 export const CHAT_SAID = selector(PLUGIN_TESTID.chatSaid);
+/** The rows of a conversation, wherever it is drawn: the region a scenario
+ *  watches to say a plugin switch kept every row it had. */
+export const CHAT_TRANSCRIPT = selector(PLUGIN_TESTID.chatTranscript);
 
 /** A node named in the panel and pressable, by the id it points at. One
  *  selector for all three shapes — a chip, the node an olai write was about,

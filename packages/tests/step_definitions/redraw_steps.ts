@@ -31,10 +31,12 @@ import {
 import {
   BREADCRUMBS,
   CHAT_COMPLETION,
+  CHAT_TRANSCRIPT,
   DOCUMENT_REFERRERS,
   EDGE_HELD,
   FILTER_BAR,
   nodeSelector,
+  OUTLINE_TREE,
   PALETTE_LIST,
   PIN_SHELF,
   PROPS,
@@ -65,6 +67,10 @@ const REGIONS: Readonly<Record<string, string>> = {
   // on purpose: a door's list is entitled to change while the reader types, and
   // what must not is the live region beside it.
   "search refusal": SEARCH_REFUSAL,
+  // The rows of a conversation and of an outline: what a plugin switch must
+  // leave standing when the plugin it moved draws none of them.
+  conversation: CHAT_TRANSCRIPT,
+  outline: OUTLINE_TREE,
 };
 
 const regionOf = (name: string): string => {

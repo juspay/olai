@@ -32,12 +32,13 @@
 
 import * as assert from "node:assert/strict"
 
-import { Then, When } from "@olai/tests/harness/runner.ts"
+import { Given, Then, When } from "@olai/tests/harness/runner.ts"
+import { PLUGIN_CHUNK_PREFIX } from "@olai/surface"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { selector } from "@olai/web/testlib"
 import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
-import type { Locator } from "@olai/tests/harness/playwright.ts"
+import type { Locator, Route } from "@olai/tests/harness/playwright.ts"
 
 import {
   addressOfPlugin,
@@ -764,4 +765,44 @@ Then("the plugin {string} has written {string}", async function (this: OlaiWorld
     async () => (await row.getAttribute("data-written")) === "yes",
     `"${word}" to have written ${file}`,
   )
+})
+
+// ── its browser half, held ────────────────────────────────────────────
+
+/** THE REQUEST FOR A VAULT PLUGIN'S BROWSER HALF (`../../src/route.ts`'s
+ *  `<name>-<version>.js`), whatever version it is. Not the files beside it:
+ *  the half is the one request the page waits on. */
+const halfOf = (word: string): RegExp =>
+  new RegExp(`${PLUGIN_CHUNK_PREFIX.replace(/[/]/g, "\\/")}${word}-[^/?]+\\.js(\\?|$)`)
+const heldKey = (word: string): string => `plugin:${word}`
+
+/** SIT ON IT, so a scenario can stand inside the page's change of plugins —
+ *  the page asks for the half and waits for it, and the change is not done
+ *  until it lands. Only on this tab's page: another tab is not held. */
+Given("the browser half of the plugin {string} is held up", async function (this: OlaiWorld, word: string) {
+  const held: Route[] = []
+  this.heldChunks.set(heldKey(word), held)
+  await this.page.route(halfOf(word), (route) => { held.push(route) })
+})
+
+/** THE PAGE IS WAITING ON IT: the request has been made and is being held,
+ *  so the change this tab is making cannot end until it is let through. */
+Then("the page has asked for the browser half of the plugin {string}", async function (this: OlaiWorld, word: string) {
+  const held = this.heldChunks.get(heldKey(word))
+  assert.ok(held !== undefined, `nothing is holding "${word}"'s browser half up`)
+  await this.waitUntil(
+    () => Promise.resolve(held.length > 0),
+    `the page to ask for "${word}"'s browser half (${halfOf(word)}); the plugin code it did fetch: ${
+      JSON.stringify(this.requests.filter((one) => one.includes(PLUGIN_CHUNK_PREFIX)))}`,
+  )
+})
+
+When("the browser half of the plugin {string} arrives", async function (this: OlaiWorld, word: string) {
+  const held = this.heldChunks.get(heldKey(word))
+  assert.ok(held !== undefined && held.length > 0, `the page has not asked for "${word}"'s browser half, so letting it through proves nothing`)
+  // LET THROUGH, THEN STOP HOLDING: a route still pending when its handler is
+  // removed is handled by the removal, and a `continue` after that throws.
+  for (const route of held) await route.continue()
+  this.heldChunks.set(heldKey(word), [])
+  await this.page.unroute(halfOf(word))
 })
