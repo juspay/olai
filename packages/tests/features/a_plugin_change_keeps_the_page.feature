@@ -90,12 +90,10 @@ Feature: A plugin change keeps the page and says what it is doing
     # csv claims a suffix, so its switch changes which files are what kind.
     # Every title here is drawn through the renderer and asks the file-kinds
     # table about the files it names; none names a csv file, so no answer
-    # moved and no title is worked out again. A thousand rows: two thousand
-    # trip a separate limit, the list's own insert tracking every row, on
-    # master and here alike.
-    Given the outline "long.olai" holds 1000 rows, each title carrying a mark
+    # moved and no title is worked out again.
+    Given the outline "long.olai" holds 2000 rows, each title carrying a mark
     And I open the outline "long.olai"
-    Then the outline draws 1000 rows
+    Then the outline draws 2000 rows
     When I mark every element of the "outline"
     And I open the plugins panel
     And I switch the plugin "csv" off
