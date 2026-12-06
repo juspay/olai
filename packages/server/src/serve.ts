@@ -13,7 +13,7 @@ import { connectionLogging } from "./connectionLogging.ts";
 import { CurrentWho, whoRoute } from "./who.ts";
 import { diaryRoute } from "./diary.ts";
 import { checkUpgradeHeaders } from "@kolu/surface-app/upgrade-headers";
-import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, provide, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
+import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, offersOf, provide, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
 import { bundleRank } from "@olai/bundle";
 import { emitter, liveLevel } from "@olai/log";
 import { ConfigurationSource, Vault as ContentRevision, Identity, openPlugins, type ToolServer, } from "@olai/plugin-api/services";
@@ -193,6 +193,17 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
         return found;
     });
     const currentIdentity = (): Identity => (offered(plugins.host, Identity) as Identity | undefined) ?? NOBODY;
+    // HOW MANY TIMES THE SIGN-IN PROVIDER HAS BEEN OFFERED — the roster's
+    // `upgrade` (juspay/olai#766). A socket keeps what its upgrade resolved —
+    // the trusted sign-in headers the provider named, and the person it made
+    // of them — for its life (`upgradeHeaders` below). The provider's own
+    // settings decide that person too, without touching the header list, and
+    // an edit to them restarts the row, which offers the service again. So a
+    // tab must replace its connection when the provider is offered again or
+    // withdrawn, as it must when a plugin serving a surface is mounted again
+    // (`@olai/web`'s `refreshesConnection`). Read whenever the roster is
+    // published, which a plugin change always does once it has settled.
+    const signings = offersOf(plugins.host, Identity);
     const who = readingOf(currentIdentity);
     // First barrier: independent providers have either acquired their services
     // or reported why they cannot. Transport rows may still wait for the door
@@ -240,6 +251,7 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
             }),
             switched: () => switched,
             catalogs: loading.catalogs,
+            upgrade: signings,
         },
     });
     // Observe fatal runtime exits before publishing a listener: `watchFault`

@@ -13,6 +13,7 @@ import { railOf } from "./rail.ts"
 import { Row } from "./Row.tsx"
 import { sentOf, whoOf } from "./spawn.ts"
 import type { Chat } from "./state.ts"
+import { holdEntry } from "./held.ts"
 
 export function Preview(props: { readonly chat: Chat; readonly page?: boolean }) {
   const { previewing } = useConversationUI().previewing
@@ -134,7 +135,7 @@ function Shelf(props: {
         >
           <For each={calls()}>
             {(key) => {
-              const entry = props.chat.entry(key)
+              const entry = holdEntry(props.chat.entry(key))
               return (
                 <Show when={entry()}>
                   {(row) => (

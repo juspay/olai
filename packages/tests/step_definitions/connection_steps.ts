@@ -22,6 +22,7 @@ import { Given, Then, When } from "@cucumber/cucumber";
 import { findLogfmt } from "@olai/log/testlib";
 
 import { startOwnServer, stopOwnServer } from "../support/hooks.ts";
+import { cardsSeen, watchCards } from "../support/cards.ts";
 import { pressed } from "../support/settling.ts";
 import {
   CONNECTION,
@@ -372,10 +373,10 @@ Given("the wire can blink", async function (this: OlaiWorld) {
 })
 
 /**
- * DROP THE SOCKET AND LET IT REDIAL — under a recorder that says whether the
- * offline overlay ever opened.
+ * DROP THE SOCKET AND LET IT REDIAL — under the watcher that says whether the
+ * offline overlay ever opened (`../support/cards.ts`).
  *
- * The recorder is installed HERE, after the connection is already live, so the
+ * The watcher is planted HERE, after the connection is already live, so the
  * overlay the FIRST dial drew does not count as this blink's. It watches the
  * `open` attribute the modal dialog wears, which is the exact fact the freeze
  * publishes (`connection/Offline.tsx`) rather than a class or a colour.
@@ -383,18 +384,7 @@ Given("the wire can blink", async function (this: OlaiWorld) {
 When("the wire blinks", async function (this: OlaiWorld) {
   const state = blinks.get(this)
   assert.ok(state, "arm the wire with `the wire can blink` first")
-  await this.page.evaluate(() => {
-    const seen = { overlay: false }
-    ;(window as unknown as { __blinkSeen: typeof seen }).__blinkSeen = seen
-    const observer = new MutationObserver(() => {
-      if (document.querySelector("dialog[open]") !== null) seen.overlay = true
-    })
-    observer.observe(document.documentElement, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["open"],
-    })
-  })
+  await watchCards(this)
   const live = state.links.at(-1)
   assert.ok(live, "the wire has made no connection to drop")
   await live.client.close()
@@ -405,12 +395,11 @@ When("the wire blinks", async function (this: OlaiWorld) {
 })
 
 Then("the offline overlay never appeared", async function (this: OlaiWorld) {
-  const seen = await this.page.evaluate(() =>
-    (window as unknown as { __blinkSeen?: { overlay: boolean } }).__blinkSeen?.overlay ?? null)
-  assert.strictEqual(
-    seen,
-    false,
-    "the offline overlay opened for a blink — a sub-second drop is not an outage",
+  const seen = await cardsSeen(this)
+  assert.deepStrictEqual(
+    seen.ups.filter((one) => one.card === "outage"),
+    [],
+    "the offline overlay opened while the connection was being watched — a sub-second drop is not an outage, and a plugin change is not one at all",
   )
 });
 

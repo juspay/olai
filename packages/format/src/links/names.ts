@@ -4,7 +4,7 @@
  * reads it).
  */
 import type { Address } from "../address.ts"
-import { type Claims, fileKind, stemOf } from "../kinds.ts"
+import { type Claims, fileKind, stemOf, tableOf } from "../kinds.ts"
 import { basenameOf, byPath } from "../paths.ts"
 
 /**
@@ -58,7 +58,10 @@ export const namesOf = (claims: Claims, paths: Iterable<string>): Names => {
     if (prose) filed(documents, stem, path)
     keys.set(path, `[[${prose ? stem : whole}`)
   }
-  return { claims, served, documents, everything, stems, keys }
+  // THE TABLE ITSELF, never a view it was read through (`../kinds.ts`'s
+  // `asking`): the index is compared with the claims a reader holds by
+  // identity, and a view is nobody's table.
+  return { claims: tableOf(claims), served, documents, everything, stems, keys }
 }
 
 /**
@@ -94,11 +97,14 @@ export const isProse = (claims: Claims, path: string): boolean => {
   return claim !== undefined && claim.holds === "text" && claim.kept && claim.opaque !== true
 }
 
-/** Whether a name ends in a suffix some claim serves, capitals aside. */
+/** Whether a name ends in a suffix some claim serves, capitals aside — and a
+ *  suffix that IS the whole name does not count. Asked by lookup: each suffix
+ *  of the folded name's last segment that starts at a dot after its first
+ *  character, in `folded`. */
 export const hasSuffix = (claims: Claims, name: string): boolean => {
   const lower = name.toLowerCase()
-  for (const ext of claims.byExt.keys()) {
-    if (lower.length > ext.length && lower.endsWith(ext.toLowerCase())) return true
+  for (let dot = lower.indexOf(".", lower.lastIndexOf("/") + 1); dot !== -1; dot = lower.indexOf(".", dot + 1)) {
+    if (dot > 0 && claims.folded.has(lower.slice(dot))) return true
   }
   return false
 }

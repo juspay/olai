@@ -2,6 +2,7 @@
  * this static contract; no provider state or activation is loaded with it. */
 export const TESTID = {
   offline: "offline",
+  pluginChange: "plugin-change",
   reload: "reload",
 } as const
 

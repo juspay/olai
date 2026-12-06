@@ -9,10 +9,11 @@ import { supplyManagement } from "../host/management.ts"
 import { connectSocket } from "./connection/socket.ts"
 import { createDiary, mintTab, printToConsole, type Timers } from "./connection/diary.ts"
 import { createOutbox } from "./connection/outbox.ts"
+import { reachableOf } from "./connection/reaching.ts"
 import { relayDiary } from "./connection/relay.ts"
 import { subscriptionLiveness } from "@kolu/surface/subscriptions"
 import { clip, type LinkEvent, STARVED_LIMIT } from "@olai/log/link"
-import { restartRows, signatureOf, type Named } from "./connection/signature.ts"
+import { refreshesConnection, restartRows, signatureOf, type Following, type Named } from "./connection/signature.ts"
 import { bootstrapSelected } from "../host/bootstrap.ts"
 import { heldToWord, loadRows, retryableModule } from "../host/loading.ts"
 import type { bootStatus } from "../host/boot-status.ts"
@@ -139,11 +140,13 @@ const live = await connectSurfaces({
   retired: () => diary.retired(),
 })
 
+const signatureFor = (one: Following): string => signatureOf(one.rows, one.upgrade)
+
 /** THE ROSTER THIS TAB HAS ACTUALLY COMPOSED — one value read by both the
  * redial guard and the restart set, so the two cannot disagree. A failed redial
  * leaves it where it was; `undefined` is "nothing composed yet", which is also
  * what an explicit retry asks for. */
-let composedRows: ReadonlyArray<Named> | undefined
+let composed: Following | undefined
 
 /**
  * BRING THE WIRE INTO LINE WITH THE ROSTER — load, dial, then mount.
@@ -168,9 +171,9 @@ let composedRows: ReadonlyArray<Named> | undefined
  */
 /**
  * WHETHER A ROSTER CHANGE THIS PAGE MADE IS STILL IN FLIGHT — a switch can
- * publish its new state before the browser finishes replacing its socket, and
- * controls that change the roster stay frozen through the entire queue so a
- * second press cannot be sent on a connection about to be closed.
+ * publish its new state before the browser has followed it, and controls that
+ * change the roster stay frozen through the entire queue so a second press
+ * cannot be sent on a socket about to be handed over.
  *
  * TWO HALVES, because there are two causes, and only one of them is a
  * published fact. A roster the serve PUBLISHED that this page has not composed
@@ -191,11 +194,27 @@ const [rosterSettled, setRosterSettled] = createSignal<string | undefined>(undef
 /** The roster the serve wants, as a signature. Assigned by the root below,
  *  which is where the cell this page follows is subscribed. */
 let wantedSignature: Accessor<string | undefined> = () => undefined
-export const rosterChanging = (): boolean => {
+const rosterChanging = (): boolean => {
   if (rosterRuns() > 0) return true
   const want = wantedSignature()
   return want !== undefined && want !== rosterSettled()
 }
+/** The page has finished following the first roster its socket published —
+ *  composed it, or found the bootstrap had already. Before that the page is
+ *  still LOADING: the bootstrap composes from the serve's boot selection, and
+ *  the first published roster can differ from it only in the mount counts the
+ *  boot selection cannot know, which is page load, not a plugin change. */
+const [rosterFollowed, setRosterFollowed] = createSignal(false)
+/** THE PAGE LOADING ITS PLUGINS: a roster change before the first published
+ *  roster is followed — the outage card's to draw (`./connection/freeze.ts`). */
+export const loadingPlugins = (): boolean => rosterChanging() && !rosterFollowed()
+/**
+ * A PLUGIN CHANGE IN FLIGHT on a page that has composed once — what the
+ * plugin card (`./connection/PluginChange.tsx`) is up for: a person, or
+ * another tab, changing which plugins run. (`rosterSettled` is first written
+ * when the BOOTSTRAP composition ends, which is still the load.)
+ */
+export const switchingPlugins = (): boolean => rosterChanging() && rosterFollowed()
 
 /** Hold the freeze for an imperative redial — a retry, or the bootstrap. */
 const whileRosting = async (run: () => Promise<void>): Promise<void> => {
@@ -207,10 +226,10 @@ const whileRosting = async (run: () => Promise<void>): Promise<void> => {
   }
 }
 
-const rerost = async (want: ReadonlyArray<Named>): Promise<void> => {
-  const signature = signatureOf(want)
+const rerost = async (want: Following): Promise<void> => {
+  const signature = signatureFor(want)
   // ONE AT A TIME, and it is the roster's own shape that makes this reachable
-  // rather than theoretical. `composedRows` is only written on SUCCESS — which
+  // rather than theoretical. `composed` is only written on SUCCESS — which
   // is right, because a failed redial must leave the next frame free to try
   // again — so between the first frame and its redial resolving, the guard the
   // loop reads still says the old roster. A second frame in that window (a
@@ -268,21 +287,22 @@ export const useBrowserRows = (built: ReadonlyArray<BrowserRow>): void => {
  * cannot re-enable a row which a newer roster switched off. */
 let receivedRoster = false
 let boot: ReturnType<typeof bootStatus> | undefined
-let selectedRows: ReadonlyArray<Named> = []
+let selected: Following = { rows: [], upgrade: undefined }
 export const useBootStatus = (status: ReturnType<typeof bootStatus>): void => { boot = status }
 /** An explicit retry retains the host's last selection and does not restart
  * surviving activations. Failed imports and failed activations get another try. */
 export const retryBrowser = async (): Promise<void> => {
-  composedRows = undefined
+  composed = undefined
   if (!receivedRoster) return bootstrapBrowser()
-  await whileRosting(() => rerost(selectedRows))
+  await whileRosting(() => rerost(selected))
 }
 export const bootstrapBrowser = async (): Promise<void> => {
   try {
     await bootstrapSelected({
       authoritative: () => receivedRoster,
       request: () => fetch(BROWSER_BOOT_PATH, { cache: "no-store", signal: AbortSignal.timeout(5000) }),
-      apply: (selected) => whileRosting(() => rerost(selected.map((id) => ({ id, chunk: null })))),
+      // No roster has answered yet, so nothing says a row signs sockets in.
+      apply: (ids) => whileRosting(() => rerost({ rows: ids.map((id) => ({ id, chunk: null })), upgrade: undefined })),
     })
   } catch (error) {
     if (receivedRoster) return
@@ -293,13 +313,13 @@ export const bootstrapBrowser = async (): Promise<void> => {
 
 let inFlight: Promise<void> = Promise.resolve()
 
-const rerostNow = async (want: ReadonlyArray<Named>, signature: string): Promise<void> => {
+const rerostNow = async (want: Following, signature: string): Promise<void> => {
   // ...and once it is our turn, the answer may already be the one on the wire:
   // the frame ahead of us in the queue may have been for the same roster.
-  if (composedRows !== undefined && signature === signatureOf(composedRows)) return
+  if (composed !== undefined && signature === signatureFor(composed)) return
   try {
     const { loaded: halves, failed, reloadRequired } = await loadRows(
-      want.flatMap((one) => {
+      want.rows.flatMap((one) => {
         // A PLUGIN THE VAULT DEFINES is fetched from the serve that compiled
         // it, and held to the word the roster names it by (`heldToWord`);
         // everything else is a chunk of this bundle, and a name with
@@ -321,18 +341,28 @@ const rerostNow = async (want: ReadonlyArray<Named>, signature: string): Promise
     // every plugin narrows it once, at its own edge, against a shape it
     // declares itself.
     const established = live.connectionEpoch()
+    const surfaces = surfaceMapOf(halves)
     // The socket this closes is olai's own doing, and the diary says so.
     const redialling = diary.declare("redial")
     try {
-      await live.redial(surfaceMapOf(halves))
+      await live.redial(surfaces)
     } finally {
       redialling()
     }
-    // Kolu skips an unchanged surface map, but a changed plugin roster can
-    // also change the upgrade-header policy (a plugin need not own a surface).
-    // Refresh an unchanged, open socket so its next accept reads that policy.
-    // A replacement still connecting already reads it on its own next open.
-    if (live.connectionEpoch() === established && live.link.wire.status() === "open") {
+    // WHICH BROWSER HALVES START AGAIN — read against what the tab actually
+    // composed, so a redial that failed or was superseded still carries the
+    // whole movement into the retry. The one diagnostic for a moving frame is
+    // this list, the same value the composition acts on.
+    const restart = restartRows(composed?.rows ?? [], want.rows)
+    // Kolu skips an unchanged surface map, and the socket stays as it is —
+    // unless the sign-in provider moved, or a row serving a surface was
+    // mounted again (`./connection/signature.ts`'s `refreshesConnection` says
+    // why each). Any other plugin change keeps the connection, and every
+    // subscription on it, standing.
+    if (
+      refreshesConnection(composed, want, (id) => Object.hasOwn(surfaces, id))
+      && live.connectionEpoch() === established && live.link.wire.status() === "open"
+    ) {
       // forceReconnect only initiates a close. An arriving provider (identity
       // in particular) may ask immediately when composed, so do not mount it
       // against the closing socket. Bound the wait so an unreachable server
@@ -360,11 +390,6 @@ const rerostNow = async (want: ReadonlyArray<Named>, signature: string): Promise
         clearTimeout(deadline)
       }
     }
-    // WHICH BROWSER HALVES START AGAIN — read against what the tab actually
-    // composed, so a redial that failed or was superseded still carries the
-    // whole movement into the retry. The one diagnostic for a moving frame is
-    // this list, the same value the composition acts on.
-    const restart = restartRows(composedRows ?? [], want)
     diary.say({ _tag: "Roster", restarting: restart.slice(0, 64).map((name) => clip(name, 64)) })
     await composeTo(
       halves,
@@ -373,7 +398,7 @@ const rerostNow = async (want: ReadonlyArray<Named>, signature: string): Promise
       reloadRequired,
       new Set(restart),
     )
-    composedRows = want
+    composed = want
     const failedReports = [...browserReports()].filter(([, report]) => report.state === "failed")
     const failures = failedReports.map(([name]) => name)
     if (failures.length) boot?.failed(`Some plugins couldn't start: ${failures.join(", ")}.`
@@ -450,14 +475,23 @@ export const firstRoster: Promise<void> = new Promise<void>((resolve) => {
   setTimeout(resolve, FIRST_ROSTER_MS)
 })
 
+/** Whether the wire carries a question, as one yes/no (`./connection/
+ *  reaching.ts`'s `reachableOf`). Assigned by the root below, which owns it
+ *  for the life of the page. */
+let reachableAnswer: Accessor<boolean> = () => false
+
 // The roster this page draws from, for the life of the page: the module's
 // root, detached like the diary's above.
 runWithOwner(null, () => createRoot(() => {
+  reachableAnswer = reachableOf(live.readout)
   const roster = live.core.cells.plugins.use()
   // PENDING is not the empty roster. A cell that has not answered says
   // nothing about which plugins are running, and dialling none of them
   // because of it would be this page inventing a policy.
   const built = createMemo(() => roster.value()?.built, { name: "roster-rows" })
+  /** How many times the sign-in provider has been offered — one of the two
+   *  roster facts that refresh the connection (`refreshesConnection`). */
+  const upgrade = createMemo(() => roster.value()?.upgrade, { name: "roster-upgrade" })
   /**
    * WHAT TO LOAD, per running row — the word, the URL a vault-defined half
    * is served from, and WHICH MOUNT the serve is describing. A built row has
@@ -509,22 +543,28 @@ runWithOwner(null, () => createRoot(() => {
   )
   wantedSignature = createMemo(() => {
     const want = wanted()
-    return want === undefined ? undefined : signatureOf(want)
+    return want === undefined ? undefined : signatureOf(want, upgrade())
   }, { name: "roster-signature" })
+  /** The page has followed the roster it was sent: the first-roster wait is
+   *  over, and every roster change from here is a plugin change. */
+  const followedRoster = (): void => {
+    settle()
+    setRosterFollowed(true)
+  }
   createEffect(
-    () => wanted(),
-    (want) => {
-      if (want === undefined) return
+    () => ({ rows: wanted(), upgrade: upgrade() }),
+    ({ rows, upgrade: signs }) => {
+      if (rows === undefined) return
       receivedRoster = true
-      selectedRows = want
-      if (composedRows !== undefined && signatureOf(want) === signatureOf(composedRows)) {
+      selected = { rows, upgrade: signs }
+      if (composed !== undefined && signatureFor(selected) === signatureFor(composed)) {
         // A config value moved in a row that handles its own updates, or a
         // republish that says nothing new. Keeping the wire is the point: every
         // standing subscription on the page survives.
-        settle()
+        followedRoster()
         return
       }
-      void rerost(want).then(settle)
+      void rerost(selected).then(followedRoster)
     },
     // NAMED, because this one has no component above it: a diagnostic about a
     // detached scope says "effect" and nothing else without it.
@@ -561,6 +601,10 @@ export const olai = live.core
 
 /** Kolu owns reconnecting, degraded and terminal retirement state. */
 export const connectionReadout = live.readout
+
+/** CAN A QUESTION REACH THE SERVER — one answer every door shares, which
+ *  moves when the answer does rather than with every reconnect attempt. */
+export const connectionReachable = (): boolean => reachableAnswer()
 
 /** Say that the card over a frozen page went up or came down. */
 export const connectionCard = (card: Extract<LinkEvent, { readonly _tag: "Card" }>): void => diary.say(card)

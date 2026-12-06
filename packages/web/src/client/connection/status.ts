@@ -160,13 +160,14 @@ export const isDegraded = (readout: SurfaceReadout): boolean =>
  * window says so, and that is the framework's one policy rather than a second
  * one kept here.
  *
- * `urged` is the exception the framework cannot know: a roster change this page
- * made. It freezes from the first frame — the freeze is also the owner of the
- * keyboard hand-back (`./focus.ts`), and a grace there would leave a remounted
- * control holding nothing. `./Offline.tsx` latches it while the readout is down,
- * because `rosterChanging` can fall a moment before the readout reads `live`;
- * the guard below is the falling edge, so a latch still set for one tick over a
- * live readout cannot hold the dialog open.
+ * `urged` is the exception the framework cannot know: the page loading its
+ * plugins (a plugin change after that is `./PluginChange.tsx`'s and never urges
+ * this card). It freezes from the first frame — the freeze is also the owner of
+ * the keyboard hand-back (`./focus.ts`), and a grace there would leave a
+ * remounted control holding nothing. `./freeze.ts` latches it while the readout
+ * is down, because the loading can end a moment before the readout reads
+ * `live`; the guard below is the falling edge, so a latch still set for one
+ * tick over a live readout cannot hold the dialog open.
  *
  * `reachable` is the same predicate the doors ask (`./reaching.ts`): a question
  * and a full-screen alarm want different patience, but neither may call a wire

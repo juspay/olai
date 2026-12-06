@@ -48,6 +48,7 @@ export {
   mountPlugin,
   namedBy,
   offered,
+  offersOf,
   openHost,
   closeHost,
   hostChanges,

@@ -43,15 +43,26 @@ export const drawnIn = (routes: ReadonlyArray<Route>, key: string): number | nul
   return at < 0 ? null : at
 }
 
-/** The pane drawing this item's chat as seen FROM pane `here`: the same pane
- *  as {@link drawnIn}, except that the pane which draws is told `null` — it
- *  draws the conversation rather than a sentence about its own column.
- *
- *  PURE, and in a file with no face in it, so the rule is a bun test over a
- *  list of routes rather than a mounted layout (`./ChatBeside.tsx` is where
- *  it is read for the pane a component is drawn in). */
-export const besideIn = (routes: ReadonlyArray<Route>, key: string, here: number): number | null => {
-  const at = drawnIn(routes, key)
-  return at === null || at === here ? null : at
+/** {@link drawnIn} FOR EVERY KEY AT ONCE: each chat a pane draws, by its
+ *  item's key, to the leftmost pane whose page it is. One walk over the
+ *  panes, so a page can keep every answer in one place and tell each reader
+ *  only when its own moved (`./drawn.ts`). */
+export const drawnByKey = (routes: ReadonlyArray<Route>): ReadonlyMap<string, number> => {
+  const drawn = new Map<string, number>()
+  routes.forEach((route, at) => {
+    const item = chatPage.value(route)
+    if (item === null) return
+    const key = itemKey(item)
+    if (!drawn.has(key)) drawn.set(key, at)
+  })
+  return drawn
 }
+
+/** The pane drawing an item's chat as seen FROM pane `here`, over the answer
+ *  {@link drawnByKey} found: the pane which draws is told `null` — it draws
+ *  the conversation rather than a sentence about its own column. PURE, so
+ *  the rule is a bun test over lists of routes (`./beside.test.ts`) rather
+ *  than a mounted layout (`./ChatBeside.tsx` reads it for its own pane). */
+export const besideOf = (at: number | undefined, here: number): number | null =>
+  at === undefined || at === here ? null : at
 

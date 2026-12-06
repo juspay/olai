@@ -556,20 +556,21 @@ export const rowSettings = (plugin: BuiltPlugin, preferences: PreferencesPanel |
  * a change is landing. The same sentence every knob's tooltip carries.
  *
  * THE THIRD REASON IS A GUARD, not a wait for a state to settle: a switch's
- * press can publish its new state before the browser has finished replacing the
- * socket it doomed (`@olai/web/client/wire.ts`'s `rosterChanging`), and a
- * `configure` sent into that window is written into a connection that is going
- * away — it is answered by nobody, so the knob sits `pending` forever and the
- * write never happens. Measured: with the guard in place the press waits and
- * lands; without it, 10 of 10 runs of `settings_panel`'s *An absent reader
- * freezes knobs and enabling it restores editing* lost the write, and the serve
- * never logged the call at all. `disabled` is how a press is refused here, and
- * the two things that costs are paid elsewhere rather than dropped: a draft
- * lives in the MOUNTED control and the rows are keyed (`./Panel.tsx`'s
- * `Controls`, `./PromotedRows.tsx`), and a caret the app takes is handed back
- * by the app that took it (`@olai/web/client/connection/Offline.tsx` — the
- * dialog a redial shows is a modal `<dialog>`, and `showModal` blurs whatever
- * had the keyboard).
+ * press can publish its new state before the browser has finished following it
+ * (`@olai/web/client/wire.ts`'s `rosterChanging`). A change that moves a
+ * surface replaces the socket once its replacement is open, and a `configure`
+ * sent on the outgoing one is cut off at the handover — answered by nobody, so
+ * the knob would sit `pending` and the write never happen. Measured when the
+ * old socket closed first: with the guard in place the press waits and lands;
+ * without it, 10 of 10 runs of `settings_panel`'s *An absent reader freezes
+ * knobs and enabling it restores editing* lost the write, and the serve never
+ * logged the call at all. `disabled` is how a press is refused here, and the
+ * two things that costs are paid elsewhere rather than dropped: a draft lives
+ * in the MOUNTED control and the rows are keyed (`./Panel.tsx`'s `Controls`,
+ * `./PromotedRows.tsx`), and a caret the app takes is handed back by the app
+ * that took it (`@olai/web/client/connection/PluginChange.tsx`'s card, up for
+ * the change, moves no focus; the outage card, a modal `<dialog>`, hands back
+ * what `showModal` blurred).
  */
 export const configurationFrozen = (roster: PluginRoster, changing: boolean): string | undefined =>
   roster.configurationAvailable !== true ? configurationUnavailable

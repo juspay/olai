@@ -144,7 +144,7 @@ export function Completions(props: { readonly listing: Listing }) {
             {(choice, index) => (
               <li>
                 <Result
-        claims={servedDirectory()?.claims()}
+                  table={servedDirectory()?.asked}
                   label={choice().label}
                   hint={choice().hint}
                   place={choice().place}

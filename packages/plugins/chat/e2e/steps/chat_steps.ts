@@ -526,6 +526,13 @@ When("I arm a long history on the next stored conversation", function (this: Ola
   fs.writeFileSync(path.join(this.scratch(), MARKER.longHistory), "");
 });
 
+/** ...or a conversation of N ANSWERS, each its own row of prose
+ *  (`MARKER.answers`): what a scenario about the cost of a long conversation
+ *  on screen opens. */
+When("I arm a conversation of {int} answers on the next stored conversation", function (this: OlaiWorld, count: number) {
+  fs.writeFileSync(path.join(this.scratch(), MARKER.answers), String(count));
+});
+
 /** THE WINDOW'S OTHER HALF IS THE DOOR: a reconnect ships the recent rows and
  *  leaves the older ones behind a press. This waits for it to be drawn and for
  *  its own count to be nonzero — the number is the server's answer, so a door

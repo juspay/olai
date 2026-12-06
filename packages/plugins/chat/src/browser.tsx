@@ -61,7 +61,8 @@ import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createAgentPalette } from "./browser/agents/AgentPalette.ts"
 import { openSay } from "./browser/agents/say.tsx"
 import { navigation as navigationService, paletteAdapters, paletteControl } from "olai-plugin-navigation/contract"
-import { holdNavigation, holdPalette, navigation as heldNavigation } from "./browser/navigation.ts"
+import { holdDrawnChats, holdNavigation, holdPalette, navigation as heldNavigation } from "./browser/navigation.ts"
+import { drawnChats } from "./browser/agents/drawn.ts"
 import { holdFaces } from "./browser/faces.ts"
 import { readings } from "olai-plugin-search/reading"
 import { holdReading } from "./browser/search.ts"
@@ -313,6 +314,11 @@ export const components = {
     yield* Effect.acquireRelease(Effect.sync(() => holdPalette(control)), stop => Effect.sync(stop))
     const router = yield* navigationService
     yield* Effect.acquireRelease(Effect.sync(() => holdNavigation(router)), stop => Effect.sync(stop))
+    // WHICH PANE DRAWS EACH CHAT, kept once for the page and told to a row
+    // only when its own key's pane moves (`./browser/agents/drawn.ts`). Its
+    // root is this component's, let go with it.
+    const drawn = yield* Effect.acquireRelease(Effect.sync(() => drawnChats(router)), made => Effect.sync(made.dispose))
+    yield* Effect.acquireRelease(Effect.sync(() => holdDrawnChats(drawn)), stop => Effect.sync(stop))
     yield* (yield* Offers).own(BESIDE, () => ({
       open: ({ item, from }) => {
         // THE PANES ARE READ WHERE THE GESTURE IS. This door is a VERB, called
@@ -347,8 +353,8 @@ export const components = {
     const value = yield* outlineBrowser
     yield* Effect.acquireRelease(Effect.sync(() => holdPages(value.readings)), stop => Effect.sync(stop))
   }) }),
-  /** WHETHER THIS TAB IS REPLACING ITS WIRE, DECLARED — a component of its
-   *  own so every other face of this row keeps drawing on a serve with no
+  /** WHETHER THIS TAB IS FOLLOWING A PLUGIN CHANGE, DECLARED — a component of
+   *  its own so every other face of this row keeps drawing on a serve with no
    *  management door, and so a level that has to know asks through a service
    *  rather than reaching into `@olai/web` (`./browser/plugin-roster.ts`). */
   recomposing: definePlugin({ name: "recomposing", needs: [browserManagement], apply: Effect.gen(function*() {

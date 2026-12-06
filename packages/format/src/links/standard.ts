@@ -94,21 +94,11 @@ export const addressOfPlace = (claims: Claims, place: Place): Address | null =>
 const standardPath = (names: Names, claims: Claims, from: string, link: Cut, place: Place & { readonly kind: "file" }): string | null => {
   if (names.served.has(place.path)) return place.path
   if (!hasSuffix(claims, place.path)) {
-    const document = documentSuffixes(claims).map((ext) => place.path + ext).find((path) => names.served.has(path))
+    const document = claims.prose.map((ext) => place.path + ext).find((path) => names.served.has(path))
     if (document !== undefined) return document
   }
   const written = decodeHref(link.path)
   return written === null ? null : wikilinkPath(names, claims, from, written)
-}
-
-/** The suffixes a Markdown document is served under — what a path with none
- *  is tried with. */
-const documentSuffixes = (claims: Claims): ReadonlyArray<string> => {
-  const suffixes: Array<string> = []
-  for (const claim of claims.byKind.values()) {
-    if (claim.holds === "text" && claim.kept && claim.opaque !== true) suffixes.push(...claim.exts)
-  }
-  return suffixes
 }
 
 /**

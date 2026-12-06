@@ -7,7 +7,9 @@ import { describe, expect, test } from "bun:test"
 import { read } from "@olai/prose/read.ts"
 import { type Address, printAddress } from "../address.ts"
 import { namesOf } from "./names.ts"
-import { wikilinkAddress, wikilinkFor, wikilinkOffers, wikilinkPath } from "./wikilink.ts"
+import { wikilinkAddress, wikilinkFallback, wikilinkFor, wikilinkOffers, wikilinkPath, wikilinkPicture } from "./wikilink.ts"
+import { WALK_CLAIMS } from "@olai/format/testlib/claims"
+import { pathsFor, wikilinkFallbackWalked, wikilinkPictureWalked } from "../walks.testlib.ts"
 import { fileKind } from "../kinds.ts"
 import { readdirSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -212,4 +214,18 @@ describe("what the row editor offers and writes", () => {
     expect(wikilinkOffers(names, TEST_CLAIMS, "zzz", 8)).toEqual([])
     expect(wikilinkOffers(names, TEST_CLAIMS, "", 3)).toHaveLength(3)
   })
+})
+
+// THE TWO READERS THAT WALKED THE TABLE, held to the walk: a fallback page is
+// a document's FIRST prose suffix in table order, and a picture is any suffix
+// of a picture kind, capitals aside.
+test("an unresolved target's page and a picture target are found as the walk found them", () => {
+  for (const table of [TEST_CLAIMS, WALK_CLAIMS]) {
+    for (const path of pathsFor(table)) {
+      for (const target of [path, path.replaceAll("/", "\\"), `/${path}`]) {
+        expect({ target, page: wikilinkFallback(table, target), picture: wikilinkPicture(table, target) })
+          .toEqual({ target, page: wikilinkFallbackWalked(table, target), picture: wikilinkPictureWalked(table, target) })
+      }
+    }
+  }
 })

@@ -48,7 +48,7 @@
  * a bundle of everything a list can be, which is the shape `RowPanel.tsx`
  * refused in the other direction.
  */
-import type { Claims } from "@olai/format"
+import type { AskTable } from "@olai/markdown-ui/table.ts"
 import type { NodeHit } from "@olai/format"
 import { type Accessor, createMemo, createSignal, flush, For, onSettled, Show, type Signal } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
@@ -88,7 +88,7 @@ export interface ShortlistTestids {
 }
 
 export function Shortlist(props: {
-  readonly claims: Claims | undefined;
+  readonly table: AskTable | undefined;
   /**
    * THE READING, HANDED IN — this door's one acquisition, made the caller's.
    *
@@ -370,7 +370,7 @@ export function Shortlist(props: {
               class={{ "opacity-60": verdicts()[index] !== null }}
             >
               <Result
-                claims={props.claims}
+                table={props.table}
                 label={row(index).label}
 
                 place={row(index).place}

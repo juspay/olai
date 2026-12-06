@@ -74,10 +74,22 @@ export interface Claim extends Schema.Schema.Type<typeof ClaimData> {
 }
 export const FileKind = Schema.String
 
-/** An inert snapshot of one vault's claims, never a service or a default. */
+/** An inert snapshot of one vault's claims, never a service or a default.
+ *
+ *  Every member is a LOOKUP or a short list built once with the table, so a
+ *  reader asks the table the one thing it needs rather than walking it — which
+ *  is what lets a reader be told which answers it read (`asking`, below). */
 export interface Claims {
   readonly byKind: ReadonlyMap<string, Claim>
   readonly byExt: ReadonlyMap<string, string>
+  /** Each suffix in lower case → its kind, for the readers that set capitals
+   *  aside. */
+  readonly folded: ReadonlyMap<string, string>
+  /** The suffixes of every kept text kind read as prose, in table order — what
+   *  a path with no suffix is tried with as a document. */
+  readonly prose: ReadonlyArray<string>
+  /** The suffixes of every picture kind, in table order. */
+  readonly pictures: ReadonlyArray<string>
 }
 
 /** Build an independent snapshot. Ambiguous suffixes are refused in either
@@ -85,6 +97,9 @@ export interface Claims {
 export const claims = (list: Iterable<Claim>): Claims => {
   const byKind = new Map<string, Claim>()
   const byExt = new Map<string, string>()
+  const folded = new Map<string, string>()
+  const prose: Array<string> = []
+  const pictures: Array<string> = []
   for (const claim of list) {
     if (byKind.has(claim.kind)) throw new Error(`file kinds: a second claim from "${claim.kind}"`)
     if (claim.exts.length === 0) throw new Error(`file kinds: "${claim.kind}" claims no suffix`)
@@ -98,10 +113,166 @@ export const claims = (list: Iterable<Claim>): Claims => {
         }
       }
       byExt.set(ext, claim.kind)
+      folded.set(ext.toLowerCase(), claim.kind)
     }
+    if (claim.holds === "text" && claim.kept && claim.opaque !== true) prose.push(...claim.exts)
+    if (claim.picture === true) pictures.push(...claim.exts)
     byKind.set(claim.kind, Object.freeze({ ...claim, ...(claim.inert === undefined ? {} : { inert: Object.freeze([...claim.inert]) }), exts: Object.freeze([...claim.exts]) as Claim["exts"] }))
   }
-  return Object.freeze({ byKind, byExt })
+  return Object.freeze({ byKind, byExt, folded, prose: Object.freeze(prose), pictures: Object.freeze(pictures) })
+}
+
+const sameClaimData = Schema.toEquivalence(ClaimData)
+/** One claim saying what another says: equal as data, and carrying the very
+ *  same parser (a parser is a function, so only identity can say it is the
+ *  same one). */
+const sameClaim = (a: Claim, b: Claim): boolean => a === b || (a.format === b.format && sameClaimData(a, b))
+
+/**
+ * TWO TABLES THAT SAY THE SAME THING — the same kinds in the same order, each
+ * claim equal by {@link sameClaim}.
+ *
+ * A file-kinds frame is re-sent whole on every plugin switch and every
+ * reconnect, and {@link claims} builds a fresh table from it each time; a
+ * reader keyed by the table (every drawing on a page is) would treat an
+ * unchanged frame as a new vault. The order is part of the answer because
+ * readers walk the table in it. `byExt` is derived from the claims, so they
+ * decide it too.
+ */
+export const sameClaims = (a: Claims, b: Claims): boolean => {
+  if (a === b) return true
+  if (a.byKind.size !== b.byKind.size) return false
+  const theirs = b.byKind.values()
+  for (const [kind, claim] of a.byKind) {
+    const other = theirs.next().value
+    if (other === undefined || other.kind !== kind || !sameClaim(claim, other)) return false
+  }
+  return true
+}
+
+/**
+ * ONE ANSWER THE TABLE GIVES — what a reader can be said to have read off it.
+ * A kind's claim, the kind a suffix names (as written, or in lower case), one
+ * of the two lists, or `all`: a walk of a whole map, or its size, which is an
+ * answer about every row at once.
+ */
+export type ClaimKey = `kind:${string}` | `ext:${string}` | `folded:${string}` | "prose" | "pictures" | "all"
+
+/** What marks a NOTING VIEW: the table it answers from and the keys it was
+ *  asked. A symbol rather than a side table, so the view carries its own
+ *  bookkeeping and nothing outlives it. */
+const NOTING = Symbol("asking")
+interface Noting {
+  readonly table: Claims
+  readonly asked: Set<ClaimKey>
+}
+type Viewed = Claims & { readonly [NOTING]?: Noting }
+
+/** A map answering as `map` does, noting each key looked up under `prefix`
+ *  and noting `all` for a walk or a count. */
+const notingMap = <V>(map: ReadonlyMap<string, V>, prefix: "kind" | "ext" | "folded", asked: Set<ClaimKey>): ReadonlyMap<string, V> => {
+  const walked = (): ReadonlyMap<string, V> => {
+    asked.add("all")
+    return map
+  }
+  return {
+    get: (key) => {
+      asked.add(`${prefix}:${key}`)
+      return map.get(key)
+    },
+    has: (key) => {
+      asked.add(`${prefix}:${key}`)
+      return map.has(key)
+    },
+    get size() { return walked().size },
+    keys: () => walked().keys(),
+    values: () => walked().values(),
+    entries: () => walked().entries(),
+    forEach: (each, self) => walked().forEach(each, self),
+    [Symbol.iterator]: () => walked()[Symbol.iterator](),
+  }
+}
+
+/**
+ * THE SAME TABLE, NOTING WHAT IS READ OFF IT — `claims` answers exactly as the
+ * table does, and `asked` collects the {@link ClaimKey} of every answer read
+ * through it. A reader that hands the view to a drawing learns which answers
+ * that drawing depends on, and can be woken when one of those moves rather
+ * than when anything in the table does (juspay/olai#766).
+ */
+export const asking = (claims: Claims): { readonly claims: Claims; readonly asked: ReadonlySet<ClaimKey> } => {
+  const table = tableOf(claims)
+  const asked = new Set<ClaimKey>()
+  const view: Viewed = {
+    byKind: notingMap(table.byKind, "kind", asked),
+    byExt: notingMap(table.byExt, "ext", asked),
+    folded: notingMap(table.folded, "folded", asked),
+    get prose() {
+      asked.add("prose")
+      return table.prose
+    },
+    get pictures() {
+      asked.add("pictures")
+      return table.pictures
+    },
+    [NOTING]: { table, asked },
+  }
+  return { claims: view, asked }
+}
+
+/** The table a noting view answers from, and a plain table itself. */
+export const tableOf = (claims: Claims): Claims => (claims as Viewed)[NOTING]?.table ?? claims
+
+/** Note `keys` as read through a noting view — what a reader that answered
+ *  from memory says it read the first time. Nothing on a plain table. */
+export const noteAsked = (claims: Claims, keys: Iterable<ClaimKey>): void => {
+  const noting = (claims as Viewed)[NOTING]
+  if (noting !== undefined) for (const key of keys) noting.asked.add(key)
+}
+
+/** What the table answers for one key, read off the table rather than off a
+ *  view, so asking for it notes nothing. */
+export const answerOf = (claims: Claims, key: ClaimKey): unknown => {
+  const table = tableOf(claims)
+  if (key === "prose") return table.prose
+  if (key === "pictures") return table.pictures
+  if (key === "all") return table
+  const colon = key.indexOf(":")
+  const name = key.slice(colon + 1)
+  switch (key.slice(0, colon)) {
+    case "kind": return table.byKind.get(name)
+    case "ext": return table.byExt.get(name)
+    default: return table.folded.get(name)
+  }
+}
+
+/** Every key the table has an answer for. A key it has none for answers
+ *  `undefined`, which is an answer too, and needs no entry. */
+export const keysOf = (claims: Claims): ReadonlyArray<ClaimKey> => {
+  const table = tableOf(claims)
+  return [
+    ...[...table.byKind.keys()].map((kind): ClaimKey => `kind:${kind}`),
+    ...[...table.byExt.keys()].map((ext): ClaimKey => `ext:${ext}`),
+    ...[...table.folded.keys()].map((ext): ClaimKey => `folded:${ext}`),
+    "prose",
+    "pictures",
+    "all",
+  ]
+}
+
+/** Two answers to one key that say the same thing: a claim by
+ *  {@link sameClaim}, a list entry by entry, the whole table by
+ *  {@link sameClaims}, and a kind's name by itself. */
+export const sameAnswer = (key: ClaimKey, a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (a === undefined || b === undefined) return false
+  if (key === "all") return sameClaims(a as Claims, b as Claims)
+  if (key === "prose" || key === "pictures") {
+    const was = a as ReadonlyArray<string>
+    const now = b as ReadonlyArray<string>
+    return was.length === now.length && was.every((ext, at) => ext === now[at])
+  }
+  return key.startsWith("kind:") && sameClaim(a as Claim, b as Claim)
 }
 
 /**
@@ -118,15 +289,21 @@ export const claims = (list: Iterable<Claim>): Claims => {
  * it answers for rather than which claims may hold the suffix: {@link claims}
  * refuses a second row over `.ts` (and over any suffix that ends in one
  * already taken), so there is no unscoped claim behind this one to fall
- * through to. The walk therefore continues past a match the path is outside
- * the scope of only to finish the table — a `.ts` in a checkout beside the
- * notes leaves this loop unclaimed, which is the whole point of the scope.
+ * through to — a `.ts` in a checkout beside the notes is unclaimed, which is
+ * the whole point of the scope.
+ *
+ * ASKED BY LOOKUP, not by walking the table: each suffix of the last segment
+ * that starts at a dot, longest first, is looked up in `byExt`. A claimed
+ * suffix never holds a `/`, so it can only end the last segment, and since no
+ * claimed suffix ends another, at most one of those lookups finds a claim —
+ * the same claim the walk found.
  */
 const claimOf = (claims: Claims, path: string): Claim | undefined => {
-  for (const [ext, owner] of claims.byExt) {
-    if (!path.endsWith(ext)) continue
+  for (let dot = path.indexOf(".", path.lastIndexOf("/") + 1); dot !== -1; dot = path.indexOf(".", dot + 1)) {
+    const owner = claims.byExt.get(path.slice(dot))
+    if (owner === undefined) continue
     const claim = claims.byKind.get(owner)
-    if (claim !== undefined && (claim.under === undefined || path.startsWith(claim.under))) return claim
+    return claim !== undefined && (claim.under === undefined || path.startsWith(claim.under)) ? claim : undefined
   }
   return undefined
 }

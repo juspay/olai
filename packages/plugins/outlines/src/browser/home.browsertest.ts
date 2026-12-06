@@ -16,7 +16,7 @@ afterAll(releaseClient)
 
 const [epoch, setEpoch] = createSignal(1)
 mock.module("@olai/web/client/wire.ts", () => ({
-  connectionReadout: () => ({ status: "live" }),
+  connectionReachable: () => true,
   connectionEpoch: epoch,
 }))
 const { nodeHome } = await import("./home.ts")

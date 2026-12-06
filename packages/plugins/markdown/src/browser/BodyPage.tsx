@@ -47,7 +47,7 @@ export function BodyPage(props: {
           <section data-testid={TESTID.documentPage} data-file={path}>
             <header class="mb-8"><h1 class="m-0 max-w-full break-all font-mono text-body tracking-tight text-muted">{path}</h1></header>
             <props.Body file={path} />
-            <Referrers file={path} reading={page} claims={props.directory.claims()} href={navigation.routes.href} memory={props.memory} />
+            <Referrers file={path} reading={page} table={props.directory.asked} href={navigation.routes.href} memory={props.memory} />
           </section>
         }</Show>}</Match>
       </Switch>}

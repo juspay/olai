@@ -41,7 +41,7 @@ const lane = (address: string) => {
 }
 
 test("an answer, missing included, is read once per route and provider", () => {
-  const files = holdFiles({ claims: () => TEST_CLAIMS, paths: () => [], standing: () => "loaded", head: () => () => undefined })
+  const files = holdFiles({ claims: () => TEST_CLAIMS, asked: (ask) => ask(TEST_CLAIMS), paths: () => [], standing: () => "loaded", head: () => () => undefined })
   const first = provider()
   let release = nodeTargets.hold(first.value)
   flush()
@@ -69,7 +69,7 @@ test("an answer, missing included, is read once per route and provider", () => {
 
 test("a pane reads its own node address once the claim table names the file", () => {
   const [table, setTable] = createSignal(NO_CLAIMS)
-  const files = holdFiles({ claims: table, paths: () => [], standing: () => "loaded", head: () => () => undefined })
+  const files = holdFiles({ claims: table, asked: (ask) => ask(table()), paths: () => [], standing: () => "loaded", head: () => () => undefined })
   const reader = provider()
   const release = nodeTargets.hold(reader.value)
   flush()
@@ -90,7 +90,7 @@ test("a pane reads its own node address once the claim table names the file", ()
 })
 
 test("a followed link keeps its page until the node lands, then pushes", async () => {
-  const files = holdFiles({ claims: () => TEST_CLAIMS, paths: () => [], standing: () => "loaded", head: () => () => undefined })
+  const files = holdFiles({ claims: () => TEST_CLAIMS, asked: (ask) => ask(TEST_CLAIMS), paths: () => [], standing: () => "loaded", head: () => () => undefined })
   const reader = provider()
   const release = nodeTargets.hold(reader.value)
   flush()
@@ -108,7 +108,7 @@ test("a followed link keeps its page until the node lands, then pushes", async (
 })
 
 test("an ask whose pane has moved on is spent rather than landed", async () => {
-  const files = holdFiles({ claims: () => TEST_CLAIMS, paths: () => [], standing: () => "loaded", head: () => () => undefined })
+  const files = holdFiles({ claims: () => TEST_CLAIMS, asked: (ask) => ask(TEST_CLAIMS), paths: () => [], standing: () => "loaded", head: () => () => undefined })
   const reader = provider()
   const release = nodeTargets.hold(reader.value)
   flush()

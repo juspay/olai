@@ -202,6 +202,38 @@ export const offered = <Shape>(
   return (value as Provision<Shape>)(caller, lifetime)
 }
 
+/**
+ * HOW MANY TIMES `key` HAS BEEN OFFERED, as a number a caller can compare:
+ * each call of the returned function reads the provision standing now, and the
+ * count moves when that is a new one. `undefined` while nothing provides it.
+ *
+ * What is compared is the REGISTRATION cordis keeps for the standing
+ * provision, which nothing outside this module ever holds. The service VALUE
+ * cannot answer "was this provided again": a provision mints its value per
+ * call ({@link offered} calls it), so two reads of one registration are two
+ * objects. The providing FIBER cannot either: a settings edit restarts the
+ * same fiber, so it is the same object before and after. The record is made
+ * once per provision — the same until the providing row offers the key again
+ * (switched on, or restarted by a settings edit), a new one after. A
+ * root-only read, withheld from the plugin door with {@link offered}.
+ */
+export const offersOf = <Shape>(host: Host, key: ServiceKey<Shape>): (() => number | undefined) => {
+  let standing: object | undefined
+  let count = 0
+  return () => {
+    const now: object | undefined = ctxOf(host).reflect._getImpl(key.cordis, false)
+    if (now === undefined) {
+      standing = undefined
+      return undefined
+    }
+    if (now !== standing) {
+      standing = now
+      count += 1
+    }
+    return count
+  }
+}
+
 export const provide = <Shape>(
   host: Host,
   key: ServiceKey<Shape>,

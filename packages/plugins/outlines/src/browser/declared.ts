@@ -102,9 +102,8 @@ import { Result } from "effect"
 import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
 
 import type { NamedAnswer, OpFailure } from "@olai/format"
-import { reachable } from "@olai/web/client/connection/reaching.ts"
 import { runAsync } from "@olai/web/client/run.ts"
-import { connectionReadout } from "@olai/web/client/wire.ts"
+import { connectionReachable } from "@olai/web/client/wire.ts"
 import { client } from "../client.ts"
 
 /**
@@ -358,7 +357,7 @@ const createDeclared = (
       // NOTHING IS ASKED INTO A DEAD SOCKET, and nothing is queued: the spans
       // stay plain, which is what they are before any answer, and tracking the
       // readout is what asks again when the wire comes back.
-      return reachable(connectionReadout()) ? ids : undefined
+      return connectionReachable() ? ids : undefined
     },
     (ids) => {
       if (ids === undefined) return

@@ -1015,8 +1015,10 @@ When("I open the plugins panel", async function (this: OlaiWorld) {
 });
 
 When("I close the plugins panel", async function (this: OlaiWorld) {
-  // A flip publishes its row before the replacement socket finishes opening.
-  // Wait for the reconnecting dialog to release pointer and keyboard input.
+  // A flip publishes its row before the page finishes changing its plugins.
+  // Wait for the plugin card, and the outage card if the wire did drop, to
+  // release pointer and keyboard input.
+  await this.wholeWindow().locator(selector(TESTID.pluginChange)).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   await this.wholeWindow().locator(selector(TESTID.offline)).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => await this.pluginsPanel().locator(`${PLUGIN_SWITCH}[aria-disabled="true"]`).count() === 0, "the panel controls to finish reconciling");
   // Escape, on every width: on a desktop the row that opened it went with the
@@ -1525,6 +1527,17 @@ When(
     await this.connectionLive(`the wire to be live again after switching ${plugin} ${pick}`);
   },
 );
+
+/** THE SWITCH A PERSON PRESSED STILL HAS THE KEYBOARD once the plugins have
+ *  changed: the plugin card took nothing from it, and handed it back if the
+ *  page moved it (`@olai/web`'s `client/connection/PluginChange.tsx`). */
+Then("the switch of the plugin {string} has the keyboard", async function (this: OlaiWorld, plugin: string) {
+  await this.waitUntil(
+    async () => await (await shownRow(this, plugin)).locator(PLUGIN_SWITCH).first()
+      .evaluate((element) => element === document.activeElement).catch(() => false),
+    `the switch of "${plugin}" to have the keyboard`,
+  );
+});
 
 /** Chat's outline contributions leave and return with its browser activation. */
 Then("chat controls are {word} the outline", async function(this: OlaiWorld, presence: string) {

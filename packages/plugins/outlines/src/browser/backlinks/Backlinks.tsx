@@ -108,7 +108,7 @@ function Section(props: {
   return (
     <ReferrersSection
       found={props.found()}
-      claims={servedDirectory()?.claims()}
+      table={servedDirectory()?.asked}
       ways={makeReferrerWays({
         see: TESTID.backlinkSeeRefs,
         mention: TESTID.backlinkMentionRefs,

@@ -7,6 +7,7 @@ import { createMemo, Show } from "solid-js"
 
 import { GLYPH, SAID } from "../contracts/changes.ts"
 import { renderTitle } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { TESTID } from "../testids.ts"
 
@@ -46,9 +47,9 @@ function Story(props: { readonly wrote: NonNullable<ReturnType<typeof writeIn>> 
           fallback={
             <span class="min-w-0 truncate text-ink">
               <TitleHtml
-                drawing={renderTitle(servedDirectory()?.claims(), props.wrote.title, props.wrote.file ?? "", {
+                drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, props.wrote.title, props.wrote.file ?? "", {
                   links: false,
-                })}
+                }))}
               />
             </span>
           }
@@ -56,9 +57,9 @@ function Story(props: { readonly wrote: NonNullable<ReturnType<typeof writeIn>> 
           {(id) => (
             <a href={router.routes.href(atNode(id()))} class="min-w-0 truncate text-accent hover:underline" data-testid={TESTID.outlinesStoryRef}>
               <TitleHtml
-                drawing={renderTitle(servedDirectory()?.claims(), props.wrote.title, props.wrote.file ?? "", {
+                drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, props.wrote.title, props.wrote.file ?? "", {
                   links: false,
-                })}
+                }))}
               />
             </a>
           )}

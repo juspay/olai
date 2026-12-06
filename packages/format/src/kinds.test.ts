@@ -5,7 +5,10 @@ import { noClaimFor, unclaimedFileMessage } from "./kinds.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
-import { bodyKind, fileKind, isFetched, textKind, unkept, mintExt } from "./kinds.ts"
+import { answerOf, asking, bareOf, bodyKind, claims, fileKind, isFetched, nameOf, noteAsked, stemOf, tableOf, textKind, unkept, mintExt, sameClaims, type Claim } from "./kinds.ts"
+import { hasSuffix } from "./links/names.ts"
+import { WALK_CLAIMS } from "@olai/format/testlib/claims"
+import { bareOfWalked, fileKindWalked, nameOfWalked, pathsFor, stemOfWalked } from "./walks.testlib.ts"
 import { inboxIn } from "./node.ts"
 const ENTRIES = [...TEST_CLAIMS.byKind.entries()]
 const OUTLINE_EXT = mintExt(TEST_CLAIMS, "outline-olai")!
@@ -227,4 +230,83 @@ test("unclaimed suffix wording never takes a dotted directory as a file suffix",
   expect(noClaimFor("dir.d/name")).toBe("no row claims a path without a suffix")
   expect(noClaimFor("dir.d/name.org")).toBe("no row claims `.org`")
   expect(unclaimedFileMessage("dir.d/name.org")).toBe("The directory holds nothing by the name dir.d/name.org. No row claims `.org`.")
+})
+
+// TWO TABLES THAT SAY THE SAME THING ARE THE SAME TABLE. A file-kinds frame is
+// re-sent whole on every plugin switch and every reconnect, and the table built
+// from it is a fresh object each time; every drawing on the page is keyed by
+// it (juspay/olai#766). So the directory compares, and these are the rule.
+const rows = (): ReadonlyArray<Claim> => [...TEST_CLAIMS.byKind.values()].map((claim) => ({ ...claim, exts: [...claim.exts] as Claim["exts"] }))
+test("equal claim lists are the same table, built twice", () => {
+  expect(sameClaims(claims(rows()), claims(rows()))).toBe(true)
+  expect(sameClaims(TEST_CLAIMS, TEST_CLAIMS)).toBe(true)
+})
+
+test("a kind added, removed or changed, or the order moved, is a different table", () => {
+  const base = rows()
+  const added = [...base, { kind: "tally", exts: [".tally"], holds: "text", kept: true, fetched: false, noun: "tally", article: "a" } satisfies Claim]
+  expect(sameClaims(claims(base), claims(added))).toBe(false)
+  expect(sameClaims(claims(added), claims(base))).toBe(false)
+  expect(sameClaims(claims(base), claims(base.filter((claim) => claim.kind !== "csv")))).toBe(false)
+  expect(sameClaims(claims(base), claims(base.map((claim) => claim.kind === "csv" ? { ...claim, noun: "sheet" } : claim)))).toBe(false)
+  expect(sameClaims(claims(base), claims(base.map((claim) => claim.kind === "image" ? { ...claim, inert: [] } : claim)))).toBe(false)
+  expect(sameClaims(claims(base), claims([base[1]!, base[0]!, ...base.slice(2)]))).toBe(false)
+})
+
+test("a claim carrying another parser is a different table", () => {
+  const parse = { kind: "jsonl" } as unknown as NonNullable<Claim["format"]>
+  const other = { kind: "jsonl" } as unknown as NonNullable<Claim["format"]>
+  const base = rows()
+  const withParser = (format: NonNullable<Claim["format"]>) => base.map((claim) => claim.kind === "outline-olai" ? { ...claim, format } : claim)
+  expect(sameClaims(claims(withParser(parse)), claims(withParser(parse)))).toBe(true)
+  expect(sameClaims(claims(withParser(parse)), claims(withParser(other)))).toBe(false)
+})
+
+// THE LOOKUP ANSWERS WHAT THE WALK DID. A path's claim is found by looking up
+// each suffix of its last segment rather than by walking the table, and that
+// is the same answer only because the table refuses overlapping suffixes
+// (`claims`): at most one claimed suffix can end a path. Held over both
+// tables, the second carrying capitals, a two-dot suffix and a scoped claim.
+test("a path's claim is found by lookup exactly as the walk found it", () => {
+  for (const table of [TEST_CLAIMS, WALK_CLAIMS]) {
+    for (const path of pathsFor(table)) {
+      expect({ path, kind: fileKind(table, path), bare: bareOf(table, path), stem: stemOf(table, path), name: nameOf(table, path) })
+        .toEqual({ path, kind: fileKindWalked(table, path), bare: bareOfWalked(table, path), stem: stemOfWalked(table, path), name: nameOfWalked(table, path) })
+    }
+  }
+})
+
+// AN ASKING SAYS WHAT IT READ. A drawing reads a few answers off the table —
+// one suffix, one kind — and a reader woken by any change to the whole table
+// would draw again for a kind it never touched (juspay/olai#766). The view
+// answers exactly as the table does and notes each key it was asked.
+test("a lookup through an asking notes the keys it read and nothing else", () => {
+  const one = asking(TEST_CLAIMS)
+  expect(fileKind(one.claims, "notes/a.md")).toBe("markdown")
+  expect([...one.asked].sort()).toEqual([`ext:${DOCUMENT_EXT}`, "kind:markdown"])
+
+  const folded = asking(TEST_CLAIMS)
+  expect(hasSuffix(folded.claims, "Figures.CSV")).toBe(true)
+  expect([...folded.asked]).toEqual([`folded:${mintExt(TEST_CLAIMS, "csv")!}`])
+
+  const none = asking(TEST_CLAIMS)
+  expect(fileKind(none.claims, "README")).toBeNull()
+  expect([...none.asked]).toEqual([])
+
+  const walked = asking(TEST_CLAIMS)
+  expect([...walked.claims.byKind.values()]).toEqual([...TEST_CLAIMS.byKind.values()])
+  expect([...walked.asked]).toEqual(["all"])
+})
+
+test("an asking is over its table: one answer per key, and the table itself back", () => {
+  const view = asking(TEST_CLAIMS)
+  expect(tableOf(view.claims)).toBe(TEST_CLAIMS)
+  expect(tableOf(TEST_CLAIMS)).toBe(TEST_CLAIMS)
+  expect(answerOf(TEST_CLAIMS, "kind:markdown")).toBe(TEST_CLAIMS.byKind.get("markdown"))
+  expect(answerOf(TEST_CLAIMS, `ext:${DOCUMENT_EXT}`)).toBe("markdown")
+  expect(answerOf(TEST_CLAIMS, "prose")).toBe(TEST_CLAIMS.prose)
+  expect(answerOf(TEST_CLAIMS, "all")).toBe(TEST_CLAIMS)
+  noteAsked(view.claims, ["pictures"])
+  noteAsked(TEST_CLAIMS, ["pictures"])
+  expect([...view.asked]).toEqual(["pictures"])
 })

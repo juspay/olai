@@ -22,7 +22,8 @@ import { VaultBoot } from "olai-plugin-vault/boot"
 import { CONTENT_ROWS } from "./capabilities.testlib.ts"
 import { TestClock } from "effect/testing"
 import { runtimePaths } from "./runtime-paths.ts"
-import { mountBundle, offered as door, provide, settled } from "@olai/bundle/bundle"
+import { mountBundle, offered as door, offersOf, patchBundleRow, provide, settled } from "@olai/bundle/bundle"
+import { Identity as SignIn } from "@olai/plugin-api/services"
 import { openPlugins as openHostPlugins, Directory, Ops as OpsDoor } from "@olai/plugin-api/services"
 import { openTestPlugins as openPlugins } from "@olai/plugin-api/testlib"
 import {
@@ -740,6 +741,46 @@ test("each running row carries the serve's mount generation", () => {
   const defined: BuiltPlugin = { name: "defined-in-the-vault", running: true }
   const withDefined = rosterOf(offering([], mounted([first])), new Map(), new Map(), [defined], new Map([[defined.name, 7]]))
   expect(withDefined.built.at(-1)?.generation).toBe(7)
+})
+
+// WHAT A SOCKET KEEPS FROM ITS UPGRADE is the sign-in provider's reading of
+// it: the header names it trusts and the person it makes of them, which its
+// own settings decide too (`./serve.ts`'s `upgradeHeaders`). The serve counts
+// each time that provider is OFFERED (`@olai/effect-cordis`'s `offersOf`) and
+// the roster carries the count, so a tab replaces its connection when the
+// provider is switched on or off or its settings are edited, and not on every
+// switch (juspay/olai#766). Through the real identity row and the patch olai
+// applies for a settings edit.
+test("the roster counts each offer of the sign-in provider, a settings edit included", async () => {
+  const first = PLUGIN_NAMES[0]
+  if (first === undefined) throw new Error("this build has too few plugins to pin")
+  await Effect.gen(function*() {
+    const plugins = yield* openHostPlugins({ vars: {}, now: () => STARTED, changed: () => {} })
+    yield* mountBundle(plugins.host, selectFixtureRows(["identity"]), "test-minimal")
+    yield* settled(plugins.host, ["identity"])
+    const offered = { ...offering([], mounted([first])), upgrade: offersOf(plugins.host, SignIn) }
+    const upgrade = () => rosterOf(offered, new Map(), new Map(), [], new Map([[first, 4]])).upgrade
+    const picture = () => door(plugins.host, SignIn)?.who({ "tailscale-user-login": "ada" })?.picture
+    expect(upgrade()).toBe(1)
+    // A roster publish with nothing changed: the same number, though every
+    // read of the service mints a new value.
+    expect(door(plugins.host, SignIn)).not.toBe(door(plugins.host, SignIn))
+    expect(upgrade()).toBe(1)
+    // A settings edit that leaves the header names alone and changes the
+    // person a socket resolves to: one more.
+    const headers = door(plugins.host, SignIn)?.headers
+    expect(picture()).not.toBe("https://avatars.example/ada.png")
+    yield* patchBundleRow(plugins.host, "identity", { config: { "avatar-template": "https://avatars.example/{login}.png" } })
+    expect(picture()).toBe("https://avatars.example/ada.png")
+    expect(door(plugins.host, SignIn)?.headers).toEqual(headers)
+    expect(upgrade()).toBe(2)
+    expect(upgrade()).toBe(2)
+    // Switched off: absent. Switched on again: one more.
+    yield* patchBundleRow(plugins.host, "identity", { disabled: true })
+    expect(upgrade()).toBeUndefined()
+    yield* patchBundleRow(plugins.host, "identity", { disabled: false })
+    expect(upgrade()).toBe(3)
+  }).pipe(Effect.scoped, Effect.runPromise)
 })
 
 test("every plugin the build has is on the roster, running or not", () => {

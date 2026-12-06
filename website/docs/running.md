@@ -123,7 +123,10 @@ olai picks both up while it runs, with no restart.[^live]
 
 [^cards]: The card says `Connection lost` and then `Reconnecting…`. Wait, and
     the page starts working again on its own. The very first connection says
-    `Connecting…` instead.
+    `Connecting…` instead. While a plugin is switched on or off, a card says
+    `Updating plugins…` and `Keys and clicks wait until this is done.` A key
+    or click made then is not taken, and the card says
+    `That was not taken. Do it again when this closes.`
 
 [^reload]: The card `The server restarted` / `Reload the page to keep working.`
     means a reload is the only way on. The card `Something went wrong on this
@@ -232,7 +235,7 @@ A `wire dropped` line in the server's log has one of these as its `cause`:
 | `peer-closed` | the server or the network closed the connection; `code` and `means` say how |
 | `frame-over-cap` | the server sent the tab a message over 16 MiB, more than a tab accepts; the server also logs `sent a frame larger than a tab accepts` |
 | `half-open` | the connection stayed open but nothing came back, so the tab gave up on it after about 25 seconds |
-| `roster-refresh` | olai reconnected because a plugin was switched on or off |
+| `roster-refresh` | olai reconnected because the plugin that signs a connection in was switched on or off or its settings were changed, or because a plugin that serves part of the connection was restarted, for example by a change to its settings |
 | `redial` | olai connected again with a new set of plugins |
 | `unload` | the tab was closing |
 | `severed` | the tab closed the connection for a reason only its connection code saw, such as a message it could not read; `heard` quotes what the page's updates were told |

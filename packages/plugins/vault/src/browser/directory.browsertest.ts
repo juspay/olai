@@ -37,10 +37,10 @@
  */
 
 import { expect, test, spyOn } from "bun:test"
-import { type Accessor, createRoot, createSignal, flush, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, flush, untrack } from "solid-js"
 
 import type { FileKindsState } from "../file-surface.ts"
-import { wikilinkPath, type BrokenFile } from "@olai/format"
+import { fileKind, wikilinkPath, type BrokenFile, type Claims } from "@olai/format"
 import { TEST_CLAIMS } from "@olai/format/testlib/claims"
 import type { Head, Manifest } from "../wire.ts"
 import type { CollectionFoldOptions } from "@kolu/surface/solid"
@@ -153,6 +153,7 @@ const live = () => {
        *  one before them both. */
       publishClaims: (claims: FileKindsState | null) => { publishClaims(claims); flush() },
       claims: directory.claims,
+      asked: directory.asked,
       kindOf: directory.kindOf,
       outlineRow: directory.outlineRow,
       reads: () => reads,
@@ -668,5 +669,136 @@ test("the name index holds still while no path moves, and finds a file that just
   directory.delta([], ["garden/beds.md"])
   expect(directory.names()).not.toBe(after)
   expect(wikilinkPath(directory.names(), directory.claims(), "notes/finishes.md", "beds")).toBeNull()
+  directory.stop()
+})
+
+test("a file-kinds frame that repeats the last one hands back the very table and name index", () => {
+  // A plugin switch and a reconnect re-send the frame whole, a fresh array of
+  // fresh objects saying what the last one said. Every drawing on the page is
+  // keyed by the table, so a new one per frame drew every text again
+  // (juspay/olai#766).
+  const directory = twoFiles()
+  const frame = (): FileKindsState => ({ claims: [...TEST_CLAIMS.byKind.values()].map((claim) => ({ ...claim })), outlineRow: "outlines" })
+  directory.publishClaims(frame())
+  const table = directory.claims()
+  const names = directory.names()
+  directory.publishClaims(frame())
+  expect(directory.claims()).toBe(table)
+  expect(directory.names()).toBe(names)
+  directory.publishClaims({ ...frame(), claims: frame().claims.filter((claim) => claim.kind !== "csv") })
+  expect(directory.claims()).not.toBe(table)
+  directory.stop()
+})
+
+/** The claims frame every keyed case starts from: the test table, as the
+ *  cell carries it — fresh objects each time, as the wire's are. */
+const kindsFrame = (without?: string): FileKindsState => ({
+  claims: [...TEST_CLAIMS.byKind.values()].filter((claim) => claim.kind !== without).map((claim) => ({ ...claim })),
+  outlineRow: "outlines",
+})
+
+/** A memo per question, each counting how often it ran — the shape of a
+ *  drawing asking the directory one thing. */
+const counted = (directory: Live, questions: Record<string, (claims: Claims) => unknown>) => {
+  const runs: Record<string, number> = {}
+  const stop = createRoot((dispose) => {
+    for (const [name, question] of Object.entries(questions)) {
+      runs[name] = 0
+      const memo = createMemo(() => {
+        runs[name] = (runs[name] ?? 0) + 1
+        return directory.asked(question)
+      })
+      createEffect(memo, () => {})
+    }
+    return dispose
+  })
+  flush()
+  const since = (fn: () => void): Record<string, number> => {
+    const before = { ...runs }
+    fn()
+    return Object.fromEntries(Object.entries(runs).map(([name, count]) => [name, count - (before[name] ?? 0)]))
+  }
+  return { since, stop }
+}
+
+test("a kind leaving wakes only the readers that asked about it", () => {
+  // A drawing asks the table a few things — what a link's file is, whether a
+  // name has a suffix — and a kind that leaves is news only to the drawings
+  // that asked about it (juspay/olai#766). One that walks the whole table
+  // asked about everything, and is woken too.
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const readers = counted(directory, {
+    document: (claims) => fileKind(claims, "a.md"),
+    table: (claims) => fileKind(claims, "data.csv"),
+    walk: (claims) => [...claims.byKind.keys()],
+  })
+  expect(readers.since(() => directory.publishClaims(kindsFrame("csv")))).toEqual({ document: 0, table: 1, walk: 1 })
+  readers.stop()
+  directory.stop()
+})
+
+test("a kind arriving wakes only the readers that asked about it while nobody claimed it", () => {
+  // The mirror of the kind leaving: a plugin switched ON claims a suffix, and
+  // the drawings that asked what a file of that suffix is — and were told
+  // "nothing" — are the ones that learn something.
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame("csv"))
+  const readers = counted(directory, {
+    document: (claims) => fileKind(claims, "a.md"),
+    table: (claims) => fileKind(claims, "data.csv"),
+    walk: (claims) => [...claims.byKind.keys()],
+  })
+  expect(readers.since(() => directory.publishClaims(kindsFrame()))).toEqual({ document: 0, table: 1, walk: 1 })
+  readers.stop()
+  directory.stop()
+})
+
+test("a repeated file-kinds frame wakes no reader", () => {
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const readers = counted(directory, {
+    document: (claims) => fileKind(claims, "a.md"),
+    walk: (claims) => [...claims.byKind.keys()],
+  })
+  expect(readers.since(() => directory.publishClaims(kindsFrame()))).toEqual({ document: 0, walk: 0 })
+  readers.stop()
+  directory.stop()
+})
+
+test("the name index is not rebuilt when a kind no served path falls under leaves", () => {
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const names = directory.names()
+  directory.publishClaims(kindsFrame("csv"))
+  expect(directory.names()).toBe(names)
+  expect(directory.kindOf("house.olai")).toBe("outline-olai")
+  // ...and one a served path does fall under is a new index.
+  directory.publishClaims(kindsFrame("outline-olai"))
+  expect(directory.names()).not.toBe(names)
+  expect(directory.kindOf("house.olai")).toBeNull()
+  directory.stop()
+})
+
+test("a kind leaving wakes exactly the drawings that name a file of it", () => {
+  // N invented texts, one in ten linking a csv file, each asked through the
+  // door the way a drawing asks: what is the file each of its links names.
+  // (The drawing itself is `@olai/markdown-ui`'s, and what it asks the table
+  // is held there, in `render.test.ts`: its parser cannot load under the
+  // browser condition this file needs, because its entity decoder reaches for
+  // a `document` the test has none of.) The csv kind leaves; exactly the ones
+  // that named a csv file run again, once.
+  const N = 40
+  const linked = (at: number): string => at % 10 === 0 ? `figures-${at}.csv` : `plan-${at}.md`
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame())
+  const readers = counted(directory, Object.fromEntries(
+    Array.from({ length: N }, (_, at) => [String(at), (claims: Claims) => fileKind(claims, linked(at))]),
+  ))
+  const woken = readers.since(() => directory.publishClaims(kindsFrame("csv")))
+  expect(Object.entries(woken).filter(([, count]) => count > 0).map(([at]) => Number(at)).sort((a, b) => a - b))
+    .toEqual(Array.from({ length: N }, (_, at) => at).filter((at) => at % 10 === 0))
+  expect(Object.values(woken).every((count) => count <= 1)).toBe(true)
+  readers.stop()
   directory.stop()
 })

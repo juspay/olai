@@ -32,6 +32,7 @@
  * a degraded readout is whatever those subscriptions carry, which the pill
  * already says in its own words — and the app is not frozen for it.
  */
+import { type Accessor, createMemo } from "solid-js"
 
 import type { SurfaceReadout, SurfaceReadoutStatus } from "./status.ts"
 
@@ -49,3 +50,11 @@ const REACHES: Record<SurfaceReadoutStatus, boolean> = {
 }
 
 export const reachable = (readout: SurfaceReadout): boolean => REACHES[readout.status]
+
+/** THE ANSWER, AS ONE YES/NO SHARED BY EVERY READER. A reconnect publishes a
+ *  readout per attempt, and a reader asking {@link reachable} of the readout
+ *  itself re-runs for each while the answer stays "no"; this memo wakes its
+ *  readers when the answer moves. Made once, by the owner of the readout
+ *  (`../wire.ts`'s `connectionReachable`). */
+export const reachableOf = (readout: Accessor<SurfaceReadout>): Accessor<boolean> =>
+  createMemo(() => reachable(readout()), { name: "connection-reachable" })

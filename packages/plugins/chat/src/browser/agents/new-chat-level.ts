@@ -251,11 +251,12 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
     const query = { filter: filter(), limit: ITEMS_LIMIT, keys: here === null ? keys : [here, ...keys] }
     pressed()
     // NOTHING IS ASKED ACROSS A RECOMPOSE, and this is the whole of the fix
-    // that used to be a timer. A plugin switched on or off makes the tab dial
-    // a new wire, and every call in flight is interrupted at that moment
-    // (`@olai/web`'s `client/run.ts`, which hands it back as `busy`) — so a
-    // question asked in that window is a question nobody was ever going to
-    // answer. This read is TRACKED (`../plugin-roster.ts`, over the app's
+    // that used to be a timer. A plugin switched on or off that moves a
+    // surface hands the tab over to a new wire, and every call in flight on
+    // the old one is cut off at the handover (`@olai/web`'s `client/run.ts`,
+    // which hands it back as `busy`) — so a question asked in that window may
+    // be a question nobody was ever going to answer, and the level does not
+    // ask it. This read is TRACKED (`../plugin-roster.ts`, over the app's
     // declared management door), so the effect runs again on both edges: it
     // stands down when the change begins — which also drops whatever the
     // interrupted call eventually says, because `current` is false by then —

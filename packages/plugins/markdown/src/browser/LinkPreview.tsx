@@ -34,7 +34,7 @@ export function MarkdownLinkPreview(props: { readonly route: Route }) {
     <div class="text-xs text-muted">{file}</div>
     <Show when={!missing()} fallback={<><strong>Nothing at {file}{address?.kind === "heading" ? `#${address.slug}` : ""}</strong><p class="text-sm text-muted">The document, heading or block is missing.</p></>}>
       <strong>{section()?.title ?? file}</strong>
-      <Markdown claims={servedDirectory()?.claims()} names={servedDirectory()?.names()} from={file}
+      <Markdown table={servedDirectory()?.asked} names={servedDirectory()?.names()} from={file}
         source={text()} excerpt={{ at: section()?.at, blocks: 3 }}
         class="olai-md-compact max-h-56 overflow-hidden" />
       <Show when={!entry()}><p class="text-xs text-muted">Reading…</p></Show>

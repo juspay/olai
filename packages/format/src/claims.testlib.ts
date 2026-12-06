@@ -17,3 +17,20 @@ export const TEST_CLAIMS = claims([
   // a vault with a plugin in it.
   { kind: "vault-plugins", exts: [".ts", ".tsx"], holds: "text", kept: true, fetched: false, noun: "plugin half", article: "a", under: "plugins/", elsewhere: true, opaque: true },
 ])
+
+/**
+ * A SECOND TABLE, for the readers that answer by lookup rather than by a walk
+ * of the table: the shapes {@link TEST_CLAIMS} has none of. A suffix written
+ * with capitals (a prose kind and a picture kind each carry one), a two-dot
+ * suffix, a second prose kind after the first (so "the first prose suffix" is
+ * a question with an order in it), and a scoped claim. The table refuses
+ * overlapping suffixes, which is what lets a lookup answer what the walk did.
+ */
+export const WALK_CLAIMS = claims([
+  { kind: "outline-olai", exts: [".olai"], holds: "nodes", kept: true, fetched: false, noun: "outline", article: "an" },
+  { kind: "bundle", exts: [".tar.gz"], holds: "bytes", kept: false, fetched: true, noun: "bundle", article: "a" },
+  { kind: "markdown", exts: [".md", ".Markdown"], holds: "text", kept: true, fetched: false, noun: "document", article: "a" },
+  { kind: "rnotes", exts: [".Rmd"], holds: "text", kept: true, fetched: false, noun: "notebook", article: "a" },
+  { kind: "photo", exts: [".JPG", ".heic"], holds: "bytes", kept: false, fetched: true, picture: true, noun: "photo", article: "a" },
+  { kind: "halves", exts: [".mts"], holds: "text", kept: true, fetched: false, noun: "plugin half", article: "a", under: "plugins/", elsewhere: true, opaque: true },
+])

@@ -197,7 +197,7 @@ export function Rendered(props: { readonly file: string }) {
       <Show when={isServed(served())}>
         <Toc file={props.file} headings={headings()} />
         <Markdown names={servedDirectory()?.names()}
-            claims={servedDirectory()?.claims()}
+            table={servedDirectory()?.asked}
           source={text()}
           landing={lineDrawing()}
           from={props.file}

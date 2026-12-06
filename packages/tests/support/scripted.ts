@@ -136,6 +136,12 @@ export const MARKER = {
    *  row, and this adds a hundred finished calls so the count crosses the
    *  window. */
   longHistory: ".agent-long-history",
+  /** Make the next replay of `an older conversation` a stored conversation
+   *  of N ANSWERS, each its own row and each long enough to be read: a
+   *  heading, a paragraph with a link and code, a list and a fence. The file
+   *  holds the count. What a plugin switch costs a page grows with the rows
+   *  drawn, so this is the conversation a scenario about that cost opens. */
+  answers: ".agent-answers",
   /** ... and the next session OPEN, whichever verb asked for it: the window
    *  between picking an agent and having a conversation. */
   holdOpen: ".agent-hold-open",

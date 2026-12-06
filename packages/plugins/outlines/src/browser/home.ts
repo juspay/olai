@@ -1,8 +1,7 @@
 import { Result } from "effect"
 import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
 import { runAsync } from "@olai/web/client/run.ts"
-import { connectionEpoch, connectionReadout } from "@olai/web/client/wire.ts"
-import { reachable } from "@olai/web/client/connection/reaching.ts"
+import { connectionEpoch, connectionReachable } from "@olai/web/client/wire.ts"
 import type { Home } from "../contracts/references.ts"
 import { client } from "../client.ts"
 
@@ -14,7 +13,7 @@ export const nodeHome = (id: string): Accessor<Home> => {
   createEffect(
     () => {
       connectionEpoch()
-      return reachable(connectionReadout())
+      return connectionReachable()
     },
     (up) => {
       if (!up) return

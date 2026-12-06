@@ -26,6 +26,7 @@ import { createMemo, For, Show } from "solid-js"
 
 import { GLYPH, SAID } from "olai-plugin-outlines/changes"
 import { renderTitle, type TitleRender } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { TESTID } from "../../testids.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -141,7 +142,7 @@ export function OutlineDiff(props: {
                         that names an address is spelled as written here, the
                         same contract a search row keeps (`../search/row.ts`). */}
                     <span class="min-w-0 truncate text-ink">
-                      <TitleHtml drawing={renderTitle(servedDirectory()?.claims(), change.title, change.file, linksOf(change.title))} />
+                      <TitleHtml drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, change.title, change.file, linksOf(change.title)))} />
                     </span>
                     <span class="ml-auto shrink-0 text-muted">{SAID[change.sort]}</span>
                     {/* WHICH FIELDS MOVED — the one fact `⊕ Pick the hinges

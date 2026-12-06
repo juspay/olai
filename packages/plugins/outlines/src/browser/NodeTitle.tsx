@@ -54,6 +54,7 @@ import { targetIn, targetFace } from "./routing.ts"
 import { Face } from "olai-plugin-navigation/address/Face.tsx"
 import { useNames } from "./reading.tsx"
 import { renderTitle, sameDrawing } from "@olai/markdown-ui/title.ts"
+import { throughTable } from "@olai/markdown-ui/table.ts"
 import { TitleHtml } from "@olai/markdown-ui/TitleHtml.tsx"
 import { mayHoldWikilink } from "@olai/prose/wikilink.ts"
 
@@ -87,11 +88,11 @@ export function NodeTitle(props: {
       // Only a title with a wikilink asks the directory what it holds, so a
       // file arriving re-draws the rows that name one and no others.
       const names = mayHoldWikilink(props.title) ? servedDirectory()?.names() : undefined
-      return renderTitle(servedDirectory()?.claims(), props.title, props.from, {
+      return throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, props.title, props.from, {
         links: props.links,
         needles: props.needles,
         ...(names === undefined ? {} : { names }),
-      })
+      }))
     },
     { equals: sameDrawing },
   )

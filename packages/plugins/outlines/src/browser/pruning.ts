@@ -20,13 +20,41 @@ const lazy = <T>(make: () => Accessor<T>): Accessor<T> => {
   }
 }
 
-const prune = (rows: Accessor<readonly Row[]>, visible: (row: Row) => boolean): Accessor<readonly Row[]> => {
-  const branches = mapArray(rows, row => ({
+/** How many rows one gathering memo reads. */
+const BLOCK = 64
+
+interface Branch {
+  readonly row: Row
+  readonly shown: Accessor<boolean>
+}
+
+/**
+ * THE SHOWN ROWS, GATHERED IN BLOCKS. Each row decides in a memo of its own
+ * whether it is shown; one memo gathering every decision read every row, so a
+ * page of three hundred was a memo of three hundred sources — re-run whole for
+ * one row's change, and what Solid's development build reports as too wide
+ * (`WIDE_SCOPE_DEPS`). Gathered a block at a time, a row's change re-runs its
+ * block and the join of the blocks, and no memo reads more than a block. A
+ * block is kept while the number of blocks stands; it reads its slice of the
+ * branches, so a row arriving or leaving re-gathers the blocks it moved.
+ */
+const gathered = (branches: Accessor<readonly Branch[]>): Accessor<readonly Row[]> => {
+  const count = createMemo(() => Math.ceil(branches().length / BLOCK))
+  const blocks = mapArray(
+    () => Array.from({ length: count() }, (_, at) => at),
+    (at) => createMemo(
+      () => branches().slice(at * BLOCK, (at + 1) * BLOCK).filter(branch => branch.shown()).map(branch => branch.row),
+      { equals: sameRows },
+    ),
+  )
+  return createMemo(() => blocks().flatMap(block => block()), { equals: sameRows })
+}
+
+const prune = (rows: Accessor<readonly Row[]>, visible: (row: Row) => boolean): Accessor<readonly Row[]> =>
+  gathered(mapArray(rows, row => ({
     row: view(row, lazy(() => prune(() => row.children, visible))),
     shown: createMemo(() => visible(row)),
-  }))
-  return createMemo(() => branches().filter(branch => branch.shown()).map(branch => branch.row), { equals: sameRows })
-}
+  })))
 
 export function createDoneRows(rows: Accessor<readonly Row[]>, hidden: Accessor<boolean>, kept: Accessor<ReadonlySet<string> | undefined>): Accessor<readonly Row[]> {
   const revealed = createMembership(() => kept() ?? [])
@@ -48,7 +76,7 @@ export function createMatchedRows(rows: Accessor<readonly Row[]>, found: Accesso
       const children = lazy(() => walk(() => row.children, matches))
       return { row: view(row, children), shown: createMemo(() => matches() || children().length > 0) }
     })
-    return createMemo(() => branches().filter(branch => branch.shown()).map(branch => branch.row), { equals: sameRows })
+    return gathered(branches)
   }
   return walk(rows, () => false)
 }

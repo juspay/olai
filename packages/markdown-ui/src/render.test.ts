@@ -17,7 +17,7 @@
  * about a page, and is answered in the browser suite
  * (`packages/plugins/markdown/e2e/features/markdown_arrives.feature`).
  */
-import { claims, matterTagParts, namesOf, type Names } from "@olai/format"
+import { asking, claims, matterTagParts, namesOf, type Names } from "@olai/format"
 import { escapeHtml, taggedHtml, tagPartsHtml } from "./tags.ts"
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
@@ -1273,4 +1273,55 @@ test("before the membership is known, a picture embed waits rather than refusing
   expect(waiting?.tag).toBe("span")
   expect(waiting?.words).toBe("")
   expect(waiting?.attributes["data-wikilink-size"]).toBe("40")
+})
+
+// A DRAWING SAYS WHAT IT ASKED THE TABLE, so the page can wake it when one of
+// those answers moves and not when anything in the table does
+// (juspay/olai#766). Read through a noting view (`@olai/format`'s `asking`).
+// The text is an agent's (`from` is empty): a text written IN a file asks the
+// table what that file is, which is a real answer it depends on.
+test("a text that names no file asks the table nothing", () => {
+  const view = asking(TEST_CLAIMS)
+  renderMarkdown(view.claims, "Done. All *three* of them, and `nothing` else.", "")
+  expect([...view.asked]).toEqual([])
+})
+
+test("a text that links finishes.md asks only about .md", () => {
+  const view = asking(TEST_CLAIMS)
+  renderMarkdown(view.claims, "Done. See [finishes](finishes.md) for the rest.", "")
+  expect(view.asked.size).toBeGreaterThan(0)
+  for (const key of view.asked) expect(key).toMatch(/^(ext|folded):\.md$|^kind:markdown$/)
+})
+
+test("a plain title asks nothing", () => {
+  const view = asking(TEST_CLAIMS)
+  renderTitle(view.claims, "A plain title, nothing marked", "house.olai")
+  expect([...view.asked]).toEqual([])
+})
+
+test("a drawing taken from memory asks what it asked when it was made", () => {
+  const names = namesOf(TEST_CLAIMS, [])
+  const membership = spyOn(names.served as Set<string>, "has")
+  const source = "Remembered. See [the plan](remembered-plan.md)."
+  const first = asking(TEST_CLAIMS)
+  const drawn = renderMarkdown(first.claims, source, "notes/remembered.md", names)
+  const calls = membership.mock.calls.length
+  expect(first.asked.size).toBeGreaterThan(0)
+  const again = asking(TEST_CLAIMS)
+  expect(renderMarkdown(again.claims, source, "notes/remembered.md", names)).toBe(drawn)
+  // From memory: the pipeline did not run again...
+  expect(membership.mock.calls.length).toBe(calls)
+  // ...and the drawing still says what it depends on.
+  expect([...again.asked].sort()).toEqual([...first.asked].sort())
+  membership.mockRestore()
+})
+
+test("a title taken from memory asks what it asked when it was made", () => {
+  const title = "**Remembered** [plan](remembered-title.md)"
+  const first = asking(TEST_CLAIMS)
+  const drawn = renderTitle(first.claims, title, "house.olai")
+  expect(first.asked.size).toBeGreaterThan(0)
+  const again = asking(TEST_CLAIMS)
+  expect(renderTitle(again.claims, title, "house.olai")).toBe(drawn)
+  expect([...again.asked].sort()).toEqual([...first.asked].sort())
 })

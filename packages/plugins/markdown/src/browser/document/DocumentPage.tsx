@@ -165,7 +165,7 @@ function OneDocument(props: { readonly file: string; readonly pane: string; read
           be blank on exactly the saved page whose bytes never cross the
           wire. */}
       <Show when={nudge()}>{text => <div data-testid={TESTID.documentNudge} class="text-label text-alarm">{text()}</div>}</Show>
-      <Referrers file={props.file} reading={reading} claims={servedDirectory()?.claims()} href={router.routes.href} memory={referrersMemory.read()!} />
+      <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} />
       {/* ...and under the text and its referrers — `document.page.foot`. */}
       <For each={noteFeet()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
     </section>

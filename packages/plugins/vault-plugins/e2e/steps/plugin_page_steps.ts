@@ -32,12 +32,13 @@
 
 import * as assert from "node:assert/strict"
 
-import { Then, When } from "@olai/tests/harness/runner.ts"
+import { Given, Then, When } from "@olai/tests/harness/runner.ts"
+import { PLUGIN_CHUNK_PREFIX } from "@olai/surface"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { selector } from "@olai/web/testlib"
 import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
-import type { Locator } from "@olai/tests/harness/playwright.ts"
+import type { Locator, Route } from "@olai/tests/harness/playwright.ts"
 
 import {
   addressOfPlugin,
@@ -257,16 +258,16 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     if (await armed.isEnabled().catch(() => false)) await tap(armed)
     return false
   }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
-  // WAITED FOR THE SERVE'S ANSWER, THEN FOR A LIVE WIRE. An approval moves
-  // the roster, a moved roster redials the tab, and a key pressed during the
-  // redial is swallowed by the connection card over the frozen page. The
-  // page's stage leaves the undecided ones (*review*, *paused*, *building*)
-  // only when the serve says how the plugin stands — on, or short of
-  // something — so waiting for it first narrows the window in which a live
-  // wire is about to drop again. It does not close it: a redial can still
-  // start after this returns, and that belongs with issue 769. (One failing
-  // run, read with the serve's debug log, redialled once after the decision
-  // and again after the plugin's server half mounted.)
+  // WAITED FOR THE SERVE'S ANSWER, THEN FOR A LIVE WIRE AND THE PLUGIN CARD
+  // DOWN. An approval moves the roster, a moved roster changes the tab's
+  // plugins, and a key pressed meanwhile is stopped by the plugin card over
+  // the page. The page's stage leaves the undecided ones (*review*, *paused*,
+  // *building*) only when the serve says how the plugin stands — on, or short
+  // of something — so waiting for it first narrows the window in which the
+  // card is about to go up again. It does not close it: a change can still
+  // start after this returns. (One failing run, read with the serve's debug
+  // log, changed once after the decision and again after the plugin's server
+  // half mounted.)
   const stage = pageFor(this, word).first()
   await this.waitUntil(async () => {
     const now = await stage.getAttribute("data-stage", { timeout: 1_000 }).catch(() => null)
@@ -764,4 +765,66 @@ Then("the plugin {string} has written {string}", async function (this: OlaiWorld
     async () => (await row.getAttribute("data-written")) === "yes",
     `"${word}" to have written ${file}`,
   )
+})
+
+// ── its browser half, held ────────────────────────────────────────────
+
+/** THE REQUEST FOR A VAULT PLUGIN'S BROWSER HALF (`../../src/route.ts`'s
+ *  `<name>-<version>.js`), whatever version it is. Not the files beside it:
+ *  the half is the one request the page waits on. Matched on the URL's path
+ *  rather than by a pattern built from the word, so nothing in the word or
+ *  the prefix is read as pattern syntax. */
+const isHalfOf = (word: string) => (url: URL): boolean => {
+  const start = `${PLUGIN_CHUNK_PREFIX}${word}-`
+  const path = url.pathname
+  return path.startsWith(start) && path.endsWith(".js") && !path.slice(start.length).includes("/")
+}
+const heldKey = (word: string): string => `plugin:${word}`
+/** The matcher a hold registered, so the same one is removed. */
+const holding = new WeakMap<OlaiWorld, Map<string, (url: URL) => boolean>>()
+
+/** SIT ON IT, so a scenario can stand inside the page's change of plugins —
+ *  the page asks for the half and waits for it, and the change is not done
+ *  until it lands. Only on this tab's page: another tab is not held.
+ *
+ *  THE FIRST ASK ONLY. The change in flight is the one the scenario stands
+ *  in; a page loaded again after it (a reload the scenario made) asks afresh,
+ *  and that ask goes through, so the new page can finish loading. */
+Given("the browser half of the plugin {string} is held up", async function (this: OlaiWorld, word: string) {
+  const held: Route[] = []
+  this.heldChunks.set(heldKey(word), held)
+  const matches = isHalfOf(word)
+  const mine = holding.get(this) ?? new Map<string, (url: URL) => boolean>()
+  mine.set(word, matches)
+  holding.set(this, mine)
+  let asked = false
+  await this.page.route(matches, async (route) => {
+    if (asked) return route.continue()
+    asked = true
+    held.push(route)
+  })
+})
+
+/** THE PAGE IS WAITING ON IT: the request has been made and is being held,
+ *  so the change this tab is making cannot end until it is let through. */
+Then("the page has asked for the browser half of the plugin {string}", async function (this: OlaiWorld, word: string) {
+  const held = this.heldChunks.get(heldKey(word))
+  assert.ok(held !== undefined, `nothing is holding "${word}"'s browser half up`)
+  await this.waitUntil(
+    () => Promise.resolve(held.length > 0),
+    `the page to ask for "${word}"'s browser half (${PLUGIN_CHUNK_PREFIX}${word}-<version>.js); the plugin code it did fetch: ${
+      JSON.stringify(this.requests.filter((one) => one.includes(PLUGIN_CHUNK_PREFIX)))}`,
+  )
+})
+
+When("the browser half of the plugin {string} arrives", async function (this: OlaiWorld, word: string) {
+  const held = this.heldChunks.get(heldKey(word))
+  const matches = holding.get(this)?.get(word)
+  assert.ok(held !== undefined && held.length > 0 && matches !== undefined, `the page has not asked for "${word}"'s browser half, so letting it through proves nothing`)
+  // LET THROUGH, THEN STOP HOLDING: a route still pending when its handler is
+  // removed is handled by the removal, and a `continue` after that throws.
+  for (const route of held) await route.continue()
+  this.heldChunks.set(heldKey(word), [])
+  holding.get(this)?.delete(word)
+  await this.page.unroute(matches)
 })

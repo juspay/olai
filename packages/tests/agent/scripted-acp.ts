@@ -3743,6 +3743,32 @@ const replay = async (): Promise<void> => {
   // transcript by construction and says nothing. The two lines above stay so
   // every other stored-session claim still has the words it already asserts.
   if (sessionId === "fake-stored-old") {
+    // A CONVERSATION OF N ANSWERS, when a scenario asked (`MARKER.answers`).
+    // Answers said one after another would grow ONE row, so a finished call
+    // stands between each two: about two rows an answer, and the call's
+    // output stays short so the rows are the answers' prose.
+    if (existsSync(`${cwd}/${MARKER.answers}`)) {
+      const count = Number(readFileSync(`${cwd}/${MARKER.answers}`, "utf8").trim() || "0")
+      rmSync(`${cwd}/${MARKER.answers}`, { force: true })
+      for (let answer = 0; answer < count; answer++) {
+        say(
+          `## Answer ${answer}\n\nThe **quick** brown fox jumps over the _lazy_ dog, see [the finishes](finishes.md) and \`code ${answer}\`.\n\n` +
+            `- a first point about item ${answer}\n- a second point, with a [link](https://example.invalid/${answer})\n- a third point\n\n` +
+            `\`\`\`ts\nconst answer${answer} = ${answer} * 2\n\`\`\`\n\nA closing paragraph of plain words, so answer ${answer} is as long as an answer is.\n`,
+        )
+        notify("session/update", {
+          sessionId,
+          update: {
+            sessionUpdate: "tool_call_update",
+            toolCallId: `answer-${answer}`,
+            title: `looked again ${answer}`,
+            status: "completed",
+            rawInput: { file_path: `${cwd}/notes.md` },
+            rawOutput: { read: true },
+          },
+        })
+      }
+    }
     // A CONVERSATION LONG ENOUGH THAT ONE FRAME CANNOT CARRY IT, when a
     // scenario asked. Its own prose below grows ONE row (chunks accumulate), so
     // "long" here has to mean distinct rows: a hundred finished calls, each a
