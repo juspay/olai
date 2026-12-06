@@ -62,7 +62,7 @@ const DROPPED_HOLD_MS = 1000
 
 /** Input that BEGINS something, stopped and said: a press starting, typing,
  *  pasting, cutting, dropping. (`keydown` is sorted by {@link begins}.) */
-const BEGINNING = ["pointerdown", "mousedown", "touchstart", "beforeinput", "paste", "cut", "drop"] as const
+const BEGINNING: ReadonlySet<string> = new Set(["pointerdown", "mousedown", "touchstart", "beforeinput", "paste", "cut", "drop"])
 /** Input that only TRAILS what began before — stopped, and said nothing of. */
 const TRAILING = [
   "pointerup", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "touchend", "keyup", "keypress",
@@ -70,10 +70,12 @@ const TRAILING = [
 /** The keys a modifier is pressed with: alone, they begin nothing. */
 const MODIFIERS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Fn", "FnLock", "NumLock", "ScrollLock", "OS", "Hyper", "Super", "Symbol", "SymbolLock"])
 
-/** Whether `event` begins input the page did not take. A held key repeating
- *  began before the card. */
+/** Whether `event` begins input the page did not take: one of
+ *  {@link BEGINNING}, or a key going down that is neither a modifier alone
+ *  nor a held key repeating (that one began before the card). */
 const begins = (event: Event): boolean =>
-  event.type !== "keydown" || (!(event as KeyboardEvent).repeat && !MODIFIERS.has((event as KeyboardEvent).key))
+  BEGINNING.has(event.type)
+  || (event instanceof KeyboardEvent && event.type === "keydown" && !event.repeat && !MODIFIERS.has(event.key))
 
 /** The browser's own keys: a Ctrl, Meta or Alt chord, or a function key. */
 const browsers = (event: KeyboardEvent): boolean =>
