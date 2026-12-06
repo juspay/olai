@@ -61,9 +61,10 @@ Feature: A plugin change keeps the page and says what it is doing
 
   @shipped-build @agent-stored @scratch:chat
   Scenario: Switching a plugin with a surface keeps the rows and the keyboard
-    # git serves a surface of its own, so its switch replaces the connection
-    # rather than keeping it. The rows stay, the card says what is happening,
-    # and the switch that was pressed has the keyboard when it is over.
+    # git serves a surface of its own, so its switch replaces the socket under
+    # the connection rather than keeping it. The rows stay, the card says what
+    # is happening, and the switch that was pressed has the keyboard when it is
+    # over.
     Given I open the outline "house.olai"
     And node "kitchen" in "house.olai" is tied to the stored "claude" conversation "the last conversation"
     When I press the agent "kitchen"
