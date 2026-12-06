@@ -49,6 +49,7 @@ export {
   namedBy,
   offered,
   openHost,
+  providerOf,
   closeHost,
   hostChanges,
   serviceChanges,

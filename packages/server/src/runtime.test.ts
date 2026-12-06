@@ -22,7 +22,8 @@ import { VaultBoot } from "olai-plugin-vault/boot"
 import { CONTENT_ROWS } from "./capabilities.testlib.ts"
 import { TestClock } from "effect/testing"
 import { runtimePaths } from "./runtime-paths.ts"
-import { mountBundle, offered as door, provide, settled } from "@olai/bundle/bundle"
+import { mountBundle, offered as door, provide, providerOf, settled } from "@olai/bundle/bundle"
+import { Identity as SignIn } from "@olai/plugin-api/services"
 import { openPlugins as openHostPlugins, Directory, Ops as OpsDoor } from "@olai/plugin-api/services"
 import { countSignings } from "./signings.ts"
 import { openTestPlugins as openPlugins } from "@olai/plugin-api/testlib"
@@ -743,32 +744,46 @@ test("each running row carries the serve's mount generation", () => {
   expect(withDefined.built.at(-1)?.generation).toBe(7)
 })
 
-// THE TRUSTED SIGN-IN HEADERS are the one thing a plugin change can alter
-// about the connection itself (`./serve.ts`'s `upgradeHeaders`). The serve
-// counts the changes of that list (`./signings.ts`) and the roster carries the
-// count, so a tab replaces its connection when that number moves and not on
-// every switch (juspay/olai#766).
-test("the roster says how many times the sign-in headers have changed", () => {
+// WHAT A SOCKET KEEPS FROM ITS UPGRADE is the sign-in provider's reading of
+// it: the header names it trusts and the person it makes of them, which its
+// own settings decide too (`./serve.ts`'s `upgradeHeaders`). The serve counts
+// that provider's MOUNTS (`./signings.ts`) and the roster carries the count,
+// so a tab replaces its connection when the provider is mounted again, and not
+// on every switch (juspay/olai#766).
+test("the roster counts the mounts of the sign-in provider", async () => {
   const first = PLUGIN_NAMES[0]
   if (first === undefined) throw new Error("this build has too few plugins to pin")
-  let headers: ReadonlyArray<string> = []
-  const offered = { ...offering([], mounted([first])), upgrade: countSignings(() => headers) }
-  const upgrade = () => rosterOf(offered, new Map(), new Map(), [], new Map([[first, 4]])).upgrade
-  // Nobody names any: nothing has changed since the serve started.
-  expect(upgrade()).toBeUndefined()
-  headers = ["Tailscale-User-Login"]
-  expect(upgrade()).toBe(1)
-  // Republished with nothing moved — the same list, handed over afresh.
-  headers = ["Tailscale-User-Login"]
-  expect(upgrade()).toBe(1)
-  // Switched off: the socket's headers are nobody's now.
-  headers = []
-  expect(upgrade()).toBe(2)
-  headers = ["Tailscale-User-Login"]
-  expect(upgrade()).toBe(3)
-  // Remounted naming others: a new list, a new number.
-  headers = ["Tailscale-User-Login", "Tailscale-User-Name"]
-  expect(upgrade()).toBe(4)
+  await Effect.gen(function*() {
+    const plugins = yield* openHostPlugins({ vars: {}, now: () => STARTED, changed: () => {} })
+    // The same header names under every mount; only a setting differs — the
+    // edit that changes who a socket is without changing the list.
+    const provider = (role: string) => definePlugin({
+      name: "identity",
+      needs: [Offers],
+      apply: Effect.gen(function*() {
+        yield* (yield* Offers).offer(SignIn, () => ({
+          headers: ["Tailscale-User-Login"],
+          who: () => ({ login: "ada@example.com", roles: [role] }) as never,
+        }))
+      }),
+    })
+    const offered = { ...offering([], mounted([first])), upgrade: countSignings(() => providerOf(plugins.host, SignIn)) }
+    const upgrade = () => rosterOf(offered, new Map(), new Map(), [], new Map([[first, 4]])).upgrade
+    expect(upgrade()).toBeUndefined()
+    const one = yield* mountPlugin(plugins.host, provider("reader"))
+    expect(upgrade()).toBe(1)
+    // A roster publish with no remount: the same mount, the same number, even
+    // though every read of the service mints a new value.
+    expect(door(plugins.host, SignIn)).not.toBe(door(plugins.host, SignIn))
+    expect(upgrade()).toBe(1)
+    // Remounted with the same header names and a different setting: one more.
+    yield* one.dispose
+    expect(upgrade()).toBeUndefined()
+    const two = yield* mountPlugin(plugins.host, provider("editor"))
+    expect(upgrade()).toBe(2)
+    expect(upgrade()).toBe(2)
+    yield* two.dispose
+  }).pipe(Effect.scoped, Effect.runPromise)
 })
 
 test("every plugin the build has is on the roster, running or not", () => {

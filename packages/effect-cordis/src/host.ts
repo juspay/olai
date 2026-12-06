@@ -202,6 +202,19 @@ export const offered = <Shape>(
   return (value as Provision<Shape>)(caller, lifetime)
 }
 
+/**
+ * WHICH MOUNT PROVIDES `key` RIGHT NOW — the fiber that registered it, or
+ * `undefined` while nothing does. Opaque: a caller may only compare it.
+ *
+ * The service VALUE cannot answer "was this provided again": a provision mints
+ * its value per call ({@link offered} calls it), so two reads of one mount are
+ * two objects. The registering fiber is one per mount of the providing row —
+ * the same until the row is mounted again, a new one after. A root-only read,
+ * withheld from the plugin door with {@link offered}.
+ */
+export const providerOf = <Shape>(host: Host, key: ServiceKey<Shape>): object | undefined =>
+  ctxOf(host).reflect._getImpl(key.cordis, false)?.fiber
+
 export const provide = <Shape>(
   host: Host,
   key: ServiceKey<Shape>,
