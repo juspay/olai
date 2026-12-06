@@ -395,21 +395,27 @@ test("a subscriber is told nothing until the conversation has spoken, and then i
     const speak = yield* Deferred.make<void>()
     const started = yield* Deferred.make<void>()
     const seen = yield* Queue.unbounded<ChatState>()
+    // ONE LOG, IN THE ORDER THINGS HAPPENED: the conversation speaking and the
+    // subscriber receiving. A frame before the speaking is the fault.
+    const log: string[] = []
     const source = yield* readings(Effect.succeed({
       reading: (_to, observer) => Effect.gen(function*() {
         yield* Deferred.succeed(started, undefined)
         yield* Deferred.await(speak)
+        log.push("spoke")
         observer.state({ ...CHAT_OFF, status: "idle", uploadScope: "spoken" })
         return yield* Effect.never
       }),
       seats: () => () => {},
     }))
-    yield* Effect.forkScoped(Stream.runForEach(source.state.source({ agent: "test", session: "quiet" }), value => Queue.offer(seen, value)))
+    yield* Effect.forkScoped(Stream.runForEach(source.state.source({ agent: "test", session: "quiet" }), value => {
+      log.push("frame")
+      return Queue.offer(seen, value)
+    }))
     yield* Deferred.await(started)
-    yield* Effect.sleep("20 millis")
-    expect(yield* Queue.clear(seen)).toEqual([])
     yield* Deferred.succeed(speak, undefined)
     const first = yield* Queue.take(seen)
+    expect(log.slice(0, 2)).toEqual(["spoke", "frame"])
     expect(first.status).toBe("idle")
     expect(first.uploadScope).toBe("spoken")
   })))
@@ -418,13 +424,19 @@ test("a subscriber is told nothing until the conversation has spoken, and then i
 test("a subscriber that was waiting gets the newest window once", async () => {
   await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
     const fill = yield* Deferred.make<void>()
+    const more = yield* Deferred.make<void>()
     const started = yield* Deferred.make<void>()
     const seen = yield* Queue.unbounded<Deltas>()
+    // ONE ROW LATER than the window, said after it: every frame before the one
+    // that carries it is what the subscriber was sent for the window itself.
+    const later = longRows(TRANSCRIPT_WINDOW + 41).at(-1)!
     const source = yield* readings(Effect.succeed({
       reading: (_to, observer) => Effect.gen(function*() {
         yield* Deferred.succeed(started, undefined)
         yield* Deferred.await(fill)
         observer.transcript({ upserts: longRows(TRANSCRIPT_WINDOW + 40), removes: [], appends: [] })
+        yield* Deferred.await(more)
+        observer.transcript({ upserts: [later], removes: [], appends: [] })
         return yield* Effect.never
       }),
       seats: () => () => {},
@@ -435,11 +447,16 @@ test("a subscriber that was waiting gets the newest window once", async () => {
     const first = yield* Queue.take(seen)
     if (first.kind !== "snapshot") throw new Error(`expected a snapshot, got a ${first.kind}`)
     expect(first.entries.map(([, row]) => row.seq)).toEqual(Array.from({ length: TRANSCRIPT_WINDOW }, (_, at) => at + 40))
-    yield* Effect.sleep("20 millis")
+    yield* Deferred.succeed(more, undefined)
+    const rowsOf = (frame: Deltas) => frame.kind === "delta" ? frame.upserts : frame.entries
+    const between: Array<Deltas> = []
+    for (;;) {
+      const next = yield* Queue.take(seen)
+      if (rowsOf(next).some(([, row]) => row.id === later.id)) break
+      between.push(next)
+    }
     const window = new Set(first.entries.map(([key]) => key))
-    const repeated = (yield* Queue.clear(seen)).flatMap((frame) => frame.kind === "delta" ? frame.upserts : frame.entries)
-      .filter(([key]) => window.has(key))
-    expect(repeated).toEqual([])
+    expect(between.flatMap(rowsOf).filter(([key]) => window.has(key))).toEqual([])
   })))
 })
 
@@ -449,24 +466,32 @@ test("an open that ends with nothing said tells its subscribers off and empty", 
     const started = yield* Deferred.make<void>()
     const states = yield* Queue.unbounded<ChatState>()
     const rows = yield* Queue.unbounded<Deltas>()
+    // ONE LOG, IN ORDER: the attempt ending, and each frame either subscriber
+    // receives. A frame before the attempt ended is the fault.
+    const log: string[] = []
     const source = yield* readings(Effect.succeed({
       reading: () => Effect.gen(function*() {
         yield* Deferred.succeed(started, undefined)
         yield* Deferred.await(end)
+        log.push("attempt ended")
         return null
       }),
       seats: () => () => {},
     }))
     const to = { agent: "test", session: "nothing", current: true as const }
-    yield* Effect.forkScoped(Stream.runForEach(source.state.source(to), value => Queue.offer(states, value)))
-    yield* Effect.forkScoped(Stream.runForEach(source.transcript.source(to), value => Queue.offer(rows, value)))
+    yield* Effect.forkScoped(Stream.runForEach(source.state.source(to), value => {
+      log.push("frame received")
+      return Queue.offer(states, value)
+    }))
+    yield* Effect.forkScoped(Stream.runForEach(source.transcript.source(to), value => {
+      log.push("frame received")
+      return Queue.offer(rows, value)
+    }))
     yield* Deferred.await(started)
-    yield* Effect.sleep("20 millis")
-    expect(yield* Queue.clear(states)).toEqual([])
-    expect(yield* Queue.clear(rows)).toEqual([])
     yield* Deferred.succeed(end, undefined)
     expect(yield* Queue.take(states)).toEqual(CHAT_OFF)
     expect(yield* Queue.take(rows)).toEqual({ kind: "snapshot", entries: [] })
+    expect(log).toEqual(["attempt ended", "frame received", "frame received"])
   })))
 })
 
