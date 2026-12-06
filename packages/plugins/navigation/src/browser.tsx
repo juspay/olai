@@ -33,7 +33,7 @@ import { SelfDrawnPage, selfDrawn } from "./SelfDrawnPage.tsx"
 import { followPaletteShortcut } from "./palette/shortcut.ts"
 import { scopePaletteState } from "./palette/open-owner.ts"
 import { Palette,resetPaletteMemory } from "./palette/Palette.tsx"
-import { PaneProvider } from "./pane/context.tsx"
+import { PanePage } from "./pane/page.tsx"
 import { atFile,settleRoutePages } from "./routes.ts"
 import { holdPluginFilePages,holdRoutePages,holdFiles,fileClaims,routing } from "./pages.ts"
 import { Link,RouterProvider,useMaybeRouter } from "./routing.tsx"
@@ -76,7 +76,7 @@ export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*
   yield* offers.own("state", () => ({...state.value, routes: routing, page: (index: number | (()=>number)) => {
     const router = useMaybeRouter() ?? state.value
     const at = () => typeof index === "function" ? index() : index
-    return <RouterProvider router={router}><PaneProvider index={at()} id={router.panes()[at()]?.id}><PageView /></PaneProvider></RouterProvider>
+    return <PanePage router={router} at={at}><PageView /></PanePage>
   }}))
   yield* offers.own("links", () => ({ File }))
   yield* offers.own("gestures", () => ({ swallowGhost: ghosts.swallow }))
