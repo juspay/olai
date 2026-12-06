@@ -14,7 +14,7 @@
 
 import { expect, test } from "bun:test"
 
-import { refreshesConnection, restartRows, signatureOf, type Named } from "./signature.ts"
+import { refreshesConnection, restartRows, signatureOf, type Following, type Named } from "./signature.ts"
 
 const git = (generation?: number): Named => ({ id: "git", chunk: null, generation })
 
@@ -72,18 +72,37 @@ test("no plugins is the empty signature", () => {
   expect(signatureOf([])).toBe("")
 })
 
-// THE CONNECTION ITSELF moves only when the row that signs it in is mounted
-// again — the trusted headers are read at the socket's accept. The same rows
-// under another mount of that row are another roster, and the open socket is
-// refreshed; the same number asks for nothing (juspay/olai#766).
+// WHEN THE OPEN SOCKET IS REFRESHED. What a socket keeps is fixed at its
+// accept, and kolu's `redial` dials nothing for an unchanged surface map, so
+// the rule names the two changes that leave an unchanged map over a socket
+// that no longer describes the server (juspay/olai#766, #772).
+const frame = (rows: ReadonlyArray<Named>, upgrade?: number): Following => ({ rows, upgrade })
+const serving = (...ids: ReadonlyArray<string>) => (id: string): boolean => ids.includes(id)
+const chat = (generation: number): Named => ({ id: "chat", chunk: null, generation })
+
 test("a moved sign-in mount is a different roster and asks for a refresh; the same one does not", () => {
   expect(signatureOf([git(3)], 2)).not.toBe(signatureOf([git(3)], 3))
-  expect(refreshesConnection(2, 3)).toBe(true)
+  expect(refreshesConnection(frame([git(3)], 2), frame([git(3)], 3), serving())).toBe(true)
   expect(signatureOf([git(3)], 2)).toBe(signatureOf([git(3)], 2))
-  expect(refreshesConnection(2, 2)).toBe(false)
+  expect(refreshesConnection(frame([git(3)], 2), frame([git(3)], 2), serving("git"))).toBe(false)
   // Absent reads as 0, on either side: no row signs connections in.
   expect(signatureOf([git(3)])).toBe(signatureOf([git(3)], 0))
-  expect(refreshesConnection(undefined, 0)).toBe(false)
-  expect(refreshesConnection(undefined, 1)).toBe(true)
-  expect(refreshesConnection(1, undefined)).toBe(true)
+  expect(refreshesConnection(frame([git(3)]), frame([git(3)], 0), serving("git"))).toBe(false)
+  expect(refreshesConnection(undefined, frame([], 1), serving())).toBe(true)
+  expect(refreshesConnection(frame([], 1), frame([]), serving())).toBe(true)
+})
+
+test("a row serving a surface, mounted again, asks for a refresh: the socket holds its old handlers", () => {
+  expect(refreshesConnection(frame([git(3), chat(1)]), frame([git(3), chat(2)]), serving("git", "chat"))).toBe(true)
+  // ...and the same mount, a config the row handled itself, does not.
+  expect(refreshesConnection(frame([git(3), chat(1)]), frame([git(3), chat(1)]), serving("git", "chat"))).toBe(false)
+})
+
+test("a row serving no surface, mounted again, keeps the socket: nothing on it is that row's", () => {
+  expect(refreshesConnection(frame([git(3), chat(1)]), frame([git(3), chat(2)]), serving("git"))).toBe(false)
+})
+
+test("a row arriving or leaving keeps the socket: the surface map moved, and kolu dials for it", () => {
+  expect(refreshesConnection(frame([git(3)]), frame([git(3), chat(1)]), serving("git", "chat"))).toBe(false)
+  expect(refreshesConnection(frame([git(3), chat(1)]), frame([git(3)]), serving("git", "chat"))).toBe(false)
 })

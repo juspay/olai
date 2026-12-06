@@ -13,7 +13,7 @@ import { reachableOf } from "./connection/reaching.ts"
 import { relayDiary } from "./connection/relay.ts"
 import { subscriptionLiveness } from "@kolu/surface/subscriptions"
 import { clip, type LinkEvent, STARVED_LIMIT } from "@olai/log/link"
-import { refreshesConnection, restartRows, signatureOf, type Named } from "./connection/signature.ts"
+import { refreshesConnection, restartRows, signatureOf, type Following, type Named } from "./connection/signature.ts"
 import { bootstrapSelected } from "../host/bootstrap.ts"
 import { heldToWord, loadRows, retryableModule } from "../host/loading.ts"
 import type { bootStatus } from "../host/boot-status.ts"
@@ -140,13 +140,6 @@ const live = await connectSurfaces({
   retired: () => diary.retired(),
 })
 
-/** WHAT A TAB FOLLOWS, from one roster frame: the running rows, and how many
- *  times the sign-in provider has been offered (`PluginRoster.upgrade`). One
- *  frame, so the two are held, compared and written together. */
-interface Following {
-  readonly rows: ReadonlyArray<Named>
-  readonly upgrade: number | undefined
-}
 const signatureFor = (one: Following): string => signatureOf(one.rows, one.upgrade)
 
 /** THE ROSTER THIS TAB HAS ACTUALLY COMPOSED — one value read by both the
@@ -361,18 +354,15 @@ const rerostNow = async (want: Following, signature: string): Promise<void> => {
     // whole movement into the retry. The one diagnostic for a moving frame is
     // this list, the same value the composition acts on.
     const restart = restartRows(composed?.rows ?? [], want.rows)
-    // Kolu skips an unchanged surface map, and the socket stays as it is. Two
-    // changes still need it refreshed, because what a socket keeps is fixed
-    // when it is accepted: the row that signs a socket in offered its service
-    // again (`upgrade`, `./connection/signature.ts`'s `refreshesConnection`),
-    // or a row that serves a SURFACE was mounted again — its handlers on the
-    // server are new, and an open socket keeps the generation it was accepted
-    // over, so the new ones are reached only by a socket accepted after them.
-    // Any other plugin change keeps the connection, and every subscription on
-    // it, standing.
-    const refresh = refreshesConnection(composed?.upgrade, want.upgrade)
-      || restart.some((id) => surfaces[id] !== undefined)
-    if (refresh && live.connectionEpoch() === established && live.link.wire.status() === "open") {
+    // Kolu skips an unchanged surface map, and the socket stays as it is —
+    // unless the sign-in provider moved, or a row serving a surface was
+    // mounted again (`./connection/signature.ts`'s `refreshesConnection` says
+    // why each). Any other plugin change keeps the connection, and every
+    // subscription on it, standing.
+    if (
+      refreshesConnection(composed, want, (id) => Object.hasOwn(surfaces, id))
+      && live.connectionEpoch() === established && live.link.wire.status() === "open"
+    ) {
       // forceReconnect only initiates a close. An arriving provider (identity
       // in particular) may ask immediately when composed, so do not mount it
       // against the closing socket. Bound the wait so an unreachable server
@@ -499,8 +489,8 @@ runWithOwner(null, () => createRoot(() => {
   // nothing about which plugins are running, and dialling none of them
   // because of it would be this page inventing a policy.
   const built = createMemo(() => roster.value()?.built, { name: "roster-rows" })
-  /** How many times the sign-in provider has been offered — the one roster
-   *  fact that can move the connection itself. */
+  /** How many times the sign-in provider has been offered — one of the two
+   *  roster facts that refresh the connection (`refreshesConnection`). */
   const upgrade = createMemo(() => roster.value()?.upgrade, { name: "roster-upgrade" })
   /**
    * WHAT TO LOAD, per running row — the word, the URL a vault-defined half

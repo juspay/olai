@@ -201,7 +201,7 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
     // an edit to them restarts the row, which offers the service again. So a
     // tab must replace its connection when the provider is offered again or
     // withdrawn, as it must when a plugin serving a surface is mounted again
-    // (`@olai/web`'s `client/wire.ts`). Read whenever the roster is
+    // (`@olai/web`'s `refreshesConnection`). Read whenever the roster is
     // published, which a plugin change always does once it has settled.
     const signings = offersOf(plugins.host, Identity);
     const who = readingOf(currentIdentity);

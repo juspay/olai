@@ -42,7 +42,7 @@
  * `degraded` for that moment, which is not this card's news. Two changes
  * still refresh an open socket, which reads `reconnecting` for a moment: the
  * sign-in provider offered again, and a plugin that serves a surface mounted
- * again (`../wire.ts` says why). Any other drop
+ * again (`./signature.ts`'s `refreshesConnection` says why). Any other drop
  * is graced: it presents this card only if it outlasts the grace, and then
  * it reads `Connection lost`. The DOORS disagree with the overlay on purpose:
  * `./reaching.ts` stays instantaneous, because a question sent down a socket

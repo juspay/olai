@@ -20,6 +20,14 @@ export interface Named {
   readonly generation?: number
 }
 
+/** WHAT A TAB FOLLOWS, from one roster frame: the running rows, and how many
+ *  times the sign-in provider has been offered (`PluginRoster.upgrade`). One
+ *  frame, so the two are held, compared and written together. */
+export interface Following {
+  readonly rows: ReadonlyArray<Named>
+  readonly upgrade: number | undefined
+}
+
 /** What a tab compares to decide whether its wire still describes the roster.
  * Three facts per row, each a way its browser half goes stale: it arrived or
  * left, its code moved, or the server remounted it. A config-only frame with
@@ -38,13 +46,28 @@ export const signatureOf = (names: ReadonlyArray<Named>, upgrade?: number): stri
 const offers = (upgrade: number | undefined): number => upgrade ?? 0
 
 /**
- * WHETHER THE SIGN-IN PROVIDER MOVED: offered again, or withdrawn. One of the
- * two reasons an open socket is refreshed for a roster change that dials
- * nothing new (`../wire.ts` has both; `@olai/surface`'s
- * `PluginRoster.upgrade` says why this one).
+ * WHETHER THE OPEN SOCKET MUST BE REFRESHED for a roster change. What a socket
+ * keeps is fixed when it is accepted, and kolu's `redial` dials nothing for an
+ * unchanged surface map, so two changes need it:
+ *
+ *   - the sign-in provider was offered again, or withdrawn: the trusted headers
+ *     and the person made of them are read at the accept (`@olai/surface`'s
+ *     `PluginRoster.upgrade`);
+ *   - a row the tab composed, that serves a surface, was mounted again: its
+ *     handlers on the server are new, and an open socket keeps the generation
+ *     it was accepted over.
+ *
+ * A restarted row that serves no surface gives the tab nothing to call on the
+ * socket, and a row arriving or leaving moves the surface map, so kolu dials
+ * for it. `serves` is whether a row's browser half has a surface on this wire.
  */
-export const refreshesConnection = (composed: number | undefined, wanted: number | undefined): boolean =>
-  offers(composed) !== offers(wanted)
+export const refreshesConnection = (
+  composed: Following | undefined,
+  wanted: Following,
+  serves: (id: string) => boolean,
+): boolean =>
+  offers(composed?.upgrade) !== offers(wanted.upgrade)
+  || restartRows(composed?.rows ?? [], wanted.rows).some(serves)
 
 /**
  * THE ROWS WHOSE BROWSER HALF MUST START AGAIN: the server remounted it, or its

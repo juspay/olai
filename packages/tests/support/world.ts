@@ -3254,7 +3254,7 @@ export class OlaiWorld extends World {
    *  plugin's own feeds starting again can read `degraded` for a moment. A
    *  settings change that mounts a surface-serving plugin again, or the
    *  sign-in provider again, refreshes the socket and reads `reconnecting`
-   *  for a moment (`@olai/web`'s `client/wire.ts`). A step that causes any of
+   *  for a moment (`@olai/web`'s `refreshesConnection`). A step that causes any of
    *  these ends here, so the step after it is not pressing into the card or a
    *  connection still settling.
    *
