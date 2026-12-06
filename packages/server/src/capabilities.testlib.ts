@@ -57,7 +57,7 @@ export const capabilitiesOver = (store: Store, gate: Gate, root: string, options
     root, runtime: null, kinds: null, ledger: views.ledger, search: views.search,
     claims: { get current() { return views.fileKinds.current() } },
   }))
-  yield* provide(plugins.host, OutlineRow, () => "outline-olai")
+  yield* provide(plugins.host, OutlineRow, () => ({ current: () => "outline-olai", changes: Stream.empty }))
   yield* provide(plugins.host, Vault, events.door)
   yield* mountPlugin(plugins.host,fileAccess)
   yield* mountBundle(plugins.host,selectFixtureRows(rows),"surface")

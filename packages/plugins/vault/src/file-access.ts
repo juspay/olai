@@ -33,10 +33,17 @@ export default definePlugin({
     const outlineRow = yield* OutlineRow
     const readBody = yield* openBodyReader(path => store.body(path), () => settings.claims.current)
     const kindState = (): FileKindsState => ({
-      outlineRow,
+      outlineRow: outlineRow.current(),
       claims: [...kinds.current().values()].map(({ format: _format, ...claim }) => claim),
     })
     const fileKinds = inMemoryStore<FileKindsState | null>(kindState())
+    // THE ROW `format` NAMES IS A LIVE SETTING, so the cell that tells the
+    // browser which file kind mints new outlines follows the name's own change
+    // event rather than the value this activation opened with.
+    yield* Effect.forkScoped(Stream.runForEach(outlineRow.changes, () => Effect.sync(() => {
+      if (fileKinds.get()?.outlineRow === outlineRow.current()) return
+      fileKinds.set(kindState())
+    })))
     let ctx: SurfaceRuntime<typeof surface.spec>["ctx"] | undefined
     let held: Projection<Head> | undefined
     const empty = new Map<string, Head>()
