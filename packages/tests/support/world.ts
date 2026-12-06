@@ -3248,13 +3248,15 @@ export class OlaiWorld extends World {
    *  `live` and the plugin card is down. Turning a plugin on or off, or
    *  approving one, changes the roster, and while the page changes which
    *  plugins it runs the plugin card is up and every key and press is stopped
-   *  (`@olai/web`'s `client/connection/PluginChange.tsx`). No change drops
-   *  the socket: one that moves no surface keeps it, and one that moves a
-   *  surface keeps it until its replacement is open (kolu's `conn.redial`),
-   *  so the connection never reads `reconnecting` for a change; the moved
+   *  (`@olai/web`'s `client/connection/PluginChange.tsx`). A change that
+   *  moves no surface keeps the socket, and one that moves a surface keeps it
+   *  until its replacement is open (kolu's `conn.redial`); the moved
    *  plugin's own feeds starting again can read `degraded` for a moment. A
-   *  step that causes either ends here, so the step after it is not pressing
-   *  into the card or a connection still settling.
+   *  settings change that mounts a surface-serving plugin again, or the
+   *  sign-in provider again, refreshes the socket and reads `reconnecting`
+   *  for a moment (`@olai/web`'s `client/wire.ts`). A step that causes any of
+   *  these ends here, so the step after it is not pressing into the card or a
+   *  connection still settling.
    *
    *  ONLY `live` WITH THE CARD DOWN PASSES, and a failure says what the
    *  connection card said instead: its last `data-connection`, and for

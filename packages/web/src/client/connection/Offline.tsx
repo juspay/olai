@@ -38,9 +38,11 @@
  * in its own words, and a plugin change no longer urges this card. A change
  * that moves no surface keeps the socket it has. One that does replaces it,
  * and the standing socket keeps serving until its replacement is OPEN
- * (kolu's `conn.redial`), so the readout never reads `reconnecting` for a
- * plugin change; the moved plugin's own feeds starting again may read
- * `degraded` for that moment, which is not this card's news. Any other drop
+ * (kolu's `conn.redial`); the moved plugin's own feeds starting again may read
+ * `degraded` for that moment, which is not this card's news. Two changes
+ * still refresh an open socket, which reads `reconnecting` for a moment: the
+ * sign-in provider offered again, and a plugin that serves a surface mounted
+ * again (`../wire.ts` says why). Any other drop
  * is graced: it presents this card only if it outlasts the grace, and then
  * it reads `Connection lost`. The DOORS disagree with the overlay on purpose:
  * `./reaching.ts` stays instantaneous, because a question sent down a socket

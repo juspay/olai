@@ -667,11 +667,10 @@ export const PluginRoster = Schema.Struct({
   built: Schema.Array(BuiltPlugin),
   /** HOW MANY TIMES THE SIGN-IN PROVIDER HAS BEEN OFFERED — the providing
    *  row offers it again when switched on or restarted by a settings edit —
-   *  or absent while no row provides it. A socket
-   *  keeps what its upgrade resolved (the headers and the person made of
-   *  them), so this is the one fact about the CONNECTION a plugin change can
-   *  move: a tab replaces its open socket when this number moves, and keeps
-   *  it otherwise. */
+   *  or absent while no row provides it. A socket keeps what its upgrade
+   *  resolved (the headers and the person made of them), so a tab replaces
+   *  its open socket when this number moves. (It does the same when a row
+   *  serving a surface is mounted again, which `built`'s generations say.) */
   upgrade: Schema.optionalKey(Schema.Number),
 
 })

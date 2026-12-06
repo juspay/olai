@@ -4,9 +4,10 @@
  *
  * A plugin switched on or off moves the page under the person using it: its
  * browser halves start and stop. The outage card (`./Offline.tsx`) was the
- * wrong card for that — it said `Connection lost` over a connection nobody
- * lost: a change that moves no surface keeps its socket, and one that moves a
- * surface keeps it until the replacement is open (kolu's `conn.redial`).
+ * wrong card for that — it said `Connection lost` over a connection that, for
+ * most changes, nobody lost: a change that moves no surface keeps its socket,
+ * and one that moves a surface keeps it until the replacement is open (kolu's
+ * `conn.redial`).
  * This one says what is happening, and that keys and clicks wait until it is
  * done.
  *

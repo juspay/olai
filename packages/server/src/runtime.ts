@@ -46,9 +46,9 @@ export interface PluginRuntime {
   readonly reread: Effect.Effect<void>
   readonly switched: () => ReadonlySet<string>
   readonly catalogs?: () => ReadonlyArray<import("@olai/plugin-api/services").Catalog>
-  /** How many times the sign-in provider has been offered — the one fact
-   *  about the connection a plugin change can move (`./serve.ts` says why);
-   *  `undefined` while none provides it. The roster carries it as `upgrade`. */
+  /** How many times the sign-in provider has been offered — a tab refreshes
+   *  its socket when it moves (`./serve.ts` says why); `undefined` while
+   *  none provides it. The roster carries it as `upgrade`. */
   readonly upgrade?: () => number | undefined
 }
 export interface Wiring {

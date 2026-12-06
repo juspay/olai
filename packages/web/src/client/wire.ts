@@ -348,20 +348,31 @@ const rerostNow = async (want: Following, signature: string): Promise<void> => {
     // every plugin narrows it once, at its own edge, against a shape it
     // declares itself.
     const established = live.connectionEpoch()
+    const surfaces = surfaceMapOf(halves)
     // The socket this closes is olai's own doing, and the diary says so.
     const redialling = diary.declare("redial")
     try {
-      await live.redial(surfaceMapOf(halves))
+      await live.redial(surfaces)
     } finally {
       redialling()
     }
-    // Kolu skips an unchanged surface map, and the socket stays as it is —
-    // unless the row that signs a socket in offered its service again: the trusted
-    // headers are read when a socket is accepted, so an unchanged, open
-    // socket is refreshed for its next accept to read them (`upgrade`,
-    // `./connection/signature.ts`'s `refreshesConnection`). Any other plugin
-    // change keeps the connection, and every subscription on it, standing.
-    if (refreshesConnection(composed?.upgrade, want.upgrade) && live.connectionEpoch() === established && live.link.wire.status() === "open") {
+    // WHICH BROWSER HALVES START AGAIN — read against what the tab actually
+    // composed, so a redial that failed or was superseded still carries the
+    // whole movement into the retry. The one diagnostic for a moving frame is
+    // this list, the same value the composition acts on.
+    const restart = restartRows(composed?.rows ?? [], want.rows)
+    // Kolu skips an unchanged surface map, and the socket stays as it is. Two
+    // changes still need it refreshed, because what a socket keeps is fixed
+    // when it is accepted: the row that signs a socket in offered its service
+    // again (`upgrade`, `./connection/signature.ts`'s `refreshesConnection`),
+    // or a row that serves a SURFACE was mounted again — its handlers on the
+    // server are new, and an open socket keeps the generation it was accepted
+    // over, so the new ones are reached only by a socket accepted after them.
+    // Any other plugin change keeps the connection, and every subscription on
+    // it, standing.
+    const refresh = refreshesConnection(composed?.upgrade, want.upgrade)
+      || restart.some((id) => surfaces[id] !== undefined)
+    if (refresh && live.connectionEpoch() === established && live.link.wire.status() === "open") {
       // forceReconnect only initiates a close. An arriving provider (identity
       // in particular) may ask immediately when composed, so do not mount it
       // against the closing socket. Bound the wait so an unreachable server
@@ -389,11 +400,6 @@ const rerostNow = async (want: Following, signature: string): Promise<void> => {
         clearTimeout(deadline)
       }
     }
-    // WHICH BROWSER HALVES START AGAIN — read against what the tab actually
-    // composed, so a redial that failed or was superseded still carries the
-    // whole movement into the retry. The one diagnostic for a moving frame is
-    // this list, the same value the composition acts on.
-    const restart = restartRows(composed?.rows ?? [], want.rows)
     diary.say({ _tag: "Roster", restarting: restart.slice(0, 64).map((name) => clip(name, 64)) })
     await composeTo(
       halves,

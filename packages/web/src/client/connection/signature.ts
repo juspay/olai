@@ -38,10 +38,10 @@ export const signatureOf = (names: ReadonlyArray<Named>, upgrade?: number): stri
 const offers = (upgrade: number | undefined): number => upgrade ?? 0
 
 /**
- * WHETHER THE OPEN SOCKET MUST BE REPLACED for a roster change that dials
- * nothing new: the sign-in provider was offered again, or withdrawn (why that
- * moves the connection, and nothing else does, is `@olai/surface`'s
- * `PluginRoster.upgrade`).
+ * WHETHER THE SIGN-IN PROVIDER MOVED: offered again, or withdrawn. One of the
+ * two reasons an open socket is refreshed for a roster change that dials
+ * nothing new (`../wire.ts` has both; `@olai/surface`'s
+ * `PluginRoster.upgrade` says why this one).
  */
 export const refreshesConnection = (composed: number | undefined, wanted: number | undefined): boolean =>
   offers(composed) !== offers(wanted)

@@ -200,9 +200,9 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
     // settings decide that person too, without touching the header list, and
     // an edit to them restarts the row, which offers the service again. So a
     // tab must replace its connection when the provider is offered again or
-    // withdrawn, and only then: every other plugin change keeps the socket it
-    // has. Read whenever the roster is published, which a plugin change always
-    // does once it has settled.
+    // withdrawn, as it must when a plugin serving a surface is mounted again
+    // (`@olai/web`'s `client/wire.ts`). Read whenever the roster is
+    // published, which a plugin change always does once it has settled.
     const signings = offersOf(plugins.host, Identity);
     const who = readingOf(currentIdentity);
     // First barrier: independent providers have either acquired their services
