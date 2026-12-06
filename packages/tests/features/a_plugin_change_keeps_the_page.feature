@@ -9,6 +9,10 @@ Feature: A plugin change keeps the page and says what it is doing
   arrives meanwhile is not taken, and the card says that too, so a person can
   see why. Nothing is held back and replayed later.
 
+  A settings edit a plugin follows while it runs is a change too: it changes
+  what the plugin does next without starting it again, so the page that stands
+  on it is the same page.
+
   The connection and the cards are watched from before the switch, because a
   switch ends on a live connection with no card up whatever happened during
   it.
@@ -231,3 +235,36 @@ Feature: A plugin change keeps the page and says what it is doing
     And the overlay offers a reload
     When I reload from the overlay
     Then the page loaded 1 time
+
+  @shipped-build @agent-stored @scratch:chat
+  Scenario: A vault settings edit keeps every row of a long conversation
+    # The vault follows its `format` while it runs, so the edit does not take
+    # the store, the gate or the file-kinds table every other row stands on.
+    # A conversation on screen is the page that would otherwise be built again.
+    Given I open the outline "house.olai"
+    And node "kitchen" in "house.olai" is tied to the stored "claude" conversation "the last conversation"
+    When I press the agent "kitchen"
+    And the node agent's fold is ready
+    And I arm a conversation of 300 answers on the next stored conversation
+    And I open the fold history
+    And I open the past session "an older conversation"
+    Then the opened conversation carries the title "an older conversation"
+    And the conversation holds more than 600 rows, drawn or behind Earlier messages
+    When I open every earlier message
+    Then the transcript holds more than 600 rows
+    When I mark every element of the "conversation"
+    And I watch the connection and the cards
+    And I open the plugins panel
+    And I expand the plugin "vault"
+    And I type "markdown" into "vault" setting "format"
+    And I press "Enter" in "vault" setting "format"
+    Then the plugins panel shows "vault" configured "format" as "markdown"
+    And file "_olai/Settings.olai" has namespace "vault" setting "format" as "markdown"
+    And the "conversation" kept every element it had
+    And the connection never left "live"
+    And no member of this page has gone silent
+    When I rewrite "reapply-probe.olai" as:
+      """
+      {"id":"reapply-probe","ord":"a0","title":"the running vault still publishes"}
+      """
+    Then the outline list links to "reapply-probe.olai"

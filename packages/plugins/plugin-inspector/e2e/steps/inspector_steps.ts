@@ -53,6 +53,11 @@ When("the non-UI controller sets plugin {string} {word}", async function (this: 
     const control = (globalThis as typeof globalThis & { testManagePlugin: (name: string, enabled: boolean) => Promise<unknown> }).testManagePlugin;
     await control(name, enabled);
   }, { name, enabled: state === "on" });
+  // THE CONTROLLER AWAITS THE SERVE; THE PAGE FOLLOWS IT. While the tab
+  // composes the new roster the plugin card is up and stops every key and
+  // press, so a step after this one that types would type into the card. End
+  // where the card is down, the rule every switch step in this suite keeps.
+  await this.waitUntil(async () => !(await this.pluginCardUp()), `the page to take input after switching ${name} ${state}`);
 });
 
 /**

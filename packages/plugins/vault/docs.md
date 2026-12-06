@@ -18,6 +18,8 @@ With it off, olai serves no files, every plugin that needs them stops, and the t
 
 A file already on disk is read by whichever plugin claims its kind, whatever `format` says.[^claims]
 
+A new `format` applies at once: the next outline uses that row.
+
 ## What it refuses
 
 | What happens | What you get |

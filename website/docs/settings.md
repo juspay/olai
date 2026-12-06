@@ -203,11 +203,11 @@ While that plugin runs, the plugins panel shows a **Set in Preferences** link
 where those settings would be. Switch the plugin off, or stop showing the
 setting in Preferences, and the controls come back to the plugins panel.
 
-Three plugins pick up a change to the file while they run, keeping what they
-were doing: git, kolu and mail. The git plugin reads the new `commit` and
-`push` the next time it decides whether to record, so an open commit panel
-stays open. Every other plugin restarts when its settings change: the server
-starts it again and every open tab follows.
+Four plugins pick up a change to the file while they run, keeping what they
+were doing: git, kolu, mail and the vault's own `format`. The git plugin reads
+the new `commit` and `push` the next time it decides whether to record, so an
+open commit panel stays open. Every other plugin restarts when its settings
+change: the server starts it again and every open tab follows.
 
 A plugin that needs a program this machine does not have stays unavailable,
 with the reason on its row, and nothing else is affected. If two plugins offer

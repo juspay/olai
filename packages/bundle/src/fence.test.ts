@@ -621,6 +621,7 @@ describe("only the registry knows a plugin's name", () => {
       // because the row it withdraws claims `.ts` under `plugins/` while it is
       // up — and taking that claim away is part of what withdrawing it means.
       "server/src/vault-policy-lifetime.test.ts: olai-plugin-vault/testlib",
+      "server/src/vault.test.ts: olai-plugin-vault/testlib",
       "server/src/who.test.ts: olai-plugin-identity/who",
     ],
   }

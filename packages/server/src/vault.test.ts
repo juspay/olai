@@ -4,20 +4,24 @@ import { expect, test } from "bun:test"
 import { configsOf, mountBundle, offered, provide, reportBundle, setRow, settled } from "@olai/bundle/bundle"
 import { definePlugin, Directory, Ops as OpsDoor, openPlugins, Vault, mountPlugin, rowReport } from "@olai/plugin-api/services"
 import { NO_DIRECTORY, NO_LEDGER, liveOps, type Ledger, type Ops, type Store } from "@olai/ops"
-import { Deferred, Effect, Fiber, Result, Stream } from "effect"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { Deferred, Effect, Fiber, Option, Result, Stream } from "effect"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { FileKinds, VaultSettings, VaultViews } from "@olai/plugin-api/services"
 import { VaultBoot } from "olai-plugin-vault/boot"
+import { OutlineRow } from "olai-plugin-vault/testlib"
 
 const flip = (host: Parameters<typeof setRow>[0], id: string, on: boolean) =>
   Effect.andThen(setRow(host, id, on), settled(host, ["vault", "observer"]))
 
-const opening = (root: string, options: { readonly format?: string; readonly ledger?: Ledger } = {}) => Effect.gen(function*() {
+const opening = (root: string, options: { readonly format?: string; readonly ledger?: Ledger; readonly settings?: boolean } = {}) => Effect.gen(function*() {
   const plugins = yield* openPlugins({ vars: {}, now: () => "" })
   yield* provide(plugins.host, VaultBoot, () => ({ root, runtime: runtimePaths }))
-  yield* mountBundle(plugins.host, [...selectFixtureRows(["vault", "outline-olai"]), ...(options.format === undefined ? [] : [{ id: "vault", config: { format: options.format } }])], "test-minimal")
+  yield* mountBundle(plugins.host, [
+    ...selectFixtureRows(["vault", "outline-olai", ...(options.settings === true ? ["settings"] : [])]),
+    ...(options.format === undefined ? [] : [{ id: "vault", config: { format: options.format } }]),
+  ], "test-minimal")
   /**
    * A LEDGER ARRIVES THE WAY GIT'S DOES — registered through `VaultViews` by a
    * row that named it — rather than provided over the host's head. The vault
@@ -41,6 +45,14 @@ const opening = (root: string, options: { readonly format?: string; readonly led
 const rootWithNote = () => {
   const root = mkdtempSync(join(tmpdir(), "olai-vault-row-"))
   writeFileSync(join(root, "a.olai"), '{"id":"a","ord":"a0","title":"first"}\n')
+  return root
+}
+
+/** A directory whose settings file names the row used to mint new outlines. */
+const rootWithFormat = (format: string) => {
+  const root = rootWithNote()
+  mkdirSync(join(root, "_olai"), { recursive: true })
+  writeFileSync(join(root, "_olai/Settings.olai"), `{"id":"vault-policy","ord":"a0","title":"vault","custom":{"format":"${format}"}}\n`)
   return root
 }
 
@@ -108,6 +120,25 @@ test("a non-directory root fails only its vault row", () => Effect.runPromise(Ef
   expect(row?.state).toBe("failed")
   expect(row?.state === "failed" ? row.fault : undefined).toContain("is not a directory")
   expect(store()).toBeUndefined()
+}))))
+
+test("a format edit reaches the vault and leaves its store standing", () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+  const root = rootWithFormat("markdown")
+  const opened = yield* opening(root, { settings: true })
+  const first = opened.store()
+  const format = offered(opened.plugins.host, OutlineRow)
+  expect(format).toBeDefined()
+  // The file's value at boot, not the schema's default: the reader's first
+  // publication reaches the watch as a change of its own. The stream replays
+  // the name in force, so this is the event itself and not a poll.
+  expect(yield* Stream.runHead(Stream.filter(format!.changes, value => value === "markdown"))).toEqual(Option.some("markdown"))
+  expect(format!.current()).toBe("markdown")
+  yield* opened.ops.run({ op: "prop", id: "vault-policy", key: "format", value: "outline-olai" }, "web")
+  expect(yield* Stream.runHead(Stream.filter(format!.changes, value => value === "outline-olai"))).toEqual(Option.some("outline-olai"))
+  expect(format!.current()).toBe("outline-olai")
+  // The row a settings edit takes no longer restarts the vault: its store and
+  // its gate are the values every other row stands on.
+  expect(opened.store()).toBe(first)
 }))))
 
 test("an absent configured format leaves the vault readable and refuses only the mint", () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
