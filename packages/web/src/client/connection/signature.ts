@@ -27,23 +27,24 @@ export interface Named {
  * handles itself must not cost the page a redial.
  *
  * ...and one fact about the CONNECTION: `upgrade`, how many times the sign-in
- * provider has been offered (`@olai/surface`'s `PluginRoster`). Absent and 0 are
- * the same answer — no row provides it — so a roster without one keeps the
- * signature it always had. */
+ * provider has been offered (`@olai/surface`'s `PluginRoster`). A roster
+ * without one keeps the signature it always had. */
 export const signatureOf = (names: ReadonlyArray<Named>, upgrade?: number): string =>
   names
     .map((one) => `${one.id}\t${one.chunk ?? ""}\t${one.generation ?? 0}`)
-    .join("\n") + ((upgrade ?? 0) === 0 ? "" : `\n\0upgrade\t${upgrade}`)
+    .join("\n") + (offers(upgrade) === 0 ? "" : `\n\0upgrade\t${upgrade}`)
+
+/** Absent and 0 are the same answer: no row provides sign-in. */
+const offers = (upgrade: number | undefined): number => upgrade ?? 0
 
 /**
  * WHETHER THE OPEN SOCKET MUST BE REPLACED for a roster change that dials
- * nothing new: a socket keeps what its upgrade resolved through the sign-in
- * provider, so a socket accepted under one offer of it is refreshed when
- * another offer stands, or none, and kept otherwise. Every other plugin
- * change leaves the connection as it is. Absent reads as 0 on either side.
+ * nothing new: the sign-in provider was offered again, or withdrawn (why that
+ * moves the connection, and nothing else does, is `@olai/surface`'s
+ * `PluginRoster.upgrade`).
  */
 export const refreshesConnection = (composed: number | undefined, wanted: number | undefined): boolean =>
-  (composed ?? 0) !== (wanted ?? 0)
+  offers(composed) !== offers(wanted)
 
 /**
  * THE ROWS WHOSE BROWSER HALF MUST START AGAIN: the server remounted it, or its

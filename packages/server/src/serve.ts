@@ -13,7 +13,7 @@ import { connectionLogging } from "./connectionLogging.ts";
 import { CurrentWho, whoRoute } from "./who.ts";
 import { diaryRoute } from "./diary.ts";
 import { checkUpgradeHeaders } from "@kolu/surface-app/upgrade-headers";
-import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, provide, registrationOf, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
+import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, offersOf, provide, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
 import { bundleRank } from "@olai/bundle";
 import { emitter, liveLevel } from "@olai/log";
 import { ConfigurationSource, Vault as ContentRevision, Identity, openPlugins, type ToolServer, } from "@olai/plugin-api/services";
@@ -26,7 +26,6 @@ import { openLoading } from "@olai/plugin-api/services";
 import { watchFault } from "./fault.ts";
 import { hostnameReading } from "./hostname.ts";
 import { NOBODY, readingOf } from "./who.ts";
-import { countSignings } from "./signings.ts";
 import { type Profile } from "./profiles.ts";
 import { listener } from "./listener.ts";
 import { advertisedFor, provideInputs, ticketsFor } from "@olai/bundle/inputs";
@@ -194,9 +193,17 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
         return found;
     });
     const currentIdentity = (): Identity => (offered(plugins.host, Identity) as Identity | undefined) ?? NOBODY;
-    // How many times the sign-in provider has been offered (`./signings.ts`):
-    // the roster's `upgrade`.
-    const signings = countSignings(() => registrationOf(plugins.host, Identity));
+    // HOW MANY TIMES THE SIGN-IN PROVIDER HAS BEEN OFFERED — the roster's
+    // `upgrade` (juspay/olai#766). A socket keeps what its upgrade resolved —
+    // the trusted sign-in headers the provider named, and the person it made
+    // of them — for its life (`upgradeHeaders` below). The provider's own
+    // settings decide that person too, without touching the header list, and
+    // an edit to them restarts the row, which offers the service again. So a
+    // tab must replace its connection when the provider is offered again or
+    // withdrawn, and only then: every other plugin change keeps the socket it
+    // has. Read whenever the roster is published, which a plugin change always
+    // does once it has settled.
+    const signings = offersOf(plugins.host, Identity);
     const who = readingOf(currentIdentity);
     // First barrier: independent providers have either acquired their services
     // or reported why they cannot. Transport rows may still wait for the door

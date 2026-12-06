@@ -62,13 +62,13 @@ import { definePlugin, kindWordOf, rowReport } from "@olai/plugin-api"
 // composition root's verb for the one question a plugin cannot be asking.
 // `namedBy` answers which service keys each row's fiber is standing on, which
 // is the bundle read from the inside. `offered` is a root-only read of any
-// offered service, and `registrationOf` of which registration offers it; a
+// offered service, and `offersOf` of how many times one has been offered; a
 // plugin holding a host could spend either, and none can.
 // Everything else this file spends of the bridge comes through the door above.
 import { BundleModules } from "@olai/plugin-api/services"
 import { namedBy, offered, provide, settled } from "@olai/effect-cordis"
 
-export { offered, provide, registrationOf, settled, serviceChanges } from "@olai/effect-cordis"
+export { offered, offersOf, provide, settled, serviceChanges } from "@olai/effect-cordis"
 import { flipRow, patchRow, mountRows, rowConfigs } from "@olai/effect-cordis/loader"
 import { Effect, Schema, type Scope } from "effect"
 

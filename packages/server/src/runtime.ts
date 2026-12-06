@@ -46,11 +46,9 @@ export interface PluginRuntime {
   readonly reread: Effect.Effect<void>
   readonly switched: () => ReadonlySet<string>
   readonly catalogs?: () => ReadonlyArray<import("@olai/plugin-api/services").Catalog>
-  /** HOW MANY TIMES THE SIGN-IN PROVIDER HAS BEEN OFFERED — the row whose
-   *  headers and person a socket keeps from its upgrade (`./serve.ts`'s
-   *  `upgradeHeaders`) — counted by the serve from that provider's
-   *  registrations (`./signings.ts`); `undefined` while none provides it. The roster
-   *  carries it as `upgrade`. */
+  /** How many times the sign-in provider has been offered — the one fact
+   *  about the connection a plugin change can move (`./serve.ts` says why);
+   *  `undefined` while none provides it. The roster carries it as `upgrade`. */
   readonly upgrade?: () => number | undefined
 }
 export interface Wiring {
@@ -72,6 +70,7 @@ export const rosterOf = (
   offered === null ? NO_ROSTER : ((
     names: ReadonlyMap<string, ReadonlyArray<string>>,
     configuration: Configuration | undefined,
+    upgrade: number | undefined,
   ) => ({
     built: [...offered.built.map((name) => {
       const report = offered.report().get(name) ?? { state: "off" as const }
@@ -113,10 +112,8 @@ export const rosterOf = (
     ...(configuration?.broken === undefined ? {} : { configurationError: configuration.broken }),
     configurationAvailable: configuration !== undefined,
     ...(offered.instance === undefined ? {} : { instance: offered.instance() }),
-    ...upgradeOf(offered.upgrade?.()),
-  }))(offered.names(), offered.configuration?.())
-const upgradeOf = (upgrade: number | undefined): { readonly upgrade?: number } =>
-  upgrade === undefined ? {} : { upgrade }
+    ...(upgrade === undefined ? {} : { upgrade }),
+  }))(offered.names(), offered.configuration?.(), offered.upgrade?.())
 const carriedBy = (
   name: string,
   built: ReadonlyArray<string>,
