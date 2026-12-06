@@ -70,7 +70,7 @@ Every page but a document filters the same way: same query language, address, co
 
 [^follow]: A filtered page keeps following the files. Every revision asks the query again, so a row renamed into the query appears as a match, a row renamed out of it goes, and both numbers move together.
 
-    When the connection to the server drops, the whole app freezes under a card reading **Connection lost** and **Reconnecting…**. The rows the server last answered with stay behind it. The card lifts by itself when the connection comes back, and the filter is asked again against the directory as it then stands.
+    When the connection to the server drops, the whole app freezes under a card reading **Connection lost** and **Reconnecting…**. The rows the server last answered with stay behind it. The card lifts by itself when the connection comes back, and the filter is asked again against the directory as it then stands. A plugin switched on or off shows **Updating plugins…** instead.
 
 <details>
 <summary>What a filter takes away, page by page</summary>

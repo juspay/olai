@@ -57,7 +57,7 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^votes]: Switching a plugin off takes its line away, and takes its colour out of the count for the dot, in the same step; an open list redraws without it. So a dot that is not green always has a line of exactly its colour under it.
 
-[^connection]: The connection line says `Connected` while the page is reading from the server, `Connecting…` while the first connection is still being made, and `Reconnecting…` when the connection dropped and is being retried. `Partly connected` means the connection is up but some plugins have stopped receiving updates, and the line names them. `The server restarted` is followed by `Reload the page to keep working.`
+[^connection]: The connection line says `Connected` while the page is reading from the server, `Connecting…` while the first connection is still being made, and `Reconnecting…` when the connection dropped and is being retried. `Partly connected` means the connection is up but some plugins have stopped receiving updates, and the line names them. `The server restarted` is followed by `Reload the page to keep working.` While a plugin is switched on or off, a card over the page says `Updating plugins…`, and keys and clicks wait until it is done.
 
 [^foot]: The last line above the foot is quiet and does not affect the dot's colour: `Running for 2h`, with `Running since <instant>` in its tip and in what a screen reader reads. Choosing **Preferences** or **Plugins** closes the list and opens that panel under the dot. `Escape` closes the panel and puts the keyboard focus back on the dot.
 
