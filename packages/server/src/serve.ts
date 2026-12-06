@@ -193,9 +193,10 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
         }
         return found;
     });
-    const signingIdentity = (): Identity | undefined => offered(plugins.host, Identity) as Identity | undefined;
-    const currentIdentity = (): Identity => signingIdentity() ?? NOBODY;
-    const signings = countSignings(signingIdentity);
+    const currentIdentity = (): Identity => (offered(plugins.host, Identity) as Identity | undefined) ?? NOBODY;
+    // How many times the headers a socket is accepted with have changed
+    // (`./signings.ts`): the roster's `upgrade`.
+    const signings = countSignings(() => currentIdentity().headers);
     const who = readingOf(currentIdentity);
     // First barrier: independent providers have either acquired their services
     // or reported why they cannot. Transport rows may still wait for the door

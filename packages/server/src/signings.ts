@@ -1,34 +1,30 @@
 /**
- * WHICH PROVIDER OF THE SIGN-IN HEADERS IS STANDING, as a number a tab can
- * compare (juspay/olai#766).
+ * WHETHER THE SIGN-IN HEADERS HAVE CHANGED, as a number a tab can compare
+ * (juspay/olai#766).
  *
- * A socket is accepted with the trusted sign-in headers the standing provider
- * names (`./serve.ts`'s `upgradeHeaders`), so a socket accepted under one
- * provider — or under none — keeps that provider's headers for its life. A tab
- * must replace its connection when the provider changes, and only then: every
- * other plugin change keeps the socket it has. The roster's per-row mount
- * count cannot say this, because it counts SURFACE mounts and the row that
- * provides the headers has no surface of its own; so the serve counts the
- * provider itself.
- * `undefined` while nothing provides the headers. The count moves each time a
- * provider is seen that is not the last one seen, read whenever the roster is
- * published — which a plugin change always does once it has settled. A
- * provider replaced between two publishes is a different object, so it is
- * still a new number. The last provider is held only while it stands.
+ * A socket is accepted with the trusted sign-in headers named at that moment
+ * (`./serve.ts`'s `upgradeHeaders`), and keeps them for its life. So a tab
+ * must replace its connection when that list changes — the row that names
+ * them switched on, off, or remounted naming others — and only then: every
+ * other plugin change keeps the socket it has.
+ *
+ * The number is how many times the list has changed since the serve started,
+ * read whenever the roster is published — which a plugin change always does
+ * once it has settled. The LIST is compared, not the provider: the service a
+ * row offers is minted per call, so its identity says nothing, and a provider
+ * remounted naming the same headers leaves every socket as good as it was.
+ * `0` until the first change, which the roster leaves out.
  */
-export const countSignings = <P extends object>(current: () => P | undefined): (() => number | undefined) => {
-  let standing: P | undefined
+export const countSignings = (current: () => ReadonlyArray<string>): (() => number) => {
+  let standing: ReadonlyArray<string> | undefined
   let count = 0
   return () => {
     const now = current()
-    if (now === undefined) {
-      standing = undefined
-      return undefined
-    }
-    if (now !== standing) {
-      standing = now
-      count += 1
-    }
+    if (standing !== undefined && !sameHeaders(standing, now)) count += 1
+    standing = [...now]
     return count
   }
 }
+
+const sameHeaders = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
+  a.length === b.length && a.every((one, at) => one === b[at])

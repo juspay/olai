@@ -745,29 +745,30 @@ test("each running row carries the serve's mount generation", () => {
 
 // THE TRUSTED SIGN-IN HEADERS are the one thing a plugin change can alter
 // about the connection itself (`./serve.ts`'s `upgradeHeaders`). The serve
-// counts their providers (`./signings.ts`) and the roster carries the count,
-// so a tab replaces its connection when that number moves and not on every
-// switch (juspay/olai#766). The provider has no surface, so the per-row mount
-// count cannot be it: the number moves with the provider alone.
-test("the roster says which provider of the sign-in headers stands", () => {
+// counts the changes of that list (`./signings.ts`) and the roster carries the
+// count, so a tab replaces its connection when that number moves and not on
+// every switch (juspay/olai#766).
+test("the roster says how many times the sign-in headers have changed", () => {
   const first = PLUGIN_NAMES[0]
   if (first === undefined) throw new Error("this build has too few plugins to pin")
-  let provider: object | undefined
-  const offered = { ...offering([], mounted([first])), upgrade: countSignings(() => provider) }
+  let headers: ReadonlyArray<string> = []
+  const offered = { ...offering([], mounted([first])), upgrade: countSignings(() => headers) }
   const upgrade = () => rosterOf(offered, new Map(), new Map(), [], new Map([[first, 4]])).upgrade
+  // Nobody names any: nothing has changed since the serve started.
   expect(upgrade()).toBeUndefined()
-  provider = {}
+  headers = ["Tailscale-User-Login"]
   expect(upgrade()).toBe(1)
-  // Republished with nothing moved: the same provider, the same number.
+  // Republished with nothing moved — the same list, handed over afresh.
+  headers = ["Tailscale-User-Login"]
   expect(upgrade()).toBe(1)
-  // Switched off: nothing provides the headers, so there is nothing to name.
-  provider = undefined
-  expect(upgrade()).toBeUndefined()
-  provider = {}
+  // Switched off: the socket's headers are nobody's now.
+  headers = []
   expect(upgrade()).toBe(2)
-  // Replaced between two publishes, never seen gone: still a new provider.
-  provider = {}
+  headers = ["Tailscale-User-Login"]
   expect(upgrade()).toBe(3)
+  // Remounted naming others: a new list, a new number.
+  headers = ["Tailscale-User-Login", "Tailscale-User-Name"]
+  expect(upgrade()).toBe(4)
 })
 
 test("every plugin the build has is on the roster, running or not", () => {

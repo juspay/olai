@@ -46,12 +46,11 @@ export interface PluginRuntime {
   readonly reread: Effect.Effect<void>
   readonly switched: () => ReadonlySet<string>
   readonly catalogs?: () => ReadonlyArray<import("@olai/plugin-api/services").Catalog>
-  /** WHICH SIGNER IS STANDING — how many times the trusted sign-in headers a
-   *  socket is accepted with (`./serve.ts`'s `upgradeHeaders`) have had a new
-   *  provider, or `undefined` while none provides them (`./signings.ts`).
-   *  Counted by the serve, which is where those headers are read; the roster
-   *  carries it as `upgrade`. */
-  readonly upgrade?: () => number | undefined
+  /** HOW MANY TIMES THE SIGN-IN HEADERS HAVE CHANGED — the list a socket is
+   *  accepted with (`./serve.ts`'s `upgradeHeaders`), counted by the serve,
+   *  which is where it is read (`./signings.ts`). The roster carries it as
+   *  `upgrade`, and leaves it out while it is 0. */
+  readonly upgrade?: () => number
 }
 export interface Wiring {
   readonly hostname: string
@@ -116,7 +115,7 @@ export const rosterOf = (
     ...upgradeOf(offered.upgrade?.()),
   }))(offered.names(), offered.configuration?.())
 const upgradeOf = (upgrade: number | undefined): { readonly upgrade?: number } =>
-  upgrade === undefined ? {} : { upgrade }
+  upgrade === undefined || upgrade === 0 ? {} : { upgrade }
 const carriedBy = (
   name: string,
   built: ReadonlyArray<string>,

@@ -665,11 +665,11 @@ export const PluginRoster = Schema.Struct({
    *  plugins at all — `olai surface`, the headless faces, every server test —
    *  which composes no sibling surface and so has no roster to be about. */
   built: Schema.Array(BuiltPlugin),
-  /** WHICH PROVIDER of the trusted sign-in headers is standing — a count the
-   *  serve moves each time a new one stands — or absent while none does. The
-   *  headers are read when a socket is accepted, so this is the one fact
-   *  about the CONNECTION a plugin change can move: a tab replaces its open
-   *  socket when this number moves, and keeps it otherwise. */
+  /** HOW MANY TIMES THE TRUSTED SIGN-IN HEADERS HAVE CHANGED since the serve
+   *  started, or absent while they never have. The headers are read when a
+   *  socket is accepted, so this is the one fact about the CONNECTION a plugin
+   *  change can move: a tab replaces its open socket when this number moves,
+   *  and keeps it otherwise. */
   upgrade: Schema.optionalKey(Schema.Number),
 
 })

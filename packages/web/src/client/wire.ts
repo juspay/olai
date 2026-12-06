@@ -490,7 +490,7 @@ runWithOwner(null, () => createRoot(() => {
   // nothing about which plugins are running, and dialling none of them
   // because of it would be this page inventing a policy.
   const built = createMemo(() => roster.value()?.built, { name: "roster-rows" })
-  /** Which provider of the trusted sign-in headers is standing — the one
+  /** How many times the trusted sign-in headers have changed — the one
    *  roster fact that can move the connection itself. */
   const upgrade = createMemo(() => roster.value()?.upgrade, { name: "roster-upgrade" })
   /**
