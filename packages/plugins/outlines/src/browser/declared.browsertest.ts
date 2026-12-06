@@ -65,7 +65,7 @@ const fake = {
 const releaseClient = holdClient(() => fake)
 afterAll(releaseClient)
 mock.module("@olai/web/client/wire.ts", () => ({
-  connectionReadout: () => ({ status: "live" }),
+  connectionReachable: () => true,
   connectionEpoch: () => 1,
 }))
 
