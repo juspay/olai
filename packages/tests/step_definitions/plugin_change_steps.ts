@@ -32,19 +32,19 @@ Then("the connection never left {string}", async function (this: OlaiWorld, stat
   );
 });
 
-const wentUp = async (world: OlaiWorld, title: string, times: number): Promise<void> => {
-  const { ups } = await cardsSeen(world);
+Then("the connection never read {string}", async function (this: OlaiWorld, state: string) {
+  const { connection } = await cardsSeen(this);
+  assert.ok(connection.length > 0, "the connection card published no state while it was watched");
+  assert.ok(!connection.includes(state), `the connection went ${connection.join(" → ")} while it was watched`);
+});
+
+Then("the {string} card went up once", async function (this: OlaiWorld, title: string) {
+  const { ups } = await cardsSeen(this);
   assert.strictEqual(
     ups.filter((one) => one.title === title).length,
-    times,
+    1,
     `the cards that went up: ${JSON.stringify(ups)}`,
   );
-};
-Then("the {string} card went up once", async function (this: OlaiWorld, title: string) {
-  await wentUp(this, title, 1);
-});
-Then("the {string} card went up {int} times", async function (this: OlaiWorld, title: string, times: number) {
-  await wentUp(this, title, times);
 });
 
 Then("no modal dialog opened", async function (this: OlaiWorld) {

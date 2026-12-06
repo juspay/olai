@@ -82,6 +82,7 @@ Feature: A plugin change keeps the page and says what it is doing
     And I switch the plugin "git" off
     Then the "conversation" kept every element it had
     And the "Updating plugins…" card went up once
+    And the connection never read "reconnecting"
     And the offline overlay never appeared
     And no modal dialog opened
     And the switch of the plugin "git" has the keyboard

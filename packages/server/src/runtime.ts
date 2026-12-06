@@ -431,15 +431,16 @@ app: {
      * service availability; dispatch revocation itself remains synchronous.
      *
      * WHICH FRAME THE BROWSER WOULD OTHERWISE DRAW is what makes that worth a
-     * flag. A roster change is a REDIAL — the `plugins` cell moving builds a new
-     * wire and rebuilds the page's whole tree under it (`@olai/surface`'s
-     * `core.ts` argues the cell, and its `equals` is what keeps a republish that
-     * says nothing new from costing that). Turning the chat row off revokes the
-     * four doors it stands behind, which unloads every fiber that named one, and
-     * each of those is a whole turn later. Publish mid-flip and the tab redials
-     * onto a wire that is still coming apart, drawing the engines `running` for
-     * one frame after the row that carries them has gone — and it pays a full
-     * tree rebuild for that frame and another for the real one behind it.
+     * flag. A roster change is a REDIAL — the `plugins` cell moving has the tab
+     * load the new halves and, when a surface moved, dial a new wire and hand
+     * over to it (`@olai/surface`'s `core.ts` argues the cell, and its `equals`
+     * is what keeps a republish that says nothing new from costing that).
+     * Turning the chat row off revokes the four doors it stands behind, which
+     * unloads every fiber that named one, and each of those is a whole turn
+     * later. Publish mid-flip and the tab follows a roster that is still
+     * coming apart, drawing the engines `running` for one frame after the row
+     * that carries them has gone — and it pays a recomposition for that frame
+     * and another for the real one behind it.
      *
      * `moving` is set across the whole transition rather than per row for a
      * second reason of the same kind: a report taken while the bundle is moving

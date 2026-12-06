@@ -353,8 +353,8 @@ export const components = {
     const value = yield* outlineBrowser
     yield* Effect.acquireRelease(Effect.sync(() => holdPages(value.readings)), stop => Effect.sync(stop))
   }) }),
-  /** WHETHER THIS TAB IS REPLACING ITS WIRE, DECLARED — a component of its
-   *  own so every other face of this row keeps drawing on a serve with no
+  /** WHETHER THIS TAB IS FOLLOWING A PLUGIN CHANGE, DECLARED — a component of
+   *  its own so every other face of this row keeps drawing on a serve with no
    *  management door, and so a level that has to know asks through a service
    *  rather than reaching into `@olai/web` (`./browser/plugin-roster.ts`). */
   recomposing: definePlugin({ name: "recomposing", needs: [browserManagement], apply: Effect.gen(function*() {

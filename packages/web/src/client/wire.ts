@@ -178,9 +178,9 @@ let composed: Following | undefined
  */
 /**
  * WHETHER A ROSTER CHANGE THIS PAGE MADE IS STILL IN FLIGHT — a switch can
- * publish its new state before the browser finishes replacing its socket, and
- * controls that change the roster stay frozen through the entire queue so a
- * second press cannot be sent on a connection about to be closed.
+ * publish its new state before the browser has followed it, and controls that
+ * change the roster stay frozen through the entire queue so a second press
+ * cannot be sent on a socket about to be handed over.
  *
  * TWO HALVES, because there are two causes, and only one of them is a
  * published fact. A roster the serve PUBLISHED that this page has not composed
@@ -360,8 +360,7 @@ const rerostNow = async (want: Following, signature: string): Promise<void> => {
     // headers are read when a socket is accepted, so an unchanged, open
     // socket is refreshed for its next accept to read them (`upgrade`,
     // `./connection/signature.ts`'s `refreshesConnection`). Any other plugin
-    // change keeps the connection, and every subscription on it, standing. A
-    // replacement still connecting already reads them on its own next open.
+    // change keeps the connection, and every subscription on it, standing.
     if (refreshesConnection(composed?.upgrade, want.upgrade) && live.connectionEpoch() === established && live.link.wire.status() === "open") {
       // forceReconnect only initiates a close. An arriving provider (identity
       // in particular) may ask immediately when composed, so do not mount it

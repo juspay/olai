@@ -7,14 +7,10 @@ import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 import { besideOf, drawnByKey, drawnIn } from "./beside.ts"
 import { chatRouteOf } from "./route.ts"
 
-/** THE RULE, spelled from first principles over one key: the pane drawing
- *  the chat, as seen from pane `here`, with the pane that draws told `null`.
- *  The cases below hold it to literal answers, and the last block holds the
- *  page's one-walk form (`drawnByKey` + `besideOf`) to it. */
-const besideIn = (routes: ReadonlyArray<Route>, key: string, here: number): number | null => {
-  const at = drawnIn(routes, key)
-  return at === null || at === here ? null : at
-}
+/** The page's own form (`./ChatBeside.tsx`'s `useBeside`): every chat's pane
+ *  in one walk, then the answer as seen from pane `here`. */
+const beside = (routes: ReadonlyArray<Route>, key: string, here: number): number | null =>
+  besideOf(drawnByKey(routes).get(key), here)
 
 const NOTE: AgentItem = { kind: "note", path: "notes/plan.md" }
 const NODE: AgentItem = { kind: "node", id: "install" }
@@ -22,32 +18,32 @@ const chat = chatRouteOf
 
 describe("the pane a chat is drawn in", () => {
   test("a chat page in the layout is found by the item's key", () => {
-    expect(besideIn([atFile("notes/plan.md"), chat(NOTE)], "/notes/plan.md", 0)).toBe(1)
-    expect(besideIn([chat(NODE), atFile("house.olai")], "install", 1)).toBe(0)
+    expect(beside([atFile("notes/plan.md"), chat(NOTE)], "/notes/plan.md", 0)).toBe(1)
+    expect(beside([chat(NODE), atFile("house.olai")], "install", 1)).toBe(0)
   })
 
   test("another item's chat is not this item's", () => {
-    expect(besideIn([chat(NODE), atFile("house.olai")], "/notes/plan.md", 1)).toBeNull()
+    expect(beside([chat(NODE), atFile("house.olai")], "/notes/plan.md", 1)).toBeNull()
   })
 
   test("the item's own page is not its chat's page", () => {
-    expect(besideIn([atFile("notes/plan.md"), zoomNode("install")], "/notes/plan.md", 1)).toBeNull()
-    expect(besideIn([zoomNode("install"), atFile("house.olai")], "install", 1)).toBeNull()
+    expect(beside([atFile("notes/plan.md"), zoomNode("install")], "/notes/plan.md", 1)).toBeNull()
+    expect(beside([zoomNode("install"), atFile("house.olai")], "install", 1)).toBeNull()
   })
 
   // THE PANE THAT DRAWS IS NOT "BESIDE" ITSELF: the leftmost pane holding the
   // chat page draws the conversation, and a page that counted itself would
   // draw a sentence about its own column instead.
   test("the pane that draws is never its own answer", () => {
-    expect(besideIn([chat(NOTE)], "/notes/plan.md", 0)).toBeNull()
+    expect(beside([chat(NOTE)], "/notes/plan.md", 0)).toBeNull()
   })
 
   // TWO PANES ON ONE CHAT settle on the SAME pane: pane 0 draws, pane 1 says
   // so. Each answering "the other one" is how both panes end up drawing a
   // sentence and the conversation nowhere.
   test("with two panes on one chat the leftmost draws and the other points at it", () => {
-    expect(besideIn([chat(NOTE), chat(NOTE)], "/notes/plan.md", 0)).toBeNull()
-    expect(besideIn([chat(NOTE), chat(NOTE)], "/notes/plan.md", 1)).toBe(0)
+    expect(beside([chat(NOTE), chat(NOTE)], "/notes/plan.md", 0)).toBeNull()
+    expect(beside([chat(NOTE), chat(NOTE)], "/notes/plan.md", 1)).toBe(0)
   })
 
   // WHAT A PRESS ASKS — where the chat already is, including the pane
@@ -60,14 +56,14 @@ describe("the pane a chat is drawn in", () => {
   })
 
   test("with no pane drawing it, nothing is beside", () => {
-    expect(besideIn([], "install", 0)).toBeNull()
-    expect(besideIn([atFile("house.olai")], "install", 0)).toBeNull()
+    expect(beside([], "install", 0)).toBeNull()
+    expect(beside([atFile("house.olai")], "install", 0)).toBeNull()
   })
 })
 
 // THE RULE FOR EVERY KEY AT ONCE is the same rule: over every layout the cases
-// above use, each key's answer is `drawnIn`'s, and seen from each pane it is
-// `besideIn`'s.
+// above use, the one walk's answer for each key is `drawnIn`'s — the walk a
+// press takes for one key.
 describe("every chat's pane at once", () => {
   const layouts: ReadonlyArray<ReadonlyArray<Route>> = [
     [atFile("notes/plan.md"), chat(NOTE)],
@@ -85,7 +81,6 @@ describe("every chat's pane at once", () => {
     const all = drawnByKey(routes)
     for (const key of keys) {
       expect(all.get(key) ?? null).toBe(drawnIn(routes, key))
-      for (let here = 0; here <= routes.length; here++) expect(besideOf(all.get(key), here)).toBe(besideIn(routes, key, here))
     }
   })
 })

@@ -23,10 +23,11 @@ cells: {
      * IT NO LONGER MOVES AT MOST ONCE, and the `equals` below is what that
      * costs. A plugin is a fiber, so the roster is republished from the
      * re-compose — every register and every dispose — and the tab MOVES on it:
-     * a roster change is a `redial`, which builds a new wire and rebuilds the
-     * page's whole tree under it. A republish carrying the identical value
-     * must not do any of that, and it is not a rare case — a reconnect
-     * republishes. {@link sameRoster} argues it in full.
+     * a roster change is a `redial`, which loads the new halves and, when a
+     * surface moved, dials a new wire and hands over to it. A republish
+     * carrying the identical value must not do any of that, and it is not a
+     * rare case — a reconnect republishes. {@link sameRoster} argues it in
+     * full.
      *
      * Read-only because the server owns the reading. The switch is a separate
      * procedure with an acknowledgement or refusal. The

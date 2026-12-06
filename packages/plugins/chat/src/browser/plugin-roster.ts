@@ -1,13 +1,15 @@
 /**
- * IS THE TAB REPLACING ITS WIRE RIGHT NOW — the one fact this half reads out
- * of the app's management door, held for the activation that declared it.
+ * IS THE TAB FOLLOWING A PLUGIN CHANGE RIGHT NOW — the one fact this half
+ * reads out of the app's management door, held for the activation that
+ * declared it.
  *
  * A plugin switched on or off moves the server's bundle, and the tab follows:
- * it loads the halves the new roster names, DIALS A NEW WIRE, and composes the
- * fibers over it (`@olai/web`'s `client/wire.ts`). Every call still in flight
- * on the old connection is interrupted at the dial — not refused by anything,
- * simply never answered — and `@olai/web`'s `client/run.ts` hands that back as
- * `busy`: *the server did not take it, try again*.
+ * it loads the halves the new roster names and composes the fibers
+ * (`@olai/web`'s `client/wire.ts`). When the change moves a SURFACE it also
+ * dials a new wire and hands over to it once it is open, and every call still
+ * in flight on the old one is cut off at the handover — not refused by
+ * anything, simply never answered — which `@olai/web`'s `client/run.ts` hands
+ * back as `busy`: *the server did not take it, try again*.
  *
  * So a face that ASKS A QUESTION has to know when that is happening, or it is
  * left holding an empty answer with nothing to tell it the answer was never
