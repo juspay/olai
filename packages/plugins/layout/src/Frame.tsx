@@ -30,7 +30,7 @@ onSettled,
 Show
 } from "solid-js"
 
-import { Offline } from "@olai/web/client/connection/Offline.tsx"
+import { createFreeze, Offline } from "@olai/web/client/connection/Offline.tsx"
 import { PluginChange } from "@olai/web/client/connection/PluginChange.tsx"
 import { watchFocus } from "@olai/web/client/connection/focus.ts"
 import { Panes } from "olai-plugin-layout/pane/Panes.tsx"
@@ -55,6 +55,11 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
   // the browser cannot do. `watchFocus` registers its own `onCleanup`, so the
   // listener goes with this frame.
   const focus = watchFocus()
+  // THE FREEZE, once, for both cards: the outage card paints it, and the
+  // plugin card steps aside while it stands. The roster change that urges it
+  // is the page's FIRST composition only — every later one is a plugin
+  // change, and the plugin card says that one (juspay/olai#769).
+  const freeze = createFreeze(connectionReadout, () => rosterChanging() && !pluginsChanging())
 
   // The phone drawer is this frame's for as long as it is drawn — a signal in
   // `./layout/live.ts` so `layout.shell`'s `revealSidebar` can open it from a
@@ -81,16 +86,13 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
       <TipFloor value={() => header?.getBoundingClientRect().bottom ?? 0}>
       <PluginsMounted>
       {/* THE FREEZE, over everything — the app takes no gesture at all while
-          the wire cannot carry a question (`./connection/Offline.tsx`, the
-          human's §5b ruling). It is drawn beside the chrome rather than inside
-          the page's arm because it covers the chrome too; WHERE it sits in this
-          composition decides nothing about what it paints over, because it is a
-          `<dialog>` in the top layer rather than a box with a number on it.
-          The roster change it is urged by is the page's FIRST composition
-          only: every later one is a plugin change, and the plugin card says
-          that one (`./connection/PluginChange.tsx`, juspay/olai#769). */}
-      <Offline readout={connectionReadout()} memory={focus} rosterChanging={() => rosterChanging() && !pluginsChanging()} card={connectionCard} />
-      <PluginChange changing={pluginsChanging} memory={focus} status={() => connectionReadout().status} card={connectionCard} />
+          the wire cannot carry a question (`./connection/Offline.tsx`). It is
+          drawn beside the chrome rather than inside the page's arm because it
+          covers the chrome too; WHERE it sits in this composition decides
+          nothing about what it paints over, because it is a `<dialog>` in the
+          top layer rather than a box with a number on it. */}
+      <Offline readout={connectionReadout()} memory={focus} freeze={freeze} card={connectionCard} />
+      <PluginChange changing={pluginsChanging} outage={freeze.frozen} memory={focus} status={() => connectionReadout().status} card={connectionCard} />
       <For each={props.slots.read(overlays)}>{({value: Overlay})=><Overlay
         toggleDirectory={()=>{if(desktop())toggleSidebar();else setMenuOpen(!menuOpen())}}
       />}</For>

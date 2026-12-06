@@ -3,11 +3,11 @@
  * plugins it runs (juspay/olai#769).
  *
  * A plugin switched on or off moves the page under the person using it: its
- * browser halves start and stop, and since kolu's `redial` keeps the standing
- * wire until the new one is open, the CONNECTION no longer drops for it. So
- * the outage card (`./Offline.tsx`) is the wrong card here — it said
- * `Connection lost` over a connection nobody lost. This one says what is
- * happening, and that keys and clicks wait until it is done.
+ * browser halves start and stop. The outage card (`./Offline.tsx`) was the
+ * wrong card for that — it said `Connection lost` over a connection that, for
+ * most changes, nobody lost (a change that moves no surface keeps its socket).
+ * This one says what is happening, and that keys and clicks wait until it is
+ * done.
  *
  * ## Up while the change is in flight, and a moment longer if it took a key
  *
@@ -16,10 +16,23 @@
  * page load, which is the outage card's). Input is stopped at the window for
  * as long as it is up: a key, a press or an edit sent to the page while its
  * plugins are moving would land on a control about to be replaced, or nowhere.
- * Nothing is held and nothing is replayed — the human's ruling. What the card
- * does instead is SAY it: the first input it stops changes its line to "That
- * was not taken", and keeps the card up for {@link DROPPED_HOLD_MS} after that
- * first one, however soon the change ends, so the person sees why.
+ * Nothing is held and nothing is replayed, by design. What the card
+ * does instead is SAY it: the first input that BEGINS under it changes its
+ * line to "That was not taken", and keeps the card up for
+ * {@link DROPPED_HOLD_MS} after that first one, however soon the change ends,
+ * so the person sees why. Input that only trails something begun before —
+ * a key released, a press let go, a click — and a modifier pressed alone are
+ * stopped too, and say nothing: nothing was lost by them.
+ *
+ * THE BROWSER'S OWN KEYS ARE KEPT: a chord with Ctrl, Meta or Alt and a
+ * function key keep their default (reload, back, full screen, the developer
+ * tools), though the page hears none of them. An edit such a chord would make
+ * is stopped at `beforeinput`.
+ *
+ * THE OUTAGE CARD OUTRANKS IT. A change can be waiting on the server when the
+ * connection goes, and if the server was replaced the outage card offers a
+ * reload: while that card is up this one is down and stops nothing, so its
+ * Reload can be pressed.
  *
  * ## The top layer without a modal
  *
@@ -47,21 +60,33 @@ import { handBackFocus, type FocusMemory } from "./focus.ts"
  *  vanish under the hand that just pressed. */
 const DROPPED_HOLD_MS = 1000
 
-/** The presses and edits stopped outright while the card is up. */
-const STOPPED = [
-  "pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu",
-  "touchstart", "touchend", "beforeinput", "paste", "cut", "drop",
+/** Input that BEGINS something, stopped and said: a press starting, typing,
+ *  pasting, cutting, dropping. (`keydown` is sorted by {@link begins}.) */
+const BEGINNING = ["pointerdown", "mousedown", "touchstart", "beforeinput", "paste", "cut", "drop"] as const
+/** Input that only TRAILS what began before — stopped, and said nothing of. */
+const TRAILING = [
+  "pointerup", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "touchend", "keyup", "keypress",
 ] as const
-/** The keys: always kept from the page, and kept from the browser too unless
- *  a Ctrl or Meta chord asks for the browser's own shortcut (reload among
- *  them). An edit such a chord would make is stopped at `beforeinput`. */
-const KEYS = ["keydown", "keyup", "keypress"] as const
+/** The keys a modifier is pressed with: alone, they begin nothing. */
+const MODIFIERS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Fn", "FnLock", "NumLock", "ScrollLock", "OS", "Hyper", "Super", "Symbol", "SymbolLock"])
+
+/** Whether `event` begins input the page did not take. A held key repeating
+ *  began before the card. */
+const begins = (event: Event): boolean =>
+  event.type !== "keydown" || (!(event as KeyboardEvent).repeat && !MODIFIERS.has((event as KeyboardEvent).key))
+
+/** The browser's own keys: a Ctrl, Meta or Alt chord, or a function key. */
+const browsers = (event: KeyboardEvent): boolean =>
+  event.ctrlKey || event.metaKey || event.altKey || /^F\d{1,2}$/.test(event.key)
 
 export function PluginChange(props: {
   /** Whether a plugin change is in flight (`../wire.ts`'s `pluginsChanging`).
    *  Passed in for `./Offline.tsx`'s reason: `../wire.ts` dials at module
    *  scope, and the frame that mounts this already holds it. */
   readonly changing: Accessor<boolean>
+  /** Whether the outage card is up (`./Offline.tsx`'s {@link Freeze}): it owns
+   *  the page while it is, and this card is down. */
+  readonly outage: Accessor<boolean>
   readonly memory: FocusMemory
   /** The connection's status, for the diary's words. */
   readonly status: Accessor<string>
@@ -73,7 +98,7 @@ export function PluginChange(props: {
   const [holding, setHolding] = createSignal(false)
   /** An input was stopped while this card is up. */
   const [dropped, setDropped] = createSignal(false)
-  const up = createMemo(() => props.changing() || holding())
+  const up = createMemo(() => !props.outage() && (props.changing() || holding()))
 
   let handing: (() => void) | undefined
   const stopHanding = () => { handing?.(); handing = undefined }
@@ -92,16 +117,16 @@ export function PluginChange(props: {
       let release: ReturnType<typeof setTimeout> | undefined
       const stop = (event: Event): void => {
         event.stopPropagation()
-        const chord = event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey)
-        if (!chord) event.preventDefault()
-        if (release !== undefined) return
+        if (!(event instanceof KeyboardEvent && browsers(event))) event.preventDefault()
+        if (release !== undefined || !begins(event)) return
         setDropped(true)
         setHolding(true)
         release = setTimeout(() => setHolding(false), DROPPED_HOLD_MS)
       }
-      for (const type of [...STOPPED, ...KEYS]) window.addEventListener(type, stop, true)
+      const types = [...BEGINNING, ...TRAILING, "keydown"] as const
+      for (const type of types) window.addEventListener(type, stop, true)
       return () => {
-        for (const type of [...STOPPED, ...KEYS]) window.removeEventListener(type, stop, true)
+        for (const type of types) window.removeEventListener(type, stop, true)
         clearTimeout(release)
         setHolding(false)
         if (panel.matches(":popover-open")) panel.hidePopover()

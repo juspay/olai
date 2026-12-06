@@ -62,9 +62,12 @@
  * open a hole: the palette, open when a switch begins, makes the popover inert
  * and so untouchable, but the window hears every press and key before the
  * palette does. It enters on a roster frame, a MESSAGE, so it stands over
- * whatever was open; nothing can enter over it without a gesture, and it
- * stops every gesture. It is shown with `showPopover`, not `showModal`, and is
- * on neither of the sweep's lists below.
+ * whatever was open, and no gesture can open anything over it: it stops every
+ * gesture. The ONE thing that enters while it stands is the offline freeze,
+ * which arrives on the connection's news rather than a gesture — and the
+ * plugin card steps down for it, stopping nothing, so the freeze's Reload can
+ * be pressed. It is shown with `showPopover`, not `showModal`, and is on
+ * neither of the sweep's lists below.
  *
  * **NOTHING ENTERS OVER THE FREEZE**, and it is worth saying why rather than
  * arranging it. Dialogs stack in the order they were opened, so a palette

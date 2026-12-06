@@ -34,15 +34,16 @@
  * IMMEDIATELY, and that is load-bearing, not conservative, because the freeze
  * is also the owner of the keyboard hand-back ({@link handBackFocus}).
  *
- * A PLUGIN CHANGE AFTER THAT IS NOT THIS CARD'S. Switching a plugin on or off
- * keeps the standing wire until the new one is open, so nothing here is down
- * for it: `./PluginChange.tsx` says it, in its own words, and a plugin change
- * no longer urges this card. If the wire does drop during one, that is a real
- * drop, graced like any other, and it reads `Connection lost`. The DOORS
- * disagree with the overlay on purpose: `./reaching.ts` stays instantaneous,
- * because a question sent down a socket that is mid-redial is a question
- * wasted, while a full-screen alarm for the same blink is noise — two clocks
- * for two costs.
+ * A PLUGIN CHANGE AFTER THAT IS NOT THIS CARD'S: `./PluginChange.tsx` says it,
+ * in its own words, and a plugin change no longer urges this card. A change
+ * that moves no surface keeps the socket it has. One that does replaces it,
+ * and with the kolu this page is built on the standing socket closes before
+ * its replacement opens, so the readout goes `reconnecting` for that moment;
+ * graced like any other drop, it presents this card only if it outlasts the
+ * grace, and then it reads `Connection lost`. The DOORS disagree with the
+ * overlay on purpose: `./reaching.ts` stays instantaneous, because a question
+ * sent down a socket that is mid-redial is a question wasted, while a
+ * full-screen alarm for the same blink is noise — two clocks for two costs.
  *
  * DISMISSAL IS ONLY THE WIRE COMING BACK. There is no close button, `Escape`
  * is refused (`onCancel`), and nothing under it can take a keystroke. The one
@@ -104,79 +105,83 @@ import { reachable } from "./reaching.ts"
 import { frozenLookOf, isFrozen, type SurfaceReadout } from "./status.ts"
 import { Reload } from "../Reload.tsx"
 
+/** THE FREEZE, as the frame holds it — what the outage card paints, and what
+ *  the plugin card (`./PluginChange.tsx`) steps aside for: while the outage
+ *  card is up it owns the page, its Reload included. */
+export interface Freeze {
+  /** The down was this page's own first composition (see {@link createFreeze}). */
+  readonly urged: Accessor<boolean>
+  /** The outage card is up. */
+  readonly frozen: Accessor<boolean>
+}
+
+/**
+ * The freeze, as one bit — the reachability rule, read from the one module
+ * that holds it, so the overlay and the doors cannot disagree about whether the
+ * wire carries a question. Made by the frame that mounts both cards, under its
+ * owner, so each card reads the same answer.
+ *
+ * MEMOS, because the effects that read them are the whole of what they drive
+ * and what they are derived from moves far more often than they do: a readout
+ * carries the ATTEMPT COUNT while the wire is reconnecting, so a plain
+ * function had the effects tracking every field of it — and one unregistered
+ * and re-registered the window's keydown swallower on every attempt,
+ * mid-freeze, for a boolean that had not moved
+ * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.1).
+ *
+ * The RULE lives in `./status.ts`'s `isFrozen`, so the test that holds the
+ * grace honest reads the same predicate the overlay paints. It is the
+ * READOUT's `presentingDown` (kolu#2312) plus the latch below — no local
+ * `gracedDown`, no list of the states that are graced here.
+ *
+ * TWO KINDS OF DOWN, and only one is held back:
+ *
+ *   - the page's first composition is a KNOWN, SELF-INFLICTED down
+ *     (`rosterChanging`, handed in only until the page has followed its first
+ *     roster). The page must be frozen for the whole of it — that is also
+ *     what makes the keyboard hand-back ({@link handBackFocus}) belong to it.
+ *   - a drop nobody asked for is the readout's own bit: the framework holds
+ *     the card back until the down-state has PRESENTED
+ *     (`DISCONNECT_OVERLAY_GRACE_MS`), so the half-open watchdog recovering
+ *     or a Wi-Fi roam never flashes it.
+ *
+ * The urging is LATCHED for the WHOLE down: `rosterChanging` goes false when
+ * the composition resolves, which can be a moment before the readout says
+ * `live`; without the latch the overlay would close that moment and reopen if
+ * the grace had not elapsed. Cleared only when the wire is reachable again.
+ * Derived, latch and all: the answer is the composition's news over the one
+ * the memo last gave. Nothing writes it.
+ *
+ * The doors that ask questions keep reading `reachable` instantaneously
+ * (`./reaching.ts`), which is the half of the split worth keeping: a call and
+ * a full-screen alarm want different patience.
+ */
+export const createFreeze = (readout: Accessor<SurfaceReadout>, rosterChanging: Accessor<boolean>): Freeze => {
+  const urged = createMemo<boolean>((was = false) =>
+    reachable(readout()) ? false : rosterChanging() || was
+  )
+  const frozen = createMemo(() => isFrozen(readout(), urged()))
+  return { urged, frozen }
+}
 
 export function Offline(props: {
   readonly readout: SurfaceReadout
   readonly memory: FocusMemory
-  /**
-   * THE OUTAGE NOBODY SUFFERED BY ACCIDENT: a roster change this page made —
-   * the `wire.ts` redial loop's count. It is a supersede the app itself asked
-   * for, so it is not graced (see {@link frozen}). Passed in rather than
-   * imported because `../wire.ts` dials at module scope; the frame that mounts
-   * this component already holds it.
-   */
-  readonly rosterChanging: Accessor<boolean>
+  /** The freeze this card paints ({@link createFreeze}), made by the frame
+   *  that mounts it beside the plugin card. */
+  readonly freeze: Freeze
   /**
    * SAY THE CARD in the connection's diary: up, which state put it there,
    * whether this page's roster change urged it, and how long it stayed. An
-   * operation passed in rather than the diary imported, for the reason
-   * `rosterChanging` is: the diary is `../wire.ts`'s, which dials at module
-   * scope, and the frame that mounts this component already holds the
-   * operation (`connectionCard`).
+   * operation passed in rather than the diary imported: the diary is
+   * `../wire.ts`'s, which dials at module scope, and the frame that mounts
+   * this component already holds the operation (`connectionCard`).
    */
   readonly card: (card: Extract<LinkEvent, { readonly _tag: "Card" }>) => void
 }) {
   let overlay!: HTMLDialogElement
-  /**
-   * The freeze, as one bit — the reachability rule, read from the one module
-   * that holds it, so the overlay and the doors cannot disagree about whether the
-   * wire carries a question.
-   *
-   * A MEMO, because the two effects below are the whole of what it drives and
-   * what it is derived from moves far more often than it does: a readout
-   * carries the ATTEMPT COUNT while the wire is reconnecting, so a plain
-   * function had both effects tracking every field of it — and the second one
-   * unregistered and re-registered the window's keydown swallower on every
-   * attempt, mid-freeze, for a boolean that had not moved
-   * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.1).
-   *
-   * The RULE lives in `./status.ts`'s `isFrozen`, so the test that holds the
-   * grace honest reads the same predicate the overlay paints. It is the
-   * READOUT's `presentingDown` (kolu#2312) plus the latch below — no local
-   * `gracedDown`, no list of the states that are graced here.
-   *
-   * TWO KINDS OF DOWN, and only one is held back:
-   *
-   *   - a roster change is a KNOWN, SELF-INFLICTED supersede (`rosterChanging`).
-   *     The app asked for it, it is about to close and reopen the socket, and
-   *     the page must be frozen for the whole of it — that is also what makes
-   *     the keyboard hand-back ({@link handBackFocus}) belong to the REDIAL:
-   *     the freeze opens, takes the keyboard, and gives it back when the redial
-   *     lands. A grace here would remove that owner's lifetime and leave a
-   *     remounted control holding nothing.
-   *   - a drop nobody asked for is the readout's own bit: the framework holds
-   *     the card back until the down-state has PRESENTED
-   *     (`DISCONNECT_OVERLAY_GRACE_MS`), so the half-open watchdog recovering
-   *     or a Wi-Fi roam never flashes it.
-   *
-   * The doors that ask questions keep reading `reachable` instantaneously
-   * (`./reaching.ts`), which is the half of the split worth keeping: a call and
-   * a full-screen alarm want different patience.
-   */
-  /**
-   * A FREEZE THIS REDIAL OWNS, latched for the WHOLE down. `rosterChanging` goes
-   * false when the redial resolves, which can be a moment before the readout
-   * says `live`; without the latch the overlay would close that moment and
-   * reopen if the grace had not elapsed — a hand-back and a second takeover for
-   * one redial. Cleared only when the wire is reachable again.
-   *
-   * DERIVED, latch and all: the answer is the redial's news over the one this
-   * memo last gave, which is what the carried `was` is. Nothing writes it.
-   */
-  const urged = createMemo<boolean>((was = false) =>
-    reachable(props.readout) ? false : props.rosterChanging() || was
-  )
-  const frozen = createMemo(() => isFrozen(props.readout, urged()))
+  const urged = props.freeze.urged
+  const frozen = props.freeze.frozen
   /** The hand-back in progress, if any. ONE at a time: it is cancelled before a
    *  new one starts, when the freeze goes back up, and when this component
    *  leaves — the three ways a frame could otherwise outlive the dialog that
