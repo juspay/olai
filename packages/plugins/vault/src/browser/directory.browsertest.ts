@@ -738,6 +738,22 @@ test("a kind leaving wakes only the readers that asked about it", () => {
   directory.stop()
 })
 
+test("a kind arriving wakes only the readers that asked about it while nobody claimed it", () => {
+  // The mirror of the kind leaving: a plugin switched ON claims a suffix, and
+  // the drawings that asked what a file of that suffix is — and were told
+  // "nothing" — are the ones that learn something.
+  const directory = twoFiles()
+  directory.publishClaims(kindsFrame("csv"))
+  const readers = counted(directory, {
+    document: (claims) => fileKind(claims, "a.md"),
+    table: (claims) => fileKind(claims, "data.csv"),
+    walk: (claims) => [...claims.byKind.keys()],
+  })
+  expect(readers.since(() => directory.publishClaims(kindsFrame()))).toEqual({ document: 0, table: 1, walk: 1 })
+  readers.stop()
+  directory.stop()
+})
+
 test("a repeated file-kinds frame wakes no reader", () => {
   const directory = twoFiles()
   directory.publishClaims(kindsFrame())
