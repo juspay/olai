@@ -136,6 +136,25 @@
 #     sources compile here as they are.
 #     https://github.com/juspay/kolu/pull/2473
 #
+#   * PR #2477 — a roster move re-runs no reader of `connectSurfaces`'
+#     `readout` or `health`: the signal behind them carries only whether the
+#     connection is given up, so `live` → `redialing` → `live` wakes none of
+#     them. olai's page holds such a reader per row.
+#     https://github.com/juspay/kolu/pull/2477
+#
+#   * PR #2479 — a feed that binds to a wire generation and first reaches its
+#     link after a roster move has started releasing it fails as the
+#     superseded transport error the retry fence retries on, so it starts
+#     again on the new wire instead of stopping for good (juspay/olai#770).
+#     https://github.com/juspay/kolu/pull/2479
+#
+#   * PR #2478 — `conn.redial` keeps the standing wire until the replacement
+#     is OPEN, then hands over: the connection never reads `connecting` for a
+#     roster move, and a replacement retired before it opens is released with
+#     the connection left on its wire and roster. `redial` resolving now means
+#     the roster is on an open wire; olai's `wire.ts` awaits it as before. No
+#     exported signature changed. https://github.com/juspay/kolu/pull/2478
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

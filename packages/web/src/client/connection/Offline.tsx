@@ -37,13 +37,15 @@
  * A PLUGIN CHANGE AFTER THAT IS NOT THIS CARD'S: `./PluginChange.tsx` says it,
  * in its own words, and a plugin change no longer urges this card. A change
  * that moves no surface keeps the socket it has. One that does replaces it,
- * and with the kolu this page is built on the standing socket closes before
- * its replacement opens, so the readout goes `reconnecting` for that moment;
- * graced like any other drop, it presents this card only if it outlasts the
- * grace, and then it reads `Connection lost`. The DOORS disagree with the
- * overlay on purpose: `./reaching.ts` stays instantaneous, because a question
- * sent down a socket that is mid-redial is a question wasted, while a
- * full-screen alarm for the same blink is noise — two clocks for two costs.
+ * and the standing socket keeps serving until its replacement is OPEN
+ * (kolu's `conn.redial`), so the readout never reads `reconnecting` for a
+ * plugin change; the moved plugin's own feeds starting again may read
+ * `degraded` for that moment, which is not this card's news. Any other drop
+ * is graced: it presents this card only if it outlasts the grace, and then
+ * it reads `Connection lost`. The DOORS disagree with the overlay on purpose:
+ * `./reaching.ts` stays instantaneous, because a question sent down a socket
+ * that is going is a question wasted, while a full-screen alarm for a short
+ * blink is noise — two clocks for two costs.
  *
  * DISMISSAL IS ONLY THE WIRE COMING BACK. There is no close button, `Escape`
  * is refused (`onCancel`), and nothing under it can take a keystroke. The one
