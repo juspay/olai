@@ -4,8 +4,8 @@
  * ./pipeline.ts is a chunk of its own (~390 KB raw, ~95 KB brotli) and the
  * initial paint of an outline does not wait for it: a tree of titles,
  * checkboxes and badges is drawn out of `main-*.js` alone, and this file is
- * what RUNS the rest — the first time something on the page turns out to need
- * a markdown parser, and never on a page where nothing does.
+ * what RUNS the rest — asked for once, when this module is first loaded in a
+ * browser, so it is running by the time the first text needs it.
  *
  * THE FETCH IS THE SHELL'S, and that is a 2026-08-24 reversal worth reading
  * before this file's own story: `index.html` carries a
@@ -42,13 +42,17 @@
  * that re-runs when the file lands — which is the whole of the "the source,
  * illegible, until the renderer lands" behaviour in ./render.ts's callers
  * (./Markdown.tsx, ./title.ts, and the one rule in ../styles.css they share).
- * Asking is also what starts the `import()`: nothing is primed at boot, and a
- * page that never draws markdown never runs the parser. (Solid's own `lazy`
- * works the same way, for the same reason: the thing that needs it is the
- * thing that knows.) What it no longer starts on a warm document is the FETCH
- * — the shell asked for those bytes before this module existed on the page —
- * which is why the wait between a first paint and a rendering is now about a
- * frame rather than a round trip.
+ * The `import()` is started when this module is first loaded in a browser,
+ * not by the first ask — a 2026 reversal of "nothing is primed at boot"
+ * (juspay/olai#766). Started by the first ask, the renderer landed after a
+ * long outline had drawn every title raw, and its landing woke every one of
+ * them at once: a signal with one reader per title, three hundred on a
+ * modest page, all re-run in one frame. Asked at start, it lands before most
+ * of them are drawn. A title drawn before it lands still shows its source
+ * until it does, which is the promise `markdown_arrives.feature` holds. The
+ * bytes were already the shell's (the preload above), so what moves is only
+ * when they are EVALUATED. Outside a browser — `bun test`, which has no
+ * `document` — nothing is asked, and a test installs the pipeline itself.
  *
  * ## When it does not arrive
  *
@@ -74,6 +78,10 @@ import { createArrival } from "@olai/web/client/arriving.ts"
 // TYPED here, so renaming an export in ./pipeline.ts is a compile error rather
 // than a page that loads and then cannot render.
 const pipeline = createArrival("the markdown renderer", () => import("./pipeline.ts"))
+// ASKED FOR AT START, in a browser: see the header. After the arrival is made,
+// in a microtask so the module finishes evaluating first, and read outside
+// any computation so the ask subscribes nobody.
+if (typeof document !== "undefined") queueMicrotask(() => { void pipeline.waiting() })
 
 /**
  * Is the pipeline here yet — and, if it is not, start fetching it.
