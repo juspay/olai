@@ -2318,6 +2318,58 @@ Then("the tool call's detail is folded away", async function (this: OlaiWorld) {
  *  file is two of them being missed the day the scheme moves. */
 const entrySelector = (id: string): string => `${CHAT_ENTRY}${attr("data-entry-id", id)}`;
 
+/** A row's top-left corner, as the page's layout has it — the two numbers
+ *  the lane claim reads, and the only part of a box it is about. */
+interface Corner {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * TWO ROWS' CORNERS, READ OUT OF ONE LAYOUT.
+ *
+ * The frame and what hangs off it are one claim about one drawing, and two
+ * `boundingBox()` calls are two drawings: each is a separate round trip, and
+ * anything that moves between them is compared across the move. The panel
+ * moves its pane ON PURPOSE — `olai-plugin-chat`'s `chat/follow.ts` follows
+ * the newest line, so the moment a question arrives below the visible bottom
+ * the pane jumps to it. Read one box before that jump and the other after it
+ * and the form appears a whole seam ABOVE the row it hangs off: a 108px jump
+ * against a 104.328125px gap reads as the form being 3.671875px above the
+ * spawn, which is an attribution failure the page never made. It is rare,
+ * because the two reads are milliseconds apart and the observer's callback
+ * waits for a rendering update.
+ *
+ * So both corners come out of ONE `getBoundingClientRect` pass: whatever the
+ * pane did, or does next, the answer is where these two rows stood together.
+ * A scroll moves both, which is why it can never change the claim this
+ * measurement makes.
+ *
+ * `null` for either, as `boundingBox()` answered: a row the panel has not
+ * drawn is not one to measure. Every caller has waited for both already.
+ *
+ * @param first one row
+ * @param second the other
+ */
+const boxesAtOnce = async (
+  world: OlaiWorld,
+  first: Locator,
+  second: Locator,
+): Promise<[Corner | null, Corner | null]> => {
+  const [one, other] = await Promise.all([first.elementHandle(), second.elementHandle()]);
+  if (one === null || other === null) return [null, null];
+  return await world.page.evaluate(
+    ({ a, b }: { readonly a: Element; readonly b: Element }) => {
+      const corner = (element: Element): { x: number; y: number } => {
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y };
+      };
+      return [corner(a), corner(b)];
+    },
+    { a: one, b: other },
+  );
+};
+
 /**
  * What hangs off a spawn has to be drawn BELOW it and INSET from it.
  *
@@ -2347,8 +2399,7 @@ const insetBelow = async (
   // never drew would look right and say nothing.
   const frame = world.chat(entrySelector(spawner));
   await frame.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const above = await frame.boundingBox();
-  const mine = await hanging.boundingBox();
+  const [above, mine] = await boxesAtOnce(world, frame, hanging);
   assert.ok(
     above !== null && mine !== null,
     `neither ${what} nor the call that spawned it was drawn`,
