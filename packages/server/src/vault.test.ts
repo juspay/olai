@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 import { configsOf, mountBundle, offered, provide, reportBundle, setRow, settled } from "@olai/bundle/bundle"
 import { definePlugin, Directory, Ops as OpsDoor, openPlugins, Vault, mountPlugin, rowReport } from "@olai/plugin-api/services"
 import { NO_DIRECTORY, NO_LEDGER, liveOps, type Ledger, type Ops, type Store } from "@olai/ops"
-import { Deferred, Effect, Fiber, Result, Stream } from "effect"
+import { Deferred, Effect, Fiber, Option, Result, Stream } from "effect"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -129,14 +129,13 @@ test("a format edit reaches the vault and leaves its store standing", () => Effe
   const format = offered(opened.plugins.host, OutlineRow)
   expect(format).toBeDefined()
   // The file's value at boot, not the schema's default: the reader's first
-  // publication reaches the watch as a change of its own.
-  const until = Date.now() + 2_000
-  while (format!() !== "markdown" && Date.now() < until) yield* Effect.sleep("5 millis")
-  expect(format!()).toBe("markdown")
+  // publication reaches the watch as a change of its own. The stream replays
+  // the name in force, so this is the event itself and not a poll.
+  expect(yield* Stream.runHead(Stream.filter(format!.changes, value => value === "markdown"))).toEqual(Option.some("markdown"))
+  expect(format!.current()).toBe("markdown")
   yield* opened.ops.run({ op: "prop", id: "vault-policy", key: "format", value: "outline-olai" }, "web")
-  const edited = Date.now() + 2_000
-  while (format!() !== "outline-olai" && Date.now() < edited) yield* Effect.sleep("5 millis")
-  expect(format!()).toBe("outline-olai")
+  expect(yield* Stream.runHead(Stream.filter(format!.changes, value => value === "outline-olai"))).toEqual(Option.some("outline-olai"))
+  expect(format!.current()).toBe("outline-olai")
   // The row a settings edit takes no longer restarts the vault: its store and
   // its gate are the values every other row stands on.
   expect(opened.store()).toBe(first)

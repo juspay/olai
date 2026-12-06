@@ -44,7 +44,7 @@ import { definePlugin } from "@olai/plugin-api"
 import { ConfigurationWatch, Directory, Kinds, Offers, Ops, opsEvents, Vault, VaultSettings, vaultEvents } from "@olai/plugin-api/services"
 import { make as makeOps, type VaultSettings as Settings } from "@olai/ops"
 import { NodeServices } from "@effect/platform-node"
-import { Deferred, Effect, Stream } from "effect"
+import { Deferred, Effect, PubSub, Stream } from "effect"
 import { opsDoor } from "./ops-door.ts"
 import { openDirectory } from "./directory.ts"
 import { Config } from "./format.ts"
@@ -75,11 +75,21 @@ export default definePlugin({
      *  apply, not the file's value. */
     const watch = yield* ConfigurationWatch
     let format = (watch.current()?.rows.get(name)?.config as Partial<Config> | undefined)?.format ?? config.format
-    yield* Effect.forkScoped(Stream.runForEach(watch.changes, (reading) => Effect.sync(() => {
+    /** THE NAME IN FORCE, and the event that says it moved. The replay is what
+     *  makes a late reader see the value that stands; the watch below publishes
+     *  after it has assigned, so a reader of `changes` reads the new name. */
+    const liveFormat = yield* Effect.acquireRelease(
+      PubSub.unbounded<string>({ replay: 1 }),
+      PubSub.shutdown,
+    )
+    yield* PubSub.publish(liveFormat, format)
+    yield* Effect.forkScoped(Stream.runForEach(watch.changes, (reading) => Effect.suspend(() => {
       const live = (reading?.rows.get(name)?.config as Partial<Config> | undefined)?.format
-      if (live !== undefined) format = live
+      if (live === undefined || live === format) return Effect.void
+      format = live
+      return PubSub.publish(liveFormat, live).pipe(Effect.asVoid)
     })))
-    yield* offers.own("outline-row", () => () => format)
+    yield* offers.own("outline-row", () => ({ current: () => format, changes: Stream.fromPubSub(liveFormat) }))
     const say = yield* emitter
     const directory = yield* openDirectory(settings.root, codecFor(settings.kinds, settings.claims, heardBy(say)), settings.runtime)
     const refusals = opsEvents()
