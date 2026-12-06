@@ -29,8 +29,8 @@
  * readout carries `presentingDown` — kolu's grace-windowed "not live"
  * (kolu#2312) — so a drop the wire heals in well under a second never presents
  * the card, and `retired` presents at once. The page's FIRST composition — the
- * page loading its plugins — is the exception (`wire.ts`'s `rosterChanging`,
- * handed in only until the page has followed its first roster): it freezes
+ * page loading its plugins — is the exception (`wire.ts`'s `loadingPlugins`,
+ * latched by `./freeze.ts`): it freezes
  * IMMEDIATELY, and that is load-bearing, not conservative, because the freeze
  * is also the owner of the keyboard hand-back ({@link handBackFocus}).
  *
@@ -99,78 +99,19 @@
  */
 import { TESTID } from "@olai/web/client/testids.ts"
 import { reloadForUpdate } from "@kolu/surface-app/lifecycle"
-import { createEffect, createMemo, onCleanup, Show, type Accessor } from "solid-js"
+import { createEffect, onCleanup, Show } from "solid-js"
 import type { LinkEvent } from "@olai/log/link"
 
+import type { Freeze } from "./freeze.ts"
 import { handBackFocus, withOfflineFocus, type FocusMemory } from "./focus.ts"
-import { reachable } from "./reaching.ts"
-import { frozenLookOf, isFrozen, type SurfaceReadout } from "./status.ts"
+import { frozenLookOf, type SurfaceReadout } from "./status.ts"
 import { Reload } from "../Reload.tsx"
-
-/** THE FREEZE, as the frame holds it — what the outage card paints, and what
- *  the plugin card (`./PluginChange.tsx`) steps aside for: while the outage
- *  card is up it owns the page, its Reload included. */
-export interface Freeze {
-  /** The down was this page's own first composition (see {@link createFreeze}). */
-  readonly urged: Accessor<boolean>
-  /** The outage card is up. */
-  readonly frozen: Accessor<boolean>
-}
-
-/**
- * The freeze, as one bit — the reachability rule, read from the one module
- * that holds it, so the overlay and the doors cannot disagree about whether the
- * wire carries a question. Made by the frame that mounts both cards, under its
- * owner, so each card reads the same answer.
- *
- * MEMOS, because the effects that read them are the whole of what they drive
- * and what they are derived from moves far more often than they do: a readout
- * carries the ATTEMPT COUNT while the wire is reconnecting, so a plain
- * function had the effects tracking every field of it — and one unregistered
- * and re-registered the window's keydown swallower on every attempt,
- * mid-freeze, for a boolean that had not moved
- * (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.1).
- *
- * The RULE lives in `./status.ts`'s `isFrozen`, so the test that holds the
- * grace honest reads the same predicate the overlay paints. It is the
- * READOUT's `presentingDown` (kolu#2312) plus the latch below — no local
- * `gracedDown`, no list of the states that are graced here.
- *
- * TWO KINDS OF DOWN, and only one is held back:
- *
- *   - the page's first composition is a KNOWN, SELF-INFLICTED down
- *     (`rosterChanging`, handed in only until the page has followed its first
- *     roster). The page must be frozen for the whole of it — that is also
- *     what makes the keyboard hand-back ({@link handBackFocus}) belong to it.
- *   - a drop nobody asked for is the readout's own bit: the framework holds
- *     the card back until the down-state has PRESENTED
- *     (`DISCONNECT_OVERLAY_GRACE_MS`), so the half-open watchdog recovering
- *     or a Wi-Fi roam never flashes it.
- *
- * The urging is LATCHED for the WHOLE down: `rosterChanging` goes false when
- * the composition resolves, which can be a moment before the readout says
- * `live`; without the latch the overlay would close that moment and reopen if
- * the grace had not elapsed. Cleared only when the wire is reachable again.
- * Derived, latch and all: the answer is the composition's news over the one
- * the memo last gave. Nothing writes it.
- *
- * The doors that ask questions keep reading `reachable` instantaneously
- * (`./reaching.ts`), which is the half of the split worth keeping: a call and
- * a full-screen alarm want different patience.
- */
-export const createFreeze = (readout: Accessor<SurfaceReadout>, rosterChanging: Accessor<boolean>): Freeze => {
-  const urged = createMemo<boolean>((was = false) =>
-    reachable(readout()) ? false : rosterChanging() || was
-  )
-  const frozen = createMemo(() => isFrozen(readout(), urged()))
-  return { urged, frozen }
-}
 
 export function Offline(props: {
   readonly readout: SurfaceReadout
   readonly memory: FocusMemory
-  /** The freeze this card paints ({@link createFreeze}), made by the frame
-   *  that mounts it beside the plugin card. */
+  /** The freeze this card paints (`./freeze.ts`), made by the frame that
+   *  mounts it beside the plugin card. */
   readonly freeze: Freeze
   /**
    * SAY THE CARD in the connection's diary: up, which state put it there,

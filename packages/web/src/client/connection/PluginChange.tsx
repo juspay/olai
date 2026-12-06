@@ -12,7 +12,7 @@
  *
  * ## Up while the change is in flight, and a moment longer if it took a key
  *
- * Up exactly while `../wire.ts`'s `pluginsChanging` holds — a roster change
+ * Up exactly while `../wire.ts`'s `switchingPlugins` holds — a roster change
  * in flight on a page that has composed once (the first composition is the
  * page load, which is the outage card's). Input is stopped at the window for
  * as long as it is up: a key, a press or an edit sent to the page while its
@@ -83,11 +83,11 @@ const browsers = (event: KeyboardEvent): boolean =>
   event.ctrlKey || event.metaKey || event.altKey || /^F\d{1,2}$/.test(event.key)
 
 export function PluginChange(props: {
-  /** Whether a plugin change is in flight (`../wire.ts`'s `pluginsChanging`).
+  /** Whether a plugin change is in flight (`../wire.ts`'s `switchingPlugins`).
    *  Passed in for `./Offline.tsx`'s reason: `../wire.ts` dials at module
    *  scope, and the frame that mounts this already holds it. */
   readonly changing: Accessor<boolean>
-  /** Whether the outage card is up (`./Offline.tsx`'s {@link Freeze}): it owns
+  /** Whether the outage card is up (`./freeze.ts`'s `frozen`): it owns
    *  the page while it is, and this card is down. */
   readonly outage: Accessor<boolean>
   readonly memory: FocusMemory

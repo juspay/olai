@@ -140,14 +140,20 @@ const live = await connectSurfaces({
   retired: () => diary.retired(),
 })
 
+/** WHAT A TAB FOLLOWS, from one roster frame: the running rows, and how many
+ *  times the sign-in provider has been offered (`PluginRoster.upgrade`). One
+ *  frame, so the two are held, compared and written together. */
+interface Following {
+  readonly rows: ReadonlyArray<Named>
+  readonly upgrade: number | undefined
+}
+const signatureFor = (one: Following): string => signatureOf(one.rows, one.upgrade)
+
 /** THE ROSTER THIS TAB HAS ACTUALLY COMPOSED — one value read by both the
  * redial guard and the restart set, so the two cannot disagree. A failed redial
  * leaves it where it was; `undefined` is "nothing composed yet", which is also
  * what an explicit retry asks for. */
-let composedRows: ReadonlyArray<Named> | undefined
-/** ...and which mount of the row that signs a socket in it composed under
- *  (`PluginRoster.upgrade`), written with it. */
-let composedUpgrade: number | undefined
+let composed: Following | undefined
 
 /**
  * BRING THE WIRE INTO LINE WITH THE ROSTER — load, dial, then mount.
@@ -195,7 +201,7 @@ const [rosterSettled, setRosterSettled] = createSignal<string | undefined>(undef
 /** The roster the serve wants, as a signature. Assigned by the root below,
  *  which is where the cell this page follows is subscribed. */
 let wantedSignature: Accessor<string | undefined> = () => undefined
-export const rosterChanging = (): boolean => {
+const rosterChanging = (): boolean => {
   if (rosterRuns() > 0) return true
   const want = wantedSignature()
   return want !== undefined && want !== rosterSettled()
@@ -206,15 +212,16 @@ export const rosterChanging = (): boolean => {
  *  the first published roster can differ from it only in the mount counts the
  *  boot selection cannot know, which is page load, not a plugin change. */
 const [rosterFollowed, setRosterFollowed] = createSignal(false)
+/** THE PAGE LOADING ITS PLUGINS: a roster change before the first published
+ *  roster is followed — the outage card's to draw (`./connection/freeze.ts`). */
+export const loadingPlugins = (): boolean => rosterChanging() && !rosterFollowed()
 /**
  * A PLUGIN CHANGE IN FLIGHT on a page that has composed once — what the
- * plugin card (`./connection/PluginChange.tsx`) is up for. Until the first
- * published roster is followed the page is loading, and that is the outage
- * card's to draw (`./connection/Offline.tsx`); every roster change after it is
- * a person, or another tab, changing which plugins run. (`rosterSettled` is
- * first written when the BOOTSTRAP composition ends, which is still the load.)
+ * plugin card (`./connection/PluginChange.tsx`) is up for: a person, or
+ * another tab, changing which plugins run. (`rosterSettled` is first written
+ * when the BOOTSTRAP composition ends, which is still the load.)
  */
-export const pluginsChanging = (): boolean => rosterChanging() && rosterFollowed()
+export const switchingPlugins = (): boolean => rosterChanging() && rosterFollowed()
 
 /** Hold the freeze for an imperative redial — a retry, or the bootstrap. */
 const whileRosting = async (run: () => Promise<void>): Promise<void> => {
@@ -226,10 +233,10 @@ const whileRosting = async (run: () => Promise<void>): Promise<void> => {
   }
 }
 
-const rerost = async (want: ReadonlyArray<Named>, upgrade: number | undefined): Promise<void> => {
-  const signature = signatureOf(want, upgrade)
+const rerost = async (want: Following): Promise<void> => {
+  const signature = signatureFor(want)
   // ONE AT A TIME, and it is the roster's own shape that makes this reachable
-  // rather than theoretical. `composedRows` is only written on SUCCESS — which
+  // rather than theoretical. `composed` is only written on SUCCESS — which
   // is right, because a failed redial must leave the next frame free to try
   // again — so between the first frame and its redial resolving, the guard the
   // loop reads still says the old roster. A second frame in that window (a
@@ -243,7 +250,7 @@ const rerost = async (want: ReadonlyArray<Named>, upgrade: number | undefined): 
   // roster the server has already moved off — silently, since nothing would
   // republish to correct it. Chaining costs one more redial in a window that
   // is one round trip wide.
-  const mine = inFlight.then(() => rerostNow(want, upgrade, signature), () => rerostNow(want, upgrade, signature))
+  const mine = inFlight.then(() => rerostNow(want, signature), () => rerostNow(want, signature))
   inFlight = mine.then(() => {}, () => {})
   try {
     await mine
@@ -287,16 +294,14 @@ export const useBrowserRows = (built: ReadonlyArray<BrowserRow>): void => {
  * cannot re-enable a row which a newer roster switched off. */
 let receivedRoster = false
 let boot: ReturnType<typeof bootStatus> | undefined
-let selectedRows: ReadonlyArray<Named> = []
-let selectedUpgrade: number | undefined
+let selected: Following = { rows: [], upgrade: undefined }
 export const useBootStatus = (status: ReturnType<typeof bootStatus>): void => { boot = status }
 /** An explicit retry retains the host's last selection and does not restart
  * surviving activations. Failed imports and failed activations get another try. */
 export const retryBrowser = async (): Promise<void> => {
-  composedRows = undefined
-  composedUpgrade = undefined
+  composed = undefined
   if (!receivedRoster) return bootstrapBrowser()
-  await whileRosting(() => rerost(selectedRows, selectedUpgrade))
+  await whileRosting(() => rerost(selected))
 }
 export const bootstrapBrowser = async (): Promise<void> => {
   try {
@@ -304,7 +309,7 @@ export const bootstrapBrowser = async (): Promise<void> => {
       authoritative: () => receivedRoster,
       request: () => fetch(BROWSER_BOOT_PATH, { cache: "no-store", signal: AbortSignal.timeout(5000) }),
       // No roster has answered yet, so nothing says a row signs sockets in.
-      apply: (selected) => whileRosting(() => rerost(selected.map((id) => ({ id, chunk: null })), undefined)),
+      apply: (ids) => whileRosting(() => rerost({ rows: ids.map((id) => ({ id, chunk: null })), upgrade: undefined })),
     })
   } catch (error) {
     if (receivedRoster) return
@@ -315,13 +320,13 @@ export const bootstrapBrowser = async (): Promise<void> => {
 
 let inFlight: Promise<void> = Promise.resolve()
 
-const rerostNow = async (want: ReadonlyArray<Named>, upgrade: number | undefined, signature: string): Promise<void> => {
+const rerostNow = async (want: Following, signature: string): Promise<void> => {
   // ...and once it is our turn, the answer may already be the one on the wire:
   // the frame ahead of us in the queue may have been for the same roster.
-  if (composedRows !== undefined && signature === signatureOf(composedRows, composedUpgrade)) return
+  if (composed !== undefined && signature === signatureFor(composed)) return
   try {
     const { loaded: halves, failed, reloadRequired } = await loadRows(
-      want.flatMap((one) => {
+      want.rows.flatMap((one) => {
         // A PLUGIN THE VAULT DEFINES is fetched from the serve that compiled
         // it, and held to the word the roster names it by (`heldToWord`);
         // everything else is a chunk of this bundle, and a name with
@@ -357,7 +362,7 @@ const rerostNow = async (want: ReadonlyArray<Named>, upgrade: number | undefined
     // `./connection/signature.ts`'s `refreshesConnection`). Any other plugin
     // change keeps the connection, and every subscription on it, standing. A
     // replacement still connecting already reads them on its own next open.
-    if (refreshesConnection(composedUpgrade, upgrade) && live.connectionEpoch() === established && live.link.wire.status() === "open") {
+    if (refreshesConnection(composed?.upgrade, want.upgrade) && live.connectionEpoch() === established && live.link.wire.status() === "open") {
       // forceReconnect only initiates a close. An arriving provider (identity
       // in particular) may ask immediately when composed, so do not mount it
       // against the closing socket. Bound the wait so an unreachable server
@@ -389,7 +394,7 @@ const rerostNow = async (want: ReadonlyArray<Named>, upgrade: number | undefined
     // composed, so a redial that failed or was superseded still carries the
     // whole movement into the retry. The one diagnostic for a moving frame is
     // this list, the same value the composition acts on.
-    const restart = restartRows(composedRows ?? [], want)
+    const restart = restartRows(composed?.rows ?? [], want.rows)
     diary.say({ _tag: "Roster", restarting: restart.slice(0, 64).map((name) => clip(name, 64)) })
     await composeTo(
       halves,
@@ -398,8 +403,7 @@ const rerostNow = async (want: ReadonlyArray<Named>, upgrade: number | undefined
       reloadRequired,
       new Set(restart),
     )
-    composedRows = want
-    composedUpgrade = upgrade
+    composed = want
     const failedReports = [...browserReports()].filter(([, report]) => report.state === "failed")
     const failures = failedReports.map(([name]) => name)
     if (failures.length) boot?.failed(`Some plugins couldn't start: ${failures.join(", ")}.`
@@ -546,25 +550,26 @@ runWithOwner(null, () => createRoot(() => {
     const want = wanted()
     return want === undefined ? undefined : signatureOf(want, upgrade())
   }, { name: "roster-signature" })
+  /** The page has followed the roster it was sent: the first-roster wait is
+   *  over, and every roster change from here is a plugin change. */
+  const followedRoster = (): void => {
+    settle()
+    setRosterFollowed(true)
+  }
   createEffect(
-    () => ({ want: wanted(), signs: upgrade() }),
-    ({ want, signs }) => {
-      if (want === undefined) return
+    () => ({ rows: wanted(), upgrade: upgrade() }),
+    ({ rows, upgrade: signs }) => {
+      if (rows === undefined) return
       receivedRoster = true
-      selectedRows = want
-      selectedUpgrade = signs
-      if (composedRows !== undefined && signatureOf(want, signs) === signatureOf(composedRows, composedUpgrade)) {
+      selected = { rows, upgrade: signs }
+      if (composed !== undefined && signatureFor(selected) === signatureFor(composed)) {
         // A config value moved in a row that handles its own updates, or a
         // republish that says nothing new. Keeping the wire is the point: every
         // standing subscription on the page survives.
-        settle()
-        setRosterFollowed(true)
+        followedRoster()
         return
       }
-      void rerost(want, signs).then(() => {
-        settle()
-        setRosterFollowed(true)
-      })
+      void rerost(selected).then(followedRoster)
     },
     // NAMED, because this one has no component above it: a diagnostic about a
     // detached scope says "effect" and nothing else without it.

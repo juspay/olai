@@ -55,18 +55,14 @@
  *
  * THE FOURTH IS NOT MODAL: the plugin card (`connection/PluginChange.tsx`), up
  * while this page changes which plugins it runs. It is a `popover="manual"`,
- * which enters the top layer without making anything inert — a modal's way in
- * and out restyles the whole document, twice per switch — so its promise that
- * nothing underneath is touched is kept by listeners on the WINDOW rather than
- * by the browser. That is also why a modal standing underneath it does not
- * open a hole: the palette, open when a switch begins, makes the popover inert
- * and so untouchable, but the window hears every press and key before the
- * palette does. It enters on a roster frame, a MESSAGE, so it stands over
- * whatever was open, and no gesture can open anything over it: it stops every
- * gesture. The ONE thing that enters while it stands is the offline freeze,
- * which arrives on the connection's news rather than a gesture — and the
- * plugin card steps down for it, stopping nothing, so the freeze's Reload can
- * be pressed. It is shown with `showPopover`, not `showModal`, and is on
+ * shown with `showPopover`: it enters the top layer, makes nothing inert, and
+ * keeps its promise that nothing underneath is touched with listeners on the
+ * WINDOW (its own header says why a modal was the wrong tool). It enters on a
+ * roster frame, a MESSAGE, so it stands over whatever was open, and no
+ * gesture can open anything over it: it stops every gesture. The ONE thing
+ * that enters while it stands is the offline freeze, which arrives on the
+ * connection's news rather than a gesture — and the plugin card steps down for
+ * it, stopping nothing, so the freeze's Reload can be pressed. It is on
  * neither of the sweep's lists below.
  *
  * **NOTHING ENTERS OVER THE FREEZE**, and it is worth saying why rather than
