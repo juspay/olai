@@ -61,7 +61,8 @@ import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createAgentPalette } from "./browser/agents/AgentPalette.ts"
 import { openSay } from "./browser/agents/say.tsx"
 import { navigation as navigationService, paletteAdapters, paletteControl } from "olai-plugin-navigation/contract"
-import { holdNavigation, holdPalette, navigation as heldNavigation } from "./browser/navigation.ts"
+import { holdDrawnChats, holdNavigation, holdPalette, navigation as heldNavigation } from "./browser/navigation.ts"
+import { drawnChats } from "./browser/agents/drawn.ts"
 import { holdFaces } from "./browser/faces.ts"
 import { readings } from "olai-plugin-search/reading"
 import { holdReading } from "./browser/search.ts"
@@ -313,6 +314,11 @@ export const components = {
     yield* Effect.acquireRelease(Effect.sync(() => holdPalette(control)), stop => Effect.sync(stop))
     const router = yield* navigationService
     yield* Effect.acquireRelease(Effect.sync(() => holdNavigation(router)), stop => Effect.sync(stop))
+    // WHICH PANE DRAWS EACH CHAT, kept once for the page and told to a row
+    // only when its own key's pane moves (`./browser/agents/drawn.ts`). Its
+    // root is this component's, let go with it.
+    const drawn = yield* Effect.acquireRelease(Effect.sync(() => drawnChats(router)), made => Effect.sync(made.dispose))
+    yield* Effect.acquireRelease(Effect.sync(() => holdDrawnChats(drawn)), stop => Effect.sync(stop))
     yield* (yield* Offers).own(BESIDE, () => ({
       open: ({ item, from }) => {
         // THE PANES ARE READ WHERE THE GESTURE IS. This door is a VERB, called

@@ -55,3 +55,23 @@ export const besideIn = (routes: ReadonlyArray<Route>, key: string, here: number
   return at === null || at === here ? null : at
 }
 
+/** {@link drawnIn} FOR EVERY KEY AT ONCE: each chat a pane draws, by its
+ *  item's key, to the leftmost pane whose page it is. One walk over the
+ *  panes, so a page can keep every answer in one place and tell each reader
+ *  only when its own moved (`./drawn.ts`). */
+export const drawnByKey = (routes: ReadonlyArray<Route>): ReadonlyMap<string, number> => {
+  const drawn = new Map<string, number>()
+  routes.forEach((route, at) => {
+    const item = chatPage.value(route)
+    if (item === null) return
+    const key = itemKey(item)
+    if (!drawn.has(key)) drawn.set(key, at)
+  })
+  return drawn
+}
+
+/** {@link besideIn}'s last rule, over an answer already found: the pane that
+ *  draws is told `null`. */
+export const besideOf = (at: number | undefined, here: number): number | null =>
+  at === undefined || at === here ? null : at
+

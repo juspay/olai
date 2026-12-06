@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test"
 import type { AgentItem } from "@olai/format"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 
-import { besideIn, drawnIn } from "./beside.ts"
+import { besideIn, besideOf, drawnByKey, drawnIn } from "./beside.ts"
 import { chatRouteOf } from "./route.ts"
 
 const NOTE: AgentItem = { kind: "note", path: "notes/plan.md" }
@@ -53,5 +53,30 @@ describe("the pane a chat is drawn in", () => {
   test("with no pane drawing it, nothing is beside", () => {
     expect(besideIn([], "install", 0)).toBeNull()
     expect(besideIn([atFile("house.olai")], "install", 0)).toBeNull()
+  })
+})
+
+// THE RULE FOR EVERY KEY AT ONCE is the same rule: over every layout the cases
+// above use, each key's answer is `drawnIn`'s, and seen from each pane it is
+// `besideIn`'s.
+describe("every chat's pane at once", () => {
+  const layouts: ReadonlyArray<ReadonlyArray<Route>> = [
+    [atFile("notes/plan.md"), chat(NOTE)],
+    [chat(NODE), atFile("house.olai")],
+    [atFile("notes/plan.md"), zoomNode("install")],
+    [zoomNode("install"), atFile("house.olai")],
+    [chat(NOTE)],
+    [chat(NOTE), chat(NOTE)],
+    [chat(NODE), chat(NOTE), chat(NODE)],
+    [atFile("house.olai")],
+    [],
+  ]
+  const keys = ["/notes/plan.md", "install", "elsewhere"]
+  test.each(layouts.map((routes) => [routes.length, routes] as const))("a layout of %i panes", (_, routes) => {
+    const all = drawnByKey(routes)
+    for (const key of keys) {
+      expect(all.get(key) ?? null).toBe(drawnIn(routes, key))
+      for (let here = 0; here <= routes.length; here++) expect(besideOf(all.get(key), here)).toBe(besideIn(routes, key, here))
+    }
   })
 })
