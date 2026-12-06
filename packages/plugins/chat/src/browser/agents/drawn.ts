@@ -17,8 +17,7 @@
  * drawn outside every lane asks) lives as long as this does. Everything is
  * under the root made here, which the chat row's activation disposes.
  */
-import { createEffect, createProjection, createRoot, getOwner, runWithOwner } from "solid-js"
-import type { Navigation } from "olai-plugin-navigation/contract"
+import { type Accessor, createEffect, createProjection, createRoot, getOwner, runWithOwner } from "solid-js"
 import type { Router } from "olai-plugin-navigation/routing"
 
 import { drawnByKey } from "./beside.ts"
@@ -26,13 +25,16 @@ import { drawnByKey } from "./beside.ts"
 /** The leftmost pane drawing each chat, by its item's key. */
 export type Drawn = Readonly<Record<string, number>>
 
+/** What this reads of the page's router: its own panes, and its lanes. */
+export type Laned = Router & { readonly lanes: Accessor<ReadonlyArray<Router>> }
+
 export interface DrawnChats {
   /** The store for the layout `router` draws. */
   readonly of: (router: Router) => Drawn
   readonly dispose: () => void
 }
 
-export const drawnChats = (nav: Navigation): DrawnChats =>
+export const drawnChats = (nav: Laned): DrawnChats =>
   runWithOwner(null, () => createRoot((dispose) => {
     const owner = getOwner()
     const kept = new Map<Router, { readonly drawn: Drawn; readonly dispose: () => void }>()

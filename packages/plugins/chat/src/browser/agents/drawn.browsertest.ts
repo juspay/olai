@@ -11,14 +11,13 @@
 
 import { expect, test } from "bun:test"
 import { createEffect, createRoot, createSignal, flush, type Accessor } from "solid-js"
-import type { Navigation } from "olai-plugin-navigation/contract"
 import { PaneProvider } from "olai-plugin-navigation/pane"
 import { atFile, type Route } from "olai-plugin-navigation/routes"
 import { RouterProvider, type Router } from "olai-plugin-navigation/routing"
 
 import { holdDrawnChats } from "../navigation.ts"
 import { useBeside } from "./ChatBeside.tsx"
-import { drawnChats } from "./drawn.ts"
+import { drawnChats, type Laned } from "./drawn.ts"
 import { chatRouteOf } from "./route.ts"
 
 const KEYS = Array.from({ length: 40 }, (_, at) => `node-${at}`)
@@ -30,7 +29,7 @@ test("a pane moving to one chat's page wakes the row asking about that chat alon
   const [right, setRight] = createSignal<Route>(atFile("yard.olai"))
   const panes = (): ReadonlyArray<{ readonly id: string; readonly route: Accessor<Route> }> =>
     [{ id: "left", route: left }, { id: "right", route: right }]
-  const router = { panes, lanes: () => [] } as unknown as Navigation & Router
+  const router = { panes, lanes: () => [] } as unknown as Laned
   const asked = new Map<string, number>(KEYS.map((key) => [key, 0]))
   const answers = new Map<string, number | null>()
   // MADE AND HELD AS THE ACTIVATION DOES: the store in a root of its own, the
