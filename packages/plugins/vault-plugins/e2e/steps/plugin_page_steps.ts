@@ -771,10 +771,17 @@ Then("the plugin {string} has written {string}", async function (this: OlaiWorld
 
 /** THE REQUEST FOR A VAULT PLUGIN'S BROWSER HALF (`../../src/route.ts`'s
  *  `<name>-<version>.js`), whatever version it is. Not the files beside it:
- *  the half is the one request the page waits on. */
-const halfOf = (word: string): RegExp =>
-  new RegExp(`${PLUGIN_CHUNK_PREFIX.replace(/[/]/g, "\\/")}${word}-[^/?]+\\.js(\\?|$)`)
+ *  the half is the one request the page waits on. Matched on the URL's path
+ *  rather than by a pattern built from the word, so nothing in the word or
+ *  the prefix is read as pattern syntax. */
+const isHalfOf = (word: string) => (url: URL): boolean => {
+  const start = `${PLUGIN_CHUNK_PREFIX}${word}-`
+  const path = url.pathname
+  return path.startsWith(start) && path.endsWith(".js") && !path.slice(start.length).includes("/")
+}
 const heldKey = (word: string): string => `plugin:${word}`
+/** The matcher a hold registered, so the same one is removed. */
+const holding = new WeakMap<OlaiWorld, Map<string, (url: URL) => boolean>>()
 
 /** SIT ON IT, so a scenario can stand inside the page's change of plugins —
  *  the page asks for the half and waits for it, and the change is not done
@@ -782,7 +789,11 @@ const heldKey = (word: string): string => `plugin:${word}`
 Given("the browser half of the plugin {string} is held up", async function (this: OlaiWorld, word: string) {
   const held: Route[] = []
   this.heldChunks.set(heldKey(word), held)
-  await this.page.route(halfOf(word), (route) => { held.push(route) })
+  const matches = isHalfOf(word)
+  const mine = holding.get(this) ?? new Map<string, (url: URL) => boolean>()
+  mine.set(word, matches)
+  holding.set(this, mine)
+  await this.page.route(matches, (route) => { held.push(route) })
 })
 
 /** THE PAGE IS WAITING ON IT: the request has been made and is being held,
@@ -792,17 +803,19 @@ Then("the page has asked for the browser half of the plugin {string}", async fun
   assert.ok(held !== undefined, `nothing is holding "${word}"'s browser half up`)
   await this.waitUntil(
     () => Promise.resolve(held.length > 0),
-    `the page to ask for "${word}"'s browser half (${halfOf(word)}); the plugin code it did fetch: ${
+    `the page to ask for "${word}"'s browser half (${PLUGIN_CHUNK_PREFIX}${word}-<version>.js); the plugin code it did fetch: ${
       JSON.stringify(this.requests.filter((one) => one.includes(PLUGIN_CHUNK_PREFIX)))}`,
   )
 })
 
 When("the browser half of the plugin {string} arrives", async function (this: OlaiWorld, word: string) {
   const held = this.heldChunks.get(heldKey(word))
-  assert.ok(held !== undefined && held.length > 0, `the page has not asked for "${word}"'s browser half, so letting it through proves nothing`)
+  const matches = holding.get(this)?.get(word)
+  assert.ok(held !== undefined && held.length > 0 && matches !== undefined, `the page has not asked for "${word}"'s browser half, so letting it through proves nothing`)
   // LET THROUGH, THEN STOP HOLDING: a route still pending when its handler is
   // removed is handled by the removal, and a `continue` after that throws.
   for (const route of held) await route.continue()
   this.heldChunks.set(heldKey(word), [])
-  await this.page.unroute(halfOf(word))
+  holding.get(this)?.delete(word)
+  await this.page.unroute(matches)
 })
