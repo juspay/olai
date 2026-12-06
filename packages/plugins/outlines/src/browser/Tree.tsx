@@ -75,7 +75,7 @@ import { dressed } from "./faces.ts"
  */
 import { TESTID } from "olai-plugin-outlines/testids"
 import { isOverdue, type Row, shownRecord } from "@olai/format"
-import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch, untrack } from "solid-js"
 
 import { Aside } from "./Aside.tsx"
 import { blockedIds, WAITING_DIM } from "./blocked.ts"
@@ -210,16 +210,20 @@ export function Tree(props: {
  * The whole of this component is that one line. `Row.key` is a fact about a
  * PLACE in the document, and three things this row holds are leased under it
  * rather than minted here (the forms its pickers draft into, `./date/memory.
- * tsx`) — which is a lease taken in a body, before anything is drawn. A key
- * read off the row there is a read of a value off the wire inside a scope
- * that tracks nothing, so it could never update (Solid's own
- * STRICT_READ_UNTRACKED), and the lease would be the first row's forever.
+ * tsx`) — which is a lease taken in a body, before anything is drawn.
  *
- * Read HERE it is a `<Show>`'s condition, which is a tracking scope, and
- * `keyed` makes the answer a plain string: the row below is the row AT that
- * key, and a key that moved is a different row with its own lease. That is
- * also what was true all along — the `<For>` above keys by exactly this —
- * said in a way the runtime can hold this file to.
+ * READ ONCE, ON PURPOSE. Every `<Branch>` is drawn by a `<For>` keyed by this
+ * same `Row.key`, so the key cannot change under one: a row whose key moved
+ * is a different entry of that `<For>`, with its own `Branch` and its own
+ * lease. `untrack` says the read is the deliberate one-time read it is
+ * (Solid's STRICT_READ_UNTRACKED is about a read that silently never
+ * updates; this one has nothing to update to).
+ *
+ * It used to be a keyed `<Show>` over the key, which said the same thing
+ * reactively — and made every row a function rather than a node, so the
+ * list's own insert read each row as a source of its own: a 2,000-row outline
+ * was one effect tracking 2,000 sources (HUGE_FAN_IN). Returned as the `<li>`
+ * it is, a row is a node the list holds, and the list tracks only its `<For>`.
  */
 function Branch(props: {
   readonly row: Row
@@ -230,11 +234,7 @@ function Branch(props: {
    *  knows. It buys exactly one thing, which is what a SECTION is. */
   readonly depth: number
 }) {
-  return (
-    <Show when={props.row.key} keyed>
-      {(key) => <BranchAt row={props.row} rowKey={key} depth={props.depth} />}
-    </Show>
-  )
+  return <BranchAt row={props.row} rowKey={untrack(() => props.row.key)} depth={props.depth} />
 }
 
 function BranchAt(props: {
