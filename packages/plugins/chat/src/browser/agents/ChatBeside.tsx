@@ -31,7 +31,7 @@ import { type AgentItem, itemKey } from "@olai/format"
 import { useHere, useRouter, type Router } from "olai-plugin-navigation/routing"
 
 import { TESTID } from "../../testids.ts"
-import { besideIn, besideOf, drawnIn } from "./beside.ts"
+import { besideOf, drawnIn } from "./beside.ts"
 import { drawnChatsOf } from "../navigation.ts"
 import { chatRouteOf } from "./route.ts"
 import { LINE_VERB } from "./verb.ts"
@@ -65,16 +65,14 @@ export const showPane = (router: Router, index: number): void => {
  *
  *  READ FROM THE PAGE'S STORE, by this key alone (`./drawn.ts`), so a row
  *  wakes when its own chat's pane moves rather than whenever any pane does.
- *  The store is chat's `navigation` component's; a page drawn while that is
- *  not up asks the panes itself. */
+ *  The store is chat's `navigation` component's, which stands on the same
+ *  services as the router this reads; until it is held — the moment between
+ *  the two coming up — no pane is known to draw the chat, and the row draws
+ *  it itself. */
 export const useBeside = (key: Accessor<string>): Accessor<number | null> => {
   const router = useRouter()
   const here = useHere()
-  return createMemo(() => {
-    const drawn = drawnChatsOf()
-    if (drawn === undefined) return besideIn(router.panes().map((pane) => pane.route()), key(), here())
-    return besideOf(drawn.of(router)[key()], here())
-  })
+  return createMemo(() => besideOf(drawnChatsOf()?.of(router)[key()], here()))
 }
 
 /**
