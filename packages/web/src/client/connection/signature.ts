@@ -26,8 +26,8 @@ export interface Named {
  * the same generation is deliberately the same signature — a value a row
  * handles itself must not cost the page a redial.
  *
- * ...and one fact about the CONNECTION: `upgrade`, which mount of the sign-in
- * provider is standing (`@olai/surface`'s `PluginRoster`). Absent and 0 are
+ * ...and one fact about the CONNECTION: `upgrade`, how many times the sign-in
+ * provider has been offered (`@olai/surface`'s `PluginRoster`). Absent and 0 are
  * the same answer — no row provides it — so a roster without one keeps the
  * signature it always had. */
 export const signatureOf = (names: ReadonlyArray<Named>, upgrade?: number): string =>
@@ -38,8 +38,8 @@ export const signatureOf = (names: ReadonlyArray<Named>, upgrade?: number): stri
 /**
  * WHETHER THE OPEN SOCKET MUST BE REPLACED for a roster change that dials
  * nothing new: a socket keeps what its upgrade resolved through the sign-in
- * provider, so a socket accepted under one mount of it is refreshed when
- * another mount stands, or none, and kept otherwise. Every other plugin
+ * provider, so a socket accepted under one offer of it is refreshed when
+ * another offer stands, or none, and kept otherwise. Every other plugin
  * change leaves the connection as it is. Absent reads as 0 on either side.
  */
 export const refreshesConnection = (composed: number | undefined, wanted: number | undefined): boolean =>

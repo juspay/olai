@@ -46,10 +46,10 @@ export interface PluginRuntime {
   readonly reread: Effect.Effect<void>
   readonly switched: () => ReadonlySet<string>
   readonly catalogs?: () => ReadonlyArray<import("@olai/plugin-api/services").Catalog>
-  /** WHICH MOUNT OF THE SIGN-IN PROVIDER IS STANDING — the row whose headers
-   *  and person a socket keeps from its upgrade (`./serve.ts`'s
-   *  `upgradeHeaders`) — counted by the serve, which reads that provider
-   *  (`./signings.ts`); `undefined` while none provides it. The roster
+  /** HOW MANY TIMES THE SIGN-IN PROVIDER HAS BEEN OFFERED — the row whose
+   *  headers and person a socket keeps from its upgrade (`./serve.ts`'s
+   *  `upgradeHeaders`) — counted by the serve from that provider's
+   *  registrations (`./signings.ts`); `undefined` while none provides it. The roster
    *  carries it as `upgrade`. */
   readonly upgrade?: () => number | undefined
 }

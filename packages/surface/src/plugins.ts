@@ -665,8 +665,9 @@ export const PluginRoster = Schema.Struct({
    *  plugins at all — `olai surface`, the headless faces, every server test —
    *  which composes no sibling surface and so has no roster to be about. */
   built: Schema.Array(BuiltPlugin),
-  /** WHICH MOUNT OF THE SIGN-IN PROVIDER IS STANDING — a count of the
-   *  providing row's mounts — or absent while no row provides it. A socket
+  /** HOW MANY TIMES THE SIGN-IN PROVIDER HAS BEEN OFFERED — the providing
+   *  row offers it again when switched on or restarted by a settings edit —
+   *  or absent while no row provides it. A socket
    *  keeps what its upgrade resolved (the headers and the person made of
    *  them), so this is the one fact about the CONNECTION a plugin change can
    *  move: a tab replaces its open socket when this number moves, and keeps

@@ -351,7 +351,7 @@ const rerostNow = async (want: ReadonlyArray<Named>, upgrade: number | undefined
       redialling()
     }
     // Kolu skips an unchanged surface map, and the socket stays as it is —
-    // unless the row that signs a socket in was mounted again: the trusted
+    // unless the row that signs a socket in offered its service again: the trusted
     // headers are read when a socket is accepted, so an unchanged, open
     // socket is refreshed for its next accept to read them (`upgrade`,
     // `./connection/signature.ts`'s `refreshesConnection`). Any other plugin
@@ -490,8 +490,8 @@ runWithOwner(null, () => createRoot(() => {
   // nothing about which plugins are running, and dialling none of them
   // because of it would be this page inventing a policy.
   const built = createMemo(() => roster.value()?.built, { name: "roster-rows" })
-  /** Which mount of the sign-in provider is standing — the one roster fact
-   *  that can move the connection itself. */
+  /** How many times the sign-in provider has been offered — the one roster
+   *  fact that can move the connection itself. */
   const upgrade = createMemo(() => roster.value()?.upgrade, { name: "roster-upgrade" })
   /**
    * WHAT TO LOAD, per running row — the word, the URL a vault-defined half

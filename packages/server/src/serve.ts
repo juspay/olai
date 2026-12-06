@@ -13,7 +13,7 @@ import { connectionLogging } from "./connectionLogging.ts";
 import { CurrentWho, whoRoute } from "./who.ts";
 import { diaryRoute } from "./diary.ts";
 import { checkUpgradeHeaders } from "@kolu/surface-app/upgrade-headers";
-import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, provide, providerOf, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
+import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, provide, registrationOf, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
 import { bundleRank } from "@olai/bundle";
 import { emitter, liveLevel } from "@olai/log";
 import { ConfigurationSource, Vault as ContentRevision, Identity, openPlugins, type ToolServer, } from "@olai/plugin-api/services";
@@ -194,9 +194,9 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
         return found;
     });
     const currentIdentity = (): Identity => (offered(plugins.host, Identity) as Identity | undefined) ?? NOBODY;
-    // Which mount of the sign-in provider is standing (`./signings.ts`): the
-    // roster's `upgrade`.
-    const signings = countSignings(() => providerOf(plugins.host, Identity));
+    // How many times the sign-in provider has been offered (`./signings.ts`):
+    // the roster's `upgrade`.
+    const signings = countSignings(() => registrationOf(plugins.host, Identity));
     const who = readingOf(currentIdentity);
     // First barrier: independent providers have either acquired their services
     // or reported why they cannot. Transport rows may still wait for the door
