@@ -34,7 +34,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^workflow]: [Talking to an agent](../chat.md) explains how to work with an agent. This page describes the plugin itself: what it needs, what it draws, and what it stores. The seven services it offers other plugins have [a page of their own](../architecture/chat-services.md).
 
-[^readonly]: Its header reads **This chat can read your notes and change nothing.** A plugin opens one to read something and report on it. It changes nothing through olai's tools, your notes and your mail included, except that plugin's own, and it is handed no terminal, CI or browser. The agent program's built-in tools stay the engine's. The mark, `chat-read-only`, is on the item, so it survives a restart and no agent can remove it.
+[^readonly]: Its header reads **This chat can read your notes and change nothing.** A plugin opens one to report on something. Only that plugin's tools change anything, and no terminal, CI or browser is handed over. The Now page's reads only your notes, calling no other plugin's tools. The agent program's built-in tools stay the engine's. The mark, `chat-read-only`, is on the item: it survives a restart and no agent removes it.
 
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 

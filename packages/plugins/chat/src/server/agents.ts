@@ -89,6 +89,7 @@ import { type Agents, NO_AGENT_ROSTER } from "olai-plugin-chat/wire"
 import { rosterIn } from "../seating.ts"
 import type { Forecast } from "../wire/agents.ts"
 import { ownKinds, SLEEPING_TYPE, SLEPT_TYPE, SESSION_TYPE, READ_ONLY_TYPE } from "../kinds.ts"
+import { restrictionIn } from "../binding.ts"
 
 /** AS MUCH OF A REVISION AS THE ROSTER READS — the records (a node's tie is a
  *  property on its row) and the documents (a note's is in its front matter).
@@ -398,7 +399,7 @@ export const roster = (): Roster => {
         // ...AND WHOSE TOOLS IT KEEPS, for the same reason one field over: the
         // page draws the line off the row it is on, and a browser cannot ask
         // the vault's declarations. Absent for the ordinary chat.
-        ...(keeps === null ? {} : { readOnly: keeps }),
+        ...(keeps === null ? {} : { readOnly: restrictionIn(keeps).keeps }),
         sleep: sleep?.(row.id) ?? null,
         ...(changed === undefined ? {} : { changed }),
       }

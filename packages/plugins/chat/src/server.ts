@@ -141,6 +141,7 @@ import { kinds } from "./kinds.ts"
 import { SEATS } from "./policy.ts"
 import { roster as agentsRoster, type RosterReading } from "./server/agents.ts"
 import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, restricted, retie, setSleeping, startAgentSession } from "./server/binding.ts"
+import { restrictionIn } from "./binding.ts"
 import { scopeThrough } from "./server/doorbell.ts"
 import { inBundleOrder } from "./server/order.ts"
 import { contextFor } from "./server/context.ts"
@@ -611,6 +612,12 @@ export default definePlugin({
     /** THE VAULT'S HALF OF THE AGENTS ROSTER, held across revisions: which node
      *  and which note carries a tie, what it is called, how big its memory is. */
     const nodeAgents = agentsRoster()
+    // A RESTRICTION THIS ACTIVATION WROTE holds from the moment it is written,
+    // not from the revision that brings it back: the chat it restricts starts
+    // in the same breath, and its first seat and first ticket must already be
+    // read-only. The vault's own key is read first; this only covers the gap.
+    const written = new Map<string, string>()
+    const restrictionAt = (node: string): string | null => nodeAgents.readOnlyAt(node) ?? written.get(node) ?? null
     /** THE ROSTER, LEVELLED WITH A REVISION — the records and the documents
      *  both, because half the roster is read off a note's front matter
      *  (`./server/agents.ts`'s `RosterReading`). */
@@ -851,7 +858,7 @@ export default definePlugin({
         // tie saying this chat reads and changes nothing. Under the same
         // creation permit as the start it precedes, through this row's own
         // write gate (`./server/binding.ts`'s `restricted`).
-        restrict: (item, keeps) => restricted(binding, item, keeps),
+        restrict: (item, value) => Effect.tap(restricted(binding, item, value), () => Effect.sync(() => { written.set(item, value) })),
       }, input))
 
     /** WHICH PLUGINS RING AT ALL — core's registry, read afresh at every use.
@@ -1454,7 +1461,7 @@ export default definePlugin({
         // WHOSE TOOLS THIS ITEM'S CHAT KEEPS, read per opening: the seat's
         // credential carries it to the write door, and the seat is handed no
         // other host's tool server at all (`./scoped.ts`'s `handedProbes`).
-        readOnlyAt: (node) => nodeAgents.readOnlyAt(node),
+        readOnlyAt: restrictionAt,
         nodes: () => nodeAgents.nodes(),
         nearestAt: (node, candidates) => nodeAgents.nearestAt(node, candidates),
         // EVERY KEY THIS VAULT DECLARES THE BINDING KIND ON, not the one a write
@@ -1512,8 +1519,8 @@ export default definePlugin({
             // a fresh start of this chat is restricted because the ITEM is
             // (`./server/agents.ts`'s `readOnlyAt`).
             () => {
-              const keeps = nodeAgents.readOnlyAt(node)
-              return keeps === null ? null : { keeps }
+              const said = restrictionAt(node)
+              return said === null ? null : restrictionIn(said)
             },
           ),
         onState: () => {},

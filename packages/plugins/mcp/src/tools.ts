@@ -176,7 +176,19 @@ export const bespokeFrom = (
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads and `
               + `changes nothing. Only \`${restriction.keeps}\`'s own tools change anything here; everything `
               + `else is yours to read.`,
-            { kind: "read-only", keeps: restriction.keeps },
+            { kind: "read-only", keeps: restriction.keeps, ...(restriction.reads === undefined ? {} : { reads: restriction.reads }) },
+          ))
+        }
+        // ...AND ONE THAT READS ONLY THE DIRECTORY: besides the keeping row's
+        // own tools, only the table's `read` kind answers (the directory's
+        // queries), and any other row's tool is refused whatever it says it
+        // does. Judged on the same two facts, the tool's kind and its owner.
+        if (restriction?.reads === "directory" && owner !== restriction.keeps && tool.kind !== "read") {
+          return Effect.fail(new ToolFailure(
+            `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `
+              + `directory olai serves and what it was handed, and nothing else of another plugin's. `
+              + `Compose from the lines in the message.`,
+            { kind: "read-only", keeps: restriction.keeps, reads: restriction.reads },
           ))
         }
         const door = at.doorAt()

@@ -1,3 +1,4 @@
+import { restrictionIn } from "../binding.ts"
 import { expect, test } from "bun:test"
 import { Effect } from "effect"
 import { type NodeAgent, UsageFailure } from "@olai/format"
@@ -83,6 +84,21 @@ test("a read-only chat is restricted before it is started, on the item", async (
   }))
   expect(it.events).toEqual([`restrict:/${NOTE}:dashboard`, "start:claude"])
   expect(it.restrictions.get(`/${NOTE}`)).toBe("dashboard")
+})
+
+/** ...AND ONE THAT READS ONLY THE DIRECTORY carries that word in the same
+ *  mark, so a fresh start of the chat, which reads the item's mark again, is
+ *  narrowed the same way. */
+test("a chat that reads only the directory writes that word beside the tie, and it reads back", async () => {
+  const it = fixture()
+  await Effect.runPromise(newChat(it.owner, {
+    agent: "claude",
+    item: { kind: "note", path: NOTE },
+    readOnly: { keeps: "dashboard", reads: "directory" },
+  }))
+  expect(it.events).toEqual([`restrict:/${NOTE}:dashboard reads directory`, "start:claude"])
+  expect(restrictionIn(it.restrictions.get(`/${NOTE}`)!)).toEqual({ keeps: "dashboard", reads: "directory" })
+  expect(restrictionIn("dashboard")).toEqual({ keeps: "dashboard" })
 })
 
 test("an ordinary chat is restricted by nothing", async () => {

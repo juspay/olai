@@ -11,7 +11,13 @@ import type { Confinement } from "@olai/ops"
  * `closed` for the whole ticket, and `./tools.ts` turns down any other row's
  * mutating tool in a sentence the agent can act on.
  */
-export interface Restriction { readonly keeps: string }
+export interface Restriction {
+  readonly keeps: string
+  /** `"directory"`: besides the kept plugin's own tools, only the tools that read
+   *  the served directory answer; any other plugin's tool is refused, whether
+   *  or not it changes anything. */
+  readonly reads?: "directory"
+}
 
 export interface TicketMint {
   readonly mint: (

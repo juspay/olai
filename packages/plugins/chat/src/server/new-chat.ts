@@ -14,6 +14,7 @@
  * the list of things in the vault ({@link itemLocations}).
  */
 
+import { type Restricted, restrictionText } from "../binding.ts"
 import { Effect } from "effect"
 import {
   type AgentItem,
@@ -58,7 +59,7 @@ export interface NewChat {
    * by the gestures a PERSON makes — *New chat*, the door on a page, the
    * palette — because none of them carries a `readOnly`.
    */
-  readonly restrict: (item: string, keeps: string) => Effect.Effect<void, OpFailure>
+  readonly restrict: (item: string, value: string) => Effect.Effect<void, OpFailure>
 }
 
 /**
@@ -76,7 +77,7 @@ export interface NewChatInput {
    *  whose own changing tools it keeps — `@olai/plugin-api`'s
    *  `Conversations.open` argues the whole of it. Absent is the ordinary chat
    *  every person's gesture opens. */
-  readonly readOnly?: { readonly keeps: string }
+  readonly readOnly?: Restricted
 }
 
 /**
@@ -117,7 +118,7 @@ export const newChat = (owner: NewChat, input: NewChatInput) =>
     // conversation that was briefly allowed to change things. It is written
     // through the owner's own door and refused to the session itself, which is
     // what makes it survive a restart and a fresh start of this chat.
-    if (input.readOnly !== undefined) yield* owner.restrict(key, input.readOnly.keeps)
+    if (input.readOnly !== undefined) yield* owner.restrict(key, restrictionText(input.readOnly))
     const result = yield* Effect.result(owner.start(key, input.agent, reading))
     return {
       node: key,

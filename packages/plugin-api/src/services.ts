@@ -432,6 +432,14 @@ export const vaultEvents = (served: string) => {
 export interface Deliveries extends DeliveryDoor {}
 export const Deliveries = serviceTag<Deliveries>("deliveries")
 
+/** A conversation that changes nothing ({@link Conversations.open}'s
+ *  `readOnly`): the plugin whose own tools it keeps, and whether it reads only
+ *  the served directory besides them. */
+export interface ReadOnly {
+  readonly keeps: string
+  readonly reads?: "directory"
+}
+
 /**
  * STARTING A CONVERSATION, AND SAYING SOMETHING INTO ONE — the door a row
  * stands behind when it can run a chat, and the second of the two things core
@@ -517,8 +525,12 @@ export interface Conversations {
      * THE PROVIDER WRITES IT DOWN BESIDE THE TIE, so it is a fact about the
      * conversation rather than about this call: it survives a restart, and a
      * fresh start of that same chat, exactly as the tie does.
+     *
+     * `reads: "directory"` narrows it further: the chat keeps only the tools that
+     * read the directory olai serves and the keeping plugin's own; any other
+     * plugin's tool is refused, whether or not it changes anything.
      */
-    readonly readOnly?: { readonly keeps: string }
+    readonly readOnly?: ReadOnly
   }) => Effect.Effect<{ readonly refusal: string | null }, Refusal>
   /** Say something into the chat OF AN ITEM — the same conversation a person
    *  sees on that note or that node. `false` is one of FOUR ordinary absences:
@@ -1762,7 +1774,7 @@ export interface Tools {
      *  which is what `keeps` names. A THUNK for the fence's reason: the ticket
      *  outlives the reading, and what the vault says about this conversation
      *  can move under it. */
-    readOnly?: () => { readonly keeps: string } | null,
+    readOnly?: () => ReadOnly | null,
   ) => MintedTicket
 }
 export const Tools = serviceTag<Tools>("tools")
@@ -2008,7 +2020,7 @@ export interface PluginsConfig {
     forbidden: () => ReadonlyArray<Forbidden>,
     writer: string,
     confined?: () => { readonly under: string; readonly says: string } | null,
-    readOnly?: () => { readonly keeps: string } | null,
+    readOnly?: () => ReadOnly | null,
   ) => MintedTicket | null
   /** Optional live display lookup; absence means no tool is recognized as ours. */
   readonly advertisedFor?: Tools["advertised"]
