@@ -6,6 +6,7 @@
 
 import { calendarStory, type Story } from "../calendar/story.ts"
 import { isRecord } from "../json.ts"
+import { mailStory } from "../mail/story.ts"
 
 export const storyOf = (reply: unknown): Story | null => {
   if (!isRecord(reply)) return null
@@ -15,5 +16,6 @@ export const storyOf = (reply: unknown): Story | null => {
   const word = reply["google"]
   if (typeof word !== "string") return null
   if (word.startsWith("calendar_")) return calendarStory(word, reply)
+  if (word.startsWith("mail_")) return mailStory(word, reply)
   return null
 }

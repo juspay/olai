@@ -29,16 +29,19 @@ import { Effect } from "effect"
 import { makeAccount } from "./account.ts"
 import { ownedCell } from "./cell.ts"
 import { DOOR } from "./doors.ts"
+import { openSaved } from "./saved.ts"
 import { openMemory } from "./local.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost as post } from "./post.ts"
 import { makeGoogle, type Refused } from "./questions.ts"
 import { googleRoute } from "./route.ts"
-import { permissionsOf, SERVICES } from "./services.ts"
+import { permissionsOf, servicesFor } from "./services.ts"
+import { Config } from "./settings.ts"
 import { makeTools } from "./tools.ts"
 import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
+export { Config } from "./settings.ts"
 
 /** A variable's trimmed value, or `undefined`: an empty string is how a
  *  wrapper's off switch arrives, and it means not set. */
@@ -71,7 +74,8 @@ export default definePlugin({
   ],
   name,
   needs: [Clock, Env, LocalState, Surfaces, TransportSurface],
-  apply: Effect.gen(function*() {
+  config: Config,
+  apply: (config: Config) => Effect.gen(function*() {
     const clock = yield* Clock
     const environment = yield* Env
     const localState = yield* LocalState
@@ -83,13 +87,18 @@ export default definePlugin({
     const memory = yield* openMemory(localState, warn)
     const account = ownedCell(GOOGLE_UNCONNECTED)
     const google = googleOf(doorOf(environment.vars, DOOR.endpoint), DOOR.endpoint)
+    /** THE SERVICES THE SETTINGS SWITCH ON: only their tools are offered and
+     *  only their permissions asked for. */
+    const services = servicesFor(config)
+    /** The directory saved attachments go to, removed when the plugin stops. */
+    const saved = yield* openSaved(environment.vars["XDG_RUNTIME_DIR"])
 
     const machine = makeAccount({
       clock,
       client: doorOf(environment.vars, DOOR.client),
       secret: doorOf(environment.vars, DOOR.secret),
       google,
-      permissions: permissionsOf(SERVICES),
+      permissions: permissionsOf(services),
       memory,
       post,
       paint: account.paint,
@@ -102,7 +111,7 @@ export default definePlugin({
     yield* surfaces.register({
       surface,
       faces,
-      tools: yield* makeTools(calls, SERVICES),
+      tools: yield* makeTools(calls, saved, services),
       deps: {
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },

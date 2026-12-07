@@ -31,6 +31,9 @@ export interface Endpoints {
   readonly revoke: string
   /** A service's tool server, from its host label (`calendarmcp`). */
   readonly tools: (host: string) => string
+  /** A Google API's own origin, from its host label (`gmail`): the one direct
+   *  API call, saving a mail attachment, goes there. */
+  readonly api: (host: string) => string
 }
 
 /** Google's own. */
@@ -39,6 +42,7 @@ export const GOOGLE: Endpoints = {
   token: "https://oauth2.googleapis.com/token",
   revoke: "https://oauth2.googleapis.com/revoke",
   tools: (host) => `https://${host}.googleapis.com/mcp/v1`,
+  api: (host) => `https://${host}.googleapis.com`,
 }
 
 /** The same addresses on one origin, for the harness's fake. */
@@ -47,6 +51,7 @@ export const endpointsAt = (origin: string): Endpoints => ({
   token: `${origin}/token`,
   revoke: `${origin}/revoke`,
   tools: (host) => `${origin}/${host}/mcp/v1`,
+  api: (host) => `${origin}/${host}`,
 })
 
 /** What this serve talks to, decided once at activation. A refusal rather

@@ -23,12 +23,12 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 | Health dot line | What it means |
 | --- | --- |
 | `Google alice@olai.example.com` | Connected. Hover for details. |
-| `No Google account` | No account is connected. Connect one from the plugins panel. |
-| `Google error` | Something needs attention. The tip and the line say what. |
+| `No Google account` | Connect one from the plugins panel. |
+| `Google error` | The tip and the line say what needs attention. |
 
-## What an agent can do with your calendar
+## What agents can do
 
-An agent in a conversation can list, read and search your calendar's events, and add, change or delete one.[^tools] olai asks you nothing before a change, and guests are mailed unless the agent says otherwise.[^writes] Each call leaves a line under it, such as `added · order the worktop · 2026-08-12 10:00`.[^story]
+An agent can read, search and change your calendar,[^tools] and read your mail and save its attachments.[^mail] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] Each service has its own switch in the preferences.[^services][^switchoff]
 
 ## When Google asks you first
 
@@ -48,17 +48,23 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^button]: The **Connect Google** button stands on the `google` line, with the redirect address to register above it. With either variable unset, the line names them and shows no button; set them and restart. Pressing the button opens Google in a new tab.
 
-[^grant]: olai asks Google for your address (`openid email`) and for your calendar: `calendar.events` and `calendar.calendarlist.readonly`. One Google account per olai.
+[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, and `gmail.modify` for your mail. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
-[^tools]: The tools are listed in the closed block at the foot of this page. With no account connected, or the calendar permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
+[^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, or the service's permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
 
 [^writes]: An event of your own with no guests is added or changed at once. Google asks you first when an event has or gains guests, and before every delete. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`, and every guest when left out.
 
-[^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. A refused call shows the refusal's own sentence.
+[^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. The inbox shows how many threads it read, such as `4 threads in INBOX`, and a saved attachment its name and size, such as `quote.pdf · 54 bytes`. A refused call shows the refusal's own sentence.
 
-[^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
+[^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB.
+
+[^services]: The switches, **Calendar** and **Mail**, are under **Google** in the preferences, and both start on. They are the `calendar` and `mail` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
+
+[^switchoff]: A service switched off gives agents none of its tools, and olai stops asking Google for its permission. Changing a switch restarts the plugin, which reconnects from the stored sign-in without asking you. When a service is on but Google did not grant its permission, the line names the service; press **Reconnect** and tick it.
+
+[^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
 [^carried]: Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Don't allow** reaches the agent as Google's own sentence. An **Always allow** choice is kept by Google, not olai. At most twenty questions wait at once, and they are forgotten when the plugin stops.
 
@@ -86,11 +92,26 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 </details>
 
 <details>
+<summary>The Mail tools, and what each takes</summary>
+
+| Tool | What it does | What it takes |
+| --- | --- | --- |
+| `google_mail_inbox` | lists the threads in your inbox, newest first | `unread`, `max` (at most 50), `page` |
+| `google_mail_search` | searches your mail with Gmail's query | `query`, `includeTrash`, `max` (at most 50), `page` |
+| `google_mail_thread` | reads a thread's messages and the attachments they list | `thread` |
+| `google_mail_attachment` | saves one attachment to a file and answers its path | `message`, `attachment`, `filename` |
+
+Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`. `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Sending mail is not among the tools.
+
+</details>
+
+<details>
 <summary>What olai keeps, and the variable for tests</summary>
 
 | Kept | Where |
 | --- | --- |
 | the refresh token, your address, the permissions granted, when you connected | one record in olai's state directory, never in your notes |
+| saved attachments | a temporary directory of the plugin, removed when it stops |
 | the access token | in memory only, refreshed five minutes before it expires |
 
 `OLAI_GOOGLE_ENDPOINT` moves every Google address to one loopback origin, which is how olai's own tests reach a pretend Google. It is unset in every deployment, and anything but a loopback origin is refused with a sentence on the line, because the client secret and your tokens go wherever it points.

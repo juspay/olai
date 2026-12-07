@@ -51,6 +51,9 @@ export const Account = Schema.Struct({
   /** The permissions this serve asks for that Google did not grant: a box the
    *  person left unticked on the consent screen. Empty when all were granted. */
   missing: Schema.Array(Schema.String),
+  /** The switched-on services those permissions belong to, by the name a
+   *  person reads (`Calendar`): their tools refuse until a Reconnect. */
+  lacking: Schema.Array(Schema.String),
   /** The redirect address a person registers with Google: the page's origin
    *  plus {@link REDIRECT_PATH}, once a page has said where it is. */
   redirect: Schema.String,
@@ -72,6 +75,7 @@ export const GOOGLE_UNCONNECTED: Account = {
   refreshedAt: null,
   scope: "",
   missing: [],
+  lacking: [],
   redirect: "",
   reason: null,
   retrying: false,

@@ -227,5 +227,11 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
     expire: (n: number): void => {
       expireNext = n
     },
+    /** Spend one of those 401s on a request outside the tool servers. */
+    takeExpiry: (): boolean => {
+      if (expireNext === 0) return false
+      expireNext -= 1
+      return true
+    },
   }
 }

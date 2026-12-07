@@ -8,7 +8,7 @@ import { makeTools, STOPPED } from "./tools.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
-  await Promise.all(opened.splice(0).map((one) => one.fake.stop()))
+  await Promise.all(opened.splice(0).map((one) => one.stop()))
 })
 
 const SERVICE: Service = {
@@ -43,7 +43,7 @@ test("a call cut by the plugin stopping aborts its request and answers that Goog
   const one = await session({ post: () => hanging })
   opened.push(one)
   const scope = Effect.runSync(Scope.make())
-  const [create] = await Effect.runPromise(makeTools(one.google, [SERVICE]).pipe(Scope.provide(scope)))
+  const [create] = await Effect.runPromise(makeTools(one.google, one.saved, [SERVICE]).pipe(Scope.provide(scope)))
   if (create === undefined || create.kind !== "surface") throw new Error("no tool")
   const call = Effect.runFork(Effect.result(create.call(undefined as never, { title: "order the worktop" } as never)))
   for (let turn = 0; turn < 100 && started === 0; turn++) await Effect.runPromise(Effect.yieldNow)
@@ -59,7 +59,7 @@ test("a reply is Google's result as it came, plus the word its story reads", asy
   const one = await session()
   opened.push(one)
   const reply = await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
-    const [live] = yield* makeTools(one.google, [SERVICE])
+    const [live] = yield* makeTools(one.google, one.saved, [SERVICE])
     if (live === undefined || live.kind !== "surface") throw new Error("no tool")
     expect(live.name).toBe("calendar_create")
     expect(live.mutates).toBe(true)

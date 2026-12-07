@@ -195,5 +195,5 @@ test("only person-facing leaves are promoted, and no operator row promotes one",
     for (const value of decodePolicy(plugin.config, [], undefined, () => {}).values)
       if (value.preference === true) promoted.push(`${row.id}.${value.key}`)
   }
-  expect(promoted).toEqual(["git.commit", "git.push", "mail.poll"])
+  expect(promoted).toEqual(["git.commit", "git.push", "mail.poll", "google.calendar", "google.mail"])
 })

@@ -13,7 +13,7 @@ import { calendar } from "./index.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
-  await Promise.all(opened.splice(0).map((one) => one.fake.stop()))
+  await Promise.all(opened.splice(0).map((one) => one.stop()))
 })
 const caller = toolCaller([calendar], opened)
 

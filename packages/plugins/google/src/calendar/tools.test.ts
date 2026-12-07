@@ -9,19 +9,17 @@ import { Effect, Result } from "effect"
 
 import { reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
-import { makeTools } from "../tools.ts"
 import { calendar } from "./index.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
-  await Promise.all(opened.splice(0).map((one) => one.fake.stop()))
+  await Promise.all(opened.splice(0).map((one) => one.stop()))
 })
 
 const caller = toolCaller([calendar], opened)
 
 test("Calendar's tools are the seven, and only the three writes are mutating", async () => {
-  const { one } = await caller()
-  const tools = await Effect.runPromise(Effect.scoped(makeTools(one.google, [calendar])))
+  const { tools } = await caller()
   expect(tools.map((each) => each.name)).toEqual([
     "calendar_list", "calendar_events", "calendar_event", "calendar_search", "calendar_create", "calendar_update", "calendar_delete",
   ])

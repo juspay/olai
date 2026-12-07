@@ -1,0 +1,151 @@
+/**
+ * MAIL'S READ TOOLS, as an agent calls them: arguments decoded by the tool's
+ * own schema, then the call made against the fake Google over a real socket.
+ * What each test holds is the reply, the saved file, or the fake's call counts.
+ */
+
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { dirname } from "node:path"
+
+import { afterEach, expect, test } from "bun:test"
+import { Effect } from "effect"
+
+import { QUOTE_PDF } from "../appliance/testlib/fake-gmail.ts"
+import { storyOf } from "../browser/story.ts"
+import { calendar } from "../calendar/index.ts"
+import { CALENDAR_LIST, EVENTS, refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
+import { notGranted, SAID } from "../questions.ts"
+import { permissionsOf, servicesFor } from "../services.ts"
+import { NOT_SEEN, TOO_BIG } from "./attachment.ts"
+import { mail } from "./index.ts"
+import { BODY_LIMIT, capped, MODIFY, NOTICE } from "./tools.ts"
+
+const opened: Session[] = []
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((one) => one.stop()))
+})
+
+const caller = toolCaller([mail], opened)
+const asMail = { scopes: [MODIFY] }
+
+const subjects = (outcome: Parameters<typeof reply>[0]): ReadonlyArray<string> => {
+  const content = reply(outcome)["structuredContent"] as { threads: ReadonlyArray<{ messages: ReadonlyArray<{ subject: string }> }> }
+  return content.threads.map((thread) => thread.messages[0]!.subject)
+}
+
+test("Mail's read tools are the four, none of them mutating", async () => {
+  const { tools } = await caller(asMail)
+  expect(tools.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_thread", "mail_attachment"])
+  expect(tools.filter((each) => each.kind === "surface" && each.mutates)).toEqual([])
+})
+
+test("the inbox is Gmail's in:inbox, and unread narrows it to is:unread", async () => {
+  const { one, call } = await caller(asMail)
+  const inbox = await call("mail_inbox")
+  expect(subjects(inbox)).toEqual(["worktop quote", "cabinets delivery", "kitchen plans", "fitting date"])
+  expect(storyOf(reply(inbox))).toEqual({ kind: "mail_inbox", text: "4 threads in INBOX" })
+  expect(subjects(await call("mail_inbox", { unread: true }))).toEqual(["worktop quote", "kitchen plans"])
+  expect(one.fake.calls()).toEqual({ search_threads: 2 })
+})
+
+test("a search passes Gmail's query as written, and pages with Google's token", async () => {
+  const { call } = await caller(asMail)
+  expect(subjects(await call("mail_search", { query: "from:bob@olai.example.com" }))).toEqual(["worktop quote", "cabinets delivery"])
+  const first = reply(await call("mail_search", { query: "in:anywhere", max: 3 }))
+  const content = first["structuredContent"] as { threads: ReadonlyArray<unknown>; nextPageToken: string }
+  expect(content.threads).toHaveLength(3)
+  expect(subjects(await call("mail_search", { query: "in:anywhere", max: 3, page: content.nextPageToken }))).toEqual(["fitting date", "old newsletter"])
+  expect(storyOf(first)).toEqual({ kind: "mail_search", text: "3 threads" })
+})
+
+test("reading a thread answers its messages and the attachments they list", async () => {
+  const { call } = await caller(asMail)
+  const thread = reply(await call("mail_thread", { thread: "t-quote" }))
+  const [message] = (thread["structuredContent"] as { messages: ReadonlyArray<Record<string, unknown>> }).messages
+  expect(message?.["plaintextBody"]).toBe("The quote for the worktop is attached.")
+  expect(message?.["attachments"]).toEqual([{ id: "att-quote", mimeType: "application/pdf", filename: "quote.pdf", partId: "1" }])
+  expect(storyOf(thread)).toEqual({ kind: "mail_thread", text: "worktop quote · bob@olai.example.com · 1 message" })
+})
+
+test("a body over 64 KiB is cut on a character boundary with the notice, in the text the agent reads too", async () => {
+  const { one, call } = await caller(asMail)
+  const long = "é".repeat(BODY_LIMIT)
+  one.fake.gmail.add({
+    id: "t-long",
+    labelIds: ["INBOX"],
+    messages: [{ id: "m-long", subject: "the long one", sender: "bob@olai.example.com", toRecipients: [], date: "2026-08-12T10:00:00Z", plaintextBody: long, htmlBody: "<p>short</p>", attachments: [] }],
+  })
+  const thread = reply(await call("mail_thread", { thread: "t-long" }))
+  const [message] = (thread["structuredContent"] as { messages: ReadonlyArray<Record<string, string>> }).messages
+  expect(message?.["plaintextBody"]).toBe("é".repeat(BODY_LIMIT / 2) + NOTICE)
+  expect(message?.["htmlBody"]).toBe("<p>short</p>")
+  const text = (thread["content"] as ReadonlyArray<{ text: string }>)[0]!.text
+  expect(JSON.parse(text)).toEqual(thread["structuredContent"])
+  expect(capped("short")).toBe("short")
+})
+
+test("a thread from somebody outside the organization is a question first", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_thread", { thread: "t-joiner" }))).toBe(SAID.asked)
+  expect(one.google.current().map((question) => question.choices.map((choice) => choice.value)))
+    .toEqual([["ALLOW_ONCE", "ALLOW_OWNER_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]])
+  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
+  const thread = reply(await call("mail_thread", { thread: "t-joiner" }))
+  expect(storyOf(thread)).toEqual({ kind: "mail_thread", text: "fitting date · joiner@example.org · 1 message" })
+})
+
+test("an attachment no thread read has shown is refused before any request", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))).toBe(NOT_SEEN)
+  expect(one.fake.calls()).toEqual({})
+})
+
+test("a seen attachment is saved under the plugin's directory with its own bytes, and stopping removes it", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_thread", { thread: "t-quote" }))
+  const saved = reply(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))
+  expect(saved).toMatchObject({ filename: "quote.pdf", mimeType: "application/pdf", bytes: QUOTE_PDF.length, google: "mail_attachment" })
+  const path = saved["path"] as string
+  expect(path.startsWith(one.saved.root)).toBe(true)
+  expect(path).toMatch(/\/m-quote\/[0-9a-f]{16}-quote\.pdf$/)
+  expect(new Uint8Array(readFileSync(path))).toEqual(QUOTE_PDF)
+  expect(storyOf(saved)).toEqual({ kind: "mail_attachment", text: `quote.pdf · ${QUOTE_PDF.length} bytes` })
+  expect(one.fake.calls()).toEqual({ get_thread: 1, "attachments.get": 1 })
+  const renamed = reply(await call("mail_attachment", { message: "m-quote", attachment: "att-quote", filename: "../the quote?.pdf" }))
+  expect(renamed["filename"]).toBe(".._the_quote_.pdf")
+  expect(dirname(renamed["path"] as string)).toBe(dirname(path))
+  await one.stop()
+  expect(existsSync(one.saved.root)).toBe(false)
+})
+
+test("an attachment over 50 MB is refused and nothing is written", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_thread", { thread: "t-plans" }))
+  expect(refusal(await call("mail_attachment", { message: "m-plans", attachment: "att-plans" }))).toBe(TOO_BIG)
+  expect(readdirSync(one.saved.root)).toEqual([])
+})
+
+test("a save refused with 401 refreshes once and saves with the new token", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_thread", { thread: "t-quote" }))
+  one.fake.expire(1)
+  const saved = reply(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))
+  expect(saved["bytes"]).toBe(QUOTE_PDF.length)
+  expect(one.renewals()).toBe(1)
+  expect(one.fake.calls()["attachments.get"]).toBe(2)
+})
+
+test("without Mail's permission every Mail tool refuses naming Mail, with no call", async () => {
+  const { one, call } = await caller({ scopes: [EVENTS, CALENDAR_LIST] })
+  expect(refusal(await call("mail_inbox"))).toBe(notGranted("Mail"))
+  expect(refusal(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))).toBe(NOT_SEEN)
+  expect(one.fake.calls()).toEqual({})
+})
+
+test("a service switched off has no tools and its permission is not asked for", () => {
+  expect(servicesFor({ calendar: true, mail: true })).toEqual([calendar, mail])
+  const calendarOnly = servicesFor({ calendar: true, mail: false })
+  expect(calendarOnly).toEqual([calendar])
+  expect(permissionsOf(calendarOnly).map((one) => one.scope)).not.toContain(MODIFY)
+  expect(permissionsOf(servicesFor({ calendar: false, mail: true }))).toEqual([{ service: "Mail", scope: MODIFY }])
+})

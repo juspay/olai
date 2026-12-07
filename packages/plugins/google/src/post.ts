@@ -11,6 +11,8 @@
 
 export interface Posted {
   readonly url: string
+  /** `POST` unless said: every call but one, the attachment download, posts. */
+  readonly method?: "POST" | "GET"
   readonly headers: Readonly<Record<string, string>>
   readonly body: string
 }
@@ -27,6 +29,7 @@ export type Poster = (request: Posted, signal: AbortSignal) => Promise<Answered>
 /** THE PLATFORM'S OWN POST, and the only code of this plugin that knows what a
  *  `fetch` is. The signal is Effect's: interrupting the caller aborts it. */
 export const fetchPost: Poster = async (request, signal) => {
-  const answer = await fetch(request.url, { method: "POST", headers: request.headers, body: request.body, signal })
+  const method = request.method ?? "POST"
+  const answer = await fetch(request.url, { method, headers: request.headers, ...(method === "GET" ? {} : { body: request.body }), signal })
   return { status: answer.status, type: (answer.headers.get("content-type") ?? "").toLowerCase(), body: await answer.text() }
 }

@@ -34,6 +34,7 @@ import { createHash } from "node:crypto"
 
 import { fixtureNamed, GOOGLES } from "./fixtures.ts"
 import { type FakeCalendar, makeCalendar } from "./fake-calendar.ts"
+import { type FakeGmail, makeGmail } from "./fake-gmail.ts"
 import { makeToolServer } from "./fake-mcp.ts"
 
 const AUTHORIZE_PATH = "/o/oauth2/v2/auth"
@@ -86,6 +87,8 @@ export interface FakeGoogle {
   readonly calls: () => Readonly<Record<string, number>>
   /** The invented calendar as it stands. */
   readonly calendar: FakeCalendar
+  /** The invented mailbox as it stands. */
+  readonly gmail: FakeGmail
   /** Every question still waiting lapses. */
   readonly lapse: () => void
   /** The next `n` tool calls are answered HTTP 401. */
@@ -133,7 +136,10 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
   const revoked: Array<string> = []
   const issued: Array<string> = []
   const calendar = makeCalendar()
-  const toolServer = makeToolServer({ calendarmcp: calendar.tools }, tokens, {
+  const gmail = makeGmail()
+  /** Calls of the one Gmail API route, counted beside the tool calls. */
+  let attachmentGets = 0
+  const toolServer = makeToolServer({ calendarmcp: calendar.tools, gmailmcp: gmail.tools }, tokens, {
     sse: () => fixture.sse === true,
     persistent: () => fixture.persistent !== false,
   })
@@ -232,6 +238,20 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
       if (url.pathname === AUTHORIZE_PATH) return request.method === "GET" ? consent(url) : wrongMethod("GET")
       if (url.pathname === TOKEN_PATH) return request.method === "POST" ? token(form) : wrongMethod("POST")
       if (url.pathname === REVOKE_PATH) return request.method === "POST" ? revoke(form) : wrongMethod("POST")
+      const attachmentRoute = /^\/gmail\/gmail\/v1\/users\/me\/messages\/([^/]+)\/attachments\/([^/]+)$/.exec(url.pathname)
+      if (attachmentRoute !== null) {
+        // GMAIL'S OWN API, checked as the tool servers are: a token this fake
+        // minted, unexpired, carrying a permission the route accepts, and a
+        // message and attachment it holds.
+        attachmentGets += 1
+        if (request.method !== "GET") return wrongMethod("GET")
+        const bearer = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1]
+        const minted = bearer === undefined ? undefined : tokens.get(bearer)
+        if (minted === undefined || minted.until <= Date.now() || toolServer.takeExpiry()) return Response.json({ error: { code: 401, message: "Request had invalid authentication credentials." } }, { status: 401 })
+        if (!gmail.attachmentScopes.some((scope) => minted.scope.includes(scope))) return Response.json({ error: { code: 403, message: "Request had insufficient authentication scopes." } }, { status: 403 })
+        const found = gmail.attachment(decodeURIComponent(attachmentRoute[1]!), decodeURIComponent(attachmentRoute[2]!))
+        return found === undefined ? Response.json({ error: { code: 404, message: "Requested entity was not found." } }, { status: 404 }) : Response.json(found)
+      }
       const host = /^\/([a-z]+)\/mcp\/v1$/.exec(url.pathname)?.[1]
       if (host !== undefined) return toolServer.handle(request, body, host)
       return Response.json({ error: "not_found", error_description: `fake-google: ${url.pathname} is not an address this fake serves` }, { status: 404 })
@@ -244,7 +264,8 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     requests: () => requests,
     revoked: () => revoked,
     issued: () => issued,
-    calls: toolServer.calls,
+    calls: () => ({ ...toolServer.calls(), ...(attachmentGets === 0 ? {} : { "attachments.get": attachmentGets }) }),
+    gmail,
     calendar,
     lapse: toolServer.lapse,
     expire: toolServer.expire,

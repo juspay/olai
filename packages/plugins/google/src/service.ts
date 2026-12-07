@@ -4,10 +4,22 @@
  * other.
  */
 
-import type { Schema } from "effect"
+import { Effect, type Schema } from "effect"
+
+import type { Saved } from "./saved.ts"
+import type { Google, Refused, Result } from "./questions.ts"
+import { name as row } from "./wire.ts"
+
+/** What a tool's call is handed: the calls to Google, the activation's
+ *  directory of saved files, and the service it belongs to. */
+export interface ToolContext {
+  readonly google: Google
+  readonly saved: Saved
+  readonly service: Service
+}
 
 /** ONE TOOL, as a service declares it: olai's own schema over a subset of
- *  Google's arguments, and the mapping onto Google's. */
+ *  Google's arguments, and what a call does with them. */
 export interface ToolSpec {
   /** After the row's prefix: `calendar_list` is `google_calendar_list`. */
   readonly name: string
@@ -15,22 +27,56 @@ export interface ToolSpec {
   readonly description: string
   readonly schema: Schema.Struct<Schema.Struct.Fields>
   readonly mutates: boolean
-  /** Google's tool name on the service's server. */
-  readonly google: string
-  /** The permissions Google's page says the tool accepts, any one of them. */
-  readonly accepts: ReadonlyArray<string>
-  /** olai's decoded arguments, as Google's. */
-  readonly args: (input: never) => Readonly<Record<string, unknown>>
+  /** The call, with the decoded arguments. */
+  readonly call: (input: never, context: ToolContext) => Effect.Effect<Result, Refused>
 }
 
-/** A tool spec, typed against its own schema and stored with that type erased. */
-export const tool = <F extends Schema.Struct.Fields>(spec: Omit<ToolSpec, "schema" | "args"> & {
+/** A TOOL THAT IS ONE CALL OF GOOGLE'S: its tool name, the permissions its page
+ *  says it accepts, and olai's arguments as Google's. `after` may read the
+ *  result before the agent does (to cap a body, or to remember what a later
+ *  call may ask for), and answers what the agent gets. */
+export const tool = <F extends Schema.Struct.Fields>(spec: {
+  readonly name: string
+  readonly title: string
+  readonly description: string
   readonly schema: Schema.Struct<F>
+  readonly mutates: boolean
+  readonly google: string
+  readonly accepts: ReadonlyArray<string>
   readonly args: (input: Schema.Struct<F>["Type"]) => Readonly<Record<string, unknown>>
+  readonly after?: (result: Result, context: ToolContext, input: Schema.Struct<F>["Type"]) => Effect.Effect<Result, Refused>
+}): ToolSpec => ({
+  name: spec.name,
+  title: spec.title,
+  description: spec.description,
+  schema: spec.schema as unknown as Schema.Struct<Schema.Struct.Fields>,
+  mutates: spec.mutates,
+  call: ((input: Schema.Struct<F>["Type"], context: ToolContext) =>
+    Effect.flatMap(
+      context.google.call({
+        tool: `${row}_${spec.name}`,
+        host: context.service.host,
+        name: spec.google,
+        arguments: spec.args(input),
+        accepts: spec.accepts,
+        service: context.service.label,
+      }),
+      (result) => spec.after === undefined ? Effect.succeed(result) : spec.after(result, context, input),
+    )) as ToolSpec["call"],
+})
+
+/** A TOOL OF OLAI'S OWN, which makes its own call through the context. */
+export const own = <F extends Schema.Struct.Fields>(spec: {
+  readonly name: string
+  readonly title: string
+  readonly description: string
+  readonly schema: Schema.Struct<F>
+  readonly mutates: boolean
+  readonly call: (input: Schema.Struct<F>["Type"], context: ToolContext) => Effect.Effect<Result, Refused>
 }): ToolSpec => spec as unknown as ToolSpec
 
 export interface Service {
-  /** The word in its tools' names: `google_<word>_…`. */
+  /** The word in its tools' names, `google_<word>_…`, and its setting's key. */
   readonly word: string
   /** The name a person reads: `Calendar`. */
   readonly label: string

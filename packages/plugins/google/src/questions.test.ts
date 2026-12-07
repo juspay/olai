@@ -12,7 +12,7 @@ import { type Asking, MAX_QUESTIONS, notGranted, SAID } from "./questions.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
-  await Promise.all(opened.splice(0).map((one) => one.fake.stop()))
+  await Promise.all(opened.splice(0).map((one) => one.stop()))
 })
 const start = async (over: Parameters<typeof session>[0] = {}) => {
   const one = await session(over)

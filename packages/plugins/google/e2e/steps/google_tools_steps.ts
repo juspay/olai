@@ -94,3 +94,23 @@ Then("the fake calendar still holds the event {string}", function (this: OlaiWor
 Then("the fake calendar no longer holds the event {string}", async function (this: OlaiWorld, id: string) {
   await this.waitUntil(async () => !fakeGoogle(this).calendar.events().some((event) => event.id === id), `the event ${id} to be gone`)
 })
+
+// ── the tools olai offers ─────────────────────────────────────────────
+
+/** The tools olai's MCP face lists, by name, asked the way an agent asks. */
+const listed = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  const response = await fetch(new URL("/mcp", world.baseUrl), {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  })
+  const reply = await response.json() as { result?: { tools?: ReadonlyArray<{ name: string }> } }
+  return (reply.result?.tools ?? []).map((tool) => tool.name)
+}
+
+Then("olai offers {int} Google {word} tool(s)", async function (this: OlaiWorld, count: number, service: string) {
+  await this.waitUntil(
+    async () => (await listed(this)).filter((tool) => tool.startsWith(`google_${service}_`)).length === count,
+    `olai to offer ${count} google_${service}_ tools`,
+  )
+})

@@ -99,7 +99,7 @@ export function GoogleRow(props: {
         const granted = account.scope.split(/\s+/).filter(Boolean).map(permissionWord).join(", ")
         return `Connected as ${account.address} · token refreshed ${refreshed()} · permissions ${granted}`
           + (account.missing.length > 0
-            ? `. Google did not grant ${account.missing.map(permissionWord).join(", ")}: press Reconnect and tick it.`
+            ? `. Google did not grant the permission ${account.lacking.join(" and ")} needs (${account.missing.map(permissionWord).join(", ")}): press Reconnect and tick it.`
             : "")
           + (account.retrying ? `. ${account.reason ?? "Retrying sign-in…"}` : "")
       }

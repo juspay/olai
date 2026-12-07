@@ -91,9 +91,9 @@ export interface AccountInputs {
   readonly client: string | undefined
   readonly secret: string | undefined
   readonly google: Google
-  /** The services' permissions, asked for after {@link SIGN_IN_SCOPES} and
-   *  checked against what Google granted. */
-  readonly permissions: ReadonlyArray<string>
+  /** Each switched-on service's permissions, asked for after
+   *  {@link SIGN_IN_SCOPES} and checked against what Google granted. */
+  readonly permissions: ReadonlyArray<{ readonly service: string; readonly scope: string }>
   readonly memory: Memory
   readonly post: Poster
   readonly paint: (account: Account) => void
@@ -152,7 +152,8 @@ export const makeAccount = (inputs: AccountInputs): AccountMachine => {
   const refreshing = Semaphore.makeUnsafe(1)
 
   const now = (): number => Date.parse(clock.now())
-  const asking = [...SIGN_IN_SCOPES, ...permissions]
+  const scopes = [...new Set(permissions.map((one) => one.scope))]
+  const asking = [...SIGN_IN_SCOPES, ...scopes]
 
   const ready = (): Readiness => {
     if (google.kind === "refused") return { kind: "broken", reason: google.reason }
@@ -177,7 +178,12 @@ export const makeAccount = (inputs: AccountInputs): AccountMachine => {
     address: input.address ?? null,
     refreshedAt: input.refreshedAt ?? null,
     scope: input.scope ?? asking.join(" "),
-    missing: input.status === "connected" && input.scope != null ? [...missingOf(permissions, input.scope)] : [],
+    ...(() => {
+      if (input.status !== "connected" || input.scope == null) return { missing: [], lacking: [] }
+      const missing = missingOf(scopes, input.scope)
+      const lacking = [...new Set(permissions.filter((one) => missing.includes(one.scope)).map((one) => one.service))]
+      return { missing: [...missing], lacking }
+    })(),
     redirect,
     reason: input.reason,
     retrying: input.retrying ?? false,

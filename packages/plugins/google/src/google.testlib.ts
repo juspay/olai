@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto"
 
-import { Effect, Result, Schema } from "effect"
+import { Effect, Exit, Result, Schema, Scope } from "effect"
 
 import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
@@ -19,6 +19,7 @@ import { type Google, makeGoogle } from "./questions.ts"
 import type { Question } from "./wire.ts"
 import type { Service } from "./service.ts"
 import { makeTools } from "./tools.ts"
+import { type Saved, openSaved } from "./saved.ts"
 
 export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
@@ -33,6 +34,12 @@ export interface Session {
   readonly renewals: () => number
   /** Forget the token, as a disconnect does. */
   readonly signOut: () => void
+  /** The activation's directory of saved saved, removed by {@link Session.stop}. */
+  readonly saved: Saved
+  /** The scope standing for the plugin's activation. */
+  readonly scope: Scope.Closeable
+  /** Stop the plugin (close the scope) and the fake. */
+  readonly stop: () => Promise<void>
 }
 
 export const session = async (over: {
@@ -41,6 +48,8 @@ export const session = async (over: {
   readonly post?: (fake: FakeGoogle) => Poster
 } = {}): Promise<Session> => {
   const fake = await startFakeGoogleFor({ email: ADDRESS, ...over.fixture })
+  const scope = Effect.runSync(Scope.make())
+  const saved = await Effect.runPromise(openSaved(undefined).pipe(Scope.provide(scope)))
   const redirect = "http://127.0.0.1:7714/_olai/google/oauth"
   const query = new URLSearchParams({
     client_id: "cid", redirect_uri: redirect, response_type: "code",
@@ -83,6 +92,12 @@ export const session = async (over: {
     signOut: () => {
       token = undefined
     },
+    saved,
+    scope,
+    stop: async () => {
+      await Effect.runPromise(Scope.close(scope, Exit.void))
+      await fake.stop()
+    },
   }
 }
 
@@ -93,15 +108,15 @@ export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Sessi
   async (over: Parameters<typeof session>[0] = {}) => {
     const one = await session(over)
     opened.push(one)
+    const tools = await Effect.runPromise(makeTools(one.google, one.saved, services).pipe(Scope.provide(one.scope)))
     const call = (name: string, args: unknown = {}) =>
-      Effect.runPromise(Effect.result(Effect.scoped(Effect.gen(function*() {
-        const tools = yield* makeTools(one.google, services)
+      Effect.runPromise(Effect.result(Effect.gen(function*() {
         const found = tools.find((each) => each.name === name)
         if (found === undefined || found.kind !== "surface") throw new Error(`no tool ${name}`)
         const decoded = yield* Schema.decodeUnknownEffect(found.schema as unknown as Schema.Codec<unknown>)(args)
         return yield* found.call(undefined as never, decoded as never)
-      }))))
-    return { one, call }
+      })))
+    return { one, call, tools }
   }
 
 /** A call's reply, or the test fails naming the refusal. */

@@ -94,6 +94,11 @@ interface Waiting {
 
 export interface Google {
   readonly call: (asking: Asking) => Effect.Effect<Result, Refused>
+  /** THE ONE DIRECT API CALL: a `GET` of `path` on a Google API's own origin,
+   *  with the same token, the same 401 rule and the same bound as a tool
+   *  call. Answers the JSON body of a 2xx; anything else is a refusal in
+   *  Google's words. */
+  readonly get: (asking: { readonly host: string; readonly path: string; readonly accepts: ReadonlyArray<string>; readonly service: string }) => Effect.Effect<unknown, Refused>
   /** The person's choice, stored and not sent. */
   readonly answer: (id: string, choice: string) => Effect.Effect<void, Refused>
   /** Clear a stored choice. */
@@ -194,11 +199,16 @@ export const makeGoogle = (inputs: {
     }
   }
 
+  /** Refuse before any request when there is no account or no permission. */
+  const admitted = (accepts: ReadonlyArray<string>, service: string): Effect.Effect<void, Refused> => {
+    if (machine.bearer() === undefined) return Effect.fail(new Refused(SAID.noAccount))
+    const granted = new Set(machine.granted().split(/\s+/).filter(Boolean))
+    return accepts.some((scope) => granted.has(scope)) ? Effect.void : Effect.fail(new Refused(notGranted(service)))
+  }
+
   const call = (asking: Asking): Effect.Effect<Result, Refused> =>
     running.withPermit(Effect.gen(function*() {
-      if (machine.bearer() === undefined) return yield* Effect.fail(new Refused(SAID.noAccount))
-      const granted = new Set(machine.granted().split(/\s+/).filter(Boolean))
-      if (!asking.accepts.some((scope) => granted.has(scope))) return yield* Effect.fail(new Refused(notGranted(asking.service)))
+      yield* admitted(asking.accepts, asking.service)
       const key = canonical(asking.arguments)
       const held = waiting.find((one) => one.asking.tool === asking.tool)
       if (held !== undefined && held.key === key) {
@@ -220,6 +230,39 @@ export const makeGoogle = (inputs: {
       return yield* settle(asking, key, yield* sendFresh(asking))
     }))
 
+  const get: Google["get"] = (asking) =>
+    running.withPermit(Effect.gen(function*() {
+      yield* admitted(asking.accepts, asking.service)
+      if (endpoints.kind === "refused") return yield* Effect.fail(new Refused(endpoints.reason))
+      const url = `${endpoints.endpoints.api(asking.host)}${asking.path}`
+      const once = (token: string) =>
+        Effect.tryPromise({
+          try: (signal) => post({ url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, signal),
+          catch: (error) => new Refused(`Google could not be reached: ${String(error)}`),
+        })
+      const token = machine.bearer() as string
+      let answered = yield* once(token)
+      if (answered.status === 401) {
+        const renewed = yield* machine.renew(token)
+        if (renewed === undefined) return yield* Effect.fail(new Refused(SAID.expired))
+        answered = yield* once(renewed)
+        if (answered.status === 401) return yield* Effect.fail(new Refused(SAID.expired))
+      }
+      let body: unknown
+      try {
+        body = JSON.parse(answered.body)
+      } catch {
+        body = undefined
+      }
+      if (answered.status < 200 || answered.status >= 300) {
+        const error = typeof body === "object" && body !== null && "error" in body ? body.error : undefined
+        const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : `HTTP ${answered.status}`
+        return yield* Effect.fail(new Refused(`Google refused: ${message}`))
+      }
+      if (body === undefined) return yield* Effect.fail(new Refused("Google answered something olai cannot read"))
+      return body
+    }))
+
   const find = (id: string): Effect.Effect<Waiting, Refused> => {
     const one = waiting.find((held) => held.id === id)
     return one === undefined ? Effect.fail(new Refused("That question is no longer waiting.")) : Effect.succeed(one)
@@ -227,6 +270,7 @@ export const makeGoogle = (inputs: {
 
   return {
     call,
+    get,
     answer: (id, choice) =>
       Effect.flatMap(find(id), (one) => {
         if (!one.choices.some((offered) => offered.value === choice)) return Effect.fail(new Refused("Google did not offer that choice."))

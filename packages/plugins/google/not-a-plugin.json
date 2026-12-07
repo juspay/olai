@@ -11,13 +11,37 @@
   "markdown": {
     "src/browser/Questions.tsx": 2
   },
-  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, and Google's own tool `search_events`, which olai offers as `google_calendar_search`.",
+  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, and Google's own tools `search_events` and `search_threads`, which olai offers as `google_calendar_search` and `google_mail_search`.",
   "search": {
     "src/account.ts": 1,
     "src/appliance/testlib/fake-calendar.ts": 1,
+    "src/appliance/testlib/fake-gmail.ts": 1,
     "src/appliance/testlib/fake-google.ts": 2,
     "src/calendar/story.ts": 1,
     "src/calendar/tools.ts": 8,
+    "src/mail/story.ts": 1,
+    "src/mail/tools.ts": 6,
     "src/oauth.ts": 2
+  },
+  "//mail": "Gmail is one of the services this plugin carries: its folder is `src/mail/`, its tools are `google_mail_*` and its setting is `mail`, Google's product word for the service rather than the mail row.",
+  "mail": {
+    "src/appliance/testlib/fake-gmail.ts": 2,
+    "src/appliance/testlib/fixtures.ts": 4,
+    "src/browser/story.ts": 3,
+    "src/mail/attachment.ts": 1,
+    "src/mail/index.ts": 3,
+    "src/mail/story.ts": 6,
+    "src/mail/tools.ts": 17,
+    "src/services.ts": 2,
+    "src/settings.ts": 2
+  },
+  "//pdf": "The fake mailbox's invented attachment is a PDF, `quote.pdf` of type `application/pdf`: a file's name and type, not the pdf row.",
+  "pdf": {
+    "src/appliance/testlib/fake-gmail.ts": 5
+  },
+  "//trash": "Gmail's own `TRASH` label and its tool argument `includeTrash`, which olai passes through: Google's mailbox word, not the trash row.",
+  "trash": {
+    "src/appliance/testlib/fake-gmail.ts": 3,
+    "src/mail/tools.ts": 2
   }
 }

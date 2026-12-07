@@ -46,7 +46,7 @@ const harness = (over: {
     client: "client" in over ? over.client : "cid.apps.googleusercontent.com",
     secret: "secret" in over ? over.secret : "sec",
     google: googleOf(over.endpoint, DOOR.endpoint),
-    permissions: [EVENTS, LIST],
+    permissions: [{ service: "Calendar", scope: EVENTS }, { service: "Calendar", scope: LIST }],
     memory: Effect.runSync(openMemory(held.door, (line) => warnings.push(line))),
     post: async (request) => {
       posts.push({ url: request.url, body: request.body, type: request.headers["content-type"] })
@@ -139,7 +139,7 @@ test("a permission left unticked is said on the account, and the rest still conn
   const begun = await Effect.runPromise(narrowed.machine.begin("http://127.0.0.1:7714"))
   narrowed.answers(exchanged({ scope: `openid ${LIST}` }))
   await Effect.runPromise(narrowed.machine.complete({ code: "c-1", state: new URL(begun.url).searchParams.get("state") ?? "" }))
-  expect(narrowed.last()).toMatchObject({ status: "connected", missing: [EVENTS] })
+  expect(narrowed.last()).toMatchObject({ status: "connected", missing: [EVENTS], lacking: ["Calendar"] })
   expect(narrowed.machine.granted()).toBe(`openid ${LIST}`)
 })
 
