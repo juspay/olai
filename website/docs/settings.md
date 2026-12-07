@@ -280,6 +280,7 @@ as `Set` or `Not set` and never shows the value.
 | `ODU_WEB_ORIGIN` | the address of the odu service to call; default `http://127.0.0.1:18440` |
 | `OLAI_GOOGLE_OAUTH_CLIENT`, `OLAI_GOOGLE_OAUTH_SECRET` | the Google OAuth client id and secret the Google plugin signs in with ([Google](plugins/google.md)) |
 | `OLAI_GOOGLE_ENDPOINT` | one loopback origin for every Google address, for tests; anything else is refused, because these requests carry the secret |
+| `OLAI_YT_DLP` | the full path of the `yt-dlp` program the [YouTube plugin](plugins/youtube.md) runs; empty leaves its two tools refusing in words |
 | `OLAI_SPACES_URL`, `OLAI_SPACES_TOKEN` | the Xyne Spaces address and its installed-app token |
 | `PADI_SOCKET` | the path of the local kolu socket |
 | `OLAI_ALLOWED_ORIGINS` | the browser origins to admit, separated by commas |

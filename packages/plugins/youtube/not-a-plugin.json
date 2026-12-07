@@ -1,0 +1,7 @@
+{
+  "//": "WHERE THE WORD IS NOT THE PLUGIN. 'search' is `URL.searchParams`: the target parser and the stand-in downloader both read a watch link's `v` parameter.",
+  "search": {
+    "src/target.ts": 1,
+    "src/testlib/yt-dlp.ts": 1
+  }
+}

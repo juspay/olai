@@ -1,0 +1,1 @@
+../../../packages/plugins/youtube/docs.md

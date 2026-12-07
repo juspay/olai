@@ -1,0 +1,35 @@
+{
+  "name": "olai-plugin-youtube",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "//exports": "`./wire` is the row's wire identity, which declares no member: the plugin's whole agent face is its two tools. `./server` is the Cordis plugin that runs the pinned yt-dlp. `./e2e/fake` hands the e2e harness the stand-in downloader. There is no `./browser`: nothing is drawn.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./wire": "./src/wire.ts",
+    "./server": "./src/server.ts",
+    "./e2e/fake": "./e2e/fake/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@olai/effect-cordis": "workspace:*",
+    "@olai/format": "workspace:*",
+    "@olai/ops": "workspace:*",
+    "@olai/plugin-api": "workspace:*",
+    "effect": "4.1.5"
+  },
+  "olai": {
+    "knobs": {
+      "OLAI_YT_DLP": {
+        "kind": "file"
+      }
+    }
+  },
+  "devDependencies": {
+    "@olai/tests": "workspace:*"
+  }
+}

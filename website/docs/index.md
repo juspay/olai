@@ -107,6 +107,7 @@ Other tools olai connects to.
 | [odu: CI runs shown on your rows](plugins/odu.md) | CI runs from odu: a chip on the row naming the run, a grid of its jobs, and messages to a conversation about runs. |
 | [Mirror a conversation into a Xyne Spaces channel](plugins/xyne-spaces.md) | Copies the messages plugins post into a conversation to a Xyne Spaces channel. |
 | [Google](plugins/google.md) | Google: connecting an account once, and what agents can do with it. |
+| [Read a YouTube video in a conversation](plugins/youtube.md) | YouTube: an agent reads a video's details and captions as text, what leaves your machine, YouTube's refusals, and turning it off. |
 | [The journal: a calendar, day pages and an agenda](plugins/journal.md) | The calendar, a page for each day, and the agenda of rows that have a date. |
 
 ### Browser UI
