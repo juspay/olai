@@ -190,3 +190,36 @@ test("without Mail's permission a write refuses naming Mail, with no call", asyn
   expect(refusal(await call("mail_archive", { thread: "t-quote" }))).toBe(notGranted("Mail"))
   expect(one.fake.calls()).toEqual({})
 })
+
+test("many at once says `more` when the query matches more than one call covers, and covers only those", async () => {
+  const { one, call } = await caller(asMail)
+  const preview = reply(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:anywhere", max: 3 }))
+  expect(preview).toMatchObject({ matched: 3, more: true, preview: true })
+  expect(storyOf(preview)).toEqual({ kind: "mail_bulk", text: "preview · label · 3 threads and more" })
+  const done = reply(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:anywhere", max: 3, confirm: preview["confirm"] }))
+  expect(done).toMatchObject({ more: true, counts: { applied: 3, unchanged: 0, failed: 0, skipped: 0 } })
+  expect(one.fake.gmail.threads().filter((thread) => thread.labelIds.includes("Label_2"))).toHaveLength(3)
+})
+
+test("a reply to a message you sent goes to its recipients, not to you", async () => {
+  const { one, call } = await caller(asMail)
+  one.fake.gmail.add({
+    id: "t-mine",
+    labelIds: ["SENT"],
+    messages: [{ id: "m-mine", subject: "worktop width", sender: "alice@olai.example.com", toRecipients: ["bob@olai.example.com", "carol@olai.example.com"], date: "2026-08-12T07:00:00Z", plaintextBody: "Is it 60 cm?", attachments: [] }],
+  })
+  const drafted = reply(await call("mail_draft", { reply: "m-mine", body: "Following up on the width." }))
+  expect(one.fake.gmail.drafts()[0]).toMatchObject({ to: ["bob@olai.example.com", "carol@olai.example.com"], subject: "Re: worktop width", threadId: "t-mine" })
+  expect(storyOf(drafted)).toEqual({ kind: "mail_draft", text: "drafted · Re: worktop width · to bob@olai.example.com, carol@olai.example.com" })
+})
+
+test("a label id the list does not hold is shown as itself", async () => {
+  const { one, call } = await caller(asMail)
+  one.fake.gmail.add({
+    id: "t-old-label",
+    labelIds: ["INBOX", "Label_9"],
+    messages: [{ id: "m-old-label", subject: "tiles", sender: "bob@olai.example.com", toRecipients: [], date: "2026-08-12T07:00:00Z", plaintextBody: "Tiles.", attachments: [] }],
+  })
+  const labelled = reply(await call("mail_label", { thread: "t-old-label", add: ["waiting"] }))
+  expect(labelled).toMatchObject({ labels: ["INBOX", "Label_9", "waiting"] })
+})

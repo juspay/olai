@@ -187,3 +187,11 @@ test("an answer carried only as text works the same: a thread read, a label writ
   const saved = reply(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))
   expect(new Uint8Array(readFileSync(saved["path"] as string))).toEqual(QUOTE_PDF)
 })
+
+test("an attachment Gmail no longer has is refused in Google's words, and no file is written", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_thread", { thread: "t-quote" }))
+  one.fake.gmail.lose("m-quote", "att-quote")
+  expect(refusal(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))).toBe("Google refused: Requested entity was not found.")
+  expect(readdirSync(one.saved.root)).toEqual([])
+})

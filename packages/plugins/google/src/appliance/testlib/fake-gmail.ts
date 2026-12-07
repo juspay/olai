@@ -137,6 +137,8 @@ export interface FakeGmail {
   readonly add: (thread: FakeThread) => void
   /** The drafts written, in order. */
   readonly drafts: () => ReadonlyArray<FakeDraft>
+  /** Gmail no longer holds this attachment: the route answers 404 for it. */
+  readonly lose: (message: string, attachment: string) => void
   /** The attachments route, as `/gmail/v1/users/me/messages/{m}/attachments/{a}`. */
   readonly attachment: (message: string, id: string) => { readonly size: number; readonly data: string } | undefined
   /** The permissions the attachments route accepts. */
@@ -160,6 +162,7 @@ const list = (value: unknown): ReadonlyArray<string> => Array.isArray(value) ? v
 export const makeGmail = (): FakeGmail => {
   const threads = seedThreads()
   const drafts: Array<FakeDraft> = []
+  const lost = new Set<string>()
   const threadOf = (args: Readonly<Record<string, unknown>>) => threads.find((one) => one.id === text(args["threadId"]))
   const missing = { run: () => ({ error: "Requested entity was not found." }) }
   /** A label write: every id must be a label the mailbox has. */
@@ -320,7 +323,11 @@ export const makeGmail = (): FakeGmail => {
       threads.push(thread)
     },
     drafts: () => drafts,
+    lose: (message, attachment) => {
+      lost.add(`${message}/${attachment}`)
+    },
     attachment: (messageId, id) => {
+      if (lost.has(`${messageId}/${id}`)) return undefined
       const found = threads.flatMap((thread) => thread.messages).find((one) => one.id === messageId)?.attachments.find((one) => one.id === id)
       return found === undefined ? undefined : { size: found.size ?? found.data.length, data: Buffer.from(found.data).toString("base64url") }
     },
