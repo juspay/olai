@@ -113,15 +113,20 @@ const META = {
   "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
 }
 
-const toolCall = (fake: FakeGoogle, token: string, over: { headers?: Record<string, string>; params?: Record<string, unknown> } = {}) =>
-  fetch(`${fake.origin}/calendarmcp/mcp/v1`, {
+/** One tools/call; its `Mcp-Name` is the body's tool name unless `headers` says otherwise. */
+const toolCall = (fake: FakeGoogle, token: string, over: { headers?: Record<string, string | undefined>; params?: Record<string, unknown> } = {}) => {
+  const params = { name: "list_calendars", arguments: {}, _meta: META, ...over.params }
+  const headers: Record<string, string | undefined> = {
+    authorization: `Bearer ${token}`, "content-type": "application/json",
+    accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28",
+    "mcp-method": "tools/call", "mcp-name": String(params.name), ...over.headers,
+  }
+  return fetch(`${fake.origin}/calendarmcp/mcp/v1`, {
     method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`, "content-type": "application/json",
-      accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28", ...over.headers,
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_calendars", arguments: {}, _meta: META, ...over.params } }),
+    headers: Object.fromEntries(Object.entries(headers).filter((entry): entry is [string, string] => entry[1] !== undefined)),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params }),
   })
+}
 
 test("the tool server answers a call made the way Google's page says, and counts it", async () => {
   const fake = await start()
@@ -146,6 +151,28 @@ test("the tool server refuses a call missing the headers, the _meta or a known t
   expect(await errorOf(await toolCall(fake, token, { headers: { accept: "application/json" } }))).toContain("Accept")
   expect(await errorOf(await toolCall(fake, token, { params: { name: "list_events", _meta: {} } }))).toContain("_meta")
   expect(await errorOf(await toolCall(fake, token, { params: { name: "send_message" } }))).toContain("unknown tool")
+})
+
+test("the tool server refuses a call without Mcp-Method or Mcp-Name as Google does: 400, Header mismatch", async () => {
+  const fake = await start()
+  const token = await signedIn(fake, `openid email ${EVENTS} https://www.googleapis.com/auth/calendar.calendarlist.readonly`)
+  const MISMATCH = { error: { code: -32020, message: "Header mismatch" }, id: 1, jsonrpc: "2.0" }
+  for (const headers of [{ "mcp-method": undefined }, { "mcp-name": undefined }, { "mcp-method": undefined, "mcp-name": undefined }, { "mcp-method": "tools/list" }]) {
+    const answer = await toolCall(fake, token, { headers })
+    expect(answer.status).toBe(400)
+    expect(await answer.json()).toEqual(MISMATCH)
+  }
+  expect(fake.calls()).toEqual({ list_calendars: 4 })
+})
+
+test("the tool server refuses an Mcp-Name that differs from the body's tool, and reads one sent in the base64 sentinel", async () => {
+  const fake = await start()
+  const token = await signedIn(fake, `openid email ${EVENTS} https://www.googleapis.com/auth/calendar.calendarlist.readonly`)
+  const differs = await toolCall(fake, token, { headers: { "mcp-name": "list_events" } })
+  expect(differs.status).toBe(400)
+  expect(await differs.json()).toEqual({ error: { code: -32020, message: "Header mismatch" }, id: 1, jsonrpc: "2.0" })
+  const encoded = await toolCall(fake, token, { headers: { "mcp-name": `=?base64?${Buffer.from("list_calendars").toString("base64")}?=` } })
+  expect(encoded.status).toBe(200)
 })
 
 test("a streaming fixture answers as one server-sent event", async () => {

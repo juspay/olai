@@ -50,6 +50,13 @@ export type ToolTable = Readonly<Record<string, {
 }>>
 
 const PROTOCOL_VERSION = "2026-07-28"
+
+/** A metadata header's value as the body would say it: `=?base64?…?=` decoded. */
+const decodedHeader = (value: string | null): string | undefined => {
+  if (value === null) return undefined
+  const sentinel = /^=\?base64\?(.*)\?=$/.exec(value)
+  return sentinel === null ? value : Buffer.from(sentinel[1] ?? "", "base64").toString("utf8")
+}
 const DENIED = "Action canceled. The user declined the confirmation request."
 
 const LABELS: Readonly<Record<string, string>> = {
@@ -178,6 +185,15 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
     const accept = request.headers.get("accept") ?? ""
     if (!accept.includes("application/json") || !accept.includes("text/event-stream")) return rpcError(id, -32600, "Accept must name application/json and text/event-stream")
     if (request.headers.get("mcp-protocol-version") !== PROTOCOL_VERSION) return rpcError(id, -32600, `MCP-Protocol-Version must be ${PROTOCOL_VERSION}`)
+    // THE REQUEST METADATA HEADERS mirror the body (MCP 2026-07-28, Streamable
+    // HTTP): `Mcp-Method` is `method`, and `Mcp-Name` is `params.name` for a
+    // tools/call, decoded first when sent as `=?base64?…?=`. Missing or
+    // different, Google answers 400 with JSON-RPC error -32020.
+    const method = isRecord(said) ? said["method"] : undefined
+    const named = decodedHeader(request.headers.get("mcp-name"))
+    if (request.headers.get("mcp-method") !== method || (method === "tools/call" && (named === undefined || named !== name))) {
+      return json(400, { error: { code: -32020, message: "Header mismatch" }, id: id ?? null, jsonrpc: "2.0" })
+    }
     if (!isRecord(said) || said["jsonrpc"] !== "2.0" || said["method"] !== "tools/call" || params === undefined) return rpcError(id, -32600, "this server answers one JSON-RPC tools/call")
     const meta = params["_meta"]
     const capabilities = isRecord(meta) ? meta["io.modelcontextprotocol/clientCapabilities"] : undefined

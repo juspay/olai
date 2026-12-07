@@ -38,7 +38,7 @@
 import { Effect, Semaphore } from "effect"
 
 import type { AccountMachine } from "./account.ts"
-import { answerOf, callBody, callHeaders, contentOf, type Answer, type Choice, sentenceOf } from "./caller.ts"
+import { answerOf, callRequest, contentOf, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
 import type { Account, Question } from "./wire.ts"
@@ -185,8 +185,8 @@ export const makeGoogle = (inputs: {
   const send = (asking: Asking, token: string, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer> => {
     if (endpoints.kind === "refused") return Effect.succeed({ kind: "refused", reason: endpoints.reason })
     const url = endpoints.endpoints.tools(asking.host)
-    const body = callBody({ id: ++serial, name: asking.name, arguments: asking.arguments, ...(answer === undefined ? {} : { answer }) })
-    return sent(post, { url, headers: callHeaders(token), body }, asking.download ? DOWNLOAD : DEADLINE).pipe(
+    const { headers, body } = callRequest(token, { id: ++serial, name: asking.name, arguments: asking.arguments, ...(answer === undefined ? {} : { answer }) })
+    return sent(post, { url, headers, body }, asking.download ? DOWNLOAD : DEADLINE).pipe(
       Effect.map(answerOf),
       Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: unreachedSaid(unreached, asking.download) })),
     )

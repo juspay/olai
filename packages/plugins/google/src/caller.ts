@@ -3,11 +3,18 @@
  * the answer, with no I/O (Google's "Configure MCP form elicitation" page,
  * "Transport and stateless protocol requirements").
  *
- * A call is one JSON-RPC `POST` of `tools/call`: the bearer token, the protocol
- * version header, an `Accept` naming both JSON and server-sent events, and in
- * `params._meta` the protocol version, olai's name and version, and the form
- * elicitation capability. There is no `initialize` and no session: every
- * request carries all of it. A repeat that answers Google's question carries
+ * A call is one JSON-RPC `POST` of `tools/call`, the only method olai sends a
+ * tool server: the bearer token, the protocol version header, an `Accept`
+ * naming both JSON and server-sent events, the request metadata headers, and
+ * in `params._meta` the protocol version, olai's name and version, and the
+ * form elicitation capability. There is no `initialize` and no session: every
+ * request carries all of it.
+ *
+ * THE REQUEST METADATA HEADERS mirror the body (MCP 2026-07-28, Streamable
+ * HTTP, "Request Metadata"): `Mcp-Method` is the body's `method`, and
+ * `Mcp-Name` its `params.name`. Both are read off the one message they
+ * describe, so they cannot disagree with it; Google answers a request without
+ * them `400 Header mismatch`. A repeat that answers Google's question carries
  * `requestState` and `inputResponses` directly in `params`.
  *
  * The answer is JSON, or one server-sent event whose `data:` lines hold the
@@ -35,15 +42,17 @@ export interface Call {
   readonly answer?: { readonly requestState: string; readonly choice: string }
 }
 
-export const callHeaders = (token: string): Readonly<Record<string, string>> => ({
-  authorization: `Bearer ${token}`,
-  "content-type": "application/json",
-  accept: "application/json, text/event-stream",
-  "mcp-protocol-version": PROTOCOL_VERSION,
-})
+/** A header value as the transport carries it: as written when it is visible
+ *  ASCII with no edge spaces and not itself the sentinel, else the UTF-8 bytes
+ *  in the `=?base64?…?=` sentinel. */
+export const headerValue = (value: string): string =>
+  /^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(value) && !(value.startsWith("=?base64?") && value.endsWith("?="))
+    ? value
+    : `=?base64?${Buffer.from(value, "utf8").toString("base64")}?=`
 
-export const callBody = (call: Call): string =>
-  JSON.stringify({
+/** ONE CALL'S REQUEST: its body, and its headers with the metadata read off that body. */
+export const callRequest = (token: string, call: Call): { readonly headers: Readonly<Record<string, string>>; readonly body: string } => {
+  const message = {
     jsonrpc: "2.0",
     id: call.id,
     method: "tools/call",
@@ -60,7 +69,19 @@ export const callBody = (call: Call): string =>
         "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
       },
     },
-  })
+  }
+  return {
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": PROTOCOL_VERSION,
+      "mcp-method": message.method,
+      "mcp-name": headerValue(message.params.name),
+    },
+    body: JSON.stringify(message),
+  }
+}
 
 /** One of Google's choices: the identifier sent back, and Google's own words for it. */
 export interface Choice {

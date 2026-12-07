@@ -1,10 +1,10 @@
 {
   "//": "WHERE THE WORD IS NOT THE PLUGIN. Each record is a file of this package spelling another row's name as ordinary code, with the reason.",
-  "//mcp": "Google's tool servers speak the Model Context Protocol at `/mcp/v1`, with an `MCP-Protocol-Version` header and `mcp_*` names in Google's own vocabulary: the protocol's word, not the mcp row.",
+  "//mcp": "Google's tool servers speak the Model Context Protocol at `/mcp/v1`, with the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers and `mcp_*` names in Google's own vocabulary: the protocol's word, not the mcp row.",
   "mcp": {
     "src/appliance/testlib/fake-google.ts": 1,
-    "src/appliance/testlib/fake-mcp.ts": 2,
-    "src/caller.ts": 1,
+    "src/appliance/testlib/fake-mcp.ts": 4,
+    "src/caller.ts": 3,
     "src/oauth.ts": 2
   },
   "//markdown": "Google's question text is drawn with `Markdown`, the sanitising renderer of the general package `@olai/markdown-ui`; a draft's attachment and the fake Drive's `cabinets.md` of type `text/markdown`, and the draft tool telling an agent not to write Markdown: a component's name and a file type, not the markdown row.",

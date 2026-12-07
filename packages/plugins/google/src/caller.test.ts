@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { answerOf, callBody, callHeaders, CLIENT_INFO, contentOf, PROTOCOL_VERSION, sentenceOf } from "./caller.ts"
+import { answerOf, callRequest, CLIENT_INFO, contentOf, headerValue, PROTOCOL_VERSION, sentenceOf } from "./caller.ts"
 
 const QUESTION = {
   resultType: "input_required",
@@ -22,14 +22,17 @@ const QUESTION = {
   requestState: "{\"elicitationId\":\"e-1\"}",
 }
 
-test("a call is one JSON-RPC tools/call with the headers and _meta Google's page asks for", () => {
-  expect(callHeaders("ya29.t")).toEqual({
+test("a call is one JSON-RPC tools/call with the headers and _meta Google's page asks for, its method and tool mirrored in headers", () => {
+  const request = callRequest("ya29.t", { id: 7, name: "list_events", arguments: { calendarId: "primary" } })
+  expect(request.headers).toEqual({
     authorization: "Bearer ya29.t",
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
     "mcp-protocol-version": PROTOCOL_VERSION,
+    "mcp-method": "tools/call",
+    "mcp-name": "list_events",
   })
-  expect(JSON.parse(callBody({ id: 7, name: "list_events", arguments: { calendarId: "primary" } }))).toEqual({
+  expect(JSON.parse(request.body)).toEqual({
     jsonrpc: "2.0",
     id: 7,
     method: "tools/call",
@@ -46,10 +49,19 @@ test("a call is one JSON-RPC tools/call with the headers and _meta Google's page
 })
 
 test("a repeat carries requestState and inputResponses directly in params, not in _meta", () => {
-  const params = JSON.parse(callBody({ id: 8, name: "create_event", arguments: { summary: "x" }, answer: { requestState: "s", choice: "ALLOW_ONCE" } })).params
+  const request = callRequest("ya29.t", { id: 8, name: "create_event", arguments: { summary: "x" }, answer: { requestState: "s", choice: "ALLOW_ONCE" } })
+  expect(request.headers["mcp-name"]).toBe("create_event")
+  const params = JSON.parse(request.body).params
   expect(params.requestState).toBe("s")
   expect(params.inputResponses).toEqual({ approval_choice: { action: "accept", content: { approval_choice: "ALLOW_ONCE" } } })
   expect(params._meta.requestState).toBeUndefined()
+})
+
+test("a name a header cannot carry as written goes in the base64 sentinel", () => {
+  expect(headerValue("list_events")).toBe("list_events")
+  expect(headerValue("café")).toBe(`=?base64?${Buffer.from("café").toString("base64")}?=`)
+  expect(headerValue(" padded ")).toBe("=?base64?IHBhZGRlZCA=?=")
+  expect(headerValue("=?base64?literal?=")).toBe("=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?=")
 })
 
 test("a JSON answer and the same answer as one server-sent event read alike", () => {
