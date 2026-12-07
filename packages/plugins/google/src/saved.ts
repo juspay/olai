@@ -46,6 +46,29 @@ export interface Saved {
   readonly forget: () => Effect.Effect<void>
 }
 
+/** WRITTEN WITHOUT BLOCKING, UNDER A NAME NOBODY ASKS FOR, then renamed: up to
+ *  50 MB going to disk does not hold the server. An aborted write throws and
+ *  removes what it wrote, the file by its name too when the abort came during
+ *  the rename. */
+const writeOnce = async (directory: string, name: string, serial: number, bytes: Uint8Array, signal: AbortSignal): Promise<string> => {
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  const path = join(directory, name)
+  const partial = join(directory, `.${name}.${serial}.part`)
+  try {
+    await writeFile(partial, bytes, { mode: 0o600, signal })
+    signal.throwIfAborted()
+    await rename(partial, path)
+    if (signal.aborted) {
+      await rm(path, { force: true })
+      signal.throwIfAborted()
+    }
+    return path
+  } catch (error) {
+    await rm(partial, { force: true })
+    throw error
+  }
+}
+
 export const openSaved = (runtime: string | undefined): Effect.Effect<Saved, never, Scope.Scope> =>
   Effect.gen(function*() {
     const root = yield* Effect.acquireRelease(
@@ -61,25 +84,15 @@ export const openSaved = (runtime: string | undefined): Effect.Effect<Saved, nev
       },
       seen: (message, attachment) => known.get(`${message}/${attachment}`),
       write: (folder, name, bytes) =>
-        Effect.tryPromise({
-          // WRITTEN WITHOUT BLOCKING, UNDER A NAME NOBODY ASKS FOR, then renamed:
-          // up to 50 MB going to disk does not hold the server, and a call cut
-          // on the way (its signal aborts the write) leaves no file by the name.
-          try: async (signal) => {
-            const directory = join(root, encodeURIComponent(folder))
-            await mkdir(directory, { recursive: true, mode: 0o700 })
-            const path = join(directory, name)
-            const partial = join(directory, `.${name}.${++written}.part`)
-            try {
-              await writeFile(partial, bytes, { mode: 0o600, signal })
-              await rename(partial, path)
-            } catch (error) {
-              await rm(partial, { force: true })
-              throw error
-            }
-            return path
-          },
-          catch: (error) => error instanceof Error ? error : new Error(String(error)),
+        // A CUT WAITS FOR THE WRITE TO STOP: interrupting aborts the signal, and
+        // the interruption returns only once the write has settled and its
+        // partial is gone, so the folder holds nothing of it from then on.
+        Effect.callback<string, Error>((resume, signal) => {
+          const settled = writeOnce(join(root, encodeURIComponent(folder)), name, ++written, bytes, signal).then(
+            (path) => resume(Effect.succeed(path)),
+            (error: unknown) => resume(Effect.fail(error instanceof Error ? error : new Error(String(error)))),
+          )
+          return Effect.promise(() => settled)
         }),
       forget: () =>
         Effect.promise(async () => {
