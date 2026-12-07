@@ -7,7 +7,7 @@ Paste a YouTube link into a conversation and ask about it. The agent reads the v
 1. Paste a link on `youtube.com` or `youtu.be`, or an 11-character video id.[^targets]
 2. Ask what you want to know: a summary, a quote, or what was said near the start.
 
-The agent calls two tools, without asking you first.[^asking]
+The agent calls two tools. Whether it asks you first depends on the agent.[^asking]
 
 | Tool | What it answers |
 | --- | --- |
@@ -35,8 +35,10 @@ Switch off **YouTube** in the **Plugins** panel, under **Connections**, and the 
 | --- | --- |
 | The link is not a YouTube video | `That is not a YouTube video link: give a link on youtube.com or youtu.be (http or https), or an 11-character video id.` |
 | `OLAI_YT_DLP` is empty | `olai has no YouTube downloader configured: OLAI_YT_DLP is empty, so this serve cannot read videos.` |
+| `OLAI_YT_DLP` is not an absolute path | `OLAI_YT_DLP does not name an absolute path, so this serve has no YouTube downloader it can start.` |
 | The downloader cannot start | `The YouTube downloader that OLAI_YT_DLP names could not be started: it is missing or not executable.` |
-| The video does not exist or is private | `That video does not exist, or it is private.` |
+| The video does not exist or was removed | `That video does not exist, or YouTube has removed it.` |
+| The video needs a sign-in: private, members-only or age-restricted | `Only a viewer signed in to YouTube may watch this video (it is private, members-only or age-restricted); olai reads YouTube anonymously and will not read it.` |
 | YouTube asks for proof of not being a bot | `YouTube asked for proof that this is not a bot and refused to answer; olai never signs in to YouTube for this, so the video cannot be read from this machine for now.` |
 | YouTube is rate-limiting | `YouTube is rate-limiting this machine; try again later.` |
 | No captions in the language asked for | `This video has no captions in ja; it has written captions in en, de.`, naming what the video has |
@@ -50,16 +52,16 @@ Switch off **YouTube** in the **Plugins** panel, under **Connections**, and the 
 
 [^targets]: Accepted links are on `youtube.com`, `youtu.be` or a subdomain of either, over `http` or `https`: watch, shorts, embed and live links. Anything else is refused before the downloader starts, including other sites, your own machine and a link with a user name in it. olai keeps only the id, and builds the watch address it reads from that id.
 
-[^asking]: A call to a tool olai gave the conversation runs without asking you, as described in [claude.md](claude.md). That holds for these two tools as well.
+[^asking]: This is each agent's own rule. With Claude Code, a call to a tool olai gave the conversation runs without asking you, as [claude.md](claude.md) describes. Codex leaves any permission question it asks for you to answer, as [codex.md](codex.md) describes. Every other agent's page says what it does.
 
 [^captions]: Without a language, the agent gets the video's own language, written captions before automatic ones. It can ask for one by code, such as `en`, `pt-BR` or `en-orig`. Timings and tags are removed, and the repeated lines of automatic captions are collapsed. Text past 256 KiB is cut at a line, and the answer's `truncated` says so.
 
 [^anonymous]: The downloader runs with its own config files ignored, so a cookie source set up on your machine is never read. olai never passes it a cookie, a password or a user name.
 
-[^downloader]: The downloader is yt-dlp, which the packaged olai carries. It sees its own scratch folder as its home, plus your proxy and certificate settings, so it goes through a proxy you have set. At most two run at once, and each read's scratch folder is removed when the read ends.
+[^downloader]: The downloader is yt-dlp, which the packaged olai carries, built without a JavaScript runtime, so no script YouTube sends is ever run. It sees its own scratch folder as its home, plus `PATH` and your proxy and certificate settings, so it goes through a proxy you have set. At most two run at once, and each read's scratch folder is removed when the read ends.
 
 [^terms]: YouTube's terms forbid access "using any automated means (such as robots, botnets or scrapers)", except for public search engines or with YouTube's written permission. No account is used, so none can be suspended. From a server, YouTube often asks for proof of not being a bot, and the read then stops.
 
 [^switch]: Switching it off also ends any read that is running and removes its scratch folder.
 
-[^knob]: `OLAI_YT_DLP` is the absolute path of a `yt-dlp` executable, and the packaged olai sets it to its own copy. The downloader gets no `PATH`, so a yt-dlp that finds its interpreter through `PATH`, as a `pip` install does, will not start.
+[^knob]: `OLAI_YT_DLP` is the absolute path of a `yt-dlp` executable, and the packaged olai sets it to its own copy. A value that is not an absolute path is refused in words. Every run turns yt-dlp's JavaScript runtimes off, so a `yt-dlp` of your own runs no script from YouTube either.
