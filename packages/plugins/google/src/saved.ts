@@ -1,17 +1,18 @@
 /**
- * THE ACTIVATION'S DIRECTORY OF SAVED FILES — mail attachments, and later Drive
- * downloads — outside the served directory, made when the plugin starts and
- * removed with everything in it when the plugin stops.
+ * THE ACTIVATION'S DIRECTORY OF SAVED FILES — mail attachments and Drive
+ * downloads — outside the served directory, made when the plugin starts,
+ * emptied when the connection changes, and removed with everything in it when
+ * the plugin stops.
  *
  * It also keeps which attachments a thread read showed, so a save can refuse
- * one that was never seen and can name its file. A file is written in one
- * step, once its bytes are all in memory, so a call cut while downloading
- * leaves nothing behind.
+ * one that was never seen and can name its file. A file is written only once
+ * its bytes are all in memory, without blocking, under a hidden name renamed
+ * into place at the end, so a call cut while downloading or writing leaves no
+ * file behind.
  */
 
 import { createHash } from "node:crypto"
-import { writeFileSync } from "node:fs"
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -52,6 +53,7 @@ export const openSaved = (runtime: string | undefined): Effect.Effect<Saved, nev
       (made) => Effect.promise(() => rm(made, { recursive: true, force: true })),
     )
     const known = new Map<string, Seen>()
+    let written = 0
     return {
       root,
       remember: (message, attachments) => {
@@ -60,11 +62,21 @@ export const openSaved = (runtime: string | undefined): Effect.Effect<Saved, nev
       seen: (message, attachment) => known.get(`${message}/${attachment}`),
       write: (folder, name, bytes) =>
         Effect.tryPromise({
-          try: async () => {
+          // WRITTEN WITHOUT BLOCKING, UNDER A NAME NOBODY ASKS FOR, then renamed:
+          // up to 50 MB going to disk does not hold the server, and a call cut
+          // on the way (its signal aborts the write) leaves no file by the name.
+          try: async (signal) => {
             const directory = join(root, encodeURIComponent(folder))
             await mkdir(directory, { recursive: true, mode: 0o700 })
             const path = join(directory, name)
-            writeFileSync(path, bytes, { mode: 0o600 })
+            const partial = join(directory, `.${name}.${++written}.part`)
+            try {
+              await writeFile(partial, bytes, { mode: 0o600, signal })
+              await rename(partial, path)
+            } catch (error) {
+              await rm(partial, { force: true })
+              throw error
+            }
             return path
           },
           catch: (error) => error instanceof Error ? error : new Error(String(error)),
