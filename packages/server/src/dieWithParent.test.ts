@@ -326,12 +326,9 @@ const webLeg = (options: { readonly asService?: boolean } = {}): {
 } => {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), "olai-tie-dist-"))
   fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html>\n")
-  const web = [path.join(import.meta.dirname, "main.ts"), "web", served()]
-  const spawned = options.asService === true
-    ? asService(process.execPath, web)
-    : { command: process.execPath, args: web }
+  const web = [process.execPath, path.join(import.meta.dirname, "main.ts"), "web", served()]
   return {
-    argv: [spawned.command, ...spawned.args],
+    argv: options.asService === true ? asService(web) : web,
     env: {
       OLAI_DIST_DIR: dist,
       KOLU_ACP_AGENT: "",

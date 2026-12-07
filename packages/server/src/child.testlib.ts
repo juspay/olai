@@ -80,16 +80,14 @@ export interface WebChild {
 }
 
 /**
- * A program started the way systemd starts a unit's process: its own pid
- * stamped in `SYSTEMD_EXEC_PID` (systemd.exec(5)), then exec'd. A shell is the
- * one way to know a pid before the program in it runs, and `exec` keeps that
- * pid, so the process the caller spawns IS the program, and the caller is its
- * parent: the role the service manager plays.
+ * `argv` started the way systemd starts a unit's process: its own pid stamped
+ * in `SYSTEMD_EXEC_PID` (systemd.exec(5)), then exec'd. A shell is the one way
+ * to know a pid before the program in it runs, and `exec` keeps that pid, so
+ * the process the caller spawns IS the program, and the caller is its parent:
+ * the role the service manager plays.
  */
-export const asService = (command: string, args: ReadonlyArray<string>): {
-  readonly command: string
-  readonly args: ReadonlyArray<string>
-} => ({ command: "sh", args: ["-c", 'export SYSTEMD_EXEC_PID=$$; exec "$@"', "sh", command, ...args] })
+export const asService = (argv: ReadonlyArray<string>): readonly [string, ...Array<string>] =>
+  ["sh", "-c", 'export SYSTEMD_EXEC_PID=$$; exec "$@"', "sh", ...argv]
 
 /**
  * `olai web <root> …`, spawned the way a person's shell does — the packaged
@@ -156,13 +154,11 @@ export const startWeb = (options: {
     XDG_STATE_HOME: fs.mkdtempSync(path.join(os.tmpdir(), "olai-child-state-")),
     ...options.env,
   }
-  const argv = [MAIN, "web", options.root, ...extra]
-  const spawned = options.asService === true
-    ? asService(process.execPath, argv)
-    : { command: process.execPath, args: argv }
+  const argv = [process.execPath, MAIN, "web", options.root, ...extra] as const
+  const [command, ...args] = options.asService === true ? asService(argv) : argv
   const child: Child = start(
-    spawned.command,
-    [...spawned.args],
+    command,
+    args,
     {
       env,
       stdio: ["ignore", "pipe", "pipe"],
