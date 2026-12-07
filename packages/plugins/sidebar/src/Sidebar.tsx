@@ -91,15 +91,13 @@ export function Sidebar(props: SidebarRegionProps) {
           <Regions at="primary" props={props} />
           {/* WHAT THE PLUGINS HANG ABOVE THE FILES, in the bundle's order. A
               row reading *needs you* is the same kind of fact as the agenda's
-              alarm and the inbox's count, and the shelf's own 2026-08-19 ruling
-              is exactly about what may NOT come ahead of those, which is why
-              the seat is HERE rather than at the foot. A section draws nothing
-              at all where its plugin has nothing to say, so the column's budget
-              is untouched where a feature is unused (`./Seats.tsx`). */}
+              alarm and the inbox's count, which is why the seat is HERE rather
+              than at the foot. A section draws nothing at all where its plugin
+              has nothing to say, so the column's budget is untouched where a
+              feature is unused (`./Seats.tsx`). */}
           <PluginSections place="top" />
           <PluginEntries place="bottom" />
 
-          <Regions at="shelf" props={props} />
           <Regions at="files" props={props} />
           {/* ...AND BELOW THEM, what a reader goes to on purpose rather than
               what needs them now: the directory's own plugins. The column

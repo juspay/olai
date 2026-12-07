@@ -1,9 +1,8 @@
 Feature: The sidebar reads in one order, and its buttons wait for a pointer
   The column reads where to go (Agenda, Today, the inbox), then your
-  conversations, then your own things (the pinned pages, then the files),
-  then the plugins, with Trash pinned at the foot. Chats stands above the
-  pinned pages and the files, because the chats are what a person comes back
-  to; Plugins is a list a person goes to on purpose, so it stands below the
+  conversations, then the files, then the plugins, with Trash pinned at the
+  foot. Chats stands above the files, because the chats are what a person comes
+  back to; Plugins is a list a person goes to on purpose, so it stands below the
   files, and a section a plugin adds without saying where stands above them.
 
   Every `+` and chevron in the column is drawn while the pointer is in the
@@ -36,24 +35,6 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
       | Files   |
       | Plugins |
       | Trash   |
-    And there should be no page errors
-
-  @scratch:good
-  Scenario: The inbox stands above the chats, and the pinned pages below them
-    Given I open the outline "house.olai"
-    And the directory has the pins:
-      | /zoom/#order |
-    When I press the palette shortcut
-    And I capture "call the joiner" from the palette
-    And I close the palette
-    Then the sidebar reads, top to bottom:
-      | Agenda  |
-      | Today   |
-      | Inbox   |
-      | Chats   |
-      | Pinned  |
-      | Files   |
-      | Plugins |
     And there should be no page errors
 
   # A chat waiting on a person is said beside the Chats heading, by the count

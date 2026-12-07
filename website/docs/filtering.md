@@ -24,7 +24,7 @@ The second number is every row the page holds.[^second]
 
 ## Send the narrowed page to somebody
 
-The filter is in the address as `?q=…`, so a narrowed page is a link you can send.[^history] To keep one, press `Cmd` + `K` (`Ctrl` elsewhere) and pick **Pin this page…**.[^pin]
+The filter is in the address as `?q=…`, so a narrowed page is a link you can send.[^history]
 
 ## Why a row is on screen
 
@@ -51,10 +51,6 @@ Every page but a document filters the same way: same query language, address, co
 [^second]: The bar's second number is every row the page holds, whether or not a preference of yours is keeping some off the screen. It does not move when you hide finished work, and the matches held back are counted inside it. A part of the bar that is zero is not said.
 
 [^history]: Typing in the filter box replaces the history entry rather than adding one, so Back leaves the filter rather than undoing your typing one keystroke at a time. Zooming into a row, which opens that row as its own page, is a navigation and starts unfiltered; Back returns to the narrowed page.
-
-[^pin]: Choosing **Pin this page…** asks what to call the pin first. Type a name and press `Enter`, or press `Enter` alone for a pin with no name of its own, drawn as the page's own name with the query beside it.
-
-    A saved search is a row in `Pins.olai` holding a link such as `[What is late](/agenda?q=is%3Atodo)`, so renaming it means editing that row, either from the `✎` button on the pinned list in the sidebar or in the file itself ([documents-and-kinds.md](documents-and-kinds.md)).
 
 [^guess]: A filtered page can be entirely correct and still leave you guessing, because a title that talks about `#deferral` and a title that carries that tag look alike.
 

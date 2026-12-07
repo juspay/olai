@@ -323,7 +323,7 @@ test("an id nothing declares is absent — the honest dangling link", () => {
     .toEqual([])
 })
 
-test("the address the page IS gets a name too — the palette's pin row asks it", () => {
+test("the address the page IS gets a name too", () => {
   const reading = pageOf(readingAt(SET, facesOf(FILES)), node("herbs"))
   expect(reading.names.some((one) => one.id === "herbs")).toBe(true)
 })

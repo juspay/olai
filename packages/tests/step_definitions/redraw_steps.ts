@@ -38,7 +38,6 @@ import {
   nodeSelector,
   OUTLINE_TREE,
   PALETTE_LIST,
-  PIN_SHELF,
   PROPS,
   SEARCH_REFUSAL,
 } from "../support/world.ts";
@@ -58,7 +57,6 @@ const REGIONS: Readonly<Record<string, string>> = {
   "property drawer": PROPS,
   "edge panel's list": EDGE_HELD,
   "referrers section": DOCUMENT_REFERRERS,
-  "pinned shelf": PIN_SHELF,
   "palette list": PALETTE_LIST,
   "@ menu": CHAT_COMPLETION,
   "filter bar": FILTER_BAR,

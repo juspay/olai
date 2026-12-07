@@ -18,9 +18,13 @@ Feature: An outline is findable by its file name
     And there should be no page errors
 
   Scenario: Internal outlines are never filename hits
+    Given I rewrite "_olai/Inbox.olai" as:
+      """
+      {"id":"captured","ord":"a0","title":"buy milk"}
+      """
     When I press the palette shortcut
-    And I type "_olai/Pins.olai" into the palette
-    Then the palette lists no document "_olai/Pins.olai"
+    And I type "_olai/Inbox.olai" into the palette
+    Then the palette lists no document "_olai/Inbox.olai"
     And there should be no page errors
 
   Scenario: An agent asking for nodes excludes the matching outline file

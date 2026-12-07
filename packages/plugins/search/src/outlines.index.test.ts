@@ -11,9 +11,9 @@ test("outline hits share indexed and walked answers without changing the existin
     const vault = readingOf(setOf({
       "Home.olai": '{"id":"note","ord":"a0","title":"Remember","desc":"home"}',
       "work/Q4.olai": '',
-      "_olai/Pins.olai": '',
+      "_olai/Inbox.olai": '',
     }, [["Home.md", "# Home"]]))
-    for (const text of ["Home", "Q4", "work/", "is:done", "-is:done", "prop:pr", "-prop:pr", "Home OR is:done", "_olai/Pins.olai"]) {
+    for (const text of ["Home", "Q4", "work/", "is:done", "-is:done", "prop:pr", "-prop:pr", "Home OR is:done", "_olai/Inbox.olai"]) {
       for (const kind of [undefined, "node", "document", "outline", "file"] as const) {
         const request: SearchRequest = { text, ...(kind === undefined ? {} : { kind }) }
         expect(search(vault, request, "2026-09-10", NO_KINDS, index)).toEqual(search(vault, request, "2026-09-10", NO_KINDS))

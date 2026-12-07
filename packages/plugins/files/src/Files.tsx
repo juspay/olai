@@ -160,8 +160,8 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
             </ul>
           </section>
 
-          {/* THE VAULT'S OWN FILES — the `_olai/` outlines (Pins, Settings,
-              the Inbox), under ONE special parent named after the house
+          {/* THE VAULT'S OWN FILES — the `_olai/` outlines (Settings, the
+              Inbox), under ONE special parent named after the house
               itself (ruled 2026-08-31: one mechanism, one parent for the
               vault's own furniture). The parent is no page: the rows under
               it are the doors, each in the quiet ink of a door rather than
@@ -341,7 +341,7 @@ function FileAnatomy(props: {
  * It is a FILE PAGE, not a page of its own the way Trash is: `Settings.olai`
  * opens like any outline, so the seat lights the current-page wash off the
  * open page's file exactly as a tree row does, and wears the same ⚠ when
- * the file will not read — an unreadable `_olai/Pins.olai` used to be the
+ * the file will not read — an unreadable `_olai/Settings.olai` used to be the
  * one exception the hiding switch kept a row for, precisely because
  * swallowing the mark would be the silent failure the corpus's own rules
  * refuse.

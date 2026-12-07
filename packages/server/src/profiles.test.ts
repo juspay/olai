@@ -449,7 +449,7 @@ test("every advertised tool description fits the MCP host's size bound", async (
     profile: "web",
     plugins: [
       "vault", "ws", "mcp", "web-app", "chat", "mail", "outline-olai", "outlines",
-      "markdown", "files", "pins", "capture", "trash", "search", "git", "vault-plugins",
+      "markdown", "files", "capture", "trash", "search", "git", "vault-plugins",
     ],
   }, async url => {
     const tools = (await (await request(url)).json()).result.tools as ReadonlyArray<{

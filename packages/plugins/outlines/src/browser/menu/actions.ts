@@ -44,7 +44,7 @@
  * report rather than an assumption.
  */
 
-import type { Row, Shelf } from "@olai/format"
+import type { Row } from "@olai/format"
 
 import type { Relation } from "../edges/relation.ts"
 import type { Said } from "@olai/web/client/saying.ts"
@@ -166,7 +166,7 @@ const running = (
  * scenario naming a plugin's verb names whose it is.
  *
  * The press is handed ONE argument: the node this row SHOWS, never the record
- * standing there — the rule a mark, a fold and a pin already follow, spent
+ * standing there — the rule a mark and a fold already follow, spent
  * here so nothing on the other side of the slot can get it wrong.
  */
 const pluginEntries = (plugin: string, action: RowAction, shown: string): ReadonlyArray<MenuEntry> => {
@@ -196,7 +196,7 @@ const pluginEntries = (plugin: string, action: RowAction, shown: string): Readon
  *
  *   1. `Zoom in`, `Mark ›` (the status marks), and any plugin verb that only
  *      READS (`RowAction.writes === false`) — what a reader does most;
- *   2. when and where to find it — the date, the repeat rule, the pin;
+ *   2. when and where to find it — the date and the repeat rule;
  *   3. where it lives — `Move to…`, `Duplicate`;
  *   4. the plugins' WRITES (chat's `Start an agent ›`, `Fresh start`,
  *      `Close the chat`), after core's own, in the bundle's order;
@@ -216,8 +216,8 @@ const pluginEntries = (plugin: string, action: RowAction, shown: string): Readon
  * not build.
  */
 export const subjectMenuActions = (args: {
-  /** The app's URL grammar, handed in — the shelf verb asks through it
-   *  (`./verbs.ts`), and the caller has it off the router it is drawn inside. */
+  /** The app's URL grammar, handed in — the caller has it off the router it is
+   *  drawn inside. */
   readonly routes: WorkspaceRouting
   /** The node the menu is about: the record it was opened at, and what that
    *  record shows (`./verbs.ts`). */
@@ -227,13 +227,9 @@ export const subjectMenuActions = (args: {
    *  reading (`@olai/format`'s `Row.under`, `Situated.under`); `undefined`
    *  while no reading has arrived, and the archive is then not offered. */
   readonly under: number | undefined
-  /** The shelf as the server answered it, for the ONE verb that is about the
-   *  sidebar rather than about the node: whether this node is already a door on
-   *  it (`../pins.ts`). */
-  readonly pins: Shelf
   /** What a kind licenses on the file the node lives in, for the one property
    *  entry (`./verbs.ts`). */
-  readonly placement?: Parameters<typeof writeVerbs>[4]
+  readonly placement?: Parameters<typeof writeVerbs>[3]
   /** Same-document navigation — the bullet's verb, not a full reload. */
   readonly go: (route: Route) => void
   /** The undo stack's recorder. A menu write files what would take it back on
@@ -282,7 +278,6 @@ export const subjectMenuActions = (args: {
     args.routes,
     args.subject,
     args.under,
-    args.pins,
     args.placement,
   ).flatMap(({ does, ...verb }) => {
     const run = running(does, args.panels, args.record)
@@ -343,12 +338,10 @@ export const subjectMenuActions = (args: {
  */
 export const nodeMenuActions = (args: {
   /** What a kind licenses on this row's file (`./verbs.ts`). */
-  readonly placement?: Parameters<typeof writeVerbs>[4]
+  readonly placement?: Parameters<typeof writeVerbs>[3]
   /** The app's URL grammar, handed in. */
   readonly routes: WorkspaceRouting
   readonly row: Row
-  /** The shelf as the server answered it (`../pins.ts`). */
-  readonly pins: Shelf
   /** Every node under this row that has children — what the two "all" verbs
    *  name. Passed in rather than walked here: the walk is over Row shape, which
    *  is the tree's business (`../fold/rows.ts`), and this catalog is built for
@@ -403,7 +396,6 @@ export const nodeMenuActions = (args: {
     routes: args.routes,
     subject: subjectOfRow(args.row),
     under: args.row.under,
-    pins: args.pins,
     placement: args.placement,
     go: args.go,
     record: args.record,

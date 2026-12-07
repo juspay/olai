@@ -70,22 +70,17 @@ export const paletteAdapters = location<PaletteAdapter>("navigation.palette-adap
  * OPENING THE PALETTE, AND ASKING A QUESTION IN IT — what a row that is not
  * this one may do to the box.
  *
- * Two rows do: `olai-plugin-search`'s Search door in the header opens it, and
- * `olai-plugin-pins` asks for a name in it. Both used to reach a module
- * variable in this row's `palette/open.ts`, a declared door carrying live
- * state, so neither declared a dependency and neither stopped asking when this
- * row left (the audit's §12).
+ * One row does: `olai-plugin-search`'s Search door in the header opens it. It
+ * used to reach a module variable in this row's `palette/open.ts`, a declared
+ * door carrying live state, so it declared no dependency and did not stop
+ * asking when this row left (the audit's §12).
  *
- * WHAT IS ON IT is the four verbs and the two readings those two rows spend,
+ * WHAT IS ON IT is the two ways to OPEN the box and the one way to close it,
  * and no more: there is no `set`, so a sibling cannot put the box into a state
  * this row has no words for. The box itself, its input, its shortlist and every
  * decision about what a query means stay here.
  */
 export interface PaletteControl {
-  /** Whether the box is open at all. */
-  readonly open: Accessor<boolean>
-  /** ...and what it is asking, or `null` while it is merely listing. */
-  readonly asking: Accessor<import("./palette/asking.ts").Asking | null>
   /** Open it on the ordinary list. */
   readonly show: () => void
   /**
@@ -95,10 +90,7 @@ export interface PaletteControl {
    * a level is off), it opens at the deepest level that did.
    */
   readonly showAt: (path: ReadonlyArray<string>, text?: string) => void
-  /** ...or open it on a question. */
-  readonly ask: (asking: import("./palette/asking.ts").Asking) => void
-  /** Put a question down without shutting the box. */
-  readonly dropQuestion: () => void
+  /** Close it, for a press that goes somewhere else. */
   readonly close: () => void
 }
 export const paletteControl = serviceTag<PaletteControl>("navigation.palette")

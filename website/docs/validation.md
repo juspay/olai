@@ -30,7 +30,7 @@ Only the server writes your files.[^merges] A write checks the files it changes,
 
 ## Which plugin owns a file, and the four special names
 
-Each outline plugin claims a suffix and reads and writes those files; the Olai plugin claims `.olai`.[^claims] Four names inside `_olai/` are special: `Trash`, `Inbox`, `Pins` and `Properties`.[^stems]
+Each outline plugin claims a suffix and reads and writes those files; the Olai plugin claims `.olai`.[^claims] Three names inside `_olai/` are special: `Trash`, `Inbox` and `Properties`.[^stems]
 
 [^stages]: The first pass asks only what one line can answer by itself. That is the JSON, the fields, how the id is spelled, that dates are ISO, that the row carries at most one mark, and that a `repeat` rule has a `date` under it. The second pass asks everything that needs to know what else exists: that ids are unique, that references resolve, that nothing loops, and that property values fit their declarations.
 
@@ -169,10 +169,10 @@ A write to a path no running plugin claims is refused the same way: `` No active
 
 ### `ambiguous-convention`
 
-More than one file holding rows has the same one of the four special names, and olai will not pick one of them silently.
+More than one file holding rows has the same one of the three special names, and olai will not pick one of them silently.
 
 ```
-Pins is ambiguous: _olai/Pins.olai, _olai/pins.olai. Keep only one convention file.
+Inbox is ambiguous: _olai/Inbox.olai, _olai/inbox.olai. Keep only one convention file.
 ```
 
 ### `unknown-parent`
@@ -278,13 +278,12 @@ The short answer cannot carry an error row, so no screen that draws it fills a p
 
 ### The four special names
 
-`Trash`, `Inbox`, `Pins` and `Properties` are matched whatever their capitals, directly inside `_olai/`, and only among files whose plugin holds rows, so they work with any outline plugin's suffix.
+`Trash`, `Inbox` and `Properties` are matched whatever their capitals, directly inside `_olai/`, and only among files whose plugin holds rows, so they work with any outline plugin's suffix.
 
 | Name | What it holds |
 | --- | --- |
 | `Trash` | rows you have put away, and what they need to go back ([organising.md](organising.md)) |
 | `Inbox` | captures with nowhere else to go ([getting-around.md](getting-around.md)) |
-| `Pins` | the shelf of pins ([documents-and-kinds.md](documents-and-kinds.md)) |
 | `Properties` | the property declarations ([properties.md](properties.md)) |
 
 A missing one is created inside `_olai/`, with the first suffix of the configured outline plugin. The folder is called `_olai` with an underscore rather than a dot so that it stays inside the directory olai walks. Two files matching one name are an `ambiguous-convention`. An `Archive.olai` at any other path is just an outline nobody reads, there for you to look through.
@@ -293,7 +292,7 @@ A missing one is created inside `_olai/`, with the first suffix of the configure
 
 An address is checked for its shape, not for whether the file it names exists right now. An address of an outline is still an address of a file, and olai treats it as an outline only while the plugin claiming that suffix holds rows. A format's reader is handed the list of claims the caller was looking at, and never reads the registry itself.
 
-Only `_olai/` takes part in finding the Inbox, Pins, Trash and Properties files, so move those files directly into it. Each outline format states how it writes files and how it merges; what this page says is the Olai format's own answer.
+Only `_olai/` takes part in finding the Inbox, Trash and Properties files, so move those files directly into it. Each outline format states how it writes files and how it merges; what this page says is the Olai format's own answer.
 
 Relative links in titles, notes and document bodies are resolved beside the file they are written in. A link to a file that is not served is a reading, not an error, so the file stays readable and writable.
 

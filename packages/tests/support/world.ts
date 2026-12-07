@@ -866,11 +866,10 @@ export const PALETTE_SAID = selector(TESTID.paletteSaid);
  *  inside it wears {@link PALETTE}. */
 export const PALETTE_MODAL = `dialog:has(${PALETTE})`;
 export const SHORTCUTS = selector(TESTID.shortcuts);
-/** The header's search door (a button that opens the palette), and the shelf
- *  of pins in the sidebar — here rather than spelled at a step file, which is
- *  where the rest of the suite's selectors live. */
+/** The header's search door (a button that opens the palette) — here rather
+ *  than spelled at a step file, which is where the rest of the suite's
+ *  selectors live. */
 export const HEADER_SEARCH_OPEN = selector(PLUGIN_TESTID.headerSearchOpen);
-export const PIN_SHELF = selector(TESTID.pinShelf);
 
 export const CHAT_ENTRY_STREAMING =
   `${selector(PLUGIN_TESTID.chatEntry)}[data-kind="agent"][data-streaming="true"]`;

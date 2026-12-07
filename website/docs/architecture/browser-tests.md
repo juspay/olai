@@ -51,7 +51,7 @@ Cucumber runs those 2,848 entries as about 3,000 cases.[^count] What each group 
 
 [^note]: The note's lines also go to the run's output, each prefixed `olai-e2e-evidence:`, and `just e2e` prints the notes and lists the kept files when the run ends.
 
-[^corpora]: The directories of test files are `good`, `broken`, `tangled`, `empty`, `typed`, `chat`, `journal`, `agenda`, `morning-agenda`, `lanes`, `legacy-pins`, `mail`, `odu-run`, `plugins`, `plugin-services`, `browser-services`, `browser-services-failed` and `wikilinks`.
+[^corpora]: The directories of test files are `good`, `broken`, `tangled`, `empty`, `typed`, `chat`, `journal`, `agenda`, `morning-agenda`, `lanes`, `mail`, `odu-run`, `plugins`, `plugin-services`, `browser-services`, `browser-services-failed` and `wikilinks`.
 
 [^scratch]: A scenario tagged `@scratch:<name>` is served a temporary copy of that directory. `@share-scratch` shares one copy per worker and puts the files back as they were between scenarios.
 
@@ -113,8 +113,8 @@ One row per group of feature files.
 | The row menu | 42 | The `•••` groups and submenus by mouse, keyboard and touch, and the order in which overlays dismiss. |
 | Search and filtering | 68 | Queries through the real boxes, results that change while the query is open, and narrowing a page in place. |
 | The palette | 73 | Levels and crumbs, value levels, validation, a refused second submit, a step with no second way, modality, a refusal over a full list, and a write whose answer is late. |
-| Tabs | 78 | Opening, closing, reordering, pinning, per-tab history and scroll, phones, and panes retained across a switch. |
-| Panes, the sidebar and pins | 133 | A second pane with its own navigation, resizing, pinning a file, renaming or removing a pinned file, and where a press in the sidebar, the palette, a plugin's key or a notification lands. |
+| Tabs | 78 | Opening, closing, reordering, sticky headers, per-tab history and scroll, phones, and panes retained across a switch. |
+| Panes and the sidebar | 133 | A second pane with its own navigation, resizing, and where a press in the sidebar, the palette, a plugin's key or a notification lands. |
 | Addresses and links | 74 | What a click, a modifier click and the link menu do with every kind of link, missing targets, and plugin routes in history. |
 | Documents | 197 | Editing markdown, headings and fragments, wikilinks, drafts across a plugin rebuild, dead links, and a document that will not read. |
 | Saved pages | 50 | A `.html` file drawn in a locked-down frame: what it may load, what its own scripts do, how it is sized, and what an unreadable file says. |
@@ -154,13 +154,12 @@ A scenario has to be worth a browser: grammar, meaning and pure logic belong in 
 | Attachment chunking and the cumulative cap | The real picker and drop, asynchronous reads, previews and drafts surviving, and the bytes the agent reads back. |
 | Unique question ids, and late answers refused | Draft answers staying apart across node selection, a drawer remount and an agent restart. |
 | Pending undo entries and failed replay | The real order of blur-save and key events, retained text, and Undo and Redo pressed in the browser. |
-| Gap and neighbour arithmetic for pins | Held mouse gestures, `Escape`, the shelf changing under the gesture, and a later reorder with Undo. |
 | Title and property preconditions on a write | The browser sending the baseline it read, the refusal staying visible, and the draft staying correctable. |
 | Navigation lanes: apply, seek and bounce | An asynchronous `history.go`, a popstate landing on another tab's entry, and Back after a reload. |
 | The tab store, its list operations and saving it | The tab strip's gestures in the real app frame, real `localStorage` across a reload, and the address winning over the tab that was saved as frontmost. |
 | Deriving the selected files for a commit | The prepared state surviving a plugin rebuild, and the commit holding exactly the reviewed files. |
 
-Similar wording is not a reason to delete a scenario. Removing a drag's source against removing its destination, pin lists of one size against reordered ones, phone against desktop entry points, and a reload against a server restart each drive different data, handlers or lifetimes.
+Similar wording is not a reason to delete a scenario. Removing a drag's source against removing its destination, phone against desktop entry points, and a reload against a server restart each drive different data, handlers or lifetimes.
 
 </details>
 

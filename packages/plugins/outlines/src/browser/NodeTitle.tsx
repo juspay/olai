@@ -15,29 +15,20 @@
  *
  * ## AND A TITLE THAT IS NOTHING BUT AN ADDRESS IS DRAWN AS THE PAGE IT NAMES
  *
- * `/orchestrator/orchestrator.olai` is a title this app WRITES: it is how a
- * pin is spelled, because storing a name beside the address would be storing a
- * copy of a fact the set already holds (website/docs/format.md's Pins). The sidebar's
- * shelf resolved those rows from the first day and the FILE's own page did
- * not — so opening `Pins.olai`, which the design invites, showed the plumbing
- * (maintainer, 2026-08-18: *wtf is this UI*).
- *
- * The fix is here rather than on that page, and that is the whole of it: a
- * title is rendered at view time — markdown is, tags are — and an address is
- * one more reading of the same string, so it is decided where every title is
- * decided and no page has a case of its own. `Pins.olai` is browsable because
- * it is an ordinary outline, and it now reads like one.
+ * A title that IS an address — `/orchestrator/orchestrator.olai` — is drawn as
+ * the page it names, because storing a name beside the address would be
+ * storing a copy of a fact the set already holds. A title is rendered at view
+ * time — markdown is, tags are — and an address is one more reading of the
+ * same string, so it is decided here where every title is decided and no page
+ * has a case of its own.
  *
  * A TITLE WRITTEN AS ONE MARKDOWN LINK to an address is the same face with a
- * name in it (human, 2026-08-19): `[Kitchen project](/#abc123)` draws
- * *Kitchen project* and pressing it opens `/#abc123`. That is how a pin
- * carries a name somebody chose — renaming one is editing this row's text, and
- * no op and no field were added for it. It stays an ANCHOR because it was
- * written as a link; what it gains is the mark and the query beside it, and
- * what it loses is being drawn by the markdown pipeline, which for one link and
- * nothing else was a round trip through a chunk to arrive at the same words
- * (before the chunk lands, that title draws its raw source — which for a pin is
- * the plumbing, briefly, on every first paint).
+ * name in it: `[Kitchen project](/#abc123)` draws *Kitchen project* and
+ * pressing it opens `/#abc123`. It stays an ANCHOR because it was written as a
+ * link; what it gains is the mark and the query beside it, and what it loses is
+ * being drawn by the markdown pipeline, which for one link and nothing else was
+ * a round trip through a chunk to arrive at the same words (before the chunk
+ * lands, that title draws its raw source, briefly, on every first paint).
  *
  * The EDITOR is untouched and is the other half of the answer: a click on the
  * line opens it, and what it shows is the SOURCE — the title exactly as it is
@@ -103,9 +94,8 @@ export function NodeTitle(props: {
          *  faces make of a title (`./address/address.ts`) — and the set's half
          *  of it read off the names this PAGE was sent with (`./reading.tsx`).
          *  It was a lookup in the tab's own copy of the vault until PR 10 of
-         *  `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`; both faces are answered by
-         *  the server now, the shelf's on its own member and this one on the
-         *  reading of the page the row is drawn in. */
+         *  `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`; it is answered by the
+         *  server now, on the reading of the page the row is drawn in. */
         const face = createMemo(() =>
           targetFace(props.title, target(), route => shownIn(names(), route))
         )

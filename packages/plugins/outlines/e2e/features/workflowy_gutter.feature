@@ -86,7 +86,6 @@ Feature: Workflowy gutter
       | Mark ›         |
       | —              |
       | Set date…      |
-      | Pin to sidebar |
       | —              |
       | Move to…       |
       | Duplicate      |

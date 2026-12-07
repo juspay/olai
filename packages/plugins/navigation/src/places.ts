@@ -8,8 +8,8 @@
  *   being read. It lands in that pane, or beside it for a pane that keeps
  *   what it draws (`./elsewhere.ts`). {@link follow} keeps it.
  * - **Going to a place** is a press in the sidebar or its folded strip, a page
- *   taken in the palette, a page a key or a command opens, a pin, a chat's
- *   row. It lands by ONE rule ({@link goToPlace}):
+ *   taken in the palette, a page a key or a command opens, a chat's row. It
+ *   lands by ONE rule ({@link goToPlace}):
  *   1. the tab that already shows it comes forward, with that pane focused;
  *   2. else it opens in a tab of its own, in front;
  *   3. else — no tab owner, or one whose strip is not drawn (a phone, the
@@ -30,8 +30,8 @@
  * ### Found by one thing, opened as another
  *
  * A place is found by a page or by a whole layout, and opened as a workspace.
- * A page is found and opened as itself. A pinned layout is found by its whole
- * address and opened as it. A chat is found by its own page and opened as the
+ * A page is found and opened as itself. A layout is found by its whole address
+ * and opened as it. A chat is found by its own page and opened as the
  * pair of its subject and itself. That is one verb with two arguments
  * ({@link Finding} and the workspace to open), not three verbs.
  *

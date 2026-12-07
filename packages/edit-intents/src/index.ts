@@ -63,15 +63,10 @@ import {
   type Located,
   type LocatedRegular,
   markdownAt,
-  mintedInto,
   nodeNamed,
   nodesOf,
   type OpFailure,
   outlinePaths,
-  PIN_NAME_UNWRITABLE,
-  PINS,
-  pinsIn,
-  pinTitle,
   type Reading,
   siblingsOf,
   MARKS,
@@ -88,11 +83,11 @@ type Resolved = Result.Result<Request, OpFailure>
 /**
  * WHICH VERBS may have their answer chosen AGAIN when the set moved under it.
  *
- * The two whose request is a CHOICE between ops that are not interchangeable:
- * a capture and a pin are a `create` for a directory with no inbox (or no
- * shelf) and an `add` for one that has it, and which of those is right stops
- * being true the moment another writer mints the file. Two tabs, or a script
- * fanning out its first few captures, are the cases that reach it.
+ * The one whose request is a CHOICE between ops that are not interchangeable:
+ * a capture is a `create` for a directory with no inbox and an `add` for one
+ * that has it, and which of those is right stops being true the moment another
+ * writer mints the file. Two tabs, or a script fanning out its first few
+ * captures, are the cases that reach it.
  *
  * Everything else here either names a node the CALLER named or reads a fact
  * whose staleness is a real answer — a `toggle` refused with "already done"
@@ -103,8 +98,7 @@ type Resolved = Result.Result<Request, OpFailure>
  * Read by `./resolving.ts`, which owns the retry itself. What a verb MEANS is
  * this file's, and whether its answer can go stale is part of that.
  */
-export const reresolves = (edit: Edit): boolean =>
-  edit.verb === "capture" || edit.verb === "pin"
+export const reresolves = (edit: Edit): boolean => edit.verb === "capture"
 
 /** The ops request one keystroke asks for. Total over {@link Edit}: a verb
  *  added to the surface and not answered here is a compile error, which is the
@@ -134,8 +128,6 @@ export const requestFor = (at: Reading & { readonly outlineRow: string }, edit: 
     // has a day page as the only place it will be noticed.
     case "capture":
       return captureInto(at.claims, at.outlineRow, outlinePaths(at.set), { title: edit.title })
-    case "pin":
-      return pinRequest(at, edit)
     case "move":
       return moveRequest(at.derived, edit)
     // The FIFTH move, and the one that resolves NOTHING: the picker names the
@@ -182,7 +174,6 @@ export const requestFor = (at: Reading & { readonly outlineRow: string }, edit: 
         id: edit.id,
         title: edit.title,
         ...(edit.was === undefined ? {} : { was: edit.was }),
-        ...(edit.pinned === undefined ? {} : { pinned: edit.pinned }),
       })
     case "desc":
       return Result.succeed({
@@ -394,65 +385,6 @@ const mirrorRequest = (
   const landing = landingFor(at, edit.at)
   if (Result.isFailure(landing)) return Result.fail(landing.failure)
   return Result.succeed({ op: "mirror", ...landing.success, target: edit.target })
-}
-
-/**
- * A PIN, resolved against the set: which file the shelf is, and whether there
- * is one yet.
- *
- * The capture arm one convention over, and deliberately the same two lines: an
- * existing shelf takes an `add`, a directory with none takes a `create` seeded
- * with this very address. The difference is where each LIVES — a capture has
- * two doors, so its resolution went down to `@olai/format` (`inbox.ts`), and
- * the shelf has one, so this one is still here. The reasoning is the same — where the file is is a fact about the SET, so it is read here rather
- * than in a tab holding a file list some frames old, and one op is what keeps a
- * refused pin from leaving an empty `Pins.olai` behind.
- *
- * WHERE ONE IS MINTED is `_olai/Pins.olai` and not the root (`mintedInto`,
- * human 2026-08-19): a file olai made because somebody pressed something is not
- * one of the reader's own, and the top level of a served directory is theirs.
- * The READING is untouched — a directory that already keeps a `Pins.olai`
- * anywhere goes on pinning into the file it has, which is what makes this a
- * change to the mint alone.
- *
- * NO ANCHOR, so a new pin lands LAST among the shelf's top-level rows — which
- * is where a new bookmark goes, and is the ops layer's own default for an
- * `add` that names no sibling. Where it goes AFTERWARDS is the drag's, and
- * that is a `place` like every other reordering in this app.
- *
- * ## The NAME, when the gesture carried one
- *
- * The row's title is the address, and a named pin's is that address inside a
- * markdown link — the spelling `Pins.olai` has always had and the one an agent
- * writes by hand (website/docs/format.md's Pins). It is composed HERE, beside the
- * placement, for the reason the placement is here: this is the one site that
- * knows the whole row it is about to add, so there is no moment at which a
- * half-named pin exists. `pinTitle` is `@olai/format`'s, the inverse of the
- * reader that draws one, so the two cannot disagree about where the brackets
- * go.
- *
- * A NAME THE LINK CANNOT HOLD IS REFUSED, in that function's own sentence — a
- * `]` closes the label early, and a title written past it is not an address
- * any more, so the row would leave the shelf with nothing said. That is a
- * `usage` refusal: nothing was read and nothing was written, which is exactly
- * what this is.
- */
-const pinRequest = (
-  at: Reading & { readonly outlineRow: string },
-  edit: Extract<Edit, { verb: "pin" }>,
-): Resolved => {
-  const title = pinTitle(edit.at, edit.name ?? "")
-  if (title === undefined) {
-    return Result.fail(new UsageFailure({ reason: PIN_NAME_UNWRITABLE }))
-  }
-  const shelf = pinsIn(at.claims, outlinePaths(at.set))
-  const ext = mintExt(at.claims, at.outlineRow)
-  if (shelf === undefined && ext === null) return Result.fail(new UsageFailure({ reason: `the ${at.outlineRow} row is off, so no outline can be created` }))
-  return Result.succeed(
-    shelf === undefined
-      ? { op: "create", file: mintedInto(`${PINS}${ext}`), seed: { title } }
-      : { op: "add", file: shelf, title },
-  )
 }
 
 // ── the trash, emptied ─────────────────────────────────────────────────
@@ -903,11 +835,9 @@ export const inverseOf = (
     // and delete (the file page's own gesture) rather than a file quietly
     // appearing and disappearing.
     case "capture":
-    // A pin is a capture onto the shelf, so ⌘Z is the same un-create: the pin's
-    // row goes and the reader's page does not move. A shelf this pin MINTED is
-    // left standing, exactly as a minted inbox is and for the reason written
-    // there.
-    case "pin":
+      // A capture is the same un-create: the row goes and the reader's page does
+      // not move. An inbox this capture MINTED is left standing, for the reason
+      // written there.
       return [{ verb: "remove", id: applied }]
     // Both are the same question — where does this row sit right now — asked
     // before the write that moves it. A `place` being undone is a `place`

@@ -19,13 +19,11 @@
  */
 
 const INBOX = `_olai/${INBOX_STEM}.olai`
-const PINS = `_olai/${PINS_STEM}.olai`
 import {
   INBOX as INBOX_STEM,
   mintedInto,
   type OpFailure,
   type OutlineSet,
-  PINS as PINS_STEM,
   type Reading,
 } from "@olai/format"
 import { readingOf, setOf } from "@olai/format/testlib"
@@ -127,7 +125,7 @@ test("a capture into a directory with NO inbox mints one under `_olai/`", () => 
   //
   // WHERE it is minted REVERSES the 2026-08-19 ruling that kept the inbox at
   // the root (human, 2026-08-20): a file olai made because somebody pressed
-  // something goes where those go, beside the shelf and the trash. What is
+  // something goes where those go, beside the trash. What is
   // untouched is the READING — the three tests below are the same three.
   expect(asked({ verb: "capture", title: "buy milk" }))
     .toEqual({
@@ -181,96 +179,6 @@ test("a blank capture is left to the ops layer, which has the words for it", () 
       file: INBOX,
       seed: { title: "   ", mark: "todo" },
     })
-})
-
-// ── the shelf's pin ────────────────────────────────────────────────────
-
-test("a pin into a directory with a shelf is an `add` into that file", () => {
-  const set = setOf({ "house.olai": HOUSE, [PINS]: "" })
-  expect(asked({ verb: "pin", at: "/#order" }, reading(set)))
-    .toEqual({ op: "add", file: PINS, title: "/#order" })
-})
-
-test("a pin into a directory with NO shelf mints one under `_olai/`", () => {
-  // The capture's argument one convention over: ONE op, so a refused pin
-  // leaves no empty shelf behind. WHERE it is minted is the human's ruling of
-  // 2026-08-19 — a file olai made because somebody pressed something is not one
-  // of the reader's own, and the top level of a served directory is theirs.
-  expect(asked({ verb: "pin", at: "/agenda?q=is%3Atodo" }))
-    .toEqual({
-      op: "create",
-      file: PINS,
-      seed: { title: "/agenda?q=is%3Atodo" },
-    })
-  expect(PINS).toBe("_olai/Pins.olai")
-})
-
-test("…and a shelf the directory already has is found by its stem under _olai", () => {
-  // The MINT moved and the READING did not, which is what keeps every existing
-  // vault pinning into the file it already has — at the root, or anywhere else.
-  for (const held of [PINS, "_olai/pins.olai", "_olai/Pins.olai"]) {
-    const set = setOf({ "house.olai": HOUSE, [held]: "" })
-    expect(asked({ verb: "pin", at: "/today" }, reading(set)))
-      .toEqual({ op: "add", file: held, title: "/today" })
-  }
-})
-
-test("a shelf the directory already keeps with a differently cased stem is used", () => {
-  const set = setOf({ "house.olai": HOUSE, "_olai/pins.olai": "" })
-  expect(asked({ verb: "pin", at: "/today" }, reading(set)))
-    .toEqual({ op: "add", file: "_olai/pins.olai", title: "/today" })
-})
-
-test("a pin names NO anchor, so it lands last on the shelf", () => {
-  // Where a new bookmark goes, and the ops layer's own default for an `add`
-  // that names no sibling. Where it goes afterwards is a drag's `place`.
-  const set = setOf({ "house.olai": HOUSE, [PINS]: `{"id":"p","ord":"a0","title":"/today"}` })
-  expect(asked({ verb: "pin", at: "/agenda" }, reading(set)))
-    .toEqual({ op: "add", file: PINS, title: "/agenda" })
-})
-
-test("the address is carried VERBATIM — nothing on the way parses one", () => {
-  // A date crosses as the ten characters that were picked; an address crosses
-  // as the characters this app minted. What reads it back is the browser, at
-  // view time, through the same bijection that wrote it.
-  expect(asked({ verb: "pin", at: "/a b.olai" }))
-    .toEqual({ op: "create", file: PINS, seed: { title: "/a b.olai" } })
-})
-
-test("a pin that carried a NAME lands as the link `Pins.olai` spells one with", () => {
-  // The row is still one ordinary node whose title is an address — inside a
-  // markdown link, which is the spelling an agent writes by hand and the one
-  // the shelf and the file's own page both draw (website/docs/format.md's Pins). No
-  // second write, so ⌘Z takes the whole intention back.
-  const set = setOf({ "house.olai": HOUSE, [PINS]: "" })
-  expect(asked({ verb: "pin", at: "/agenda?q=is%3Atodo", name: "What is late" }, reading(set)))
-    .toEqual({ op: "add", file: PINS, title: "[What is late](/agenda?q=is%3Atodo)" })
-  // …and into a directory with no shelf, the same title is the seed.
-  expect(asked({ verb: "pin", at: "/agenda?q=is%3Atodo", name: "What is late" }))
-    .toEqual({
-      op: "create",
-      file: PINS,
-      seed: { title: "[What is late](/agenda?q=is%3Atodo)" },
-    })
-})
-
-test("a BLANK name is the bare pin — naming nothing is what it always was", () => {
-  // The box a reader pressed Enter in with nothing typed sends the words it
-  // holds, and "no name" is not a second gesture.
-  const set = setOf({ "house.olai": HOUSE, [PINS]: "" })
-  for (const name of ["", "   "]) {
-    expect(asked({ verb: "pin", at: "/#order", name }, reading(set)))
-      .toEqual({ op: "add", file: PINS, title: "/#order" })
-  }
-})
-
-test("a name the link's grammar cannot hold is REFUSED, and nothing is written", () => {
-  // A `]` closes the label early, so the title written past it is no longer an
-  // address — the row would sit in the file and never appear on the shelf,
-  // which is the silent failure this refusal exists to prevent.
-  const failure = refused({ verb: "pin", at: "/#order", name: "late] things" })
-  expect(failure._tag).toBe("UsageFailure")
-  expect(failure.message).toContain("]")
 })
 
 // ── the four moves ─────────────────────────────────────────────────────
@@ -897,21 +805,6 @@ test("a capture is taken back the same way a new row is", () => {
       { verb: "capture", title: "buy milk" },
       "n7",
       reading(setOf({ "house.olai": HOUSE, [INBOX]: "" })),
-    ),
-  ).toEqual([{ verb: "remove", id: "n7" }])
-})
-
-test("a pin is taken back the same way a capture is", () => {
-  // Both are an `add` a person did not choose the place for, so both go by the
-  // same narrowed un-create — and a shelf this pin MINTED is left standing,
-  // for the reason a minted inbox is.
-  expect(inverse({ verb: "pin", at: "/#order" }, "n7"))
-    .toEqual([{ verb: "remove", id: "n7" }])
-  expect(
-    inverse(
-      { verb: "pin", at: "/#order" },
-      "n7",
-      reading(setOf({ "house.olai": HOUSE, [PINS]: "" })),
     ),
   ).toEqual([{ verb: "remove", id: "n7" }])
 })

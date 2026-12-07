@@ -1,6 +1,6 @@
 @scratch:chat
 Feature: The Chats list is the first thing in the column
-  **Chats** is one section of the sidebar and it stands above Pinned and Files:
+  **Chats** is one section of the sidebar and it stands above Files:
   a person running several conversations goes between them from there, so it is
   where their eye starts rather than something under the files. It draws every
   chat holding a seat — working, needing you, waking, idle, or stopped — in the
@@ -25,8 +25,6 @@ Feature: The Chats list is the first thing in the column
 
   Scenario: Chats leads the column, holds every seated chat, and a standing never moves a row
     Given the harness keeps distinct sessions on disk
-    And the directory has the pins:
-      | /zoom/#order |
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
@@ -37,7 +35,6 @@ Feature: The Chats list is the first thing in the column
     # WHERE IT STANDS: first of the sections, above the things a person keeps.
     Then the sidebar reads, top to bottom:
       | Chats  |
-      | Pinned |
       | Files  |
     # ...AND WHAT IS ON IT: all three, by the NAME each row shows — *install
     # the cabinets*, *order the new cabinets*, *pick the hinges* — rather than

@@ -54,7 +54,6 @@
     "@olai/ui-primitives": "workspace:*",
     "olai-plugin-vault": "workspace:*",
     "olai-plugin-markdown": "workspace:*",
-    "olai-plugin-pins": "workspace:*",
     "olai-plugin-trash": "workspace:*",
     "olai-plugin-search": "workspace:*",
     "olai-plugin-chat": "workspace:*"

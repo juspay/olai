@@ -13,7 +13,6 @@ Top to bottom:[^phone]
 | Agenda, with what is overdue or due today folded under it, then Today with the month under it | [journal.md](journal.md) |
 | Inbox | [capture.md](capture.md) |
 | **Chats**[^chats] | [chat.md](chat.md) |
-| **Pinned** | [pins.md](pins.md) |
 | **Files** and the `olai` group of `_olai/` files | [files.md](files.md) |
 | **Plugins** | [vault-plugins.md](vault-plugins.md) |
 | **Trash**, pinned under the scrolling list | [trash.md](trash.md) |
@@ -56,7 +55,7 @@ Switching `sidebar` off removes the column and the strip of icons, and leaves th
 
 [^railchats]: The chat plugin puts one mark on the strip per chat whose agent holds a seat, in the order the **Chats** list draws them. Each mark carries the agent's mark, a dot for how that chat stands, and the chat's name as its tooltip and as the name a screen reader reads. A press does what a press on the row does. Switch chat off and the marks go with it.
 
-[^empty]: An empty section: **Pinned** draws nothing at all until there is something in it, while **Chats** keeps its heading and its `+` with no chats yet. **Plugins** is always drawn, whatever the directory holds, with one entry reading **Ask for your first plugin…**, because a directory with no plugins is where somebody is looking for the way to make one ([vault-plugins.md](vault-plugins.md)).
+[^empty]: An empty section: **Chats** keeps its heading and its `+` with no chats yet. **Plugins** is always drawn, whatever the directory holds, with one entry reading **Ask for your first plugin…**, because a directory with no plugins is where somebody is looking for the way to make one ([vault-plugins.md](vault-plugins.md)).
 
 [^waiting]: A plugin never asks for a pixel position or a place next to a named plugin. While the sidebar plugin or the layout plugin is switched off, what other plugins contribute to the column waits, and comes back when the sidebar returns. Those plugins keep running and doing the rest of their work meanwhile.
 
@@ -66,8 +65,8 @@ Switching `sidebar` off removes the column and the strip of icons, and leaves th
 | Place | Takes |
 | --- | --- |
 | `sidebar.entry` | an entry placed `top` (the first entries in the column), `bottom` (after the sections placed `top`) or `foot` (pinned under the list), with an icon for the collapsed strip if it wants one |
-| `sidebar.section` | a heading in the plugin's own words and what sits under it, placed `top` (the default, above the pinned pages and the files) or `bottom` (after the files) |
-| `sidebar.regions` | a region of the column: `primary`, `shelf` or `files` |
+| `sidebar.section` | a heading in the plugin's own words and what sits under it, placed `top` (the default, above the files) or `bottom` (after the files) |
+| `sidebar.regions` | a region of the column: `primary` or `files` |
 | `sidebar.rail` | an icon on the collapsed strip |
 
 </details>

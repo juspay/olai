@@ -21,15 +21,6 @@ export type PaletteAction =
   | { readonly kind: "toggle-sidebar" }
   | { readonly kind: "reset-sidebar-width" }
   | { readonly kind: "close-pane" }
-  /**
-   * PIN THIS PAGE, or take it off the shelf — its own arm rather than an
-   * `edit`, because which of the two writes it is is a question about the
-   * DIRECTORY (does the shelf already hold this address) and the row is built
-   * where that is known (`../pins/palette.ts`). Carrying an `Edit` would mean
-   * deciding it at build time and sending it a keystroke later, against a
-   * shelf that may have moved.
-   */
-  | { readonly kind: "pin" }
   | { readonly kind: "run"; readonly run: () => Promise<PaletteRunResult> }
   /**
    * OPEN A LEVEL — the row's children replace the list and its label becomes

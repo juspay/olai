@@ -716,8 +716,8 @@ const regrouped = (derived: Derived, delta: SetDelta): Regrouped => {
     if (filedAt(byFile, file, own, own.length > 0)) reordered = true
   }
   // WALKED WHOLE, and this is the index every whole-corpus reading goes
-  // through — {@link flattened} below, tag completion's file walk, the pin
-  // shelf's. It is also the smallest of the eleven per record it accounts for:
+  // through — {@link flattened} below, tag completion's file walk. It is also
+  // the smallest of the eleven per record it accounts for:
   // one entry per FILE against one per record, so the clone it pays is a
   // thousandth of the corpus rather than the whole of it. Both halves of that
   // were MEASURED before this stayed a clone rather than after: the clone and

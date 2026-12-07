@@ -16,7 +16,7 @@ A tab shows a symbol for its kind of page,[^glyphs] the title and a close button
 
 ## Open a page in a new tab
 
-A click in the sidebar or the palette opens a new tab, unless a tab already shows that page.[^forward][^pins] Right-click a link olai can open and choose **Open** or **Open in new tab**.[^newtab][^menu]
+A click in the sidebar or the palette opens a new tab, unless a tab already shows that page.[^forward] Right-click a link olai can open and choose **Open** or **Open in new tab**.[^newtab][^menu]
 
 ## Keys
 
@@ -63,8 +63,6 @@ A tab loads its pages when you first look at it and keeps them until you close i
 
     `Shift` with a right-click always shows the browser's menu, and `Cmd` with a click, or a middle-click, still opens a browser tab.
 
-[^pins]: A pinned set of pages is listed under **Pinned** in the sidebar ([pins.md](pins.md)), and clicking it there brings forward the tab showing that set, or opens it in a new tab in front. Holding `Alt`, or `Alt` + `Shift`, still opens its pages beside the pages you already have. With the tabs plugin switched off, a pinned set opens in the page you are looking at.
-
 [^browserkeys]: These stay with the browser's own tabs, and olai leaves them alone: `Cmd` + `T`, `Cmd` + `W`, and `Cmd` + `1` to `Cmd` + `9`. So do `Cmd` + `Shift` + `[` and `Cmd` + `Shift` + `]`. olai's four keys work while you are typing, are listed in the keyboard shortcuts sheet under `Added by plugins`, and do nothing on a screen narrower than a desktop.
 
 [^mount]: A tab keeps the same page elements, subscriptions, half-written messages, open tool details, filters and scroll positions until you close it. Switching tabs hides the pages of the old tab and shows those of the new one; closing a tab throws its pages away.
@@ -106,7 +104,6 @@ A tab loads its pages when you first look at it and keeps them until you close i
 | `tabs` | the strip goes and the page in front stays; Back and Forward walk the browser window's whole history again. Switching it back on restores the stored set of tabs |
 | `layout` | no strip is drawn. The set of tabs is kept, the keys do nothing, and Back and Forward are the browser window's |
 | `chat` | tabs show no dots. Both dots belong to the chat plugin |
-| `pins` | nothing here changes; pinned sets of pages belong to the pins plugin |
 
 </details>
 

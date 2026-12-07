@@ -43,12 +43,12 @@ test("the finder names the file by basename and case-folded, shallowest first", 
 })
 
 test("the finder names nothing a korrekt file does not answer to", () => {
-  expect(configurationFileIn(TEST_CLAIMS, ["mocca.olai", "_olai/Pins.olai"])).toBeUndefined()
+  expect(configurationFileIn(TEST_CLAIMS, ["mocca.olai", "_olai/Inbox.olai"])).toBeUndefined()
 })
 
 test("a set with no `settings.olai` says the defaults", () => {
   const reading = setOf({
-    "_olai/Pins.olai": `{"id":"p","ord":"a0","title":"the shelf everyone's reading"}`,
+    "_olai/Inbox.olai": `{"id":"p","ord":"a0","title":"a captured line"}`,
   })
   expect(reading.config).toEqual(DEFAULT_WATCH)
 })
@@ -177,9 +177,9 @@ test("the deepest duplicate loses by convention while sharing the name", () => {
   expect(reading.config.nagMs).toEqual({ ms: 10 * 60_000 })
 })
 
-test("the convention is by NAME, the way the shelf's is: a silent front-runner decides, and deeper said ones do not", () => {
+test("the convention is by NAME, the way the inbox's is: a silent front-runner decides, and deeper said ones do not", () => {
   // The one behaviour this PR changed on purpose and the rule every
-  // convention file already keeps (`inboxIn`, `pinsIn`): a root
+  // convention file already keeps (`inboxIn`): a root
   // `Settings.olai` of notes DECIDES — it is the shallowest file holding the
   // name — so the knobs say defaults from the ROOT file. The reader's note file is not vetoed by a correctly-shaped
   // config sitting deeper: the answer is the name, and a reader keeping

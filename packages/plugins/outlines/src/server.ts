@@ -12,8 +12,8 @@
  * entries together — which is what makes outlines genuinely absent rather than
  * quiet (`packages/plugins/markdown/e2e/features/content_capabilities.feature`).
  *
- * THIS ROW REGISTERED `root: true` UNTIL #546, and so did markdown, pins,
- * files, trash, capture, search, vault and vault-plugins. A root mount kept
+ * THIS ROW REGISTERED `root: true` UNTIL #546, and so did markdown, files,
+ * trash, capture, search, vault and vault-plugins. A root mount kept
  * every member answering under a BARE tag as well as its own —
  * `surface/edit/apply` beside `surface/outlines/edit/apply` — because those
  * were the tags of the monolith these rows were cut out of. Six rows sharing
@@ -95,9 +95,8 @@ export default definePlugin({
      * answer is worth a frame. A channel per stream, or a payload naming what
      * changed, would be this row deciding which readers care — which is the
      * decision `isEqual` already makes from the ANSWER rather than from a
-     * guess about it, and the only one that cannot be wrong. It is `pins`'
-     * `equals` argument (`olai-plugin-pins`'s `surface.ts`) one member shape
-     * over, and it is why a filtered page settles on a keystroke without the
+     * guess about it, and the only one that cannot be wrong. It is the inbox cell's `equals` argument
+     * one member shape over, and it is why a filtered page settles on a keystroke without the
      * page beside it re-sending a row.
      */
     const revisions = inMemoryChannel<void>()

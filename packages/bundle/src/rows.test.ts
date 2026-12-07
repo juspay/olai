@@ -136,7 +136,7 @@ test("profiles select only catalogue rows and preserve build defaults", () => {
     const patches = profilePatch(profile)
     expect(patches.every(patch => BUNDLE_NAMES.includes(patch.id))).toBe(true)
     const on = ROWS.filter(row => !(patches.find(patch => patch.id === row.id)?.disabled ?? row.disabled)).map(row => row.id)
-    expect<ReadonlyArray<string>>(on).toEqual(profile === "web" ? DEFAULT_BUNDLE_NAMES : profile === "surface" ? ["vault", "settings", "mcp", "outlines", "files", "pins", "capture", "trash", "vault-plugins", "outline-olai", "markdown", "hypertext", "csv", "hledger", "image", "pdf"] : ["vault", "settings", "outline-olai"])
+    expect<ReadonlyArray<string>>(on).toEqual(profile === "web" ? DEFAULT_BUNDLE_NAMES : profile === "surface" ? ["vault", "settings", "mcp", "outlines", "files", "capture", "trash", "vault-plugins", "outline-olai", "markdown", "hypertext", "csv", "hledger", "image", "pdf"] : ["vault", "settings", "outline-olai"])
   }
 })
 
@@ -168,5 +168,5 @@ test("maintained fixtures require an explicit selection and never select each ot
 
 test("the outline format row's switch explains its withdrawal consequences", () => {
   const row = ROWS.find(row => row.id === "outline-olai")
-  expect(row?.switchHint).toBe("Disabling this row unclaims outlines and prevents creating them; trash, inbox, pins and agenda become unavailable, and settings reading withdraws until it returns.")
+  expect(row?.switchHint).toBe("Disabling this row unclaims outlines and prevents creating them; trash, inbox and agenda become unavailable, and settings reading withdraws until it returns.")
 })
