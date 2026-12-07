@@ -868,6 +868,10 @@ export interface AttentionReading {
 /** How many lines a source's plain list draws before its `rest`. */
 export const ATTENTION_PLAIN = 5
 export interface AttentionSource {
+  /** This list's name, for a plugin that hands in more than one: lowercase
+   *  letters, digits and hyphens, starting with a letter. Absent, the list is
+   *  the plugin's own, as a plugin with one list writes it. */
+  readonly list?: string
   /** The heading. */
   readonly said: string
   /** Lower first; ties in bundle order. */
@@ -883,12 +887,20 @@ export interface AttentionSource {
  *  left answers nothing and one already running is cut before the plugin's
  *  resources close. */
 export interface AttentionEntry extends AttentionSource {
+  /** Who owns the list. */
   readonly plugin: string
+  /** The list's identity: the plugin's name for its unnamed list, and
+   *  `<plugin>.<list>` for a named one. The table is keyed by it. */
+  readonly key: string
 }
+/** What a list's name may be: a plugin's own names' grammar. */
+export const ATTENTION_LIST = /^[a-z][a-z0-9-]*$/
 export interface Attention {
-  /** Hand in a source for as long as the calling scope is open. A plugin has
-   *  one. The answer is how the plugin says its reading may have moved; said
-   *  after the registration ended, it says nothing. */
+  /** Hand in a source for as long as the calling scope is open. One list per
+   *  name, where no name is a name: a second unnamed list, a name used twice
+   *  and a name outside {@link ATTENTION_LIST} are refused. The answer is how
+   *  the plugin says this list's reading may have moved; said after the
+   *  registration ended, it says nothing. */
   readonly register: (source: AttentionSource) =>
     Effect.Effect<{ readonly changed: Effect.Effect<void> }, never, Scope.Scope>
   /** Every source registered now, by `order` and then bundle order. */
@@ -2136,8 +2148,9 @@ export const openPlugins = (
       current: wakes.read,
     }))
 
-    // WHAT IS WAITING ON THE PERSON ({@link Attention}) — keyed by the plugin
-    // and refused the same way a second wake is. Each registration's `read`
+    // WHAT IS WAITING ON THE PERSON ({@link Attention}) — keyed by the list
+    // (the plugin's name, or `<plugin>.<list>`) and refused the same way a
+    // second wake is. Each registration's `read`
     // goes through a gate of its own, so a reader holding an old copy of the
     // table cannot call into a plugin that has left: nothing new starts, and a
     // reading already running is cut before that plugin's resources close.
@@ -2158,9 +2171,16 @@ export const openPlugins = (
     ), { bufferSize: 1, strategy: "sliding" })
     yield* provide(host, Attention, (plugin) => ({
       register: (source) => Effect.gen(function*() {
+        if (source.list !== undefined && !ATTENTION_LIST.test(source.list)) {
+          return yield* Effect.die(new Error(`plugins: "${plugin}" named an attention list ${JSON.stringify(source.list)} — `
+            + "a list's name is lowercase letters, digits and hyphens, starting with a letter."))
+        }
+        const key = source.list === undefined ? plugin : `${plugin}.${source.list}`
         const shut = yield* gate(plugin, "an attention source")
         const entry: AttentionEntry = {
           plugin,
+          key,
+          ...(source.list === undefined ? {} : { list: source.list }),
           said: source.said,
           order: source.order,
           ...(source.href === undefined ? {} : { href: source.href }),
@@ -2174,10 +2194,12 @@ export const openPlugins = (
               : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : NOTHING_WAITING),
           ),
         }
-        yield* sources.claim(plugin, entry, () =>
-          `plugins: "${plugin}" registered a second attention source — a plugin hands in `
-            + "one list, and the second would silently replace the first.")
-        return { changed: Effect.sync(() => { if (sources.read().get(plugin) === entry) attentionPulse() }) }
+        yield* sources.claim(key, entry, () => source.list === undefined
+          ? `plugins: "${plugin}" registered a second attention source — a plugin hands in `
+            + "one unnamed list, and the second would silently replace the first; name each list."
+          : `plugins: "${plugin}" registered the attention list "${source.list}" twice — `
+            + "each list's name is used once, and the second would silently replace the first.")
+        return { changed: Effect.sync(() => { if (sources.read().get(key) === entry) attentionPulse() }) }
       }),
       current: () => {
         const table = sources.read()
