@@ -55,3 +55,12 @@ test("a character reference that names no Unicode character stays as written, an
   const vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nsnow &#9731; &#x2603; past &#x110000; &#1114112; lone &#xD800; huge &#99999999999999999999;\n"
   expect(vttToText(vtt)).toBe("snow ☃ ☃ past &#x110000; &#1114112; lone &#xD800; huge &#99999999999999999999;")
 })
+
+test("tags are dropped up to their closing bracket, and a bracket with no close is kept as written", () => {
+  const cue = (line: string) => vttToText(`WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n${line}\n`)
+  expect(cue("x<<a>y")).toBe("xy")
+  expect(cue("a < b > c")).toBe("a c")
+  expect(cue("a > b <c")).toBe("a > b <c")
+  expect(cue("<script>alert(1)</script> done")).toBe("alert(1) done")
+  expect(cue("1 &lt; 2")).toBe("1 < 2")
+})

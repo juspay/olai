@@ -37,6 +37,23 @@ const decode = (text: string): string =>
     return scalar ? String.fromCodePoint(point) : whole
   })
 
+/** A cue line without its tags (`<c>`, `<00:00:01.000>`, `<v Speaker>`):
+ *  every `<` up to the next `>` is dropped, and a `<` with no `>` after it is
+ *  kept, with the rest of the line, as written. What comes out is text for an
+ *  agent to read, never markup, so this only takes the tags out of the way of
+ *  the words; it does not, and need not, make anything safe as HTML. */
+const untagged = (line: string): string => {
+  let out = ""
+  let at = 0
+  for (;;) {
+    const open = line.indexOf("<", at)
+    const close = open === -1 ? -1 : line.indexOf(">", open + 1)
+    if (close === -1) return out + line.slice(at)
+    out += line.slice(at, open)
+    at = close + 1
+  }
+}
+
 export const vttToText = (vtt: string): string => {
   const kept: Array<string> = []
   const blocks = vtt.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/)
@@ -47,7 +64,7 @@ export const vttToText = (vtt: string): string => {
     // always does, with its identifier (if any) before it.
     if (timing === -1) continue
     for (const line of lines.slice(timing + 1)) {
-      const text = decode(line.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim()
+      const text = decode(untagged(line)).replace(/\s+/g, " ").trim()
       if (text !== "" && text !== kept.at(-1)) kept.push(text)
     }
   }
