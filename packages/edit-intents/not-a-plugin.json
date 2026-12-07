@@ -5,9 +5,6 @@
   "markdown": {
     "src/index.ts": 2
   },
-  "pins": {
-    "src/index.ts": 4
-  },
   "trash": {
     "src/index.ts": 9
   }

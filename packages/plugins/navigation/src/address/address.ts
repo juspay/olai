@@ -4,23 +4,14 @@
  * A node's title is verbatim text that this app renders at view time: markdown
  * and `#tags` are decided when it is drawn (`../markdown/title.ts`), never on
  * disk. This module adds one more reading to that list — a title that names a
- * PLACE IN THIS APP — and it is the reading the pinned shelf is built out of
- * (`../pins/`, website/docs/format.md's Pins).
- *
- * IT LIVES HERE RATHER THAN IN `../pins/` because the shelf turned out to be
- * one consumer of it and not the axis. The axis is *what an address in a title
- * means*, and the second consumer is the outline itself: a row of `Pins.olai`
- * opened as the ordinary outline it is drew `/orchestrator/instructions.md`
- * — the plumbing, in a place the design invites people to browse (maintainer,
- * 2026-08-18, on a screenshot). One resolver, read by whoever is drawing, is
- * what keeps the shelf and the tree from having two answers about one title.
+ * PLACE IN THIS APP — and one resolver, read by whoever is drawing, is what
+ * keeps a title from having two answers.
  *
  * PURE — over a title, and over the ONE fact about the directory a title cannot
  * carry ({@link nameOf}'s `shows`) — so what counts as an address and what an
  * address is called are decided in a unit test rather than in a component. That
- * fact is the server's for both faces now: the shelf takes it off the `pins`
- * member and a row takes it off its page's own reading, which {@link shownIn}
- * at the bottom of this file is the reader for.
+ * fact is the server's: a row takes it off its page's own reading, which
+ * {@link shownIn} at the bottom of this file is the reader for.
  */
 
 import { basenameOf, titleAddress } from "@olai/format"
@@ -43,8 +34,8 @@ import type { AddressTarget } from "../workspace.ts"
  * anything it does not recognise, which is the right kindness for somebody who
  * typed into the address bar and exactly wrong here — every title beginning
  * with a slash would become a door to the front page. The parser says for
- * itself whether it recognised a page, `/etc/passwd` is a title, and a pin and
- * a written link cannot come to two answers about one address.
+ * itself whether it recognised a page, `/etc/passwd` is a title, and an address
+ * and a written link cannot come to two answers about one address.
  *
  * AND IT IS TOTAL over any string, which is a promise it can only make because
  * the parser makes it first. A title spelled with an escape nothing can read —
@@ -93,7 +84,7 @@ export interface Faced {
    * Whether those words are somebody's OWN, which is the only kind a face may
    * make a link of: pressing a written name opens its address, and a bare
    * address is left as it was so a click there opens the editor on the address
-   * itself (website/docs/format.md's Pins).
+   * itself.
    *
    * It rides HERE rather than being asked again at the call site because it is
    * the same reading — a label was written, or it was not — and two readings of
@@ -109,18 +100,17 @@ export interface Faced {
  *
  * A name somebody WROTE into the title wins, because it is authored rather than
  * derived and nothing can disagree with it later; otherwise the address answers
- * for itself ({@link nameOf}). That precedence is website/docs/format.md's Pins, and it
- * used to live inside the face until the two callers started learning the set's
- * half from opposite sides of the wire — at which point it was about to be two
- * `??` chains that had to stay in step, which is the shape this module exists
- * to refuse.
+ * for itself ({@link nameOf}). It used to live inside the face until the set's
+ * half started arriving on the page's reading — at which point it was about to
+ * be two `??` chains that had to stay in step, which is the shape this module
+ * exists to refuse.
  */
 export const titleFace = (
   routes: Routing,
   title: string,
   route: Route,
-  /** {@link nameOf}'s missing fact — from the server for a shelf row, from
-   *  {@link shownIn} for a row of an open page. */
+  /** {@link nameOf}'s missing fact — {@link shownIn} for a row of an open
+   *  page. */
   shows: string | undefined,
 ): Faced => {
   const written = labelIn(title)
@@ -150,8 +140,8 @@ export const titleFace = (
  *     node there is its id. A door with an id written on it is a door nobody
  *     can read, so this one is asked of the set. And a pane draws a file's
  *     whole PATH (two panes on `a/x.olai` and `b/x.olai` have to be tellable
- *     apart) where a shelf row draws its NAME, in a column too narrow for
- *     either path.
+ *     apart) where a row draws its NAME, in a column too narrow for either
+ *     path.
  *   - **so unifying them needs a mode flag**, and a mode flag is the braid
  *     rather than the fix: one function answering "short or long, with the set
  *     or without" is two callers' layouts pushed into one signature.
@@ -170,17 +160,12 @@ export const titleFace = (
  * now — the row arm asks it too when the set can be, and is its file
  * otherwise. Everything else names itself — a file by its own filename, a day
  * by its date, the pages that spell a word by the word. So the node's title
- * is handed IN, and who asked it is the caller's business, which is what let
- * the two callers end up on opposite sides of the wire:
+ * is handed IN, and who asked it is the caller's business: an ORDINARY OUTLINE
+ * ROW whose title is an address takes it off the reading of the page it is
+ * drawn in ({@link shownIn}), which the same design moved with the rest of a
+ * page's readings.
  *
- *   - the pinned SHELF takes it off the server's answer (`../pins/pins.ts`,
- *     the `pins` cell), because a shelf is a reading of the whole vault and
- *     the browser no longer holds one (`https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`);
- *   - an ORDINARY OUTLINE ROW whose title is an address takes it off the
- *     reading of the page it is drawn in ({@link shownIn}), which the same
- *     design moved with the rest of a page's readings.
- *
- * One switch, one set of words, two ways of learning the one fact it cannot
+ * One switch, one set of words, and one way of learning the one fact it cannot
  * work out for itself.
  */
 export const nameOf = (
@@ -200,23 +185,23 @@ export const nameOf = (
       if (address === null) return "Home"
       // A NODE is the one address that does not name itself: what it is called
       // is a fact about the set, so what is drawn is what somebody answered —
-      // and its own address when nothing did, which is the honest dead row
-      // (website/docs/format.md's Pins).
+      // and its own address when nothing did, which is the honest dead row.
       if (address.kind === "node") return shows ?? routes.href(route)
       // A ROW is at once the node and a heading: where the set was asked, it
-      // is the node — an in-tree title or a pin names the live id — and
+      // is the node — an in-tree title or an address names the live id — and
       // where nobody could have asked, it is its file: the page model strips
       // a row to its document before the wire (`../page.ts`'s `requestFor`),
       // so the ONE table the page's own name can be read from never saw the
-      // id. A landed row page is a pin to that outline as far as this width
+      // id. A landed row page is an address to that outline as far as this width
       // is concerned, which is the heading arm's own answer — and a downright
       // better one than the printed href it fell through to, which is the
       // dead row's sentence that this arm never owed.
       if (address.kind === "row") return shows ?? basenameOf(address.path)
       // A FILE is its own name, through the format's own spelling of "the last
       // segment of a path" rather than a second slice — and a heading is
-      // named by the file it is in, because a pin to a section of a document is
-      // a pin to that document as far as a row four columns wide is concerned.
+      // named by the file it is in, because an address to a section of a document
+      // is an address to that document as far as a row four columns wide is
+      // concerned.
       return basenameOf(address.path)
     }
     case "trash":
@@ -231,11 +216,9 @@ export const nameOf = (
  * off the names the PAGE was sent with.
  *
  * Its one caller is an ordinary outline row whose title turns out to be an
- * address (`../NodeTitle.tsx`); the other face that draws addresses, the pinned
- * shelf, takes the same fact off its own member (`../pins/pins.ts`). Both are
- * the server's answer now — the same `nodeNamed`, run where the set is — which
- * is what keeps the shelf and the file's own page from having two answers about
- * one title, and it is what PR 10 of `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`
+ * address (`../NodeTitle.tsx`). It is the server's answer — `nodeNamed`, run
+ * where the set is — which is what keeps a title from having two answers, and
+ * it is what PR 10 of `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`
  * took: this was the last address resolution a browser did over a copy of the
  * vault.
  *

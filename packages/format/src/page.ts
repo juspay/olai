@@ -21,12 +21,12 @@
  * It is also what makes a re-answer cheap to decide: the server recomputes this
  * on every published revision and sends it only when it changed BY VALUE
  * ({@link samePageReading}), which is the mechanism §2 names and the one the
- * `pins` cell and the two date streams already work by.
+ * inbox cell and the two date streams already work by.
  *
  * ## What is NOT decided here
  *
  * WHICH PAGE AN ADDRESS OPENS, in the app's sense, is still the browser's — and
- * that seam is `./shelf.ts`'s, unchanged. The app claims words of its own
+ * that seam is navigation's, unchanged. The app claims words of its own
  * (`/d/…`, `/today`, `/agenda`, `/trash`) that this grammar cannot see, so what
  * arrives here is a REQUEST that has already been read by the parser that
  * printed it ({@link PageRequest}): the browser says "the agenda, as of this
@@ -96,7 +96,7 @@ import type { Claims } from "./kinds.ts"
 import { Schema } from "effect"
 import type { Span } from "@olai/prose/hidden.ts"
 
-import { Address, addressOf } from "./address.ts"
+import { Address, addressOf, nodeAddressedIn } from "./address.ts"
 import { Agenda, type AgendaDay, agendaOf } from "./agenda.ts"
 import { Reference, referencesOf } from "./references/referring.ts"
 import { Custom, customOf } from "./custom.ts"
@@ -108,7 +108,6 @@ import { consult, Door, Licence, type Vault } from "./meaning.ts"
 import { ID_SHAPE, isMirror, isPutAway, isTrashed, type LocatedRegular, propertiesIn } from "./node.ts"
 import { markdownPaths } from "./rules.ts"
 import { BrokenFile } from "./set.ts"
-import { pinTargetIn } from "./shelf.ts"
 import { declarationsIn, type KindVocabulary, NO_KINDS } from "./typing.ts"
 import type { Reading } from "./validate.ts"
 import { Zoomed, zoom } from "./zoom.ts"
@@ -157,8 +156,8 @@ export type TrashGroup = typeof TrashGroup.Type
 /**
  * ONE ID THIS PAGE POINTS AT, and what the set says it names.
  *
- * The id is the KEY and it travels beside the name, which is `./shelf.ts`'s
- * rule read once more and for its reason: the drawing side reads the same
+ * The id is the KEY and it travels beside the name, which is the rule read
+ * once more and for its reason: the drawing side reads the same
  * titles with a parser of its own, so a name is spent only where the two agree
  * about which node was addressed.
  *
@@ -374,8 +373,8 @@ export const DocumentPageRequest = FiledPageRequest.check(Schema.makeFilter(requ
  * Whether two readings say the same thing — what keeps a revision that changed
  * nothing on this page from sending a frame to the tab drawing it.
  *
- * DERIVED from the schema, for `./shelf.ts`'s reason word for word: a
- * hand-written comparison would be the declaration above spelled a second time,
+ * DERIVED from the schema: a hand-written comparison would be the declaration
+ * above spelled a second time,
  * and the next field added would simply not be compared. The failure mode is a
  * frame that is never sent — a page holding a title the directory has moved
  * past, under a healthy socket.
@@ -694,8 +693,8 @@ const trashOf = (derived: Derived, faces: ReadonlyArray<Face>): Shown => {
  * Three kinds of pointer, and every one is read off the records the reading
  * already carries rather than off the vault: the EDGE fields a node writes
  * (`see`, `after`), which a row draws as a strip of links; an ADDRESS somebody
- * wrote INTO a title, which is the same reading the shelf is built out of
- * (`./shelf.ts`'s `pinTargetIn`) and the last address resolution the browser
+ * wrote INTO a title (`./address.ts`'s `nodeAddressedIn`) and the last address
+ * resolution the browser
  * was still doing locally; and a CUSTOM VALUE that turns out to be an id.
  *
  * ## The custom half, which is a CANDIDATE rather than a pointer
@@ -722,8 +721,8 @@ const trashOf = (derived: Derived, faces: ReadonlyArray<Face>): Shown => {
  * does not have.
  *
  * The REQUESTED address joins them, and it is the one entry that is not about a
- * row: the palette's pin row names the page it is standing on, and a `/#id`
- * page is called whatever that node is called right now. Nothing here answers
+ * row: the address the reader is standing on names the page, and a `/#id` page
+ * is called whatever that node is called right now. Nothing here answers
  * for the ROW arm, and that is by rule rather than by omission: the one client
  * who asks never builds a request with a row in it — `@olai/web`'s
  * `requestFor` turns it into the document, because the row is a landing and
@@ -749,7 +748,7 @@ const namesFor = (
   for (const node of drawnIn(shows)) {
     for (const id of node.node.see ?? []) wanted.add(id)
     for (const id of node.node.after ?? []) wanted.add(id)
-    const written = pinTargetIn(derived.claims, node.node.title)
+    const written = nodeAddressedIn(derived.claims, node.node.title)
     if (written !== undefined) wanted.add(written)
     for (const value of Object.values(customOf(node.node))) {
       for (const one of typeof value === "string" ? [value] : value) {

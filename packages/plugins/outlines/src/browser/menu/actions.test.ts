@@ -29,7 +29,6 @@
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { derive, rowsOf, type Row, zoom } from "@olai/format"
 import { recordsOf, setOf } from "@olai/format/testlib"
-import { NO_PINS } from "@olai/format"
 import { expect, spyOn, test } from "bun:test"
 
 import type { Relation } from "../edges/relation.ts"
@@ -39,8 +38,8 @@ import { isSub, type MenuAction, type MenuEntry } from "./action.ts"
 import { nodeMenuActions, type Panels, subjectMenuActions } from "./actions.ts"
 import { subjectOfSituated } from "./verbs.ts"
 import { routingIn } from "olai-plugin-navigation/routes.testlib.ts"
-/** No plugin claims a URL — the roster these cases are about. A pinned plugin
- *  page is a case for a bench that binds its own (`routingIn(pages)`). */
+/** No plugin claims a URL — the roster these cases are about. A plugin page is
+ *  a case for a bench that binds its own (`routingIn(pages)`). */
 const routes = routingIn()
 
 
@@ -68,7 +67,6 @@ const actionsFor = (
   nodeMenuActions({
     routes,
     row: row(id),
-    pins: NO_PINS,
     foldable: () => [],
     go: () => {},
     record: () => {},
@@ -117,7 +115,6 @@ test("the menu is short, in groups a rule apart, with Move to Trash last and alo
     { Mark: ["To do", "Done", "Cancelled", "Clear"] },
     "—",
     "Set date…",
-    "Pin to sidebar",
     "—",
     "Move to…",
     "Duplicate",
@@ -134,7 +131,6 @@ test("a leaf row has no folds to offer, and a mirror retires itself from More", 
     { Mark: ["To do", "Doing", "Done", "Cancelled"] },
     "—",
     "Set date…",
-    "Pin to sidebar",
     "—",
     "Move to…",
     "—",
@@ -293,7 +289,6 @@ const situatedLabels = (id: string, panels: Panels): ReadonlyArray<string> => {
     routes,
     subject: subjectOfSituated(zoomed),
     under: zoomed.under,
-    pins: NO_PINS,
     go: () => {},
     record: () => {},
     panels,
@@ -330,21 +325,20 @@ test("a situated node's menu keeps its groups in their order, a rule above each 
       return zoomed
     })()),
     under: 0,
-    pins: NO_PINS,
     go: () => {},
     record: () => {},
     panels: {},
   })
-  // No panels: no date, no move — so `plan` is the pin alone and `place` the
-  // duplicate alone, and a group left empty draws no rule of its own.
-  expect(actions.map((one) => one.id)).toEqual(["zoom", "mark", "pin", "duplicate", "more", "trash"])
-  expect(actions.filter((one) => one.divider === true).map((one) => one.id)).toEqual(["pin", "duplicate", "more", "trash"])
+  // No panels: no date, no move — so `plan` is empty and `place` the duplicate
+  // alone, and a group left empty draws no rule of its own.
+  expect(actions.map((one) => one.id)).toEqual(["zoom", "mark", "duplicate", "more", "trash"])
+  expect(actions.filter((one) => one.divider === true).map((one) => one.id)).toEqual(["duplicate", "more", "trash"])
   // `More ›` opens on the link, whatever else the surface files there.
   const more = actions.find((one) => one.id === "more")
   expect(more !== undefined && isSub(more) ? more.entries[0]?.id : undefined).toBe("copy-link")
 })
 
-test("a group draws in the catalog's order: the pin ends its group, and the clears end More", () => {
+test("a group draws in the catalog's order: the repeat ends its group, and the clears end More", () => {
   // A mirror of a dated, repeating node: every verb of `More ›` a placement
   // can carry. The order is declared where each verb is pushed, never read
   // off how an id is spelled.
@@ -355,10 +349,10 @@ test("a group draws in the catalog's order: the pin ends its group, and the clea
   const here = flatten(rowsOf(set, "due.olai"), new Set()).find((one) => one.at.node.id === "here")!
   const open = () => {}
   const menu = nodeMenuActions({
-    routes, row: here, pins: NO_PINS, foldable: () => [], go: open, record: open,
+    routes, row: here, foldable: () => [], go: open, record: open,
     panels: { pickDate: open, pickRepeat: open, pickEdge: open, addProp: open, pickMove: open },
   })
-  expect(menu.map((one) => one.id)).toEqual(["zoom", "mark", "set-date", "set-repeat", "pin", "move-to", "more"])
+  expect(menu.map((one) => one.id)).toEqual(["zoom", "mark", "set-date", "set-repeat", "move-to", "more"])
   const more = menu.find((one) => one.id === "more")
   expect(more !== undefined && "entries" in more ? more.entries.map((one) => one.id) : []).toEqual([
     "copy-link", "copy-text", "prop-add", "edge-see", "edge-after", "remove-placement", "clear-date", "clear-repeat",

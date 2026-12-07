@@ -212,7 +212,7 @@ test("an arbitrary prefix survives parsing and disappears with its contribution"
 })
 
 test("a pending question owns Enter even when the box contains a contributed prefix", () => {
-  const question = { kind: "line" as const, label: "Rename", question: "Name?", placeholder: "Name", initial: "", resolve: () => { throw new Error("parsing must not execute an action") } }
+  const question = { kind: "confirm" as const, label: "Rename", question: "Name?", edit: { verb: "remove" as const, id: "x" } }
   expect(boxOf("+ text", question, [PREFIX])).toEqual({ kind: "answering", question })
 })
 

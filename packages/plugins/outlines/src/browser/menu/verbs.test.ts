@@ -9,7 +9,6 @@
  */
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { derive, rowsOf, type Row } from "@olai/format"
-import { NO_PINS, type Shelf } from "@olai/format"
 import { recordsOf, setOf } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
@@ -18,8 +17,8 @@ import { repeatPick } from "../date/repeat.ts"
 import { flatten } from "../edit/order.ts"
 import { subjectOfRow, writeVerbs } from "./verbs.ts"
 import { routingIn } from "olai-plugin-navigation/routes.testlib.ts"
-/** No plugin claims a URL — the roster these cases are about. A pinned plugin
- *  page is a case for a bench that binds its own (`routingIn(pages)`). */
+/** No plugin claims a URL — the roster these cases are about. A plugin page is
+ *  a case for a bench that binds its own (`routingIn(pages)`). */
 const routes = routingIn()
 
 
@@ -50,10 +49,10 @@ const row = (id: string): Row => {
 }
 
 const labels = (id: string): ReadonlyArray<string> =>
-  writeVerbs(routes, subjectOfRow(row(id)), row(id).under, NO_PINS).map((verb) => verb.label)
+  writeVerbs(routes, subjectOfRow(row(id)), row(id).under).map((verb) => verb.label)
 
 const verb = (id: string, label: string) => {
-  const found = writeVerbs(routes, subjectOfRow(row(id)), row(id).under, NO_PINS)
+  const found = writeVerbs(routes, subjectOfRow(row(id)), row(id).under)
     .find((one) => one.label === label)
   if (found === undefined) {
     throw new Error(`\`${id}\` offers no ${JSON.stringify(label)}: ${labels(id).join(", ")}`)
@@ -71,34 +70,11 @@ const edit = (id: string, label: string) => {
   return does.edit
 }
 
-// ── the shelf ──────────────────────────────────────────────────────────
-
-test("a node not on the shelf is offered a pin, at its own page's address", () => {
-  expect(edit("install", "Pin to sidebar")).toEqual({ verb: "pin", at: "/zoom/#install" })
-})
-
-test("a mirror pins the node it SHOWS, never the placement standing there", () => {
-  // A pin is a door to a PAGE, and a mirror's page is its target's. An address
-  // spelling the placement would stop resolving the day somebody retires it.
-  expect(edit("kitchen-herbs", "Pin to sidebar")).toEqual({ verb: "pin", at: "/zoom/#herbs" })
-})
-
-test("a node the shelf already holds is offered the way OFF it instead", () => {
-  const shelf: Shelf = [{ id: "p-install", title: "/zoom/#install" }]
-  const offered = writeVerbs(routes, subjectOfRow(row("install")), row("install").under, shelf)
-  expect(offered.map((one) => one.label)).toContain("Unpin from sidebar")
-  expect(offered.map((one) => one.label)).not.toContain("Pin to sidebar")
-  // The PIN's own node — the row on the shelf — and archived rather than
-  // erased, which is what makes an unpin undoable.
-  expect(offered.find((one) => one.id === "unpin")?.does)
-    .toEqual({ kind: "edit", edit: { verb: "trash", id: "p-install" } })
-})
-
 // ── the groups ─────────────────────────────────────────────────────────
 
 /** Each verb's label beside the group the `•••` menu files it in. */
 const grouped = (id: string): ReadonlyArray<readonly [string, string]> =>
-  writeVerbs(routes, subjectOfRow(row(id)), row(id).under, NO_PINS).map((one) => [one.label, one.group])
+  writeVerbs(routes, subjectOfRow(row(id)), row(id).under).map((one) => [one.label, one.group])
 
 test("every verb says which group of the menu it sits in", () => {
   expect(grouped("install")).toEqual([
@@ -107,7 +83,6 @@ test("every verb says which group of the menu it sits in", () => {
     ["Done", "mark"],
     ["Cancelled", "mark"],
     ["Set date…", "plan"],
-    ["Pin to sidebar", "plan"],
     ["Add property…", "more"],
     ["Link to…", "more"],
     ["Wait for…", "more"],
@@ -135,7 +110,6 @@ test("a node with no mark is offered the four, and nothing to clear", () => {
     "Done",
     "Cancelled",
     "Set date…",
-    "Pin to sidebar",
     "Add property…",
     "Link to…",
     "Wait for…",
@@ -155,7 +129,6 @@ test("the mark a node already carries is not offered back to it", () => {
     "Cancelled",
     "Clear",
     "Set date…",
-    "Pin to sidebar",
     "Add property…",
     "Link to…",
     "Wait for…",
@@ -271,7 +244,7 @@ test("a repeating row says CHANGE, and gains the entry that stops it", () => {
   const found = flatten(rowsOf(repeating, "house.olai"), new Set())
     .find((one) => one.at.node.id === "order")
   if (found === undefined) throw new Error("no row for `order`")
-  const verbs = writeVerbs(routes, subjectOfRow(found), found.under, NO_PINS)
+  const verbs = writeVerbs(routes, subjectOfRow(found), found.under)
   const said = verbs.map((one) => one.label)
   expect(said).toContain("Change repeat…")
   expect(said).not.toContain("Set repeat…")
@@ -396,7 +369,7 @@ test("a childless row is asked about on its own", () => {
 
 test("nothing but the put-away asks a question first", () => {
   expect(
-    writeVerbs(routes, subjectOfRow(row("kitchen")), row("kitchen").under, NO_PINS)
+    writeVerbs(routes, subjectOfRow(row("kitchen")), row("kitchen").under)
       .filter((verb) => verb.confirm !== undefined)
       .map((verb) => verb.label),
   ).toEqual(["Move to Trash"])
@@ -406,14 +379,13 @@ test("with no indexes yet there is no archive, rather than one nobody counted", 
   // A moment no row is drawn in — the first frame has not arrived — but the
   // one verb whose question is about the SET may not be offered with a number
   // read off something else.
-  expect(writeVerbs(routes, subjectOfRow(row("kitchen")), undefined, NO_PINS).map((verb) => verb.label))
+  expect(writeVerbs(routes, subjectOfRow(row("kitchen")), undefined).map((verb) => verb.label))
     .toEqual([
             "To do",
       "Done",
       "Cancelled",
       "Clear",
       "Set date…",
-      "Pin to sidebar",
       "Add property…",
       "Link to…",
       "Wait for…",
@@ -441,8 +413,8 @@ test("a binding-only row keeps Add property when its chip is drawer-only", () =>
   })))
   const found = flatten(rowsOf(at, "binding.olai"), new Set())[0]!
   const subject = subjectOfRow(found)
-  expect(writeVerbs(routes, subject, found.under, NO_PINS).map(one => one.label)).not.toContain("Add property…")
-  expect(writeVerbs(routes, subject, found.under, NO_PINS, {
+  expect(writeVerbs(routes, subject, found.under).map(one => one.label)).not.toContain("Add property…")
+  expect(writeVerbs(routes, subject, found.under, {
     kind: () => "binding", at: () => ({ inRows: false }),
   }).map(one => one.label)).toContain("Add property…")
 })

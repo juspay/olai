@@ -7,7 +7,6 @@ import type { OlaiWorld } from "../support/world.ts";
 
 const contributions: Readonly<Record<string, string>> = {
   files: selector(TESTID.sidebarFiles),
-  pins: selector(TESTID.pinShelf),
   capture: selector(TESTID.inboxLink),
   trash: selector(TESTID.trashLink),
   chat: `${selector(TESTID.agentStart)}, ${selector(TESTID.agentStanding)}`,
@@ -22,7 +21,6 @@ const contributions: Readonly<Record<string, string>> = {
  */
 const parts: Readonly<Record<string, ReadonlyArray<string>>> = {
   files: [selector(TESTID.sidebarFiles), selector(TESTID.newFile)],
-  pins: [selector(TESTID.pinShelf)],
   capture: [selector(TESTID.inboxLink)],
   trash: [`${SIDEBAR_FOOT} ${selector(TESTID.trashLink)}`],
   chat: [selector(TESTID.agentRoster), selector(TESTID.chatNew)],

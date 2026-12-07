@@ -16,8 +16,8 @@ import { expect, test } from "bun:test"
 import { filterItems } from "olai-plugin-navigation/palette-model"
 import { opItems } from "./ops.ts"
 import { routingIn } from "olai-plugin-navigation/routes.testlib.ts"
-/** No plugin claims a URL — the roster these cases are about. A pinned plugin
- *  page is a case for a bench that binds its own (`routingIn(pages)`). */
+/** No plugin claims a URL — the roster these cases are about. A plugin page is
+ *  a case for a bench that binds its own (`routingIn(pages)`). */
 const routes = routingIn()
 
 
@@ -111,12 +111,4 @@ test("with no indexes yet the archive is not offered, rather than uncounted", ()
   // it has not been given.
   expect(opItems(routes, at("kitchen"), undefined).map((row) => row.label))
     .toEqual(["Mark: To do", "Mark: Done", "Mark: Cancelled", "Mark: Clear", "Duplicate"])
-})
-
-test("the shelf's verb is not among them — the palette's pin row is the PAGE's", () => {
-  // On a zoomed node the page IS that node, so keeping the menu's own pin here
-  // would put two rows in the list doing one thing, and one of them would
-  // quietly drop the `?q=`. The `•••` on a ROW goes on offering it.
-  expect(labels("order")).not.toContain("Pin to sidebar")
-  expect(labels("order")).not.toContain("Unpin from sidebar")
 })

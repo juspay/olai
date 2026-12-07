@@ -107,7 +107,6 @@ import { subjectMenuActions } from "./menu/actions.ts"
 import { createMenuDoor } from "./menu/door.ts"
 import { NodeMenu } from "./menu/NodeMenu.tsx"
 import { subjectOfSituated } from "./menu/verbs.ts"
-import { usePins } from "./pins.ts"
 import { useFocused, selectNode } from "./focus.ts"
 
 export function DatedRow(props: {
@@ -155,7 +154,6 @@ export function DatedRow(props: {
   // was created under, and a press is not one.
   const go = useGo()
   const routes = useRouter().routes
-  const pins = usePins()
   const undo = useUndo()
 
   return (
@@ -203,7 +201,6 @@ export function DatedRow(props: {
               routes,
               subject: subjectOfSituated(props.dated),
               under: props.dated.under,
-              pins: pins(),
               go,
               record: undo.record,
               panels: {

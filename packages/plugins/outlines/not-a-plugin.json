@@ -32,7 +32,7 @@
     "src/browser/document-properties.tsx": 2,
     "src/browser/note/Line.tsx": 2,
     "src/charter.ts": 2,
-    "src/tools.ts": 3
+    "src/tools.ts": 2
   },
   "navigation": {
     "src/browser.tsx": 3,
@@ -40,14 +40,6 @@
     "src/browser/PageView.tsx": 6,
     "src/browser/edit/Editable.tsx": 2,
     "src/browser/palette/adapter.tsx": 5
-  },
-  "pins": {
-    "src/browser/DatedRow.tsx": 3,
-    "src/browser/Tree.tsx": 3,
-    "src/browser/menu/actions.ts": 5,
-    "src/browser/palette/ops.ts": 2,
-    "src/browser/pins.ts": 2,
-    "src/tools.ts": 4
   },
   "preferences": {
     "src/browser.tsx": 2
@@ -63,14 +55,13 @@
     "src/tools.ts": 5
   },
   "sidebar": {
-    "src/browser/NotFound.tsx": 1,
-    "src/browser/menu/verbs.ts": 2
+    "src/browser/NotFound.tsx": 1
   },
   "trash": {
     "src/browser/PageView.tsx": 2,
     "src/browser/edit/redraws.ts": 1,
     "src/browser/filter/drawn.ts": 6,
-    "src/browser/menu/verbs.ts": 6,
+    "src/browser/menu/verbs.ts": 5,
     "src/browser/page.ts": 7,
     "src/browser/select/SelectionBar.tsx": 7,
     "src/browser/select/bulk.ts": 4,
@@ -78,7 +69,7 @@
     "src/contracts/page.ts": 3,
     "src/surface.ts": 2,
     "src/testids.ts": 1,
-    "src/tools.ts": 22
+    "src/tools.ts": 20
   },
   "vault": {
     "src/server.ts": 6,

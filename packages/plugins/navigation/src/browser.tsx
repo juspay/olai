@@ -24,8 +24,7 @@ import { overlays } from "olai-plugin-layout/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createMemo,createRoot,createRenderEffect,runWithOwner } from "solid-js"
 import { name,navigation,content,pages,type PaletteControl } from "./index.ts"
-import { askInPalette,closePalette,dropQuestion,openPalette,openPaletteAt,paletteAsking } from "./palette/state.ts"
-import { paletteOpen } from "./palette/state.ts"
+import { closePalette,openPalette,openPaletteAt } from "./palette/state.ts"
 import { PageView, PluginFilePage } from "./PageView.tsx"
 import { filePagesOver } from "./file-pages.ts"
 import { sameList } from "@olai/web/client/same.ts"
@@ -63,7 +62,7 @@ export default definePlugin({ name, needs: [Offers], apply: Effect.gen(function*
   // through a module variable in a declared door (`./index.ts`'s
   // `PaletteControl`, `./palette/state.ts`).
   yield* (yield* Offers).own("palette",():PaletteControl=>({
-    open:paletteOpen, asking:paletteAsking, show:openPalette, showAt:openPaletteAt, ask:askInPalette, dropQuestion, close:closePalette,
+    show:openPalette, showAt:openPaletteAt, close:closePalette,
   }))
   yield* Effect.acquireRelease(Effect.sync(resetPaletteMemory),()=>Effect.sync(resetPaletteMemory))
   yield* Effect.acquireRelease(Effect.sync(followPaletteShortcut),stop=>Effect.sync(stop))

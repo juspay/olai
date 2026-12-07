@@ -88,7 +88,6 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `outlines` | Outline pages: the rows, the editor, folds, the filter and the menu on a row. |
 | `pdf` | PDF files: claiming that file kind, the viewer, and serving them under `/media/`. |
 | `pi` | Running pi, which comes in two parts: an adapter olai pins, and the agent itself, which olai downloads. |
-| `pins` | The shelf of pinned files in the sidebar, and the palette commands that pin and unpin. |
 | `plugin-inspector` | The plugins panel: the switches, the reports of what happened at start-up, and retrying a plugin that failed. |
 | `preferences` | The preferences panel, and the section other plugins add their own controls to. |
 | `search` | What search runs on: a trigram index in `bun:sqlite`, kept level with the store's revisions. |

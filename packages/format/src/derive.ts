@@ -347,8 +347,7 @@ export const READ: { readonly [K in Index]: Read } = {
   /** Who is waiting on a node, asked per node whose mark moved. */
   edgesTo: "by key",
   /** WALKED: the flat reading of the corpus is this map's values run together
-   *  ({@link Derived.nodes}), and tag completion and the pin shelf walk its
-   *  keys. Also the one row close enough to have been timed rather than argued
+   *  ({@link Derived.nodes}), and tag completion walks its keys. Also the one row close enough to have been timed rather than argued
    *  — `./patch.ts`'s `regrouped` carries the numbers. */
   byFile: "whole",
   /** WALKED: the agenda's two directions and the calendar's month step this

@@ -3,17 +3,14 @@
  *
  * This is HOW a question looks; WHAT one is, and what answering it writes, is
  * the value it is handed (`./asking.ts`). So the panel knows nothing about a
- * trash, a pin or a name: it draws the sentence, the verb's own word on the
- * button that goes ahead, and Cancel — for every question this palette will
- * ever ask.
+ * trash or a name: it draws the sentence, the verb's own word on the button
+ * that goes ahead, and Cancel — for every question this palette will ever ask.
  *
- * The one thing it reads the KIND for is the caret, and that is a fact about
- * where an answer is written rather than about the verb: a CONFIRM is answered
- * by a press, so the caret comes onto its button; a LINE is answered by typing,
- * and the box above is already under the reader's hands, so this grabs nothing.
+ * The answer is a PRESS, so the caret comes onto its button: a question
+ * nobody's keyboard can reach is one only a mouse may answer.
  *
- * The two ways out are the same two either way, because a pointer needs both
- * whichever kind is up. A KEYBOARD reaches them because the palette is a
+ * The two ways out are the same two either way, because a pointer needs both.
+ * A KEYBOARD reaches them because the palette is a
  * modal `<dialog>` and the caret cannot leave one — the hand-written Tab trap
  * that used to cycle these two by their refs went with the overlay it
  * belonged to, and the refs with it.
@@ -44,10 +41,6 @@ export function Question(props: {
         {props.asking.question}
       </p>
       <div class="mt-2 flex gap-2">
-        {/* ONE BUTTON, in the two moods a question has. What differs between
-            them is the mood and the caret, and both read the same one fact —
-            which is what keeps two buttons from being two spellings of one
-            press with different testids. */}
         <button
           type="button"
           // THE CARET COMES IN FOR A CONFIRM, which is the `•••` menu's own
@@ -60,17 +53,15 @@ export function Question(props: {
           // the body when the one holding it leaves. Guarded on where the
           // caret already IS: if it is anywhere in this row the reader put it
           // there — Tab onto Cancel is the case — and a second grab would be
-          // a cycle they cannot complete. A LINE takes nothing: its answer is
-          // typed, and the caret is already in the box.
+          // a cycle they cannot complete.
           ref={(element) => {
-            if (props.asking.kind !== "confirm") return
             queueMicrotask(() => {
               const at = element.ownerDocument.activeElement
               if (at !== null && element.parentElement?.contains(at) === true) return
               element.focus()
             })
           }}
-          class={[props.asking.kind === "confirm" ? ALARM_PILL : QUIET_PILL, "cursor-pointer"]}
+          class={[ALARM_PILL, "cursor-pointer"]}
           data-testid={TESTID.paletteItem}
           data-id="go"
           onClick={() => props.onGo()}

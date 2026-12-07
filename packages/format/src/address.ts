@@ -3,8 +3,8 @@
  *
  * One grammar — `[document]#[element]` — and every feature that has to name
  * something trades in it (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/first-class-documents.md, ruled
- * 2026-08-19). A URL is one, a pin holds one, a link in a note writes one, and
- * an agent will speak one; what they have in common is not a prefix table but
+ * 2026-08-19). A URL is one, a link in a note writes one, and an agent will
+ * speak one; what they have in common is not a prefix table but
  * a *type*, so a feature does not handle nodes AND documents, it handles
  * addresses — which name a whole document or an element inside one, evenly.
  *
@@ -40,10 +40,9 @@
  * draws it, and otherwise resolves to the node the placement stands for
  * (`./derive.ts`'s `nodeNamed`, the chat press's answer to a span spelling
  * the same id) and lands per the row rule. What does NOT go stale is the
- * node's NAME, which the shelf resolves through the id half alone
- * (`./shelf.ts`) — so a pin spelled the qualified way keeps saying the
- * node's live title after a move, the promise `./shelf.test.ts` and
- * `@olai/ops`' move differential pin.
+ * node's NAME, which is resolved through the id half alone (`./page.ts`) —
+ * so a row spelled the qualified way keeps saying the node's live title after
+ * a move, the promise `@olai/ops`' move differential pins.
  *
  * **A markdown element's identity is its heading slug**, derived from the
  * words in the heading. Rewording the heading breaks the address; that is
@@ -67,7 +66,7 @@
  * {@link printAddress} is total over an {@link Address}, and
  * {@link parseAddress} is total over any string — `null` for text that is not
  * an address, never a throw. The consumers are the address bar, a title in
- * `Pins.olai` that the format invites a hand and an agent to edit, and an
+ * a row whose title the format invites a hand and an agent to edit, and an
  * href written in somebody's note; a `URIError` out of any of those is not a
  * bad address, it is a blank page, since a throw during render takes the tree
  * that was rendering with it. What cannot be read names nothing.
@@ -285,11 +284,11 @@ export const parseAddress = (claims: Claims, text: string): Address | null => {
  *
  * IT IS HERE rather than in the browser that mints these URLs, and the move is
  * the one `@olai/prose`'s `linkedTitle` made: three readers cut this — the URL parser,
- * the workspace that embeds pages in one, and the SHELF reading over on the
- * server (`./shelf.ts`, finding the node a pin addresses) — and the third one
- * put a fourth spelling of it on the other side of a wire. What is NOT here,
+ * the workspace that embeds pages in one, and the page reading over on the
+ * server (finding the node a title addresses) — and the third one put a
+ * fourth spelling of it on the other side of a wire. What is NOT here,
  * and stays the browser's, is what the halves MEAN: which page a pathname
- * opens, and that the query is a filter (website/docs/format.md's Pins).
+ * opens, and that the query is a filter.
  */
 export const splitAddress = (address: string): Split => {
   const hash = address.indexOf("#")
@@ -319,16 +318,16 @@ export interface Split {
  * `null` for a string that names nothing.
  *
  * Three things come off first, and all three are the APP's spelling rather
- * than the grammar's (website/docs/format.md's Pins): the leading slash, which
+ * than the grammar's: the leading slash, which
  * a served file's path does not carry; the `?q=`, which narrows a page and
  * names nothing, and which leaves with the rest of the path half because
  * {@link splitAddress} cuts the fragment first; and `/zoom/`, the browser's
  * spelling of a NODE's own page, whose path half names no document either.
  *
  * ONE function because two readings ask exactly this and then project it: the
- * node a pin addresses (`./shelf.ts`'s `pinTargetIn`) and the note a chat row
- * titled with an address is about, which is what the one-time move reads
- * (`olai-plugin-chat`'s `server/move.ts`). Spelled twice, the `/zoom/` rule is
+ * node a title's address names (`./page.ts`'s `nodeAddressedIn`) and the note a
+ * chat row titled with an address is about, which is what the one-time move
+ * reads (`olai-plugin-chat`'s `server/move.ts`). Spelled twice, the `/zoom/` rule is
  * a rule free to disagree with itself about one of them. TOTAL over any
  * string, because {@link parseAddress} is.
  */
@@ -346,10 +345,10 @@ const ZOOM = "zoom/"
  * THE ADDRESS A TITLE CARRIES: the title itself, or the target of the one link
  * it is written as.
  *
- * The other half of the reading `@olai/prose`'s `linked.ts` holds — both sides
- * of the pin convention ask this exact question of a title, one to draw the
- * page it names and one to resolve the node it names (`./shelf.ts`), and one
- * expression spelled twice is a rule that eventually disagrees with itself.
+ * The other half of the reading `@olai/prose`'s `linked.ts` holds — both
+ * readings ask this exact question of a title, one to draw the page it names
+ * and one to resolve the node it names, and one expression spelled twice is a
+ * rule that eventually disagrees with itself.
  */
 export const addressWritten = (title: string): string =>
   linkedTitle(title)?.at ?? title.trim()
@@ -373,69 +372,34 @@ export const titleAddress = (title: string): string | undefined => {
 }
 
 /**
- * A PIN'S TITLE, for a name somebody typed — the inverse of `@olai/prose`'s
- * `linkedTitle`, and the one place a named pin is spelled.
+ * THE NODE A TITLE'S ADDRESS NAMES, or `undefined` — "is there a node here
+ * whose title only the set knows".
  *
- * It is the WRITER, which is why it stayed here when the reading moved down to
- * `prose`: it escapes an address into a link's grammar, and the escaping is
- * this package's own. It is one function for the same argument the reader is:
- * two writers cut
- * this, on opposite sides of a wire — the SERVER, resolving the `pin` a
- * browser sent into the row it adds to `Pins.olai`
- * (`@olai/server`'s `edit.ts`), and the BROWSER, renaming a pin that is
- * already up there with the `outlines_title` an agent would send
- * (`@olai/web`'s `pins/naming.ts`). A title written one way and read another
- * is a row that stops being a door, which is the one failure a shelf cannot
- * show you.
+ * WHICH addresses name one is this module's own answer: the bare `#id` and the
+ * qualified `garden.olai#id` both do, and the second normalises to the same
+ * id. What the app writes AROUND an address in a title — the leading slash,
+ * the `?q=` between the two halves of a URL, the `/zoom/` spelling of a node's
+ * own page — comes off in {@link addressAt}. Nothing here is interpreted; what
+ * a query MEANS is the browser's.
  *
- * A BLANK NAME IS THE BARE ADDRESS, which is what makes this ONE function
- * rather than two: naming nothing is the ordinary pin this app has always
- * written, and un-naming one is typing the name away. Both callers want the
- * title a pin should carry given the words somebody typed, and neither wants
- * to hold the rule about which of the two that is.
+ * EVERY OTHER ADDRESS ANSWERS `undefined`: a document, a heading, a day and
+ * the pages that spell a word all name themselves, and what they are CALLED is
+ * derived from the address rather than from the set.
  *
- * `undefined` IS A REFUSAL AND NOT A FALLBACK ({@link PIN_NAME_UNWRITABLE} is
- * the sentence for it): the reader in `prose` is deliberately narrow, so a
- * `]` in the words would close the link early and leave a title that is no
- * longer an address at all. Writing it anyway would take the row off the shelf
- * without saying so — the silent failure this codebase is written against — and
- * writing it MANGLED would be this function holding an opinion about somebody's
- * name.
+ * THE NAME IS THE POINT: a page reading takes this over every title it draws,
+ * so a row whose title is an address is named by the node the address gives —
+ * rename that node anywhere and the face says the new name, because no copy of
+ * it was stored. The grammar carries the id alone, which survives a move: the
+ * file half of `Tasks.olai#a1b2c3` may go stale and the name it draws may not.
  *
- * THE TARGET IS ESCAPED where the link's own grammar cannot carry it, which is
- * not the same kind of decision: a `(` in a path is unspellable INSIDE a link
- * and means exactly what `%28` means to every reader of an address here — the
- * path is decoded per segment, the query by `URLSearchParams`, the element by
- * the grammar. So a named pin to `plan (old).olai` is a door, where a name with
- * a bracket in it is refused. The bare form is untouched, because nothing about
- * it is inside a link.
+ * TOTAL over any string, because {@link addressAt} is: a title spelled with an
+ * escape nothing can read names nothing, rather than throwing on the server
+ * that is answering every open tab.
  */
-export const pinTitle = (at: string, name: string): string | undefined => {
-  const label = name.trim()
-  const address = at.trim()
-  if (label === "") return address
-  if (UNWRITABLE.test(label)) return undefined
-  return `[${label}](${escaped(address)})`
+export const nodeAddressedIn = (claims: Claims, title: string): string | undefined => {
+  const address = addressAt(claims, addressWritten(title))
+  return address?.kind === "node" || address?.kind === "row" ? address.id : undefined
 }
-
-/** Why a name was refused, in the words both faces spend — the browser's own
- *  line under a rename, and the server's `UsageFailure` on a `pin` that
- *  carried one. */
-export const PIN_NAME_UNWRITABLE =
-  "a pin's name is written as a link's label, so it cannot hold a “]” or a line break"
-
-/** The two things a label cannot hold: the bracket that would end it, and a
- *  break — a title is one line, and the reader's shape is anchored to one
- *  (`@olai/prose`'s `linked.ts`). */
-const UNWRITABLE = /[\]\r\n]/
-
-/** The three characters that reader's target cannot carry, written the way
- *  every reader of an address here already reads them. */
-const escaped = (address: string): string =>
-  address.replace(
-    /[()\s]/g,
-    (one) => `%${one.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
-  )
 
 /**
  * WHICH KIND of file a path names — `null` for a path this grammar cannot

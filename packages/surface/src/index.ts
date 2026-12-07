@@ -3,7 +3,7 @@
  * share — nothing else.
  *
  * A SPEC USED TO BE HERE, and it was the whole application: `outlines`,
- * `documents`, `heads`, `pins`, `search` and every procedure beside them, in a
+ * `documents`, `heads`, `search` and every procedure beside them, in a
  * general package that every plugin then imported its own member's schema back
  * out of. Phase 18 moved the MEMBERS into the rows that fill them and this
  * change moved the VOCABULARY after them — `OutlineEntry` to

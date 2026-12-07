@@ -119,7 +119,7 @@ Feature: The server's log says why a tab's connection dropped
     And I open the plugins panel
     And I open the Server section
     Then the Server section reads "log-level" as "debug" from "vault"
-    When I switch the plugin "pins" off
+    When I switch the plugin "capture" off
     Then the server logs the browser's "wire dropped" at "DEBUG" with a cause among "roster-refresh, redial"
 
   Scenario: A restarted server hears the tab it retired

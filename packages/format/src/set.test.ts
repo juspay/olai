@@ -380,7 +380,7 @@ test("a file found by search is the file a walk finds", () => {
       "wing/kitchen",
       "wing/kitchen.olai/deeper.olai",
       "b.olai",
-      "_olai/Pins.olai",
+      "_olai/Inbox.olai",
     ]
   ) expect(documentAt(set, path)).toBe(walked(path) as never)
 })

@@ -10,7 +10,7 @@
 
 import { parseOutline } from "olai-plugin-outline-olai/format"
 import { TEST_CLAIMS } from "olai-plugin-outline-olai/testlib"
-import { admits, blockersOf, datedOn, derive, type Node, markdownIn, namersOf as namedBy, nodesOf, type OpFailure, type OutlineSet, type RegularNode, NO_KINDS, outlinePaths, pinTargetIn, shelfOf, standingBefore, validate, AddRequest, type WriteRequest as Request } from "@olai/format"
+import { admits, blockersOf, datedOn, derive, type Node, markdownIn, namersOf as namedBy, nodesOf, type OpFailure, type OutlineSet, type RegularNode, NO_KINDS, outlinePaths, standingBefore, validate, AddRequest, type WriteRequest as Request } from "@olai/format"
 import { serializeOutline } from "olai-plugin-outline-olai/format"
 import { findingsIn, recordsOf } from "@olai/format/testlib"
 import { describe, expect, test } from "bun:test"
@@ -2793,21 +2793,9 @@ describe("move", () => {
  *  below, where the refusal is the subject. */
 const OWNER = `{"id":"prop-owner","ord":"a0","title":"owner","custom":{"type":"node"}}`
 
-/** THE SHELF, aimed into the subtree in both spellings the grammar has for a
- *  node — the bare id, and the QUALIFIED one whose file half is about to go
- *  stale. A pin is an ordinary node whose TITLE is an address, so nothing here
- *  is a field and `namedBy` cannot see it; what the address grammar promises is
- *  that a node spelling normalises to the ID either way, which is what makes a
- *  move harmless to both rows (`@olai/format`'s `address.ts`, `shelf.ts`). */
-const PINS = [
-  `{"id":"pin-bare","ord":"a0","title":"/#install"}`,
-  `{"id":"pin-qualified","ord":"a1","title":"/house.olai#install"}`,
-].join("\n")
-
 const crossing = (): OutlineSet =>
   setOf({
     "_olai/Properties.olai": OWNER,
-    "_olai/Pins.olai": PINS,
     "house.olai": [
       `{"id":"kitchen","ord":"a0","title":"kitchen remodel"}`,
       `{"id":"install","parent":"kitchen","ord":"a0","title":"install the cabinets"}`,
@@ -2921,50 +2909,6 @@ describe("move across outlines", () => {
     // The `file` is the ONLY answer that moved.
     for (const id of SUBTREE) {
       expect(verdict.success.derived.byId.get(id)?.file).toBe("garden.olai")
-    }
-  })
-
-  /**
-   * THE SHELF, before ≡ after — the inbound kind the index above is
-   * structurally blind to, and the one this differential was missing (grok, on
-   * review).
-   *
-   * A pin is an ordinary node whose TITLE is an address, so there is no
-   * `TargetField` anywhere in it and `namersOf` could not fail if address
-   * titles stopped resolving. What holds them is the grammar rather than this
-   * op: a node address normalises to the ID it names, so the FILE half of a
-   * qualified spelling is dropped before anything is looked up
-   * (`@olai/format`'s `addressOf`). Both spellings are in the corpus for
-   * exactly that reason — `/house.olai#install` is a title that now names an
-   * outline the node has left, and it must go on drawing the node anyway.
-   *
-   * Asserted as the WHOLE shelf rather than as two lookups: `shelfOf` is what
-   * the sidebar draws, ids and live titles included, so an equality over it is
-   * the reader's answer rather than a proxy for it.
-   */
-  test("a pin aimed into the subtree draws the same row afterwards", () => {
-    const before = crossing()
-    const now = after(before, { op: "move", id: "install", parent: "garden" })
-
-    const shelf = (set: OutlineSet) => shelfOf(derive(TEST_CLAIMS, recordsOf(set)))
-    const was = shelf(before)
-    // Pinned, so a corpus that stopped aiming at the subtree cannot make the
-    // equality below pass over two rows that address nothing.
-    expect(was).toEqual([
-      { id: "pin-bare", title: "/#install", shows: { id: "install", name: "install the cabinets" } },
-      {
-        id: "pin-qualified",
-        title: "/house.olai#install",
-        shows: { id: "install", name: "install the cabinets" },
-      },
-    ])
-    expect(shelf(now)).toEqual(was)
-
-    // …and the ADDRESS half said on its own, because that is the promise the
-    // grammar makes and the shelf merely spends: both spellings name the id,
-    // and neither is re-written by the move.
-    for (const title of ["/#install", "/house.olai#install"]) {
-      expect(pinTargetIn(TEST_CLAIMS, title)).toBe("install")
     }
   })
 
@@ -6341,21 +6285,6 @@ const customOf = (set: OutlineSet, id: string): Record<string, unknown> => {
   if (found === undefined) throw new Error(`no node \`${id}\` in the set`)
   return { ...(found.node as RegularNode).custom }
 }
-
-test("a pin rename precondition is rechecked when the row leaves the active shelf", () => {
-  const pin = { id: "pin", ord: "a0", title: "/#order" }
-  const request = { op: "title", id: "pin", title: "[Renamed](/#order)", was: pin.title, pinned: true } as const
-  const initial = setOf({ "_olai/Pins.olai": JSON.stringify(pin) })
-  expect(record(fileOf(planned(initial, request), "_olai/Pins.olai"), "pin").title).toBe(request.title)
-  const moved: ReadonlyArray<Record<string, string>> = [
-    { "_olai/Pins.olai": "", "_olai/Trash.olai": JSON.stringify(pin) },
-    { "_olai/Pins.olai": JSON.stringify({ id: "folder", ord: "a0", title: "folder" }) + "\n" + JSON.stringify({ ...pin, parent: "folder" }) },
-    { "_olai/Pins.olai": JSON.stringify(pin), "_olai/pins.olai": JSON.stringify({ id: "other", ord: "a0", title: "/garden.olai" }) },
-  ]
-  for (const files of moved) {
-    expect(refused(setOf(files), request).message).toContain("no longer pinned")
-  }
-})
 
 describe("dead-link nudges", () => {
   const set = () => setOf({ "projects/olai.olai": '{"id":"a","ord":"a0","title":"A"}' }, [["notes/nix-flakes.md", "# Nix"], ["projects/readme.md", "before"]])

@@ -428,7 +428,7 @@ const wholly = (
   const known = markdownPaths(set)
   // WHAT THE VAULT DECLARES about its property keys, read once and handed to
   // both halves of the typing rule below ({@link ./typing.ts}). One small
-  // file's top level — the same shape and the same cost as the shelf's reading
+  // file's top level — the same shape and the same cost as the inbox reading
   // one convention over — so it is built here rather than inside a rule that
   // would build it per record, and it LEAVES in the ledger so the next
   // validation can tell a vocabulary that moved from one that did not.

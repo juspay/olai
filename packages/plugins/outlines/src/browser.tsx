@@ -31,8 +31,6 @@ import { holdClocks } from "./browser/clock.ts"
 import { holdGestures } from "./browser/gestures.ts"
 import { readings } from "olai-plugin-search/reading"
 import { holdReading } from "./browser/search.ts"
-import { pinnedShelf } from "olai-plugin-pins/contract"
-import { holdPins } from "./browser/pins.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
 import { holdShell } from "./browser/shell.ts"
 import { Effect } from "effect"
@@ -205,13 +203,6 @@ export const components = {
   "file-controls": definePlugin({ name: "file-controls", needs: [fileState], apply: Effect.gen(function*() {
     const controls = yield* fileState
     yield* Effect.acquireRelease(Effect.sync(() => holdFileControls(controls)), stop => Effect.sync(stop))
-  }) }),
-  /** The pinned shelf, DECLARED — a component of its own so an outline with no
-   *  pins row mounted is a whole outline, with no glyph on a row
-   *  (`./browser/pins.ts`). */
-  shelf: definePlugin({ name: "shelf", needs: [pinnedShelf], apply: Effect.gen(function*() {
-    const shelf = yield* pinnedShelf
-    yield* Effect.acquireRelease(Effect.sync(() => holdPins(shelf)), stop => Effect.sync(stop))
   }) }),
   /** The matcher, DECLARED — a component of its own so the outline keeps
    *  editing and navigating when the row leaves, and its completions and

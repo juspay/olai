@@ -86,7 +86,7 @@ export function Breadcrumbs(props: {
               {/* Beside the link rather than inside it: a crumb and its mark are
                   two doors (the node, and the agent it belongs to), and a
                   control inside an anchor is a control whose activation is also
-                  a navigation (the pins' rule). */}
+                  a navigation. */}
               <CrumbAside node={crumb().node.id} />
             </span>
           </>

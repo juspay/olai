@@ -2,9 +2,9 @@
  * THE PALETTE'S OPEN STATE — this row's own, and PRIVATE to this package.
  *
  * It was `./open.ts`, a declared contract (`olai-plugin-navigation/palette-open`)
- * carrying a module variable: `olai-plugin-pins` asked a question in the palette
- * through it and `olai-plugin-search` opened one, both across a package wall
- * with no dependency declared anywhere (the audit's §12).
+ * carrying a module variable: a command asked a question in the palette through
+ * it and `olai-plugin-search` opened one, both across a package wall with no
+ * dependency declared anywhere (the audit's §12).
  *
  * The verbs travel on `navigation.palette` now — a service `../browser.tsx`
  * offers and each of those rows declares on the component that draws. What is
@@ -21,7 +21,7 @@ export const CLOSED:Opened={kind:"closed"}
 export const LISTING:Opened={kind:"open",asking:null}
 /**
  * WHAT A VERB DOES TO THE BOX ITSELF — the drawing's own two acts, lent to
- * the verbs here so that opening AT something is one frame rather than two.
+ * the act here so that opening AT something is one frame rather than two.
  *
  * The box text and the open levels are the palette's state as much as the
  * open flag is, and a reader of the box reads all three. Answered from the
@@ -39,8 +39,6 @@ export const LISTING:Opened={kind:"open",asking:null}
 export interface PaletteBox {
  /** `showAt`: a blank box, then the requested path, as deep as it resolves. */
  readonly showAt:(at:OpenAt)=>void
- /** A question that owns the box arrives with the words it starts with. */
- readonly asked:(asking:Asking)=>void
 }
 let box:PaletteBox|undefined
 export function holdPaletteBox(value:PaletteBox):()=>void {
@@ -91,7 +89,6 @@ export const openPaletteAt=(path:ReadonlyArray<string>,text?:string):void=>{
 export const askInPalette=(asking:Asking):void=>{
  if(state===undefined)return
  put(true,null);state.set({kind:"open",asking})
- box?.asked(asking)
 }
 export const dropQuestion=():void=>{if(state===undefined)return;standingAt=null;state.set(it=>it.kind==="closed"?it:LISTING)}
 export const closePalette=():void=>{if(state===undefined)return;put(false,null);state.set(CLOSED)}
