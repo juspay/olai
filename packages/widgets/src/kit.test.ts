@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { CATALOGUE } from "./catalogue.ts"
 import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, reportOf, rowsOf, shownOf, toolsOf } from "./kit.ts"
 import { DRAWINGS } from "./solid/catalogue.ts"
-import { drawnPin, pin } from "./testlib/pin.ts"
+import { drawnBadge, badge } from "./testlib/badge.ts"
 
 const ITEMS: ReadonlyArray<Item> = [
   { id: "a", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-09" },
@@ -194,17 +194,17 @@ test("one tool per widget, in the catalogue's order, each taking a width", () =>
 })
 
 test("a sixth widget is its own directory handed to the generic parts", () => {
-  const catalogue = [...CATALOGUE, pin]
-  const drawings = [...DRAWINGS, drawnPin]
-  expect(toolsOf(catalogue).map((tool) => tool.name)).toContain("pin")
-  refused([], "pin", { id: "b" }, /no widget called pin/)
-  const answer = call([], "pin", { id: "b", width: "half" }, catalogue)
+  const catalogue = [...CATALOGUE, badge]
+  const drawings = [...DRAWINGS, drawnBadge]
+  expect(toolsOf(catalogue).map((tool) => tool.name)).toContain("badge")
+  refused([], "badge", { id: "b" }, /no widget called badge/)
+  const answer = call([], "badge", { id: "b", width: "half" }, catalogue)
   expect(answer.ok).toBe(true)
   if (!answer.ok) return
-  expect(call(answer.draft, "pin", { id: "zz" }, catalogue).ok).toBe(false)
+  expect(call(answer.draft, "badge", { id: "zz" }, catalogue).ok).toBe(false)
   const shown = shownOf(catalogue, answer.draft, LOOKUP)
-  expect(shown).toEqual([{ kind: "pin", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
-  expect(reportOf(catalogue, answer.draft, LOOKUP, () => 4)).toEqual([{ kind: "pin", width: "half", items: [4] }])
+  expect(shown).toEqual([{ kind: "badge", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
+  expect(reportOf(catalogue, answer.draft, LOOKUP, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
   const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
   expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never })).toBe("measure the alcove")
 })

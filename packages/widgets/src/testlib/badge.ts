@@ -9,9 +9,9 @@ import { defineDrawing } from "../solid/drawn.ts"
 
 const Data = Schema.Struct({ id: Schema.String })
 
-export const pin = defineWidget<typeof Data.Type, typeof Data.Type, { readonly item: Item }>({
-  kind: "pin",
-  title: "Pin",
+export const badge = defineWidget<typeof Data.Type, typeof Data.Type, { readonly item: Item }>({
+  kind: "badge",
+  title: "Badge",
   description: "One item, by id.",
   input: Data,
   data: Data,
@@ -27,4 +27,4 @@ export const pin = defineWidget<typeof Data.Type, typeof Data.Type, { readonly i
   report: (data, _lookup, place) => ({ items: [place(data.id)] }),
 })
 
-export const drawnPin = defineDrawing<{ readonly item: Item }>("pin", (props) => props.view.item.label)
+export const drawnBadge = defineDrawing<{ readonly item: Item }>("badge", (props) => props.view.item.label)
