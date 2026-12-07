@@ -168,9 +168,9 @@ test("without Mail's permission every Mail tool refuses naming Mail, with no cal
 })
 
 test("a service switched off has no tools and its permission is not asked for", () => {
-  expect(servicesFor({ calendar: true, mail: true })).toEqual([calendar, mail])
-  const calendarOnly = servicesFor({ calendar: true, mail: false })
+  expect(servicesFor({ calendar: true, mail: true, drive: false })).toEqual([calendar, mail])
+  const calendarOnly = servicesFor({ calendar: true, mail: false, drive: false })
   expect(calendarOnly).toEqual([calendar])
   expect(permissionsOf(calendarOnly).map((one) => one.scope)).not.toContain(MODIFY)
-  expect(permissionsOf(servicesFor({ calendar: false, mail: true }))).toEqual([{ service: "Mail", scope: MODIFY }])
+  expect(permissionsOf(servicesFor({ calendar: false, mail: true, drive: false }))).toEqual([{ service: "Mail", scope: MODIFY }])
 })

@@ -28,7 +28,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 ## What agents can do
 
-An agent can read, search and change your calendar,[^tools] and read, file and draft your mail.[^mail][^filing] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] A conversation can switch on **Alert on new mail**.[^alert] Each service has its own switch in the preferences.[^services][^switchoff]
+An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] A conversation can switch on **Alert on new mail**.[^alert] Each service has its own switch in the preferences.[^services][^switchoff]
 
 ## When Google asks you first
 
@@ -48,7 +48,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^button]: The **Connect Google** button stands on the `google` line, with the redirect address to register above it. With either variable unset, the line names them and shows no button; set them and restart. Pressing the button opens Google in a new tab.
 
-[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, and `gmail.modify` for your mail. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
+[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, and `gmail.modify` for your mail, and `drive.readonly` for Drive and Docs. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
@@ -62,9 +62,11 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once. Google asks you before each thread goes to Trash. A label must already exist; olai never makes one. One call can change up to 50 threads, after a preview the agent shows you. A draft waits in Gmail's drafts for you to send: olai cannot send mail, and nothing deletes mail for good.
 
+[^drive]: An agent can search your files with Google's own query, such as `title contains 'cabinets'`, list the recent ones, read a file or a Google document, and download a file. Nothing changes in Drive. Text is cut at 256 KiB, with a notice where it was cut. A download goes where saved attachments go, at most 50 MB. Google leaves out, and refuses, a file under rights management or encrypted on your side.
+
 [^alert]: The switch stands in the conversation's own strip of switches, and starts off. While any conversation has it on, olai looks at your inbox every two minutes, the `poll` setting of the `google` plugin, such as `30s` or `1h`. The first look only notes the newest mail. After that, new mail arrives in the conversation as one message listing up to 50 threads. With no account connected, the conversation is told so once.
 
-[^services]: The switches, **Calendar** and **Mail**, are under **Google** in the preferences, and both start on. They are the `calendar` and `mail` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
+[^services]: The switches, **Calendar**, **Mail** and **Drive**, are under **Google** in the preferences, and all start on. They are the `calendar`, `mail` and `drive` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
 
 [^switchoff]: A service switched off gives agents none of its tools, and olai stops asking Google for its permission. Changing a switch restarts the plugin, which reconnects from the stored sign-in without asking you. When a service is on but Google did not grant its permission, the line names the service; press **Reconnect** and tick it.
 
@@ -119,12 +121,28 @@ Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STAR
 </details>
 
 <details>
+<summary>The Drive and Docs tools, and what each takes</summary>
+
+| Tool | What it does | What it takes |
+| --- | --- | --- |
+| `google_drive_search` | searches your files with Google's query | `query`, `max` (at most 50), `page` |
+| `google_drive_recent` | lists the files used most recently | `max` (at most 50), `page` |
+| `google_drive_read` | reads one file as text | `file` |
+| `google_drive_file` | reads one file's details | `file` |
+| `google_drive_download` | saves one file and answers its path | `file`, `as`, `filename` |
+| `google_docs_read` | reads a Google document's text and structure | `document` |
+
+`file` and `document` are a file's id from a search or the recent list. A Google document, sheet or presentation is downloaded as text unless `as` names a type, such as `application/pdf`.
+
+</details>
+
+<details>
 <summary>What olai keeps, and the variable for tests</summary>
 
 | Kept | Where |
 | --- | --- |
 | the refresh token, your address, the permissions granted, when you connected | one record in olai's state directory, never in your notes |
-| saved attachments | a temporary directory of the plugin, removed when it stops |
+| saved attachments and downloads | a temporary directory of the plugin, removed when it stops |
 | the access token | in memory only, refreshed five minutes before it expires |
 
 `OLAI_GOOGLE_ENDPOINT` moves every Google address to one loopback origin, which is how olai's own tests reach a pretend Google. It is unset in every deployment, and anything but a loopback origin is refused with a sentence on the line, because the client secret and your tokens go wherever it points.

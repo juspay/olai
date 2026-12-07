@@ -15,6 +15,7 @@ export const ADDRESS = "alice@olai.example.com"
 const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 const MAIL = "https://www.googleapis.com/auth/gmail.modify"
+const DRIVE = "https://www.googleapis.com/auth/drive.readonly"
 
 /** `@google:<name>` — the grant the fake honours. */
 export const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
@@ -33,7 +34,7 @@ export const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
 }
 
 /** The permissions the fake knows by name, for its own refusals. */
-export const PERMISSIONS = { events: EVENTS, calendarList: CALENDAR_LIST, mail: MAIL } as const
+export const PERMISSIONS = { events: EVENTS, calendarList: CALENDAR_LIST, mail: MAIL, drive: DRIVE } as const
 
 /** The two values `@google-doors` puts in the serve's environment. Neither is
  *  a secret: the suite's serve talks to a fake on loopback. */

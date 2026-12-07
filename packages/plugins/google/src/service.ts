@@ -45,6 +45,8 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
   readonly schema: Schema.Struct<F>
   readonly mutates: boolean
   readonly google: string
+  /** The tool server's host label when it is not the service's own (Docs, within Drive). */
+  readonly host?: string
   readonly accepts: ReadonlyArray<string>
   readonly args: (input: Schema.Struct<F>["Type"]) => Readonly<Record<string, unknown>>
   readonly after?: (result: Result, context: ToolContext, input: Schema.Struct<F>["Type"]) => Effect.Effect<Result, Refused>
@@ -58,7 +60,7 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
     Effect.flatMap(
       context.google.call({
         tool: `${row}_${spec.name}`,
-        host: context.service.host,
+        host: spec.host ?? context.service.host,
         name: spec.google,
         arguments: spec.args(input),
         accepts: spec.accepts,

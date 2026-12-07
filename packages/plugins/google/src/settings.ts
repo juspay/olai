@@ -26,6 +26,7 @@ export const pollMillis = (value: string): number | undefined => {
 export const Config = Schema.Struct({
   calendar: service("Calendar tools for agents"),
   mail: service("Mail tools for agents"),
+  drive: service("Drive and Docs tools for agents"),
   poll: Schema.String.check(Schema.makeFilter((value) => pollMillis(value) !== undefined, {
     expected: "a positive duration with a unit (500ms, 30s, 2m, 1h, 1d), at most 2147483647ms",
   })).pipe(
