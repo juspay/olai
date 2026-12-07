@@ -1267,6 +1267,9 @@
         "@olai/plugin-api": "workspace:*",
         "effect": "4.1.5",
       },
+      "devDependencies": {
+        "@olai/tests": "workspace:*",
+      },
     },
     "packages/prose": {
       "name": "@olai/prose",
