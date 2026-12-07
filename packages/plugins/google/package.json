@@ -1,0 +1,46 @@
+{
+  "name": "olai-plugin-google",
+  "//name": "UNSCOPED, for `olai-plugin-odu`'s reason: `@olai/*` is the scope for the packages that ARE olai, and a plugin is named the way a plugin written outside this tree would be.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "//exports": "`./wire` is the account cell, the waiting questions and the browser-only procedures; `./server` is the Cordis plugin (the sign-in, the token in memory, the calls to Google's tool servers and the tools that make them); `./browser` is the Plugins line, the header line and the story line, a CHUNK fetched only when the roster names this row; `./testids` is names only; `./all.css` is the Tailwind source; `./appliance/testlib` is the fake Google the e2e harness starts, with the variable names the harness sets and strips.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./wire": "./src/wire.ts",
+    "./browser": "./src/browser.tsx",
+    "./server": "./src/server.ts",
+    "./testids": "./src/testids.ts",
+    "./all.css": "./src/browser/all.css",
+    "./appliance/testlib": "./src/appliance/testlib/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "//dependencies": "Effect and plugin-api provide declared services and activation lifetimes. The Effect bridge gate owns tool calls; ops supplies tool contracts and format supplies its refusal. Solid, ui-primitives, web and markdown-ui are the browser face (markdown-ui draws Google's own question text through olai's sanitising renderer). Runtime capabilities are acquired in server apply, never imported from another plugin.",
+  "dependencies": {
+    "@olai/plugin-api": "workspace:*",
+    "@olai/ui-primitives": "workspace:*",
+    "@olai/web": "workspace:*",
+    "@olai/markdown-ui": "workspace:*",
+    "effect": "4.1.5",
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4",
+    "@olai/ops": "workspace:*",
+    "@olai/format": "workspace:*",
+    "@olai/effect-cordis": "workspace:*"
+  },
+  "//devDependencies": "`olai-plugin-layout` and `olai-plugin-plugin-inspector` for their slot CONTRACTS only, the declarations that make `app.header` and `plugins.row` names the compiler knows. `@olai/tests` is the e2e harness the feature files under `e2e/` are written against.",
+  "devDependencies": {
+    "@olai/tests": "workspace:*",
+    "olai-plugin-layout": "workspace:*",
+    "olai-plugin-plugin-inspector": "workspace:*"
+  },
+  "olai": {
+    "contracts": [
+      "./testids"
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+/**
+ * THE ONE RECORD ON DISK — the refresh token, and the few facts beside it the
+ * line shows after a restart: the address, the permissions granted, and when
+ * the account was connected. The access token is never written: it lives in
+ * the account machine's memory and dies with the activation.
+ *
+ * Core chooses the path (`LocalState`: one JSON record per plugin per served
+ * directory, in olai's state directory, never in the served directory). This
+ * module's permit orders this plugin's own read-modify-write against itself,
+ * because the next activation of the same row (a person flipping the switch)
+ * is the caller that would otherwise slip between a load and a save.
+ *
+ * A record that does not parse reads as no account rather than stopping the
+ * row: one press of Connect repairs it. Only a record holding somebody else's
+ * fields is worth a warning; core's own `{cwd}` after a disconnect is not.
+ */
+
+import type { LocalState, Refusal } from "@olai/plugin-api/services"
+import { Effect, Semaphore } from "effect"
+
+export interface MemoryRecord {
+  readonly refreshToken: string
+  readonly address: string | null
+  readonly scope: string | null
+  readonly connectedAt: string
+}
+
+const text = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value : null
+
+/** The record a raw object holds, or `undefined`. Only the refresh token is required. */
+export const recordOf = (raw: Record<string, unknown> | null): MemoryRecord | undefined => {
+  if (raw === null) return undefined
+  const refreshToken = text(raw["refreshToken"])
+  if (refreshToken === null) return undefined
+  return {
+    refreshToken,
+    address: text(raw["address"]),
+    scope: text(raw["scope"]),
+    connectedAt: text(raw["connectedAt"]) ?? "",
+  }
+}
+
+export interface Memory {
+  /** The record as of the last successful write, or `undefined`. */
+  readonly current: () => MemoryRecord | undefined
+  readonly remember: (record: MemoryRecord) => Effect.Effect<void, Refusal>
+  readonly forget: () => Effect.Effect<void, Refusal>
+}
+
+/** Open the record once and keep it behind one write permit for the activation. */
+export const openMemory = (door: LocalState, warn: (line: string) => void): Effect.Effect<Memory> =>
+  Effect.gen(function*() {
+    const raw = yield* door.load
+    const loaded = recordOf(raw)
+    if (loaded === undefined && raw !== null && Object.keys(raw).some((key) => key !== "cwd")) {
+      warn("google: the stored record is not one olai wrote, so it reads as no account")
+    }
+    let held: MemoryRecord | undefined = loaded
+    const writing = yield* Semaphore.make(1)
+    return {
+      current: () => held,
+      remember: (record) =>
+        writing.withPermit(Effect.gen(function*() {
+          yield* door.save({ ...record })
+          held = record
+        })),
+      forget: () =>
+        writing.withPermit(Effect.gen(function*() {
+          yield* door.save({})
+          held = undefined
+        })),
+    }
+  })

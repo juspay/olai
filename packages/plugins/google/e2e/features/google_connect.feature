@@ -1,0 +1,117 @@
+Feature: The Google line signs in, and the header says whose account it is
+
+  The row is off by default: it needs an OAuth client this machine may not
+  have. Every scenario owns its server (`@scratch:google`) and turns the row on
+  (`@rows-on:google`). `@google:<fixture>` points the server at the row's fake
+  Google; without it the server is pointed at an address nothing answers.
+  `@google-doors` hands it the two credentials; without it both are unset.
+
+  @scratch:google
+  Scenario: A serve nobody pointed at Google draws no Google line
+    Given I open the app
+    Then the Google line is not drawn
+    And there should be no page errors
+
+  @scratch:google @rows-on:google
+  Scenario: With no OAuth credentials the line names the two variables and offers nothing
+    Given I open the app
+    When I open the plugins panel
+    Then the Google row's sentence names "OLAI_GOOGLE_OAUTH_CLIENT"
+    And the Google row's sentence names "OLAI_GOOGLE_OAUTH_SECRET"
+    And the Google row offers no Connect action
+    And the plugins panel groups "google" under "Connections"
+    And the Google line reads absent
+    And the health dot is "healthy"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A connect opens Google in a new tab and the header names the account
+    Given I open the app
+    When I open the plugins panel
+    Then the plugins panel groups "google" under "Needs attention"
+    And the Google row offers the connect action
+    And the Google row draws the redirect address
+    When I press Connect in the Google row
+    Then the Google consent tab says it connected as "alice@olai.example.com"
+    And the Google line reads connected
+    And the Google line names the address "alice@olai.example.com"
+    When I open the plugins panel
+    Then the Google row's sentence names "calendar.events"
+    And the Google row offers the disconnect action
+    # Connecting asks Google for a token and nothing else: no tool server is called.
+    And Google's tool servers were called 0 times
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A callback this serve did not mint is refused and changes nothing
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    And a Google callback with a state this serve did not mint is refused
+    And the Google line reads connected
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Disconnect revokes at Google and offers Connect again
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I open the plugins panel
+    And I press Disconnect in the Google row
+    Then the Google line reads absent
+    And the Google row offers the connect action
+    And the fake Google revoked the sign-in
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Off and on again keeps the connection without asking the person
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I open the plugins panel
+    And I switch the plugin "google" off
+    Then the Google line is not drawn
+    And the Google callback route answers 200
+    When I open the plugins panel
+    And I switch the plugin "google" on
+    Then the Google line reads connected
+    And the Google line names the address "alice@olai.example.com"
+    And Google's consent screen was shown 1 time
+    And Google's tool servers were called 0 times
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A grant Google stops accepting is a fault, and Reconnect repairs it
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    # Switching the row back on refreshes the stored grant, which Google now refuses.
+    When the Google fixture is refused
+    And I open the plugins panel
+    And I switch the plugin "google" off
+    And I switch the plugin "google" on
+    Then the Google line reads fault
+    And the health dot is "alarm"
+    And the health dot names "Google error"
+    When I open the plugins panel
+    Then the Google row's sentence names "invalid_grant"
+    And the Google row offers the connect action
+    When the Google fixture is granted
+    And I press Connect in the Google row
+    Then the Google consent tab says it connected as "alice@olai.example.com"
+    And the Google line reads connected
+    And the health dot is "healthy"
+
+  @scratch:google @rows-on:google @google:narrowed @google-doors
+  Scenario: A permission left unticked at Google is said on the line, with Reconnect
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I open the plugins panel
+    Then the Google row says Google did not grant "https://www.googleapis.com/auth/calendar.events"
+    And the Google row offers the connect action
+    And the plugins panel groups "google" under "Needs attention"

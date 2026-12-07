@@ -107,6 +107,10 @@ import { type LiveOdu, startOduService } from "olai-plugin-odu/appliance/testlib
 // them. Which fixture a name stands for — and what a door is called — is this
 // row's vocabulary, so the harness holds no copy of either.
 import { DOOR as MAIL_DOOR, DOORS as MAIL_DOOR_NAMES, DOOR_VALUES, startFakeGoogle, startFakeHimalaya } from "olai-plugin-mail/appliance/testlib";
+// THE GOOGLE ROW'S FAKE AND ITS THREE VARIABLES, off its own appliance door on
+// mail's reasoning: the starter takes the NAME a `@google:` tag carried, and the
+// variable names and credential values are the row's vocabulary.
+import { DOOR as GOOGLE_DOOR, DOOR_VALUES as GOOGLE_DOOR_VALUES, startFakeGoogle as startGoogle } from "olai-plugin-google/appliance/testlib";
 import { ILLEGIBLE_PX, PAINTS, recordPaints, WAITING } from "./paints.ts";
 import {
   alreadyShared,
@@ -433,6 +437,16 @@ const MAIL_GOOGLE_TAG = /^@mail-google:([\w-]+)$/;
  * at spawn and a step runs after the server is up.
  */
 const MAIL_DOORS_TAG = "@mail-doors";
+
+/**
+ * `@google:<fixture>`: this scenario's server talks to the google row's fake,
+ * one loopback origin for every Google address, described by the row's own
+ * table. `@google-doors`: the serve was handed the two OAuth credentials;
+ * without it both are unset, which is a scenario of its own. Both are read at
+ * spawn, for `@mail-doors`' reason, and the first needs `@scratch:`.
+ */
+const GOOGLE_TAG = /^@google:([\w-]+)$/;
+const GOOGLE_DOORS_TAG = "@google-doors";
 
 /** `@wire`: this scenario asks what the SERVER SENT rather than what the page
  *  drew, so every websocket frame the tab is delivered is kept for it
@@ -938,6 +952,11 @@ interface Spawn {
    *  Their ABSENCE is a scenario of its own — the row names the two doors and
    *  offers no Connect — so there is no default to set. */
   readonly mailDoors?: boolean;
+  /** WHICH GOOGLE the google row talks to (`@google:<fixture>`): set on every
+   *  spawn, for `mailGoogle`'s reason, to an un-routable port by default. */
+  readonly googleEndpoint?: string;
+  /** Whether the google row was given its two credentials (`@google-doors`). */
+  readonly googleDoors?: boolean;
   /** Repository condition, independent of the default manual commit policy. */
   readonly git?: GitMode;
   /** Explicit policy leaves; absent leaves use the schema defaults. */
@@ -1133,6 +1152,15 @@ const startServerChild = async (
           ? {
               [MAIL_DOOR.client]: DOOR_VALUES.client,
               [MAIL_DOOR.secret]: DOOR_VALUES.secret,
+            }
+          : {}),
+        // THE GOOGLE ROW'S THREE, on the same reasoning: the endpoint always,
+        // so no scenario reaches Google; the credentials only where asked for.
+        [GOOGLE_DOOR.endpoint]: spawnOptions.googleEndpoint ?? "http://127.0.0.1:1",
+        ...(spawnOptions.googleDoors === true
+          ? {
+              [GOOGLE_DOOR.client]: GOOGLE_DOOR_VALUES.client,
+              [GOOGLE_DOOR.secret]: GOOGLE_DOOR_VALUES.secret,
             }
           : {}),
         // The avatar template, when the scenario asked for one (`AVATAR_TAG`).
@@ -1342,6 +1370,8 @@ export const startOwnServer = async (world: OlaiWorld): Promise<void> => {
         ? {}
         : { mailGoogle: world.mailGoogle.origin }),
       ...(world.mailDoors ? { mailDoors: true } : {}),
+      ...(world.google === undefined ? {} : { googleEndpoint: world.google.origin }),
+      ...(world.googleDoors ? { googleDoors: true } : {}),
       // ... and the same avatar template, on the same sentence: a restart that
       // came back without it would draw the open page's person off a lower rung.
       ...(world.avatarTemplate === undefined
@@ -1764,6 +1794,10 @@ Before(
     this.mailDoors = scenario.pickle.tags.some(
       (tag) => tag.name === MAIL_DOORS_TAG,
     );
+    this.googleFleet = scenario.pickle.tags
+      .map((tag) => GOOGLE_TAG.exec(tag.name)?.[1])
+      .find((name): name is string => name !== undefined);
+    this.googleDoors = scenario.pickle.tags.some((tag) => tag.name === GOOGLE_DOORS_TAG);
 
     // On the world rather than in a local, because a restart mid-scenario has
     // to reproduce this boot (`startOwnServer`).
@@ -1962,6 +1996,16 @@ Before(
       }
       this.mailGoogle = await startFakeGoogle(this.mailGoogleFleet);
     }
+    if (this.googleFleet !== undefined) {
+      if (!writes) {
+        throw new Error(
+          `@google:${this.googleFleet} points a server at a Google of its own, ` +
+            "so the scenario must own that server: tag it @scratch:<corpus> rather than " +
+            "@corpus:<corpus>.",
+        );
+      }
+      this.google = await startGoogle(this.googleFleet);
+    }
 
     if (writes) {
       const spawnOptions = {
@@ -1995,6 +2039,8 @@ Before(
           ? {}
           : { mailGoogle: this.mailGoogle.origin }),
         ...(this.mailDoors ? { mailDoors: true } : {}),
+        ...(this.google === undefined ? {} : { googleEndpoint: this.google.origin }),
+        ...(this.googleDoors ? { googleDoors: true } : {}),
         ...(this.avatarTemplate === undefined
           ? {}
           : { avatar: this.avatarTemplate }),
@@ -2243,6 +2289,8 @@ After({ timeout: AFTER_SHARE_TIMEOUT }, async function (this: OlaiWorld, scenari
   this.mailGoogle = undefined;
   await this.mailHimalaya?.stop();
   this.mailHimalaya = undefined;
+  await this.google?.stop();
+  this.google = undefined;
   // A feature-shared scratch outlives the scenario: After drains in-flight
   // writes (a blur-on-close, a last key still staging), puts the fixture
   // back under the still-running server, and asks it to re-read, so the

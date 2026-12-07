@@ -281,6 +281,8 @@ as `Set` or `Not set` and never shows the value.
 | `OLAI_HIMALAYA` | the `himalaya` program the mail plugin runs |
 | `OLAI_MAIL_OAUTH_CLIENT`, `OLAI_MAIL_OAUTH_SECRET` | the Google OAuth client id and secret for a mailbox |
 | `OLAI_MAIL_GOOGLE` | the Google address this server talks to; loopback only, because these requests carry the secret |
+| `OLAI_GOOGLE_OAUTH_CLIENT`, `OLAI_GOOGLE_OAUTH_SECRET` | the Google OAuth client id and secret the Google plugin signs in with ([Google](plugins/google.md)) |
+| `OLAI_GOOGLE_ENDPOINT` | one loopback origin for every Google address, for tests; anything else is refused, because these requests carry the secret |
 | `OLAI_SPACES_URL`, `OLAI_SPACES_TOKEN` | the Xyne Spaces address and its installed-app token |
 | `PADI_SOCKET` | the path of the local kolu socket |
 | `OLAI_ALLOWED_ORIGINS` | the browser origins to admit, separated by commas |

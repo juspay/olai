@@ -586,14 +586,17 @@ describe("only the registry knows a plugin's name", () => {
     tests: [
       "tests/support/engine_sentences.ts: olai-plugin-chat/testlib",
       "tests/support/hooks.ts: olai-plugin-agent-distro/testlib",
+      "tests/support/hooks.ts: olai-plugin-google/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-kolu/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-mail/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-odu/appliance/testlib",
       "tests/support/storage_keys.ts: olai-plugin-alerts/keys",
       "tests/support/storage_keys.ts: olai-plugin-outlines/testlib",
+      "tests/support/workers.ts: olai-plugin-google/appliance/testlib",
       "tests/support/workers.ts: olai-plugin-mail/appliance/testlib",
       "tests/support/world.ts: olai-plugin-agent-distro/testlib",
       "tests/support/world.ts: olai-plugin-csv/testids",
+      "tests/support/world.ts: olai-plugin-google/appliance/testlib",
       "tests/support/world.ts: olai-plugin-hypertext/testids",
       "tests/support/world.ts: olai-plugin-image/testids",
       "tests/support/world.ts: olai-plugin-kolu/appliance/testlib",
@@ -631,7 +634,7 @@ describe("only the registry knows a plugin's name", () => {
    *  tables and declares no plugin, which is the boundary claim stated where a
    *  MANIFEST can fail it. */
   const TESTLIB_DECLARED: Readonly<Record<string, ReadonlyArray<string>>> = {
-    tests: ["olai-plugin-agent-distro", "olai-plugin-chat", "olai-plugin-kolu", "olai-plugin-mail", "olai-plugin-odu", "olai-plugin-outlines"],
+    tests: ["olai-plugin-agent-distro", "olai-plugin-chat", "olai-plugin-google", "olai-plugin-kolu", "olai-plugin-mail", "olai-plugin-odu", "olai-plugin-outlines"],
     server: ["olai-plugin-git", "olai-plugin-identity", "olai-plugin-mcp", "olai-plugin-vault", "olai-plugin-web-app"],
   }
 
@@ -1345,10 +1348,10 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "scripts/test-shard.sh": ["git", "odu", "files", "markdown"],
     "// shell.nix": "the dev shell carries OLAI_KOLU_HYDRATE / OLAI_KOLU_EXTERNALS — harness constants outside any plugin's `olai.knobs`; the vault's OSS_OLAI_VAULT workspace import does not match `OLAI_VAULT` and is not a knob spelling",
     "shell.nix": ["kolu", "pins"],
-    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts, and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of its",
-    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro", "kolu", "odu", "mail", "mail#knob", "files", "capture", "markdown"],
-    "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the mail row's door names travel beside it",
-    "packages/tests/support/workers.ts": ["git", "odu", "mail", "mail#knob"],
+    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`, `@google:`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts, and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of its",
+    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro", "kolu", "odu", "mail", "mail#knob", "google", "files", "capture", "markdown"],
+    "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the mail and google rows' variable names travel beside it",
+    "packages/tests/support/workers.ts": ["git", "odu", "mail", "mail#knob", "google"],
   }
 
   /** The word, spelled the way a path identifier or a variable is written. The

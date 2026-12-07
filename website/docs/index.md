@@ -106,6 +106,7 @@ Other tools olai connects to.
 | [Your browser, shared with your agents](plugins/browsing.md) | A Chromium browser you and your agents share: the page that shows it, shared sign-ins, who owns it, settings and safety. |
 | [odu: CI runs shown on your rows](plugins/odu.md) | CI runs from odu: a chip on the row naming the run, a grid of its jobs, and messages to a conversation about runs. |
 | [Mirror a conversation into a Xyne Spaces channel](plugins/xyne-spaces.md) | Copies the messages plugins post into a conversation to a Xyne Spaces channel. |
+| [Google](plugins/google.md) | Google: connecting an account once, and what agents can do with it. |
 | [Gmail](plugins/mail.md) | Gmail: connecting an account, reading and filing mail from a conversation, and acting on threads. |
 | [The journal: a calendar, day pages and an agenda](plugins/journal.md) | The calendar, a page for each day, and the agenda of rows that have a date. |
 

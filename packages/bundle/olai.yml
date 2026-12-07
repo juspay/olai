@@ -188,6 +188,15 @@
   section: Connections
   label: Mail
   disabled: true
+# OFF BY DEFAULT for mail's reason: a Google account needs an OAuth client this
+# machine may not have, and the plugin reads somebody's calendar. The row still
+# declares its three environment variables, so a person learns what to set
+# before switching it on.
+- id: google
+  name: olai-plugin-google/server
+  section: Connections
+  label: Google
+  disabled: true
 # TRANSPORTS — ordinary plugins, selected by profiles and vault policy.
 - id: ws
   name: olai-plugin-ws/server

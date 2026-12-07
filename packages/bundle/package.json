@@ -45,6 +45,7 @@
     "olai-plugin-kolu": "workspace:*",
     "olai-plugin-journal": "workspace:*",
     "olai-plugin-mail": "workspace:*",
+    "olai-plugin-google": "workspace:*",
     "olai-plugin-odu": "workspace:*",
     "olai-plugin-opencode": "workspace:*",
     "olai-plugin-omp": "workspace:*",

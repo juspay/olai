@@ -1,0 +1,13 @@
+{
+  "//": "WHERE THE WORD IS NOT THE PLUGIN. Each record is a file of this package spelling another row's name as ordinary code, with the reason.",
+  "//mcp": "Google's tool servers live at `/mcp/v1`: the path of Google's own MCP endpoint, not the mcp row.",
+  "mcp": {
+    "src/oauth.ts": 2
+  },
+  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses.",
+  "search": {
+    "src/account.ts": 1,
+    "src/appliance/testlib/fake-google.ts": 2,
+    "src/oauth.ts": 2
+  }
+}

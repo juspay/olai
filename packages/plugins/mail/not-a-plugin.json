@@ -38,5 +38,16 @@
   },
   "vault": {
     "src/tools.ts": 1
+  },
+  "//google": "Gmail is Google's: the OAuth endpoints, the fake Google the tests stand on and the `OLAI_MAIL_GOOGLE` variable spell Google's own name, not the google row. These records leave with this package when Mail folds into that row.",
+  "google": {
+    "src/account.ts": 9,
+    "src/appliance/testlib/fake-google.ts": 12,
+    "src/appliance/testlib/index.ts": 1,
+    "src/browser/Row.tsx": 2,
+    "src/doors.ts": 2,
+    "src/himalaya/surface.check.ts": 1,
+    "src/oauth.ts": 9,
+    "src/server.ts": 8
   }
 }

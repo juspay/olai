@@ -83,6 +83,7 @@ import type { LiveOdu } from "olai-plugin-odu/appliance/testlib";
 // world holds what the harness started (so `After` can stop it), and a scenario
 // restarting its server has the fixture names to hand back to `hooks.ts`.
 import type { FakeGoogleByName, FakeHimalayaByName } from "olai-plugin-mail/appliance/testlib";
+import type { FakeGoogleByName as GoogleFake } from "olai-plugin-google/appliance/testlib";
 import {
   setDefaultTimeout,
   setWorldConstructor,
@@ -1585,6 +1586,15 @@ export class OlaiWorld extends World {
    *  about what a connect would need — a scenario of its own, and the reason
    *  this is a tag rather than a default. Carried for a restart's reason. */
   mailDoors = false;
+  /** `@google:<fixture>`: which grant the google row's fake honours, carried
+   *  for a restart's reason. */
+  googleFleet: string | undefined = undefined;
+  /** That fake, a server in this worker's process: a step reads what the
+   *  product sent it, and the After hook stops it. */
+  google: GoogleFake | undefined = undefined;
+  /** `@google-doors`: whether the serve was handed the google row's two
+   *  credentials. Without it both are unset, a scenario of its own. */
+  googleDoors = false;
   /** The engine words this scenario's tags voted for (`@<word>` for each
    *  roster row) — the roster fold this boot's fakes came from, carried so a
    *  restart reproduces the same boot. The ONE shape the spawn and the

@@ -46,6 +46,14 @@ for the reason a corpus is a name at all: `@scratch:mail` says which row's
 scenarios these are, the way `@scratch:odu-run` does for the CI chip, and the two
 sets of scenarios then move independently.
 
+## `google/` — one row to talk from
+
+One outline, `house.olai`, holding one row, `kitchen`. The scenarios in
+`packages/plugins/google/e2e/features/` are about a serve's Google account and
+the tools an agent calls on it: the row is where a conversation opens, and what
+the tools read and write lives in the fake Google, never in this directory.
+`@scratch:google` says which row's scenarios these are.
+
 ## `good/` — a set that validates
 
 Three outlines, three documents, two saved `.html` pages, three pictures, a

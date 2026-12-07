@@ -41,6 +41,9 @@ import type { EventEmitter } from "node:events";
 // THE MAIL ROW'S DOOR NAMES, for the strip list below — derived rather than
 // remembered, so a door this row adds later cannot be inherited by a scenario.
 import { DOORS as MAIL_DOOR_NAMES } from "olai-plugin-mail/appliance/testlib";
+// ...AND THE GOOGLE ROW'S, for the same reason: a developer who pointed their
+// own olai at a real Google account has its credentials in the environment.
+import { DOORS as GOOGLE_DOOR_NAMES } from "olai-plugin-google/appliance/testlib";
 // EVERY KNOB THE WRAPPER COULD BAKE, for the strip list below — derived from
 // the fold's `olai.knobs` so a plugin that declares one cannot be inherited
 // by a scenario. {@link KNOBS} in `@olai/bundle/knobs`, a module of its own
@@ -126,6 +129,12 @@ export const spawnFingerprint = (opts: {
    *  every scenario that asks, and a key carrying them would be a fingerprint
    *  with a secret in it (`olai-plugin-mail/appliance/testlib` spells them). */
   readonly mailDoors?: boolean;
+  /** WHICH GOOGLE the google row talks to (`@google:<fixture>`), as the fake's
+   *  loopback origin, always set for `ODU_WEB_ORIGIN`'s reason. */
+  readonly googleEndpoint?: string;
+  /** Whether the google row was given an OAuth client and secret
+   *  (`@google-doors`), a boolean for `mailDoors`' reason. */
+  readonly googleDoors?: boolean;
   /** WHICH INTEGRATIONS this server composed (the file’s row selection), if the scenario
    *  said. Part of the key for the padi socket's reason one field up: a server
    *  running fewer plugins serves a different WIRE — the disabled one's members
@@ -146,6 +155,8 @@ export const spawnFingerprint = (opts: {
   // or the harness's own un-routable default, and `doors` whether the two
   // credential values were handed over.
   `,himalaya=${opts.himalaya ?? "(unset)"},google=${opts.mailGoogle ?? "-"},maildoors=${opts.mailDoors === true ? 1 : 0}` +
+  // THE GOOGLE ROW'S TWO, on mail's reasoning.
+  `,googleendpoint=${opts.googleEndpoint ?? "-"},googledoors=${opts.googleDoors === true ? 1 : 0}` +
   `,extra=${opts.rowsOn ?? "-"},without=${opts.rowsOff ?? "-"}` +
   `,fetch=${[...opts.fetching ?? []].sort().join("+")},onpath=${[...opts.onPath ?? []].sort().join("+")}` +
   `,off=${[...opts.off ?? []].sort().join("+")}`;
@@ -256,6 +267,9 @@ export const isolateEnv = (
   // re-exports the names its own declaration reads), so a door this row adds in
   // a later phase cannot be forgotten here and inherited by every scenario.
   for (const door of MAIL_DOOR_NAMES) delete host[door];
+  // THE GOOGLE ROW'S THREE, the same way: the harness sets the endpoint on
+  // every spawn and the credentials only for `@google-doors` (`hooks.ts`).
+  for (const door of GOOGLE_DOOR_NAMES) delete host[door];
   const env: NodeJS.ProcessEnv = {
     ...host,
     ...extras,
