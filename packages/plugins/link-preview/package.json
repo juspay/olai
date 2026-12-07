@@ -21,7 +21,7 @@
     "olai-plugin-ui-renderer": "workspace:*",
     "olai-plugin-navigation": "workspace:*",
     "olai-plugin-layout": "workspace:*",
-    "@kobalte/core": "^2.0.0",
+    "@kobalte/core": "^2.1.0",
     "@olai/ui-primitives": "workspace:*",
     "@olai/markdown-ui": "workspace:*"
   },

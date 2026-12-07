@@ -1491,13 +1491,13 @@
       hasInstallScript = false;
     };
   };
-  "@kobalte/core@2.0.0" = fetchurl
+  "@kobalte/core@2.1.0" = fetchurl
     {
-      url = "https://registry.npmjs.org/@kobalte/core/-/core-2.0.0.tgz";
-      hash = "sha512-32Wcjj/2zZEkpuXPx4cCkuihbhtX3T7moLD4DETtwQsq2iFaZN99WIYFPtI+9iQUSYvRykgxPriIbzfBoRIU4A==";
+      url = "https://registry.npmjs.org/@kobalte/core/-/core-2.1.0.tgz";
+      hash = "sha512-SnmZfZKYP6MQyYvufhQHqzDptgXEtjEmiMTSnLOBznLuXJLSWv0VA9G0fUbgSLsc3DsLW+8IqKOlw6si7kFr/A==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@kobalte/core/-/core-2.0.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@kobalte/core/-/core-2.1.0.tgz";
       dependencies = {
         "@floating-ui/dom" = "^1.8.0";
         "@internationalized/number" = "^3.6.9";
