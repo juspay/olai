@@ -28,9 +28,9 @@ export const ACCEPTS = {
   update: [scope("compose"), scope("drafts"), MODIFY],
 } as const
 
-/** ONE CALL of Google's Gmail tool `name`, for the olai tool `tool`. */
-export const gmail = (context: ToolContext, tool: string, name: string, args: Readonly<Record<string, unknown>>, accepts: ReadonlyArray<string>): Effect.Effect<Result, Refused> =>
-  context.google.call({ tool, host: context.service.host, name, arguments: args, accepts, service: context.service.label })
+/** ONE CALL of Google's Gmail tool `name`, for the olai tool the context names. */
+export const gmail = (context: ToolContext, name: string, args: Readonly<Record<string, unknown>>, accepts: ReadonlyArray<string>): Effect.Effect<Result, Refused> =>
+  context.google.call({ tool: context.tool, host: context.service.host, name, arguments: args, accepts, service: context.service.label })
 
 interface Label {
   readonly id: string
@@ -43,9 +43,9 @@ const labelsOf = (content: Readonly<Record<string, unknown>>): ReadonlyArray<Lab
   )
 
 /** THE MAILBOX'S LABELS, for one activation. */
-export const labels = (context: ToolContext, tool: string) => {
+export const labels = (context: ToolContext) => {
   const held = context.held("mail.labels", () => ({ permit: Semaphore.makeUnsafe(1), list: undefined as ReadonlyArray<Label> | undefined }))
-  const refresh = Effect.map(gmail(context, tool, "list_labels", {}, ACCEPTS.labels), (result) => {
+  const refresh = Effect.map(gmail(context, "list_labels", {}, ACCEPTS.labels), (result) => {
     held.list = labelsOf(result)
   })
   const find = (name: string) => held.list?.find((one) => one.name.toLowerCase() === name.toLowerCase())
@@ -75,10 +75,9 @@ export interface Standing {
 }
 
 /** Read a thread's subject and labels (`get_thread`, `MINIMAL`). */
-export const standing = (context: ToolContext, tool: string, thread: string): Effect.Effect<Standing, Refused> =>
-  Effect.map(gmail(context, tool, "get_thread", { threadId: thread, messageFormat: "MINIMAL" }, ACCEPTS.read), (result) => {
-    const content = result
-    const messages = (Array.isArray(content["messages"]) ? content["messages"] : []).filter(isRecord)
+export const standing = (context: ToolContext, thread: string): Effect.Effect<Standing, Refused> =>
+  Effect.map(gmail(context, "get_thread", { threadId: thread, messageFormat: "MINIMAL" }, ACCEPTS.read), (result) => {
+    const messages = (Array.isArray(result["messages"]) ? result["messages"] : []).filter(isRecord)
     const first = messages[0]
     return {
       id: thread,

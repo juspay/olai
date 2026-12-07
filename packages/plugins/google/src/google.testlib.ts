@@ -12,6 +12,7 @@ import { Effect, Exit, Result, Schema, Scope } from "effect"
 
 import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
+import { CALENDAR_LIST, EVENTS } from "./calendar/index.ts"
 import { DOOR } from "./doors.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost, type Posted, type Poster } from "./post.ts"
@@ -22,8 +23,7 @@ import { makeTools } from "./tools.ts"
 import type { Held } from "./connection.ts"
 import { type Saved, openSaved } from "./saved.ts"
 
-export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
-export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+export { CALENDAR_LIST, EVENTS } from "./calendar/index.ts"
 const VERIFIER = "v".repeat(43)
 
 export interface Session {

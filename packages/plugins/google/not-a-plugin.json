@@ -45,11 +45,11 @@
     "src/mail/mailbox.ts": 1,
     "src/mail/story.ts": 3,
     "src/mail/tools.ts": 2,
-    "src/mail/writes.ts": 21
+    "src/mail/writes.ts": 20
   },
   "//files": "Drive's own word: the `files` of Google's Drive answers (`search_files`, `list_recent_files`), and the draft tool's description telling an agent which files it may attach: Google's vocabulary and a word in a sentence, not the files row.",
   "files": {
-    "src/appliance/testlib/fake-drive.ts": 10,
+    "src/appliance/testlib/fake-drive.ts": 7,
     "src/drive/story.ts": 4,
     "src/drive/tools.ts": 6,
     "src/mail/writes.ts": 1

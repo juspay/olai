@@ -49,8 +49,8 @@ export type ToolTable = Readonly<Record<string, {
   readonly plan: (args: Record<string, unknown>) => Plan
 }>>
 
-export const PROTOCOL_VERSION = "2026-07-28"
-export const DENIED = "Action canceled. The user declined the confirmation request."
+const PROTOCOL_VERSION = "2026-07-28"
+const DENIED = "Action canceled. The user declined the confirmation request."
 
 const LABELS: Readonly<Record<string, string>> = {
   ALLOW_ONCE: "Allow once",

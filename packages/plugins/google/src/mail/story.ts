@@ -42,22 +42,21 @@ export const mailStory = (word: string, reply: Record<string, unknown>): Story |
     const said = ["applied", "unchanged", "failed", "skipped"].flatMap((key) => typeof counts[key] === "number" && counts[key] > 0 ? [`${counts[key]} ${key}`] : [])
     return { kind: word, text: [reply["action"], ...said].join(" · ") }
   }
-  const content = reply
   switch (word) {
     case "mail_draft":
     case "mail_draft_update": {
-      const subject = typeof content["subject"] === "string" ? content["subject"] : ""
-      const to = strings(content["toRecipients"])
+      const subject = typeof reply["subject"] === "string" ? reply["subject"] : ""
+      const to = strings(reply["toRecipients"])
       return { kind: word, text: [word === "mail_draft" ? "drafted" : "draft changed", subject, to.length > 0 ? `to ${to.join(", ")}` : ""].filter(Boolean).join(" · ") }
     }
     case "mail_inbox":
     case "mail_search": {
-      const threads = content["threads"]
+      const threads = reply["threads"]
       if (!Array.isArray(threads)) return null
       return { kind: word, text: `${plural(threads.length, "thread")}${word === "mail_inbox" ? " in INBOX" : ""}` }
     }
     case "mail_thread": {
-      const messages = content["messages"]
+      const messages = reply["messages"]
       if (!Array.isArray(messages)) return null
       const first = messages[0]
       if (!isRecord(first) || typeof first["subject"] !== "string") return null

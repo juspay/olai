@@ -1,6 +1,7 @@
 /**
- * WHAT A SERVICE IS — its permissions, its tool server and its tools — as a
- * leaf the service folders and the list both import, so neither imports the
+ * WHAT A SERVICE IS — its permissions, its tool server and its tools — and
+ * what every service's tools share (the schema's furniture, the text cap), as
+ * a leaf the service folders and the list both import, so neither imports the
  * other.
  */
 
@@ -8,13 +9,14 @@ import { Effect, Schema } from "effect"
 
 import type { Saved } from "./saved.ts"
 import type { Google, Refused, Result } from "./questions.ts"
-import { name as row } from "./wire.ts"
 
-/** What a tool's call is handed: the calls to Google, the activation's
- *  directory of saved files, the service it belongs to, and `held`: one value
+/** What a tool's call is handed: olai's name for the tool, which Google's
+ *  question line shows; the calls to Google, the activation's directory of
+ *  saved files, the service it belongs to, and `held`: one value
  *  per key for the current connection (a label list, a thread's write permit),
  *  made on first use and forgotten with the connection (`./connection.ts`). */
 export interface ToolContext {
+  readonly tool: string
   readonly google: Google
   readonly saved: Saved
   readonly service: Service
@@ -59,7 +61,7 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
   call: ((input: Schema.Struct<F>["Type"], context: ToolContext) =>
     Effect.flatMap(
       context.google.call({
-        tool: `${row}_${spec.name}`,
+        tool: context.tool,
         host: spec.host ?? context.service.host,
         name: spec.google,
         arguments: spec.args(input),
@@ -74,6 +76,24 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
  *  is refused by the tool's schema before anything is sent. */
 export const refused = (...names: ReadonlyArray<string>): Record<string, Schema.optionalKey<typeof Schema.Never>> =>
   Object.fromEntries(names.map((one) => [one, Schema.optionalKey(Schema.Never)]))
+
+/** A string argument with the words an agent reads about it. */
+export const described = (description: string) => Schema.String.annotate({ description })
+
+/** The `page` argument every list takes: Google's token for the next page. */
+export const page = Schema.optionalKey(described("The nextPageToken of the previous answer, for the next page.").check(Schema.isMinLength(1)))
+
+/** `{ [key]: value }`, or nothing when the value was not given. */
+export const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
+
+/** Text cut to `limit` bytes on a character boundary, with `notice` where it was cut. */
+export const cutTo = (text: string, limit: number, notice: string): string => {
+  const bytes = Buffer.from(text, "utf8")
+  if (bytes.length <= limit) return text
+  let end = limit
+  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) end--
+  return bytes.subarray(0, end).toString("utf8") + notice
+}
 
 /** A TOOL OF OLAI'S OWN, which makes its own call through the context. */
 export const own = <F extends Schema.Struct.Fields>(spec: {

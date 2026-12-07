@@ -1,7 +1,6 @@
 /**
  * FILES A DRAFT CARRIES — the argument list a tool call names, and the bytes
- * behind it, sent to Google as `create_draft`'s base64 `attachments`. The
- * rules and their limits are the ones the old Mail plugin had.
+ * behind it, sent to Google as `create_draft`'s base64 `attachments`.
  *
  * Two halves on purpose. {@link validateEnclosures} is PURE, so everything a
  * caller can get wrong about an attachment — a relative path, eleven files, a
@@ -22,11 +21,11 @@ import { Effect, Result } from "effect"
 import { Refused } from "../questions.ts"
 
 /** How many files one draft may carry. */
-export const MAX_ENCLOSURES = 10
+const MAX_ENCLOSURES = 10
 /** ...and how many bytes they may come to, each and together. Gmail's own
  *  attachment ceiling is 25 MB, and a draft over it is refused by Google after
  *  the upload rather than before it. */
-export const MAX_ENCLOSED_BYTES = 25 * 1024 * 1024
+const MAX_ENCLOSED_BYTES = 25 * 1024 * 1024
 
 /** One attachment as a tool call names it. */
 export interface EnclosureArgs {
@@ -54,7 +53,7 @@ export const CONTROL = /[\r\n\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/
 const TOKEN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/
 /** A content type is two tokens and a slash — no parameters, because a
  *  parameter is a second place for the filename to be said. */
-export const contentType = (value: string): boolean => {
+const contentType = (value: string): boolean => {
   const parts = value.split("/")
   return parts.length === 2 && parts.every(part => TOKEN.test(part))
 }
@@ -93,7 +92,7 @@ const suffix = (name: string): string => extname(name).slice(1).toLowerCase()
 /** The type an unnamed attachment goes out as: the filename it arrives under
  *  first, the file it was read from second, and `application/octet-stream` for
  *  everything this plugin has no word for. */
-export const typeOf = (filename: string, path: string): string =>
+const typeOf = (filename: string, path: string): string =>
   TYPES[suffix(filename)] ?? TYPES[suffix(path)] ?? "application/octet-stream"
 
 /** The name one attachment arrives under: the caller's, else the file's own.
@@ -103,7 +102,7 @@ const nameOf = (one: EnclosureArgs): string => [...basename(one.filename ?? one.
 
 /** THE PURE HALF — every refusal a caller's arguments can earn, before any
  *  file is opened and before the mailbox looks a thread up. */
-export const validateEnclosures = (list: ReadonlyArray<EnclosureArgs> = []): Result.Result<ReadonlyArray<NamedEnclosure>, Refused> => Result.gen(function*() {
+const validateEnclosures = (list: ReadonlyArray<EnclosureArgs> = []): Result.Result<ReadonlyArray<NamedEnclosure>, Refused> => Result.gen(function*() {
   if (list.length > MAX_ENCLOSURES) return yield* refuse(`mail drafts carry at most ${MAX_ENCLOSURES} attachments`)
   const named: NamedEnclosure[] = []
   for (const one of list) {
@@ -122,7 +121,7 @@ export const validateEnclosures = (list: ReadonlyArray<EnclosureArgs> = []): Res
 /** THE TWO SIZE REFUSALS, over whatever sizes the caller has in hand. Applied
  *  twice by the reader below, to the `stat` sizes and then to the bytes
  *  themselves, so it is one rule rather than two spellings of one. */
-export const withinCap = (sized: ReadonlyArray<{ readonly filename: string; readonly bytes: number }>): Result.Result<void, Refused> => Result.gen(function*() {
+const withinCap = (sized: ReadonlyArray<{ readonly filename: string; readonly bytes: number }>): Result.Result<void, Refused> => Result.gen(function*() {
   let total = 0
   for (const one of sized) {
     if (one.bytes > MAX_ENCLOSED_BYTES) return yield* refuse(`${one.filename} is over 25 MB, which is more than Gmail takes`)

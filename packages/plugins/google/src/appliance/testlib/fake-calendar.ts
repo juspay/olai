@@ -19,8 +19,8 @@
 
 import type { Plan, ToolTable } from "./fake-mcp.ts"
 
-export const PRIMARY = "alice@olai.example.com"
-export const HOUSE = "house@olai.example.com"
+const PRIMARY = "alice@olai.example.com"
+const HOUSE = "house@olai.example.com"
 const ZONE = "Europe/Zurich"
 const OFFSET = "+02:00"
 
@@ -55,7 +55,7 @@ const at = (local: string) => ({ dateTime: `${local}${OFFSET}`, timeZone: ZONE }
 const me: Principal = { email: PRIMARY, self: true }
 
 /** The calendar every scenario starts from. */
-export const seedEvents = (): Map<string, FakeEvent[]> =>
+const seedEvents = (): Map<string, FakeEvent[]> =>
   new Map([
     [PRIMARY, [
       { id: "measure-kitchen", status: "confirmed", summary: "measure the kitchen", description: "Widths for cabinets.md.", location: "house", organizer: me, start: at("2026-08-12T09:00:00"), end: at("2026-08-12T10:00:00") },

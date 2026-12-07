@@ -4,11 +4,11 @@
  * `unlabel_thread`, `trash_thread`, `untrash_thread`, `create_draft`,
  * `update_draft`).
  *
- * Held as the old Mail plugin held them: nothing sends mail (`send_message`,
- * `reply` and `forward` are not wrapped), nothing deletes for good, a write
- * refused before it is sent changes nothing, a label that does not exist
- * refuses the write, and writes to one thread run one at a time. Many at once
- * has no Trash: Google asks the person before every thread it moves there.
+ * Nothing sends mail (`send_message`, `reply` and `forward` are not wrapped),
+ * nothing deletes for good, a write refused before it is sent changes nothing,
+ * a label that does not exist refuses the write, and writes to one thread run
+ * one at a time. Many at once has no Trash: Google asks the person before
+ * every thread it moves there.
  */
 
 import { createHash } from "node:crypto"
@@ -18,7 +18,7 @@ import { Effect, Schema } from "effect"
 import { isRecord } from "../json.ts"
 import { Refused, type Result } from "../questions.ts"
 import { own, refused, type ToolContext } from "../service.ts"
-import { type EnclosureArgs, readEnclosures } from "./enclosures.ts"
+import { CONTROL, type EnclosureArgs, readEnclosures } from "./enclosures.ts"
 import { ACCEPTS, gmail, labelIdsOf, labels, serialized, type Standing, standing } from "./mailbox.ts"
 import { QUERY, threadId } from "./tools.ts"
 
@@ -38,13 +38,13 @@ interface Plan {
 
 const refuse = (reason: string) => Effect.fail(new Refused(reason))
 
-const planOf = (context: ToolContext, tool: string, action: Action, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> }) =>
+const planOf = (context: ToolContext, action: Action, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> }) =>
   Effect.gen(function*() {
     if (action === "label" && !named.add?.length && !named.remove?.length) return yield* refuse("supply at least one label to add or remove")
     // System labels have their names for ids; only a person's labels are looked up.
     const added = action === "unread" ? ["UNREAD"] : action === "label" ? named.add ?? [] : []
     const removed = action === "archive" ? ["INBOX"] : action === "read" ? ["UNREAD"] : action === "label" ? named.remove ?? [] : []
-    const book = labels(context, tool)
+    const book = labels(context)
     const add = action === "label" ? yield* book.resolve(added) : added
     const remove = action === "label" ? yield* book.resolve(removed) : removed
     if (add.some((id) => remove.includes(id))) return yield* refuse("a label cannot be both added and removed")
@@ -60,31 +60,31 @@ const settled = (plan: Plan, thread: Standing): boolean =>
   )
 
 /** The Gmail calls a plan makes for one thread: one, or two when a label write both adds and removes. */
-const send = (context: ToolContext, tool: string, plan: Plan, thread: string): Effect.Effect<void, Refused> =>
+const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<void, Refused> =>
   Effect.gen(function*() {
-    if (plan.action === "trash") return yield* Effect.asVoid(gmail(context, tool, "trash_thread", { threadId: thread }, ACCEPTS.trash))
-    if (plan.action === "untrash") return yield* Effect.asVoid(gmail(context, tool, "untrash_thread", { threadId: thread }, ACCEPTS.trash))
-    if (plan.add.length > 0) yield* gmail(context, tool, "label_thread", { threadId: thread, labelIds: plan.add }, ACCEPTS.label)
+    if (plan.action === "trash") return yield* Effect.asVoid(gmail(context, "trash_thread", { threadId: thread }, ACCEPTS.trash))
+    if (plan.action === "untrash") return yield* Effect.asVoid(gmail(context, "untrash_thread", { threadId: thread }, ACCEPTS.trash))
+    if (plan.add.length > 0) yield* gmail(context, "label_thread", { threadId: thread, labelIds: plan.add }, ACCEPTS.label)
     if (plan.remove.length > 0) {
       yield* Effect.mapError(
-        gmail(context, tool, "unlabel_thread", { threadId: thread, labelIds: plan.remove }, ACCEPTS.label),
+        gmail(context, "unlabel_thread", { threadId: thread, labelIds: plan.remove }, ACCEPTS.label),
         (refused) => plan.add.length > 0 ? new Refused(`the labels were added, but removing failed: ${refused.reason}`, refused.about) : refused,
       )
     }
   })
 
 /** ONE THREAD'S WRITE, answered with the thread's labels after it. */
-const writeOne = (context: ToolContext, tool: string, action: Action, thread: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> } = {}) =>
+const writeOne = (context: ToolContext, action: Action, thread: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> } = {}) =>
   serialized(context, thread, Effect.gen(function*() {
-    const plan = yield* planOf(context, tool, action, named)
-    yield* send(context, tool, plan, thread)
-    const after = yield* Effect.mapError(standing(context, tool, thread), (refused) =>
+    const plan = yield* planOf(context, action, named)
+    yield* send(context, plan, thread)
+    const after = yield* Effect.mapError(standing(context, thread), (refused) =>
       new Refused(`the write was sent, but the thread could not be read after it; check it before trying again: ${refused.reason}`))
     return {
       action,
       thread,
       subject: after.subject,
-      labels: labels(context, tool).names(labelIdsOf(after)),
+      labels: labels(context).names(labelIdsOf(after)),
       added: plan.added,
       removed: plan.removed,
     } as Result
@@ -113,8 +113,6 @@ interface BulkArgs {
   readonly remove?: ReadonlyArray<string>
 }
 
-const TOOL_BULK = "google_mail_bulk"
-
 /** Up to {@link BULK_LIMIT} threads, each under its own thread permit: one read,
  *  then the write unless the thread is already in place. A failure Google gave
  *  about one thread fails that row alone; any other stops the run, and the
@@ -122,7 +120,7 @@ const TOOL_BULK = "google_mail_bulk"
 const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
   Effect.gen(function*() {
     const halt: { reason: string | null } = { reason: null }
-    const book = labels(context, TOOL_BULK)
+    const book = labels(context)
     const failed = (refused: Refused) => {
       if (refused.about === "all") halt.reason ??= refused.reason
       return { outcome: "failed" as const, reason: refused.reason }
@@ -132,11 +130,11 @@ const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
       Effect.suspend((): Effect.Effect<Row, Refused> => {
         if (halt.reason !== null) return Effect.succeed({ id, outcome: "skipped" })
         return serialized(context, id, Effect.gen(function*() {
-          const read = yield* Effect.result(standing(context, TOOL_BULK, id))
+          const read = yield* Effect.result(standing(context, id))
           if (read._tag === "Failure") return { id, ...failed(read.failure) }
           const row = { id, subject: read.success.subject, labels: book.names(labelIdsOf(read.success)) }
           if (settled(plan, read.success)) return { ...row, outcome: "unchanged" as const }
-          const wrote = yield* Effect.result(send(context, TOOL_BULK, plan, id))
+          const wrote = yield* Effect.result(send(context, plan, id))
           if (wrote._tag === "Failure") return { ...row, ...failed(wrote.failure) }
           return { ...row, outcome: "applied" as const }
         }))
@@ -171,11 +169,11 @@ const bulk = (args: BulkArgs, context: ToolContext) =>
       return yield* refuse("`confirm`, `max` and `includeTrash` go with `query`; a list of thread ids is applied at once")
     }
     if (args.action !== "label" && (args.add !== undefined || args.remove !== undefined)) return yield* refuse("`add` and `remove` go only with the action label")
-    const plan = yield* planOf(context, TOOL_BULK, args.action, args)
+    const plan = yield* planOf(context, args.action, args)
     if (args.threads !== undefined) return yield* apply(context, [...new Set(args.threads)], plan)
     const query = args.query!
     const max = args.max ?? BULK_LIMIT
-    const listed = summaries(yield* gmail(context, TOOL_BULK, "search_threads", { query, pageSize: max, ...(args.includeTrash === undefined ? {} : { includeTrash: args.includeTrash }) }, ACCEPTS.read))
+    const listed = summaries(yield* gmail(context, "search_threads", { query, pageSize: max, ...(args.includeTrash === undefined ? {} : { includeTrash: args.includeTrash }) }, ACCEPTS.read))
     const ids = listed.threads.map((thread) => thread.id)
     const found = { query, matched: ids.length, more: listed.more }
     const code = createHash("sha256").update(JSON.stringify([args.action, plan.add, plan.remove, [...ids].sort()])).digest("hex").slice(0, 16)
@@ -189,9 +187,8 @@ const bulk = (args: BulkArgs, context: ToolContext) =>
 
 /** A plain address, as Google's draft tool asks: no display name, no list. */
 const ADDRESS = /^[^\s@<>,;"()]+@[^\s@<>,;"()]+\.[^\s@<>,;"()]+$/
-const CONTROL = /[\r\n\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/
-export const BODY_MAX = 256 * 1024
-export const MAX_RECIPIENTS = 50
+const BODY_MAX = 256 * 1024
+const MAX_RECIPIENTS = 50
 
 const address = (description: string) => Schema.Array(Schema.String.annotate({ description }))
 const attachments = Schema.Array(Schema.Struct({
@@ -241,8 +238,6 @@ const copies = (args: DraftArgs) => ({
   ...(args.bcc === undefined ? {} : { bcc: args.bcc }),
 })
 
-const TOOL_DRAFT = "google_mail_draft"
-
 const draft = (args: DraftArgs & { readonly body: string; readonly reply?: string }, context: ToolContext) =>
   Effect.gen(function*() {
     yield* checkDraft(args, args.reply !== undefined)
@@ -253,8 +248,7 @@ const draft = (args: DraftArgs & { readonly body: string; readonly reply?: strin
     let to = args.to
     let subject = args.subject
     if (args.reply !== undefined) {
-      const answered = yield* gmail(context, TOOL_DRAFT, "get_message", { messageId: args.reply, messageFormat: "MINIMAL" }, ACCEPTS.read)
-      const message = answered
+      const message = yield* gmail(context, "get_message", { messageId: args.reply, messageFormat: "MINIMAL" }, ACCEPTS.read)
       const strings = (key: string) => Array.isArray(message[key]) ? message[key].filter((one: unknown): one is string => typeof one === "string") : []
       const mine = strings("labelIds").includes("SENT")
       if (to === undefined) {
@@ -265,7 +259,7 @@ const draft = (args: DraftArgs & { readonly body: string; readonly reply?: strin
       const original = typeof message["subject"] === "string" ? message["subject"] : ""
       subject ??= /^re:/i.test(original) ? original : `Re: ${original}`
     }
-    return yield* gmail(context, TOOL_DRAFT, "create_draft", {
+    return yield* gmail(context, "create_draft", {
       to,
       ...copies(args),
       subject,
@@ -282,7 +276,7 @@ const draftUpdate = (args: DraftArgs & { readonly draft: string }, context: Tool
       return yield* refuse("supply at least one of `to`, `cc`, `bcc`, `subject`, `body` or `attachments` to change")
     }
     const carried = args.attachments === undefined ? undefined : yield* enclosed(args.attachments)
-    return yield* gmail(context, "google_mail_draft_update", "update_draft", {
+    return yield* gmail(context, "update_draft", {
       draftId: args.draft,
       ...(args.to === undefined ? {} : { to: args.to }),
       ...copies(args),
@@ -302,7 +296,7 @@ export const writeTools = [
     description: "Take a thread out of the inbox (remove INBOX)." + NEVER + MANY,
     schema: threadArgs,
     mutates: true,
-    call: (input, context) => writeOne(context, "google_mail_archive", "archive", input.thread),
+    call: (input, context) => writeOne(context, "archive", input.thread),
   }),
   own({
     name: "mail_trash",
@@ -310,7 +304,7 @@ export const writeTools = [
     description: "Move a thread to Gmail's Trash, from where google_mail_untrash restores it. Google asks the person before every one." + NEVER,
     schema: threadArgs,
     mutates: true,
-    call: (input, context) => writeOne(context, "google_mail_trash", "trash", input.thread),
+    call: (input, context) => writeOne(context, "trash", input.thread),
   }),
   own({
     name: "mail_untrash",
@@ -318,7 +312,7 @@ export const writeTools = [
     description: "Restore a thread from Gmail's Trash." + NEVER + MANY,
     schema: threadArgs,
     mutates: true,
-    call: (input, context) => writeOne(context, "google_mail_untrash", "untrash", input.thread),
+    call: (input, context) => writeOne(context, "untrash", input.thread),
   }),
   own({
     name: "mail_label",
@@ -330,7 +324,7 @@ export const writeTools = [
       remove: Schema.optionalKey(names.annotate({ description: "Existing label names to remove, 1 to 10." })),
     }),
     mutates: true,
-    call: (input, context) => writeOne(context, "google_mail_label", "label", input.thread, input),
+    call: (input, context) => writeOne(context, "label", input.thread, input),
   }),
   own({
     name: "mail_read",
@@ -338,7 +332,7 @@ export const writeTools = [
     description: "Set whether a thread is read." + MANY,
     schema: Schema.Struct({ thread: threadId, read: Schema.Boolean.annotate({ description: "True marks read; false marks unread." }) }),
     mutates: true,
-    call: (input, context) => writeOne(context, "google_mail_read", input.read ? "read" : "unread", input.thread),
+    call: (input, context) => writeOne(context, input.read ? "read" : "unread", input.thread),
   }),
   own({
     name: "mail_bulk",

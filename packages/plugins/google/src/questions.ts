@@ -142,14 +142,14 @@ export interface Google {
 }
 
 /** The same JSON whatever order the keys were written in. */
-export const canonical = (value: unknown): string =>
+const canonical = (value: unknown): string =>
   JSON.stringify(value, (_key, held: unknown) =>
     typeof held === "object" && held !== null && !Array.isArray(held)
       ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
       : held)
 
 /** ONE CALL TO GOOGLE, as one string: the server, Google's tool and the arguments. */
-export const callKey = (asking: Pick<Asking, "host" | "name" | "arguments">): string =>
+const callKey = (asking: Pick<Asking, "host" | "name" | "arguments">): string =>
   canonical([asking.host, asking.name, asking.arguments])
 
 export const makeGoogle = (inputs: {
@@ -192,19 +192,23 @@ export const makeGoogle = (inputs: {
     )
   }
 
-  /** Send, and on a 401 refresh once and repeat once. */
-  const sendFresh = (asking: Asking, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer, Refused> =>
+  /** WITH THE ACCESS TOKEN: an answer `stale` says Google did not accept (HTTP
+   *  401) is one refresh and one repeat; a second is {@link SAID.expired}. */
+  const fresh = <A>(run: (token: string) => Effect.Effect<A, Refused>, stale: (answer: A) => boolean): Effect.Effect<A, Refused> =>
     Effect.gen(function*() {
       const token = machine.bearer()
       if (token === undefined) return yield* Effect.fail(new Refused(unusable(machine.current())))
-      const first = yield* send(asking, token, answer)
-      if (first.kind !== "expired") return first
+      const first = yield* run(token)
+      if (!stale(first)) return first
       const renewed = yield* machine.renew(token)
       if (renewed === undefined) return yield* Effect.fail(new Refused(SAID.expired))
-      const again = yield* send(asking, renewed, answer)
-      if (again.kind === "expired") return yield* Effect.fail(new Refused(SAID.expired))
+      const again = yield* run(renewed)
+      if (stale(again)) return yield* Effect.fail(new Refused(SAID.expired))
       return again
     })
+
+  const sendFresh = (asking: Asking, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer, Refused> =>
+    fresh((token) => send(asking, token, answer), (one) => one.kind === "expired")
 
   /** What a final answer means for the tool. */
   const settle = (asking: Asking, key: string, answer: Answer): Effect.Effect<Result, Refused> => {
@@ -271,19 +275,14 @@ export const makeGoogle = (inputs: {
       yield* admitted(asking.accepts, asking.service)
       if (endpoints.kind === "refused") return yield* Effect.fail(new Refused(endpoints.reason))
       const url = `${endpoints.endpoints.api(asking.host)}${asking.path}`
-      const once = (token: string) =>
-        Effect.mapError(
-          sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, asking.download ? DOWNLOAD : DEADLINE),
-          (unreached) => new Refused(unreachedSaid(unreached, asking.download)),
-        )
-      const token = machine.bearer() as string
-      let answered = yield* once(token)
-      if (answered.status === 401) {
-        const renewed = yield* machine.renew(token)
-        if (renewed === undefined) return yield* Effect.fail(new Refused(SAID.expired))
-        answered = yield* once(renewed)
-        if (answered.status === 401) return yield* Effect.fail(new Refused(SAID.expired))
-      }
+      const answered = yield* fresh(
+        (token) =>
+          Effect.mapError(
+            sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, asking.download ? DOWNLOAD : DEADLINE),
+            (unreached) => new Refused(unreachedSaid(unreached, asking.download)),
+          ),
+        (one) => one.status === 401,
+      )
       let body: unknown
       try {
         body = JSON.parse(answered.body)

@@ -35,7 +35,7 @@ export const CABINETS = "# cabinets\n\nThe widths are 60 cm, 60 cm and 40 cm.\n"
 /** What exporting the plan as a PDF answers, so a test can hold the saved file to it. */
 export const PLAN_PDF = encode("%PDF-1.4 the kitchen plan, exported for olai's tests\n")
 
-export const seedFiles = (): FakeFile[] => [
+const seedFiles = (): FakeFile[] => [
   { id: "f-cabinets", title: "cabinets.md", mimeType: "text/markdown", modifiedTime: "2026-08-12T08:00:00Z", bytes: encode(CABINETS), text: CABINETS },
   {
     id: "f-plan", title: "kitchen plan", mimeType: DOCUMENT, modifiedTime: "2026-08-11T18:00:00Z",
@@ -73,7 +73,6 @@ const metadataOf = (file: FakeFile) => ({
 export interface FakeDrive {
   readonly drive: ToolTable
   readonly docs: ToolTable
-  readonly files: () => ReadonlyArray<FakeFile>
   /** Put one more file in Drive. */
   readonly add: (file: FakeFile) => void
 }
@@ -152,7 +151,6 @@ export const makeDrive = (): FakeDrive => {
   return {
     drive,
     docs,
-    files: () => files,
     add: (file) => {
       files.push(file)
     },

@@ -2,8 +2,7 @@
  * THE SIGN-IN, AS SHAPES — every address, every form body, and the parse of
  * every answer, with no I/O anywhere in the file.
  *
- * First written for the old Gmail-only Mail plugin, and made general here:
- * the permissions asked for and the name of the variable that moves the
+ * The permissions asked for and the name of the variable that moves the
  * endpoints are inputs, so the same file serves every Google service this
  * plugin carries.
  *

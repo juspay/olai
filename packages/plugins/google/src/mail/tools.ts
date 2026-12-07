@@ -11,7 +11,7 @@
 import { Effect, Schema } from "effect"
 
 import { isRecord } from "../json.ts"
-import { own, tool } from "../service.ts"
+import { cutTo, described, optional, own, page, tool } from "../service.ts"
 import { saveAttachment } from "./attachment.ts"
 
 /** The permissions the read tools accept (the foot of each page); olai asks for `gmail.modify`. */
@@ -22,22 +22,13 @@ const READ = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail
 export const BODY_LIMIT = 64 * 1024
 export const NOTICE = "\n[mail body truncated at 64 KiB]"
 
-const described = (description: string) => Schema.String.annotate({ description })
 export const threadId = described("The thread's id, from google_mail_inbox or google_mail_search.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/))
 const max = Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({ description: "At most this many threads, 1 to 50; Google's default is 20." }))
-const page = Schema.optionalKey(described("The nextPageToken of the previous answer, for the next page.").check(Schema.isMinLength(1)))
-const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
 
 export const QUERY = " Gmail's query syntax is passed as written: from:, newer_than:1d, is:unread, has:attachment, label:. Labels go by the names Gmail shows; system labels are INBOX, UNREAD, STARRED and IMPORTANT."
 
 /** A body cut to {@link BODY_LIMIT} bytes on a character boundary, with the notice. */
-export const capped = (body: string): string => {
-  const bytes = Buffer.from(body, "utf8")
-  if (bytes.length <= BODY_LIMIT) return body
-  let end = BODY_LIMIT
-  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) end--
-  return bytes.subarray(0, end).toString("utf8") + NOTICE
-}
+export const capped = (body: string): string => cutTo(body, BODY_LIMIT, NOTICE)
 
 /** A thread read, capped and its attachments seen. The capped thread is what the
  *  agent gets, once. */

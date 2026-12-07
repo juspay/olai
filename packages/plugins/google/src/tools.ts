@@ -6,8 +6,8 @@
  * before any other resource of the plugin closes, so a call caught by the
  * plugin stopping is interrupted (its request aborted, no file half written)
  * and answers that Google is no longer running. A refusal is a sentence
- * (`UsageFailure`), never a defect. A reply is Google's result as it came,
- * plus the word its story line reads: `google: "calendar_events"`.
+ * (`UsageFailure`), never a defect. A reply is what Google answered, read once
+ * (`contentOf`), plus the word its story line reads: `google: "calendar_events"`.
  */
 
 import { gate } from "@olai/effect-cordis"
@@ -35,7 +35,7 @@ export const makeTools = (google: Google, saved: Saved, services: ReadonlyArray<
             // CUT: a call the gate interrupted ends in an interruption, which
             // is the plugin stopping and is said that way.
             const result = yield* owned.through(
-              Effect.result(spec.call(args as never, { google, saved, service, held })),
+              Effect.result(spec.call(args as never, { tool: `${name}_${spec.name}`, google, saved, service, held })),
               (fiber) => fiber === undefined
                 ? Effect.succeed(Result.fail(new Refused(STOPPED)))
                 : Effect.map(Fiber.await(fiber), (exit) => Exit.isSuccess(exit) ? exit.value : Result.fail(new Refused(STOPPED))),

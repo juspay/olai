@@ -13,18 +13,17 @@ export const driveStory = (word: string, reply: Record<string, unknown>): Story 
       ? { kind: word, text: `${reply["filename"]} · ${sizeOf(reply["bytes"])}` }
       : null
   }
-  const content = reply
   switch (word) {
     case "drive_search":
     case "drive_recent": {
-      const files = content["files"]
+      const files = reply["files"]
       return Array.isArray(files) ? { kind: word, text: plural(files.length, "file") } : null
     }
     case "drive_read":
     case "drive_file":
-      return typeof content["title"] === "string" ? { kind: word, text: content["title"] } : null
+      return typeof reply["title"] === "string" ? { kind: word, text: reply["title"] } : null
     case "docs_read":
-      return content["truncated"] === true ? { kind: word, text: "cut at 256 KiB" } : { kind: word, text: "read" }
+      return reply["truncated"] === true ? { kind: word, text: "cut at 256 KiB" } : { kind: word, text: "read" }
     default:
       return null
   }

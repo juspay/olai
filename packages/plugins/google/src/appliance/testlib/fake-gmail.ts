@@ -11,7 +11,7 @@
 
 import type { ToolTable } from "./fake-mcp.ts"
 
-export const ME = "alice@olai.example.com"
+const ME = "alice@olai.example.com"
 
 export interface FakeAttachment {
   readonly id: string
@@ -47,7 +47,7 @@ const message = (id: string, subject: string, sender: string, date: string, body
 /** The quote's bytes, so a test can hold the saved file to them. */
 export const QUOTE_PDF = new TextEncoder().encode("%PDF-1.4 the worktop quote, invented for olai's tests\n")
 
-export const seedThreads = (): FakeThread[] => [
+const seedThreads = (): FakeThread[] => [
   {
     id: "t-quote",
     labelIds: ["INBOX", "UNREAD"],
@@ -146,7 +146,7 @@ export interface FakeGmail {
 }
 
 /** The labels the mailbox has: Gmail's system ones, named as their ids, and two of the person's. */
-export const LABELS = [
+const LABELS = [
   ...["INBOX", "UNREAD", "STARRED", "IMPORTANT", "TRASH", "SENT", "DRAFT"].map((id) => ({ labelId: id, name: id, labelType: "SYSTEM" })),
   { labelId: "Label_1", name: "waiting", labelType: "USER" },
   { labelId: "Label_2", name: "kitchen", labelType: "USER" },

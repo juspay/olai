@@ -56,15 +56,13 @@ export const sentenceOf = (failure: unknown): string => {
   return "olai could not do that. The detail is in the console."
 }
 
-export function GoogleRow(props: {
-  readonly account: Accessor<Account>
-  readonly client: GoogleClient
-}) {
+/** A LINE'S BUTTONS: one press at a time, and its refusal said under them.
+ *  Neither arm ever rejects: a declared refusal and a defect both end in a
+ *  signal. `done` gets what a press that worked answered. */
+export const pressing = () => {
   const [refused, setRefused] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal(false)
-
-  /** Neither arm ever rejects: a declared refusal and a defect both end in a signal. */
-  const press = (call: () => Effect.Effect<unknown, unknown>): void => {
+  const press = <A,>(call: () => Effect.Effect<A, unknown>, done?: (answered: A) => void): void => {
     if (busy()) return
     setRefused(null)
     setBusy(true)
@@ -72,11 +70,7 @@ export function GoogleRow(props: {
       (outcome) => {
         setBusy(false)
         if (Result.isFailure(outcome)) return setRefused(sentenceOf(outcome.failure))
-        const answered = outcome.success
-        // A NEW TAB, `noopener` so Google's page cannot reach back into this one.
-        if (typeof answered === "object" && answered !== null && "url" in answered && typeof answered.url === "string") {
-          window.open(answered.url, "_blank", "noopener,noreferrer")
-        }
+        done?.(outcome.success)
       },
       (thrown: unknown) => {
         setBusy(false)
@@ -84,6 +78,14 @@ export function GoogleRow(props: {
       },
     )
   }
+  return { refused, busy, press }
+}
+
+export function GoogleRow(props: {
+  readonly account: Accessor<Account>
+  readonly client: GoogleClient
+}) {
+  const { refused, busy, press } = pressing()
 
   const now = createNow()
   const refreshed = (): string => {
@@ -126,7 +128,10 @@ export function GoogleRow(props: {
       <div class="flex gap-1.5">
         <Show when={connectNeeded(props.account())}>
           <button type="button" class={button} disabled={busy()} data-testid={TESTID.googleAction} data-google-action="connect"
-            onClick={() => press(() => props.client.procedures.connect.begin({ origin: window.location.origin }))}>
+            onClick={() => press(() => props.client.procedures.connect.begin({ origin: window.location.origin }), (begun) => {
+              // A NEW TAB, `noopener` so Google's page cannot reach back into this one.
+              window.open(begun.url, "_blank", "noopener,noreferrer")
+            })}>
             {props.account().status === "absent" ? "Connect Google" : "Reconnect"}
           </button>
         </Show>

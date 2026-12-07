@@ -11,12 +11,11 @@
 
 import { Schema } from "effect"
 
-import { refused, tool } from "../service.ts"
+import { described, optional, refused, tool } from "../service.ts"
 import { fields, TIMES } from "./tools.ts"
 
 const WRITE = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.events"]
 
-const described = (description: string) => Schema.String.annotate({ description })
 const email = described("An email address.").check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/))
 
 /** WHO IS MAILED, in Google's own words and passed to Google unchanged. */
@@ -24,7 +23,6 @@ const notify = Schema.optionalKey(Schema.Literals(["ALL", "EXTERNAL_ONLY", "NONE
   description: "Who Google mails about this change: ALL guests, EXTERNAL_ONLY (guests outside the person's organization), or NONE. Left out, Google mails every guest.",
 }))
 
-const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
 
 /** The event's own fields, shared by add and change. */
 const eventFields = {

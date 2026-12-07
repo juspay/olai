@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect"
 
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
 import { Refused, type Result } from "../questions.ts"
-import { own, tool, type ToolContext } from "../service.ts"
+import { cutTo, described, optional, own, page, tool, type ToolContext } from "../service.ts"
 
 /** The one permission olai asks for Drive and Docs. */
 export const DRIVE_READ = "https://www.googleapis.com/auth/drive.readonly"
@@ -29,19 +29,10 @@ export const READ_LIMIT = 256 * 1024
 export const READ_NOTICE = "\n[content truncated at 256 KiB]"
 
 /** Text cut to {@link READ_LIMIT} bytes on a character boundary, with the notice. */
-export const cut = (text: string): string => {
-  const bytes = Buffer.from(text, "utf8")
-  if (bytes.length <= READ_LIMIT) return text
-  let end = READ_LIMIT
-  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) end--
-  return bytes.subarray(0, end).toString("utf8") + READ_NOTICE
-}
+export const cut = (text: string): string => cutTo(text, READ_LIMIT, READ_NOTICE)
 
-const described = (description: string) => Schema.String.annotate({ description })
 const fileId = described("The file's id, from google_drive_search or google_drive_recent.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/))
 const max = Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({ description: "At most this many files, 1 to 50." }))
-const page = Schema.optionalKey(described("The nextPageToken of the previous answer, for the next page.").check(Schema.isMinLength(1)))
-const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
 
 /** A file read, its text capped. */
 const capFile = (content: Result): Result =>
@@ -58,18 +49,17 @@ const NOT_FOR_AGENTS = " Google leaves out, or refuses, a file it will not hand 
 /** Save one file's bytes, at most 50 MB: Google's size first when it gives one, then the bytes themselves. */
 const download = (input: { readonly file: string; readonly as?: string; readonly filename?: string }, context: ToolContext) =>
   Effect.gen(function*() {
-    const details = yield* context.google.call({
-      tool: "google_drive_download",
+    const about = yield* context.google.call({
+      tool: context.tool,
       host: context.service.host,
       name: "get_file_metadata",
       arguments: { fileId: input.file, excludeContentSnippets: true },
       accepts: LISTS,
       service: context.service.label,
     })
-    const about = details
     if (Number(about["fileSize"] ?? 0) > MAX_FILE) return yield* Effect.fail(new Refused("This file is over 50 MB, so olai did not download it."))
-    const answered = yield* context.google.call({
-      tool: "google_drive_download",
+    const got = yield* context.google.call({
+      tool: context.tool,
       host: context.service.host,
       name: "download_file_content",
       arguments: { fileId: input.file, ...optional("exportMimeType", input.as) },
@@ -77,7 +67,6 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
       service: context.service.label,
       download: true,
     })
-    const got = answered
     if (typeof got["content"] !== "string") return yield* Effect.fail(new Refused("Google answered with no file content"))
     const bytes = Buffer.from(got["content"], "base64")
     if (bytes.length > MAX_FILE) return yield* Effect.fail(new Refused("This file is over 50 MB, so olai did not download it."))

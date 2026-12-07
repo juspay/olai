@@ -32,7 +32,7 @@
 
 import { createHash } from "node:crypto"
 
-import { fixtureNamed, GOOGLES } from "./fixtures.ts"
+import { googleFixture } from "./fixtures.ts"
 import { type FakeCalendar, makeCalendar } from "./fake-calendar.ts"
 import { type FakeDrive, makeDrive } from "./fake-drive.ts"
 import { type FakeGmail, makeGmail } from "./fake-gmail.ts"
@@ -51,8 +51,6 @@ export interface FakeGoogleInput {
   readonly email: string
   /** `"invalid_grant"` makes every refresh fail as Google fails a revoked grant. */
   readonly refresh?: "ok" | "invalid_grant"
-  /** Seconds, in the token answer. Default 3600. */
-  readonly expiresIn?: number
   /** Permissions the person did not tick: asked for, and not granted. */
   readonly withhold?: ReadonlyArray<string>
   /** Tool servers answer as one server-sent event instead of JSON. */
@@ -116,8 +114,8 @@ interface Grant {
 
 /** Start the fake by fixture name: `@google:<name>`, resolved here. */
 export const startFakeGoogle = async (name: string): Promise<FakeGoogleByName> => {
-  const fake = await startFakeGoogleFor(fixtureNamed(GOOGLES, "Google", name))
-  return { ...fake, rewrite: (next) => fake.rewrite(fixtureNamed(GOOGLES, "Google", next)) }
+  const fake = await startFakeGoogleFor(googleFixture(name))
+  return { ...fake, rewrite: (next) => fake.rewrite(googleFixture(next)) }
 }
 
 const unsignedJwt = (claims: Record<string, unknown>): string =>
@@ -182,7 +180,7 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
 
   const mint = (scope: ReadonlyArray<string>): { access: string; expires: number } => {
     const access = serial("ya29.olai-fake-")
-    const expires = fixture.expiresIn ?? 3600
+    const expires = 3600
     tokens.set(access, { scope, until: Date.now() + expires * 1000 })
     issued.push(access)
     return { access, expires }

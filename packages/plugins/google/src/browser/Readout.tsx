@@ -17,7 +17,7 @@ import { googleSaid } from "./said.ts"
 
 /** The furniture this face spends of the app's bar, redeclared so this package
  *  does not import layout's. */
-export interface GoogleBar {
+interface GoogleBar {
   readonly desktop: () => boolean
   readonly pill: {
     readonly PILL: string

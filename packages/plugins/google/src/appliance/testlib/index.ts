@@ -9,7 +9,7 @@
  */
 
 export { startFakeGoogle } from "./fake-google.ts"
-export type { FakeGoogle, FakeGoogleByName, FakeGoogleInput, GoogleRequest } from "./fake-google.ts"
+export type { FakeGoogleByName } from "./fake-google.ts"
 
 export { DOOR, DOORS } from "../../doors.ts"
 export { ADDRESS, DOOR_VALUES } from "./fixtures.ts"

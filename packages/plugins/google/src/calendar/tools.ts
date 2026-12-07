@@ -10,9 +10,8 @@
 
 import { Schema } from "effect"
 
-import { refused, tool } from "../service.ts"
+import { described, optional, page, refused, tool } from "../service.ts"
 
-const described = (description: string) => Schema.String.annotate({ description })
 
 /** The permissions each kind of tool accepts, from the foot of its page. */
 export const READ_EVENTS = [
@@ -39,10 +38,9 @@ export const fields = {
   zone: Schema.optionalKey(described("The IANA time zone the person named, such as Europe/Zurich. Leave it out otherwise.").check(Schema.isPattern(/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/))),
   event: described("The event's id, from google_calendar_events or google_calendar_search.").check(Schema.isMinLength(1)),
   max: Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({ description: "At most this many events, 1 to 50." })),
-  page: Schema.optionalKey(described("The nextPageToken of the previous answer, for the next page.").check(Schema.isMinLength(1))),
+  page,
 }
 
-const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
 
 export const readTools = [
   tool({

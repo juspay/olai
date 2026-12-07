@@ -122,7 +122,6 @@ Feature: The Google line signs in, and the header says whose account it is
     When I open the plugins panel
     And I press Connect in the Google row
     Then the Google line reads connected
-    And the plugins panel has no "mail" line
     When I close the plugins panel
     And I open the outline "house.olai"
     And I mark the page

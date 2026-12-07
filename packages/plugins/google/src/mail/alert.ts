@@ -13,25 +13,27 @@
  * conversation off clears it, so turning it on again never replays the gap.
  *
  * A conversation whose words are not yet delivered collects every new thread
- * into one digest. With no conversation switched on, the check calls nothing.
- * The digest's words and its cap of fifty threads are the old Mail plugin's.
+ * into one digest, of at most fifty threads. With no conversation switched on,
+ * the check calls nothing.
  */
 
 import type { Clock, Deliveries } from "@olai/plugin-api/services"
 import { Duration, Effect } from "effect"
 
 import { isRecord } from "../json.ts"
+import { plural } from "../lines.ts"
 import type { Memory } from "../local.ts"
 import type { Google } from "../questions.ts"
+import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
 
-/** The conversation switch's declaration, as the old Mail plugin's was. */
+/** The conversation switch's declaration. */
 export const wake = { subject: "wake on new mail", waiting: { one: "mail event waiting", many: "mail events waiting" } }
 
 /** The olai tool name the check asks under, so its question is its own. */
 export const ALERT = "google_mail_alert"
 /** The digest's cap. */
-export const DIGEST_MAX = 50
+const DIGEST_MAX = 50
 
 export const NO_ACCOUNT = "this conversation asks for alerts on new mail, but no Google account is connected to olai — connect one on the google line in the Plugins panel"
 
@@ -49,7 +51,7 @@ type Bind = ReturnType<Deliveries["scopes"]>[number]
 const line = (text: string) => text.replace(/[\r\n]+/g, " ")
 
 export const digest = (address: string, since: string, rows: ReadonlyArray<Arrival>): string => [
-  `New mail in ${address} — ${rows.length} ${rows.length === 1 ? "thread" : "threads"} since ${since.slice(11, 16)} UTC.`,
+  `New mail in ${address} — ${plural(rows.length, "thread")} since ${since.slice(11, 16)} UTC.`,
   ...rows.slice(0, DIGEST_MAX).flatMap((row) => [
     `- ${line(row.sender)} · ${line(row.subject)} · ${line(row.date)} · ${row.id}${row.unread ? " (unread)" : ""}`,
     `  ${line(row.snippet)}`,
@@ -119,11 +121,11 @@ export const makeAlert = (deps: {
     }
     const answer = yield* Effect.result(google.call({
       tool: ALERT,
-      host: "gmailmcp",
+      host: mail.host,
       name: "search_threads",
       arguments: { query: "in:inbox", pageSize: DIGEST_MAX },
       accepts: ACCEPTS.read,
-      service: "Mail",
+      service: mail.label,
     }))
     if (answer._tag === "Failure") {
       if (!warned) {

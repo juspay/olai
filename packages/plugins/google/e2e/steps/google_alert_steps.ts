@@ -84,34 +84,23 @@ Then("the Google mail alert switch is not drawn", async function (this: OlaiWorl
   await this.waitUntil(async () => await this.chat(SWITCH).count() === 0, "the Google mail alert switch to be gone")
 })
 
+/** Every file under `dir`, at any depth. */
+const filesUnder = (dir: string): ReadonlyArray<string> =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    return entry.isDirectory() ? filesUnder(path) : [path]
+  })
+
 /** Nothing the plugin saved lands among the person's notes: no file in the served directory ends with `name`. */
 Then("no file named {string} is in the served directory", function (this: OlaiWorld, name: string) {
-  const found: string[] = []
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name)
-      if (entry.isDirectory()) walk(path)
-      else if (entry.name.endsWith(name)) found.push(path)
-    }
-  }
-  walk(this.scratch())
-  assert.deepEqual(found, [])
+  assert.deepEqual(filesUnder(this.scratch()).filter((path) => path.endsWith(name)), [])
 })
 
 /** The files the plugin saved, under its own directory in the serve's runtime directory. */
 const savedFiles = (world: OlaiWorld): ReadonlyArray<string> => {
   if (world.serverState === undefined) throw new Error("this scenario's serve has no state directory of its own: tag it @scratch:")
   const runtime = join(dirname(world.serverState), "runtime")
-  const found: string[] = []
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name)
-      if (entry.isDirectory()) walk(path)
-      else found.push(path)
-    }
-  }
-  for (const entry of readdirSync(runtime)) if (entry.startsWith("olai-google-saved-")) walk(join(runtime, entry))
-  return found
+  return readdirSync(runtime).filter((entry) => entry.startsWith("olai-google-saved-")).flatMap((entry) => filesUnder(join(runtime, entry)))
 }
 
 Then("the Google plugin holds {int} saved file(s)", async function (this: OlaiWorld, count: number) {

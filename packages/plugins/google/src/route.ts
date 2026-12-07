@@ -27,7 +27,7 @@ const page = (title: string, said: string): string => `<!doctype html>
 `
 
 /** HTML text, with the five characters that can end a text node or an attribute escaped. */
-export const escaped = (said: string): string =>
+const escaped = (said: string): string =>
   said
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -36,7 +36,7 @@ export const escaped = (said: string): string =>
     .replace(/'/g, "&#39;")
 
 /** What the callback does with the machine's answer, as a pure mapping. */
-export const landingOf = (
+const landingOf = (
   outcome: { readonly ok: true; readonly address: string } | { readonly ok: false; readonly reason: string },
 ): HttpServerResponse.HttpServerResponse =>
   HttpServerResponse.text(

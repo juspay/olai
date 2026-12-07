@@ -12,14 +12,14 @@
  * on the server and sends nothing to Google.
  */
 
-import { createSignal, For, Show, type Accessor } from "solid-js"
-import { Effect, Result } from "effect"
+import { For, Show, type Accessor } from "solid-js"
+import type { Effect } from "effect"
 
 import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
 
 import { TESTID } from "../testids.ts"
 import type { Question } from "../wire.ts"
-import { sentenceOf } from "./Row.tsx"
+import { pressing } from "./Row.tsx"
 
 export interface QuestionClient {
   readonly procedures: {
@@ -36,23 +36,7 @@ export const questionsNeedYou = (questions: ReadonlyArray<Question>): boolean =>
   questions.some((question) => question.chosen === null)
 
 function OneQuestion(props: { readonly question: Question; readonly client: QuestionClient }) {
-  const [refused, setRefused] = createSignal<string | null>(null)
-  const [busy, setBusy] = createSignal(false)
-  const press = (call: () => Effect.Effect<unknown, unknown>): void => {
-    if (busy()) return
-    setRefused(null)
-    setBusy(true)
-    Effect.runPromise(Effect.result(call())).then(
-      (outcome) => {
-        setBusy(false)
-        if (Result.isFailure(outcome)) setRefused(sentenceOf(outcome.failure))
-      },
-      (thrown: unknown) => {
-        setBusy(false)
-        setRefused(sentenceOf(thrown))
-      },
-    )
-  }
+  const { refused, busy, press } = pressing()
   const chosenLabel = () => {
     const chosen = props.question.chosen
     return props.question.choices.find((choice) => choice.value === chosen)?.label ?? chosen
