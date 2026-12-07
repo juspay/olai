@@ -5029,7 +5029,8 @@ Then("the remembered chat composer is detached", async function (this: OlaiWorld
 /** A CHAT OPENED READ-ONLY says so in one line, naming the plugin whose own
  *  tools it keeps (`Standing.tsx`'s `readOnlyOf`). */
 Then("the chat says it reads and changes nothing, keeping {string}", async function (this: OlaiWorld, keeps: string) {
-  const line = this.chat(selector(PLUGIN_TESTID.chatReadOnly));
+  // On a desktop chat page the standing strip rides a chip; press it first.
+  const line = await this.uncover(this.chat(selector(PLUGIN_TESTID.chatReadOnly)));
   await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(oneLine(await line.innerText()), "This chat can read your notes and change nothing.");
   assert.strictEqual(await line.getAttribute("data-keeps"), keeps);

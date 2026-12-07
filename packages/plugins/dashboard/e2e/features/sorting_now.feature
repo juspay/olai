@@ -2,7 +2,8 @@
 Feature: An agent sorts the Now page with widgets
   Pick an agent on the Now page and it reads what is waiting, then answers
   with widgets from the kit; olai draws them in its frame. A sort with no
-  widget olai could show leaves the page as it was and says so.
+  widget olai could show leaves the page as it was and says so. The agent's
+  chat is read-only: only the page's own widget tools change anything.
 
   Scenario: Picking an agent sorts the page into its widgets
     Given the row "alcove" is due today in "house.olai"
@@ -26,10 +27,12 @@ Feature: An agent sorts the Now page with widgets
     And Now lists "order the worktop, measure the alcove" under "Agenda"
 
   Scenario: The Now chat reads and changes nothing but the page
-    Given the agent answers Now with "kitchen-week"
+    Given the row "alcove" is due today in "house.olai"
+    And the agent answers Now with "kitchen-week"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now shows the widgets "headline, focus, list"
+    And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
     Then the chat says it reads and changes nothing, keeping "dashboard"
     When I ask the agent "done worktop"
