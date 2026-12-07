@@ -247,17 +247,41 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
   // wait had — on a loaded machine the step then reported *the approval never
   // landed* when what had happened was that it was never pressed twice. A
   // short click, failing fast, lets the loop be a loop.
-  const tap = async (what: Locator): Promise<void> => { await what.click({ timeout: 2_000 }).catch(() => {}) }
-  await this.waitUntil(async () => {
-    if (moved(consentOf(this, word))) return true
-    if (await read.isVisible().catch(() => false)) {
-      await tap(read)
+  //
+  // ...AND A TAP THAT FAILS IS KEPT, NOT SWALLOWED. A stall here has two
+  // causes that look the same from outside: the taps never landed (something
+  // took the pointer), or they landed and the page moved away again. Each
+  // failed tap's first line is kept with what it was aimed at, and the
+  // timeout says them beside the page's `data-stage`, so a red run names
+  // which of the two it was.
+  const failed: Array<string> = []
+  const tap = async (what: Locator, aimed: string): Promise<void> => {
+    await what.click({ timeout: 2_000 }).catch((error: unknown) => {
+      const said = (error instanceof Error ? error.message : String(error)).split("\n")[0]
+      failed.push(`${aimed}: ${said}`)
+    })
+  }
+  try {
+    await this.waitUntil(async () => {
+      if (moved(consentOf(this, word))) return true
+      if (await read.isVisible().catch(() => false)) {
+        await tap(read, "I have read it")
+        return false
+      }
+      const armed = verbOf(this)
+      if (await armed.isEnabled().catch(() => false)) await tap(armed, "the verb")
       return false
-    }
-    const armed = verbOf(this)
-    if (await armed.isEnabled().catch(() => false)) await tap(armed)
-    return false
-  }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
+    }, `the approval of "${word}" to reach ${SETTINGS_FILE}`, HYDRATION_TIMEOUT)
+  } catch (error) {
+    // COUNTED, THEN READ, as `world.connectionSeen` reads its card: the page
+    // may have left, and a read of an element that is gone must not wait.
+    const page = pageFor(this, word).first()
+    const stage = (await page.count()) > 0 ? await page.getAttribute("data-stage", { timeout: 1_000 }).catch(() => null) : null
+    const taps = failed.length === 0
+      ? "every tap landed"
+      : `${failed.length} tap(s) failed; the last ${Math.min(failed.length, 3)}: ${failed.slice(-3).join(" | ")}`
+    throw new Error(`${error instanceof Error ? error.message : String(error)}; the page's data-stage was ${stage ?? "not readable"}; ${taps}`)
+  }
   // WAITED FOR THE SERVE'S ANSWER, THEN FOR A LIVE WIRE AND THE PLUGIN CARD
   // DOWN. An approval moves the roster, a moved roster changes the tab's
   // plugins, and a key pressed meanwhile is stopped by the plugin card over
