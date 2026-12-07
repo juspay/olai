@@ -83,15 +83,15 @@ export default definePlugin({
       hung.scope = undefined
       return scope === undefined ? Effect.void : Scope.close(scope, Exit.void)
     }
-    const unhang = (): void => {
-      Effect.runFork(taken())
-    }
     // After the watch below is disposed (finalizers run in reverse), so nothing hangs them again.
     yield* Effect.addFinalizer(taken)
     yield* Effect.acquireRelease(
       Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         createEffect(() => owned.account().services.includes("mail"), (on) => {
-          if (!on) return unhang()
+          if (!on) {
+            Effect.runFork(taken())
+            return
+          }
           if (hung.scope !== undefined) return
           const scope = Effect.runSync(Scope.make())
           hung.scope = scope
