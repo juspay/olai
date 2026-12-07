@@ -195,9 +195,9 @@ plugin back to its default, and the panel names the broken file.
 
 A plugin can mark one of its settings as a preference, and the Preferences
 panel then shows it under a heading named after the plugin: git's `commit` and
-`push`, and the google plugin's `calendar`, `mail` and `poll`. Those controls still write
-`_olai/Settings.olai` for everyone using the directory, and each run of groups
-ends with a line saying so.
+`push`, and the google plugin's `calendar`, `mail`, `drive` and `poll`. Those
+controls still write `_olai/Settings.olai` for everyone using the directory, and
+each run of groups ends with a line saying so.
 
 While that plugin runs, the plugins panel shows a **Set in Preferences** link
 where those settings would be. Switch the plugin off, or stop showing the

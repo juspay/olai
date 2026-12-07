@@ -1774,35 +1774,6 @@ const shellTerminal = (call: string) => ({
   }),
 })
 
-/** `… attaching invoice.pdf, notes.txt` — the files a drafting phrase names.
- *  The mail tools take ABSOLUTE paths, which is what an agent holds: a name
- *  relative to the session's own directory is resolved against it here,
- *  exactly as a real agent resolves one before it calls a tool. */
-const attaching = (named: string | undefined): { attachments?: Array<{ path: string }> } => {
-  if (named === undefined) return {}
-  const paths = named.split(",").map((one) => one.trim()).filter(Boolean)
-  return { attachments: paths.map((path) => ({ path: path.startsWith("/") ? path : `${cwd}/${path}` })) }
-}
-
-/** The `confirm` code of the last `mail_bulk` preview this agent saw — what a
- *  real agent carries from the preview it showed to the call that applies it.
- *  `confirm bulk … matching …` sends it back; `… confirming <code>` sends a
- *  code the scenario wrote instead, and `… at most <n>` passes `max`. */
-let previewed: string | undefined
-const bulkCall = (words: string) => {
-  const bulk = /^(confirm )?bulk (archive|trash|untrash|read|unread|label) mail (threads|matching) (.+?)(?: with (\S+))?(?: at most (\d+))?(?: confirming (\S+))?$/.exec(words)
-  if (!bulk) return null
-  const [, again, action, by, what, label, max, code] = bulk
-  const confirm = code ?? (again ? previewed : undefined)
-  return { name: "bulk", args: {
-    action,
-    ...(by === "threads" ? { threads: what!.split(",").map((one) => one.trim()) } : { query: what }),
-    ...(label ? { add: [label] } : {}),
-    ...(max ? { max: Number(max) } : {}),
-    ...(confirm ? { confirm } : {}),
-  } }
-}
-
 const runTurn = async (id: unknown, text: string): Promise<void> => {
   cancelled = false
   noise(`fake agent: ${text}`)
@@ -1814,8 +1785,9 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   const [verb, ...rest] = commandWords(text)
   const argument = rest.join(" ")
 
-  const mailWords = [verb, ...rest].join(" ")
-  const property = /^set property (\S+) (\S+) (\S+)$/.exec(mailWords)
+  /** THE PROMPT AS ONE LINE OF WORDS, which the whole-phrase verbs below are matched against. */
+  const spoken = [verb, ...rest].join(" ")
+  const property = /^set property (\S+) (\S+) (\S+)$/.exec(spoken)
   if (property) {
     const answer = await useTool("outlines_prop", { id: property[1], key: property[2], value: property[3] })
     say(JSON.stringify(answer))
@@ -1834,7 +1806,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // ONE PASSAGE, through the session's door: the read the note chat's contract
   // teaches (the version alone), then the edit conditional on it — the two
   // calls an agent changing a document makes, in that order.
-  const passage = /^passage (\S+) from (.+?) to (.+)$/.exec(mailWords)
+  const passage = /^passage (\S+) from (.+?) to (.+)$/.exec(spoken)
   if (passage) {
     const file = passage[1]!
     const read = await useTool("markdown_read", { file, fields: [] })
@@ -1851,37 +1823,10 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   }
   // ONE TOOL BY ITS NAME, with its arguments as JSON: what any agent does with
   // a tool a row registers, for scenarios that name the exact call. The answer
-  // comes back as prose, as the mail verbs' do.
-  const named = /^call tool (\S+) with (\{.*\})$/.exec(mailWords)
+  // comes back as prose, as a fenced block of the tool's answer.
+  const named = /^call tool (\S+) with (\{.*\})$/.exec(spoken)
   if (named) {
     const answer = await useTool(named[1]!, JSON.parse(named[2]!) as Record<string, unknown>)
-    say("```json\n" + JSON.stringify(answer) + "\n```")
-    reply(id, { stopReason: "end_turn" })
-    return
-  }
-  const mailCall = (() => {
-    const draft = /^draft mail to (.+?) subject (.+?) saying ([\s\S]+?)(?: attaching ([^\n]+))?$/.exec(mailWords)
-    if (draft) return { name: "draft", args: { to: [draft[1]!], subject: draft[2]!.replace(/\\n/g, "\n"), body: draft[3], ...attaching(draft[4]) } }
-    const draftReply = /^draft reply to mail thread (\S+)(?: cc (.+?))? saying (.+)$/.exec(mailWords)
-    if (draftReply) return { name: "draft", args: { thread: draftReply[1], ...(draftReply[2] ? { cc: draftReply[2].split(",").map(value => value.trim()) } : {}), body: draftReply[3] } }
-    const draftUpdate = /^update mail draft (\S+)(?: on thread (\S+))? saying (.+?)(?: attaching ([^\n]+))?$/.exec(mailWords)
-    if (draftUpdate) return { name: "draft_update", args: { draft: draftUpdate[1], ...(draftUpdate[2] ? { thread: draftUpdate[2] } : { to: ["ravi@example.com"], subject: "Revised" }), body: draftUpdate[3], ...attaching(draftUpdate[4]) } }
-    if (mailWords === "list my inbox") return { name: "inbox", args: {} }
-    if (mailWords.startsWith("search mail for ")) return { name: "search", args: { query: mailWords.slice(16) } }
-    const thread = /^(read|archive|trash|untrash) mail thread (\S+)$/.exec(mailWords)
-    if (thread) return { name: thread[1] === "read" ? "thread" : thread[1]!, args: { thread: thread[2] } }
-    const attachment = /^save mail attachment (\S+) (\S+)$/.exec(mailWords)
-    if (attachment) return { name: "attachment", args: { message: attachment[1], attachment: attachment[2] } }
-    const label = /^label mail thread (\S+) with (.+)$/.exec(mailWords)
-    if (label) return { name: "label", args: { thread: label[1], add: [label[2]] } }
-    const read = /^mark mail thread (\S+) (read|unread)$/.exec(mailWords)
-    if (read) return { name: "read", args: { thread: read[1], read: read[2] === "read" } }
-    return bulkCall(mailWords)
-  })()
-  if (mailCall) {
-    const answer = await useTool(`mail_${mailCall.name}`, mailCall.args)
-    const confirm = (answer["structuredContent"] as { readonly confirm?: unknown } | undefined)?.confirm
-    if (mailCall.name === "bulk" && typeof confirm === "string") previewed = confirm
     say("```json\n" + JSON.stringify(answer) + "\n```")
     reply(id, { stopReason: "end_turn" })
     return

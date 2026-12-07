@@ -424,7 +424,7 @@ test("the chat panel's sentence to an agent is on the wire exactly while chat is
  * correlation read off a real agy session, not a cause this suite has tested:
  * agy is not run here. The bound is held on the DESCRIPTION, and over the full
  * bundle — google included, since that row is off by default and a subset
- * serve would never see its twenty verbs.
+ * serve would never see its twenty-six verbs.
  *
  * A tool whose description grows past the bound is not a style problem: it is
  * a tool an agent is never offered.
