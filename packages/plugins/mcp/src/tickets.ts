@@ -77,8 +77,8 @@ export const ticketing = (options: {
   readonly currentTicket: () => string | null
   readonly token: string
   /** Which rows are standing, so a ticketed bundle carries a client for exactly
-   *  the siblings the unticketed one does. Read afresh per mint — a ticket
-   *  outlives a recompose. */
+   *  the siblings the unticketed one does. Read afresh for each generation of
+   *  the served bundle, because a ticket outlives a recompose. */
   readonly rows: () => ReadonlyArray<Row>
 }): Tickets => {
   const prefix = "olai-node-"
