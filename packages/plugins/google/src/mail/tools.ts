@@ -66,7 +66,7 @@ export const readTools = [
   tool({
     name: "mail_inbox",
     title: "Read the mail inbox",
-    description: "List threads in the inbox, newest first: subject, sender, date, labels and a snippet." + QUERY,
+    description: "List threads in the inbox: subject, sender, date, labels and a snippet." + QUERY,
     schema: Schema.Struct({ unread: Schema.optionalKey(Schema.Boolean.annotate({ description: "Only unread threads when true." })), max, page }),
     mutates: false,
     google: "search_threads",

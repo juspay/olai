@@ -103,7 +103,7 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 
 | Tool | What it does | What it takes |
 | --- | --- | --- |
-| `google_mail_inbox` | lists the threads in your inbox, newest first | `unread`, `max` (at most 50), `page` |
+| `google_mail_inbox` | lists the threads in your inbox | `unread`, `max` (at most 50), `page` |
 | `google_mail_search` | searches your mail with Gmail's query | `query`, `includeTrash`, `max` (at most 50), `page` |
 | `google_mail_thread` | reads a thread's messages and the attachments they list | `thread` |
 | `google_mail_attachment` | saves one attachment to a file and answers its path | `message`, `attachment`, `filename` |

@@ -3,9 +3,11 @@
  * every `poll` while any conversation has it on.
  *
  * The check asks Google's `search_threads` with arguments that never change
- * (the inbox, newest first, one page of fifty), so a question Google asks about
- * it waits on the Google line like any other, and the check after the person
- * answers carries the answer. New mail is mail newer than the mark; the mark
+ * (the inbox, one page of fifty), so a question Google asks about it waits on
+ * the Google line like any other, and the check after the person answers
+ * carries the answer. It counts on that page being the newest fifty: Google's
+ * page for `search_threads` does not say so, and that is not known until a real
+ * account is tried. New mail is mail newer than the mark; the mark
  * is kept in the record on disk, so it survives a restart. The first check
  * after the switch goes on only sets the mark, and switching the last
  * conversation off clears it, so turning it on again never replays the gap.
