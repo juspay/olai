@@ -42,7 +42,7 @@ How the parts fit together while olai runs is in [overview.md](overview.md); the
 | `plugin-kit` | What a plugin shows inside a conversation: its logo, how it spells a reference to a row, and the SVG transform Nix runs. |
 | `prose` | How a text is read: the one Markdown parser, the tag and wikilink grammar, heading slugs, and the reading of one text every other package asks. Depends on nothing in the workspace. |
 | `server` | The `olai` executable. Starts the host, composes what each plugin declares, binds the transports, and exposes management. |
-| `sigterm` | The Linux `SIGTERM` guard `olai web` starts with: it names the sender and refuses a signal from anybody else. On macOS it does nothing. |
+| `sigterm` | The Linux `SIGTERM` guard `olai web` starts with when systemd runs it as a service: it names the sender and refuses a signal from anybody but systemd. On macOS it does nothing. |
 | `state` | State kept on the machine, never in the served directory: the two per-user state homes, one file per served directory, guarded reads and atomic writes. |
 | `store` | Files as a snapshot tagged with a revision, plus the `commit` write gate. Generic over what a file holds, so it carries no outline types. |
 | `surface` | The schemas both sides of the connection share, and the spec for managing processes. What each feature declares lives with the plugin that implements it. |

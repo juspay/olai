@@ -18,6 +18,10 @@
  * a signal arriving on the kernel's behalf is a different subject from what
  * this process does with a signal somebody sent it.
  *
+ * WHOSE TERM it obeys is the last pair here: the installed service refuses a
+ * stranger's, and a server started any other way obeys it. Both halves are
+ * one boot each, differing only in how the server was started.
+ *
  * The websocket is not incidental. `server.close` waits for every open
  * connection, an idle server has none, and so a server nobody had opened
  * stopped instantly for as long as anyone tested it that way. One connected
@@ -26,6 +30,7 @@
 
 import { expect, test } from "bun:test"
 import { spawn } from "node:child_process"
+import { once } from "node:events"
 
 import { startWeb } from "./child.testlib.ts"
 import { served } from "./serve.testlib.ts"
@@ -102,11 +107,13 @@ const firstLineOf = (proc: ReturnType<typeof spawn>): Promise<string> =>
     proc.on("exit", (code) => reject(new Error(`helper exited (${code}) without a pid line; it said: ${box}`)))
   })
 
-test("a SIGTERM from anyone but the supervisor is refused and named; the server keeps serving", async () => {
+test("the service refuses a SIGTERM from anyone but its supervisor, names it, and keeps serving", async () => {
   // The guard is Linux-only (the supervisor it recognizes is systemd's
-  // user manager); everywhere else keeps the default disposition.
+  // user manager); everywhere else keeps the default disposition. And it
+  // is the SERVICE's: started here the way systemd starts a unit's process,
+  // with this runner in the supervisor's place as its parent.
   if (process.platform !== "linux") return
-  const server = startWeb({ root: served() })
+  const server = startWeb({ root: served(), asService: true })
   try {
     const url = await server.address()
     const pid = server.pid
@@ -161,4 +168,34 @@ test("a SIGTERM from anyone but the supervisor is refused and named; the server 
     server.kill()
   }
 }, BOUND_MS * 4)
+
+test("a server started any other way obeys a SIGTERM from anyone", async () => {
+  // THE LEFTOVERS' SHAPE: a server started by hand, and a plain `kill` from a
+  // process that is not its parent, which is what a person or an agent sends
+  // to end it. `SYSTEMD_EXEC_PID` is set, to THIS runner's pid, because that is
+  // what a server started from a terminal that lives under some unit inherits:
+  // the variable names an ancestor, never the server, and must not read as
+  // "I am the service".
+  if (process.platform !== "linux") return
+  const server = startWeb({ root: served(), env: { SYSTEMD_EXEC_PID: String(process.pid) } })
+  try {
+    await server.address()
+    const pid = server.pid
+    expect(pid).toBeGreaterThan(0)
+    // The guard arms before the server binds, so by the serving line it has
+    // either said so or never will.
+    expect(server.said()).not.toContain("SIGTERM guard")
+
+    const stranger = spawn("bash", ["-c", `kill -TERM ${pid}`], { stdio: "ignore" })
+    const strangerDone = once(stranger, "exit")
+    expect(stranger.pid).not.toBe(pid)
+    const code = await server.wait(BOUND_MS, "a stranger's TERM to stop a server started by hand")
+    await strangerDone
+    expect(code).toBe(130)
+    expect(server.said()).toContain("olai web: received SIGTERM")
+    expect(server.said()).not.toContain("refused SIGTERM")
+  } finally {
+    server.kill()
+  }
+}, BOUND_MS * 3)
 
