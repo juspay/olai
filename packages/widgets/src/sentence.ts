@@ -1,5 +1,5 @@
 /**
- * THE AGENT'S OWN WORDS — a headline, a title, a caption, a reason — held to
+ * THE AGENT'S OWN WORDS — the sentence on top, a title, a caption, a reason — held to
  * one rule: plain text, within its length, carrying no address and no long
  * number. A sentence is drawn as text and never as a link or markup, so the
  * rule refuses what would only make sense as one, and what a hostile text
@@ -8,7 +8,7 @@
  */
 
 /** The longest each kind of sentence may be, in characters. */
-export const LENGTHS = { headline: 240, why: 140, title: 40, caption: 40 } as const
+export const LENGTHS = { sentence: 240, why: 140, title: 40, caption: 40 } as const
 
 /** Why `text` is refused as the agent's `what`, or `undefined` when it holds. */
 export const refusalOf = (text: string, max: number, what: string): string | undefined => {

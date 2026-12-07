@@ -7,7 +7,7 @@
  *   --wk-alarm, --wk-notice    the marks for `alarm` and `notice`
  *   --wk-wash                  a line's background under the pointer
  *   --wk-size-line, --wk-size-small, --wk-size-caption
- *   --wk-size-headline, --wk-size-focus, --wk-size-count
+ *   --wk-size-lead, --wk-size-large, --wk-size-count
  *   --wk-radius
  */
 .wk-grid { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 18px; color: var(--wk-ink, #1b1b18); }

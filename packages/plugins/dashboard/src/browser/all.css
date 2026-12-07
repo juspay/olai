@@ -15,8 +15,8 @@
   --wk-size-line: var(--text-body);
   --wk-size-small: var(--text-label);
   --wk-size-caption: var(--text-caption);
-  --wk-size-headline: 1.2rem;
-  --wk-size-focus: 1.35rem;
+  --wk-size-lead: 1.2rem;
+  --wk-size-large: 1.35rem;
   --wk-size-count: 1.7rem;
   --wk-radius: var(--radius-control);
 }

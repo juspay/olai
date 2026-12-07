@@ -1,5 +1,7 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
+import { agentLine } from "olai-plugin-dashboard/contract"
+import { NowSeat } from "./browser/agents/NowSeat.tsx"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
@@ -229,6 +231,11 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
+    // ...AND ITS PART OF THE NOW PAGE'S LINE: which agent sorts that page, how
+    // its chat stands and its model. Chat off, and the page names the agent
+    // alone (`olai-plugin-dashboard/contract`'s `agentLine`).
+    yield* (yield* rendererSlots).contribute(agentLine,
+      props => <AgentsProvider value={state.agents}><NowSeat item={props.item} /></AgentsProvider>)
     // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
     // chat IS, and it is already on screen as itself — the row's own face.
     // Drawn as a chip as well it is the same fact twice, spelled as machinery

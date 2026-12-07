@@ -11,7 +11,7 @@ export const READ_CAP = 50
 /** How many lines a plain list draws before its last line. */
 export const PLAIN_CAP = ATTENTION_PLAIN
 
-/** An item as it may leave the server: no `body`, ever. */
+/** An item as the page receives it. */
 export const lineOf = (item: AttentionItem): Line => ({
   id: item.id,
   label: item.label,
@@ -22,13 +22,13 @@ export const lineOf = (item: AttentionItem): Line => ({
   ...(item.held === undefined ? {} : { held: item.held }),
 })
 
-/** One source's reading as the page receives it: its first fifty items, each
- *  without its body. */
+/** One source's reading as the page receives it: its first fifty items. */
 export const sourceOf = (
-  entry: { readonly plugin: string; readonly said: string; readonly href?: string },
+  entry: { readonly plugin: string; readonly key: string; readonly said: string; readonly href?: string },
   reading: AttentionReading,
 ): Source => ({
   plugin: entry.plugin,
+  key: entry.key,
   said: entry.said,
   ...(entry.href === undefined ? {} : { href: entry.href }),
   items: reading.items.slice(0, READ_CAP).map(lineOf),

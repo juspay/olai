@@ -1,0 +1,7 @@
+[
+  { "widget": "list", "args": { "title": "Before the lorry comes", "items": [
+    { "label": "Put the green bin out" },
+    { "label": "Flatten the packing boxes" },
+    { "label": "order the worktop" }
+  ] } }
+]

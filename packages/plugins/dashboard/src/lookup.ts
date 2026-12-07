@@ -11,12 +11,15 @@ import type { Source } from "./wire.ts"
 /** An item as the page holds it, with whether its source holds it shown. */
 export type WaitingItem = Item & { readonly held?: boolean }
 
-export const runIdOf = (plugin: string, id: string): string => `${plugin}:${id}`
+/** An item's id in a run: its list's key and its id within that list, so an
+ *  unnamed list's ids are `<plugin>:<id>` and a named one's
+ *  `<plugin>.<list>:<id>`. */
+export const runIdOf = (key: string, id: string): string => `${key}:${id}`
 
 /** Every line as a kit item, by its run id, in the sources' order. */
 export const itemsOf = (sources: ReadonlyArray<Source>): ReadonlyMap<string, WaitingItem> =>
-  new Map(sources.flatMap((source) => source.items.map((line) => [runIdOf(source.plugin, line.id), {
-    id: runIdOf(source.plugin, line.id),
+  new Map(sources.flatMap((source) => source.items.map((line) => [runIdOf(source.key, line.id), {
+    id: runIdOf(source.key, line.id),
     label: line.label,
     source: source.said,
     ...(line.detail === undefined ? {} : { detail: line.detail }),

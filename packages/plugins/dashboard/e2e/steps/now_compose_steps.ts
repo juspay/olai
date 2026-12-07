@@ -1,0 +1,158 @@
+/**
+ * THE STEPS OF A SORTED NOW PAGE — the widgets the agent's recorded answer
+ * left, read as `data-` facts (`data-widget`, `data-width`, `data-line-id`)
+ * and as the labels a person reads, never as the classes that paint them; the
+ * frame around them; how many sorts the stand-in was asked for; and the
+ * `every` setting.
+ */
+import * as assert from "node:assert";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { selector } from "@olai/web/testlib";
+import { attr, oneLine, POLL_TIMEOUT, PREFS_ROW } from "@olai/tests/harness/world.ts";
+import { showPreferences } from "@olai/tests/harness/preferences.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_FRESH, NOW_HELD, NOW_LINE, NOW_PAGE } from "../selectors.ts";
+
+const WIDGET = `${NOW_PAGE} [data-widget]`;
+
+/** The `every` setting on the plugin's row of `_olai/Settings.olai`. */
+Given("Now sorts every {string}", function (this: OlaiWorld, value: string) {
+  const file = "_olai/Settings.olai";
+  const nodes = existsSync(join(this.scratch(), file)) ? [...this.servedNodes(file)] : [];
+  const row = nodes.find((node) => node.title === "dashboard");
+  if (row) row.custom = { ...(row.custom as object), every: value };
+  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", every: value } });
+  this.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
+});
+
+/** The widgets, in page order, each as `kind width`. */
+Then("Now's widgets are {string}", async function (this: OlaiWorld, wanted: string) {
+  const want = wanted.split(",").map((one) => one.trim());
+  const widgets = this.wholeWindow().locator(WIDGET);
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    seen = await widgets.evaluateAll((all) => all.map((one) => `${one.getAttribute("data-widget")} ${one.getAttribute("data-width")}`));
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `Now's widgets to be ${wanted}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; they are ${JSON.stringify(seen)}`);
+  });
+});
+
+Then("Now shows no widget", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => (await this.wholeWindow().locator(WIDGET).count()) === 0, "Now to show no widget");
+});
+
+/** The labels of the lines widget `n` (from 1) holds, in order. */
+Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: number, labels: string) {
+  const want = labels.split(",").map((one) => one.trim());
+  const widget = this.wholeWindow().locator(WIDGET).nth(n - 1);
+  await this.waitUntil(async () =>
+    JSON.stringify((await widget.locator(".wk-label").allInnerTexts()).map(oneLine)) === JSON.stringify(want),
+  `widget ${n} on Now to hold ${labels}`);
+});
+
+/** ...and the words in it (a headline, a reason, a caption, a count). */
+Then("widget {int} on Now says {string}", async function (this: OlaiWorld, n: number, said: string) {
+  const widget = this.wholeWindow().locator(WIDGET).nth(n - 1);
+  // The words as read, whatever case a stylesheet draws them in.
+  await this.waitUntil(async () => oneLine(await widget.innerText()).toLowerCase().includes(said.toLowerCase()), `widget ${n} on Now to say ${said}`);
+});
+
+/** Two widgets side by side, or one above the other, read off where they are. */
+const boxes = async (world: OlaiWorld, a: number, b: number) => {
+  const widgets = world.wholeWindow().locator(WIDGET);
+  const one = await widgets.nth(a - 1).boundingBox();
+  const two = await widgets.nth(b - 1).boundingBox();
+  assert.ok(one && two, "both widgets to be drawn");
+  return { one, two };
+};
+Then("widgets {int} and {int} on Now share a row", async function (this: OlaiWorld, a: number, b: number) {
+  const { one, two } = await boxes(this, a, b);
+  assert.strictEqual(Math.round(one.y), Math.round(two.y), "the two widgets to start on one line");
+  assert.ok(two.x > one.x + one.width - 1, "the second to stand right of the first");
+});
+Then("widget {int} on Now is above widget {int}", async function (this: OlaiWorld, a: number, b: number) {
+  const { one, two } = await boxes(this, a, b);
+  assert.ok(two.y >= one.y + one.height - 1, "the second widget to start under the first");
+  assert.strictEqual(Math.round(one.x), Math.round(two.x), "the two widgets to share a left edge");
+});
+
+const FRAME: Record<string, string> = {
+  "Waiting on your answer": NOW_HELD,
+  "New since it last looked": NOW_FRESH,
+  "Also waiting": NOW_ALSO,
+};
+/** A section of the frame and its lines, in order. */
+Then("Now's frame lists {string} under {string}", async function (this: OlaiWorld, labels: string, said: string) {
+  const want = labels.split(",").map((one) => one.trim());
+  const section = this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`);
+  await this.waitUntil(async () =>
+    JSON.stringify((await section.locator(`${NOW_LINE} > span:nth-child(2)`).allInnerTexts()).map(oneLine)) === JSON.stringify(want),
+  `Now's frame to list ${labels} under ${said}`).catch(async (error: unknown) => {
+    const page = this.wholeWindow().locator(NOW_PAGE);
+    throw new Error(`${String(error)}; the page reads: ${oneLine((await page.count()) === 0 ? "(no Now page)" : await page.first().innerText())}`);
+  });
+});
+Then("Now's frame has no {string}", async function (this: OlaiWorld, said: string) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`).count()) === 0, `Now's frame to have no ${said}`);
+});
+
+/** HOW MANY SORTS THE STAND-IN WAS ASKED FOR, one line each in the vault. */
+const sorts = (world: OlaiWorld): number => {
+  const file = join(world.scratch(), ".olai-now-runs");
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).length : 0;
+};
+Then("the agent was asked to sort Now {int} time(s)", async function (this: OlaiWorld, count: number) {
+  await this.waitUntil(async () => sorts(this) === count, `the agent to have been asked ${count} time(s)`);
+});
+
+/** THE MODEL, from Now's own line: chat's seat, pressed, then chat's list. */
+When("I change Now's model to {string}", async function (this: OlaiWorld, model: string) {
+  const line = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`);
+  await line.locator(selector(PLUGIN_TESTID.chatNowModel)).click({ timeout: POLL_TIMEOUT });
+  await line.getByRole("button", { name: "Change model", exact: true }).click({ timeout: POLL_TIMEOUT });
+  await line.getByRole("list", { name: "Models", exact: true }).getByRole("button", { name: model, exact: true }).click({ timeout: POLL_TIMEOUT });
+});
+Then("Now's model is {string}", async function (this: OlaiWorld, model: string) {
+  const line = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`);
+  const press = line.locator(selector(PLUGIN_TESTID.chatNowModel));
+  await this.waitUntil(async () => (await press.count()) === 1 || (await line.getByRole("button", { name: "Change model", exact: true }).count()) === 1, "chat's seat on Now's line");
+  if (await press.count() === 1) await press.click();
+  const picker = line.getByRole("button", { name: "Change model", exact: true });
+  await this.waitUntil(async () => (await picker.count()) === 1 && oneLine(await picker.innerText()).includes(model), `Now's model to be ${model}`);
+});
+
+When("I press Now's every", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_EVERY}`).click({ timeout: POLL_TIMEOUT });
+});
+Then("Now's line says {string}", async function (this: OlaiWorld, said: string) {
+  const line = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`);
+  await this.waitUntil(async () => oneLine(await line.innerText()).includes(said), `Now's line to say ${said}`);
+});
+
+/** The note removed by another program, as a person deleting it in a file
+ *  manager would. */
+When("the note {string} is deleted outside olai", function (this: OlaiWorld, note: string) {
+  rmSync(join(this.scratch(), note));
+});
+
+/** THE `every` SETTING AS A PERSON CHANGES IT: in **Preferences**, where the
+ *  plugin's promoted row is (`plugin-dashboard-every`). */
+When("I set Now's every to {string} in the preferences", async function (this: OlaiWorld, value: string) {
+  await showPreferences(this.page);
+  const input = this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", "plugin-dashboard-every")} ${selector(PLUGIN_TESTID.pluginKnob)} input`);
+  await input.fill(value, { timeout: POLL_TIMEOUT });
+  await input.press("Enter");
+});
+
+/** A row's title rewritten on disk, as another writer would leave it. */
+Given("the row {string} is titled {string} in {string}", function (this: OlaiWorld, id: string, title: string, file: string) {
+  const lines = this.servedNodes(file).map((node) => JSON.stringify(node.id === id ? { ...node, title } : node));
+  this.writeServed(file, lines.join("\n"));
+});

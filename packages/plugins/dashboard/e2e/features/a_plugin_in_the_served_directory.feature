@@ -1,0 +1,125 @@
+@scratch:now-plugin
+Feature: A plugin you wrote into the directory puts its own list on Now
+  The Now page lists what is waiting from the plugins this build ships, and
+  core's `Attention` door is open to the other kind too: a folder under
+  `plugins/` that somebody wrote this morning registers one source and gets a
+  heading of its own, in the sources' own order, with no change to olai.
+
+  `plugins/bin-day/` is that folder — two files, no browser half, no slot — and
+  its two lines are invented: no file in the corpus holds them, so a heading
+  carrying them is this plugin's source and nothing else. The corpus carries no
+  consent, so the folder arrives off and unapproved and a person turns it on at
+  its page, which is the only place that press exists.
+
+  The three claims are the three a person meets: the heading arrives while the
+  page is open and what the agent sorts includes its lines; switching the plugin
+  off takes the heading away and leaves the Agenda's standing; and an edit to
+  the source pauses the plugin, which takes the heading away too, because a
+  source belongs to a running plugin.
+
+  Scenario: Turned on, its heading arrives with no reload, and the agent can choose its line
+    Given the agent answers Now with "bin-day"
+    And I open the app
+    And I mark the page
+    # The Agenda is already on the page, so what arrives below is a second
+    # heading rather than the first thing Now has ever drawn.
+    Then Now lists "order the worktop" under "Agenda"
+    And Now has no heading "Bin day"
+
+    When I open another browser tab
+    And I go to the plugin "bin-day"
+    # A folder is a row and not a fiber until somebody decides, and the source
+    # is on its own page because approving is reading.
+    Then the plugin page is "review"
+    And the plugin page's code tabs are "README.md, server.ts"
+    # ...and what the page says it reaches for is read off that source's own
+    # first line, which is the sentence the Attention door carries.
+    And the plugin page says it uses "Puts what is waiting on you on the Now page"
+    When I press the plugin page verb
+    Then the plugin page is "on"
+
+    When I use the original browser tab
+    # THE HEADING ARRIVES WHERE THE PERSON IS. Nothing reloaded, nothing was
+    # pressed in this tab: the source registered, the door pulsed, and the page
+    # drew the list.
+    Then Now lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
+    And the line "Put the green bin out" on Now is marked "notice"
+    And the line "Flatten the packing boxes" on Now says "They go with the paper"
+    And the page has not reloaded
+
+    # ...AND THE AGENT IS HANDED THEM like any other line. The recorded answer
+    # names one of this plugin's lines first and a line of the journal's beside
+    # it, so what the widget holds is a sort across both.
+    When I pick "Claude Code" to sort Now
+    Then Now shows the widgets "list"
+    And Now's "list" widget says "Put the green bin out"
+    And Now's "list" widget says "order the worktop"
+    And there should be no page errors
+
+  Scenario: Switched off, its heading goes and the Agenda's stays
+    Given I open the app
+    And I mark the page
+    When I open another browser tab
+    And I approve the plugin "bin-day"
+    And I use the original browser tab
+    Then Now lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
+
+    When I use the other browser tab
+    And I switch the plugin "bin-day" off on its page
+    Then the plugin page is "off"
+    When I use the original browser tab
+    # EACH LIST BELONGS TO ITS PLUGIN. The one that stopped takes its heading
+    # with it; every other source draws exactly what it drew before.
+    Then Now has no heading "Bin day"
+    And Now lists "order the worktop" under "Agenda"
+    And the page has not reloaded
+    And there should be no page errors
+
+  Scenario: Edited, the plugin pauses and its heading goes with it
+    Given I open the app
+    And I mark the page
+    When I open another browser tab
+    And I approve the plugin "bin-day"
+    And I use the original browser tab
+    Then Now lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
+
+    # AN EDIT IS A FRESH DECISION, and until somebody makes it the plugin is not
+    # running — so neither heading is on the page: not the one that was approved
+    # and not the one the edit writes.
+    When the heading of the plugin "bin-day" is edited to "Bin day, from Monday"
+    Then Now has no heading "Bin day"
+    And Now has no heading "Bin day, from Monday"
+    And Now lists "order the worktop" under "Agenda"
+    And the page has not reloaded
+
+    When I use the other browser tab
+    And I go to the plugin "bin-day"
+    Then the plugin page is "paused"
+    And the plugin page's diff adds "Bin day, from Monday"
+    And there should be no page errors
+
+  Scenario: One plugin's two named lists are two headings, each sorted on its own, and both go with the plugin
+    Given the agent answers Now with "errands"
+    And I open the app
+    And I mark the page
+    When I open another browser tab
+    And I go to the plugin "errands"
+    And I press the plugin page verb
+    Then the plugin page is "on"
+    When I use the original browser tab
+    Then Now lists "Bread, Tiles for the splashback, Wood glue, Sandpaper, Light bulbs" under "Shopping"
+    And Now lists "Return the wrong cabinet doors, Send the tile samples back, Post the warranty card, Mail the spare key, Return the drill bits" under "To post"
+    And the list headed "Shopping" on Now ends with "2 more to buy" linking to "/house.olai"
+    And the list headed "To post" on Now ends with "2 more to post" linking to "/house.olai"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full, tally full"
+    And widget 1 on Now holds "Bread, Return the wrong cabinet doors"
+    And widget 2 on Now says "7 Shopping"
+    And widget 2 on Now says "7 To post"
+    When I use the other browser tab
+    And I switch the plugin "errands" off on its page
+    And I use the original browser tab
+    Then Now has no heading "Shopping"
+    And Now has no heading "To post"
+    And Now shows no widget
+    And the page has not reloaded

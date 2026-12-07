@@ -3,17 +3,13 @@
   "sidebar": {
     "src/browser.tsx": 1
   },
-  "//chat": "The Now page's agent is a chat: the words on its line and in the agent's teaching, the chat page's `/chat/` address, and a test id naming the link to it.",
+  "//chat": "The Now page's agent is a chat: the words on its line, in the agent's teaching and in its refusals, the chat page's `/chat/` address, the plugins panel opened at chat's row, and a test id naming the link to it.",
   "chat": {
-    "src/browser/Page.tsx": 2,
-    "src/message.ts": 2,
-    "src/server.ts": 4,
+    "src/browser/Page.tsx": 3,
+    "src/message.ts": 4,
+    "src/server.ts": 1,
+    "src/sorter.ts": 6,
     "src/testids.ts": 1
-  },
-  "//mail": "The agent is told that a body between the markers is somebody's mail, that it changes no mail, and an example about mail; the page's sentence says it reads your mail.",
-  "mail": {
-    "src/browser/Page.tsx": 1,
-    "src/message.ts": 4
   },
   "//files": "The agent is told to change no files.",
   "files": {

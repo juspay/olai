@@ -294,8 +294,8 @@ yield* (yield* Attention).register({
 })
 ```
 
-- One list per plugin, which leaves with it. A second `register` is refused.
-- `read` never fails: a source that cannot read answers one `notice` item saying so. Run `changed` when it may have moved.
+- One unnamed list per plugin, plus named ones (`list: "bins"`), keyed `<plugin>.<list>`. Each leaves with its own scope; a repeated or misspelled name is refused.
+- `read` never fails: it answers one `notice` item instead. Run `changed` when it moved.
 
 ### offer
 

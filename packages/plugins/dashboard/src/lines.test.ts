@@ -2,33 +2,32 @@ import { expect, test } from "bun:test"
 
 import { openingOf, plainOf, PLAIN_CAP, READ_CAP, sourceOf } from "./lines.ts"
 
-const item = (n: number) => ({ id: `m${n}`, label: `mail ${n}`, detail: "Quote for the worktop", body: `body ${n}` })
-const MAIL = { plugin: "mail", said: "Mail", href: "/mail" }
+const item = (n: number) => ({ id: `m${n}`, label: `letter ${n}`, detail: "Quote for the worktop" })
+const LETTERS = { plugin: "letters", key: "letters", said: "Letters", href: "/letters" }
 
 test("a source's first fifty items reach the page, in its order", () => {
-  const source = sourceOf(MAIL, { items: Array.from({ length: 73 }, (_, n) => item(n)) })
+  const source = sourceOf(LETTERS, { items: Array.from({ length: 73 }, (_, n) => item(n)) })
   expect(source.items.length).toBe(READ_CAP)
   expect(source.items[0]!.id).toBe("m0")
   expect(source.items.at(-1)!.id).toBe("m49")
 })
 
-test("a body never leaves the server", () => {
-  const source = sourceOf(MAIL, { items: [item(1)], rest: "19 more unread in Gmail" })
-  expect(source.items[0]).toEqual({ id: "m1", label: "mail 1", detail: "Quote for the worktop" })
-  expect(JSON.stringify(source)).not.toContain("body")
+test("a line keeps the words its source gave it", () => {
+  const source = sourceOf(LETTERS, { items: [item(1)], rest: "19 more unread letters" })
+  expect(source.items[0]).toEqual({ id: "m1", label: "letter 1", detail: "Quote for the worktop" })
 })
 
 test("a plain list draws five lines, then the source's own last line", () => {
-  const source = sourceOf(MAIL, { items: Array.from({ length: 24 }, (_, n) => item(n)), rest: "19 more unread in Gmail" })
+  const source = sourceOf(LETTERS, { items: Array.from({ length: 24 }, (_, n) => item(n)), rest: "19 more unread letters" })
   const plain = plainOf(source)
   expect(plain.shown.map((line) => line.id)).toEqual(["m0", "m1", "m2", "m3", "m4"])
   expect(plain.shown.length).toBe(PLAIN_CAP)
-  expect(plain.last).toBe("19 more unread in Gmail")
+  expect(plain.last).toBe("19 more unread letters")
 })
 
 test("with no words of its own, the last line counts what is left; five or fewer have none", () => {
-  expect(plainOf(sourceOf(MAIL, { items: Array.from({ length: 8 }, (_, n) => item(n)) })).last).toBe("3 more")
-  expect(plainOf(sourceOf(MAIL, { items: Array.from({ length: 5 }, (_, n) => item(n)) })).last).toBeUndefined()
+  expect(plainOf(sourceOf(LETTERS, { items: Array.from({ length: 8 }, (_, n) => item(n)) })).last).toBe("3 more")
+  expect(plainOf(sourceOf(LETTERS, { items: Array.from({ length: 5 }, (_, n) => item(n)) })).last).toBeUndefined()
 })
 
 test("a line opens inside olai, in a new browser tab, or not at all", () => {

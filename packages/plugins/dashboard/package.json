@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./contract": "./src/index.ts",
     "./wire": "./src/wire.ts",
+    "./read-tool": "./src/read-tool.ts",
     "./server": "./src/server.ts",
     "./browser": "./src/browser.tsx",
     "./testids": "./src/testids.ts",
@@ -30,7 +31,8 @@
     "olai-plugin-ui-renderer": "workspace:*",
     "olai-plugin-sidebar": "workspace:*",
     "@olai/ops": "workspace:*",
-    "@olai/widgets": "workspace:*"
+    "@olai/widgets": "workspace:*",
+    "olai-plugin-plugin-inspector": "workspace:*"
   },
   "devDependencies": {
     "@olai/tests": "workspace:*"

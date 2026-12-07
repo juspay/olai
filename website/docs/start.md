@@ -21,8 +21,9 @@ and make it a git repository.[^repo]
 nix run github:juspay/olai -- web ~/notes
 ```
 
-The command prints one line for each thing the server does. The line that says
-`serving` carries the web address to open in a browser.[^serving]
+The line that says `serving` carries the web address to open in a
+browser.[^serving] olai opens on [Now](plugins/dashboard.md), which gathers
+what is waiting on you.
 
 ## 3. Write a line
 

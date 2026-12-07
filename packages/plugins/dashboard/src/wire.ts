@@ -3,8 +3,7 @@
  * may ask.
  *
  * One cell, `now`: every source the `Attention` door holds, in its order, each
- * with at most fifty of its items (never a `body`: this schema has no field to
- * carry one), and how the sorting agent stands — which agent, whether a sort is
+ * with at most fifty of its items, and how the sorting agent stands — which agent, whether a sort is
  * running, the last dashboard it composed and the last failure. Three
  * procedures: pick an agent, refresh, and a page saying it is open on a day.
  */
@@ -27,9 +26,12 @@ export const Line = Schema.Struct({
 })
 export type Line = typeof Line.Type
 
-/** One source: its heading, where its whole list is, and its lines. */
+/** One source: who owns it, its identity (the plugin's name, or
+ *  `<plugin>.<list>` for a named list), its heading, where its whole list is,
+ *  and its lines. */
 export const Source = Schema.Struct({
   plugin: Schema.String,
+  key: Schema.String,
   said: Schema.String,
   href: Schema.optionalKey(Schema.String),
   items: Schema.Array(Line),
@@ -55,6 +57,9 @@ export const Sorted = Schema.Struct({
 export type Sorted = typeof Sorted.Type
 
 export const Now = Schema.Struct({
+  /** Moves on every change, so a page can take the value whole rather than
+   *  read every field of it in one place. */
+  version: Schema.Number,
   /** `false` until the sources were read once. */
   read: Schema.Boolean,
   sources: Schema.Array(Source),
@@ -74,6 +79,7 @@ export const Now = Schema.Struct({
 export type Now = typeof Now.Type
 
 export const NOTHING_READ: Now = {
+  version: 0,
   read: false, sources: [], engines: [], agent: null, sorting: null, sorted: null, failed: null, every: "15m", paused: false,
 }
 

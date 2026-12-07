@@ -298,6 +298,27 @@ accident.
 
 One outline and one note, for the Now page's features under `packages/plugins/dashboard/e2e/`. `worktop` is a `todo` dated `2026-08-09`, so it is late on every day this suite runs; the other two kitchen rows are undated until a scenario writes today's date onto one, which is how a row comes to be due today. `demo` is done and never owed. `cabinets.md` is a note a chat can belong to. Scenarios here are `@scratch:now`, because an agent and a person both write.
 
+## `now-plugin/` — a plugin the vault defines, with a list of its own on Now
+
+`house.olai` is `now/`'s outline, so `worktop` is late on every day this suite
+runs and the Agenda has a heading before this plugin has one. Beside it is
+`plugins/bin-day/`, two files, for
+`packages/plugins/dashboard/e2e/features/a_plugin_in_the_served_directory.feature`.
+
+The plugin is the OTHER half of what core's `Attention` door is for: the Now
+page lists what is waiting from the plugins a build ships, and this is a folder
+somebody wrote into their own directory this morning doing exactly the same
+thing — one `register` call in `server.ts`, no browser half, no slot, and two
+lines of invented data (`Put the green bin out`, `Flatten the packing boxes`)
+that no file in the corpus holds. `read` is handed the day the page is drawn
+for and stamps each line with it, which is why the source needs no clock.
+
+**There is no consent anywhere in the corpus** — no `_olai/Settings.olai` — so
+the folder arrives off and unapproved, like `morning-agenda/` and `plugins/`,
+and a scenario that wants the heading on the page presses **Turn on** on the
+plugin's own page. Scenarios are `@scratch:now-plugin`, because approving
+writes the settings file and one scenario edits `server.ts` to pause the plugin.
+
 ## `broken/` — two broken files and a healthy one
 
 - `pantry.olai:3` — an unquoted key, so the line is not JSON (`not-json`).

@@ -22,12 +22,10 @@
  */
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
 import { inMemoryStore } from "@kolu/surface/server"
-import { markdownIn, type Reading, sessionIn, UsageFailure } from "@olai/format"
-import { calls, type Tool } from "@olai/ops"
+import { markdownIn, type Reading, sessionIn } from "@olai/format"
 import type { Configuration } from "@olai/plugin-api/configuration"
 import {
   Attention,
-  type AttentionItem,
   Clock,
   ConfigurationWatch,
   ConversationsWatch,
@@ -38,25 +36,20 @@ import {
   Vault,
   WatchingWatch,
 } from "@olai/plugin-api/services"
-import { accept, CATALOGUE, type Draft, toolsOf } from "@olai/widgets"
-import { Effect, Queue, Schema, Stream } from "effect"
+import { CATALOGUE } from "@olai/widgets"
+import { Effect, Queue, Stream } from "effect"
 
 import { NOTE } from "./index.ts"
-import { sourceOf } from "./lines.ts"
-import { itemsOf, lookupOf } from "./lookup.ts"
-import { fingerprintOf, messageOf, type Reading as Read, TEACH } from "./message.ts"
-import { localDay } from "./reading.ts"
-import { Config, DEFAULT_EVERY, everyMillis } from "./settings.ts"
-import { faces, name, NOTHING_READ, type Now, type Sorted, type Source, surface } from "./wire.ts"
+import { Config, everyMillis } from "./settings.ts"
+import { makeSorter, type Sorter } from "./sorter.ts"
+import { outsideOf } from "./outside.ts"
+import { readToolFor } from "./read-tool.ts"
+import { toolsFor } from "./tools.ts"
+import { faces, name, NOTHING_READ, type Now, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
 export { Config } from "./settings.ts"
 
-/** A day with no Now page opened pauses the timer. */
-const PAUSE_AFTER = 24 * 3_600_000
-/** How many sent-body records are kept. */
-const SENT_KEPT = 500
-const NOTE_ITEM = { kind: "note" as const, path: NOTE }
 const NOTE_TEXT = [
   "# Now",
   "",
@@ -64,33 +57,6 @@ const NOTE_TEXT = [
   "Write here what matters to you: what this week is about, who is urgent, what can always wait.",
   "",
 ].join("\n")
-
-/** A refusal's own sentence, whichever shape the provider gave it. */
-const reasonOf = (failure: unknown): string =>
-  typeof failure === "object" && failure !== null && "reason" in failure && typeof failure.reason === "string"
-    ? failure.reason
-    : String(failure)
-
-interface Run {
-  readonly token: string
-  readonly at: string
-  readonly sources: ReadonlyArray<Source>
-  readonly fingerprint: string
-  draft: Draft
-}
-
-/** What this plugin keeps between restarts. */
-const Kept = Schema.Struct({
-  sorted: Schema.optionalKey(Schema.NullOr(Schema.Struct({
-    widgets: Schema.Array(Schema.Struct({ kind: Schema.String, width: Schema.Literals(["full", "half"]), data: Schema.Unknown })),
-    at: Schema.String,
-    known: Schema.Array(Schema.String),
-    count: Schema.Number,
-    fingerprint: Schema.String,
-  }))),
-  sent: Schema.optionalKey(Schema.Array(Schema.String)),
-  opened: Schema.optionalKey(Schema.NullOr(Schema.String)),
-})
 
 export default definePlugin({
   name,
@@ -107,215 +73,67 @@ export default definePlugin({
     const vault = yield* Vault
     const watching = yield* WatchingWatch
 
-    const kept = Schema.decodeUnknownOption(Kept)((yield* local.load) ?? {})
-    let sorted: (Sorted & { readonly fingerprint: string }) | null = kept._tag === "Some" ? kept.value.sorted ?? null : null
-    let sent: ReadonlyArray<string> = kept._tag === "Some" ? kept.value.sent ?? [] : []
-    let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? clock.now()
-    const save = Effect.catch(
-      Effect.suspend(() => local.save({ sorted, sent, opened })),
-      (refusal) => Effect.logWarning(`dashboard: what Now holds could not be saved: ${String(refusal)}`),
-    )
-
-    let readings: ReadonlyArray<Read> = []
-    let sources: ReadonlyArray<Source> = []
-    let read = false
-    let day: string | undefined
-    let every = DEFAULT_EVERY
-    let tie: { readonly engine: string; readonly session: string | null } | null = null
-    let run: Run | null = null
-    let lastRun = 0
-    let failed: { readonly at: string; readonly said: string } | null = null
-    let noteHeld = false
-
-    /** THE CELL'S TWO WRITERS, one at a time (`olai-plugin-mail`'s server half
-     *  argues the arrangement). */
+    /** THE CELL'S TWO WRITERS, one at a time: the store until the surface is
+     *  published, the published cell after. */
     const store = inMemoryStore<Now>(NOTHING_READ)
     let ctx: { readonly cells: { readonly now: { readonly set: (value: Now) => void } } } | undefined
-    const now = (): Now => {
-      const door = chats.current()
-      const engines = door?.engines() ?? []
-      return {
-        read,
-        sources,
-        engines: [...engines],
-        agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
-        sorting: run?.at ?? null,
-        sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, known: sorted.known, count: sorted.count },
-        failed,
-        every,
-        paused: Date.parse(clock.now()) - Date.parse(opened) > PAUSE_AFTER,
-      }
-    }
     const paint = (): void => {
-      const value = now()
+      const value = sorter.view()
       if (ctx === undefined) store.set(value)
       else ctx.cells.now.set(value)
     }
-
-    const dayNow = () => day ?? localDay(clock.now())
-    const readAll = Effect.gen(function*() {
-      const at = dayNow()
-      const answered = yield* Effect.forEach(attention.current(), (entry) =>
-        Effect.map(entry.read(at), (reading) => ({ entry, reading })), { concurrency: "unbounded" })
-      readings = answered.map(({ entry, reading }) => ({ plugin: entry.plugin, said: entry.said, items: reading.items.slice(0, 50) }))
-      sources = answered.map(({ entry, reading }) => sourceOf(entry, reading))
-      read = true
-      paint()
+    const sorter: Sorter = makeSorter({
+      now: clock.now,
+      entries: attention.current,
+      door: chats.current,
+      kept: yield* local.load,
+      save: (kept) => Effect.catch(local.save(kept),
+        (refusal) => Effect.logWarning(`dashboard: what Now holds could not be saved: ${String(refusal)}`)),
+      createNote: Effect.catch(gate.run({ op: "create-doc", file: NOTE, text: NOTE_TEXT }, "web"), () => Effect.void),
+      keeps: name,
+      catalogue: CATALOGUE,
+      changed: () => paint(),
     })
 
-    const fail = (said: string) => Effect.sync(() => {
-      failed = { at: clock.now(), said }
-      run = null
-      paint()
-    })
-
-    /** START A SORT: a token, a snapshot, and one message into the Now chat —
-     *  its first, through `open`, when the chat has none yet. */
-    const start = (engine: string | null) => Effect.gen(function*() {
-      const door = chats.current()
-      if (door === undefined) return yield* fail("No agent is set up: the chat plugin is off.")
-      const token = crypto.randomUUID()
-      const taken = new Date(clock.now())
-      const time = `${String(taken.getHours()).padStart(2, "0")}:${String(taken.getMinutes()).padStart(2, "0")}`
-      const message = messageOf(token, { day: dayNow(), time }, readings, new Set(sent))
-      run = { token, at: clock.now(), sources, fingerprint: fingerprintOf(readings), draft: [] }
-      lastRun = Date.parse(clock.now())
-      failed = null
-      paint()
-      sent = [...sent, ...message.sent].slice(-SENT_KEPT)
-      yield* save
-      if (engine !== null) {
-        if (!noteHeld) {
-          yield* Effect.catch(gate.run({ op: "create-doc", file: NOTE, text: NOTE_TEXT }, "web"), () => Effect.void)
-        }
-        const opened = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message.text, teach: TEACH, readOnly: { keeps: name } }))
-        const refusal = opened._tag === "Success" ? opened.success.refusal : reasonOf(opened.failure)
-        if (refusal !== null) return yield* fail(refusal)
-        return
-      }
-      const said = yield* door.say({ about: NOTE_ITEM, text: message.text })
-      if (!said) yield* fail("The Now chat could not be reached; open it from the chat link and try again.")
-    })
-
-    /** May the timer start a sort now? */
-    const mayStart = (): boolean => {
-      const ms = everyMillis(every)
-      if (ms === null || ms === undefined) return false
-      if (tie === null || run !== null || chats.current() === undefined) return false
-      if (Date.parse(clock.now()) - Date.parse(opened) > PAUSE_AFTER) return false
-      if (Date.parse(clock.now()) - lastRun < ms) return false
-      return fingerprintOf(readings) !== (sorted?.fingerprint ?? "")
-    }
-
+    /** THE TIMER: a tick on the interval, on a source's change, on a page
+     *  opening and on a changed setting — one fiber, so ticks never overlap. */
     const wakes = yield* Queue.sliding<void>(1)
     const wake = Queue.offer(wakes, undefined)
-    const tick = Effect.gen(function*() {
-      yield* readAll
-      if (mayStart()) yield* start(null)
-    })
     yield* Effect.forkScoped(Effect.forever(Effect.gen(function*() {
-      yield* tick
-      const ms = everyMillis(every)
-      const timer = ms === null || ms === undefined ? Effect.never : Effect.sleep(ms)
-      yield* Effect.raceFirst(timer, Queue.take(wakes))
+      yield* sorter.tick
+      const ms = everyMillis(sorter.every())
+      yield* Effect.raceFirst(ms === null || ms === undefined ? Effect.never : Effect.sleep(ms), Queue.take(wakes))
     })))
     yield* Effect.forkScoped(Stream.runForEach(attention.changes, () => wake))
 
-    /** THE `every` SETTING, followed live; a change re-arms the timer. */
-    const follow = (value: Configuration | undefined) => Effect.gen(function*() {
-      if (value === undefined) return
-      const said = value.rows.get(name)?.config["every"]
-      const next = typeof said === "string" && everyMillis(said) !== undefined ? said : DEFAULT_EVERY
-      if (next === every) return
-      every = next
-      paint()
-      yield* wake
-    })
+    /** THE `every` SETTING, followed live. */
+    const follow = (value: Configuration | undefined) =>
+      value !== undefined && sorter.setEvery(value.rows.get(name)?.config["every"]) ? wake : Effect.void
     yield* follow(configuration.current())
     yield* Effect.forkScoped(Stream.runForEach(configuration.changes, follow))
 
     /** WHICH AGENT: the note's own tie, read off each revision. */
     yield* vault.revision((revision: { readonly value: Reading }) => Effect.sync(() => {
       const note = markdownIn(revision.value.set).find((one) => one.path === NOTE)
-      noteHeld = note !== undefined
       const value = note?.props["chat-agent-session"]
-      const next = typeof value === "string" ? sessionIn(value) : null
-      if (JSON.stringify(next) === JSON.stringify(tie)) return
-      tie = next
-      paint()
+      sorter.tieTo(typeof value === "string" ? sessionIn(value) : null, note !== undefined)
     }))
 
-    /** THE TURN'S END IS THE VERDICT. */
-    yield* Effect.forkScoped(Stream.runForEach(watching.seen, (event) => Effect.gen(function*() {
-      if (event.kind !== "turn" || event.status !== "done" || run === null || tie === null) return
-      if (event.agent !== tie.engine || (tie.session !== null && event.session !== tie.session)) return
-      const finished = run
-      if (finished.draft.length === 0) {
-        return yield* fail("The agent finished without sending a widget olai could show.")
-      }
-      sorted = {
-        widgets: finished.draft,
-        at: clock.now(),
-        known: [...itemsOf(finished.sources).keys()],
-        count: itemsOf(finished.sources).size,
-        fingerprint: finished.fingerprint,
-      }
-      run = null
-      failed = null
-      paint()
-      yield* save
-    })))
-
-    /** THE WIDGET TOOLS — one per widget in the kit's catalogue, each taking the
-     *  run's token. Refused calls leave the draft as it was. */
-    const tools: ReadonlyArray<Tool> = toolsOf(CATALOGUE).map((tool) => calls(
-      tool.name,
-      tool.title,
-      `${tool.description} Pass the run token from the message as run. Optional width: full (default) or half; two halves sit side by side.`,
-      Schema.Struct({ run: Schema.String, ...tool.input.fields }),
-      true,
-      (_client: unknown, args: { readonly run: string } & Record<string, unknown>) => Effect.suspend(() => {
-        if (run === null || args.run !== run.token) {
-          return Effect.fail(new UsageFailure({ reason: "This is not the current Now run's token; only the run olai just sent may compose the page." }))
-        }
-        const { run: _token, ...input } = args
-        const answer = accept(CATALOGUE, run.draft, tool.name, input, lookupOf(run.sources, dayNow()))
-        if (!answer.ok) return Effect.fail(new UsageFailure({ reason: answer.refused }))
-        run.draft = answer.draft
-        return Effect.succeed({ accepted: true, widgets: answer.draft.length })
-      }),
-    ))
+    yield* Effect.forkScoped(Stream.runForEach(watching.seen, sorter.seen))
 
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      tools,
+      tools: [...toolsFor(CATALOGUE, sorter), readToolFor(() => outsideOf(sorter.view(), CATALOGUE, sorter.today(), sorter.readAt()))],
       deps: {
         cells: { now: { store } },
         procedures: {
           agent: {
-            pick: ({ input }) => Effect.gen(function*() {
-              if (run !== null) return { refused: "A sort is already running." }
-              yield* readAll
-              yield* start(input.engine)
-              return { refused: failed?.said ?? null }
-            }),
-            refresh: () => Effect.gen(function*() {
-              if (run !== null) return { refused: "A sort is already running." }
-              if (tie === null) return { refused: "Pick an agent first." }
-              yield* readAll
-              yield* start(null)
-              return { refused: failed?.said ?? null }
-            }),
+            pick: ({ input }) => Effect.map(sorter.pick(input.engine), (refused) => ({ refused })),
+            refresh: () => Effect.map(sorter.refresh, (refused) => ({ refused })),
           },
           page: {
-            opened: ({ input }) => Effect.gen(function*() {
-              day = /^\d{4}-\d{2}-\d{2}$/.test(input.day) ? input.day : undefined
-              opened = clock.now()
-              yield* save
-              yield* wake
-              return {}
-            }),
+            opened: ({ input }) => Effect.as(Effect.andThen(sorter.opened(input.day), wake), {}),
           },
         },
       } satisfies ImplementSurfaceDeps<typeof surface.spec>,
@@ -326,6 +144,3 @@ export default definePlugin({
     })
   }),
 })
-
-/** The type a source's full reading carries on the server, bodies included. */
-export type { AttentionItem }

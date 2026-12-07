@@ -2,6 +2,9 @@
   "capture": {
     "src/main.ts": 7
   },
+  "dashboard": {
+    "src/main.ts": 1
+  },
   "files": {
     "src/main.ts": 2
   },

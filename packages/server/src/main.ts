@@ -56,7 +56,7 @@ import { dialOlai, endpointFlags } from "./dial.ts"
 import { dieWithParent } from "./dieWithParent.ts"
 import { AGENT_SIBLINGS } from "@olai/bundle/agent-face"
 import type { Tool } from "@olai/ops"
-import { remoteFrom } from "@olai/bundle/remote"
+import { changes, remoteFrom } from "@olai/bundle/remote"
 import { serve } from "./serve.ts"
 import { installSigtermGuard } from "@olai/sigterm"
 
@@ -165,7 +165,10 @@ const POSITIONALS: Readonly<Record<string, ReadonlyArray<string>>> = {
 const annotationsFor = (row: string, tools: ReadonlyArray<Tool>) =>
   Object.fromEntries(tools.map((tool) => [tool.name, {
     ...(POSITIONALS[`${row}_${tool.name}`] === undefined ? {} : { positional: POSITIONALS[`${row}_${tool.name}`] }),
-    ...(tool.kind === "read" ? {} : { render: wrote }),
+    // `changes`, and not `kind === "read"`: a surface verb says so with its own
+    // `mutates`, and `dashboard read` is one — it would otherwise print a
+    // write's one line over an answer that wrote nothing.
+    ...(changes(tool) ? { render: wrote } : {}),
   }]).filter(([, one]) => Object.keys(one as object).length > 0))
 
 /**
@@ -205,6 +208,7 @@ const HELP = {
     { title: "Outlines and documents", verbs: ["outlines", "markdown"] },
     { title: "Search", verbs: ["search"] },
     { title: "Files", verbs: ["files", "trash"] },
+    { title: "The Now page", verbs: ["dashboard"] },
     // What the vault IS, rather than what is in it: how it is recorded, what is
     // wrong with it, and the plugins it defines.
     { title: "The vault itself", verbs: ["vault", "git", "vault-plugins"] },

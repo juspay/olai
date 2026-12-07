@@ -8,6 +8,7 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 
 | Section | What it lists |
 | --- | --- |
+| **Now** | What is waiting on you ([Now](plugins/dashboard.md)) |
 | **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
 | **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
 | **Pinned** | Pages you pinned |
@@ -16,7 +17,7 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 | **Plugins** | The plugins this directory has |
 | **Trash** | Rows you put away |
 
-`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings forward the tab showing it.[^places]
+`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings its tab forward.[^places]
 
 ## Move between panes
 
@@ -28,7 +29,7 @@ Pinned pages sit between **Chats** and **Files**. You can pin a row's page, a do
 
 ## Keep several pages open
 
-On a desktop, tabs stand in the header and `Cmd` + `Shift` + `O` opens a new one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
+On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
 
 ## Use the palette, and capture a line
 

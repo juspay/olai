@@ -8,19 +8,21 @@
  * per source with its plain list.
  */
 import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
-import { CATALOGUE, placedOf, shownOf } from "@olai/widgets"
+import { CATALOGUE } from "@olai/widgets"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { Dynamic, type JSX } from "@solidjs/web"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
 import type { AgentLineProps } from "../index.ts"
 import { NOTE } from "../index.ts"
 import { openingOf, plainOf } from "../lines.ts"
-import { itemsOf, lookupOf, type WaitingItem } from "../lookup.ts"
+import { frameOf } from "../frame.ts"
+import type { WaitingItem } from "../lookup.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { Now, Source } from "../wire.ts"
 import { Line } from "./Line.tsx"
+import { panelDoor } from "./panel-door.ts"
 
 export const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const BUTTON = "rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
@@ -42,7 +44,7 @@ const Link: LinkComponent = (props) => {
 function PlainList(props: { readonly source: Source }) {
   const plain = () => plainOf(props.source)
   return (
-    <section class="mt-4 mb-6" data-testid={TESTID.nowSource} data-plugin={props.source.plugin}>
+    <section class="mt-4 mb-6" data-testid={TESTID.nowSource} data-plugin={props.source.plugin} data-list={props.source.key}>
       <h2 class={HEADING}>{props.source.said}</h2>
       <ul class="m-0 list-none p-0">
         <For each={plain().shown} keyed={(line) => line.id}>{(line) => <li><Line line={line()} /></li>}</For>
@@ -91,10 +93,13 @@ function AgentLine(props: {
   const items = () => props.now.sources.reduce((sum, source) => sum + source.items.length, 0)
   const LINE = "relative mb-2 flex flex-wrap items-center gap-2 border-y border-rule py-2 text-label text-muted mx-2"
   return (
-    <Show when={props.now.agent} fallback={
+    <Show when={props.now.agent !== null} fallback={
       <Show when={props.now.engines.length > 0} fallback={
         <div class={LINE} data-testid={TESTID.nowAgentLine} data-state="no-agent">
           <span class="text-ink">No agent is set up</span>
+          <Show when={panelDoor()}>{(door) =>
+            <button type="button" class={BUTTON} data-testid={TESTID.nowOpenPlugins} onClick={() => door().open("chat")}>Open plugins</button>}
+          </Show>
           <span class="h-px flex-1 bg-rule" aria-hidden="true" />
           <span>The lists below are not sorted</span>
         </div>
@@ -108,28 +113,30 @@ function AgentLine(props: {
           <button type="button" disabled={props.asking || chosen() === undefined} data-testid={TESTID.nowSort}
             class="flex h-8 shrink-0 items-center justify-center rounded-control border border-transparent bg-accent px-3 text-label font-semibold text-paper hover:opacity-90"
             onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Sort this page</button>
-          <span class="basis-full">Reads what is listed below, the text of your mail and your note <span class="font-mono text-caption">{NOTE}</span>. Sorts {everySaid(props.now.every)}, also while this page is closed.</span>
+          <span class="basis-full">Reads what is listed below and your note <span class="font-mono text-caption">{NOTE}</span>. Sorts {everySaid(props.now.every)}, also while this page is closed.</span>
         </div>
       </Show>
     }>
-      {(agent) => (
+      {(
         <div class={LINE} data-testid={TESTID.nowAgentLine} data-state={props.now.sorting !== null ? "sorting" : props.now.failed !== null ? "failed" : "sorted"}>
-          <Show when={props.seat} fallback={<span class="text-ink">{agent().name}</span>}>
+          <Show when={props.seat} fallback={<span class="text-ink" data-testid={TESTID.nowAgentName}>{props.now.agent?.name}</span>}>
             {(seat) => <Dynamic component={seat()} item={{ kind: "note", path: NOTE }} />}
           </Show>
           <span data-testid={TESTID.nowStanding}>
             <Show when={props.now.sorting === null} fallback={<>Working… reading {items()} items</>}>
-              <Show when={props.now.failed} fallback={
-                <Show when={props.now.sorted} fallback={<>Not sorted yet</>}>
-                  {(sorted) => <>Sorted {agoOf(sorted().at, Date.now())} · {sorted().count} items</>}
-                </Show>
+              <Show when={props.now.failed === null} fallback={
+                <><span class="text-doing">Could not update at {clockOf(props.now.failed?.at ?? "")}.</span> {props.now.failed?.said}</>
               }>
-                {(failed) => <><span class="text-doing">Could not update at {clockOf(failed().at)}.</span> {failed().said}</>}
+                <Show when={props.now.sorted !== null} fallback={<>Not sorted yet</>}>
+                  <>Sorted {agoOf(props.now.sorted?.at ?? "", Date.now())} · {props.now.sorted?.count} items</>
+                </Show>
               </Show>
             </Show>
           </span>
           <span class="h-px flex-1 bg-rule" aria-hidden="true" />
-          <span class="px-1.5">{everySaid(props.now.every)}</span>
+          <Show when={panelDoor()} fallback={<span class="px-1.5" data-testid={TESTID.nowEvery}>{everySaid(props.now.every)}</span>}>
+            {(door) => <button type="button" class={BUTTON} data-testid={TESTID.nowEvery} onClick={() => door().open("dashboard")}>{everySaid(props.now.every)}</button>}
+          </Show>
           <button type="button" class={BUTTON} data-testid={TESTID.nowRefresh} disabled={props.asking || props.now.sorting !== null}
             onClick={() => props.refresh()}>{props.now.failed !== null ? "Try again" : "Refresh"}</button>
           <a class={`${BUTTON} no-underline`} href={`/chat/${NOTE}`} data-testid={TESTID.nowOpenChat}>Open chat ›</a>
@@ -154,30 +161,14 @@ export function NowPage(props: {
     void work().then((said) => setRefused(said), (error) => setRefused(String(error))).finally(() => setAsking(false))
   }
   const sources = () => props.now().sources.filter((source) => source.items.length > 0)
-  const lookup = createMemo(() => lookupOf(props.now().sources, props.today()))
-  const shown = createMemo(() => {
-    const sorted = props.now().sorted
-    return sorted === null ? null : shownOf(CATALOGUE, sorted.widgets, lookup())
-  })
-  /** The frame around a dashboard: held lines no widget shows, what is new
-   *  since the sort, and each source's count of lines no widget shows. */
-  const frame = createMemo(() => {
-    const widgets = shown()
-    if (widgets === null) return null
-    const placed = new Set(placedOf(widgets).map((one) => one.id))
-    const items = [...itemsOf(props.now().sources).values()]
-    const known = new Set(props.now().sorted?.known ?? [])
-    const held = items.filter((item) => item.held === true && !placed.has(item.id))
-    const fresh = items.filter((item) => !known.has(item.id) && !placed.has(item.id) && item.held !== true)
-    const also = props.now().sources.map((source) => ({
-      source,
-      count: source.items.filter((line) => {
-        const id = `${source.plugin}:${line.id}`
-        return !placed.has(id) && !(line.held === true) && known.has(id)
-      }).length,
-    })).filter((one) => one.count > 0)
-    return { held, fresh, also, empty: widgets.length === 0 }
-  })
+  // THE FRAME IS A FUNCTION OF THE WHOLE VALUE, so it takes the value whole:
+  // it tracks the version the server moves on every change and reads the rest
+  // untracked, rather than subscribing to every line of every list.
+  const whole = createMemo(() => {
+    props.now().version
+    return untrack(() => snapshot(props.now()))
+  }, { equals: false })
+  const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today()))
   const lineOf = (item: WaitingItem) => ({
     id: item.id, label: item.label,
     ...(item.detail === undefined ? {} : { detail: item.detail }),
@@ -194,35 +185,35 @@ export function NowPage(props: {
         <AgentLine now={props.now()} seat={props.seat()} asking={asking()}
           pick={(engine) => ask(() => props.pick(engine))} refresh={() => ask(props.refresh)} />
         <Show when={refused()}>{(said) => <p class="m-0 px-2 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
-        <Show when={frame()} fallback={
+        <Show when={frame() !== null} fallback={
           <>
             <Show when={props.now().read && sources().length === 0}>
               <Empty line="Nothing needs you right now." />
             </Show>
-            <For each={sources()} keyed={(source) => source.plugin}>{(source) => <PlainList source={source()} />}</For>
+            <For each={sources()} keyed={(source) => source.key}>{(source) => <PlainList source={source()} />}</For>
           </>
         }>
-          {(held) => <>
-            <Show when={held().held.length > 0}>
+          {<>
+            <Show when={frame()!.held.length > 0}>
               <Section said="Waiting on your answer" testid={TESTID.nowHeld}>
-                <For each={held().held} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
+                <For each={frame()!.held} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
               </Section>
             </Show>
-            <Show when={held().empty}>
+            <Show when={frame()!.shown.length === 0}>
               <Empty line="Nothing needs you right now." />
             </Show>
             <div class="mx-2 now-widgets">
-              <WidgetGrid shown={shown() ?? []} drawings={DRAWINGS} Link={Link} />
+              <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} />
             </div>
-            <Show when={held().fresh.length > 0}>
+            <Show when={frame()!.fresh.length > 0}>
               <Section said="New since it last looked" testid={TESTID.nowFresh}>
-                <For each={held().fresh} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
+                <For each={frame()!.fresh} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
               </Section>
             </Show>
-            <Show when={held().also.length > 0}>
+            <Show when={frame()!.also.length > 0}>
               <Section said="Also waiting" testid={TESTID.nowAlso}>
-                <For each={held().also} keyed={(one) => one.source.plugin}>{(one) =>
-                  <li><Line line={{ id: one().source.plugin, label: one().source.said, detail: `${one().count} more`, ...(one().source.href === undefined ? {} : { href: one().source.href }) }} /></li>}
+                <For each={frame()!.also} keyed={(one) => one.source.key}>{(one) =>
+                  <li><Line line={{ id: one().source.key, label: one().source.said, detail: `${one().count} waiting`, ...(one().source.href === undefined ? {} : { href: one().source.href }) }} /></li>}
                 </For>
               </Section>
             </Show>

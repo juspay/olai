@@ -10,6 +10,7 @@
  */
 import { clientOf, Clocks, definePlugin, Slots, Wired } from "@olai/plugin-api"
 import { frontPage } from "olai-plugin-navigation/contract"
+import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import type {} from "olai-plugin-sidebar/slots"
 import { Effect } from "effect"
@@ -17,6 +18,7 @@ import { createEffect, createRoot, runWithOwner } from "solid-js"
 
 import { NowEntry, NowRail } from "./browser/Entry.tsx"
 import { NowPage } from "./browser/Page.tsx"
+import { holdPanelDoor } from "./browser/panel-door.ts"
 import { agentLine } from "./index.ts"
 import { name, NOTHING_READ, surface } from "./wire.ts"
 
@@ -60,3 +62,12 @@ export default definePlugin({
     yield* (yield* Slots).register("sidebar.entry", { place: "top", body: NowEntry, rail: NowRail })
   }),
 })
+
+export const components = {
+  /** THE PLUGINS PANEL'S DOOR, declared: a component of its own so the page
+   *  stands with no inspector mounted, and its presses are words then. */
+  panel: definePlugin({ name: "panel", needs: [configurationPanel], apply: Effect.gen(function*() {
+    const panel = yield* configurationPanel
+    yield* Effect.acquireRelease(Effect.sync(() => holdPanelDoor(panel)), (stop) => Effect.sync(stop))
+  }) }),
+}

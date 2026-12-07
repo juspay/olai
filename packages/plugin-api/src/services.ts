@@ -868,8 +868,6 @@ export interface AttentionItem {
   readonly at?: string
   /** `true`: always shown, whatever a sorting agent composed. */
   readonly held?: boolean
-  /** For a sorting agent only: never drawn, never sent to a browser. */
-  readonly body?: string
 }
 /** One source's reading. `rest` is the plain list's last line, drawn after its
  *  first {@link ATTENTION_PLAIN} lines, in the plugin's own words. */

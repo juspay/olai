@@ -980,7 +980,9 @@ Then(
     await this.waitUntil(
       async () => (await transcriptText(this)).includes(text),
       `the agent to mention "${text}"`,
-    );
+    ).catch(async (error: unknown) => {
+      throw new Error(`${String(error)}; the chat ends: ${(await transcriptText(this)).slice(-300)}`);
+    });
   },
 );
 

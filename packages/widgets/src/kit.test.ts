@@ -1,0 +1,210 @@
+import { describe, expect, test } from "bun:test"
+
+import { CATALOGUE } from "./catalogue.ts"
+import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, reportOf, rowsOf, shownOf, toolsOf } from "./kit.ts"
+import { DRAWINGS } from "./solid/catalogue.ts"
+import { drawnPin, pin } from "./testlib/pin.ts"
+
+const ITEMS: ReadonlyArray<Item> = [
+  { id: "a", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-09" },
+  { id: "b", label: "measure the alcove", source: "Agenda", tone: "quiet", at: "2026-08-12" },
+  { id: "c", label: "Alice", detail: "cabinets", source: "Letters", at: "2026-08-14" },
+  { id: "d", label: "kitchen", source: "Chats" },
+  ...Array.from({ length: 30 }, (_, n) => ({ id: `n${n}`, label: `row ${n}`, source: "Agenda" })),
+]
+const lookupOver = (items: ReadonlyArray<Item>): Lookup => ({
+  item: (id) => items.find((one) => one.id === id),
+  waiting: (source) => {
+    const count = items.filter((one) => one.source === source).length
+    return count === 0 && !["Agenda", "Letters", "Chats"].includes(source) ? undefined : count
+  },
+  today: "2026-08-12",
+})
+const LOOKUP = lookupOver(ITEMS)
+
+/** One call; the draft it answers with, or the refusal, with the draft handed
+ *  in asserted untouched. */
+const call = (draft: Draft, kind: string, raw: unknown, catalogue: Catalogue = CATALOGUE, lookup = LOOKUP) => {
+  const before = JSON.stringify(draft)
+  const answer = accept(catalogue, draft, kind, raw, lookup)
+  expect(JSON.stringify(draft)).toBe(before)
+  return answer
+}
+const refused = (draft: Draft, kind: string, raw: unknown, said: RegExp) => {
+  const answer = call(draft, kind, raw)
+  expect(answer.ok).toBe(false)
+  if (!answer.ok) expect(answer.refused).toMatch(said)
+}
+const draftOf = (...calls: ReadonlyArray<readonly [string, unknown]>): Draft =>
+  calls.reduce<Draft>((draft, [kind, raw]) => {
+    const answer = call(draft, kind, raw)
+    if (!answer.ok) throw new Error(answer.refused)
+    return answer.draft
+  }, [])
+
+describe("every sentence the agent writes", () => {
+  test.each([
+    ["", /empty/],
+    ["x".repeat(241), /longer than 240/],
+    ["two\nlines", /one line/],
+    ["a <b>bold</b> claim", /markup/],
+    ["see https://olai.example.com", /address/],
+    ["write to alice@example.com", /address/],
+    ["www.example.com has it", /address/],
+    ["call 5551234567 now", /seven or more digits/],
+  ])("refuses %j", (text, said) => refused([], "headline", { text }, said))
+  test("accepts plain words at the limit", () => {
+    expect(call([], "headline", { text: "x".repeat(240) }).ok).toBe(true)
+  })
+})
+
+describe("headline", () => {
+  test("is accepted once, full width by default", () => {
+    const draft = draftOf(["headline", { text: "The worktop is late." }])
+    expect(draft).toEqual([{ kind: "headline", width: "full", data: { text: "The worktop is late." } }])
+    refused(draft, "headline", { text: "Again." }, /already has its headline/)
+  })
+})
+
+describe("focus", () => {
+  test("takes an id and a reason, at most two", () => {
+    const draft = draftOf(["focus", { id: "a", why: "The fitters need it." }], ["focus", { id: "b", why: "Today." }])
+    expect(draft.map((one) => one.data)).toEqual([{ id: "a", why: "The fitters need it." }, { id: "b", why: "Today." }])
+    refused(draft, "focus", { id: "c", why: "Also." }, /at most 2 focus/)
+  })
+  test("refuses an id nobody handed out, and a bad reason", () => {
+    refused([], "focus", { id: "zz", why: "x" }, /no item "zz"/)
+    refused([], "focus", { id: "a", why: "y".repeat(141) }, /reason is longer than 140/)
+    refused([], "focus", { id: "a" }, /does not have the fields/)
+  })
+})
+
+describe("list", () => {
+  test("takes one to eight items with optional reasons and title", () => {
+    const draft = draftOf(["list", { title: "Then", items: [{ id: "a", why: "late" }, { id: "b" }], width: "half" }])
+    expect(draft[0]).toEqual({ kind: "list", width: "half", data: { title: "Then", items: [{ id: "a", why: "late" }, { id: "b" }] } })
+  })
+  test("refuses none, nine, a repeat, a stranger, a long title and a bad reason", () => {
+    refused([], "list", { items: [] }, /at least 1 items/)
+    refused([], "list", { items: Array.from({ length: 9 }, (_, n) => ({ id: `n${n}` })) }, /at most 8 items/)
+    refused([], "list", { items: [{ id: "a" }, { id: "a" }] }, /twice/)
+    refused([], "list", { items: [{ id: "q" }] }, /no item "q"/)
+    refused([], "list", { title: "t".repeat(41), items: [{ id: "a" }] }, /title is longer than 40/)
+    refused([], "list", { items: [{ id: "a", why: "see www.example.com" }] }, /address/)
+    refused([], "list", { items: [{ id: "a" }], width: "third" }, /does not have the fields/)
+  })
+})
+
+describe("timeline", () => {
+  test("refuses an item with no time and more than twelve", () => {
+    refused([], "timeline", { ids: ["a", "d"] }, /"d" has no time/)
+    refused([], "timeline", { ids: Array.from({ length: 13 }, (_, n) => `n${n}`) }, /at most 12/)
+  })
+  test("groups by the host's day, each group in time order", () => {
+    const draft = draftOf(["timeline", { ids: ["c", "b", "a"] }])
+    const [shown] = shownOf(CATALOGUE, draft, LOOKUP)
+    const view = shown!.view as { groups: ReadonlyArray<{ when: string; items: ReadonlyArray<Item> }> }
+    expect(view.groups.map((group) => [group.when, group.items.map((item) => item.id)])).toEqual([
+      ["Earlier", ["a"]], ["Today", ["b"]], ["Later", ["c"]],
+    ])
+  })
+})
+
+describe("tally", () => {
+  test("takes two to four tiles over ids or a source", () => {
+    const draft = draftOf(["tally", { tiles: [{ title: "Kitchen", ids: ["a", "b"] }, { source: "Letters" }] }])
+    expect(draft[0]!.data).toEqual({ tiles: [{ title: "Kitchen", ids: ["a", "b"] }, { source: "Letters" }] })
+  })
+  test("refuses one tile, five, an unknown source, an empty tile and a bad caption", () => {
+    refused([], "tally", { tiles: [{ source: "Letters" }] }, /at least 2 tiles/)
+    refused([], "tally", { tiles: Array.from({ length: 5 }, () => ({ source: "Letters" })) }, /at most 4 tiles/)
+    refused([], "tally", { tiles: [{ source: "Letters" }, { source: "Weather" }] }, /no source called "Weather"/)
+    refused([], "tally", { tiles: [{ source: "Letters" }, { title: "None", ids: [] }] }, /at least 1 ids/)
+    refused([], "tally", { tiles: [{ source: "Letters" }, { title: "<i>", ids: ["a"] }] }, /markup/)
+    refused([], "tally", { tiles: [{ source: "Letters", title: "see www.example.com" }, { source: "Agenda" }] }, /address/)
+  })
+})
+
+describe("the draft as a whole", () => {
+  test("refuses a kind the catalogue does not hold", () => {
+    refused([], "weather", {}, /no widget called weather/)
+  })
+  test(`holds at most ${CAPS.widgets} widgets`, () => {
+    const draft = draftOf(...Array.from({ length: CAPS.widgets }, (_, n) => ["list", { items: [{ id: `n${n}` }] }] as const))
+    expect(draft).toHaveLength(CAPS.widgets)
+    refused(draft, "list", { items: [{ id: "a" }] }, /at most 8 widgets/)
+  })
+  test(`places at most ${CAPS.placed} items`, () => {
+    const eight = (from: number) => ({ items: Array.from({ length: 8 }, (_, n) => ({ id: `n${from + n}` })) })
+    const draft = draftOf(["list", eight(0)], ["list", eight(8)], ["list", eight(16)])
+    refused(draft, "focus", { id: "a", why: "first" }, /at most 24 items/)
+    expect(call(draft, "headline", { text: "Places nothing." }).ok).toBe(true)
+  })
+})
+
+describe("a stored dashboard drawn over a later lookup", () => {
+  const draft = draftOf(
+    ["headline", { text: "The worktop is late." }],
+    ["focus", { id: "a", why: "first" }],
+    ["list", { items: [{ id: "a", why: "again" }, { id: "b" }] }],
+    ["tally", { tiles: [{ title: "Kitchen", ids: ["a", "b"] }, { source: "Agenda" }, { source: "Letters", title: "unread letters" }] }],
+  )
+  test("a line gone leaves its widgets, an emptied widget is absent, a tally recounts", () => {
+    const later = lookupOver(ITEMS.filter((item) => item.id !== "a"))
+    const shown = shownOf(CATALOGUE, draft, later)
+    expect(shown.map((one) => one.kind)).toEqual(["headline", "list", "tally"])
+    expect((shown[1]!.view as { lines: ReadonlyArray<{ item: Item }> }).lines.map((line) => line.item.id)).toEqual(["b"])
+    expect(shown[2]!.view).toEqual({ tiles: [{ count: 1, caption: "Kitchen" }, { count: 31, caption: "Agenda" }, { count: 1, caption: "unread letters" }] })
+  })
+  test("each item is placed once, with the first reason given", () => {
+    expect(placedOf(shownOf(CATALOGUE, draft, LOOKUP))).toEqual([{ id: "a", why: "first" }, { id: "b" }])
+  })
+  test("a tile over a list the host no longer has is gone, and a tally with none left is absent", () => {
+    const tally = draftOf(["tally", { tiles: [{ source: "Agenda" }, { source: "Letters" }] }])
+    const noLetters = lookupOver(ITEMS.filter((item) => item.source !== "Letters"))
+    const onlyAgenda: Lookup = { ...noLetters, waiting: (source) => source === "Agenda" ? 2 : undefined }
+    expect(shownOf(CATALOGUE, tally, onlyAgenda)[0]!.view).toEqual({ tiles: [{ count: 2, caption: "Agenda" }] })
+    expect(shownOf(CATALOGUE, tally, { ...noLetters, waiting: () => undefined })).toEqual([])
+  })
+  test("a kind the catalogue does not hold, or data its widget cannot read, is absent", () => {
+    const odd: Draft = [{ kind: "weather", width: "full", data: {} }, { kind: "focus", width: "full", data: { id: 3 } }]
+    expect(shownOf(CATALOGUE, odd, LOOKUP)).toEqual([])
+  })
+  test("each widget reports its own entry, pointing at the reader's places", () => {
+    const places = new Map([["a", 0], ["b", 1]])
+    expect(reportOf(CATALOGUE, draft, LOOKUP, (id) => places.get(id)!)).toEqual([
+      { kind: "headline", width: "full", text: "The worktop is late." },
+      { kind: "focus", width: "full", items: [0] },
+      { kind: "list", width: "full", items: [0, 1] },
+      { kind: "tally", width: "full", tiles: [{ title: "Kitchen", count: 2 }, { title: "Agenda", count: 32 }, { title: "unread letters", count: 1 }] },
+    ])
+  })
+})
+
+test("the rows a sequence of widths makes", () => {
+  expect(rowsOf(["full", "half", "half", "half", "full", "half"])).toEqual([[0], [1, 2], [3], [4], [5]])
+  expect(rowsOf([])).toEqual([])
+})
+
+test("one tool per widget, in the catalogue's order, each taking a width", () => {
+  const tools = toolsOf(CATALOGUE)
+  expect(tools.map((tool) => tool.name)).toEqual(CATALOGUE.map((widget) => widget.kind))
+  for (const tool of tools) expect(Object.keys(tool.input.fields)).toContain("width")
+  expect(DRAWINGS.map((drawing) => drawing.kind)).toEqual(CATALOGUE.map((widget) => widget.kind))
+})
+
+test("a sixth widget is its own directory handed to the generic parts", () => {
+  const catalogue = [...CATALOGUE, pin]
+  const drawings = [...DRAWINGS, drawnPin]
+  expect(toolsOf(catalogue).map((tool) => tool.name)).toContain("pin")
+  refused([], "pin", { id: "b" }, /no widget called pin/)
+  const answer = call([], "pin", { id: "b", width: "half" }, catalogue)
+  expect(answer.ok).toBe(true)
+  if (!answer.ok) return
+  expect(call(answer.draft, "pin", { id: "zz" }, catalogue).ok).toBe(false)
+  const shown = shownOf(catalogue, answer.draft, LOOKUP)
+  expect(shown).toEqual([{ kind: "pin", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
+  expect(reportOf(catalogue, answer.draft, LOOKUP, () => 4)).toEqual([{ kind: "pin", width: "half", items: [4] }])
+  const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
+  expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never })).toBe("measure the alcove")
+})

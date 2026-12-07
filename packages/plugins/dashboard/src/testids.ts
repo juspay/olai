@@ -19,9 +19,12 @@ export const TESTID = {
    *  `sorting`, `failed` or `sorted`. */
   nowAgentLine: "now-agent-line",
   nowAgentPick: "now-agent-pick",
+  nowAgentName: "now-agent-name",
   nowSort: "now-sort",
   nowStanding: "now-standing",
   nowRefresh: "now-refresh",
+  nowEvery: "now-every",
+  nowOpenPlugins: "now-open-plugins",
   nowOpenChat: "now-open-chat",
   nowRefused: "now-refused",
   /** The frame's three sections around a dashboard. */
