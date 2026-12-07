@@ -59,6 +59,11 @@ export const calendarStory = (word: string, reply: Record<string, unknown>): Sto
       const line = eventLine(content)
       return line === undefined ? null : { kind: word, text: line }
     }
+    case "calendar_respond": {
+      const self = Array.isArray(content["attendees"]) ? content["attendees"].find((one: unknown) => isRecord(one) && one["self"] === true) : undefined
+      const line = eventLine(content)
+      return isRecord(self) && typeof self["responseStatus"] === "string" && line !== undefined ? { kind: word, text: `${self["responseStatus"]} · ${line}` } : null
+    }
     default: {
       const verb = WRITES[word]
       const line = eventLine(content)

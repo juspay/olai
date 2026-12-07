@@ -21,6 +21,7 @@ import type {} from "olai-plugin-plugin-inspector/slots"
 
 import { GoogleQuestions, type QuestionClient, questionsNeedYou } from "./browser/Questions.tsx"
 import { GoogleReadout } from "./browser/Readout.tsx"
+import { GoogleWake } from "./browser/Wake.tsx"
 import { connectNeeded, type GoogleClient, GoogleRow } from "./browser/Row.tsx"
 import { googleSaid } from "./browser/said.ts"
 import { story } from "./browser/story.tsx"
@@ -63,6 +64,10 @@ export default definePlugin({
       body: () => <GoogleReadout app={bar} account={owned.account} />,
       status: () => googleSaid(owned.account()),
     })
+
+    /** A CONVERSATION'S **Alert on new mail** switch, and the mark on what the alert delivers. */
+    yield* slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
+    yield* slots.register("delivery.mark", () => <span aria-label="Google mail">✉</span>)
 
     /** THE STORY LINE under each call of this plugin's tools in a conversation. */
     yield* slots.register("tool.reply", { fileOf: () => null, story })

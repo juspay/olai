@@ -28,7 +28,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 ## What agents can do
 
-An agent can read, search and change your calendar,[^tools] and read, file and draft your mail.[^mail][^filing] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] Each service has its own switch in the preferences.[^services][^switchoff]
+An agent can read, search and change your calendar,[^tools] and read, file and draft your mail.[^mail][^filing] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] A conversation can switch on **Alert on new mail**.[^alert] Each service has its own switch in the preferences.[^services][^switchoff]
 
 ## When Google asks you first
 
@@ -54,13 +54,15 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, or the service's permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
 
-[^writes]: An event of your own with no guests is added or changed at once. Google asks you first when an event has or gains guests, and before every delete. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`, and every guest when left out.
+[^writes]: An event of your own with no guests is added or changed at once, and an invitation answered. Google asks you first when an event has or gains guests, and before every delete. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`. Left out, every guest is mailed, but only outside guests about your answer to an invitation.
 
 [^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. The inbox shows how many threads it read, such as `4 threads in INBOX`, and a saved attachment its name and size, such as `quote.pdf · 54 bytes`. A refused call shows the refusal's own sentence.
 
 [^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB.
 
 [^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once. Google asks you before each thread goes to Trash. A label must already exist; olai never makes one. One call can change up to 50 threads, after a preview the agent shows you. A draft waits in Gmail's drafts for you to send: olai cannot send mail, and nothing deletes mail for good.
+
+[^alert]: The switch stands in the conversation's own strip of switches, and starts off. While any conversation has it on, olai looks at your inbox every two minutes, the `poll` setting of the `google` plugin, such as `30s` or `1h`. The first look only notes the newest mail. After that, new mail arrives in the conversation as one message listing up to 50 threads. With no account connected, the conversation is told so once.
 
 [^services]: The switches, **Calendar** and **Mail**, are under **Google** in the preferences, and both start on. They are the `calendar` and `mail` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
 
@@ -88,6 +90,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 | `google_calendar_create` | adds an event | `calendar`, `title`, `start`, `end`, `allDay`, `zone`, `place`, `text`, `guests`, `notify` |
 | `google_calendar_update` | changes only the fields given | `calendar`, `event`, the same fields, `addGuests`, `removeGuests`, `notify` |
 | `google_calendar_delete` | deletes an event | `calendar`, `event`, `notify` |
+| `google_calendar_respond` | answers an invitation | `calendar`, `event`, `answer` (`accepted`, `tentative` or `declined`), `comment`, `notify` |
 
 Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. Nothing outside this table reaches Google: repeats, attachments, video links, reminders, visibility, colours and guest permissions are refused.
 

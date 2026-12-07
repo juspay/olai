@@ -28,6 +28,8 @@ export const TESTID = {
   /** A button for one of Google's choices: `data-google-choice` is Google's
    *  identifier, the text Google's own words. */
   googleChoice: "google-choice",
+  /** A conversation's **Alert on new mail** switch: `aria-checked` says whether it is on. */
+  googleWakeSwitch: "google-wake-switch",
   /** **Withdraw**, under a choice made and not yet carried to Google. */
   googleWithdraw: "google-withdraw",
 } as const

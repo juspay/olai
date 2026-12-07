@@ -96,12 +96,12 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And I press Connect in the Google row
     Then the Google line reads connected
     And olai offers 12 Google mail tools
-    And olai offers 7 Google calendar tools
+    And olai offers 8 Google calendar tools
     When I close the plugins panel
     And I flip the preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "no"
     And olai offers 0 Google mail tools
-    And olai offers 7 Google calendar tools
+    And olai offers 8 Google calendar tools
     When I press Escape on the preferences
     And I open the plugins panel
     Then the Google line reads connected

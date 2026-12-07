@@ -1,8 +1,9 @@
 /**
  * THE ONE RECORD ON DISK — the refresh token, and the few facts beside it the
  * line shows after a restart: the address, the permissions granted, and when
- * the account was connected. The access token is never written: it lives in
- * the account machine's memory and dies with the activation.
+ * the account was connected; and the mail alert's mark, the newest mail it has
+ * seen. The access token is never written: it lives in the account machine's
+ * memory and dies with the activation.
  *
  * Core chooses the path (`LocalState`: one JSON record per plugin per served
  * directory, in olai's state directory, never in the served directory). This
@@ -23,6 +24,9 @@ export interface MemoryRecord {
   readonly address: string | null
   readonly scope: string | null
   readonly connectedAt: string
+  /** The mail alert's mark: the time of the newest inbox mail it has seen, or
+   *  `null` before its first check. It belongs to one connection. */
+  readonly mark?: string | null
 }
 
 const text = (value: unknown): string | null =>
@@ -38,14 +42,18 @@ export const recordOf = (raw: Record<string, unknown> | null): MemoryRecord | un
     address: text(raw["address"]),
     scope: text(raw["scope"]),
     connectedAt: text(raw["connectedAt"]) ?? "",
+    mark: text(raw["mark"]),
   }
 }
 
 export interface Memory {
   /** The record as of the last successful write, or `undefined`. */
   readonly current: () => MemoryRecord | undefined
+  /** Keep a record; the alert's mark carries over while the connection is the same one. */
   readonly remember: (record: MemoryRecord) => Effect.Effect<void, Refusal>
   readonly forget: () => Effect.Effect<void, Refusal>
+  /** Move the alert's mark, if `connectedAt` is still the stored connection's. */
+  readonly mark: (connectedAt: string, mark: string | null) => Effect.Effect<void, Refusal>
 }
 
 /** Open the record once and keep it behind one write permit for the activation. */
@@ -62,13 +70,21 @@ export const openMemory = (door: LocalState, warn: (line: string) => void): Effe
       current: () => held,
       remember: (record) =>
         writing.withPermit(Effect.gen(function*() {
-          yield* door.save({ ...record })
-          held = record
+          const kept = { ...record, mark: held?.connectedAt === record.connectedAt ? held.mark ?? null : null }
+          yield* door.save({ ...kept })
+          held = kept
         })),
       forget: () =>
         writing.withPermit(Effect.gen(function*() {
           yield* door.save({})
           held = undefined
+        })),
+      mark: (connectedAt, mark) =>
+        writing.withPermit(Effect.gen(function*() {
+          if (held === undefined || held.connectedAt !== connectedAt) return
+          const kept = { ...held, mark }
+          yield* door.save({ ...kept })
+          held = kept
         })),
     }
   })

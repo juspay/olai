@@ -96,3 +96,20 @@ Feature: An agent changes the calendar, and Google's questions are the only stop
     Then the Google calendar_delete story says "deleted · measure the kitchen · 2026-08-12 09:00"
     And the fake calendar no longer holds the event "measure-kitchen"
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: An invitation is answered with a comment, and only outside guests are mailed when the call says nothing
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_calendar_respond with {\"event\":\"joiner-visit\",\"answer\":\"tentative\",\"comment\":\"if the worktop has come\"}"
+    Then the Google calendar_respond story says "tentative · fitting with the joiner · 2026-08-12 16:00"
+    And the fake calendar's event "joiner-visit" carries my answer "tentative" with the comment "if the worktop has come"
+    And Google mailed "EXTERNAL_ONLY" about the answer to "joiner-visit"
+    And there should be no page errors

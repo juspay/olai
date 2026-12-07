@@ -115,4 +115,28 @@ export const writeTools = [
     accepts: WRITE,
     args: (input) => ({ eventId: input.event, ...optional("calendarId", input.calendar), ...optional("notificationLevel", input.notify) }),
   }),
+  tool({
+    name: "calendar_respond",
+    title: "Answer a calendar invitation",
+    description: "Answer an invitation as accepted, tentative or declined, with an optional comment for the organizer. Google mails only the guests outside your organization unless `notify` says otherwise.",
+    schema: Schema.Struct({
+      calendar: fields.calendar,
+      event: fields.event,
+      answer: Schema.Literals(["accepted", "tentative", "declined"]).annotate({ description: "accepted, tentative or declined." }),
+      comment: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "A note to the organizer, shown with your answer." })),
+      notify: Schema.optionalKey(Schema.Literals(["ALL", "EXTERNAL_ONLY", "NONE"]).annotate({
+        description: "Who Google mails about your answer: ALL guests, EXTERNAL_ONLY (guests outside your organization) or NONE. EXTERNAL_ONLY when left out.",
+      })),
+    }),
+    mutates: true,
+    google: "respond_to_event",
+    accepts: WRITE,
+    args: (input) => ({
+      eventId: input.event,
+      responseStatus: input.answer,
+      ...optional("calendarId", input.calendar),
+      ...optional("responseComment", input.comment),
+      ...optional("notificationLevel", input.notify),
+    }),
+  }),
 ]

@@ -145,3 +145,15 @@ After(function (this: OlaiWorld) {
   const calls = this.google.calls()
   assert.deepEqual([calls["send_message"] ?? 0, calls["reply"] ?? 0, calls["forward"] ?? 0], [0, 0, 0], "olai asked the fake Google to send mail")
 })
+
+// ── answering an invitation ───────────────────────────────────────────
+
+Then("the fake calendar's event {string} carries my answer {string} with the comment {string}", function (this: OlaiWorld, id: string, answer: string, comment: string) {
+  const mine = fakeGoogle(this).calendar.events().find((event) => event.id === id)?.attendees?.find((attendee) => attendee.self === true)
+  assert.deepEqual([mine?.responseStatus, mine?.comment], [answer, comment])
+})
+
+Then("Google mailed {string} about the answer to {string}", function (this: OlaiWorld, level: string, id: string) {
+  const told = fakeGoogle(this).calendar.notified().filter((one) => one.tool === "respond_to_event" && one.event === id)
+  assert.deepEqual(told.map((one) => one.level), [level])
+})

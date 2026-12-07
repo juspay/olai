@@ -22,7 +22,7 @@
  */
 
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
-import { Clock, definePlugin, detached, Env, LocalState, Surfaces } from "@olai/plugin-api/services"
+import { Clock, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
 import { TransportSurface } from "@olai/plugin-api/transport"
 import { Effect } from "effect"
 
@@ -36,7 +36,9 @@ import { fetchPost as post } from "./post.ts"
 import { makeGoogle, type Refused } from "./questions.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
-import { Config } from "./settings.ts"
+import { Config, pollMillis } from "./settings.ts"
+import { mail } from "./mail/index.ts"
+import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
 import { makeTools } from "./tools.ts"
 import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, surface } from "./wire.ts"
 
@@ -49,6 +51,9 @@ const doorOf = (vars: Record<string, string | undefined>, key: string): string |
   const value = vars[key]
   return value === undefined || value.trim() === "" ? undefined : value.trim()
 }
+
+/** The alert's period when the setting holds nothing it can use. */
+const DEFAULT_POLL_MS = 120_000
 
 /** A refusal of the calls' own, as the procedures' declared error. */
 const asRefusal = <A>(work: Effect.Effect<A, Refused>): Effect.Effect<A, GoogleRefusal> =>
@@ -73,7 +78,7 @@ export default definePlugin({
     },
   ],
   name,
-  needs: [Clock, Env, LocalState, Surfaces, TransportSurface],
+  needs: [Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes],
   config: Config,
   apply: (config: Config) => Effect.gen(function*() {
     const clock = yield* Clock
@@ -136,5 +141,14 @@ export default definePlugin({
     // forked, so activation never waits on a network round trip.
     yield* Effect.forkScoped(machine.boot())
     yield* Effect.forkScoped(machine.refresh)
+
+    // THE ALERT ON NEW MAIL, while Mail is on: the conversation switch's
+    // declaration, and one check every `poll`, forked onto this activation so
+    // a stop or a changed setting ends it.
+    if (services.includes(mail)) {
+      yield* (yield* Wakes).register(wake)
+      const alert = makeAlert({ google: calls, memory, signedIn: () => machine.bearer() !== undefined, deliveries: yield* Deliveries, clock, warn })
+      yield* Effect.forkScoped(alertLoop(alert.check, pollMillis(config.poll) ?? DEFAULT_POLL_MS))
+    }
   }),
 })

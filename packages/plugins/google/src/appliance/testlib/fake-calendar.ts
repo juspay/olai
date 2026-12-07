@@ -35,6 +35,7 @@ export interface Attendee {
   readonly self?: boolean
   readonly organizer?: boolean
   readonly responseStatus?: string
+  readonly comment?: string
 }
 
 /** An event, in the fields Google's `Event` names that this fake uses. */
@@ -262,6 +263,30 @@ export const makeCalendar = (): FakeCalendar => {
             list.splice(list.indexOf(event), 1)
             notified.push({ tool: "delete_event", event: event.id, level: text(args["notificationLevel"]) ?? "ALL" })
             return { output: { ...event, status: "cancelled" } }
+          },
+        }
+      },
+    },
+    respond_to_event: {
+      accepts: WRITE,
+      plan: (args) => {
+        const list = listOf(args["calendarId"])
+        const event = list?.find((one) => one.id === text(args["eventId"]))
+        if (list === undefined || event === undefined) return notFound
+        if (!event.attendees?.some((one) => one.self === true)) return { run: () => ({ error: "You are not an attendee of this event." }) }
+        const status = text(args["responseStatus"])
+        if (status === undefined || !["accepted", "tentative", "declined"].includes(status)) return { run: () => ({ error: `Invalid responseStatus: ${String(status)}` }) }
+        return {
+          run: () => {
+            const comment = text(args["responseComment"])
+            const answered: FakeEvent = {
+              ...event,
+              attendees: event.attendees?.map((one) => one.self === true ? { ...one, responseStatus: status, ...(comment === undefined ? {} : { comment }) } : one),
+            }
+            list.splice(list.indexOf(event), 1, answered)
+            // respond_to_event's page: EXTERNAL_ONLY when the call says nothing.
+            notified.push({ tool: "respond_to_event", event: event.id, level: text(args["notificationLevel"]) ?? "EXTERNAL_ONLY" })
+            return { output: answered }
           },
         }
       },

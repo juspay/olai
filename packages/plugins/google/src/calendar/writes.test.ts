@@ -7,6 +7,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
 
+import { storyOf } from "../browser/story.ts"
 import { CALENDAR_LIST, reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { calendar } from "./index.ts"
@@ -166,4 +167,17 @@ test("the fake answers 401 once: one refresh, one repeat, one event", async () =
   expect(one.renewals()).toBe(1)
   expect(one.fake.calls()).toEqual({ create_event: 2 })
   expect(added(one)).toHaveLength(1)
+})
+
+test("answering an invitation: the fake's event carries the answer and the comment, and outside guests are mailed when the call says nothing", async () => {
+  const { one, call } = await caller()
+  const answered = reply(await call("calendar_respond", { event: "joiner-visit", answer: "tentative", comment: "if the worktop has come" }))
+  const mine = one.fake.calendar.events().find((event) => event.id === "joiner-visit")?.attendees?.find((attendee) => attendee.self === true)
+  expect(mine).toEqual({ email: "alice@olai.example.com", self: true, responseStatus: "tentative", comment: "if the worktop has come" })
+  expect(storyOf(answered)).toEqual({ kind: "calendar_respond", text: "tentative · fitting with the joiner · 2026-08-12 16:00" })
+  reply(await call("calendar_respond", { event: "joiner-visit", answer: "accepted", notify: "NONE" }))
+  expect(one.fake.calendar.notified().map((one) => one.level)).toEqual(["EXTERNAL_ONLY", "NONE"])
+  expect(one.google.current()).toEqual([])
+  expect(Result.isFailure(await call("calendar_respond", { event: "joiner-visit", answer: "maybe" }))).toBe(true)
+  expect(one.fake.calls()).toEqual({ respond_to_event: 2 })
 })

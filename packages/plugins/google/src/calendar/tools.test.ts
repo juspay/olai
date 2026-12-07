@@ -18,12 +18,13 @@ afterEach(async () => {
 
 const caller = toolCaller([calendar], opened)
 
-test("Calendar's tools are the seven, and only the three writes are mutating", async () => {
+test("Calendar's tools are the eight, and only the four writes are mutating", async () => {
   const { tools } = await caller()
   expect(tools.map((each) => each.name)).toEqual([
     "calendar_list", "calendar_events", "calendar_event", "calendar_search", "calendar_create", "calendar_update", "calendar_delete",
+    "calendar_respond",
   ])
-  expect(tools.map((each) => each.kind === "surface" && each.mutates)).toEqual([false, false, false, false, true, true, true])
+  expect(tools.map((each) => each.kind === "surface" && each.mutates)).toEqual([false, false, false, false, true, true, true, true])
 })
 
 test("listing calendars answers Google's own result", async () => {
