@@ -2,8 +2,8 @@
  * EVERY YT-DLP OPTION THIS PLUGIN PASSES, spelled once.
  *
  * Three readers spend this table and none of them spells an option itself:
- * `./run.ts` composes each child's argv from it, `./surface.check.ts` asks the
- * pinned binary to parse every one of them, and the unit tests read the
+ * `../tools.ts` composes each child's argv from it, `./surface.check.ts` asks
+ * the pinned binary to parse every one of them, and the unit tests read the
  * recorded argv against it. A spelling the pin stopped knowing therefore fails
  * the Nix check rather than a conversation.
  *
@@ -14,7 +14,9 @@
  * outside the call's own scratch; `--no-playlist` and `--skip-download`, so a
  * call reads one video's metadata and captions and never its media;
  * `--no-progress`, so stderr carries messages rather than progress bars; and
- * the JavaScript runtime the pinned build was given (`../../default.nix`).
+ * `--no-js-runtimes`, so no JavaScript YouTube sends is ever run. The packaged
+ * build has no runtime at all (`../../default.nix`); the option makes a
+ * yt-dlp of the person's own, which may have one, behave the same.
  *
  * ## What no run ever carries
  *
@@ -29,7 +31,7 @@ export const FLAG = {
   noPlaylist: "--no-playlist",
   skipDownload: "--skip-download",
   noProgress: "--no-progress",
-  jsRuntimes: "--js-runtimes",
+  noJsRuntimes: "--no-js-runtimes",
   dumpJson: "--dump-single-json",
   loadInfo: "--load-info-json",
   writeSubs: "--write-subs",
@@ -42,11 +44,6 @@ export const FLAG = {
 /** Every option this plugin passes, which is what the surface check walks. */
 export const OPTIONS: ReadonlyArray<string> = Object.values(FLAG)
 
-/** The runtime yt-dlp solves YouTube's JavaScript challenges with. The pinned
- *  build hard-wires olai's own bun as that runtime; yt-dlp enables only deno
- *  unless told otherwise, so every run names it. */
-export const JS_RUNTIME = "bun"
-
 /** The caption format asked for. YouTube offers WebVTT for written and
  *  automatic captions alike, and `../vtt.ts` reads exactly that. */
 export const SUB_FORMAT = "vtt"
@@ -58,8 +55,7 @@ export const ALWAYS: ReadonlyArray<string> = [
   FLAG.noPlaylist,
   FLAG.skipDownload,
   FLAG.noProgress,
-  FLAG.jsRuntimes,
-  JS_RUNTIME,
+  FLAG.noJsRuntimes,
 ]
 
 /** Option families that must never reach the child. */

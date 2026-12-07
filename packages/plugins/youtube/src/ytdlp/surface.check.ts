@@ -10,18 +10,21 @@
  *   - that the binary answers `--version` with a release date;
  *   - that `--help` lists every option in `./argv.ts`'s `OPTIONS`, and that
  *     none of them is a credential option;
- *   - that the read argv parses and that the build's JavaScript runtime is
- *     the one the argv names: with `-v` and no URL, yt-dlp prints its debug
- *     header (which lists the runtimes it found) and then refuses for want of
- *     a URL, which only happens after every option parsed;
+ *   - that the read argv parses and leaves no JavaScript runtime enabled:
+ *     with `-v` and no URL, yt-dlp prints its debug header (which lists the
+ *     runtimes it found) and then refuses for want of a URL, which only
+ *     happens after every option parsed;
+ *   - that the build carries no runtime of its own: with only `HOME` set and
+ *     yt-dlp's default runtime list, the header still lists none, so no
+ *     JavaScript YouTube sends can run even without `--no-js-runtimes`;
  *   - that both caption argvs run end to end against a local metadata file
  *     with no captions in it, which needs no network: yt-dlp says there are
  *     no subtitles for that language and exits 0.
  *
  * Every child runs with the environment the plugin gives it: `HOME` pointed at
- * a scratch directory and nothing else (the sandbox has no proxy or
- * certificate variables to pass through). Silence is success; a failure
- * prints what was asked and what came back.
+ * a scratch directory and `PATH` (the sandbox has no proxy or certificate
+ * variables to pass through). Silence is success; a failure prints what was
+ * asked and what came back.
  */
 
 import { spawnSync, type SpawnSyncReturns } from "node:child_process"
@@ -29,7 +32,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { captionsArgv, CREDENTIAL, JS_RUNTIME, OPTIONS, readArgv } from "./argv.ts"
+import { captionsArgv, CREDENTIAL, OPTIONS, readArgv } from "./argv.ts"
 
 const binary = process.argv[2]
 if (binary === undefined || binary === "") {
@@ -38,8 +41,8 @@ if (binary === undefined || binary === "") {
 }
 
 const home = mkdtempSync(join(tmpdir(), "olai-youtube-surface-"))
-const ask = (args: ReadonlyArray<string>): SpawnSyncReturns<string> =>
-  spawnSync(binary, [...args], { encoding: "utf8", cwd: home, env: { HOME: home } })
+const ask = (args: ReadonlyArray<string>, path: string | undefined = process.env["PATH"]): SpawnSyncReturns<string> =>
+  spawnSync(binary, [...args], { encoding: "utf8", cwd: home, env: path === undefined ? { HOME: home } : { HOME: home, PATH: path } })
 
 const fail = (lines: ReadonlyArray<string>): never => {
   for (const line of lines) console.error(line)
@@ -77,11 +80,18 @@ const parsed = ask([...read.slice(0, read.indexOf("--")), "-v"])
 if (/no such option/.test(parsed.stderr) || !/You must provide at least one URL/.test(parsed.stderr)) {
   fail(["check-youtube-surface: the read argv did not parse", said(parsed)])
 }
-const runtimes = /\[debug\] JS runtimes: (.*)/.exec(parsed.stderr)?.[1] ?? ""
-if (!runtimes.split(/,\s*/).some((one) => one.startsWith(`${JS_RUNTIME}-`))) {
+const runtimesIn = (stderr: string): string => /\[debug\] JS runtimes: (.*)/.exec(stderr)?.[1]?.trim() ?? "(no header)"
+// `--no-js-runtimes` shows as `none (disabled)`: yt-dlp was told to run none.
+if (runtimesIn(parsed.stderr) !== "none (disabled)") {
+  fail([`check-youtube-surface: the read argv leaves a JavaScript runtime enabled: ${runtimesIn(parsed.stderr)}`, said(parsed)])
+}
+// With its default list and no `PATH` to search, a build that hard-wires a
+// runtime still finds it; this one must find none.
+const bare = ask(["--ignore-config", "-v"], undefined)
+if (runtimesIn(bare.stderr) !== "none") {
   fail([
-    `check-youtube-surface: the pinned yt-dlp does not find ${JS_RUNTIME} as its JavaScript runtime (it found: ${runtimes || "nothing"})`,
-    "YouTube's challenges need one; default.nix gives the build olai's bun.",
+    `check-youtube-surface: the pinned yt-dlp carries a JavaScript runtime of its own: ${runtimesIn(bare.stderr)}`,
+    "default.nix builds it with javascriptSupport = false; YouTube's script must never run here.",
   ])
 }
 
