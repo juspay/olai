@@ -123,3 +123,32 @@ test("a released retained ticket remains closed when a provider returns with fre
     await Promise.all([first.close(), second.close(), absent.close()])
   }
 })
+
+test("a ticket minted before a row was switched on reaches that row once it stands", async () => {
+  const absent = generation("absent", false)
+  const arrived = generation("arrived", true)
+  let live = absent
+  let bearer: string | null = null
+  const tickets = ticketing({
+    reservations: [],
+    bound: () => live.bound(),
+    face: () => live.bound().expose,
+    ops: liveOps(() => undefined),
+    token: "operator",
+    currentTicket: () => bearer,
+    rows: () => live.rows(),
+  })
+  const panel = () => clientsFor(live.rows(), () => live.bound(), { writer: "mcp" })
+  const one = tickets.mint(() => [], "chat-agent")
+  bearer = one.bearer
+  try {
+    expect(tickets.doorAt(panel()).clients![ROW]).toBeUndefined()
+    // The conversation keeps its ticket while the row is switched on.
+    live = arrived
+    await Effect.runPromise(run(tickets.doorAt(panel()), "arrived"))
+    expect(arrived.invoked).toEqual(["arrived:chat-agent"])
+    one.release()
+  } finally {
+    await Promise.all([absent.close(), arrived.close()])
+  }
+})

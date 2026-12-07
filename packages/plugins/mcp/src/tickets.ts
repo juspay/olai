@@ -82,7 +82,7 @@ export const ticketing = (options: {
   readonly rows: () => ReadonlyArray<Row>
 }): Tickets => {
   const prefix = "olai-node-"
-  const tickets = new Map<string, RootedSurfaceClients>()
+  const tickets = new Map<string, () => RootedSurfaceClients>()
 
   /** ONE BUNDLE PER RULE, and every sibling client in it carries that rule. It
    *  was one flat client until juspay/kolu#2234 gave the adapter a rooted
@@ -97,7 +97,23 @@ export const ticketing = (options: {
 
   // A lifetime may gain content after boot. Cache per composed generation,
   // not per request or forever: newly arriving siblings need their clients.
-  //
+  // That holds for a ticket as much as for the loopback door: a conversation
+  // outlives a recompose, and a bundle minted before a row was switched on
+  // carries no client for it, so a call to a tool `tools/list` already offers
+  // would find its row "not standing".
+  const perGeneration = (rule: SessionRule, writer: Writer): (() => RootedSurfaceClients) => {
+    let group: ReturnType<Reading>["group"] | undefined
+    let clients: RootedSurfaceClients | undefined
+    return () => {
+      const now = reading().group
+      if (clients === undefined || group !== now) {
+        clients = composed(rule, writer)
+        group = now
+      }
+      return clients
+    }
+  }
+
   // EVERY RESERVATION, and not only the file-scoped ones. A build's reserved
   // words are reserved against the AGENT FACE, not against one credential: a
   // terminal talking to `/mcp` with the loopback token holds the same write
@@ -106,17 +122,8 @@ export const ticketing = (options: {
   // conversation re-seated, by the one caller that never had to ask chat for a
   // ticket. A person's own face is untouched: a keystroke runs under the
   // runtime's writer with no session rule at all.
-  let reservedGroup: ReturnType<Reading>["group"] | undefined
-  let reservedClients: RootedSurfaceClients | undefined
-  const reserved = (): RootedSurfaceClients => {
-    const group = reading().group
-    if (reservedClients === undefined || reservedGroup !== group) {
-      reservedClients = composed({ _tag: "open", forbidden: new Map(options.reservations.map((one) => [one.key, one.file === undefined ? one.says : { says: one.says, file: one.file }] as const)) }, "mcp")
-      reservedGroup = group
-    }
-    return reservedClients
-  }
-  const closed = composed({ _tag: "closed" }, "mcp")
+  const reserved = perGeneration({ _tag: "open", forbidden: new Map(options.reservations.map((one) => [one.key, one.file === undefined ? one.says : { says: one.says, file: one.file }] as const)) }, "mcp")
+  const closed = perGeneration({ _tag: "closed" }, "mcp")
 
   return {
     mint: (forbidden, writer, confined) => {
@@ -137,7 +144,7 @@ export const ticketing = (options: {
           )
         },
       } as SessionRule
-      tickets.set(bearer, composed(rule, Schema.decodeUnknownSync(Writer)(writer)))
+      tickets.set(bearer, perGeneration(rule, Schema.decodeUnknownSync(Writer)(writer)))
       return {
         bearer,
         release: () => {
@@ -152,11 +159,11 @@ export const ticketing = (options: {
       if (bearer === null || bearer === options.token) return options.reservations.length > 0 ? reserved() : held
       const at = tickets.get(bearer)
       // Preserve the route's existing loopback affordance for arbitrary tokens.
-      if (at !== undefined) return at
+      if (at !== undefined) return at()
       // A released (or forged) node-shaped credential stays closed without a
       // tombstone per historical token. Other arbitrary loopback tokens keep
       // the route's longstanding loopback behaviour.
-      return bearer.startsWith(prefix) ? closed : options.reservations.length > 0 ? reserved() : held
+      return bearer.startsWith(prefix) ? closed() : options.reservations.length > 0 ? reserved() : held
     },
   }
 }
