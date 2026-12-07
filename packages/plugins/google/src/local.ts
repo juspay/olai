@@ -27,6 +27,9 @@ export interface MemoryRecord {
   /** The mail alert's mark: the time of the newest inbox mail it has seen, or
    *  `null` before its first check. It belongs to one connection. */
   readonly mark?: string | null
+  /** The threads already seen at the mark's own time: Google's times have whole
+   *  seconds, so a mail in the same second as the newest seen is told apart by id. */
+  readonly markSeen?: ReadonlyArray<string>
 }
 
 const text = (value: unknown): string | null =>
@@ -43,6 +46,7 @@ export const recordOf = (raw: Record<string, unknown> | null): MemoryRecord | un
     scope: text(raw["scope"]),
     connectedAt: text(raw["connectedAt"]) ?? "",
     mark: text(raw["mark"]),
+    markSeen: Array.isArray(raw["markSeen"]) ? raw["markSeen"].filter((one): one is string => typeof one === "string") : [],
   }
 }
 
@@ -52,8 +56,8 @@ export interface Memory {
   /** Keep a record; the alert's mark carries over while the connection is the same one. */
   readonly remember: (record: MemoryRecord) => Effect.Effect<void, Refusal>
   readonly forget: () => Effect.Effect<void, Refusal>
-  /** Move the alert's mark, if `connectedAt` is still the stored connection's. */
-  readonly mark: (connectedAt: string, mark: string | null) => Effect.Effect<void, Refusal>
+  /** Move the alert's mark and the threads seen at it, if `connectedAt` is still the stored connection's. */
+  readonly mark: (connectedAt: string, mark: string | null, seen?: ReadonlyArray<string>) => Effect.Effect<void, Refusal>
 }
 
 /** Open the record once and keep it behind one write permit for the activation. */
@@ -70,7 +74,8 @@ export const openMemory = (door: LocalState, warn: (line: string) => void): Effe
       current: () => held,
       remember: (record) =>
         writing.withPermit(Effect.gen(function*() {
-          const kept = { ...record, mark: held?.connectedAt === record.connectedAt ? held.mark ?? null : null }
+          const same = held?.connectedAt === record.connectedAt
+          const kept = { ...record, mark: same ? held?.mark ?? null : null, markSeen: same ? held?.markSeen ?? [] : [] }
           yield* door.save({ ...kept })
           held = kept
         })),
@@ -79,10 +84,10 @@ export const openMemory = (door: LocalState, warn: (line: string) => void): Effe
           yield* door.save({})
           held = undefined
         })),
-      mark: (connectedAt, mark) =>
+      mark: (connectedAt, mark, seen = []) =>
         writing.withPermit(Effect.gen(function*() {
           if (held === undefined || held.connectedAt !== connectedAt) return
-          const kept = { ...held, mark }
+          const kept = { ...held, mark, markSeen: mark === null ? [] : [...seen] }
           yield* door.save({ ...kept })
           held = kept
         })),

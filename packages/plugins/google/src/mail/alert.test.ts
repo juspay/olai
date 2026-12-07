@@ -165,3 +165,15 @@ test("an answer carried only as text rings the same", async () => {
   await b.check()
   expect(b.said.map((say) => say())).toEqual([expect.stringContaining("t-oak (unread)")])
 })
+
+test("a mail in the same second as the newest seen is still announced, once", async () => {
+  const b = await bench()
+  await b.check()
+  expect(b.memory.current()?.markSeen).toEqual(["t-quote"])
+  arrive(b.one, "t-same", "same second", "2026-08-12T08:15:00Z")
+  await b.check()
+  expect(b.said.map((say) => say())).toEqual([expect.stringContaining("t-same (unread)")])
+  expect(b.memory.current()).toMatchObject({ mark: "2026-08-12T08:15:00Z", markSeen: ["t-quote", "t-same"] })
+  await b.check()
+  expect(b.said).toHaveLength(1)
+})

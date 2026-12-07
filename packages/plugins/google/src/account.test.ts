@@ -140,7 +140,7 @@ test("connect: the address the line shows is the ID token's, and the record keep
   expect(done).toEqual({ address: ADDRESS })
   expect(ready.posts).toHaveLength(1)
   expect(Object.fromEntries(new URLSearchParams(ready.posts[0]?.body))).toMatchObject({ grant_type: "authorization_code", code: "c-1" })
-  expect(ready.stored()).toEqual({ refreshToken: "1//rt", address: ADDRESS, scope: GRANTED, connectedAt: "2026-08-12T09:00:00.000Z", mark: null })
+  expect(ready.stored()).toEqual({ refreshToken: "1//rt", address: ADDRESS, scope: GRANTED, connectedAt: "2026-08-12T09:00:00.000Z", mark: null, markSeen: [] })
   expect(ready.last()).toMatchObject({ status: "connected", address: ADDRESS, missing: [] })
   expect(ready.machine.bearer()).toBe("at-1")
 })

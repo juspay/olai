@@ -133,14 +133,21 @@ export const makeAlert = (deps: {
     warned = false
     const arrivals = arrivalsOf(answer.success)
     const newest = arrivals.reduce<string | null>((top, one) => top === null || one.date > top ? one.date : top, null)
+    /** The threads at the newest time, beside what was already seen at it. */
+    const seenAt = (at: string, before: ReadonlyArray<string>) =>
+      [...new Set([...before, ...arrivals.filter((one) => one.date === at).map((one) => one.id)])]
     const connection = record.connectedAt
     if (record.mark === null || record.mark === undefined) {
-      yield* memory.mark(connection, newest ?? clock.now())
+      const at = newest ?? clock.now()
+      yield* memory.mark(connection, at, seenAt(at, []))
       since = clock.now()
       return
     }
     const mark = record.mark
-    const fresh = arrivals.filter((one) => one.date > mark)
+    const known = record.markSeen ?? []
+    // NEW IS NEWER THAN THE MARK, or at its very second and not seen there yet:
+    // Google's times have whole seconds.
+    const fresh = arrivals.filter((one) => one.date > mark || (one.date === mark && !known.includes(one.id)))
     if (fresh.length === 0) return
     const address = record.address ?? ""
     for (const bind of binds) {
@@ -159,7 +166,8 @@ export const makeAlert = (deps: {
       }, { coalesce: "google:mail" })
     }
     // Only once every conversation holds its words.
-    yield* memory.mark(connection, newest ?? mark)
+    const at = newest !== null && newest > mark ? newest : mark
+    yield* memory.mark(connection, at, seenAt(at, at === mark ? known : []))
     since = clock.now()
   }).pipe(Effect.catchCause((cause) =>
     Effect.sync(() => {

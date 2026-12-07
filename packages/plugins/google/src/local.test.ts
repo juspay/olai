@@ -4,11 +4,11 @@ import { Effect } from "effect"
 import { openMemory, recordOf } from "./local.ts"
 import { doorOver } from "./local.testlib.ts"
 
-const RECORD = { refreshToken: "1//rt", address: "alice@olai.example.com", scope: "openid email", connectedAt: "2026-08-12T09:00:00.000Z", mark: null }
+const RECORD = { refreshToken: "1//rt", address: "alice@olai.example.com", scope: "openid email", connectedAt: "2026-08-12T09:00:00.000Z", mark: null, markSeen: [] }
 
 test("a record needs only its refresh token; the rest reads as null", () => {
   expect(recordOf(RECORD)).toEqual(RECORD)
-  expect(recordOf({ refreshToken: "1//rt" })).toEqual({ refreshToken: "1//rt", address: null, scope: null, connectedAt: "", mark: null })
+  expect(recordOf({ refreshToken: "1//rt" })).toEqual({ refreshToken: "1//rt", address: null, scope: null, connectedAt: "", mark: null, markSeen: [] })
   expect(recordOf({ refreshToken: "  " })).toBeUndefined()
   expect(recordOf({ address: "alice@olai.example.com" })).toBeUndefined()
   expect(recordOf(null)).toBeUndefined()
