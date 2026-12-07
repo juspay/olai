@@ -276,7 +276,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     // COUNTED, THEN READ, as `world.connectionSeen` reads its card: the page
     // may have left, and a read of an element that is gone must not wait.
     const page = pageFor(this, word).first()
-    const stage = (await page.count()) > 0 ? await page.getAttribute("data-stage", { timeout: 1_000 }).catch(() => null) : null
+    const stage = (await page.count().catch(() => 0)) > 0 ? await page.getAttribute("data-stage", { timeout: 1_000 }).catch(() => null) : null
     const taps = failed.length === 0
       ? "every tap landed"
       : `${failed.length} tap(s) failed; the last ${Math.min(failed.length, 3)}: ${failed.slice(-3).join(" | ")}`
