@@ -107,11 +107,13 @@
   label: Identity
 # NOW — the front page: what is waiting on the person, handed in by the other
 # plugins through core's `Attention` door. Before the journal, so its sidebar
-# entry is the first of the `top` ones.
+# entry is the first of the `top` ones. Quiet, like the rest of the app's own
+# Interface rows: running with nothing to say is its ordinary state.
 - id: dashboard
   name: olai-plugin-dashboard/server
   section: Interface
   label: Now
+  quiet: true
 # THE JOURNAL — the date-shaped reading of the vault. Its server half owns the
 # four live readings and daily-note mint; its browser half owns the three URLs,
 # agenda entry, calendar section and palette navigation.

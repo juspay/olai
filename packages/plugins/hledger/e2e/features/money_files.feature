@@ -19,7 +19,7 @@ Feature: A ledger file in the vault
     Given the ledger fixtures are served
 
   Scenario: The three suffixes are one kind, each with the ledger glyph
-    When I open the app
+    When I open the outline "Daily/2026-08.olai"
     And I expand the folder "money"
     Then the ledger rows listed are "money/broken.journal, money/empty.journal, money/household.journal, money/ledger.ledger, money/personal.journal, money/wallet.hledger"
     # The glyph is the KIND's, asked of every suffix so that a `.ledger` drawn

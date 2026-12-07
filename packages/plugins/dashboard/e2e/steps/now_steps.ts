@@ -7,7 +7,7 @@
 import * as assert from "node:assert";
 import { Then } from "@olai/tests/harness/runner.ts";
 
-import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
+import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { NOW_LINE, NOW_LINK, NOW_PAGE, NOW_REST, NOW_SOURCE } from "../selectors.ts";
@@ -20,6 +20,18 @@ Then("the Now page is drawn", async function (this: OlaiWorld) {
 
 Then("the Now page is not drawn", async function (this: OlaiWorld) {
   await this.waitUntil(async () => (await this.wholeWindow().locator(NOW_PAGE).count()) === 0, "the Now page to be gone");
+});
+
+/** The front page drawn in one pane: the pane navigation hosts it in, holding
+ *  the page. */
+Then("the focused pane draws the Now page", async function (this: OlaiWorld) {
+  await this.frontLane().locator(`${PANE}[data-pane-focused="true"] ${NOW_PAGE}`).first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+Then("pane {int} draws the Now page", async function (this: OlaiWorld, index: number) {
+  await this.frontLane().locator(`${PANE}${attr("data-pane", String(index))} ${NOW_PAGE}`).first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("Now says {string}", async function (this: OlaiWorld, said: string) {

@@ -37,7 +37,7 @@ import {
   NODE,
   nodeSelector,
   oneLine,
-  OUTLINE_TREE,
+  PANE,
   POLL_TIMEOUT,
   readable,
   SIDEBAR_BODY,
@@ -100,14 +100,19 @@ Then("the journal chrome is absent", async function (this: OlaiWorld) {
 });
 
 /** `/today`, `/d/...` and `/agenda` fall through to core's home route when the
- * tenant is absent. Require the outliner before checking that neither plugin
- * page appeared. */
+ * tenant is absent — whichever page that is (Now, or the first outline). Wait
+ * for the pane to be drawn and both journal pages to be gone. */
 Then("no journal page is drawn", async function (this: OlaiWorld) {
   await this.frontLane()
-    .locator(OUTLINE_TREE)
+    .locator(PANE)
+    .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await this.wholeWindow().locator(DAY_PAGE).count(), 0);
-  assert.strictEqual(await this.wholeWindow().locator(AGENDA_PAGE).count(), 0);
+  await this.waitUntil(
+    async () =>
+      (await this.wholeWindow().locator(DAY_PAGE).count()) === 0
+      && (await this.wholeWindow().locator(AGENDA_PAGE).count()) === 0,
+    "no day page and no agenda page to be drawn",
+  );
 });
 
 // ── what a day holds ───────────────────────────────────────────────────

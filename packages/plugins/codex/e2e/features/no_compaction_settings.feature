@@ -13,7 +13,7 @@ Feature: A Codex chat is opened as it always was, whatever chat's compaction set
     Given the server stops
     And I write "200k" for the "chat" setting "compact-at" on disk
     And the server starts again on the same port
-    And I open the app
+    And I open the outline "house.olai"
     And I open the plugins panel
     And the "chat" setting "compact-at" shows "200k" pressed
     And I close the plugins panel
