@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { Clock, Effect, Fiber, Result } from "effect"
+import { Clock, Duration, Effect, Fiber, Result } from "effect"
 import { TestClock } from "effect/testing"
 
 import { type AccountMachine, LEAD_MS, lifeOf, makeAccount, MINIMUM_GAP_MS, PENDING_MS, refreshDue, RETRY_CAP_MS, RETRY_MS } from "./account.ts"
@@ -7,6 +7,7 @@ import { CREDENTIALS, DOOR } from "./doors.ts"
 import { openMemory, type MemoryRecord } from "./local.ts"
 import { doorOver } from "./local.testlib.ts"
 import { base64url, GOOGLE, googleOf, loopbackOnly } from "./oauth.ts"
+import { DEADLINE } from "./post.ts"
 import { type Account, GOOGLE_UNCONNECTED, REDIRECT_PATH } from "./wire.ts"
 
 const ADDRESS = "alice@olai.example.com"
@@ -32,6 +33,8 @@ const harness = (over: {
   readonly secret?: string | undefined
   readonly endpoint?: string
   readonly record?: MemoryRecord
+  /** Google never answers: every request waits until it is aborted. */
+  readonly silent?: boolean
 } = {}) => {
   /** The machine's clock reads Effect's test clock once a test advances it, so
    *  the two cannot drift apart; before that, the test clock's own start. */
@@ -41,6 +44,7 @@ const harness = (over: {
   const posts: Array<{ url: string; body: string; type: string | undefined }> = []
   const warnings: string[] = []
   const queued: Answer[] = []
+  const aborted: string[] = []
   const machine: AccountMachine = makeAccount({
     clock: { now: () => new Date(T0 + read()).toISOString() },
     client: "client" in over ? over.client : "cid.apps.googleusercontent.com",
@@ -48,8 +52,14 @@ const harness = (over: {
     google: googleOf(over.endpoint, DOOR.endpoint),
     permissions: [{ service: "Calendar", scope: EVENTS }, { service: "Calendar", scope: LIST }],
     memory: Effect.runSync(openMemory(held.door, (line) => warnings.push(line))),
-    post: async (request) => {
+    post: async (request, signal) => {
       posts.push({ url: request.url, body: request.body, type: request.headers["content-type"] })
+      if (over.silent === true) {
+        return new Promise((_, reject) => signal.addEventListener("abort", () => {
+          aborted.push(request.url)
+          reject(new Error("aborted"))
+        }))
+      }
       const next = queued.shift()
       if (next === undefined) throw new Error("unreachable: the test queued no answer")
       return { status: next.status, type: "application/json", body: JSON.stringify(next.body) }
@@ -61,6 +71,7 @@ const harness = (over: {
     machine,
     painted,
     posts,
+    aborted,
     warnings,
     stored: (): unknown => held.now(),
     last: (): Account => painted.at(-1) ?? GOOGLE_UNCONNECTED,
@@ -289,6 +300,20 @@ test("an outage with no live token is a fault that is waiting, and it is never a
   await Effect.runPromise(h.machine.boot())
   expect(h.last()).toMatchObject({ status: "fault", retrying: true, canConnect: true })
   expect(h.machine.bearer()).toBeUndefined()
+})
+
+test("a token request nobody answers ends at the deadline, aborted, in the retrying state", async () => {
+  const h = harness({ record: RECORD, silent: true })
+  await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const booting = yield* Effect.forkScoped(h.machine.boot())
+    yield* until(() => h.posts.length === 1)
+    expect(h.painted).toEqual([])
+    yield* h.advance(Duration.toMillis(DEADLINE))
+    yield* Fiber.join(booting)
+    expect(h.aborted).toEqual([GOOGLE.token])
+    expect(h.last()).toMatchObject({ status: "fault", retrying: true, canConnect: true })
+    expect(h.last().reason).toContain("no answer within 30 seconds")
+  })).pipe(Effect.provide(TestClock.layer())))
 })
 
 test("renew refreshes once for a stale token, and not at all when another caller already did", async () => {

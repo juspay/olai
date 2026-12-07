@@ -5,10 +5,12 @@
  */
 
 import { afterEach, expect, test } from "bun:test"
-import { Effect, Result } from "effect"
+import { Duration, Effect, Fiber, Result } from "effect"
+import { TestClock } from "effect/testing"
 
 import { CALENDAR_LIST, EVENTS, type Session, session } from "./google.testlib.ts"
-import { type Asking, MAX_QUESTIONS, notGranted, SAID } from "./questions.ts"
+import { DEADLINE, fetchPost, type Poster } from "./post.ts"
+import { type Asking, CONCURRENT_CALLS, MAX_QUESTIONS, notGranted, SAID } from "./questions.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -186,4 +188,33 @@ test("every change to the questions is published to the browser", async () => {
   await Effect.runPromise(one.google.answer(id, "ALLOW_ONCE"))
   await run(one.google.call(create(WITH_GUEST)))
   expect(one.painted.map((questions) => questions.map((question) => question.chosen))).toEqual([[null], ["ALLOW_ONCE"], []])
+})
+
+test("calls Google never answers are refused at the deadline, aborted, and give their places back", async () => {
+  // The first four tool calls hang until aborted; every later request is answered.
+  let hung = 0
+  const aborted: number[] = []
+  const silent: Poster = (request, signal) => {
+    if (!request.url.endsWith("/mcp/v1") || hung >= CONCURRENT_CALLS) return fetchPost(request, signal)
+    const mine = ++hung
+    return new Promise((_, reject) => signal.addEventListener("abort", () => {
+      aborted.push(mine)
+      reject(new Error("aborted"))
+    }))
+  }
+  const one = await start({ post: () => silent })
+  const outcome = await Effect.runPromise(Effect.gen(function*() {
+    const stuck = yield* Effect.forEach(Array.from({ length: CONCURRENT_CALLS }), () => Effect.forkChild(Effect.result(one.google.call(create(PRIVATE)))))
+    // A fifth call waits for a place while the four hold them.
+    const fifth = yield* Effect.forkChild(Effect.result(one.google.call(create(PRIVATE))))
+    while (hung < CONCURRENT_CALLS) yield* Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve)))
+    expect(fifth.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust(Duration.toMillis(DEADLINE))
+    const refused = yield* Effect.forEach(stuck, Fiber.join)
+    return { refused, fifth: yield* Fiber.join(fifth) }
+  }).pipe(Effect.provide(TestClock.layer())))
+  expect(outcome.refused.map(failure)).toEqual(Array.from({ length: CONCURRENT_CALLS }, () => "Google could not be reached: no answer within 30 seconds"))
+  expect(aborted.sort()).toEqual([1, 2, 3, 4])
+  expect(Result.isSuccess(outcome.fifth)).toBe(true)
+  expect(added(one)).toBe(1)
 })

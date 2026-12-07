@@ -50,7 +50,7 @@ import {
   tokenAnswer,
   type Tokens,
 } from "./oauth.ts"
-import type { Poster } from "./post.ts"
+import { type Poster, sent } from "./post.ts"
 import { type Account, GOOGLE_UNCONNECTED, GoogleRefusal, REDIRECT_PATH, SIGN_IN_SCOPES } from "./wire.ts"
 
 /** How long before expiry the refresh wakes. */
@@ -223,11 +223,8 @@ export const makeAccount = (inputs: AccountInputs): AccountMachine => {
   /** A transport failure is an answer, not a defect: it lands on the same arm
    *  a 5xx does, under a word no Google error is. */
   const asked = (request: Request): Effect.Effect<{ readonly status: number; readonly body: string }> =>
-    Effect.tryPromise({
-      try: (signal) => post({ url: request.url, headers: { "content-type": FORM_CONTENT_TYPE }, body: request.body }, signal),
-      catch: (error) => error,
-    }).pipe(Effect.catch((error) =>
-      Effect.succeed({ status: 0, type: "", body: JSON.stringify({ error: "unreachable", error_description: String(error) }) })
+    sent(post, { url: request.url, headers: { "content-type": FORM_CONTENT_TYPE }, body: request.body }).pipe(Effect.catch((unreached) =>
+      Effect.succeed({ status: 0, type: "", body: JSON.stringify({ error: "unreachable", error_description: unreached.reason }) })
     ))
 
   const why = (answer: Answer & { readonly ok: false }): string =>

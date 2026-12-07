@@ -35,7 +35,7 @@ import { Effect, Semaphore } from "effect"
 import type { AccountMachine } from "./account.ts"
 import { answerOf, callBody, callHeaders, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
-import type { Poster } from "./post.ts"
+import { type Poster, sent } from "./post.ts"
 import type { Question } from "./wire.ts"
 
 /** How many questions may wait at once. */
@@ -152,12 +152,9 @@ export const makeGoogle = (inputs: {
     if (endpoints.kind === "refused") return Effect.succeed({ kind: "refused", reason: endpoints.reason })
     const url = endpoints.endpoints.tools(asking.host)
     const body = callBody({ id: ++serial, name: asking.name, arguments: asking.arguments, ...(answer === undefined ? {} : { answer }) })
-    return Effect.tryPromise({
-      try: (signal) => post({ url, headers: callHeaders(token), body }, signal),
-      catch: (error) => error,
-    }).pipe(
+    return sent(post, { url, headers: callHeaders(token), body }).pipe(
       Effect.map(answerOf),
-      Effect.catch((error) => Effect.succeed<Answer>({ kind: "refused", reason: `Google could not be reached: ${String(error)}` })),
+      Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: `Google could not be reached: ${unreached.reason}` })),
     )
   }
 
@@ -240,10 +237,10 @@ export const makeGoogle = (inputs: {
       if (endpoints.kind === "refused") return yield* Effect.fail(new Refused(endpoints.reason))
       const url = `${endpoints.endpoints.api(asking.host)}${asking.path}`
       const once = (token: string) =>
-        Effect.tryPromise({
-          try: (signal) => post({ url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, signal),
-          catch: (error) => new Refused(`Google could not be reached: ${String(error)}`),
-        })
+        Effect.mapError(
+          sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }),
+          (unreached) => new Refused(`Google could not be reached: ${unreached.reason}`),
+        )
       const token = machine.bearer() as string
       let answered = yield* once(token)
       if (answered.status === 401) {

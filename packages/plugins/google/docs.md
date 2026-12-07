@@ -74,7 +74,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^carried]: Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Don't allow** reaches the agent as Google's own sentence. An **Always allow** choice is kept by Google, not olai. At most twenty questions wait at once, and they are forgotten when the plugin stops.
 
-[^retry]: A brief outage at Google or on the network keeps your connection: olai retries by itself after thirty seconds, doubling the wait up to ten minutes. While the old token is still valid the line stays connected and says what it is retrying.
+[^retry]: A brief outage at Google or on the network keeps your connection, and so does a request Google leaves unanswered for thirty seconds: olai retries by itself after thirty seconds, doubling the wait up to ten minutes. While the old token is still valid the line stays connected and says what it is retrying.
 
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. Google may end a sign-in after seven days while your project counts as being in testing. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 

@@ -7,7 +7,15 @@
  * socket is involved. The signal is the caller's: Effect aborts it
  * when the fiber making the call is interrupted, so a call cut by the plugin
  * stopping does not keep a request running with nobody to read its answer.
+ *
+ * EVERY REQUEST HAS A DEADLINE ({@link sent}): a socket nobody answers would
+ * otherwise hold its caller for ever — the sign-in on its first arm with no
+ * retry, and a tool call on one of the four places every other call waits for.
+ * Past the deadline the request is aborted and the answer is "could not be
+ * reached", the word a refused connection gets.
  */
+
+import { Duration, Effect } from "effect"
 
 export interface Posted {
   readonly url: string
@@ -25,6 +33,26 @@ export interface Answered {
 }
 
 export type Poster = (request: Posted, signal: AbortSignal) => Promise<Answered>
+
+/** How long one request to Google may take, answer read, before it counts as not reached. */
+export const DEADLINE = Duration.seconds(30)
+
+/** A request that got no answer: refused, broken off, or past {@link DEADLINE}. */
+export class Unreached {
+  readonly _tag = "Unreached"
+  constructor(readonly reason: string) {}
+}
+
+/** ONE REQUEST, BOUNDED: the answer, or {@link Unreached} once the deadline
+ *  passes, with the request aborted. The deadline runs on Effect's clock. */
+export const sent = (post: Poster, request: Posted): Effect.Effect<Answered, Unreached> =>
+  Effect.tryPromise({
+    try: (signal) => post(request, signal),
+    catch: (error) => new Unreached(String(error)),
+  }).pipe(Effect.timeoutOrElse({
+    duration: DEADLINE,
+    orElse: () => Effect.fail(new Unreached(`no answer within ${Duration.toSeconds(DEADLINE)} seconds`)),
+  }))
 
 /** THE PLATFORM'S OWN POST, and the only code of this plugin that knows what a
  *  `fetch` is. The signal is Effect's: interrupting the caller aborts it. */
