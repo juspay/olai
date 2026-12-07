@@ -5,13 +5,14 @@
  * paint it.
  */
 import * as assert from "node:assert";
+import { readFileSync } from "node:fs";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { isoDayOf } from "@olai/web/testlib";
 
 import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_PAGE, NOW_REST, NOW_SOURCE } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_PAGE, NOW_REFRESH, NOW_REST, NOW_SORT, NOW_SOURCE, NOW_STANDING } from "../selectors.ts";
 
 const sourceOf = (plugin: string): string => `${NOW_PAGE} ${NOW_SOURCE}${attr("data-plugin", plugin)}`;
 
@@ -137,4 +138,44 @@ When("I click the line {string} on Now", async function (this: OlaiWorld, label:
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.press(line);
+});
+
+/** THE SCRIPTED AGENT'S ANSWER for the next sort: a recorded list of widget
+ *  calls naming items by label (`../recorded/`), put where the stand-in reads
+ *  it (`packages/tests/agent/scripted-acp.ts`). */
+Given("the agent answers Now with {string}", function (this: OlaiWorld, recording: string) {
+  const answer = readFileSync(new URL(`../recorded/${recording}.json`, import.meta.url), "utf8");
+  this.writeServed(".olai-now-answer.json", answer);
+});
+
+Then("the Now agent line reads {string}", async function (this: OlaiWorld, state: string) {
+  const line = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`);
+  await this.waitUntil(async () => (await line.getAttribute("data-state")) === state, `the agent line to read ${state}`);
+});
+
+When("I pick {string} to sort Now", async function (this: OlaiWorld, agent: string) {
+  const window = this.wholeWindow();
+  await window.locator(`${NOW_PAGE} ${NOW_AGENT_PICK}`).selectOption({ label: agent }, { timeout: POLL_TIMEOUT });
+  await window.locator(`${NOW_PAGE} ${NOW_SORT}`).click({ timeout: POLL_TIMEOUT });
+});
+
+When("I refresh Now", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_REFRESH}`).click({ timeout: POLL_TIMEOUT });
+});
+
+Then("Now's standing says {string}", async function (this: OlaiWorld, said: string) {
+  const standing = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_STANDING}`);
+  await this.waitUntil(async () => oneLine(await standing.innerText()).includes(said), `Now's standing to say ${said}`);
+});
+
+Then("Now shows the widgets {string}", async function (this: OlaiWorld, kinds: string) {
+  const widgets = this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`);
+  const want = kinds.split(",").map((one) => one.trim());
+  await this.waitUntil(async () => JSON.stringify(await widgets.evaluateAll((all) => all.map((one) => one.getAttribute("data-widget")))) === JSON.stringify(want),
+    `Now to show the widgets ${kinds}`);
+});
+
+Then("Now's {string} widget says {string}", async function (this: OlaiWorld, kind: string, said: string) {
+  const widget = this.wholeWindow().locator(`${NOW_PAGE} [data-widget=${JSON.stringify(kind)}]`).first();
+  await this.waitUntil(async () => oneLine(await widget.innerText()).includes(said), `the ${kind} widget to say ${said}`);
 });

@@ -448,9 +448,11 @@
       "version": "0.1.0",
       "dependencies": {
         "@olai/format": "workspace:*",
+        "@olai/ops": "workspace:*",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
+        "@olai/widgets": "workspace:*",
         "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
         "olai-plugin-layout": "workspace:*",
@@ -1465,6 +1467,15 @@
         "tailwindcss": "^4.3.3",
       },
     },
+    "packages/widgets": {
+      "name": "@olai/widgets",
+      "version": "0.1.0",
+      "dependencies": {
+        "@solidjs/web": "^2.0.4",
+        "effect": "4.1.5",
+        "solid-js": "^2.0.4",
+      },
+    },
   },
   "overrides": {
     "@effect/platform-browser": "4.1.5",
@@ -1660,6 +1671,8 @@
     "@olai/ui-primitives": ["@olai/ui-primitives@workspace:packages/ui-primitives"],
 
     "@olai/web": ["@olai/web@workspace:packages/web"],
+
+    "@olai/widgets": ["@olai/widgets@workspace:packages/widgets"],
 
     "@parcel/watcher": ["@parcel/watcher@2.5.1", "", { "dependencies": { "detect-libc": "^1.0.3", "is-glob": "^4.0.3", "micromatch": "^4.0.5", "node-addon-api": "^7.0.0" }, "optionalDependencies": { "@parcel/watcher-android-arm64": "2.5.1", "@parcel/watcher-darwin-arm64": "2.5.1", "@parcel/watcher-darwin-x64": "2.5.1", "@parcel/watcher-freebsd-x64": "2.5.1", "@parcel/watcher-linux-arm-glibc": "2.5.1", "@parcel/watcher-linux-arm-musl": "2.5.1", "@parcel/watcher-linux-arm64-glibc": "2.5.1", "@parcel/watcher-linux-arm64-musl": "2.5.1", "@parcel/watcher-linux-x64-glibc": "2.5.1", "@parcel/watcher-linux-x64-musl": "2.5.1", "@parcel/watcher-win32-arm64": "2.5.1", "@parcel/watcher-win32-ia32": "2.5.1", "@parcel/watcher-win32-x64": "2.5.1" } }, "sha512-dfUnCxiN9H4ap84DvD2ubjw+3vUNpstxa0TneY/Paat8a3R4uQZDLSvWjmznAY/DoahqTHl9V46HF/Zs3F29pg=="],
 

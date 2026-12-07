@@ -1,9 +1,12 @@
 /**
- * THE NOW PLUGIN'S SURFACE — what a browser tab reads of what is waiting.
+ * THE NOW PLUGIN'S SURFACE — what a browser tab reads, and the three things it
+ * may ask.
  *
- * One cell, `waiting`: every source the `Attention` door holds, in its order,
- * each with at most fifty of its items. An item's `body` is never on it: a body
- * is for the sorting agent alone, and this schema has no field to carry one.
+ * One cell, `now`: every source the `Attention` door holds, in its order, each
+ * with at most fifty of its items (never a `body`: this schema has no field to
+ * carry one), and how the sorting agent stands — which agent, whether a sort is
+ * running, the last dashboard it composed and the last failure. Three
+ * procedures: pick an agent, refresh, and a page saying it is open on a day.
  */
 import { defineSurface } from "@kolu/surface/define"
 import { Schema } from "effect"
@@ -34,28 +37,72 @@ export const Source = Schema.Struct({
 })
 export type Source = typeof Source.Type
 
-export const Waiting = Schema.Struct({
+/** One widget as stored: its kind, width and the widget's own data. */
+export const StoredWidget = Schema.Struct({
+  kind: Schema.String,
+  width: Schema.Literals(["full", "half"]),
+  data: Schema.Unknown,
+})
+
+/** The last dashboard the agent composed: the widgets, when, and which lines
+ *  it was shown (each as `<plugin>:<id>`). */
+export const Sorted = Schema.Struct({
+  widgets: Schema.Array(StoredWidget),
+  at: Schema.String,
+  known: Schema.Array(Schema.String),
+  count: Schema.Number,
+})
+export type Sorted = typeof Sorted.Type
+
+export const Now = Schema.Struct({
   /** `false` until the sources were read once. */
   read: Schema.Boolean,
   sources: Schema.Array(Source),
+  /** The agents this olai can start, best first; empty with chat off. */
+  engines: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+  /** The picked agent, or `null`. */
+  agent: Schema.NullOr(Schema.Struct({ engine: Schema.String, name: Schema.String })),
+  /** A sort is running, and since when. */
+  sorting: Schema.NullOr(Schema.String),
+  sorted: Schema.NullOr(Sorted),
+  failed: Schema.NullOr(Schema.Struct({ at: Schema.String, said: Schema.String })),
+  /** The `every` setting as written. */
+  every: Schema.String,
+  /** No Now page was opened in the last day, so the timer starts no sort. */
+  paused: Schema.Boolean,
 })
-export type Waiting = typeof Waiting.Type
+export type Now = typeof Now.Type
 
-export const NOTHING_READ: Waiting = { read: false, sources: [] }
+export const NOTHING_READ: Now = {
+  read: false, sources: [], engines: [], agent: null, sorting: null, sorted: null, failed: null, every: "15m", paused: false,
+}
+
+export const Refused = Schema.Struct({ refused: Schema.NullOr(Schema.String) })
 
 export const surface = defineSurface({
   cells: {
-    waiting: {
-      schema: Waiting,
-      default: NOTHING_READ,
-      verbs: ["get"],
+    now: { schema: Now, default: NOTHING_READ, verbs: ["get"] },
+  },
+  procedures: {
+    agent: {
+      /** Pick the agent that sorts the page, and start its first sort. */
+      pick: { input: Schema.Struct({ engine: Schema.String }), output: Refused },
+      /** Sort now, skipping the interval and the pause. */
+      refresh: { input: Schema.Struct({}), output: Refused },
+    },
+    page: {
+      /** A Now page is open, drawn for `day` (`YYYY-MM-DD`). */
+      opened: { input: Schema.Struct({ day: Schema.String }), output: Schema.Struct({}) },
     },
   },
 })
 
-/** The browser's alone: what is waiting is drawn for a person. */
+/** The browser's alone. */
 export const faces = {
   browser: {
-    waiting: "resource",
+    now: "resource",
+    "agent.pick": "tool",
+    "agent.refresh": "tool",
+    "page.opened": "tool",
   },
 } as const

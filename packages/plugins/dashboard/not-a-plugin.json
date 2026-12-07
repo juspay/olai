@@ -2,5 +2,29 @@
   "//sidebar": "The browser half registers its door in the sidebar's `sidebar.entry` slot, by that slot's name.",
   "sidebar": {
     "src/browser.tsx": 1
+  },
+  "//chat": "The Now page's agent is a chat: the words on its line and in the agent's teaching, the chat page's `/chat/` address, and a test id naming the link to it.",
+  "chat": {
+    "src/browser/Page.tsx": 2,
+    "src/message.ts": 2,
+    "src/server.ts": 4,
+    "src/testids.ts": 1
+  },
+  "//mail": "The agent is told that a body between the markers is somebody's mail, and the page's sentence says it reads your mail.",
+  "mail": {
+    "src/browser/Page.tsx": 1,
+    "src/message.ts": 3
+  },
+  "//files": "The agent is told to change no files.",
+  "files": {
+    "src/message.ts": 1
+  },
+  "//vault": "The server half reads the note's tie off the `Vault` door's revisions.",
+  "vault": {
+    "src/server.ts": 5
+  },
+  "//markdown": "The note's tie is read with `@olai/format`'s `markdownIn`.",
+  "markdown": {
+    "src/server.ts": 2
   }
 }

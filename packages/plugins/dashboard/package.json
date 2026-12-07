@@ -11,7 +11,8 @@
     "./wire": "./src/wire.ts",
     "./server": "./src/server.ts",
     "./browser": "./src/browser.tsx",
-    "./testids": "./src/testids.ts"
+    "./testids": "./src/testids.ts",
+    "./all.css": "./src/browser/all.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -27,7 +28,9 @@
     "olai-plugin-layout": "workspace:*",
     "olai-plugin-navigation": "workspace:*",
     "olai-plugin-ui-renderer": "workspace:*",
-    "olai-plugin-sidebar": "workspace:*"
+    "olai-plugin-sidebar": "workspace:*",
+    "@olai/ops": "workspace:*",
+    "@olai/widgets": "workspace:*"
   },
   "devDependencies": {
     "@olai/tests": "workspace:*"

@@ -1676,6 +1676,7 @@
   "@olai/tests" = copyPathToStore ./packages/tests;
   "@olai/ui-primitives" = copyPathToStore ./packages/ui-primitives;
   "@olai/web" = copyPathToStore ./packages/web;
+  "@olai/widgets" = copyPathToStore ./packages/widgets;
   "@parcel/watcher-android-arm64@2.5.1" = fetchurl
     {
       url = "https://registry.npmjs.org/@parcel/watcher-android-arm64/-/watcher-android-arm64-2.5.1.tgz";

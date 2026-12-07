@@ -1104,6 +1104,22 @@ export interface Watching {
 export const Watching = serviceTag<Watching>("watching")
 
 /**
+ * ...AND CORE'S NARROW BROKER OVER IT, for {@link ConversationsWatch}'s reason:
+ * a row that follows a conversation it started must still stand up on a serve
+ * with no chat, and naming {@link Watching} — on the row or on a component —
+ * would take it out of the roster when chat is off.
+ *
+ * `seen` is what a watcher is told, for as long as the consuming activation
+ * runs it: nothing while no provider stands behind {@link Watching}, and the
+ * new provider's events once one does. The subscription behind it is the
+ * consumer's, stamped with its name and lifetime, and ends with the stream.
+ */
+export interface WatchingWatch {
+  readonly seen: Stream.Stream<ConversationSeen>
+}
+export const WatchingWatch = serviceTag<WatchingWatch>("watching-watch")
+
+/**
  * A SMALL RECORD THIS PLUGIN KEEPS about this serve, in the state home — not the
  * vault.
  *
@@ -2241,6 +2257,20 @@ export const openPlugins = (
       current: () => readOffered(host, Conversations, plugin, lifetime),
     }))
 
+    // ...AND THE WATCHING BROKER, for that same reason ({@link WatchingWatch}):
+    // each time the provider changes, the consumer's own subscription to the
+    // new one is taken in the stream's scope, so it ends with the stream or
+    // with the provider, whichever goes first.
+    yield* provide(host, WatchingWatch, (plugin, lifetime) => ({
+      seen: Stream.switchMap(serviceChanges(host, Watching), (door) => {
+        const mine = door === undefined ? undefined : readOffered(host, Watching, plugin, lifetime)
+        return mine === undefined
+          ? Stream.empty
+          : Stream.callback<ConversationSeen>((queue) =>
+            mine.subscribe((event) => Effect.asVoid(Queue.offer(queue, event))))
+      }),
+    }))
+
     // ...AND ONE LOCAL-STATE DOOR PER PLUGIN NAME, not per activation. The write chain
     // that orders a plugin's saves lives on the door, and this provision runs
     // once per ACTIVATION — so a plugin that unloads and comes back used to get a
@@ -2433,6 +2463,7 @@ export const SERVICES = [
   Served,
   ConfigurationWatch,
   ConversationsWatch,
+  WatchingWatch,
   VaultViews,
   VaultSettings,
   Env,

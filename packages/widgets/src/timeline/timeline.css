@@ -1,0 +1,7 @@
+.wk-spine { display: grid; grid-template-columns: 5.2rem 1.1rem minmax(0, 1fr); align-items: center; padding: 0 2px; }
+.wk-when-group { grid-column: 1 / -1; padding: 8px 8px 2px; font-size: var(--wk-size-caption, 0.6875rem); text-transform: uppercase; letter-spacing: 0.08em; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-time { text-align: right; padding-right: 6px; font-size: var(--wk-size-small, 0.75rem); font-variant-numeric: tabular-nums; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-dot { align-self: stretch; position: relative; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--wk-rule, #dbdbd4); margin-left: 0.5rem; }
+.wk-dot span { position: absolute; left: -4px; width: 7px; height: 7px; border-radius: 999px; background: var(--wk-ink-quiet, #a0a098); }
+.wk-dot[data-tone="alarm"] span { background: var(--wk-alarm, #c0313f); }
+.wk-dot[data-tone="notice"] span { background: var(--wk-notice, #8a5800); }

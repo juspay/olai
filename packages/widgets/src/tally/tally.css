@@ -1,0 +1,4 @@
+.wk-tiles { display: flex; gap: 10px; }
+.wk-tile { flex: 1; min-width: 0; border: 1px solid var(--wk-rule, #dbdbd4); border-radius: var(--wk-radius, 8px); padding: 10px 12px; }
+.wk-count { display: block; font-size: var(--wk-size-count, 1.7rem); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.wk-caption { font-size: var(--wk-size-small, 0.75rem); color: var(--wk-ink-quiet, #5d5f57); }

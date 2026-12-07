@@ -15,6 +15,19 @@ export const TESTID = {
   /** The sidebar's entry, and its icon on the rail. */
   nowLink: "now-link",
   nowRail: "now-rail",
+  /** The agent's line under the heading; `data-state` is `no-agent`, `pick`,
+   *  `sorting`, `failed` or `sorted`. */
+  nowAgentLine: "now-agent-line",
+  nowAgentPick: "now-agent-pick",
+  nowSort: "now-sort",
+  nowStanding: "now-standing",
+  nowRefresh: "now-refresh",
+  nowOpenChat: "now-open-chat",
+  nowRefused: "now-refused",
+  /** The frame's three sections around a dashboard. */
+  nowHeld: "now-held",
+  nowFresh: "now-fresh",
+  nowAlso: "now-also",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

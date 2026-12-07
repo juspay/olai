@@ -1814,6 +1814,44 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   const [verb, ...rest] = commandWords(text)
   const argument = rest.join(" ")
 
+  // A NOW SORT — a message the Now page sends, opening `Run: <token>`. The
+  // agent plays back the recorded answer the scenario put at
+  // `.olai-now-answer.json` in the vault: a list of widget calls naming items
+  // by their label, which it turns into the run's ids the way a reading agent
+  // would. With no recording, it lists the first eight items. A label the
+  // message does not carry stays a label, so the plugin's refusal is seen.
+  const nowRun = /^Run: (\S+)$/m.exec(text)
+  if (nowRun) {
+    const token = nowRun[1]!
+    const ids = new Map<string, string>()
+    for (const line of text.split("\n")) {
+      const item = /^- \[[^\]]*\] id=(\S+) \| label: (.*?)(?: \| |$)/.exec(line)
+      if (item) ids.set(item[2]!, item[1]!)
+    }
+    const idOf = (label: unknown): string => typeof label === "string" ? ids.get(label) ?? label : String(label)
+    const recorded = `${cwd}/.olai-now-answer.json`
+    type Call = { readonly widget: string; readonly args: Record<string, unknown> }
+    const answer: ReadonlyArray<Call> = existsSync(recorded)
+      ? JSON.parse(readFileSync(recorded, "utf8")) as ReadonlyArray<Call>
+      : [{ widget: "list", args: { title: "Waiting", items: [...ids.keys()].slice(0, 8).map((label) => ({ label })) } }]
+    const resolved = (args: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(args).map(([key, value]) => {
+      if (key === "label") return ["id", idOf(value)]
+      if (key === "labels") return ["ids", (value as ReadonlyArray<unknown>).map(idOf)]
+      if (key === "items" || key === "tiles") {
+        return [key, (value as ReadonlyArray<Record<string, unknown>>).map(resolved)]
+      }
+      return [key, value]
+    }))
+    const refusals: string[] = []
+    for (const call of answer) {
+      const result = await useTool(`dashboard_${call.widget}`, { run: token, ...resolved(call.args) })
+      if (result["isError"] === true) refusals.push(JSON.stringify(result["content"]))
+    }
+    say(refusals.length === 0 ? `Sorted with ${answer.length} widgets.` : `Sorted; refused: ${refusals.join("; ")}`)
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+
   const mailWords = [verb, ...rest].join(" ")
   const property = /^set property (\S+) (\S+) (\S+)$/.exec(mailWords)
   if (property) {
