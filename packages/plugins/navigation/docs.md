@@ -46,7 +46,7 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^anchor]: Every link in olai is an ordinary HTML anchor, and this plugin answers the click on it.
 
-[^addresses]: The journal's `/agenda` is one such page. A `/s/` address that names one file is still that file. Pane segments in the address, several of them, or an explicit tree of them, describe a whole layout of panes instead.
+[^addresses]: The journal's `/d/<ISO>` is one such page. A `/s/` address that names one file is still that file. Pane segments in the address, several of them, or an explicit tree of them, describe a whole layout of panes instead.
 
 [^reveal]: `/#<id>` selects the row in a pane that is already showing it, and otherwise opens the row's file at that row. Everything that points at a row works this way: breadcrumbs, `see` and blocker references, backlinks, search hits, property chips and references inside a conversation. The bullet, **Zoom in** and a conversation's rows open `/zoom/#<id>` instead, which is the row's own page.
 

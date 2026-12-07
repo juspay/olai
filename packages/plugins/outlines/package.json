@@ -10,6 +10,7 @@
     "./server": "./src/server.ts",
     "./all.css": "./src/all.css",
     "./filter": "./src/contracts/filter.tsx",
+    "./filter-box": "./src/contracts/filter-box.ts",
     "./page": "./src/contracts/page.ts",
     "./references": "./src/contracts/references.ts",
     "./surface": "./src/surface.ts",
@@ -62,6 +63,7 @@
     "contracts": [
       "./contract",
       "./filter",
+      "./filter-box",
       "./filter-values",
       "./page",
       "./references",

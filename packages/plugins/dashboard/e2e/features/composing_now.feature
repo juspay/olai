@@ -87,7 +87,7 @@ Feature: The agent composes Now from the kit's widgets
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
-    And Now's frame lists "Agenda" under "Also waiting"
+    And Now's frame has no "Also waiting"
     When the row "electrician" is due today in "house.olai"
     Then Now's frame lists "book the electrician" under "New since it last looked"
     And the agent was asked to sort Now 1 time
@@ -161,7 +161,7 @@ Feature: The agent composes Now from the kit's widgets
     Given I open the app
     Then the Now agent line reads "no-agent"
     And Now's line says "No agent is set up"
-    And Now lists "order the worktop, measure the alcove" under "Agenda"
+    And Now has the part "journal"
 
   Scenario: With chat off the page says no agent is set up, and on again the agent is back
     Given the agent answers Now with "one-list"

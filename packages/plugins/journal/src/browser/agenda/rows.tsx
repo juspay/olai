@@ -52,12 +52,12 @@ import { feltOn, type OwedReading, type OwedRow, owedMore } from "@olai/format"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { type Accessor, createMemo, For, Show } from "solid-js"
 
-import { ENTRY_SHAPE, HEAD_ACTION, ROW_GAP } from "olai-plugin-layout/entry"
+import { ENTRY_INK, ENTRY_SHAPE, HEAD_ACTION, ROW_GAP } from "olai-plugin-layout/entry"
 import { Link } from "olai-plugin-navigation/routing"
 import { zoomNode } from "olai-plugin-navigation/routes"
 
 import { TESTID } from "../../testids.ts"
-import { agendaRoute } from "../routes.ts"
+import { nowPartRoute } from "olai-plugin-dashboard/route"
 import { agendaRowsFolded, setAgendaRowsFolded } from "./fold.ts"
 import { ROW_DOT } from "./owed.ts"
 
@@ -95,7 +95,7 @@ function Row(props: { readonly row: Accessor<OwedRow>; readonly today: string })
     >
       <Link
         route={zoomNode(props.row().id)}
-        class={`${ENTRY_SHAPE} ${ROW_GAP}`}
+        class={`${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`}
         tip={props.row().title}
         label={props.row().title}
       >
@@ -148,14 +148,14 @@ export function AgendaRows(props: {
         {/* Keyed by the NODE, not by the object: the reading mints fresh rows
             per frame (a value, not the wire's live store), and drawing those
             positionally would rebuild every link on every revision
-            (`../agenda/Day.tsx` draws a day's rows the same way). */}
+            (`./Part.tsx` draws the part's rows the same way). */}
         <For each={props.reading.rows} keyed={(row) => row.id}>
           {(row) => <Row row={row} today={props.today} />}
         </For>
       </ul>
       <Show when={more() > 0}>
         <Link
-          route={agendaRoute}
+          route={nowPartRoute("agenda")}
           testid={TESTID.agendaMore}
           class="block px-2 py-1 text-caption text-muted no-underline hover:text-ink"
         >

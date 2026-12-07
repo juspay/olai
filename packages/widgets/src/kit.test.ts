@@ -4,6 +4,8 @@ import { CATALOGUE } from "./catalogue.ts"
 import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, reportOf, rowsOf, shownOf, toolsOf } from "./kit.ts"
 import { DRAWINGS } from "./solid/catalogue.ts"
 import { drawnBadge, badge } from "./testlib/badge.ts"
+import { rungsOf } from "./timeline/spine.ts"
+import type { TimelineView } from "./timeline/model.ts"
 
 const ITEMS: ReadonlyArray<Item> = [
   { id: "a", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-09" },
@@ -100,13 +102,14 @@ describe("timeline", () => {
     refused([], "timeline", { ids: ["a", "d"] }, /"d" has no time/)
     refused([], "timeline", { ids: Array.from({ length: 13 }, (_, n) => `n${n}`) }, /at most 12/)
   })
-  test("groups by the host's day, each group in time order", () => {
+  test("hands the host's items over in time order, on one line of time around today", () => {
     const draft = draftOf(["timeline", { ids: ["c", "b", "a"] }])
     const [shown] = shownOf(CATALOGUE, draft, LOOKUP)
-    const view = shown!.view as { groups: ReadonlyArray<{ when: string; items: ReadonlyArray<Item> }> }
-    expect(view.groups.map((group) => [group.when, group.items.map((item) => item.id)])).toEqual([
-      ["Earlier", ["a"]], ["Today", ["b"]], ["Later", ["c"]],
-    ])
+    const view = shown!.view as TimelineView
+    expect(view.items.map((item) => item.id)).toEqual(["a", "b", "c"])
+    // What has gone, now (always a place on it), and what is coming.
+    expect(rungsOf(view.items, view.today).map((rung) => [rung.felt.standing, rung.items.map((item) => item.id)]))
+      .toEqual([["late", ["a"]], ["today", ["b"]], ["ahead", ["c"]]])
   })
 })
 

@@ -7,17 +7,18 @@
  * source counting what no widget shows under it. Not sorted, it is a heading
  * per source with its plain list.
  */
+import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
 import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
 import { CATALOGUE } from "@olai/widgets"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { Dynamic, type JSX } from "@solidjs/web"
 import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
-import type { AgentLineProps } from "../index.ts"
+import type { AgentLineProps, NowPart } from "../index.ts"
 import { NOTE } from "../index.ts"
 import { openingOf, plainOf } from "../lines.ts"
 import { frameOf } from "../frame.ts"
-import type { WaitingItem } from "../lookup.ts"
+import { comingUp, type WaitingItem } from "../lookup.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { Now, Source } from "../wire.ts"
@@ -150,6 +151,12 @@ export function NowPage(props: {
   readonly now: () => Now
   readonly today: () => string
   readonly seat: () => ((props: AgentLineProps) => JSX.Element) | undefined
+  /** Sources' whole lists drawn by their owners (`now.part`). */
+  readonly parts: () => ReadonlyArray<NowPart>
+  /** The part this address opens, by its word, and its filter. */
+  readonly arrived: () => string | undefined
+  readonly filter: () => string
+  readonly narrow: (word: string, filter: string) => void
   readonly pick: (engine: string) => Promise<string | null>
   readonly refresh: () => Promise<string | null>
 }) {
@@ -160,7 +167,23 @@ export function NowPage(props: {
     setRefused(null)
     void work().then((said) => setRefused(said), (error) => setRefused(String(error))).finally(() => setAsking(false))
   }
-  const sources = () => props.now().sources.filter((source) => source.items.length > 0)
+  /** What needs the reader: a line due on a later day is only coming up. */
+  const needing = () => props.now().sources.some((source) => source.items.some((item) => !comingUp(item.at, props.today())))
+  const partOf = (key: string) => props.parts().find((one) => one.key === key)
+  /** A source with a part is drawn by its owner, in its place. */
+  const Part = (part: { readonly part: NowPart }) => (
+    <div data-testid={TESTID.nowPart} data-key={part.part.key} class="mt-4 mb-6">
+      <Dynamic component={part.part.Part}
+        arrived={props.arrived() === part.part.word}
+        filter={props.arrived() === part.part.word ? props.filter() : ""}
+        narrow={(filter: string) => props.narrow(part.part.word, filter)} />
+    </div>
+  )
+  const fresh = () => frame()?.fresh ?? []
+  const withParts = () => props.now().sources.flatMap((source) => {
+    const part = partOf(source.key)
+    return part === undefined ? [] : [part]
+  })
   // THE FRAME IS A FUNCTION OF THE WHOLE VALUE, so it takes the value whole:
   // it tracks the version the server moves on every change and reads the rest
   // untracked, rather than subscribing to every line of every list.
@@ -176,10 +199,10 @@ export function NowPage(props: {
     ...(item.tone === undefined ? {} : { tone: item.tone }),
   })
   return (
-    <section data-testid={TESTID.nowPage}>
+    <section class={`now-page mx-auto w-full max-w-3xl px-4 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
       <header class="mb-4 flex items-baseline gap-3">
         <h1 class="m-0 font-sans text-display font-semibold tracking-tight italic">Now</h1>
-        <span class="text-body text-muted tabular-nums" data-testid={TESTID.nowDay}>{props.today()}</span>
+        <span class="text-body text-muted tabular-nums" data-testid={TESTID.nowDay} data-date={props.today()}>{props.today()}</span>
       </header>
       <div class="-mx-2" style={{ "max-width": "46rem" }}>
         <AgentLine now={props.now()} seat={props.seat()} asking={asking()}
@@ -187,10 +210,14 @@ export function NowPage(props: {
         <Show when={refused()}>{(said) => <p class="m-0 px-2 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
         <Show when={frame() !== null} fallback={
           <>
-            <Show when={props.now().read && sources().length === 0}>
+            <Show when={props.now().read && !needing()}>
               <Empty line="Nothing needs you right now." />
             </Show>
-            <For each={sources()} keyed={(source) => source.key}>{(source) => <PlainList source={source()} />}</For>
+            <For each={props.now().sources} keyed={(source) => source.key}>{(source) =>
+              <Show when={partOf(source().key)} fallback={<Show when={source().items.length > 0}><PlainList source={source()} /></Show>}>
+                {(part) => <Part part={part()} />}
+              </Show>}
+            </For>
           </>
         }>
           {<>
@@ -205,14 +232,15 @@ export function NowPage(props: {
             <div class="mx-2 now-widgets">
               <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} />
             </div>
-            <Show when={frame()!.fresh.length > 0}>
+            <Show when={fresh().length > 0}>
               <Section said="New since it last looked" testid={TESTID.nowFresh}>
-                <For each={frame()!.fresh} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
+                <For each={fresh()} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
               </Section>
             </Show>
-            <Show when={frame()!.also.length > 0}>
+            <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
+            <Show when={frame()!.also.filter((one) => partOf(one.source.key) === undefined).length > 0}>
               <Section said="Also waiting" testid={TESTID.nowAlso}>
-                <For each={frame()!.also} keyed={(one) => one.source.key}>{(one) =>
+                <For each={frame()!.also.filter((one) => partOf(one.source.key) === undefined)} keyed={(one) => one.source.key}>{(one) =>
                   <li><Line line={{ id: one().source.key, label: one().source.said, detail: `${one().count} waiting`, ...(one().source.href === undefined ? {} : { href: one().source.href }) }} /></li>}
                 </For>
               </Section>

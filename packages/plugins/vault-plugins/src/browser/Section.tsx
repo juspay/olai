@@ -47,7 +47,7 @@
 import { DOT } from "@olai/web/client/readout.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { CHIP_ALARM, CHIP_QUIET } from "olai-plugin-layout/chip"
-import { ENTRY_SHAPE, HEAD_ACTION, REGION, REGION_HEAD, REGION_LABEL, ROW_GAP } from "olai-plugin-layout/entry"
+import { ENTRY_INK, ENTRY_SHAPE, HEAD_ACTION, REGION, REGION_HEAD, REGION_LABEL, ROW_GAP } from "olai-plugin-layout/entry"
 import { WORD } from "@olai/surface"
 import type { BrowserManagement } from "@olai/surface/management"
 import { createMemo, For, Show } from "solid-js"
@@ -155,12 +155,12 @@ function Empty() {
   return (
     <Show
       when={palette()}
-      fallback={<p class={`${ENTRY_SHAPE} ${ROW_GAP} m-0 opacity-60`} data-testid={TESTID.sectionEmpty}>{EMPTY_SAID}</p>}
+      fallback={<p class={`${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP} m-0 opacity-60`} data-testid={TESTID.sectionEmpty}>{EMPTY_SAID}</p>}
     >
       {(box) => (
         <button
           type="button"
-          class={`${ENTRY_SHAPE} ${ROW_GAP} w-full text-left opacity-60`}
+          class={`${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP} w-full text-left opacity-60`}
           data-testid={TESTID.sectionEmpty}
           onClick={() => box().showAt([NEW_PLUGIN_ROW])}
         >
@@ -206,7 +206,7 @@ function Row(props: { readonly plugin: Defined; readonly current: boolean }) {
       aria-description={addressable()
         ? (props.plugin.source.description === "" ? undefined : props.plugin.source.description)
         : faultSaid(props.plugin)}
-      class={[ENTRY_SHAPE, ROW_GAP, "w-full text-left", { "opacity-60": mark() === "quiet" }]}
+      class={[ENTRY_SHAPE, ENTRY_INK, ROW_GAP, "w-full text-left", { "opacity-60": mark() === "quiet" }]}
       data-testid={TESTID.sectionRow}
       data-plugin={props.plugin.name}
       data-stage={stage()}

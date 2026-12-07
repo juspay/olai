@@ -1,7 +1,47 @@
-.wk-spine { display: grid; grid-template-columns: 5.2rem 1.1rem minmax(0, 1fr); align-items: center; padding: 0 2px; }
-.wk-when-group { grid-column: 1 / -1; padding: 8px 8px 2px; font-size: var(--wk-size-caption, 0.6875rem); text-transform: uppercase; letter-spacing: 0.08em; color: var(--wk-ink-quiet, #5d5f57); }
-.wk-time { text-align: right; padding-right: 6px; font-size: var(--wk-size-small, 0.75rem); font-variant-numeric: tabular-nums; color: var(--wk-ink-quiet, #5d5f57); }
-.wk-dot { align-self: stretch; position: relative; display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--wk-rule, #dbdbd4); margin-left: 0.5rem; }
-.wk-dot span { position: absolute; left: -4px; width: 7px; height: 7px; border-radius: 999px; background: var(--wk-ink-quiet, #a0a098); }
-.wk-dot[data-tone="alarm"] span { background: var(--wk-alarm, #c0313f); }
-.wk-dot[data-tone="notice"] span { background: var(--wk-notice, #8a5800); }
+/* THE LINE OF TIME — the agent's timeline widget and whatever list a host
+ * draws with `Spine`, which are the same drawing.
+ *
+ * Three columns, their widths fixed, so every rung is its own grid and they
+ * still line up: when the row is, the line itself, and what the row says. The
+ * line is painted by each rung (an absolutely placed stretch inside it) rather
+ * than once down the page, so nothing has to measure where today sits. */
+.wk-line-of-time { --wk-gutter: 5.2rem; --wk-rail: 1.1rem; position: relative; padding: 0 2px; }
+.wk-rung { position: relative; }
+.wk-stretch { position: absolute; top: 0; bottom: 0; left: calc(var(--wk-gutter) + var(--wk-rail) / 2 - 1px); width: 2px; }
+.wk-line-of-time .wk-item, .wk-now { display: grid; grid-template-columns: var(--wk-gutter) var(--wk-rail) minmax(0, 1fr); align-items: center; }
+
+/* WHEN the row is: its own clock, or how far away its day feels — and, on the
+ * first thing a day draws, the day itself. */
+.wk-away { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; padding-right: 6px; text-align: right; }
+.wk-far { font-size: var(--wk-size-small, 0.75rem); font-variant-numeric: tabular-nums; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-date { margin: 0; font-size: var(--wk-size-caption, 0.6875rem); font-weight: 600; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-date-link { color: inherit; text-decoration: none; }
+.wk-date-link:hover { text-decoration: underline; }
+
+/* The mark on the line. A day that has gone wears its own tone; now is bigger,
+ * with a ring of paper around it, so it reads as a place and not as a louder
+ * dot (the ring is ink, and is in ./spine.ts). */
+.wk-line-of-time .wk-dot { position: relative; display: flex; align-self: stretch; align-items: center; justify-content: center; }
+.wk-line-of-time .wk-dot > span { width: 7px; height: 7px; border-radius: 999px; background: var(--wk-ink-quiet, #a0a098); }
+.wk-line-of-time .wk-dot[data-tone="alarm"] > span { background: var(--wk-alarm, #c0313f); }
+.wk-line-of-time .wk-dot[data-tone="notice"] > span { background: var(--wk-notice, #8a5800); }
+.wk-now-dot > span { width: 11px; height: 11px; }
+.wk-now .wk-far { font-weight: 600; color: var(--wk-accent, #2f6f4f); }
+.wk-dash { display: block; height: 0; border-top: 1px dashed color-mix(in srgb, var(--wk-accent, #2f6f4f) 45%, transparent); }
+
+/* A run of days, said once: Earlier, Today, Later. */
+.wk-band { padding: 8px 0 2px 2px; font-size: var(--wk-size-caption, 0.6875rem); text-transform: uppercase; letter-spacing: 0.08em; color: var(--wk-ink-quiet, #5d5f57); }
+
+/* THE SILENCE above a day, which is content: the room grows with the wait, and
+ * a wait long enough to notice says how long it was. */
+.wk-gap { position: relative; }
+.wk-quiet { position: absolute; bottom: 0; left: calc(var(--wk-gutter) + var(--wk-rail) + 0.5rem); font-size: var(--wk-size-caption, 0.6875rem); font-style: italic; color: var(--wk-ink-quiet, #5d5f57); opacity: 0.7; }
+
+/* What the day cannot say: how late a row is, or what time it names. */
+.wk-pill { flex-shrink: 0; font-size: var(--wk-size-small, 0.75rem); font-variant-numeric: tabular-nums; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-pill[data-tone="alarm"] { color: var(--wk-alarm, #c0313f); }
+
+/* Past the last day anybody knows about, the line runs out. */
+.wk-tail { position: relative; height: 2.5rem; }
+
+.wk-empty { margin: 0; padding: 0.25rem 0.5rem; font-size: var(--wk-size-line, 0.875rem); font-style: italic; color: var(--wk-ink-quiet, #5d5f57); }

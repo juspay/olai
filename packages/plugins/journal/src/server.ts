@@ -28,7 +28,7 @@ import { Effect } from "effect"
 
 import { agendaAttention, ATTENTION_CAP } from "./attention.ts"
 import { door as agendaDoor, WORD as AGENDA_WORD } from "./agenda.ts"
-import { dated, owed } from "./readings.ts"
+import { coming, dated, owed } from "./readings.ts"
 import { faces, name, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
@@ -78,11 +78,14 @@ export default definePlugin({
     const { changed } = yield* (yield* Attention).register({
       said: "Agenda",
       order: 20,
-      href: "/agenda",
+      // THE PART, not a page: the agenda is the Now page's Agenda part since
+      // stage 10 of PR 778, and the source's own line is the way to it.
+      href: "/now/agenda",
       read: (day) => Effect.sync(() => {
         asked = day
         told = owedFor(day)
-        return told === undefined ? { items: [] } : agendaAttention(told, day)
+        if (told === undefined || current === undefined) return { items: [] }
+        return agendaAttention(told, day, coming(current.derived, day))
       }),
     })
     const moved = Effect.suspend(() => {

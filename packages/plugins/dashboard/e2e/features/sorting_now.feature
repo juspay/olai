@@ -24,7 +24,7 @@ Feature: An agent sorts the Now page with widgets
     When I pick "Claude Code" to sort Now
     Then the Now agent line reads "failed"
     And Now's standing says "The agent finished without sending a widget olai could show."
-    And Now lists "order the worktop, measure the alcove" under "Agenda"
+    And Now has the part "journal"
 
   Scenario: The Now chat reads and changes nothing but the page
     Given the row "alcove" is due today in "house.olai"

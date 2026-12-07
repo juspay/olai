@@ -1,6 +1,6 @@
 /**
- * THE NOW PLUGIN'S STATIC CONTRACT — its word, and the one seat its page
- * offers another plugin.
+ * THE NOW PLUGIN'S STATIC CONTRACT — its word, and the seats its page and its
+ * sidebar entry offer other plugins.
  *
  * `now.agent-line` is the agent's part of the line under the page's heading:
  * one occupant, handed the item whose chat sorts the page (the note
@@ -10,6 +10,7 @@
  * does.
  */
 import { location } from "@olai/plugin-api/contracts"
+import { serviceTag } from "@olai/plugin-api/services"
 import type { AgentItem } from "@olai/format"
 import type { JSX } from "@solidjs/web"
 
@@ -23,3 +24,68 @@ export interface AgentLineProps {
   readonly item: AgentItem
 }
 export const agentLine = location<(props: AgentLineProps) => JSX.Element>("now.agent-line", "one")
+
+/**
+ * A SOURCE'S WHOLE LIST, drawn in place by the plugin that owns it: many
+ * occupants, each naming the source it draws by its `key` (the `Attention`
+ * entry's) and the word its address takes (`/now/<word>`). The page draws them
+ * in the sources' order, under the widgets or the plain lists and above
+ * **Also waiting**; a source with a part has no plain list and no line in
+ * **Also waiting**. Nothing an agent chose changes a part.
+ */
+export interface PartProps {
+  /** The page was opened through this part's own address: unfold it and
+   *  bring it into view. */
+  readonly arrived: boolean
+  /** The filter in the address, when the address is this part's own. */
+  readonly filter: string
+  /** Narrow this part: writes the filter into the address of this part. */
+  readonly narrow: (filter: string) => void
+}
+export interface NowPart {
+  readonly key: string
+  readonly word: string
+  readonly Part: (props: PartProps) => JSX.Element
+}
+export const nowPart = location<NowPart>("now.part", "many")
+
+/**
+ * WHAT ANOTHER PLUGIN HANGS ON NOW'S SIDEBAR ENTRY: one occupant. A mark (the
+ * chip after the word, the words the row is said with, and the word's own ink
+ * and weight), a control beside the row, a body under it. Now draws its row
+ * with whatever the seat hands it and knows nothing of what it means; it puts
+ * the body away while Now is in front.
+ */
+export interface EntryMark {
+  /** The row said to a reader, e.g. `Now — 3 overdue, 2 due today`; absent is
+   *  the plain word. */
+  readonly said: () => string | undefined
+  /** The word's ink and weight, e.g. `font-medium text-alarm`; `""` is the
+   *  row's own. */
+  readonly ink: () => string
+  /** The chip after the word. */
+  readonly Chip: () => JSX.Element
+  /** The number on the phone's Now button; `0` draws none. */
+  readonly count: () => number
+  /** Facts the occupant states about the row, as `data-` attributes on it
+   *  and on the phone button (e.g. `{ "data-owed": "overdue" }`). */
+  readonly data: () => Readonly<Record<`data-${string}`, string>>
+  /** The rail's dot paint, `""` for none. */
+  readonly dot: () => string
+  /** The control beside the row. */
+  readonly Fold: () => JSX.Element
+  /** Under the row. */
+  readonly Body: () => JSX.Element
+}
+export const entryMark = location<EntryMark>("now.entry-mark", "one")
+
+/**
+ * NOW IS RUNNING — offered by the Now plugin's browser half for as long as it
+ * runs, so a component that `needs` it comes and goes with Now: the journal's
+ * part, what it hangs on Now's entry, and its **Go to Agenda** row.
+ */
+export interface NowRunning {
+  /** The word Now's address takes for a part (`/now/<word>`). */
+  readonly opens: (word: string) => `/now/${string}`
+}
+export const nowRunning = serviceTag<NowRunning>("dashboard.running")

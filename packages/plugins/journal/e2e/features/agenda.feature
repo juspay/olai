@@ -54,19 +54,19 @@ Feature: The agenda — what is owed, on one line of time
     # No file heading over any day — the repetition this page was redrawn to
     # lose. Which outline a row is in is the muted line under it.
     And the agenda draws no file headings
-    # …and the ancestry is still there, as one muted line under the row itself.
-    And the ancestors of "visas" are "the coast trip"
+    # …and what the row is about is still there, as one muted line under it.
+    And the agenda row "visas" is about "the coast trip"
     And there should be no page errors
 
   @corpus:agenda
   Scenario: A task torn out of its outline still says what it is about
-    # The agenda collects from all over the set, so every node arrives with the
-    # ancestry, mark and note a day page gives it — the same component, because
-    # it is the same row.
+    # The agenda collects from all over the set, so a row arrives with the
+    # ancestry, mark and note its own outline gives it — which the kit's line
+    # carries as the quiet second line under the row.
     When I open the agenda
-    Then the ancestors of "visas" are "the coast trip"
+    Then the agenda row "visas" is about "the coast trip"
     And the node "posts" is shown
-    And the node "posts" has the title "dig the post holes"
+    And the agenda row "posts" is titled "dig the post holes"
 
   @corpus:agenda
   Scenario: What is never on it
@@ -121,10 +121,51 @@ Feature: The agenda — what is owed, on one line of time
     Given I open the app
     And I mark the page
     When I follow the agenda link
-    Then the address is "/agenda"
+    Then the address is "/"
     And the agenda says it is today
     # A route, not a reload: the page answered in place.
     And the page has not reloaded
+
+  @corpus:agenda
+  Scenario: The older address still works, and answers with the part
+    # `/agenda` was a page and is a claim that hands its reader over. A link
+    # somebody bookmarked before the page was retired lands on the part,
+    # unfolded, with no second page kept alive to get it there.
+    Given I open the old agenda address
+    Then the address is "/now/agenda"
+    And the agenda part is unfolded
+    And the spine's "late" rows are "permit, visas, posts"
+    And there should be no page errors
+
+  @corpus:agenda
+  Scenario: An old narrowed link arrives narrowed, with its query in the box
+    Given I open the old agenda address narrowed by "visas"
+    Then the address is "/now/agenda"
+    # The query rides with it: `the address is` is about a PLACE (its path and
+    # fragment), so what the link was narrowed by is asked for by name.
+    And the address's query is "?q=visas"
+    And the filter box holds "visas"
+    And the spine's "late" rows are "visas"
+    And there should be no page errors
+
+  @scratch:agenda
+  Scenario: With the Now row off there is no agenda, no count, and no way to one
+    Given I open the outline "work.olai"
+    Then the agenda entry is on fire with 3 late
+    When I open the plugins panel
+    And I switch the plugin "dashboard" off
+    And I press Escape on the preferences
+    # The agenda hangs on the Now row, so it goes with it: no count in the
+    # column, nothing in the palette, and no part to open.
+    Then the column has no Now row
+    When I press the palette shortcut
+    Then the palette does not offer "Go to Agenda"
+    When I close the palette
+    And I open the old agenda address
+    # The claim is still the journal's and now has nobody to hand its reader
+    # to, so it says what this app says about any absent row.
+    Then the agenda page says the Now row is off
+    And there should be no page errors
 
   @scratch:agenda
   Scenario: Today is what today holds, and what is coming is the days ahead
@@ -223,9 +264,11 @@ Feature: The agenda — what is owed, on one line of time
     # Three late tasks over two outlines, counted as NODES: a mark saying "3"
     # means three things are late, not that three files or three days hold them.
     Then the agenda entry is on fire with 3 late
-    And the agenda entry says "Agenda — 3 overdue"
-    # The same three the page lists, one click away.
+    And the agenda entry says "Now — 3 overdue"
+    # The same three the part lists, one press away — the row opens Now, where
+    # the part stands folded over its own one line until a reader asks for it.
     When I follow the agenda link
+    And I unfold the agenda part
     Then the spine's "late" rows are "permit, visas, posts"
     And there should be no page errors
 
@@ -269,7 +312,7 @@ Feature: The agenda — what is owed, on one line of time
     And every date is taken off "work.olai"
     And something is scheduled for today in "work.olai"
     Then the agenda entry nudges with 1 on today
-    And the agenda entry says "Agenda — 1 due today"
+    And the agenda entry says "Now — 1 due today"
     And the page has not reloaded
 
   @scratch:agenda
@@ -280,7 +323,7 @@ Feature: The agenda — what is owed, on one line of time
     # One number on a 13px row, and it is the one that decides whether to press.
     Then the agenda entry is on fire with 3 late
     And the agenda entry also carries 1 on today
-    And the agenda entry says "Agenda — 3 overdue, 1 due today"
+    And the agenda entry says "Now — 3 overdue, 1 due today"
     And the page has not reloaded
 
   @scratch:agenda
@@ -309,10 +352,109 @@ Feature: The agenda — what is owed, on one line of time
     When every date is taken off "life.olai"
     And every date is taken off "work.olai"
     Then the agenda is empty
-    And the empty page says "Nothing due" over "Rows with a date show up here."
-    And the empty page "Nothing due" offers nothing to press
+    # A lone today dot over an empty line is a diagram of nothing, so the line
+    # is drawn exactly when something is owed.
     And the agenda draws no spine
+    # ...and the part's own one line says the same thing when it is folded.
+    When I fold the agenda part
+    Then the agenda part says "Nothing due"
     # Not a dead end: the directory is still the way on.
     And the outline list is shown
     And the page has not reloaded
+    And there should be no page errors
+
+  # ── The part on a page somebody else composes ─────────────────────────
+  #
+  # The agenda is olai's own answer and not the agent's. Whatever an agent
+  # makes of what is waiting, the part draws the same reading — so the
+  # scenarios below put an agent beside it and ask that it changed nothing.
+
+  # `@scratch:` rather than `@corpus:`: the scripted agent's answer is written
+  # into the directory this scenario is served, and a shared corpus is one
+  # copy that every other scenario on this worker reads.
+  @scratch:agenda
+  Scenario: An agent that placed one agenda row leaves the part exactly as it was
+    Given I open the agenda
+    Then the spine's "late" rows are "permit, visas, posts"
+    When the agent answers Now with "one-agenda-row"
+    And I pick "Claude Code" to sort Now
+    Then Now's standing says "items"
+    # The widget drew one of them; the part still draws all three, in the order
+    # the reading answers with.
+    And the spine's "late" rows are "permit, visas, posts"
+    And the agenda part is unfolded
+    # ...AND THE BOX NARROWS THE PART ALONE. The widget the agent composed
+    # stands above it with its own words and its own line, and a query typed
+    # into the part is a question about the part: the widget, the count beside
+    # **Now** and the list under it are all left as they were.
+    When I filter the page by "visas"
+    Then the spine's "late" rows are "visas"
+    And the filter found "1 of 3"
+    And Now shows the widgets "list"
+    And Now's "list" widget says "pull the permit"
+    And the agenda entry is on fire with 3 late
+    And there should be no page errors
+
+  @corpus:agenda
+  Scenario: With no agent at all the part is the same part
+    Given I open the agenda
+    Then the Now agent line reads "pick"
+    And the spine's "late" rows are "permit, visas, posts"
+    And the agenda part is unfolded
+    And there should be no page errors
+
+  @corpus:agenda
+  Scenario: The fold is remembered, and arriving through the address unfolds it
+    Given I open the app
+    # A fresh browser: folded, with its one line saying how much is owed.
+    Then the agenda part is folded away
+    And the agenda part says "3 overdue"
+    When I unfold the agenda part
+    And I reload the page
+    Then the agenda part is unfolded
+    When I fold the agenda part
+    And I reload the page
+    Then the agenda part is folded away
+    # ...and the address is a reader asking for it, which outranks the fold.
+    When I open the agenda
+    Then the agenda part is unfolded
+    And there should be no page errors
+
+  @corpus:agenda
+  Scenario: The box narrows the part and nothing else
+    Given I open the agenda
+    And I mark the page
+    Then the spine's "late" rows are "permit, visas, posts"
+    And the agenda entry is on fire with 3 late
+    When I filter the page by "visas"
+    Then the spine's "late" rows are "visas"
+    And the filter found "1 of 3"
+    # WHAT STANDS STILL: the count beside Now is a fact about the directory,
+    # and the list under it is the same reading — neither is a question about
+    # the part somebody narrowed.
+    And the agenda entry is on fire with 3 late
+    And the address is "/now/agenda"
+    And the address's query is "?q=visas"
+    When I clear the filter
+    Then the spine's "late" rows are "permit, visas, posts"
+    And the address is "/now/agenda"
+    And the address's query is ""
+    And the page has not reloaded
+    And there should be no page errors
+
+  @corpus:agenda
+  Scenario: A query that selects none of it says so about the query
+    Given I open the agenda
+    When I filter the page by "nothing-matches-this"
+    Then the filter found "No matches of 3"
+    # "Nothing due" is a claim about the AGENDA; this is a claim about the
+    # query, and a part saying both would be telling the reader nothing is
+    # late while three things are.
+    And the agenda does not say it is empty
+    And there should be no page errors
+
+  @corpus:agenda @phone
+  Scenario: The phone's Now button carries the same count
+    Given I open the app
+    Then the Now button carries 3
     And there should be no page errors

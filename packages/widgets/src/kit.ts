@@ -28,6 +28,11 @@ export interface Item {
   readonly tone?: Tone
   /** A day (`YYYY-MM-DD`) or an instant. */
   readonly at?: string
+  /** The quiet second line under it, where the host has more to say about
+   *  where the thing lives — a row's trail of ancestors. */
+  readonly trail?: string
+  /** Facts the host writes on the row itself, each as a `data-` attribute. */
+  readonly data?: Readonly<Record<string, string>>
 }
 
 /** What a widget may ask of the host. */

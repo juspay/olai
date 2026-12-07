@@ -1,6 +1,6 @@
 /**
- * ONE INSET FOR EVERY PAGE (`../../src/contracts/clearance.ts`'s `PAGE_INSET`):
- * the first line of an outline, a day, the Agenda, the Trash and a document
+ * ONE INSET FOR EVERY PAGE THE PANE DRAWS (`../../src/contracts/clearance.ts`'s
+ * `PAGE_INSET`): the first line of an outline, a day, the Trash and a document
  * stand on one left edge. Measured as a person would see it — where the
  * page's first drawn block starts, against the pane it is drawn in — rather
  * than by reading a class, so a page that kept its own padding, or wrapped its

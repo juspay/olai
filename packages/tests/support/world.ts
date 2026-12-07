@@ -650,8 +650,10 @@ export const DAY_MINT = selector(PLUGIN_TESTID.dayMint);
 export const DAY_MINT_SAID = selector(PLUGIN_TESTID.dayMintSaid);
 export const DAY_GROUP = selector(PLUGIN_TESTID.dayGroup);
 export const DAY_EMPTY = selector(PLUGIN_TESTID.dayEmpty);
-/** The way to it from the directory column, above the month. */
-export const AGENDA_LINK = selector(PLUGIN_TESTID.agendaLink);
+/** THE WAY TO THE AGENDA from the directory column: the **Now** row, which
+ *  carries what is owed since the Agenda entry was retired (the journal's
+ *  `agenda/entry.tsx` fills the seat that row offers). */
+export const NOW_LINK = selector(PLUGIN_TESTID.nowLink);
 /** The padi chrome readout — desktop, between connection and the Commit pill. */
 export const PADI_PILL = selector(PLUGIN_TESTID.padi);
 /** The spaces chrome readout — desktop, beside padi, same cluster. */
@@ -1837,10 +1839,17 @@ export class OlaiWorld extends World {
     await this.open(`/d/${encodeURIComponent(date)}`);
   }
 
-  /** The agenda COLD — one address, spelling no day, which is what makes it a
-   *  bookmark rather than a page you can only click to. */
+  /** THE AGENDA COLD — Now, with its Agenda part unfolded and in view. One
+   *  address spelling no day, which is what makes it a bookmark rather than a
+   *  page you can only click to. */
   async openAgenda(): Promise<void> {
-    await this.open("/agenda");
+    await this.open("/now/agenda");
+  }
+
+  /** ...and the OLDER address for the same thing, which the journal still
+   *  claims and answers by going there (`journal/browser/routes.ts`). */
+  async openOldAgenda(filter?: string): Promise<void> {
+    await this.open(filter === undefined ? "/agenda" : `/agenda?q=${encodeURIComponent(filter)}`);
   }
 
   /** One document's own page COLD, the way a link someone sent would arrive. */

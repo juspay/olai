@@ -80,6 +80,10 @@ describe("the message", () => {
     expect(lines).toContain("- [Agenda] id=journal:worktop | label: order the worktop | detail: 3 days late | at: 2026-08-09")
     expect(lines).toContain("- [Agenda] id=journal:kitchen | label: kitchen | (always shown)")
   })
+  test("marks a line due on a later day as coming up", () => {
+    const later = [{ key: "journal", said: "Agenda", items: [{ id: "tiles", label: "pick the tiles", at: "2026-08-14" }] }]
+    expect(messageOf("tok", { day: "2026-08-12", time: "09:00" }, later)).toContain("- [Agenda] id=journal:tiles | label: pick the tiles | at: 2026-08-14 | (coming up)")
+  })
   test("says when nothing is waiting", () => {
     expect(messageOf("tok", { day: "2026-08-12", time: "09:00" }, [])).toContain("Nothing is waiting.")
   })

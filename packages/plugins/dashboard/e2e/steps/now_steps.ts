@@ -48,9 +48,9 @@ Then("Now lists no source", async function (this: OlaiWorld) {
 });
 
 Then("the sidebar's first entry is Now", async function (this: OlaiWorld) {
-  const link = this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK}`);
-  await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(oneLine(await link.innerText()), "Now");
+  const word = this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK} [data-testid="now-word"]`);
+  await word.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(oneLine(await word.innerText()), "Now");
   const first = await this.wholeWindow().locator(`${SIDEBAR_BODY} a`).first().getAttribute("data-testid");
   assert.strictEqual(first, "now-link", "Now to be the first link in the sidebar");
 });
@@ -182,4 +182,14 @@ Then("Now's {string} widget says {string}", async function (this: OlaiWorld, kin
 
 When("I open the Now chat", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_OPEN_CHAT}`).click({ timeout: POLL_TIMEOUT });
+});
+
+/** A SOURCE'S WHOLE LIST DRAWN BY ITS OWNER (`now.part`), by the source's key. */
+const partOn = (world: OlaiWorld, key: string) => world.wholeWindow().locator(`${NOW_PAGE} [data-testid="now-part"][data-key=${JSON.stringify(key)}]`);
+Then("Now has the part {string}", async function (this: OlaiWorld, key: string) {
+  await partOn(this, key).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+Then("Now has no part {string}", async function (this: OlaiWorld, key: string) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => (await partOn(this, key).count()) === 0, `Now to have no part ${key}`);
 });

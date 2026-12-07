@@ -1,10 +1,11 @@
 /* `@olai/widgets` — the dashboard's grid, its boxes and the line every widget
  * draws an item with.
  *
- * TOKENS THE HOST SUPPLIES (each has a plain fallback):
  *   --wk-ink, --wk-ink-quiet   text, and quieter text
- *   --wk-rule                  box borders and the spine
+ *   --wk-rule                  box borders and the line of time
  *   --wk-alarm, --wk-notice    the marks for `alarm` and `notice`
+ *   --wk-accent                now, on the line of time
+ *   --wk-paper                 the page under it, for the ring around now
  *   --wk-wash                  a line's background under the pointer
  *   --wk-size-line, --wk-size-small, --wk-size-caption
  *   --wk-size-lead, --wk-size-large, --wk-size-count
@@ -29,4 +30,10 @@ a.wk-line:hover { background: var(--wk-wash, rgba(0, 0, 0, 0.05)); }
 .wk-detail { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wk-size-small, 0.75rem); color: var(--wk-ink-quiet, #5d5f57); }
 .wk-detail[data-tone="alarm"] { color: var(--wk-alarm, #c0313f); }
 .wk-source { flex-shrink: 0; font-size: var(--wk-size-caption, 0.6875rem); color: var(--wk-ink-quiet, #5d5f57); }
+
+/* A row's body: what it says, and whatever control the host hangs off it. */
+.wk-body { display: flex; min-width: 0; align-items: center; gap: 0.25rem; }
+.wk-stack { min-width: 0; flex: 1 1 auto; }
+.wk-trail { display: block; overflow: hidden; padding: 0 0.5rem 0.125rem 1.375rem; font-size: var(--wk-size-caption, 0.6875rem); color: var(--wk-ink-quiet, #5d5f57); text-overflow: ellipsis; white-space: nowrap; }
+.wk-control { flex-shrink: 0; }
 .wk-why { margin: 0; padding: 0 0.5rem 0.5rem 1.375rem; font-size: var(--wk-size-small, 0.75rem); color: var(--wk-ink-quiet, #5d5f57); }

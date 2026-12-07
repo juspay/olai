@@ -43,10 +43,27 @@ export interface OutlinesBrowser {
 }
 export const browserState = serviceTag<OutlinesBrowser>("outlines.browser-state")
 
-import type { DayEntry } from "@olai/format"
+import type { DayEntry, PageReading } from "@olai/format"
 import type { JSX } from "@solidjs/web"
 export interface DatedRowProps { readonly dated: DayEntry; readonly trail: "over" | "under"; readonly pill?: string }
 export const datedRows = location<(props: DatedRowProps) => JSX.Element>("outlines.dated-row", "one")
+/** WHAT A DATED ROW CAN DO, where the host draws its own row and wants only
+ *  the verbs: the waiting mark and the `•••`, about the node the entry
+ *  situates, hung on the element the host drew it as. The Agenda part on the
+ *  Now page draws its rows with the widget kit's line of time and fills the
+ *  kit's one control seat with this (`./browser/DatedControl.tsx`). */
+export interface DatedControlProps {
+  readonly dated: DayEntry
+  readonly row: () => HTMLElement | undefined
+  /** THE READING THE ROW CAME OUT OF, for the one thing the verbs cannot
+   *  answer from an entry: what the ids this node already points at are
+   *  CALLED. The `•••`'s **Wait for…** panel draws them, and a host that drew
+   *  its rows out of a page reading has that table in hand — so it is handed
+   *  over rather than taken from whatever pane happens to be around, which on
+   *  a page another plugin composes is none. */
+  readonly page: () => PageReading | undefined
+}
+export const datedMenus = location<(props: DatedControlProps) => JSX.Element>("outlines.dated-menu", "one")
 import type { Shown } from "@olai/format"
 import type { Drawn } from "./contracts/page.ts"
 export interface PageBodyProps { readonly page: Shown; readonly drawn: Drawn; readonly held: Drawn; readonly today: string }

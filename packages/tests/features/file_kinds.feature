@@ -28,9 +28,10 @@ Feature: File kinds follow their claiming rows
     Then the file-kind page says "olai can't open .olai files."
     When I navigate within the tab to "/_olai/Notes.olai"
     Then the file-kind page says "olai can't open .olai files."
+    # `/trash` is the one computed page left that is made of rows: the agenda
+    # was the other, and it is a part of the Now page now rather than an
+    # address with a face of its own.
     When I navigate within the tab to "/trash"
-    Then the file-kind page says "the outline-olai row is off"
-    When I navigate within the tab to "/agenda"
     Then the file-kind page says "the outline-olai row is off"
     When I open the plugins panel
     And I switch the plugin "outline-olai" on

@@ -22,9 +22,11 @@ Feature: The files olai names for itself, and the doors onto them
 
   The INBOX moved under `_olai/` with them (human, 2026-08-20, reversing
   format.md's "deliberately NOT"), and it got the door that goes with being
-  out of the tree. That door then moved UP beside Agenda (human, 2026-08-20,
-  screenshot ruling) — a primary destination, not a foot-door with Trash —
-  and it wears Agenda's own count badge: how many rows in the inbox are
+  out of the tree. That door then moved UP beside the agenda's own (human,
+  2026-08-20, screenshot ruling) — a primary destination, not a foot-door with
+  Trash; what is owed hangs on **Now** since the Agenda entry was retired, so
+  that is the door it stands under. It wears the same kind of count badge: how
+  many rows in the inbox are
   marked `todo` or `doing` — any depth; an unmarked row is furniture —
   hidden at zero. Conventions now match stems directly under `_olai/`. A
   root-level `Inbox.olai` is an ordinary outline; capture and the Inbox door
@@ -160,7 +162,7 @@ Feature: The files olai names for itself, and the doors onto them
 
   Scenario: An inbox that will not parse says so on its own door
     # THE DOOR'S OWN FENCE. The door is in two places at once — the entry
-    # beside Agenda AND the vault group's row — and the ⚠ every unreadable
+    # beside Now AND the vault group's row — and the ⚠ every unreadable
     # outline gets is on BOTH. Asserted on the door alone: the group row's
     # mark is the scenario above, and a step that read a row would stay
     # green with the door's mark dropped.
@@ -192,9 +194,9 @@ Feature: The files olai names for itself, and the doors onto them
     Then the address is "/_olai/Inbox.olai"
     And there should be no page errors
 
-  # ── the door sits by Agenda and wears its count ───────────────────────
+  # ── the door sits by Now and wears its count ──────────────────────────
 
-  Scenario: The Inbox sits beside Agenda, not down with Trash
+  Scenario: The Inbox sits beside Now, not down with Trash
     # THE POSITION, as a scenario. The ruling moved the door up with the
     # primary destinations; a test that only asked "is there an Inbox" would
     # stay green with it still parked above Trash.
@@ -202,7 +204,7 @@ Feature: The files olai names for itself, and the doors onto them
     And I capture "buy the walnut stain" from the palette
     When I close the palette
     Then the sidebar offers the Inbox
-    And Inbox sits beside Agenda
+    And Inbox sits beside Now
     And there should be no page errors
 
   Scenario: The Inbox wears a count of what it holds, and the count moves as captures land
@@ -225,7 +227,7 @@ Feature: The files olai names for itself, and the doors onto them
 
   Scenario: An empty inbox wears no count
     # No chip at all rather than a nought: an inbox with nothing in it is a
-    # door, not news — the same ruling Agenda's quiet face already keeps.
+    # door, not news — the same ruling the quiet Now row already keeps.
     When I create the outline "_olai/Inbox.olai" from the sidebar
     Then the sidebar offers the Inbox
     And the Inbox wears no count

@@ -72,7 +72,9 @@ const stills = async (): Promise<void> => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
   const page = await context.newPage()
 
-  await page.goto(`${base}/agenda`)
+  // THE AGENDA IS A PART OF THE NOW PAGE since stage 10 of PR 778, and
+  // `/now/agenda` is the address that opens it unfolded and in view.
+  await page.goto(`${base}/now/agenda`)
   await page.getByText("Book the plumber").first().waitFor()
   await shoot(page, out, "agenda.png")
 

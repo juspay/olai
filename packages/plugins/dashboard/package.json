@@ -13,7 +13,8 @@
     "./server": "./src/server.ts",
     "./browser": "./src/browser.tsx",
     "./testids": "./src/testids.ts",
-    "./all.css": "./src/browser/all.css"
+    "./all.css": "./src/browser/all.css",
+    "./route": "./src/route.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -35,11 +36,13 @@
     "olai-plugin-plugin-inspector": "workspace:*"
   },
   "devDependencies": {
-    "@olai/tests": "workspace:*"
+    "@olai/tests": "workspace:*",
+    "@olai/effect-cordis": "workspace:*"
   },
   "olai": {
     "contracts": [
       "./contract",
+      "./route",
       "./testids"
     ]
   }

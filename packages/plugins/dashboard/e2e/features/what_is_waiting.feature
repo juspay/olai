@@ -1,36 +1,36 @@
 @scratch:now
-Feature: Now lists what your chats and your agenda say is waiting
-  The journal hands Now the rows that are late or due today, late first, each
-  linking to its row. Chat hands it the chats waiting on your answer, held so
-  they always show, then the unread ones. A line whose thing is dealt with
-  leaves at once. Each list belongs to its plugin: switch the journal off and
-  its heading goes, and with Now off both plugins keep running.
+Feature: Now shows what your chats and your agenda say is waiting
+  The journal draws its Agenda on Now as a part of its own: folded, one line
+  saying what is late and due today; unfolded, its rows on a line of time.
+  Chat hands Now the chats waiting on your answer, held so they always show,
+  then the unread ones. A line whose thing is dealt with leaves at once. Each
+  list belongs to its plugin: switch the journal off and its part goes, and
+  with Now off both plugins keep running.
 
-  Scenario: Late and due rows are listed under Agenda, late first, and a line opens its row
+  Scenario: Late and due rows are in the Agenda part, late first
     Given the row "alcove" is due today in "house.olai"
     And I open the app
-    Then Now lists "order the worktop, measure the alcove" under "Agenda"
-    And the line "order the worktop" on Now is marked "alarm"
-    And the line "measure the alcove" on Now is marked "quiet"
-    And the line "measure the alcove" on Now says "Today"
-    And the line "order the worktop" on Now links to "/#worktop"
-    When I click the line "order the worktop" on Now
-    Then the node "worktop" is shown
-    And the Now page is not drawn
+    Then Now has the part "journal"
+    And the agenda part says "1 overdue, 1 due today"
+    When I unfold the agenda part
+    Then the spine's "late" rows are "worktop"
+    And the spine's "today" rows are "alcove"
     And there should be no page errors
 
-  Scenario: A row marked Done leaves Now with no reload
+  Scenario: A row marked Done leaves the Agenda part with no reload
     Given the row "alcove" is due today in "house.olai"
     And I open the app
     And I mark the page
-    Then Now lists "order the worktop, measure the alcove" under "Agenda"
+    And I unfold the agenda part
+    Then the spine's "late" rows are "worktop"
     When I open another browser tab
     And I show the done nodes
     And I click the title of "worktop"
     And I press "Control+Enter"
     Then the node "worktop" has status "done"
     When I use the original browser tab
-    Then Now lists "measure the alcove" under "Agenda"
+    Then the agenda does not list "worktop"
+    And the spine's "today" rows are "alcove"
     And the page has not reloaded
     And there should be no page errors
 
@@ -54,11 +54,9 @@ Feature: Now lists what your chats and your agenda say is waiting
     When I use the original browser tab
     Then no line on Now says "waiting on your answer"
     And the page has not reloaded
-    When I click the line "order the worktop" on Now
-    Then the node "worktop" is shown
     And there should be no page errors
 
-  Scenario: The journal switched off takes its heading away and leaves chat's
+  Scenario: The journal switched off takes its part away and leaves chat's
     Given I open another browser tab
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
@@ -68,11 +66,11 @@ Feature: Now lists what your chats and your agenda say is waiting
     And I open the app
     And I mark the page
     Then Now lists "kitchen" under "Chats"
-    And Now lists "order the worktop" under "Agenda"
+    And Now has the part "journal"
     When I open the plugins panel
     And I switch the plugin "journal" off
     And I close the plugins panel
-    Then Now has no heading "Agenda"
+    Then Now has no part "journal"
     And Now lists "kitchen" under "Chats"
     And the page has not reloaded
     And there should be no page errors
@@ -86,5 +84,5 @@ Feature: Now lists what your chats and your agenda say is waiting
     And the plugin "chat" is running
     When I switch the plugin "dashboard" on
     And I close the plugins panel
-    Then Now lists "order the worktop" under "Agenda"
+    Then Now has the part "journal"
     And there should be no page errors

@@ -5,7 +5,7 @@
 @source "./";
 @source "../";
 
-.now-widgets {
+.now-page {
   --wk-ink: var(--color-ink);
   --wk-ink-quiet: var(--color-muted);
   --wk-rule: var(--color-rule);
@@ -19,4 +19,6 @@
   --wk-size-large: 1.35rem;
   --wk-size-count: 1.7rem;
   --wk-radius: var(--radius-control);
+  --wk-accent: var(--color-accent);
+  --wk-paper: var(--color-paper);
 }

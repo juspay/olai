@@ -20,7 +20,7 @@ import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { isoDayOf } from "@olai/web/testlib";
 
 import {
-  AGENDA_LINK,
+  NOW_LINK,
   CALENDAR,
   CALENDAR_NEXT,
   CALENDAR_PREV,
@@ -44,8 +44,7 @@ import {
 } from "@olai/tests/harness/world.ts";
 import {
   AGENDA_FOLD,
-  AGENDA_OWED,
-  AGENDA_PAGE,
+  AGENDA_COUNT,
   AGENDA_ROWS,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -84,8 +83,9 @@ Then("the journal chrome is absent", async function (this: OlaiWorld) {
   for (const [selector, label] of [
     [CALENDAR_ROW, "Today row"],
     [CALENDAR, "calendar"],
-    [AGENDA_LINK, "Agenda entry"],
-    [AGENDA_OWED, "owed badge"],
+    // The **Now** row itself is the Now plugin's and stays; what this row
+    // hangs on it — the chip, the chevron and the list — leaves with it.
+    [AGENDA_COUNT, "owed chip"],
     // ...and the rows under it, with the chevron that folds them: the whole
     // contribution leaves together, which is this row's promise.
     [AGENDA_ROWS, "owed rows"],
@@ -99,19 +99,18 @@ Then("the journal chrome is absent", async function (this: OlaiWorld) {
   }
 });
 
-/** `/today`, `/d/...` and `/agenda` fall through to core's home route when the
- * tenant is absent — whichever page that is (Now, or the first outline). Wait
- * for the pane to be drawn and both journal pages to be gone. */
+/** `/today` and `/d/...` fall through to core's home route when the tenant is
+ * absent — whichever page that is (Now, or the first outline). Wait for the
+ * pane to be drawn and the day page to be gone; the agenda has no page of its
+ * own to be gone any more. */
 Then("no journal page is drawn", async function (this: OlaiWorld) {
   await this.frontLane()
     .locator(PANE)
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
-    async () =>
-      (await this.wholeWindow().locator(DAY_PAGE).count()) === 0
-      && (await this.wholeWindow().locator(AGENDA_PAGE).count()) === 0,
-    "no day page and no agenda page to be drawn",
+    async () => (await this.wholeWindow().locator(DAY_PAGE).count()) === 0,
+    "no day page to be drawn",
   );
 });
 
@@ -377,11 +376,11 @@ When("I press the month's chevron", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(CALENDAR_TOGGLE).click();
 });
 
-/** Directly under Agenda, before any other door or heading of the column. */
-Then("the Today row sits directly under Agenda", async function (this: OlaiWorld) {
+/** Directly under **Now**, before any other door or heading of the column. */
+Then("the Today row sits directly under Now", async function (this: OlaiWorld) {
   await this.showSidebar();
   await this.wholeWindow().locator(CALENDAR_ROW).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const order = await this.wholeWindow().locator(`${SIDEBAR_BODY} ${AGENDA_LINK}, ${SIDEBAR_BODY} ${CALENDAR_ROW}, ${SIDEBAR_BODY} h2`)
+  const order = await this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK}, ${SIDEBAR_BODY} ${CALENDAR_ROW}, ${SIDEBAR_BODY} h2`)
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid") ?? one.tagName));
-  assert.deepStrictEqual(order.slice(0, 2), ["agenda-link", "calendar-row"]);
+  assert.deepStrictEqual(order.slice(0, 2), ["now-link", "calendar-row"]);
 });

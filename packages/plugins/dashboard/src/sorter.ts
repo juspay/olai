@@ -18,7 +18,7 @@ import { Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
 import { READ_CAP, sourceOf } from "./lines.ts"
-import { itemsOf, lookupOf } from "./lookup.ts"
+import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, type Reading, TEACH } from "./message.ts"
 import { localDay } from "./reading.ts"
 import { DEFAULT_EVERY, everyMillis } from "./settings.ts"
@@ -270,7 +270,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       const finished = run
       if (finished.draft.length === 0) return yield* fail(SAID.empty)
       const items = itemsOf(finished.sources)
-      sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: items.size, fingerprint: finished.fingerprint }
+      const due = [...items.values()].filter((item) => !comingUp(item.at, dayNow())).length
+      sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: due, fingerprint: finished.fingerprint }
       run = null
       failed = null
       changed()

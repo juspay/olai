@@ -23,7 +23,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And I mark the page
     # The Agenda is already on the page, so what arrives below is a second
     # heading rather than the first thing Now has ever drawn.
-    Then Now lists "order the worktop" under "Agenda"
+    Then Now has the part "journal"
     And Now has no heading "Bin day"
 
     When I open another browser tab
@@ -71,7 +71,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     # EACH LIST BELONGS TO ITS PLUGIN. The one that stopped takes its heading
     # with it; every other source draws exactly what it drew before.
     Then Now has no heading "Bin day"
-    And Now lists "order the worktop" under "Agenda"
+    And Now has the part "journal"
     And the page has not reloaded
     And there should be no page errors
 
@@ -89,7 +89,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     When the heading of the plugin "bin-day" is edited to "Bin day, from Monday"
     Then Now has no heading "Bin day"
     And Now has no heading "Bin day, from Monday"
-    And Now lists "order the worktop" under "Agenda"
+    And Now has the part "journal"
     And the page has not reloaded
 
     When I use the other browser tab

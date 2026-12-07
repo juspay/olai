@@ -1,7 +1,8 @@
 Feature: The day reminds you, and only once
   The first non-empty owed reading of the local day raises a notification.
   A chime can accompany it only after a gesture; a skipped sound is never
-  replayed. The existing Agenda entry stays the durable face of due work.
+  replayed. The **Now** entry, which carries what is owed since the Agenda
+  entry was retired, stays the durable face of due work.
   All scenarios use the ordinary focused page and the existing alerts stage.
 
   @scratch:good @alerts
@@ -92,7 +93,7 @@ Feature: The day reminds you, and only once
     And the chime rang
     When the notification is pressed
     Then the agenda says it is today
-    And the address is "/agenda"
+    And the address is "/now/agenda"
     And no agent fold is open
     And there should be no page errors
 
@@ -101,10 +102,10 @@ Feature: The day reminds you, and only once
     Given every date is taken off "work.olai"
     When I open the app from a pressed reminder
     Then the agenda says it is today
-    And the address is "/agenda"
+    And the address is "/now/agenda"
     And the reminder handoff is gone from the address
     When I reload the page
-    Then the address is "/agenda"
+    Then the address is "/now/agenda"
     And the reminder handoff is gone from the address
     # Re-delivery at another page proves that the id is spent, beyond merely
     # observing the same agenda route twice after a reload.

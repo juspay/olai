@@ -8,8 +8,8 @@ The sidebar lists the files olai serves, tabs keep several pages open, and the p
 
 | Section | What it lists |
 | --- | --- |
-| **Now** | What is waiting on you ([Now](plugins/dashboard.md)) |
-| **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
+| **Now** | What is waiting on you, and what is owed ([Now](plugins/dashboard.md)) |
+| **Today**, **Inbox** | Today, captured lines[^inbox] |
 | **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
 | **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
 | **olai** | Files olai keeps for itself, in `_olai/`[^olai] |

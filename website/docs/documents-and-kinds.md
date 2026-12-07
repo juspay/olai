@@ -132,7 +132,8 @@ Quotes and lists stop nesting at column 100, and a run of over 100 `*` or `_`, o
 | `/<path>` | a file: a `.md`, a `.html` or an outline |
 | `/<path>#<slug>` | a heading inside a document |
 | `/<path>#<id>`, where the path is an outline | the row, in its own file |
-| `/d/<ISO>`, `/today`, `/agenda`, `/trash` | that day, today, the agenda, the Trash |
+| `/d/<ISO>`, `/today`, `/trash` | that day, today, the Trash |
+| `/now`, `/now/agenda`, `/agenda` | Now, Now with the agenda open, and the older address for it |
 
 A title may also address a whole workspace. Write `/s/`, then the addresses of the pages you have open, one per pane, each percent-encoded and without its leading slash. An example is `[Orchestrating](/s/%23abc/orchestrator%2Flanes.olai)`. olai opens the pages only, with no `?w=` pane widths and no `?f=` focus.
 

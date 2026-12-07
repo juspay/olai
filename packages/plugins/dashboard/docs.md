@@ -8,11 +8,11 @@ Each plugin that has something waiting hands in a list of lines, or several. Bef
 
 | Part | What you see |
 | --- | --- |
-| a heading | the plugin's name for its list, such as **Agenda** |
+| a heading | the plugin's name for its list, such as **Chats** |
 | a line | a mark, the line's words and quieter words beside them[^marks] |
 | the last line | how many lines are left, which opens the whole list[^plain] |
 
-Click a line to open what it points at. With nothing waiting, the page says `Nothing needs you right now.`
+The journal draws its **Agenda** in place, as a line of time you unfold and filter.[^part] Click a line to open it. With nothing waiting, the page says `Nothing needs you right now.`
 
 ## Let an agent sort the page
 
@@ -20,11 +20,11 @@ Click a line to open what it points at. With nothing waiting, the page says `Not
 2. The agent reads what is waiting and your note `_olai/Now.md`, then answers with a few widgets: a headline, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them, and keeps everything else that is waiting around them.[^frame]
 
-It sorts again every 15 minutes when something changed, also while the page is closed. **Refresh** sorts now, and **Open chat ›** opens its conversation.[^when]
+It sorts again every 15 minutes when something changed, even with the page closed. **Refresh** sorts now; **Open chat ›** opens its conversation.[^when]
 
 ## Reach Now, or switch it off
 
-The sidebar's first entry is **Now**, and **Go home**, a new tab and closing the last tab all land on it.[^off]
+The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its count is the agenda's, red when work is late.[^entry][^off]
 
 ## Read the page from another program
 
@@ -32,7 +32,7 @@ The sidebar's first entry is **Now**, and **Go home**, a new tab and closing the
 olai surface --url http://127.0.0.1:7714 dashboard read
 ```
 
-This prints the page as JSON, for a status bar or a script of your own.[^read] It starts no sort, reads nothing new and counts as nobody opening the page, so you can run it on a timer.
+This prints the page as JSON for a status bar or script.[^read] It starts no sort, reads nothing new and counts as nobody opening the page, so you can run it on a timer.
 
 [^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
@@ -45,6 +45,10 @@ This prints the page as JSON, for a status bar or a script of your own.[^read] I
 [^frame]: Above the widgets, **Waiting on your answer** lists any chat waiting on you that no widget shows. Under them, **New since it last looked** lists lines that arrived after the sort, and **Also waiting** counts, per list, the lines no widget shows. A line whose thing is dealt with leaves every widget at once, with no new sort.
 
 [^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**.
+
+[^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
+
+[^entry]: Closing the last tab lands on Now too. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. Chats are not counted. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
@@ -73,7 +77,7 @@ The agent program's own built-in tools (a shell, file edits, web access) are out
 | headline | one or two sentences | the sentences, large, on top; at most one |
 | focus | one line's id and why | that line large, with the reason under it; at most two |
 | list | a title, and one to eight line ids, each with an optional reason | a box of those lines |
-| timeline | a title, and one to twelve ids of lines that have a time | the lines in time order, grouped **Earlier**, **Today** and **Later** |
+| timeline | a title, and one to twelve ids of lines that have a time | the lines on one line of time with now marked on it, under **Earlier**, **Today** and **Later** |
 | tally | two to four tiles, each over some line ids or over a whole list, with a caption | each tile's count, counted by olai |
 
 A page holds at most eight widgets and places at most 24 lines.

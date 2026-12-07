@@ -222,7 +222,7 @@ named on its row, and the first keeps running.
 | Plugin off | What goes | What stays |
 | --- | --- | --- |
 | git | the list of waiting writes, the Commit row, git's tools | every write you made, unrecorded |
-| journal | the calendar, `/today`, day pages, Agenda and its badge | the `date` and `repeat` properties in your files |
+| journal | the calendar, `/today`, day pages, the agenda on Now and its badge | the `date` and `repeat` properties in your files |
 | search | the index and every ranked answer | the search grammar, the palette and the `search_nodes` tool, each answering with no hits and the reason; the **Search** button leaves the header |
 | chat | the conversation | nothing of its own; its engines, doorbells and the mirror are left `waiting` |
 | files | its file browser and its controls for making files | the file information other plugins read to open content |

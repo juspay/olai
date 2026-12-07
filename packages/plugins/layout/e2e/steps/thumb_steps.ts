@@ -25,7 +25,7 @@ import { TESTID } from "../../src/testids.ts";
 const BAR = selector(TESTID.thumbs);
 const CHATS = selector(PLUGIN_TESTID.thumbChats);
 const ROSTER = selector(PLUGIN_TESTID.agentRoster);
-const AGENDA_PAGE = selector(PLUGIN_TESTID.agendaPage);
+const NOW_PAGE = selector(PLUGIN_TESTID.nowPage);
 
 /** A door, by the word under its icon — the one thing a person reads. */
 const thumb = (world: OlaiWorld, label: string) =>
@@ -98,8 +98,10 @@ Then("no thumb is current", async function (this: OlaiWorld) {
   assert.strictEqual(await this.wholeWindow().locator(`${BAR} [aria-current="page"]`).count(), 0, "a thumb is lit on a page none of them opens");
 });
 
-Then("the agenda page is open", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+/** The Now page, which is where what is owed is drawn since the Agenda page
+ *  was retired — the thumb beside **Today** is the **Now** button now. */
+Then("the Now page is open from the bar", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 /** The badge is `data-waiting`, the count of conversations that need a person
