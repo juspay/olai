@@ -34,12 +34,14 @@
  * to stderr first, so a journal can tell a signaled death from a deliberate
  * stop. Node allows more than one listener; `runMain` still does the unwind.
  *
- * Every SIGTERM additionally goes through the GUARD first (`@olai/sigterm` —
- * a package of its own: one file of TS and a few lines of C):
+ * Every SIGTERM to the installed service additionally goes through the GUARD
+ * first (`@olai/sigterm` — a package of its own: one file of TS and a few
+ * lines of C; it arms only in the process systemd started for a unit):
  * a stranger's TERM is refused and named, an accepted one is handed back to
  * the disposition these listeners armed and re-raised — so the listener
  * below fires on the guard's own reraise, which is by construction: an
- * honored TERM reads exactly like today in a journal.
+ * honored TERM reads exactly like today in a journal. A server started any
+ * other way has no guard, and any SIGTERM stops it.
  */
 import { DocumentPath, NodeId, type Address } from "@olai/format"
 import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node"
@@ -98,10 +100,12 @@ const web = Command.make("web", {
 }) =>
   Effect.gen(function*() {
     // The SIGTERM guard (@olai/sigterm): `web` is the server a stray pkill
-    // wants — `surface` is a client and its TERM is an ordinary stop —
-    // and first, so the armed line leads the boot's journal. Everything
-    // the arm asks for (Bun's listener-armed disposition, a settled
-    // parent) is true by the time ANY command handler runs.
+    // wants — `surface` is a client and its TERM is an ordinary stop — and
+    // the guard itself decides it is the installed service (systemd started
+    // this very process) or does nothing. First, so the armed line leads the
+    // boot's journal. Everything the arm asks for (Bun's listener-armed
+    // disposition, a settled parent) is true by the time ANY command handler
+    // runs.
     yield* Effect.promise(() => installSigtermGuard())
     const faulted = yield* serve({
       root: directory,

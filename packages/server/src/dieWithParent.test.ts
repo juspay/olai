@@ -11,7 +11,7 @@
  *   - TIED, and the parent dies     → the server stops (#355's floor, kept)
  *   - UNTIED, and the wrapper exits → the server keeps serving (the fix)
  *
- * ONE wrapper drives all five process legs, and it takes exactly two switches:
+ * ONE wrapper drives every process leg, and it takes exactly two switches:
  * whether it TIES the child to itself, and whether it EXITS or waits to be
  * killed. So the difference between any two legs below is one of those two
  * switches and nothing else — which is the design stated as a test rather than
@@ -32,6 +32,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 
+import { asService } from "./child.testlib.ts"
 import { DIE_WITH_PARENT, parentTie } from "./dieWithParent.ts"
 import { served } from "./serve.testlib.ts"
 
@@ -150,7 +151,8 @@ const env = { ...process.env, SPAWNER: String(process.pid) }
 if (env.TIE === "yes") env[DIE_WITH_PARENT] = String(process.pid)
 else if (env.TIE !== undefined) env[DIE_WITH_PARENT] = env.TIE
 delete env.TIE
-const child = spawn(process.execPath, process.argv.slice(2), {
+const [command, ...args] = process.argv.slice(2)
+const child = spawn(command, args, {
   stdio: ["ignore", logFd, logFd],
   detached: true,
   env,
@@ -310,20 +312,28 @@ const launch = async (options: {
 }
 
 /** The mechanism leg's argv. */
-const kidArgv = (mode: "now" | "after-orphan"): ReadonlyArray<string> => [KID, mode]
+const kidArgv = (mode: "now" | "after-orphan"): ReadonlyArray<string> => [process.execPath, KID, mode]
 
 /** The real server's argv, and the environment a boot of it needs: a stand-in
  *  bundle, no agent, logfmt so the serving line is readable, and a runtime
- *  directory of its own so the one-brain lock lands beside this test. */
-const webLeg = (): { readonly argv: ReadonlyArray<string>; readonly env: NodeJS.ProcessEnv } => {
+ *  directory and state home of its own so the one-brain lock lands beside this
+ *  test and the boot's state pruning reads no one's real state. `asService`
+ *  starts it the way systemd starts the installed service, which is the only
+ *  server the SIGTERM guard arms in. */
+const webLeg = (options: { readonly asService?: boolean } = {}): {
+  readonly argv: ReadonlyArray<string>
+  readonly env: NodeJS.ProcessEnv
+} => {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(), "olai-tie-dist-"))
   fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html>\n")
+  const web = [process.execPath, path.join(import.meta.dirname, "main.ts"), "web", served()]
   return {
-    argv: [path.join(import.meta.dirname, "main.ts"), "web", served()],
+    argv: options.asService === true ? asService(web) : web,
     env: {
       OLAI_DIST_DIR: dist,
       KOLU_ACP_AGENT: "",
       XDG_RUNTIME_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "olai-tie-runtime-")),
+      XDG_STATE_HOME: fs.mkdtempSync(path.join(os.tmpdir(), "olai-tie-state-")),
     },
   }
 }
@@ -573,21 +583,22 @@ test("PIN: a wrapper-started olai web outlives the wrapper, and goes on serving"
   }
 }, BOUND_MS * 4)
 
-test("olai web dies when its parent dies — BY THE GUARD'S HONOR, not by any side effect", async () => {
-  // `prctl(PR_SET_PDEATHSIG)`: SIGKILL of cucumber used to reparent every
-  // detached server to init. A wrapper process is the parent here, it tied the
-  // server to itself (the one difference from the leg above), and killing it
-  // must take the server with it. Under the guard that death is a policy
-  // decision: the kernel's signal arrives with the dying parent's pid
-  // (measured: SI_USER from the parent itself, never si_pid 0), and this test
-  // asserts the child's journal HONORS it — the line is the contract, the
-  // corpse alone is not: a refusal line written into a pipe whose reader just
-  // died would also kill the child (EPIPE), and did precisely that while the
-  // first draft's premise was wrong, fake-green here. So the child logs to a
-  // FILE the wrapper cannot take with it, and the assertion names both the
-  // honoring and the death.
+test("a guarded olai web dies when its parent dies — BY THE GUARD'S HONOR, not by any side effect", async () => {
+  // `prctl(PR_SET_PDEATHSIG)` under the SIGTERM guard. The guard arms only in
+  // the service (started here the way systemd starts one), and a service is
+  // tied only if its unit's environment stamps the tie; it can, so the two
+  // must agree. A wrapper process is the parent here, it tied the server to
+  // itself, and killing it must take the server with it. Under the guard
+  // that death is a policy decision: the kernel's signal arrives with the
+  // dying parent's pid (measured: SI_USER from the parent itself, never
+  // si_pid 0), and this test asserts the child's journal HONORS it — the
+  // line is the contract, the corpse alone is not: a refusal line written
+  // into a pipe whose reader just died would also kill the child (EPIPE),
+  // and did precisely that while the first draft's premise was wrong,
+  // fake-green here. So the child logs to a FILE the wrapper cannot take
+  // with it, and the assertion names both the honoring and the death.
   if (process.platform !== "linux") return
-  const run = await launch({ ...webLeg(), tied: true, after: "stay" })
+  const run = await launch({ ...webLeg({ asService: true }), tied: true, after: "stay" })
   try {
     await until(
       BOUND_MS,
@@ -607,6 +618,28 @@ test("olai web dies when its parent dies — BY THE GUARD'S HONOR, not by any si
       `honoring SIGTERM from pid ${run.wrapperPid} uid ${process.getuid?.()}`,
     )
     expect(run.log()).toContain("olai web: received SIGTERM")
+  } finally {
+    run.stop()
+  }
+}, BOUND_MS * 4)
+
+test("a tied olai web started by hand dies when its parent dies", async () => {
+  // The e2e harness's floor, in the ordinary shape: SIGKILL of cucumber used to
+  // reparent every detached server to init. Started by hand there is no guard,
+  // so the kernel's parent-death TERM meets SIGTERM's ordinary disposition and
+  // the server stops the way any SIGTERM stops it.
+  if (process.platform !== "linux") return
+  const run = await launch({ ...webLeg(), tied: true, after: "stay" })
+  try {
+    await until(
+      BOUND_MS,
+      () => `the server to bind (log:\n${run.log()})`,
+      () => /message=serving/.test(run.log()),
+    )
+    process.kill(run.wrapperPid, "SIGKILL")
+    await until(BOUND_MS, () => `the child to exit (log:\n${run.log()})`, () => gone(run.childPid))
+    expect(run.log()).toContain("olai web: received SIGTERM")
+    expect(run.log()).not.toContain("SIGTERM guard")
   } finally {
     run.stop()
   }
