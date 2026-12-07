@@ -4,7 +4,8 @@
  * changed. A reply this file cannot read draws no line.
  */
 
-import { calendarStory, type Story } from "../calendar/story.ts"
+import { calendarStory } from "../calendar/story.ts"
+import type { Story } from "../lines.ts"
 import { isRecord } from "../json.ts"
 import { driveStory } from "../drive/story.ts"
 import { mailStory } from "../mail/story.ts"

@@ -4,7 +4,7 @@
  * other.
  */
 
-import { Effect, type Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 import type { Saved } from "./saved.ts"
 import type { Google, Refused, Result } from "./questions.ts"
@@ -69,6 +69,11 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
       (result) => spec.after === undefined ? Effect.succeed(result) : spec.after(result, context, input),
     )) as ToolSpec["call"],
 })
+
+/** Google's names for arguments olai does not accept: present at all, the call
+ *  is refused by the tool's schema before anything is sent. */
+export const refused = (...names: ReadonlyArray<string>): Record<string, Schema.optionalKey<typeof Schema.Never>> =>
+  Object.fromEntries(names.map((one) => [one, Schema.optionalKey(Schema.Never)]))
 
 /** A TOOL OF OLAI'S OWN, which makes its own call through the context. */
 export const own = <F extends Schema.Struct.Fields>(spec: {

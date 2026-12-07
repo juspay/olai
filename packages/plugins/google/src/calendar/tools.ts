@@ -10,7 +10,7 @@
 
 import { Schema } from "effect"
 
-import { tool } from "../service.ts"
+import { refused, tool } from "../service.ts"
 
 const described = (description: string) => Schema.String.annotate({ description })
 
@@ -41,10 +41,6 @@ export const fields = {
   max: Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({ description: "At most this many events, 1 to 50." })),
   page: Schema.optionalKey(described("The nextPageToken of the previous answer, for the next page.").check(Schema.isMinLength(1))),
 }
-
-/** Google's names for arguments olai does not accept: present at all, the call is refused. */
-export const refused = (...names: ReadonlyArray<string>): Record<string, Schema.optionalKey<typeof Schema.Never>> =>
-  Object.fromEntries(names.map((one) => [one, Schema.optionalKey(Schema.Never)]))
 
 const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
 

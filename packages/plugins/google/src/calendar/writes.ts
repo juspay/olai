@@ -11,8 +11,8 @@
 
 import { Schema } from "effect"
 
-import { tool } from "../service.ts"
-import { fields, refused, TIMES } from "./tools.ts"
+import { refused, tool } from "../service.ts"
+import { fields, TIMES } from "./tools.ts"
 
 const WRITE = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.events"]
 

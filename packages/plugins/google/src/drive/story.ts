@@ -4,10 +4,8 @@
  * what a download answered.
  */
 
-import type { Story } from "../calendar/story.ts"
-import { sizeOf } from "../mail/story.ts"
+import { plural, sizeOf, type Story } from "../lines.ts"
 
-const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`
 
 export const driveStory = (word: string, reply: Record<string, unknown>): Story | null => {
   if (word === "drive_download") {

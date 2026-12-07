@@ -4,12 +4,10 @@
  * Google's Gmail pages name (`subject`, `sender`), or what a save answered.
  */
 
-import type { Story } from "../calendar/story.ts"
+import { plural, sizeOf, type Story } from "../lines.ts"
 import { isRecord } from "../json.ts"
 
-const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`
 
-export const sizeOf = (bytes: number): string => bytes >= 1024 ? `${Math.round(bytes / 102.4) / 10} KiB` : `${bytes} bytes`
 
 const VERBS: Readonly<Record<string, string>> = {
   archive: "archived",

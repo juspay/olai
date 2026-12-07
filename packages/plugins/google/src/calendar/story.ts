@@ -9,11 +9,8 @@
  */
 
 import { isRecord } from "../json.ts"
+import type { Story } from "../lines.ts"
 
-export interface Story {
-  readonly kind: string
-  readonly text: string
-}
 
 /** When an event starts, as a person reads it: `2026-08-12 10:00`, or the
  *  date alone for an all-day event. Google's wall time, as Google wrote it. */
