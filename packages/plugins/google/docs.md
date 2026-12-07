@@ -17,7 +17,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 1. Switch **Google** on in the **Plugins** panel.[^off]
 2. Press **Connect Google** on the `google` line, now under **Needs attention**.[^button]
-3. Choose your account in the Google tab and approve.[^grant]
+3. Choose your account and approve.[^grant] On **Google hasn't verified this app**, press **Continue**.[^unverified]
 4. Google sends you back. The line then reads `Connected as alice@olai.example.com`.[^connected]
 
 | Health dot line | What it means |
@@ -32,7 +32,7 @@ An agent can read, search and change your calendar,[^tools] read, file and draft
 
 ## When Google asks you first
 
-Google may answer a call with a question for you instead. The agent is told to wait, and the `google` line moves under **Needs attention** with Google's message and one button per choice.[^asks] Choose one, and the agent's next identical call takes your answer to Google.[^carried]
+Google may answer a call with a question instead. The agent is told to wait, and the `google` line moves under **Needs attention** with Google's message and one button per choice.[^asks] Choose one, and the agent's next identical call takes your answer to Google.[^carried]
 
 ## When something goes wrong
 
@@ -49,6 +49,8 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 [^button]: The **Connect Google** button stands on the `google` line, with the redirect address to register above it. With either variable unset, the line names them and shows no button; set them and restart. Pressing the button opens Google in a new tab.
 
 [^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, `gmail.modify` for your mail, and `drive.readonly` for Drive and Docs. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
+
+[^unverified]: After you choose your account, Google may show a screen titled **Google hasn't verified this app**. Google shows this warning to a test user of an app that is still being tested and has not completed Google's verification, before that user grants it access to their data. The app is your own OAuth client, so press **Continue** and approve.
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
