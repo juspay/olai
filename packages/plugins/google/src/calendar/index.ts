@@ -15,6 +15,8 @@ export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarl
 
 export const calendar: Service = {
   word: "calendar",
+  label: "Calendar",
   host: "calendarmcp",
   permissions: [EVENTS, CALENDAR_LIST],
+  tools: [],
 }

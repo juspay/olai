@@ -23,6 +23,10 @@ export const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
   refused: { email: ADDRESS, refresh: "invalid_grant" },
   /** The person left the calendar-events box unticked on the consent screen. */
   narrowed: { email: ADDRESS, withhold: [EVENTS] },
+  /** Answers every tool call as one server-sent event. */
+  streaming: { email: ADDRESS, sse: true },
+  /** Offers no always-allow choice, as under an administrator's rule. */
+  strict: { email: ADDRESS, persistent: false },
 }
 
 /** The permissions the fake knows by name, for its own refusals. */

@@ -1,0 +1,189 @@
+/**
+ * THE CALLS AND GOOGLE'S QUESTIONS, against the fake Google over a real
+ * socket. What each test holds is a state of the fake (how many events, how
+ * many calls of each tool) or of the questions the browser is shown.
+ */
+
+import { afterEach, expect, test } from "bun:test"
+import { Effect, Result } from "effect"
+
+import { CALENDAR_LIST, EVENTS, type Session, session } from "./google.testlib.ts"
+import { type Asking, MAX_QUESTIONS, notGranted, SAID } from "./questions.ts"
+
+const opened: Session[] = []
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((one) => one.fake.stop()))
+})
+const start = async (over: Parameters<typeof session>[0] = {}) => {
+  const one = await session(over)
+  opened.push(one)
+  return one
+}
+
+const WRITE = ["https://www.googleapis.com/auth/calendar", EVENTS]
+const create = (args: Record<string, unknown>): Asking => ({
+  tool: "google_calendar_create", host: "calendarmcp", name: "create_event", arguments: args, accepts: WRITE, service: "Calendar",
+})
+const WITH_GUEST = { summary: "order the worktop", startTime: "2026-08-12T10:00:00", endTime: "2026-08-12T10:30:00", attendees: [{ email: "bob@olai.example.com" }] }
+const PRIVATE = { summary: "order the worktop", startTime: "2026-08-12T10:00:00", endTime: "2026-08-12T10:30:00" }
+
+const run = <A, E>(work: Effect.Effect<A, E>) => Effect.runPromise(Effect.result(work))
+const failure = (outcome: Result.Result<unknown, { readonly reason: string }>): string =>
+  Result.isFailure(outcome) ? outcome.failure.reason : "it succeeded"
+const added = (one: Session) => one.fake.calendar.events().filter((event) => event.id.startsWith("created-")).length
+
+test("a private event is added with no question, and the result is Google's own", async () => {
+  const one = await start()
+  const outcome = await run(one.google.call(create(PRIVATE)))
+  expect(Result.isSuccess(outcome)).toBe(true)
+  if (Result.isSuccess(outcome)) {
+    expect(outcome.success["resultType"]).toBe("complete")
+    expect(outcome.success["structuredContent"]).toMatchObject({ summary: "order the worktop", id: "created-1" })
+  }
+  expect(added(one)).toBe(1)
+  expect(one.google.current()).toEqual([])
+})
+
+test("a guest is a question: the tool refuses in a sentence, nothing is added, the line gets Google's choices", async () => {
+  const one = await start()
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
+  expect(added(one)).toBe(0)
+  const [asked] = one.google.current()
+  expect(asked).toMatchObject({ tool: "google_calendar_create", chosen: null, question: "Allow olai to use create_event for these recipients?" })
+  expect(asked?.choices.map((choice) => choice.label)).toEqual(["Allow once", "Always allow for these recipients", "Always allow this tool", "Don't allow"])
+  expect(asked?.message).toContain("bob@olai.example.com")
+  // What the browser is shown carries neither the arguments nor Google's state.
+  expect(Object.keys(asked ?? {}).sort()).toEqual(["choices", "chosen", "id", "message", "question", "tool"])
+  // Asked again before an answer: no call goes to Google.
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.waiting)
+  expect(one.fake.calls()["create_event"]).toBe(1)
+})
+
+test("Allow once is carried by the next identical call: exactly one event, and the next call is asked again", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  const id = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.answer(id, "ALLOW_ONCE"))
+  // The choice is stored, and nothing went to Google.
+  expect(one.google.current()[0]?.chosen).toBe("ALLOW_ONCE")
+  expect(one.fake.calls()["create_event"]).toBe(1)
+  expect(Result.isSuccess(await run(one.google.call(create(WITH_GUEST))))).toBe(true)
+  expect(added(one)).toBe(1)
+  expect(one.google.current()).toEqual([])
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
+  expect(added(one)).toBe(1)
+})
+
+test("Don't allow comes back as Google's own sentence, and nothing is added", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  await Effect.runPromise(one.google.answer(one.google.current()[0]?.id ?? "", "DENY_ONCE"))
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe("Action canceled. The user declined the confirmation request.")
+  expect(added(one)).toBe(0)
+  expect(one.google.current()).toEqual([])
+})
+
+test("a changed argument voids the waiting question: a new one, the old gone, nothing added", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  const old = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.answer(old, "ALLOW_ONCE"))
+  expect(failure(await run(one.google.call(create({ ...WITH_GUEST, summary: "order the worktop today" }))))).toBe(SAID.asked)
+  expect(added(one)).toBe(0)
+  expect(one.google.current().map((question) => question.id)).not.toContain(old)
+  expect(one.google.current()).toHaveLength(1)
+})
+
+test("a withdrawn yes is not carried: the identical call is still waiting, and makes no call", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  const id = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.answer(id, "ALLOW_ONCE"))
+  await Effect.runPromise(one.google.withdraw(id))
+  expect(one.google.current()[0]?.chosen).toBeNull()
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.waiting)
+  expect(added(one)).toBe(0)
+  expect(one.fake.calls()["create_event"]).toBe(1)
+})
+
+test("a lapsed state is answered by calling again without it, which shows Google's new question", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  const old = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.answer(old, "ALLOW_ONCE"))
+  one.fake.lapse()
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
+  expect(added(one)).toBe(0)
+  expect(one.google.current()).toHaveLength(1)
+  expect(one.google.current()[0]?.id).not.toBe(old)
+  expect(one.fake.calls()["create_event"]).toBe(3)
+})
+
+test("an always-allow, where Google offers one, lets later calls of that tool through with no question", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  await Effect.runPromise(one.google.answer(one.google.current()[0]?.id ?? "", "ALLOW_TOOL_ALWAYS"))
+  await run(one.google.call(create(WITH_GUEST)))
+  expect(Result.isSuccess(await run(one.google.call(create({ ...WITH_GUEST, summary: "fit the worktop" }))))).toBe(true)
+  expect(added(one)).toBe(2)
+  expect(one.google.current()).toEqual([])
+})
+
+test("only Google's own choices can be stored", async () => {
+  const one = await start({ fixture: { persistent: false } })
+  await run(one.google.call(create(WITH_GUEST)))
+  const [asked] = one.google.current()
+  expect(asked?.choices.map((choice) => choice.value)).toEqual(["ALLOW_ONCE", "DENY_ONCE"])
+  expect(failure(await run(one.google.answer(asked?.id ?? "", "ALLOW_TOOL_ALWAYS")))).toBe("Google did not offer that choice.")
+  expect(failure(await run(one.google.answer("q-none", "ALLOW_ONCE")))).toBe("That question is no longer waiting.")
+})
+
+test("no account, or the permission not granted: a refusal in words, and no call reaches Google", async () => {
+  const signedOut = await start()
+  signedOut.signOut()
+  expect(failure(await run(signedOut.google.call(create(PRIVATE))))).toBe(SAID.noAccount)
+  expect(signedOut.fake.calls()).toEqual({})
+  const narrow = await start({ scopes: [CALENDAR_LIST] })
+  expect(failure(await run(narrow.google.call(create(PRIVATE))))).toBe(notGranted("Calendar"))
+  expect(narrow.fake.calls()).toEqual({})
+})
+
+test("an expired token is refreshed once and the call repeated once: one write", async () => {
+  const one = await start()
+  one.fake.expire(1)
+  expect(Result.isSuccess(await run(one.google.call(create(PRIVATE))))).toBe(true)
+  expect(one.renewals()).toBe(1)
+  expect(added(one)).toBe(1)
+  expect(one.fake.calls()["create_event"]).toBe(2)
+  // Two refusals in a row are said, not retried again.
+  one.fake.expire(2)
+  expect(failure(await run(one.google.call(create(PRIVATE))))).toBe(SAID.expired)
+  expect(one.renewals()).toBe(2)
+  expect(added(one)).toBe(1)
+})
+
+test("an answer sent as one server-sent event reads the same", async () => {
+  const one = await start({ fixture: { sse: true } })
+  expect(Result.isSuccess(await run(one.google.call(create(PRIVATE))))).toBe(true)
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
+  expect(added(one)).toBe(1)
+})
+
+test(`at most ${MAX_QUESTIONS} questions wait; past that a call is refused in a sentence`, async () => {
+  const one = await start()
+  for (let at = 0; at < MAX_QUESTIONS; at++) {
+    await run(one.google.call({ ...create(WITH_GUEST), tool: `google_test_${at}` }))
+  }
+  expect(one.google.current()).toHaveLength(MAX_QUESTIONS)
+  expect(failure(await run(one.google.call({ ...create(WITH_GUEST), tool: "google_test_more" })))).toBe(SAID.tooMany)
+  expect(one.google.current()).toHaveLength(MAX_QUESTIONS)
+})
+
+test("every change to the questions is published to the browser", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  const id = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.answer(id, "ALLOW_ONCE"))
+  await run(one.google.call(create(WITH_GUEST)))
+  expect(one.painted.map((questions) => questions.map((question) => question.chosen))).toEqual([[null], ["ALLOW_ONCE"], []])
+})

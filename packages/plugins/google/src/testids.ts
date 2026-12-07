@@ -19,6 +19,14 @@ export const TESTID = {
   googleRefused: "google-refused",
   /** The redirect address to register with Google (`data-google-redirect`). */
   googleRedirect: "google-redirect",
+  /** ONE OF GOOGLE'S QUESTIONS on the line: `data-google-tool` is olai's tool
+   *  name, `data-google-chosen` the choice made, or absent. */
+  googleQuestion: "google-question",
+  /** A button for one of Google's choices: `data-google-choice` is Google's
+   *  identifier, the text Google's own words. */
+  googleChoice: "google-choice",
+  /** **Withdraw**, under a choice made and not yet carried to Google. */
+  googleWithdraw: "google-withdraw",
 } as const
 
 import type {} from "@olai/ui-primitives/testids.ts"

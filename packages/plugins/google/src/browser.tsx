@@ -18,18 +18,20 @@ import { Effect } from "effect"
 import type {} from "olai-plugin-layout/slots"
 import type {} from "olai-plugin-plugin-inspector/slots"
 
+import { GoogleQuestions, type QuestionClient, questionsNeedYou } from "./browser/Questions.tsx"
 import { GoogleReadout } from "./browser/Readout.tsx"
 import { connectNeeded, type GoogleClient, GoogleRow } from "./browser/Row.tsx"
 import { googleSaid } from "./browser/said.ts"
-import { type Account, GOOGLE_UNCONNECTED, name, surface } from "./wire.ts"
+import { type Account, GOOGLE_UNCONNECTED, name, NO_QUESTIONS, type Question, surface } from "./wire.ts"
 
 export { name, surface }
 
 interface SiblingClient {
   readonly cells: {
     readonly account: { use: () => { readonly value: Accessor<Account | undefined> } }
+    readonly questions: { use: () => { readonly value: Accessor<ReadonlyArray<Question> | undefined> } }
   }
-  readonly procedures: GoogleClient["procedures"]
+  readonly procedures: GoogleClient["procedures"] & QuestionClient["procedures"]
 }
 
 export default definePlugin({
@@ -44,7 +46,12 @@ export default definePlugin({
     const owned = yield* Effect.acquireRelease(
       Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         const account = client.cells.account.use().value
-        return { dispose, account: (): Account => account() ?? GOOGLE_UNCONNECTED }
+        const questions = client.cells.questions.use().value
+        return {
+          dispose,
+          account: (): Account => account() ?? GOOGLE_UNCONNECTED,
+          questions: (): ReadonlyArray<Question> => questions() ?? NO_QUESTIONS,
+        }
       }))),
       (held) => Effect.sync(held.dispose),
     )
@@ -55,9 +62,17 @@ export default definePlugin({
       status: () => googleSaid(owned.account()),
     })
 
+    /** THE ROW'S OWN FACE: filed under **Needs attention** while a press of
+     *  Connect is what the account needs, or a question of Google's waits for
+     *  an answer. */
     yield* slots.register("plugins.row", {
-      needs: () => connectNeeded(owned.account()),
-      body: () => <GoogleRow account={owned.account} client={client} />,
+      needs: () => connectNeeded(owned.account()) || questionsNeedYou(owned.questions()),
+      body: () => (
+        <div class="flex flex-col gap-2">
+          <GoogleRow account={owned.account} client={client} />
+          <GoogleQuestions questions={owned.questions} client={client} />
+        </div>
+      ),
     })
   }),
 })

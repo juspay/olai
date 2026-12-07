@@ -95,6 +95,29 @@ export class GoogleRefusal extends Schema.TaggedError<GoogleRefusal>(
 /** The authorization address, and nothing else: the tab opens it. */
 export const ConnectBegun = Schema.Struct({ url: Schema.String })
 
+/**
+ * ONE OF GOOGLE'S QUESTIONS, as the browser sees it. The tool's arguments and
+ * Google's `requestState` stay on the server; the browser gets only what the
+ * person needs to answer: which tool, Google's own Markdown message, Google's
+ * question, Google's choices in Google's words, and the choice made.
+ */
+export const Question = Schema.Struct({
+  id: Schema.String,
+  /** olai's tool name: `google_calendar_create`. */
+  tool: Schema.String,
+  /** Google's message, Markdown somebody else wrote: drawn sanitised, never as HTML. */
+  message: Schema.String,
+  question: Schema.String,
+  choices: Schema.Array(Schema.Struct({ value: Schema.String, label: Schema.String })),
+  /** The choice the person made, not yet carried to Google; `null` until then. */
+  chosen: Schema.NullOr(Schema.String),
+})
+export type Question = typeof Question.Type
+
+export const Questions = Schema.Array(Question)
+export const sameQuestions: (a: ReadonlyArray<Question>, b: ReadonlyArray<Question>) => boolean = Schema.toEquivalence(Questions)
+export const NO_QUESTIONS: ReadonlyArray<Question> = []
+
 export const surface = defineSurface({
   cells: {
     account: {
@@ -102,6 +125,12 @@ export const surface = defineSurface({
       default: GOOGLE_UNCONNECTED,
       verbs: ["get"],
       equals: sameAccount,
+    },
+    questions: {
+      schema: Questions,
+      default: NO_QUESTIONS,
+      verbs: ["get"],
+      equals: sameQuestions,
     },
   },
   procedures: {
@@ -118,20 +147,39 @@ export const surface = defineSurface({
         error: GoogleRefusal,
       },
     },
+    question: {
+      /** Store the person's choice. Nothing is sent to Google until the agent
+       *  makes the same call again. */
+      answer: {
+        input: Schema.Struct({ id: Schema.String, choice: Schema.String }),
+        output: Schema.Struct({}),
+        error: GoogleRefusal,
+      },
+      /** Clear a stored choice. */
+      withdraw: {
+        input: Schema.Struct({ id: Schema.String }),
+        output: Schema.Struct({}),
+        error: GoogleRefusal,
+      },
+    },
   },
 })
 
 /**
- * THE BROWSER'S ALONE. The cell is a reading of a credential this serve holds,
- * and the procedures would be worse than private if an agent could call them:
- * `begin` hands out an authorization address, and `disconnect` would let a
- * conversation sign the account out. `mutates: true` on both, because neither
- * is a read.
+ * THE BROWSER'S ALONE. The cells are readings of what this serve holds, and
+ * the procedures would be worse than private if an agent could call them:
+ * `begin` hands out an authorization address, `disconnect` would let a
+ * conversation sign the account out, and an agent that could answer Google's
+ * questions would be answering them for the person. `mutates: true` on all
+ * four, because none is a read.
  */
 export const faces = {
   browser: {
     account: "resource",
+    questions: "resource",
     "connect.begin": { tool: { mutates: true } },
     "connect.disconnect": { tool: { mutates: true } },
+    "question.answer": { tool: { mutates: true } },
+    "question.withdraw": { tool: { mutates: true } },
   },
 } as const

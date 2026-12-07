@@ -1,12 +1,20 @@
 {
   "//": "WHERE THE WORD IS NOT THE PLUGIN. Each record is a file of this package spelling another row's name as ordinary code, with the reason.",
-  "//mcp": "Google's tool servers live at `/mcp/v1`: the path of Google's own MCP endpoint, not the mcp row.",
+  "//mcp": "Google's tool servers speak the Model Context Protocol at `/mcp/v1`, with an `MCP-Protocol-Version` header and `mcp_*` names in Google's own vocabulary: the protocol's word, not the mcp row.",
   "mcp": {
+    "src/appliance/testlib/fake-google.ts": 1,
+    "src/appliance/testlib/fake-mcp.ts": 2,
+    "src/caller.ts": 1,
     "src/oauth.ts": 2
   },
-  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses.",
+  "//markdown": "Google's question text is drawn with `Markdown`, the sanitising renderer of the general package `@olai/markdown-ui`: a component's name, not the markdown row.",
+  "markdown": {
+    "src/browser/Questions.tsx": 2
+  },
+  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, and Google's own tool `search_events`.",
   "search": {
     "src/account.ts": 1,
+    "src/appliance/testlib/fake-calendar.ts": 1,
     "src/appliance/testlib/fake-google.ts": 2,
     "src/oauth.ts": 2
   }

@@ -3,8 +3,8 @@
  * tool calls need from the network.
  *
  * Taking it as an argument is what lets the unit tests drive every edge with no
- * socket; `./server.ts` passes the platform's own `fetch` and is the one line
- * that knows a socket is involved. The signal is the caller's: Effect aborts it
+ * socket; `./server.ts` passes {@link fetchPost}, the one place that knows a
+ * socket is involved. The signal is the caller's: Effect aborts it
  * when the fiber making the call is interrupted, so a call cut by the plugin
  * stopping does not keep a request running with nobody to read its answer.
  */
@@ -23,3 +23,10 @@ export interface Answered {
 }
 
 export type Poster = (request: Posted, signal: AbortSignal) => Promise<Answered>
+
+/** THE PLATFORM'S OWN POST, and the only code of this plugin that knows what a
+ *  `fetch` is. The signal is Effect's: interrupting the caller aborts it. */
+export const fetchPost: Poster = async (request, signal) => {
+  const answer = await fetch(request.url, { method: "POST", headers: request.headers, body: request.body, signal })
+  return { status: answer.status, type: (answer.headers.get("content-type") ?? "").toLowerCase(), body: await answer.text() }
+}

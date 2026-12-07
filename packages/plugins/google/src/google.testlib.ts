@@ -1,0 +1,85 @@
+/**
+ * A SIGNED-IN SESSION AGAINST THE FAKE GOOGLE, for the unit tests of the calls
+ * and the tools: the fake is started, the sign-in is walked over HTTP the way
+ * a browser and the plugin walk it, and the account machine is replaced by the
+ * three readings the calls take from it (the token, the permissions granted,
+ * a refresh). Everything else is the plugin's own code over a real socket.
+ */
+
+import { createHash } from "node:crypto"
+
+import { Effect } from "effect"
+
+import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
+import { ADDRESS } from "./appliance/testlib/fixtures.ts"
+import { DOOR } from "./doors.ts"
+import { googleOf } from "./oauth.ts"
+import { fetchPost, type Poster } from "./post.ts"
+import { type Google, makeGoogle } from "./questions.ts"
+import type { Question } from "./wire.ts"
+
+export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
+export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+const VERIFIER = "v".repeat(43)
+
+export interface Session {
+  readonly fake: FakeGoogle
+  readonly google: Google
+  /** Every publish of the questions, in order. */
+  readonly painted: ReadonlyArray<ReadonlyArray<Question>>
+  /** How many refreshes the calls asked for. */
+  readonly renewals: () => number
+  /** Forget the token, as a disconnect does. */
+  readonly signOut: () => void
+}
+
+export const session = async (over: {
+  readonly fixture?: Partial<FakeGoogleInput>
+  readonly scopes?: ReadonlyArray<string>
+  readonly post?: (fake: FakeGoogle) => Poster
+} = {}): Promise<Session> => {
+  const fake = await startFakeGoogleFor({ email: ADDRESS, ...over.fixture })
+  const redirect = "http://127.0.0.1:7714/_olai/google/oauth"
+  const query = new URLSearchParams({
+    client_id: "cid", redirect_uri: redirect, response_type: "code",
+    scope: ["openid", "email", ...(over.scopes ?? [EVENTS, CALENDAR_LIST])].join(" "), access_type: "offline", prompt: "consent", state: "st",
+    code_challenge: createHash("sha256").update(VERIFIER).digest("base64url"), code_challenge_method: "S256",
+  })
+  const consent = await fetch(`${fake.origin}/o/oauth2/v2/auth?${query}`, { redirect: "manual" })
+  const code = new URL(consent.headers.get("location") ?? "").searchParams.get("code") ?? ""
+  const tokens = await (await fetch(`${fake.origin}/token`, {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: "cid", client_secret: "sec", redirect_uri: redirect, code_verifier: VERIFIER }),
+  })).json() as { access_token: string; refresh_token: string; scope: string }
+  let token: string | undefined = tokens.access_token
+  let renewals = 0
+  const painted: Array<ReadonlyArray<Question>> = []
+  const google = makeGoogle({
+    machine: {
+      bearer: () => token,
+      granted: () => tokens.scope,
+      renew: () =>
+        Effect.promise(async () => {
+          renewals += 1
+          const fresh = await (await fetch(`${fake.origin}/token`, {
+            method: "POST",
+            body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: "cid", client_secret: "sec" }),
+          })).json() as { access_token: string }
+          token = fresh.access_token
+          return token
+        }),
+    },
+    endpoints: googleOf(fake.origin, DOOR.endpoint),
+    post: over.post?.(fake) ?? fetchPost,
+    paint: (questions) => painted.push(questions),
+  })
+  return {
+    fake,
+    google,
+    painted,
+    renewals: () => renewals,
+    signOut: () => {
+      token = undefined
+    },
+  }
+}

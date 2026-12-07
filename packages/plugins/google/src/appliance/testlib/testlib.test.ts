@@ -101,3 +101,57 @@ test("a fixture that refuses refreshes answers invalid_grant, and a revoke is re
   await fetch(`${fake.origin}/revoke`, { method: "POST", body: new URLSearchParams({ token: "1//x" }) })
   expect(fake.revoked()).toEqual(["1//x"])
 })
+
+const signedIn = async (fake: FakeGoogle, scope = `openid email ${EVENTS}`): Promise<string> => {
+  const code = codeOf(await authorize(fake, { scope }))
+  return ((await (await exchange(fake, code)).json()) as Record<string, string>)["access_token"] ?? ""
+}
+
+const META = {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientInfo": { name: "olai", version: "0.1.0" },
+  "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+}
+
+const toolCall = (fake: FakeGoogle, token: string, over: { headers?: Record<string, string>; params?: Record<string, unknown> } = {}) =>
+  fetch(`${fake.origin}/calendarmcp/mcp/v1`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`, "content-type": "application/json",
+      accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28", ...over.headers,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_calendars", arguments: {}, _meta: META, ...over.params } }),
+  })
+
+test("the tool server answers a call made the way Google's page says, and counts it", async () => {
+  const fake = await start()
+  const token = await signedIn(fake, `openid email ${EVENTS} https://www.googleapis.com/auth/calendar.calendarlist.readonly`)
+  const answered = await (await toolCall(fake, token)).json() as { result: { structuredContent: { calendars: unknown[] } } }
+  expect(answered.result.structuredContent.calendars).toHaveLength(2)
+  expect(fake.calls()).toEqual({ list_calendars: 1 })
+})
+
+test("the tool server refuses a token it did not mint, and a token without the tool's permission", async () => {
+  const fake = await start()
+  expect((await toolCall(fake, "ya29.somebody-elses")).status).toBe(401)
+  const token = await signedIn(fake)
+  expect((await toolCall(fake, token)).status).toBe(403)
+})
+
+test("the tool server refuses a call missing the headers, the _meta or a known tool, in a JSON-RPC error", async () => {
+  const fake = await start()
+  const token = await signedIn(fake)
+  const errorOf = async (answer: Response) => ((await answer.json()) as { error?: { message: string } }).error?.message ?? ""
+  expect(await errorOf(await toolCall(fake, token, { headers: { "mcp-protocol-version": "2025-06-18" } }))).toContain("MCP-Protocol-Version")
+  expect(await errorOf(await toolCall(fake, token, { headers: { accept: "application/json" } }))).toContain("Accept")
+  expect(await errorOf(await toolCall(fake, token, { params: { name: "list_events", _meta: {} } }))).toContain("_meta")
+  expect(await errorOf(await toolCall(fake, token, { params: { name: "send_message" } }))).toContain("unknown tool")
+})
+
+test("a streaming fixture answers as one server-sent event", async () => {
+  const fake = await start({ email: ADDRESS, sse: true })
+  const token = await signedIn(fake)
+  const answer = await toolCall(fake, token, { params: { name: "get_event", arguments: { eventId: "measure-kitchen" } } })
+  expect(answer.headers.get("content-type")).toContain("text/event-stream")
+  expect(await answer.text()).toMatch(/^event: message\ndata: \{.*"summary":"measure the kitchen"/s)
+})

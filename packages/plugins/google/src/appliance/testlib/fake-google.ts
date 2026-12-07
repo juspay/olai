@@ -33,6 +33,8 @@
 import { createHash } from "node:crypto"
 
 import { fixtureNamed, GOOGLES } from "./fixtures.ts"
+import { type FakeCalendar, makeCalendar } from "./fake-calendar.ts"
+import { makeToolServer } from "./fake-mcp.ts"
 
 const AUTHORIZE_PATH = "/o/oauth2/v2/auth"
 const TOKEN_PATH = "/token"
@@ -51,6 +53,10 @@ export interface FakeGoogleInput {
   readonly expiresIn?: number
   /** Permissions the person did not tick: asked for, and not granted. */
   readonly withhold?: ReadonlyArray<string>
+  /** Tool servers answer as one server-sent event instead of JSON. */
+  readonly sse?: boolean
+  /** `false`: no always-allow choice is offered, as under an administrator's rule. */
+  readonly persistent?: boolean
 }
 
 /** One request this fake was handed, kept verbatim. */
@@ -76,6 +82,14 @@ export interface FakeGoogle {
   readonly requests: () => ReadonlyArray<GoogleRequest>
   readonly revoked: () => ReadonlyArray<string>
   readonly issued: () => ReadonlyArray<string>
+  /** Tool calls received, by Google's tool name, refused ones included. */
+  readonly calls: () => Readonly<Record<string, number>>
+  /** The invented calendar as it stands. */
+  readonly calendar: FakeCalendar
+  /** Every question still waiting lapses. */
+  readonly lapse: () => void
+  /** The next `n` tool calls are answered HTTP 401. */
+  readonly expire: (n: number) => void
   readonly stop: () => Promise<void>
 }
 
@@ -118,6 +132,11 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
   const requests: Array<GoogleRequest> = []
   const revoked: Array<string> = []
   const issued: Array<string> = []
+  const calendar = makeCalendar()
+  const toolServer = makeToolServer({ calendarmcp: calendar.tools }, tokens, {
+    sse: () => fixture.sse === true,
+    persistent: () => fixture.persistent !== false,
+  })
 
   const refuses = (said: string): Response =>
     Response.json({ error: "invalid_request", error_description: `fake-google: the consent screen for ${fixture.email} ${said}` }, { status: 400 })
@@ -213,6 +232,8 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
       if (url.pathname === AUTHORIZE_PATH) return request.method === "GET" ? consent(url) : wrongMethod("GET")
       if (url.pathname === TOKEN_PATH) return request.method === "POST" ? token(form) : wrongMethod("POST")
       if (url.pathname === REVOKE_PATH) return request.method === "POST" ? revoke(form) : wrongMethod("POST")
+      const host = /^\/([a-z]+)\/mcp\/v1$/.exec(url.pathname)?.[1]
+      if (host !== undefined) return toolServer.handle(request, body, host)
       return Response.json({ error: "not_found", error_description: `fake-google: ${url.pathname} is not an address this fake serves` }, { status: 404 })
     },
   })
@@ -223,6 +244,10 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     requests: () => requests,
     revoked: () => revoked,
     issued: () => issued,
+    calls: toolServer.calls,
+    calendar,
+    lapse: toolServer.lapse,
+    expire: toolServer.expire,
     stop: async () => {
       await server.stop(true)
     },

@@ -6,14 +6,19 @@
  *   1. the stored record (`./local.ts`), behind one write permit;
  *   2. the account cell and the machine (`./account.ts`), holding the access
  *      token in memory only;
- *   3. the browser-only procedures, on its surface registration;
- *   4. the redirect route `/_olai/google/oauth`, passive, on the listener the
+ *   3. the questions cell and the calls (`./questions.ts`): Google's questions
+ *      waiting for the person, in memory, and a bound of four calls at once;
+ *   4. the tools (`./tools.ts`) behind one gate, and the browser-only
+ *      procedures, on its surface registration;
+ *   5. the redirect route `/_olai/google/oauth`, passive, on the listener the
  *      serve already has;
- *   5. the boot and the refresh fiber, forked onto this scope.
+ *   6. the boot and the refresh fiber, forked onto this scope.
  *
- * It lets go in the reverse order: the fibers are interrupted, the route and
- * the surface are withdrawn, and the memory of the token goes with the closure.
- * Nothing is offered to another plugin.
+ * It lets go in this order: the activation first shuts the tools' gate and
+ * cuts every running call (aborting its request), before anything else closes;
+ * then the fibers are interrupted, the route and the surface are withdrawn, and
+ * the waiting questions and the access token go with the closure. Nothing is
+ * offered to another plugin.
  */
 
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
@@ -26,10 +31,12 @@ import { ownedCell } from "./cell.ts"
 import { DOOR } from "./doors.ts"
 import { openMemory } from "./local.ts"
 import { googleOf } from "./oauth.ts"
-import type { Poster } from "./post.ts"
+import { fetchPost as post } from "./post.ts"
+import { makeGoogle, type Refused } from "./questions.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, SERVICES } from "./services.ts"
-import { faces, GOOGLE_UNCONNECTED, name, surface } from "./wire.ts"
+import { makeTools } from "./tools.ts"
+import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
 
@@ -40,12 +47,9 @@ const doorOf = (vars: Record<string, string | undefined>, key: string): string |
   return value === undefined || value.trim() === "" ? undefined : value.trim()
 }
 
-/** THE PLATFORM'S OWN POST, and the only line of this plugin that knows what a
- *  `fetch` is. The signal is Effect's: interrupting the caller aborts it. */
-const post: Poster = async (request, signal) => {
-  const answer = await fetch(request.url, { method: "POST", headers: request.headers, body: request.body, signal })
-  return { status: answer.status, type: (answer.headers.get("content-type") ?? "").toLowerCase(), body: await answer.text() }
-}
+/** A refusal of the calls' own, as the procedures' declared error. */
+const asRefusal = <A>(work: Effect.Effect<A, Refused>): Effect.Effect<A, GoogleRefusal> =>
+  Effect.mapError(work, (refused) => new GoogleRefusal({ reason: refused.reason }))
 
 export default definePlugin({
   environment: [
@@ -92,17 +96,26 @@ export default definePlugin({
       warn,
     })
 
+    const questions = ownedCell(NO_QUESTIONS)
+    const calls = makeGoogle({ machine, endpoints: google, post, paint: questions.paint })
+
     yield* surfaces.register({
       surface,
       faces,
+      tools: yield* makeTools(calls, SERVICES),
       deps: {
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },
+          questions: { store: questions.store, connect: questions.connect(calls.current) },
         },
         procedures: {
           connect: {
             begin: ({ input }) => machine.begin(input.origin),
             disconnect: () => machine.disconnect().pipe(Effect.as({})),
+          },
+          question: {
+            answer: ({ input }) => asRefusal(calls.answer(input.id, input.choice)).pipe(Effect.as({})),
+            withdraw: ({ input }) => asRefusal(calls.withdraw(input.id)).pipe(Effect.as({})),
           },
         },
       } satisfies ImplementSurfaceDeps<typeof surface.spec>,
