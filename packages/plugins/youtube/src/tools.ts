@@ -78,14 +78,15 @@ const metadata = (call: Call, video: Video): Effect.Effect<Metadata, YoutubeRefu
     return yield* refuse(NO_METADATA)
   })
 
-const target = (target: string): Effect.Effect<Video, YoutubeRefusal> => {
-  const video = videoOf(target)
+/** The video a caller's target names, or the refusal, before any process. */
+const videoIn = (given: string): Effect.Effect<Video, YoutubeRefusal> => {
+  const video = videoOf(given)
   return video === undefined ? refuse(NOT_YOUTUBE) : Effect.succeed(video)
 }
 
 export const readVideo = (downloader: Downloader, given: string): Effect.Effect<VideoAnswer, YoutubeRefusal> =>
   Effect.gen(function*() {
-    const video = yield* target(given)
+    const video = yield* videoIn(given)
     const info = yield* downloader.call((call) => metadata(call, video))
     const date = text(info.upload_date)
     return {
@@ -106,7 +107,7 @@ export const readCaptions = (
   lang: string | undefined,
 ): Effect.Effect<CaptionsAnswer, YoutubeRefusal> =>
   Effect.gen(function*() {
-    const video = yield* target(given)
+    const video = yield* videoIn(given)
     return yield* downloader.call((call) =>
       Effect.gen(function*() {
         const info = yield* metadata(call, video)

@@ -37,7 +37,6 @@ import { CHILDREN, type Downloader, GRACE, openDownloader, PASSED } from "./ytdl
  *  time; this only bounds the runner. */
 const SPAWNS = 30_000
 
-const standIn = STAND_IN
 let runtime = ""
 beforeEach(() => {
   runtime = mkdtempSync(join(tmpdir(), "youtube-test-"))
@@ -139,13 +138,11 @@ const settled = async (pid: number): Promise<boolean> => {
   return true
 }
 
-/** The pids a stand-in recorded in one of its files. */
-const pids = (file: string): Readonly<Record<string, number>> => JSON.parse(readFileSync(join(runtime, file), "utf8"))
-const hanging = (): { readonly child: number; readonly grandchild: number } =>
-  pids("hanging.json") as { readonly child: number; readonly grandchild: number }
+/** The pids a stand-in recorded in one of its files, by name. */
+const pids = <K extends string>(file: string): Readonly<Record<K, number>> => JSON.parse(readFileSync(join(runtime, file), "utf8"))
 
 test("a read answers the video's details and the caption languages there are", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   expect(await Effect.runPromise(call("read", { target: "https://youtu.be/jNQXAC9IVRw?t=3" }))).toEqual({
     id: "jNQXAC9IVRw",
     url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
@@ -159,7 +156,7 @@ test("a read answers the video's details and the caption languages there are", a
 }, SPAWNS)
 
 test("the child gets the canonical URL behind --, the fixed options, no credential option, and only HOME, PATH, proxy and certificate variables", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   await Effect.runPromise(call("captions", { target: "https://www.youtube.com/shorts/jNQXAC9IVRw?feature=share" }))
   const calls = recorded(runtime)
   expect(calls).toHaveLength(2)
@@ -179,7 +176,7 @@ test("the child gets the canonical URL behind --, the fixed options, no credenti
 }, SPAWNS)
 
 test("a refused target starts no process", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   for (const target of ["https://vimeo.com/76979871", "http://127.0.0.1/watch?v=jNQXAC9IVRw", "https://youtube.com@evil.example/watch?v=jNQXAC9IVRw", "file:///etc/passwd", "ytsearch:cats"]) {
     expect(await refusal(call("read", { target }))).toBe(NOT_YOUTUBE)
     expect(await refusal(call("captions", { target }))).toBe(NOT_YOUTUBE)
@@ -188,7 +185,7 @@ test("a refused target starts no process", async () => {
 }, SPAWNS)
 
 test("each failure is the sentence the caller reads", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["privateVid0", SIGN_IN],
     ["ageRestrict", SIGN_IN],
@@ -224,7 +221,7 @@ test("no downloader, a relative one, and one that cannot start are refused in wo
 }, SPAWNS)
 
 test("captions: written before automatic, the asked-for language, and the cut", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   expect(await Effect.runPromise(call("captions", { target: "jNQXAC9IVRw" }))).toEqual({
     id: "jNQXAC9IVRw",
     url: "https://www.youtube.com/watch?v=jNQXAC9IVRw",
@@ -249,7 +246,7 @@ test("captions: written before automatic, the asked-for language, and the cut", 
 }, SPAWNS)
 
 test("a language that is not a language code is refused before any process starts", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   for (const lang of ["en.*", "-en", "en|fr", "", "a"]) {
     expect((await Effect.runPromise(Effect.exit(call("captions", { target: "jNQXAC9IVRw", lang }))))._tag).toBe("Failure")
   }
@@ -257,10 +254,10 @@ test("a language that is not a language code is refused before any process start
 }, SPAWNS)
 
 test("an interrupted call leaves no child, no grandchild and no scratch entry", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   const fiber = Effect.runFork(call("read", { target: "hangForever" }))
   await once(() => existsSync(join(runtime, "hanging.json")))
-  const { child, grandchild } = hanging()
+  const { child, grandchild } = pids<"child" | "grandchild">("hanging.json")
   expect(callDirs()).toHaveLength(1)
   await Effect.runPromise(Fiber.interrupt(fiber))
   expect(gone(child)).toBe(true)
@@ -270,7 +267,7 @@ test("an interrupted call leaves no child, no grandchild and no scratch entry", 
 }, SPAWNS)
 
 test("a third call waits while two run, and starts when one ends", async () => {
-  const { call } = await rig(standIn)
+  const { call } = await rig(STAND_IN)
   const waiting = () => readdirSync(runtime).filter((entry) => entry.startsWith("waiting-")).map((entry) => Number(entry.slice(8)))
   const fibers = [0, 1, 2].map(() => Effect.runFork(call("read", { target: "waitRelease" })))
   await once(() => waiting().length >= CHILDREN)
@@ -284,10 +281,10 @@ test("a third call waits while two run, and starts when one ends", async () => {
 }, SPAWNS)
 
 test("switching the plugin off ends a running call, removes the scratch, and refuses later calls", async () => {
-  const { call, scope } = await rig(standIn)
+  const { call, scope } = await rig(STAND_IN)
   const fiber = Effect.runFork(call("captions", { target: "hangForever" }))
   await once(() => existsSync(join(runtime, "hanging.json")))
-  const { child, grandchild } = hanging()
+  const { child, grandchild } = pids<"child" | "grandchild">("hanging.json")
   expect(scratchRoots()).toHaveLength(1)
   await Effect.runPromise(Scope.close(scope, Exit.void))
   expect(await refusal(Fiber.join(fiber))).toBe(SWITCHED_OFF)
@@ -300,32 +297,11 @@ test("switching the plugin off ends a running call, removes the scratch, and ref
   expect(recorded(runtime)).toHaveLength(before)
 }, SPAWNS)
 
-test("a child that does not answer in time is stopped on the clock and refused", async () => {
-  const scope = Scope.makeUnsafe()
-  const downloader = await Effect.runPromise(Effect.provideService(openDownloader({ binary: standIn, vars: VARS(standIn) }), Scope.Scope, scope))
-  const answer = await Effect.runPromise(Effect.gen(function*() {
-    const fiber = yield* Effect.forkChild(Effect.exit(readVideo(downloader, "hangForever")))
-    yield* Effect.promise(() => once(() => existsSync(join(runtime, "hanging.json"))))
-    yield* TestClock.adjust(Duration.seconds(TIMEOUT_SECONDS - 1))
-    expect(fiber.pollUnsafe()).toBeUndefined()
-    yield* TestClock.adjust(Duration.seconds(1))
-    return yield* Fiber.join(fiber)
-  }).pipe(Effect.provide(TestClock.layer())))
-  expect(Exit.isFailure(answer) && answer.cause.reasons[0]?._tag === "Fail" ? (answer.cause.reasons[0].error as { reason: string }).reason : undefined).toBe(TIMED_OUT)
-  const { child, grandchild } = hanging()
-  expect(gone(child)).toBe(true)
-  expect(await settled(grandchild)).toBe(true)
-  rmSync(join(runtime, "hanging.json"))
-  expect(callDirs()).toEqual([])
-  await Effect.runPromise(Scope.close(scope, Exit.void))
-  expect(scratchRoots()).toEqual([])
-}, SPAWNS)
-
 /** A downloader in its own scope, with the call run directly rather than
  *  through the gate, so the whole call runs on the test clock. */
 const onTheClock = async <A>(work: (downloader: Downloader) => Effect.Effect<A>): Promise<A> => {
   const scope = Scope.makeUnsafe()
-  const downloader = await Effect.runPromise(Effect.provideService(openDownloader({ binary: standIn, vars: VARS(standIn) }), Scope.Scope, scope))
+  const downloader = await Effect.runPromise(Effect.provideService(openDownloader({ binary: STAND_IN, vars: VARS(STAND_IN) }), Scope.Scope, scope))
   try {
     return await Effect.runPromise(work(downloader).pipe(Effect.provide(TestClock.layer())))
   } finally {
@@ -333,11 +309,30 @@ const onTheClock = async <A>(work: (downloader: Downloader) => Effect.Effect<A>)
   }
 }
 
+test("a child that does not answer in time is stopped on the clock and refused", async () => {
+  const refused = await onTheClock((downloader) => Effect.gen(function*() {
+    const fiber = yield* Effect.forkChild(Effect.orDie(Effect.flip(readVideo(downloader, "hangForever"))))
+    yield* Effect.promise(() => once(() => existsSync(join(runtime, "hanging.json"))))
+    yield* TestClock.adjust(Duration.seconds(TIMEOUT_SECONDS - 1))
+    expect(fiber.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust(Duration.seconds(1))
+    const refused = yield* Fiber.join(fiber)
+    expect(callDirs()).toEqual([])
+    return refused
+  }))
+  expect(refused.reason).toBe(TIMED_OUT)
+  const { child, grandchild } = pids<"child" | "grandchild">("hanging.json")
+  expect(gone(child)).toBe(true)
+  expect(await settled(grandchild)).toBe(true)
+  rmSync(join(runtime, "hanging.json"))
+  expect(scratchRoots()).toEqual([])
+}, SPAWNS)
+
 test("a child that ignores SIGTERM is still there one second before the grace ends, and gone when it has passed", async () => {
   const child = await onTheClock((downloader) => Effect.gen(function*() {
     const fiber = yield* Effect.forkChild(Effect.exit(readVideo(downloader, "ignoresTerm")))
     yield* Effect.promise(() => once(() => existsSync(join(runtime, "stubborn.json"))))
-    const { child } = pids("stubborn.json") as { readonly child: number }
+    const { child } = pids<"child">("stubborn.json")
     const cut = yield* Effect.forkChild(Fiber.interrupt(fiber))
     yield* Effect.promise(() => once(() => existsSync(join(runtime, `term-${child}`))))
     yield* TestClock.adjust(Duration.subtract(GRACE, Duration.seconds(1)))
@@ -359,7 +354,7 @@ test("a grandchild that left the group and holds the pipe does not hold the rele
     expect(callDirs()).toHaveLength(1)
     yield* Fiber.interrupt(fiber)
     expect(callDirs()).toEqual([])
-    return pids("escaped.json") as { readonly child: number; readonly grandchild: number }
+    return pids<"child" | "grandchild">("escaped.json")
   }))
   expect(gone(child)).toBe(true)
   // Outside the group, it is not the release's to end: the test ends it.

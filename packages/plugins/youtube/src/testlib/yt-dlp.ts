@@ -57,25 +57,24 @@ const record = (file: string, value: unknown): void => {
   writeFileSync(join(runtime, `${file}.${process.pid}`), JSON.stringify(value))
   renameSync(join(runtime, `${file}.${process.pid}`), join(runtime, file))
 }
-const forever = "setInterval(() => {}, 1 << 30)"
+
+/** A grandchild that holds this child's output pipes, as a program yt-dlp
+ *  started would. `detached` puts it in a session of its own, outside the
+ *  child's process group, so no signal to the group reaches it. */
+const grandchild = (detached: boolean): number | undefined =>
+  spawn(process.execPath, ["-e", "setInterval(() => {}, 1 << 30)"], { stdio: ["ignore", "inherit", "inherit"], detached }).pid
+
+// Every mode but the plain answer stays running until it is signalled or
+// released; a watcher alone does not keep bun running.
+if (fixture!.hangs || fixture!.stubborn || fixture!.escapes || fixture!.waits) setInterval(() => {}, 1 << 30)
 
 if (fixture!.hangs) {
-  // The grandchild holds this child's output pipes, as a program yt-dlp
-  // started would, so the call cannot end while it lives.
-  const grandchild = spawn(process.execPath, ["-e", forever], { stdio: ["ignore", "inherit", "inherit"] })
-  record("hanging.json", { child: process.pid, grandchild: grandchild.pid })
-  setInterval(() => {}, 1 << 30)
+  record("hanging.json", { child: process.pid, grandchild: grandchild(false) })
 } else if (fixture!.stubborn) {
   process.on("SIGTERM", () => writeFileSync(join(runtime, `term-${process.pid}`), ""))
   record("stubborn.json", { child: process.pid })
-  setInterval(() => {}, 1 << 30)
 } else if (fixture!.escapes) {
-  // A new session: outside the child's process group, so no signal to the
-  // group reaches it, and it keeps the child's output pipes open.
-  const grandchild = spawn(process.execPath, ["-e", forever], { stdio: ["ignore", "inherit", "inherit"], detached: true })
-  grandchild.unref()
-  record("escaped.json", { child: process.pid, grandchild: grandchild.pid })
-  setInterval(() => {}, 1 << 30)
+  record("escaped.json", { child: process.pid, grandchild: grandchild(true) })
 } else if (fixture!.waits) {
   const release = join(runtime, `release-${process.pid}`)
   const go = (): void => {
@@ -83,8 +82,6 @@ if (fixture!.hangs) {
     process.exit(0)
   }
   const watcher = watch(runtime, () => { if (existsSync(release)) go() })
-  // A watcher alone does not keep bun running.
-  setInterval(() => {}, 1 << 30)
   // A new file rather than a line in the log: a directory watcher sees a
   // file appear, and not every watcher reports an append.
   writeFileSync(join(runtime, `waiting-${process.pid}`), "")

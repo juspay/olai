@@ -46,10 +46,10 @@ export const OPTIONS: ReadonlyArray<string> = Object.values(FLAG)
 
 /** The caption format asked for. YouTube offers WebVTT for written and
  *  automatic captions alike, and `../vtt.ts` reads exactly that. */
-export const SUB_FORMAT = "vtt"
+const SUB_FORMAT = "vtt"
 
 /** The options that lead every run. */
-export const ALWAYS: ReadonlyArray<string> = [
+const ALWAYS: ReadonlyArray<string> = [
   FLAG.ignoreConfig,
   FLAG.noCacheDir,
   FLAG.noPlaylist,

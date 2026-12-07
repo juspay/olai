@@ -80,15 +80,18 @@ export interface Call {
 
 export interface Downloader {
   /** Run `work` holding one permit and one fresh directory, both released
-   *  when it ends. Refuses at once when no downloader is configured. */
+   *  when it ends. Refuses at once when no usable downloader is configured. */
   readonly call: <A>(work: (call: Call) => Effect.Effect<A, YoutubeRefusal>) => Effect.Effect<A, YoutubeRefusal>
 }
+
+/** A child's whole answer, and whether it ran at all. */
+type Ended = Child & { readonly started: boolean }
 
 interface Running {
   readonly pid: number | undefined
   /** The child's whole answer: its exit status and both streams, once every
    *  holder of its pipes has let go, or once the release has closed them. */
-  readonly ended: Deferred.Deferred<Child & { readonly started: boolean }>
+  readonly ended: Deferred.Deferred<Ended>
   /** The child itself has exited, or never started. */
   readonly exited: Deferred.Deferred<void>
   /** Close olai's ends of the pipes and settle `ended` with what was read. */
@@ -107,7 +110,7 @@ const signal = (pid: number | undefined, which: NodeJS.Signals): void => {
 /** Start one child; never fails. A binary that cannot start settles both
  *  deferreds at once, `ended` with `started: false`. */
 const start = (binary: string, argv: ReadonlyArray<string>, dir: string, env: NodeJS.ProcessEnv): Running => {
-  const ended = Deferred.makeUnsafe<Child & { readonly started: boolean }>()
+  const ended = Deferred.makeUnsafe<Ended>()
   const exited = Deferred.makeUnsafe<void>()
   let stdout = ""
   let stderr = ""
