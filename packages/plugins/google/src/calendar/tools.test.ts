@@ -5,9 +5,9 @@
  */
 
 import { afterEach, expect, test } from "bun:test"
-import { Effect, Result, Schema } from "effect"
+import { Effect, Result } from "effect"
 
-import { type Session, session } from "../google.testlib.ts"
+import { reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { makeTools } from "../tools.ts"
 import { calendar } from "./index.ts"
@@ -17,37 +17,15 @@ afterEach(async () => {
   await Promise.all(opened.splice(0).map((one) => one.fake.stop()))
 })
 
-/** One agent's call: decode with the tool's schema, then call. A schema refusal
- *  never reaches the tool, as in the MCP face. */
-const caller = async (over: Parameters<typeof session>[0] = {}) => {
-  const one = await session(over)
-  opened.push(one)
-  const call = (name: string, args: unknown = {}) =>
-    Effect.runPromise(Effect.result(Effect.scoped(Effect.gen(function*() {
-      const tools = yield* makeTools(one.google, [calendar])
-      const found = tools.find((each) => each.name === name)
-      if (found === undefined || found.kind !== "surface") throw new Error(`no tool ${name}`)
-      const decoded = yield* Schema.decodeUnknownEffect(found.schema as unknown as Schema.Codec<unknown>)(args)
-      return yield* found.call(undefined as never, decoded as never)
-    }))))
-  return { one, call }
-}
+const caller = toolCaller([calendar], opened)
 
-const reply = (outcome: Result.Result<unknown, unknown>): Record<string, unknown> => {
-  if (Result.isFailure(outcome)) throw new Error(`refused: ${JSON.stringify(outcome.failure)}`)
-  return outcome.success as Record<string, unknown>
-}
-const refusal = (outcome: Result.Result<unknown, unknown>): string => {
-  if (Result.isSuccess(outcome)) return "it succeeded"
-  const failure = outcome.failure as { readonly reason?: unknown; readonly message?: unknown }
-  return String(failure.reason ?? failure.message)
-}
-
-test("Calendar's read tools are the four, none of them mutating", async () => {
+test("Calendar's tools are the seven, and only the three writes are mutating", async () => {
   const { one } = await caller()
   const tools = await Effect.runPromise(Effect.scoped(makeTools(one.google, [calendar])))
-  expect(tools.map((each) => each.name)).toEqual(["calendar_list", "calendar_events", "calendar_event", "calendar_search"])
-  expect(tools.map((each) => each.kind === "surface" && each.mutates)).toEqual([false, false, false, false])
+  expect(tools.map((each) => each.name)).toEqual([
+    "calendar_list", "calendar_events", "calendar_event", "calendar_search", "calendar_create", "calendar_update", "calendar_delete",
+  ])
+  expect(tools.map((each) => each.kind === "surface" && each.mutates)).toEqual([false, false, false, false, true, true, true])
 })
 
 test("listing calendars answers Google's own result", async () => {

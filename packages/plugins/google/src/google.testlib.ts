@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto"
 
-import { Effect } from "effect"
+import { Effect, Result, Schema } from "effect"
 
 import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
@@ -17,6 +17,8 @@ import { googleOf } from "./oauth.ts"
 import { fetchPost, type Poster } from "./post.ts"
 import { type Google, makeGoogle } from "./questions.ts"
 import type { Question } from "./wire.ts"
+import type { Service } from "./service.ts"
+import { makeTools } from "./tools.ts"
 
 export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
@@ -82,4 +84,36 @@ export const session = async (over: {
       token = undefined
     },
   }
+}
+
+/** ONE AGENT'S CALL, as the MCP face makes it: decode with the tool's own
+ *  schema, then call. A schema refusal never reaches the tool. Each session is
+ *  pushed onto `opened`, for the test file to stop. */
+export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Session>) =>
+  async (over: Parameters<typeof session>[0] = {}) => {
+    const one = await session(over)
+    opened.push(one)
+    const call = (name: string, args: unknown = {}) =>
+      Effect.runPromise(Effect.result(Effect.scoped(Effect.gen(function*() {
+        const tools = yield* makeTools(one.google, services)
+        const found = tools.find((each) => each.name === name)
+        if (found === undefined || found.kind !== "surface") throw new Error(`no tool ${name}`)
+        const decoded = yield* Schema.decodeUnknownEffect(found.schema as unknown as Schema.Codec<unknown>)(args)
+        return yield* found.call(undefined as never, decoded as never)
+      }))))
+    return { one, call }
+  }
+
+/** A call's reply, or the test fails naming the refusal. */
+export const reply = (outcome: Result.Result<unknown, unknown>): Record<string, unknown> => {
+  if (Result.isFailure(outcome)) throw new Error(`refused: ${JSON.stringify(outcome.failure)}`)
+  return outcome.success as Record<string, unknown>
+}
+
+/** A call's refusal sentence, a schema's message, or `it succeeded`. */
+export const refusal = (outcome: Result.Result<unknown, unknown>): string => {
+  if (Result.isSuccess(outcome)) return "it succeeded"
+  const failure = outcome.failure
+  if (typeof failure === "object" && failure !== null && "reason" in failure) return String(failure.reason)
+  return failure instanceof Error ? failure.message : String(failure)
 }

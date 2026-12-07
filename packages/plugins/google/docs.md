@@ -28,11 +28,11 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 ## What an agent can do with your calendar
 
-A conversation gets four Calendar tools while the plugin is on: list your calendars, list a calendar's events, read one event, and search.[^tools] Every call leaves one line under it in the conversation, such as `3 events · 2026-08-12`.[^story]
+An agent in a conversation can list, read and search your calendar's events, and add, change or delete one.[^tools] olai asks you nothing before a change, and guests are mailed unless the agent says otherwise.[^writes] Each call leaves a line under it, such as `added · order the worktop · 2026-08-12 10:00`.[^story]
 
 ## When Google asks you first
 
-Google may answer a call with a question for you instead of a result. The agent is told to wait, and the `google` line moves under **Needs attention**, showing Google's message and one button for each of Google's choices.[^asks] Choose one, and the agent's next identical call takes your answer to Google.[^carried]
+Google may answer a call with a question for you instead. The agent is told to wait, and the `google` line moves under **Needs attention** with Google's message and one button per choice.[^asks] Choose one, and the agent's next identical call takes your answer to Google.[^carried]
 
 ## When something goes wrong
 
@@ -52,11 +52,13 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
-[^tools]: The tools are `google_calendar_list`, `google_calendar_events`, `google_calendar_event` and `google_calendar_search`, listed in the closed block at the foot of this page. With no account connected, or the calendar permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
+[^tools]: The tools are listed in the closed block at the foot of this page. With no account connected, or the calendar permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
+
+[^writes]: An event of your own with no guests is added or changed at once. Google asks you first when an event has or gains guests, and before every delete. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`, and every guest when left out.
 
 [^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. A refused call shows the refusal's own sentence.
 
-[^asks]: Google decides when to ask, on its own servers. By default it asks before reading an event that somebody outside your organization owns. Google's message is drawn as text, never as a web page.
+[^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
 [^carried]: Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Don't allow** reaches the agent as Google's own sentence. An **Always allow** choice is kept by Google, not olai. At most twenty questions wait at once, and they are forgotten when the plugin stops.
 
@@ -75,8 +77,11 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 | `google_calendar_events` | lists one calendar's events | `calendar`, `start`, `end`, `zone`, `text`, `order`, `max` (at most 50), `page` |
 | `google_calendar_event` | reads one event | `calendar`, `event` |
 | `google_calendar_search` | searches your primary calendar by words | `text`, `max` (at most 50), `page` |
+| `google_calendar_create` | adds an event | `calendar`, `title`, `start`, `end`, `allDay`, `zone`, `place`, `text`, `guests`, `notify` |
+| `google_calendar_update` | changes only the fields given | `calendar`, `event`, the same fields, `addGuests`, `removeGuests`, `notify` |
+| `google_calendar_delete` | deletes an event | `calendar`, `event`, `notify` |
 
-Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. An argument not in this table is refused before anything is sent to Google.
+Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. Nothing outside this table reaches Google: repeats, attachments, video links, reminders, visibility, colours and guest permissions are refused.
 
 </details>
 

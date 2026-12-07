@@ -78,3 +78,19 @@ Then("the fake Google received {int} {word} call(s)", function (this: OlaiWorld,
 Then("the fake Google received no calls at all", function (this: OlaiWorld) {
   assert.deepEqual(fakeGoogle(this).calls(), {})
 })
+
+// ── the fake's calendar ───────────────────────────────────────────────
+
+const titled = (world: OlaiWorld, title: string) => fakeGoogle(world).calendar.events().filter((event) => event.summary === title).length
+
+Then("the fake calendar holds {int} event(s) titled {string}", async function (this: OlaiWorld, count: number, title: string) {
+  await this.waitUntil(async () => titled(this, title) === count, `the fake calendar to hold ${count} events titled ${title}`)
+})
+
+Then("the fake calendar still holds the event {string}", function (this: OlaiWorld, id: string) {
+  assert.ok(fakeGoogle(this).calendar.events().some((event) => event.id === id), `the fake calendar holds no event ${id}`)
+})
+
+Then("the fake calendar no longer holds the event {string}", async function (this: OlaiWorld, id: string) {
+  await this.waitUntil(async () => !fakeGoogle(this).calendar.events().some((event) => event.id === id), `the event ${id} to be gone`)
+})

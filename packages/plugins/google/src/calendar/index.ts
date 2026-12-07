@@ -10,6 +10,7 @@
 
 import type { Service } from "../service.ts"
 import { readTools } from "./tools.ts"
+import { writeTools } from "./writes.ts"
 
 export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
@@ -19,5 +20,5 @@ export const calendar: Service = {
   label: "Calendar",
   host: "calendarmcp",
   permissions: [EVENTS, CALENDAR_LIST],
-  tools: [...readTools],
+  tools: [...readTools, ...writeTools],
 }
