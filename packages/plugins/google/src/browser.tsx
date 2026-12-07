@@ -71,18 +71,23 @@ export default definePlugin({
     /** A CONVERSATION'S **Alert on new mail** switch, and the mark on what the
      *  alert delivers — hung only while Mail is switched on, which is when the
      *  server runs the alert. Each time Mail comes on they are hung in a scope
-     *  of their own, closed when it goes off and when this activation ends. */
+     *  of their own, closed when it goes off (nobody waits there) and, waited
+     *  for, inside this activation's own shutdown. */
     const alertFaces = Effect.gen(function*() {
       yield* slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
       yield* slots.register("delivery.mark", () => <span aria-label="Google mail">✉</span>)
     })
     const hung = { scope: undefined as Scope.Closeable | undefined }
-    const unhang = (): void => {
+    const taken = (): Effect.Effect<void> => {
       const scope = hung.scope
       hung.scope = undefined
-      if (scope !== undefined) Effect.runFork(Scope.close(scope, Exit.void))
+      return scope === undefined ? Effect.void : Scope.close(scope, Exit.void)
     }
-    yield* Effect.addFinalizer(() => Effect.sync(unhang))
+    const unhang = (): void => {
+      Effect.runFork(taken())
+    }
+    // After the watch below is disposed (finalizers run in reverse), so nothing hangs them again.
+    yield* Effect.addFinalizer(taken)
     yield* Effect.acquireRelease(
       Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         createEffect(() => owned.account().services.includes("mail"), (on) => {
