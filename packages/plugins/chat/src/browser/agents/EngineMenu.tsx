@@ -10,9 +10,11 @@ import { useShown } from "olai-plugin-navigation/routing"
  * first conversation with it waits while the agent downloads plugin fetches a
  * copy. It says so beside its name ({@link ../agents/choices.ts}'s
  * `FETCH_NOTE`) rather than being drawn as an absence. */
-import { DropdownMenu } from "@kobalte/core/dropdown-menu"
+import { DropdownMenu, type DropdownMenuContentProps } from "@kobalte/core/dropdown-menu"
+import { usePopperContext } from "@kobalte/core/popper"
+import type { PolymorphicProps } from "@kobalte/core/polymorphic"
 import { createEffect, createMemo, For, onCleanup, Show } from "solid-js"
-import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
+import { MENU_ITEM, MENU_PANEL, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import type { AgentChoice } from "../../wire.ts"
@@ -50,7 +52,7 @@ export default function EngineMenu(props: {
     getAnchorRect={() => anchor().getBoundingClientRect()}
     onOpenChange={open => { if (!open && topmost()) props.close() }}>
     <DropdownMenu.Portal mount={portal}>
-      <DropdownMenu.Content class={`${MENU_PANEL} ${layer()}`} aria-label="Choose an agent"
+      <MenuContent class={`${MENU_PANEL} ${layer()}`} aria-label="Choose an agent"
         data-testid={TESTID.agentEngineMenu}
         ref={element => queueMicrotask(() => { if (shown() && element.isConnected) element.focus({ preventScroll: true }) })}
         onCloseAutoFocus={event => { event.preventDefault(); shown() && anchor().isConnected && anchor().focus({ preventScroll: true }) }}>
@@ -70,7 +72,17 @@ export default function EngineMenu(props: {
             </DropdownMenu.Item>
           }</For>
         </Show>
-      </DropdownMenu.Content>
+      </MenuContent>
     </DropdownMenu.Portal>
   </DropdownMenu>
+}
+
+/** THE LIST, CAPPED TO THE ROOM THE PRIMITIVE MEASURED. A menu that flips above
+ *  its pill is placed from the window's top edge, and this app's header stands
+ *  over that edge; without the cap its first row is painted behind the header
+ *  and can be pressed by nothing (`@olai/ui-primitives/menu.ts`'s
+ *  `menuMaxHeight` says why the reserve is the header's height). */
+function MenuContent(props: PolymorphicProps<"div", DropdownMenuContentProps<"div">>) {
+  const popper = usePopperContext()
+  return <DropdownMenu.Content {...props} style={{ "max-height": menuMaxHeight(popper.currentPlacement()) }} />
 }
