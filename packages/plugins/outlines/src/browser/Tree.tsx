@@ -110,7 +110,6 @@ import { hasBody } from "./body.ts"
 import { NodeBody } from "./NodeBody.tsx"
 import { NodeLine } from "./NodeLine.tsx"
 import { nodeMenuActions } from "./menu/actions.ts"
-import { usePins } from "./pins.ts"
 import { createMenuDoor } from "./menu/door.ts"
 import { NodeMenu } from "./menu/NodeMenu.tsx"
 import { useGo, useRouter } from "olai-plugin-navigation/routing"
@@ -286,12 +285,6 @@ function BranchAt(props: {
   // question about the mounted roster, which is what makes it the router's
   // (`olai-plugin-navigation/routing`'s `Router.routes`).
   const routes = useRouter().routes
-  // THE SHELF, for the one menu verb whose question is about the sidebar rather
-  // than about this row: whether this node is already a door on it. Answered by
-  // the server, like everything else a menu asks about the vault — how much an
-  // archive takes with it rides on the row itself now (`Row.under`), counted
-  // where the set is.
-  const pins = usePins()
   // WHICH AGENTS THIS MACHINE HAS was read here too, for the one menu verb that
   // had to pick an engine on a node naming none. Both agent verbs are
   // `olai-plugin-chat`'s now, hung in `outline.row.action`, and a plugin's verb
@@ -726,7 +719,6 @@ function BranchAt(props: {
                 at: kind => dressed("outline.row.placement").get(kind) },
               routes,
               row: props.row,
-              pins: pins(),
               foldable,
               go,
               record: undo.record,

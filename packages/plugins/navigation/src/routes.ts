@@ -41,8 +41,8 @@ interface PageGrammar {
   readonly breadcrumb: (page: unknown) => string
   readonly narrowable: boolean
   /** The mark a page of this grammar wears where a place is named — a chat
-   *  about it in the sidebar, or the palette. Absent wears the
-   *  pin mark every other address does. */
+   *  about it in the sidebar, or the palette. Absent wears the address mark
+   *  every other address does. */
   readonly glyph?: () => JSX.Element
 }
 
@@ -499,7 +499,7 @@ export const hrefOfPlain = (route: PlainRoute): string => {
  * the roster.
  *
  * A PLUGIN ROUTE WHOSE TENANT HAS LEFT SPELLS THE FRONT PAGE, and that is a
- * product contract rather than an implementation detail: a pinned link to a
+ * product contract rather than an implementation detail: a saved link to a
  * page nobody serves any more takes a reader somewhere that exists.
  * `routes.test.ts` holds it, together with the other half of the same
  * sentence — {@link samePageIn} still tells that route APART from the front
@@ -827,9 +827,7 @@ export interface Routing {
  * the set has been read and does not change meaning when a file fails to parse.
  * A zoomed node is named by its id; a file by its whole PATH, because two panes
  * on `a/x.olai` and `b/x.olai` have to be tellable apart; a plugin's page by its
- * tenant's own breadcrumb, which is why this reads the roster. A narrow column's
- * door wants a file's NAME instead, and that is `olai-plugin-pins`' `name.ts`,
- * a second function for that reason.
+ * tenant's own breadcrumb, which is why this reads the roster.
  *
  * It was `olai-plugin-layout`'s `labelOf`, over a holder of this row's routing;
  * it moved here when a second row (`olai-plugin-tabs`) needed the same name, so

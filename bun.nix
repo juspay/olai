@@ -7757,7 +7757,6 @@
   "olai-plugin-outlines" = copyPathToStore ./packages/plugins/outlines;
   "olai-plugin-pdf" = copyPathToStore ./packages/plugins/pdf;
   "olai-plugin-pi" = copyPathToStore ./packages/plugins/pi;
-  "olai-plugin-pins" = copyPathToStore ./packages/plugins/pins;
   "olai-plugin-plugin-inspector" = copyPathToStore ./packages/plugins/plugin-inspector;
   "olai-plugin-preferences" = copyPathToStore ./packages/plugins/preferences;
   "olai-plugin-search" = copyPathToStore ./packages/plugins/search;

@@ -19,8 +19,8 @@
  * ## The hole
  *
  * Two of those resolutions pick between ops that are NOT interchangeable: a
- * capture and a pin are a `create` for a directory that has no inbox (or no
- * shelf) and an `add` for one that has it. The ops layer re-plans the REQUEST
+ * a capture is a `create` for a directory that has no inbox and an `add` for
+ * one that has it. The ops layer re-plans the REQUEST
  * it was handed when the store moves under it, which is right for every op that
  * names a node — but it cannot re-make a CHOICE it did not make. So two first
  * captures both resolve `create`, one lands, and the other is refused naming a

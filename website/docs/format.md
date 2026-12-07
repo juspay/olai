@@ -43,7 +43,7 @@ The top level of a line holds only the fields above. `custom` is the exception: 
 
 [^set]: An id is unique across every file in the directory olai serves, so you can move a row and everything under it into another outline and all of those ids stay the same. `outlines_move` takes a `parent`, or a `file` naming another outline, and `outlines_trash` moves a row and everything under it to `_olai/Trash.olai`.
 
-[^move]: After a move, everything that pointed at the moved rows still finds them: mirrors, the three id lists, properties declared `node`, and pins. A dated row stays on the same day. One kind of property is stricter: a property declared `ref` requires its value to be a child of a named row, so moving such a row out of that parent is refused with `bad-prop` and nothing is written ([properties.md](properties.md)).
+[^move]: After a move, everything that pointed at the moved rows still finds them: mirrors, the three id lists and properties declared `node`. A dated row stays on the same day. One kind of property is stricter: a property declared `ref` requires its value to be a child of a named row, so moving such a row out of that parent is refused with `bad-prop` and nothing is written ([properties.md](properties.md)).
 
 [^shapes]: A mirror is a second placement of a row that already exists, so every field describing the row itself is stored once, on the row itself. That is why there are two kinds of line rather than one kind with optional fields.
 

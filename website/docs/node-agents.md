@@ -110,7 +110,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 `Enter` or **Start chat** starts the agent on the thing you chose, delivers your message once, and opens that chat's page. Nothing is created to keep the chat in: it belongs to the row or the document itself. An empty message is refused on the spot. A row or document that already has a chat is listed as *has a chat*, and choosing it opens that conversation instead of starting a second.
 
-The list leaves out what olai keeps for itself in `_olai/`, such as Settings and Pins, and anything in the Trash. Typing filters every heading at once.
+The list leaves out what olai keeps for itself in `_olai/`, such as Settings, and anything in the Trash. Typing filters every heading at once.
 
 While one new chat is starting, another is refused with *A new chat is already starting*, and your words stay in the box. Closing the palette does not cancel it: the chat is still started and your message is still delivered.
 

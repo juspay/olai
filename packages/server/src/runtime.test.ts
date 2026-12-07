@@ -33,7 +33,6 @@ import {
 import type { App, BuiltPlugin, PluginRoster } from "@olai/surface"
 import type { DocumentEntry } from "olai-plugin-markdown/wire"
 import type { Head, Manifest } from "olai-plugin-vault/wire"
-import type { Shelf } from "@olai/format"
 import { NO_ROSTER } from "@olai/surface"
 import { DEFAULT_BUNDLE_NAMES } from "@olai/bundle"
 import type { RowReport } from "@olai/bundle/bundle"
@@ -204,7 +203,7 @@ const withRuntime = <A>(
  *
  * The harness mounts the six content owners; four of them declare `writes:
  * ["surface/ops/run"]` (`olai-plugin-{outlines,markdown,files,trash}`'s
- * `server.ts`) and `pins` and `capture` declare none — they write through
+ * `server.ts`) and `capture` declares none — it writes through
  * `edit.apply`, which is a browser door and carries the browser's writer.
  *
  * There was a FIFTH entry here, the bare `surface/ops/run`, and it was the root
@@ -577,94 +576,6 @@ test("a broken outline publishes its head, with its own rows on it", () =>
         // …and the healthy neighbour is exactly what it would be in a directory
         // with nothing wrong with it at all.
         expect(entries.get("b.olai")?.broken).toBeNull()
-      }),
-  ))
-
-/**
- * THE PINNED SHELF, published: the resolution happens here, and it happens
- * again when the directory moves.
- *
- * The claim is `https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/vault-in-browser.md`'s mechanism sentence
- * made concrete for the one member that carries a reading rather than a file: a
- * pin stores an ADDRESS and no name, so what the shelf says a node is called is
- * true of the revision it was answered at — and a rename in some OTHER file
- * has to reach the sidebar with no reload and nothing asked.
- *
- * Proven from OUTSIDE the reading (`@olai/format`'s `shelf.test.ts` has that
- * function's own suite) and without a browser, which is what makes it a unit
- * test: what is under test is the wiring — that the cell is recomputed per
- * published revision, over the set that revision holds.
- */
-test("the shelf is answered per revision, so a rename elsewhere renames the pin", () =>
-  withRuntime(
-    {
-      "a.olai": OUTLINE,
-      "_olai/Pins.olai": `{"id":"p","ord":"a0","title":"/#a"}\n`,
-    },
-    ({ wired, store, root }) =>
-      Effect.gen(function*() {
-        const get = wired.bound.handlers["surface/pins/pins/get"]
-        if (get === undefined) throw new Error("the pins cell has no `get`")
-
-        const open = yield* watching(get({}) as Stream.Stream<Shelf>)
-        const first = yield* open.take
-
-        // The pinned node is retitled in the file it lives in — which is not
-        // the shelf's file, and is the whole point: nothing about `Pins.olai`
-        // changed.
-        fs.writeFileSync(path.join(root, "a.olai"), `{"id":"a","ord":"a0","title":"b"}\n`)
-        yield* store.refresh("cheap")
-        const second = yield* open.take
-
-        expect([first, second]).toEqual([
-          [{ id: "p", title: "/#a", shows: { id: "a", name: "a" } }],
-          [{ id: "p", title: "/#a", shows: { id: "a", name: "b" } }],
-        ])
-      }),
-  ))
-
-/**
- * …and a revision that moved no pin sends NOTHING, which is what the cell's
- * `equals` is for (`@olai/surface`'s spec).
- *
- * The shelf is recomputed on every revision — that is what the test above buys
- * — and the reading mints a fresh array each time, so without the guard every
- * open tab would get a frame for every keystroke anybody makes anywhere in the
- * vault, saying exactly what it already knew.
- *
- * PROVEN BY ORDER rather than by waiting, because there is nothing to wait for:
- * a frame that is never sent has no arrival to miss, and the shelf's own
- * connector is not the fiber any other barrier here synchronises with. So two
- * revisions are published — one that cannot change the shelf, then one that
- * must — and the NEXT frame is read: if the neutral revision had sent one, this
- * take would hand back the shelf as it already was.
- */
-test("a revision that changes no pin sends no frame", () =>
-  withRuntime(
-    {
-      "a.olai": OUTLINE,
-      "_olai/Pins.olai": `{"id":"p","ord":"a0","title":"/zoom/#a"}\n`,
-      "report.csv": "<h1>Before</h1>\n",
-    },
-    ({ wired, store, root }) =>
-      Effect.gen(function*() {
-        const get = wired.bound.handlers["surface/pins/pins/get"]
-        if (get === undefined) throw new Error("the pins cell has no `get`")
-        const open = yield* watching(get({}) as Stream.Stream<Shelf>)
-        expect(yield* open.take).toEqual([
-          { id: "p", title: "/zoom/#a", shows: { id: "a", name: "a" } },
-        ])
-
-        // A revision the shelf has nothing to say about: another file's bytes.
-        fs.writeFileSync(path.join(root, "report.csv"), "<h1>After</h1>\n")
-        yield* store.refresh("cheap")
-        // …and one it does: the pinned node, retitled where it lives.
-        fs.writeFileSync(path.join(root, "a.olai"), `{"id":"a","ord":"a0","title":"b"}\n`)
-        yield* store.refresh("cheap")
-
-        expect(yield* open.take).toEqual([
-          { id: "p", title: "/zoom/#a", shows: { id: "a", name: "b" } },
-        ])
       }),
   ))
 

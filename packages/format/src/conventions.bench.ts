@@ -1,31 +1,30 @@
 /**
- * WHAT THE TWO SIDEBAR READINGS COST PER PUBLISHED REVISION, before and after
+ * WHAT THE INBOX READING COSTS PER PUBLISHED REVISION, before and after
  * `perf-filename-conventions` — both arms in one run, on one vault, on the
  * reader's own machine.
  *
- * The pinned shelf and the inbox door's count are re-answered on every
- * revision the store publishes, which is on every keystroke anybody makes in
- * the directory (`@olai/server`'s `runtime.ts`). Each of them began by asking
- * WHICH FILE it is about — every served basename sliced, folded and compared,
- * the matches collected and sorted (`./node.ts`) — for an answer that moves
- * only when a file is added, removed or renamed. That is a claim about COST
- * and this is the number for it.
+ * The inbox door's count is re-answered on every revision the store publishes,
+ * which is on every keystroke anybody makes in the directory (`@olai/server`'s
+ * `runtime.ts`). It began by asking WHICH FILE it is about — every served
+ * basename sliced, folded and compared, the matches collected and sorted
+ * (`./node.ts`) — for an answer that moves only when a file is added, removed
+ * or renamed. That is a claim about COST and this is the number for it.
  *
  * BOTH ARMS ARE IN THE TREE, which is what `./scope.bench.ts` says a pair of
- * figures has to be to be worth quoting: the "before" is `shelfOf` /
- * `inboxHeldOf`, the plain readings, kept as the differential's reference
- * implementations (`./conventions.test.ts`) rather than transcribed here. The
- * "after" is what the server runs — the carried convention (`./conventions.ts`)
- * and the same two readings with the walk lifted out of them.
+ * figures has to be to be worth quoting: the "before" is `inboxHeldOf`, the
+ * plain reading, kept as the differential's reference implementation
+ * (`./conventions.test.ts`) rather than transcribed here. The "after" is what
+ * the server runs — the carried convention (`./conventions.ts`) and the same
+ * reading with the walk lifted out of it.
  *
  * IT IS A LEG, NOT A CLAIM (`just bench`). What the equivalence rests on is
  * `./conventions.test.ts` — the same two arms, compared for their ANSWERS at
  * every revision of a scripted and a generated sequence, in the suite. Perf
  * numbers are reported artifacts and never gates.
  *
- * ONE THING HERE DOES FAIL THE RUN, and it is not a timing: if the two arms
- * do not answer the same shelf and the same count the ratio between them means
- * nothing, so the row throws rather than printing.
+ * ONE THING HERE DOES FAIL THE RUN, and it is not a timing: if the two arms do
+ * not answer the same count the ratio between them means nothing, so the row
+ * throws rather than printing.
  *
  * THREE ROWS, because the shape of the revision is the whole claim:
  *
@@ -37,10 +36,10 @@
  *   time, so the walk runs every time and this row is what the change did NOT
  *   buy.
  *
- * Its vault is `./fixtures.testlib.ts`'s `vaultOf` with a shelf and an inbox
- * put in beside the outlines — a directory with neither is one where both
- * readings answer `undefined` off the first mismatch and half of what is being
- * timed never happens.
+ * Its vault is `./fixtures.testlib.ts`'s `vaultOf` with an inbox put in beside
+ * the outlines — a directory with none is one where the reading answers
+ * `undefined` off the first mismatch and half of what is being timed never
+ * happens.
  */
 
 const OUTLINE_EXT = mintExt(TEST_CLAIMS, [...TEST_CLAIMS.byKind.values()].find(claim => claim.holds === "nodes")!.kind)!
@@ -49,17 +48,15 @@ import { Result } from "effect"
 
 import {
   type Convention,
-  conventionRecorded,
   conventionServed,
   type PathsMoved,
 } from "./conventions.ts"
 import { deltaOf } from "./corpora.testlib.ts"
 import { alternating, decodedOf, retitled, settled, vaultOf } from "./fixtures.testlib.ts"
 import { inboxHeldIn, inboxHeldOf } from "./inbox.ts"
-import { inboxIn, pinsIn } from "./node.ts"
+import { inboxIn } from "./node.ts"
 import { fileKind, mintExt } from "./kinds.ts"
 import { assemble } from "./set.ts"
-import { shelfIn, shelfOf } from "./shelf.ts"
 import { type Reading, validate } from "./validate.ts"
 
 const FILES = Number(process.env["OLAI_BENCH_FILES"] ?? 1000)
@@ -69,13 +66,6 @@ const RECORDS = Number(process.env["OLAI_BENCH_RECORDS"] ?? 21)
 const REVISIONS = Number(process.env["OLAI_BENCH_EDITS"] ?? 25)
 
 type Corpus = Record<string, string>
-
-/** The shelf the vault is given: rows addressing nodes in OTHER files, which
- *  is what makes drawing one a reading of the directory rather than of a file. */
-const PINS = Array.from(
-  { length: 8 },
-  (_, at) => JSON.stringify({ id: `pin${at}`, ord: `a${at}`, title: `/#f${at}r` }),
-).join("\n")
 
 /** …and the inbox, deep enough that finding it is a walk rather than a hit on
  *  the first path. Every row a todo, so the count has something to count. */
@@ -91,7 +81,6 @@ const vault = (): Corpus => ({
   // with one finding in it is one nobody publishes
   // ({@link ./fixtures.testlib.ts}'s `settled`).
   ...Object.fromEntries(settled(vaultOf({ files: FILES, records: RECORDS }))),
-  "Pins.olai": PINS,
   "notes/Inbox.olai": CAPTURES,
 })
 
@@ -197,7 +186,6 @@ const ROWS: ReadonlyArray<readonly [string, (files: Corpus, revision: number) =>
  *  for the file it is about. */
 const before = (revisions: ReadonlyArray<Revision>) => (): void => {
   for (const { read } of revisions) {
-    shelfOf(read.derived)
     inboxHeldOf(read.set, read.derived)
   }
 }
@@ -207,11 +195,8 @@ const before = (revisions: ReadonlyArray<Revision>) => (): void => {
  *  start empty inside the arm, so a run pays the first walk the way a server
  *  that has just booted does. */
 const after = (revisions: ReadonlyArray<Revision>) => (): void => {
-  let shelfFile: Convention | undefined
   let inboxFile: Convention | undefined
   for (const { read, moved } of revisions) {
-    shelfFile = conventionRecorded(pinsIn, read.derived, moved, shelfFile)
-    shelfIn(read.derived, shelfFile.file)
     inboxFile = conventionServed(TEST_CLAIMS, inboxIn, read.set, moved, inboxFile)
     inboxHeldIn(read.derived, inboxFile.file)
   }
@@ -221,15 +206,11 @@ const after = (revisions: ReadonlyArray<Revision>) => (): void => {
  *  asserts, printed here beside the milliseconds so a row whose ratio is 1.0
  *  says WHY out loud rather than leaving it to be inferred. */
 const walksOf = (revisions: ReadonlyArray<Revision>): number => {
-  let shelfFile: Convention | undefined
   let inboxFile: Convention | undefined
   let walks = 0
   for (const { read, moved } of revisions) {
-    const shelfNext = conventionRecorded(pinsIn, read.derived, moved, shelfFile)
     const inboxNext = conventionServed(TEST_CLAIMS, inboxIn, read.set, moved, inboxFile)
-    if (shelfNext !== shelfFile) walks++
     if (inboxNext !== inboxFile) walks++
-    shelfFile = shelfNext
     inboxFile = inboxNext
   }
   return walks
@@ -251,25 +232,16 @@ for (const [what, shape] of ROWS) {
   // not — this repository's rule for a bench with two arms in it, not a
   // flourish (`./scope.bench.ts` argues it). Asked once per revision, outside
   // the timing, over the same carriers the after arm uses.
-  let shelfFile: Convention | undefined
   let inboxFile: Convention | undefined
   for (const { read, moved } of revisions) {
-    shelfFile = conventionRecorded(pinsIn, read.derived, moved, shelfFile)
     inboxFile = conventionServed(TEST_CLAIMS, inboxIn, read.set, moved, inboxFile)
-    const carried = {
-      shelf: shelfIn(read.derived, shelfFile.file),
-      inbox: inboxHeldIn(read.derived, inboxFile.file),
-    }
-    const walked = {
-      shelf: shelfOf(read.derived),
-      inbox: inboxHeldOf(read.set, read.derived),
-    }
-    if (!Bun.deepEquals(carried, walked)) {
+    const carried = inboxHeldIn(read.derived, inboxFile.file)
+    const walked = inboxHeldOf(read.set, read.derived)
+    if (carried !== walked) {
       throw new Error(
         `${what}: the two arms are not answering the same question — ` +
-          `carried ${JSON.stringify(carried.inbox)} over ${shelfFile.file}, ` +
-          `walked ${JSON.stringify(walked.inbox)} over ${
-            pinsIn(TEST_CLAIMS, read.derived.byFile.keys())
+          `carried ${carried} over ${inboxFile.file}, walked ${walked} over ${
+            inboxIn(TEST_CLAIMS, read.set.documents.map((document) => document.path))
           }. The ratio beside it is meaningless until they agree ` +
           `(./conventions.test.ts).`,
       )

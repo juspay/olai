@@ -24,7 +24,7 @@ Type the rows of an outline, move them, give them dates and to-do marks, and fin
 | [Typing an outline](editing.md) | The keys for writing an outline: new rows, to-do marks, splitting and joining rows, a note under a row, and undo. |
 | [Moving rows about, and the Trash](organising.md) | Dragging rows, picking several at once, dates and repeating tasks, the Trash, and deleting a file. |
 | [Marks, days and repeating](dates-and-status.md) | The to-do marks (**To do**, **Doing**, **Done**, **Cancelled**), dates on rows, and tasks that repeat. |
-| [The sidebar, tabs and the palette](getting-around.md) | The sidebar of files, pinned pages, panes and tabs, the command palette, and quick capture into the inbox. |
+| [The sidebar, tabs and the palette](getting-around.md) | The sidebar of files, panes and tabs, the command palette, and quick capture into the inbox. |
 | [Search](search.md) | How to write a search: every operator, what it matches, and what each result shows. |
 | [Filtering a page](filtering.md) | Hiding the rows on the current page that don't match, and sending the filtered page to someone as a link. |
 
@@ -61,7 +61,7 @@ What olai keeps on disk, what it refuses to write, and how git records it.
 | --- | --- |
 | [The outline file format](format.md) | How an outline is stored on disk: the two kinds of record, their fields, properties, and the keys that tie a chat to a row or a document. |
 | [Property types](properties.md) | Giving a property a type, such as a date or a link to a row, and how its value is read. |
-| [Documents, references and the kinds olai shows](documents-and-kinds.md) | Markdown documents, links between files, pins, and the kinds of file olai shows but does not edit. |
+| [Documents, references and the kinds olai shows](documents-and-kinds.md) | Markdown documents, links between files, address titles, and the kinds of file olai shows but does not edit. |
 | [Wikilinks: link to a note by its name](wikilinks.md) | Writing `[[name]]`, how a name finds its file, what an unresolved link does, and pictures and notes embedded by name. |
 | [Obsidian's Markdown in olai](obsidian.md) | Which of the marks Obsidian adds to Markdown olai draws, such as comments and highlights, and which it shows as written. |
 | [How olai checks your files, and how it writes them](validation.md) | What olai refuses to write, and what each error message says. |
@@ -123,7 +123,6 @@ The parts of the page you see and use.
 | [Outlines](plugins/outlines.md) | Outline pages: editing a row, and the commands on a row's menu. |
 | [Markdown documents: the page and the editor](plugins/markdown.md) | Editing Markdown documents, their front matter, and headings. |
 | [The file list in the sidebar](plugins/files.md) | Browsing the files in the directory, and creating new files from the browser. |
-| [Pins](plugins/pins.md) | The pinned pages in the sidebar: their order, and the commands to pin and unpin. |
 | [Capture](plugins/capture.md) | Quick capture: typing a row straight into the inbox, and the palette's prefix for it. |
 | [Trash](plugins/trash.md) | Browsing rows you threw away, restoring them, and emptying the Trash. |
 | [Alerts](plugins/alerts.md) | Desktop notifications: asking for permission, the sound, and the mark on the browser tab. |

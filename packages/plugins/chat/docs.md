@@ -56,7 +56,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A **Chats** row and an agent in the palette go to the chat's own tab instead, so that you can read the whole chat.
 
-[^list]: The **Chats** section stands above the pinned pages and the files. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press goes to the chat's own tab; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
+[^list]: The **Chats** section stands above the files. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press goes to the chat's own tab; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
 
 [^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go. What keeps an agent awake, and what wakes a sleeping one, is on [node agents](../node-agents.md).
 
@@ -96,7 +96,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
-| the sidebar | **Chats** above the pinned pages and the files, with a `+` beside its heading for **New chat**, a **Say** button on each awake chat's row, and one mark per seated chat on the folded strip of icons. |
+| the sidebar | **Chats** above the files, with a `+` beside its heading for **New chat**, a **Say** button on each awake chat's row, and one mark per seated chat on the folded strip of icons. |
 | the palette | Every agent, the **New chat** row, **Chat about this page** and **Say to a chat**, while an engine can start. |
 | a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer and puts the caret on the **Chats** list. |
 

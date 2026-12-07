@@ -1,6 +1,6 @@
 # Documents, references and the kinds olai shows
 
-Every file olai serves is an outline, a markdown document, or a kind olai only shows. References and pins point at them.
+Every file olai serves is an outline, a markdown document, or a kind olai only shows. References and addresses point at them.
 
 ## References
 
@@ -18,9 +18,9 @@ A reference points from one place to another; olai works out what points back.[^
 
 A `.md` file olai serves is a document.[^loaded] Its title is its first line, and you can link to any heading inside it.[^names] Its properties are the `key: value` lines in the frontmatter at the top.[^frontmatter][^values][^chips] olai writes a document whole.[^gate][^was] Relative pictures and links are looked for beside the file.[^body][^links]
 
-## Pins
+## Titles that are addresses
 
-A pin is an ordinary row whose title is an address, such as `/#herbs`; the sidebar lists your pins ([getting-around.md](getting-around.md)).[^shelf][^titles] Write the address bare, or as a markdown link to name the pin.[^named][^clicking] A pin promises the address, not that what it names still exists.[^promise][^notpin]
+A row whose title is an address, such as `/#herbs`, draws as the page it names in any outline.[^titles] Write the address bare, or as a markdown link to give it a name.[^named][^clicking] It promises the address, not that what it names still exists.[^promise][^notaddress]
 
 ## The kinds olai only shows
 
@@ -66,23 +66,21 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
 [^links]: A relative `[the deck](../projects/deck.md)` opens that document's page, as does a link to any file with a page: `[the kitchen](house.olai#kitchen)` opens that outline at its row. A path that names no file is looked up by its name, as Obsidian does ([obsidian.md](obsidian.md)). A filename holding a space may be written `the%20brief.md`, `<the brief.md>` or `the brief.md`. A `[shot](art/handle.png)` opens that picture's page, while `![](art/handle.png)` draws the picture from `/media/`. An `http:` or `https:` link opens in a new tab.
 
-[^shelf]: The pins are the rows of the file named `Pins` directly inside `_olai/`, whatever its capitals, with any suffix that holds rows ([validation.md](validation.md)). A directory without that file has no pins, and when the configured outline plugin is off the sidebar says so. olai creates `_olai/Pins.olai` with that plugin's suffix. The top level of the file is the list of pins, in `ord` order, one row per pin; what you nest under a pin is your own business.
+[^titles]: A title that is an address is a document, then `#`, then a place inside it, with a slash in front. Either half may be left out. An address may also carry `?q=<filter>`.
 
-[^titles]: A pin's title is an address: a document, then `#`, then a place inside it, with a slash in front. Either half may be left out. An address may also carry `?q=<filter>`, which is how you pin a saved search ([filtering.md](filtering.md)).
+    An address naming a row is the one whose file half can go out of date, because a row moves and its id does not. The id may name a mirror: the door then lands on the mirror's own row where its file draws it, and otherwise on the row the mirror shows.
 
-    An address naming a row is the one whose file half can go out of date, because a row moves and its id does not. The id may name a mirror: the pin then lands on the mirror's own row where its file draws it, and otherwise on the row the mirror shows.
+[^named]: A title written as a bare address stores no name, so the row draws that node's title as it stands now, and an address to a file is called by its filename. A title written as a markdown link carries the name somebody chose, and you change it by editing that row's text. A label keeps the words somebody chose, so a `#home` inside one stays four characters of text.
 
-[^named]: A pin written as a bare address stores no name, so the list draws that row's title as it stands now, and a pin to a file is called by its filename. A pin written as a markdown link is a named pin, and you rename it by editing that row's text. A label keeps the words somebody chose, so a `#home` inside one stays four characters of text.
+[^clicking]: Clicking a name written as a link opens the address; clicking a bare address opens the editor. A row whose title is an address is drawn as that address in any outline, with the address mark, the file's name and the search, in either spelling. The editor opens the title exactly as stored.
 
-[^clicking]: Clicking a named pin's label opens the address; clicking a bare address opens the editor. olai writes a name only when somebody typed one, and asks for one only for a page carrying a `?q=`. A row whose title is an address is drawn as that address in any outline, with the pin mark, the file's name and the search, in either spelling. The editor opens the title exactly as stored.
+[^promise]: A title promises the address it spells, and the name of a row read fresh each time. It does not promise that what it points at is still there.
 
-[^promise]: A pin promises the address somebody saved, and the name of a row read fresh each time. It does not promise that what it points at is still there.
+    An address to an id nothing declares draws its own address, such as `/#gone`. An address to a trashed row draws that row's title and opens its page, without saying that it was put away. An address to a document is a path, so renaming or deleting the `.md` leaves a row named for a file that is not there.
 
-    A pin to an id nothing declares draws its own address, such as `/#gone`. A pin to a trashed row draws that row's title and opens its page, without saying that it was put away. A pin to a document is a path, so renaming or deleting the `.md` leaves a row named for a file that is not there.
+[^notaddress]: A row that is not an address is drawn as text. A heading, a note, or a title that merely starts with a slash is not one. olai's own address parser decides, so `/etc/passwd` is read as text, and `/%` is skipped rather than causing an error. A mirror never carries a title, so it is never an address.
 
-[^notpin]: A row that is not an address is not a pin. A heading, a note, or a title that merely starts with a slash is not one. olai's own address parser decides, so `/etc/passwd` is read as text, and `/%` is skipped rather than causing an error. A mirror is never a pin, because it would pull the pinned row's children into the pins file.
-
-    An agent pins by adding a row with `outlines_add` to `Pins.olai`, or `files_create` when there is no such file, reorders pins with `outlines_move`, and unpins with `outlines_trash`.
+    An agent writes one as it writes any other row: `outlines_add` with the address as the title, or `outlines_title` to rename it.
 
 [^registry]: The list of file kinds is called `vault.file-kinds` and belongs to the vault plugin. It matches suffixes exactly as they are registered, so `IMG_1234.JPG` and `a.OLAI` are claimed by nothing. A plugin may claim more suffixes, as hledger does for its ledger files ([plugins/hledger.md](plugins/hledger.md)). A picture is the one kind with a list of suffixes, because `.png` and `.webp` are two encodings of the same thing.
 
@@ -125,7 +123,7 @@ Quotes and lists stop nesting at column 100, and a run of over 100 `*` or `_`, o
 </details>
 
 <details>
-<summary>What a pin's title may say</summary>
+<summary>What a title's address may say</summary>
 
 | Title | Opens |
 | --- | --- |
@@ -136,16 +134,9 @@ Quotes and lists stop nesting at column 100, and a run of over 100 `*` or `_`, o
 | `/<path>#<id>`, where the path is an outline | the row, in its own file |
 | `/d/<ISO>`, `/today`, `/agenda`, `/trash` | that day, today, the agenda, the Trash |
 
-A title may also address a whole workspace. Write `/s/`, then the addresses of the pages you have open, one per pane, each percent-encoded and without its leading slash. An example is `[Orchestrating](/s/%23abc/orchestrator%2Flanes.olai)`. olai saves the pages only, under a name you supply, with no `?w=` pane widths and no `?f=` focus.
+A title may also address a whole workspace. Write `/s/`, then the addresses of the pages you have open, one per pane, each percent-encoded and without its leading slash. An example is `[Orchestrating](/s/%23abc/orchestrator%2Flanes.olai)`. olai opens the pages only, with no `?w=` pane widths and no `?f=` focus.
 
-Those two, and `?a=` and `?t=`, are accepted when read, and opening such a pin gives every pane the same width and puts the focus in the first one. One you write by hand is a pin too.
-
-A pins file that spells a row's own page as `/#<id>` has it rewritten to `/zoom/#<id>` the first time olai reads the file, including the row parts of workspace titles.
-
-```jsonl
-{"id":"p-herbs","ord":"a0","title":"/#herbs"}
-{"id":"p-late","ord":"a1","title":"[What is late](/agenda?q=is%3Atodo)"}
-```
+Those two, and `?a=` and `?t=`, are accepted when read, and opening such a title gives every pane the same width and puts the focus in the first one.
 
 </details>
 

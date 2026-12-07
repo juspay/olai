@@ -226,7 +226,7 @@ test("unclaimed files retain their path; non-file routes fall back to home", () 
 // the same test a title that NAMES a place is read by.
 test("a link on the page is a route when it names a page of this app", () => {
   expect(routeIn("/notes/plan.md")).toEqual(atFile("notes/plan.md"))
-  // Every core kind of page, because a pin may be written as a link and
+  // Every core kind of page, because an address may be written as a link and
   // pressing one opens the address (human, 2026-08-19).
   expect(routeIn("/#herbs")).toEqual(atNode("herbs"))
   expect(routeIn("/house.olai")).toEqual(atFile("house.olai"))
@@ -315,8 +315,8 @@ test("a fragment and a filter are read as themselves", () => {
 // ── an address nothing could have written ──────────────────────────────
 
 // `decodeURIComponent` throws on a malformed escape, and this parser is read
-// in two places where a person types: the address bar, and a title in
-// `Pins.olai` (website/docs/format.md's Pins). A throw there is a blank app, not a bad
+// in two places where a person types: the address bar and a title in an
+// outline. A throw there is a blank app, not a bad
 // address — so every half of an address is total, the way the fragment always
 // was.
 test("a malformed escape names the front page rather than throwing", () => {

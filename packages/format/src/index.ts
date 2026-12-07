@@ -230,9 +230,9 @@ export type { Split } from "./address.ts"
  *  feature that has to name something trades in
  *  (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/first-class-documents.md). Exported whole, primitives
  *  included, because the point of it is that a consumer does not re-derive
- *  what an address is: the browser's URLs are `/` plus one of these, a pin
- *  holds one, and the parse and the print are a bijection with a test standing
- *  over it. */
+ *  what an address is: the browser's URLs are `/` plus one of these, a row's
+ *  title may hold one, and the parse and the print are a bijection with a test
+ *  standing over it. */
 export {
   Address,
   AtDocument,
@@ -244,21 +244,20 @@ export {
   /** THE ADDRESS AN APP URL NAMES — one written the way this app writes one,
    *  with its leading `/`, its `?q=` and the browser's `/zoom/` spelling of a
    *  node's own page taken off. Public because the readings that start from a
-   *  TITLE live on both sides of the wire: the shelf's pin target here, and
-   *  the chat's one-time move on the server. */
+   *  TITLE live on both sides of the wire: the node a title addresses here,
+   *  and the chat's one-time move on the server. */
   addressAt,
   DocumentPath,
-  /** The address a TITLE carries — the shape a NAMED pin takes, read by the
-   *  shelf reading down here and by the browser drawing the same title
-   *  (website/docs/format.md's Pins). The two halves of that link are
-   *  `@olai/prose`'s `linkedTitle`, which both sides read it through. */
+  /** The address a TITLE carries — the title itself, or the target of the one
+   *  markdown link it is written as. Navigation reads a title through this, and
+   *  the chat's one-time move reads it the same way on the server. The two
+   *  halves of that link are `@olai/prose`'s `linkedTitle`, which both sides
+   *  read it through. */
   addressWritten,
-  /** ...and the other direction: the title a pin carries for a name somebody
-   *  typed, refused rather than mangled when the words cannot go in a link.
-   *  Two writers cut this too — the server resolving a `pin`, the browser
-   *  renaming one. */
-  PIN_NAME_UNWRITABLE,
-  pinTitle,
+  /** THE NODE A TITLE'S ADDRESS NAMES — the id half alone, so the live title
+   *  survives the file half going stale. A page reading resolves every address
+   *  title it draws through this. */
+  nodeAddressedIn,
   NodeId,
   parseAddress,
   printAddress,
@@ -334,10 +333,6 @@ export {
    *  different question (`isLeftoverArchive`): parsed, openable, not trash. */
   TRASH,
   TRASH_FILE,
-  /** The shelf's own filename, and the walk that finds a directory's — the
-   *  pin convention, read the way the inbox one is (`./node.ts`). */
-  PINS,
-  pinsIn,
   /** A place in the loaded set — `{file, line}`, as a schema, so an error's
    *  site, a record in the set, a read's answer and a mirror's location are one
    *  derivation of "where" rather than four spellings of it. */
@@ -1084,24 +1079,6 @@ export {
 export type { Admission, FileFace, FileState, Summary } from "./verdict.ts"
 
 /**
- * THE PINNED SHELF, as a reading of the set rather than of a browser's copy of
- * it (./shelf.ts): the rows of the directory's `Pins.olai` and the live name of
- * whatever node each one addresses.
- *
- * Public because it crosses — the server answers it per revision and the
- * sidebar draws it (`@olai/surface`'s `pins` cell). `pinTargetIn` is public
- * beside the reading because the browser holds it up against its own address
- * parser, which is what keeps one title from having two answers.
- *
- * `shelfIn` is the same reading with the convention walk lifted out — the
- * server carries which file the shelf IS across revisions rather than
- * re-deriving it per one (`./conventions.ts`), and it is public for that one
- * caller.
- */
-export { NO_PINS, pinTargetIn, sameShelf, Shelf, shelfIn, shelfOf } from "./shelf.ts"
-export type { Pinned } from "./shelf.ts"
-
-/**
  * THE CHATS OF A SET — the roster, which is the query `prop:<the declared
  * key>` answered where the set is ({@link ./agents.ts}): over the RECORDS for
  * a node's chat (`agentsIn`), and over the front matter of the `.md`s for a
@@ -1181,12 +1158,10 @@ export {
  *
  * HOW FULL IT IS — `inboxHeldOf`, the number the sidebar's Inbox door wears,
  * which is the rows of that same outline marked `todo` or `doing`, at any
- * depth. Public because it crosses, the way
- * the shelf does: the server answers it per revision and the sidebar draws
- * it (`@olai/surface`'s `inbox` cell). `sameInboxHeld` is the cell's
- * `equals`. `inboxHeldIn` is that reading with the convention walk lifted
- * out, for the server's carrier (`./conventions.ts`) — the shelf's twin one
- * file over.
+ * depth. Public because it crosses: the server answers it per revision and the
+ * sidebar draws it (`@olai/surface`'s `inbox` cell). `sameInboxHeld` is the
+ * cell's `equals`. `inboxHeldIn` is that reading with the convention walk
+ * lifted out, for the server's carrier (`./conventions.ts`).
  */
 export {
   CAPTURED_BY,
@@ -1205,22 +1180,21 @@ export {
 /**
  * A BY-NAME ANSWER CARRIED ACROSS REVISIONS (./conventions.ts).
  *
- * Which file a directory calls its shelf, its inbox or its declarations moves
- * only when a file is added, removed or renamed — and the walk that answers it
- * is over every served file. This holds the answer with the path set it was
- * read from and re-asks it only for the paths the store says a revision moved,
- * so a caller that keeps one pays the walk per path-set change and the check
- * per WRITE, rather than either per revision (`perf-filename-conventions`).
+ * Which file a directory calls its inbox or its declarations moves only when a
+ * file is added, removed or renamed — and the walk that answers it is over
+ * every served file. This holds the answer with the path set it was read from
+ * and re-asks it only for the paths the store says a revision moved, so a
+ * caller that keeps one pays the walk per path-set change and the check per
+ * WRITE, rather than either per revision (`perf-filename-conventions`).
  *
  * Public because the caller that keeps one is `@olai/server`'s `runtime.ts`,
- * where the shelf and the inbox count are re-answered per published revision —
- * and `PathsMoved` with it, because what a carrier is handed is the snapshot's
- * own two lists. The WALKS themselves stay this package's three named
- * questions (`pinsIn`, `inboxIn`, `propertiesIn`, `./node.ts`).
+ * where the inbox count is re-answered per published revision — and
+ * `PathsMoved` with it, because what a carrier is handed is the snapshot's own
+ * two lists. The WALKS themselves stay this package's named questions
+ * (`inboxIn`, `propertiesIn`, `./node.ts`).
  */
 export {
   type Convention,
-  conventionRecorded,
   conventionServed,
   type ConventionWalk,
   type PathSet,

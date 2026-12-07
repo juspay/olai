@@ -34,8 +34,8 @@
  * (`{kind: "ref", under: "agents-roster"}`) and is the same mechanism pointed
  * at a different place.
  *
- * **A ref value is an ID** — the pin and mirror rule, for the pin and mirror
- * reason: names rename, ids don't. Variant ids are chosen short at declaration
+ * **A ref value is an ID** — the mirror rule, and for the mirror reason:
+ * names rename, ids don't. Variant ids are chosen short at declaration
  * time (`auto`, `human`), which is safe because the duplicate-id fence makes any
  * clash loud at add-time. The id is the STORED truth; what a chip DRAWS is the
  * variant's title, resolved where the set is and shipped to the tab as an answer
@@ -74,7 +74,7 @@
  *
  * ## Where the declarations are
  *
- * `_olai/Properties.olai`, read BY NAME like the shelf and the inbox
+ * `_olai/Properties.olai`, read BY NAME like the inbox
  * ({@link ../node.ts}'s `propertiesIn`). One node per key, the TITLE is the
  * key, the type is spelled in that node's own props, and an enum's variants are
  * its children:
@@ -454,7 +454,7 @@ export type PropDeclarations = ReadonlyMap<string, Declared>
 
 /** A vault that declares nothing — the answer for a directory with no
  *  `Properties.olai`, and the default every reader that has none passes. One
- *  value rather than a fresh empty map per call, for `NO_PINS`' reason. */
+ *  value rather than a fresh empty map per call. */
 export const NO_TYPING: PropDeclarations = new Map()
 
 /**
@@ -683,7 +683,7 @@ export const BOOTSTRAP: ReadonlyMap<string, Grounded> = new Map<string, Grounded
  * A VAULT'S DECLARATIONS, read off the set — the top level of whichever outline
  * is called `Properties.olai`, one entry per key.
  *
- * THE TOP LEVEL ONLY, and it is the same rule the shelf keeps one convention
+ * THE TOP LEVEL ONLY, and it is the same rule the inbox keeps one convention
  * over: what hangs under a declaration is that declaration's own business, and
  * for a `ref` it is precisely the variants. A nested node is never a key.
  *
@@ -1053,7 +1053,7 @@ const isPathBase = (word: string): word is PathBase =>
  * the vocabulary from one that did not.
  *
  * Written out rather than derived from a schema (which is how the wire's
- * readings compare themselves, `./shelf.ts`) because this is not a wire value:
+ * readings compare themselves) because this is not a wire value:
  * it is a `Map` of a union, so there is no schema to derive from, and the
  * comparison is four fields deep at most. Its one caller is the narrowed
  * validator ({@link ./incremental.ts}), and what it decides there is whether

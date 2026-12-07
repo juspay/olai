@@ -21,7 +21,6 @@ Feature: The ••• menu on the agenda and a day's page
     And I open the node menu of "posts"
     Then the node menu offers "Zoom in"
     And the node menu offers "More › Copy link"
-    And the node menu offers "Pin to sidebar"
     And the node menu offers "Mark › Doing"
     And the node menu offers "Mark › Done"
     And the node menu offers "Change date…"

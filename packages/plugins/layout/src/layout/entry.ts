@@ -3,12 +3,12 @@
  * its hover and its current-page wash EXCEPT what colour the words are.
  *
  * It lived in `../Sidebar.tsx` while that file drew every row there was. It
- * moved here when a second one appeared: the pinned shelf's rows sit in the
- * same column, a hand's width above the file tree, and a hover or a wash that
- * differed between the two would be two rows of one list looking like two
- * lists. Here rather than in either file for the reason `./Handle.tsx` and
- * `./Rail.tsx` are here — this directory owns the column's own chrome, and
- * neither the tree nor the shelf is the natural home for what they share.
+ * moved here when a second one appeared: the inbox, chats and files rows sit
+ * in the same column, and a hover or a wash that differed between two of them
+ * would be two rows of one list looking like two lists. Here rather than in
+ * any of those files for the reason `./Handle.tsx` and `./Rail.tsx` are here —
+ * this directory owns the column's own chrome, and no one feature is the
+ * natural home for what they share.
  *
  * THE INK IS SPLIT OUT, and that is the part to keep: the agenda's entry
  * changes it (`../agenda/owed.ts`), and two utilities setting one property are
@@ -38,7 +38,7 @@ export const ENTRY_SHAPE =
  *  row has to say after it.
  *
  *  ONE gap for every kind of row, spelled once, because the rows agreeing is a
- *  promise and not a coincidence: a folder's name, a file's name and a pin's
+ *  promise and not a coincidence: a folder's name, a file's name and a chat's
  *  name are read as one column of names, and a row that took a different gap
  *  would put its names a couple of pixels off every other one's for as long as
  *  nobody looked. Named for the same reason `../touch.ts` names the tree's
@@ -49,11 +49,11 @@ export const ROW_GAP = "gap-1.5"
 /**
  * ONE REGION of the directory column, and the label over it.
  *
- * The column below the month was one undifferentiated run of rows — the pins,
- * the tree, the two ways to make a file, and the Trash all drawn as the same
- * entry, one after another (human, 2026-08-19, on a screenshot: *why does the
+ * The column below the month was one undifferentiated run of rows — the tree,
+ * the two ways to make a file, and the Trash all drawn as the same entry, one
+ * after another (human, 2026-08-19, on a screenshot: *why does the
  * sidebar look like mush?*). Each of those is a different KIND of thing: what
- * a reader kept, what the directory holds, what makes a new one, and the way
+ * needs a reader, what the directory holds, what makes a new one, and the way
  * out. The glyph on a row says what one row IS; it cannot say where one list
  * ends.
  *
@@ -86,8 +86,8 @@ export const REGION = "mt-4"
  *  the rows under it — an entry's own padding — rather than hanging a couple of
  *  pixels outside the column of names ({@link ENTRY_SHAPE}).
  *
- *  ONE TREATMENT FOR EVERY HEADING IN THE COLUMN — Pinned, Needs you, Files,
- *  Chats — and it is the quiet uppercase label named above: two heading
+ *  ONE TREATMENT FOR EVERY HEADING IN THE COLUMN — Needs you, Files, Chats —
+ *  and it is the quiet uppercase label named above: two heading
  *  voices in one list read as two lists. Small,
  *  spaced capitals in the muted ink: chrome, not content. The words stay
  *  written in the plugin's own case; `uppercase` is paint, so a screen reader

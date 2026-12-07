@@ -322,11 +322,10 @@ export const NO_AGENTS: NodeAgents = []
  * Whether two readings say the same thing — what keeps a revision that moved no
  * node agent from sending a frame to every open tab.
  *
- * `./shelf.ts`'s `sameShelf` word for word, including why it is DERIVED from
- * the schema rather than written out: a hand-rolled comparison is these fields
- * spelled a second time, and the next one added would simply not be compared —
- * a frame that is never sent, carrying a title the directory has moved past,
- * with nothing anywhere raising an error.
+ * Derived from the schema rather than written out: a hand-rolled comparison is
+ * these fields spelled a second time, and the next one added would simply not
+ * be compared — a frame that is never sent, carrying a title the directory has
+ * moved past, with nothing anywhere raising an error.
  */
 export const sameAgents: (a: NodeAgents, b: NodeAgents) => boolean = Schema
   .toEquivalence(NodeAgents)
@@ -362,7 +361,7 @@ export const sameAgents: (a: NodeAgents, b: NodeAgents) => boolean = Schema
  * no index over custom keys and building one would be a map maintained per
  * write for a question asked once per revision, over a filter that is one field
  * test per record. What keeps it off the wire is the cell's `equals`
- * (`@olai/surface`), the way it keeps the shelf off it.
+ * (`@olai/surface`).
  *
  * WHAT IS LEFT OUT, and each for a rule this package already keeps everywhere:
  *
@@ -431,8 +430,8 @@ export const agentsIn = (
  * `server/move.ts`); what it leaves behind on purpose is every row whose
  * address names something that is not a note — an outline, a plugin's page —
  * with its agent, because those chats are still that row's. Such a row is
- * drawn in the OUTLINE by its label (`olai-plugin-navigation`'s `titleFace`,
- * the Pins convention in website/docs/format.md), and it was drawn everywhere a chat
+ * drawn in the OUTLINE by its label (`olai-plugin-navigation`'s `titleFace`),
+ * and it was drawn everywhere a chat
  * is named — the sidebar, the palette, the chat's page, its door, a pane's
  * header — as the raw `[house](/house.olai)`.
  *

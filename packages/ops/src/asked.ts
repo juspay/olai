@@ -71,7 +71,7 @@ export interface Asked {
    *  from this value does not need the set handed in beside it. */
   readonly set: OutlineSet
   /** Every outline the directory serves, in path order — what a refusal lists,
-   *  and what the inbox and shelf conventions are read off. */
+   *  and what the inbox convention is read off. */
   readonly outlines: ReadonlyArray<string>
   /** The same list as a MEMBERSHIP test, for the callers that ask `has`. */
   readonly serves: ReadonlySet<string>

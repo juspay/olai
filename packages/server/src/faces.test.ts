@@ -263,7 +263,7 @@ test("every surface-bearing row this fixture composes is standing", async () => 
     // Claim-only rows have no wire surface. The surface list is asserted because every case below is
     // a `for` over what actually mounted: a row that quietly failed to settle
     // would make its own claims vacuous rather than red.
-    expect(rows.map((row) => row.name).sort()).toEqual(["vault", "vault-plugins", "search", "outlines", "markdown", "files", "pins", "capture", "trash"].sort())
+    expect(rows.map((row) => row.name).sort()).toEqual(["vault", "vault-plugins", "search", "outlines", "markdown", "files", "capture", "trash"].sort())
   })
 })
 
@@ -574,7 +574,6 @@ test("the screen-shaped readings are the browser's, and the agent is answered in
         "surface/outlines/nodes/homes",
         "surface/search/searchResults/get",
         "surface/capture/inbox/get",
-        "surface/pins/pins/get",
         "surface/markdown/documentPage/get",
         "surface/vault/heads/get",
         "surface/vault/manifest/get",

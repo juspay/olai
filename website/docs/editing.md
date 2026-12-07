@@ -136,7 +136,7 @@ The ¶ works at all three settings, and a row you open or close yourself stays a
 
 Hover a row and its `•••` button appears in the gutter, left of the collapse triangle. On a phone, hold a finger on the row and the same menu opens under it. A finger that moves is scrolling the page.
 
-The menu comes in groups. **Zoom in** and **Mark** come first, then **Set date…** (or **Change date…**), **Set repeat…** on a dated row, and **Pin to sidebar**. Below those sit **Move to…** and **Duplicate**, then whatever plugins add, such as **Start an agent**, then **More**, and last, on its own, **Move to Trash**.
+The menu comes in groups. **Zoom in** and **Mark** come first, then **Set date…** (or **Change date…**), **Set repeat…** on a dated row. Below those sit **Move to…** and **Duplicate**, then whatever plugins add, such as **Start an agent**, then **More**, and last, on its own, **Move to Trash**.
 
 Under **More** sit **Copy link**, **Copy as text**, **Expand all**, **Collapse all**, **Add property…**, **Link to…**, **Wait for…**, **Remove from here**, **Clear date** and **Stop repeating**.
 

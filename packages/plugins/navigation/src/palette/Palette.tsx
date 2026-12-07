@@ -75,7 +75,6 @@ import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { needlesFrom } from "@olai/format"
 
 import type { Edit } from "@olai/surface"
-import { Result as Outcome } from "effect"
 
 import { CHORDS,isEditingTarget,listKey,matchChord,matchKey,paneKey } from "@olai/web/client/keys.ts"
 import { composing } from "@olai/web/client/composition.ts"
@@ -411,9 +410,6 @@ export function Palette(props: {
       const level = levels.topLive()?.level
       return level?.placeholder ?? (level?.kind === "value" ? "Type…" : "Filter…")
     }
-    if (it.kind === "answering" && it.question.kind === "line") {
-      return it.question.placeholder
-    }
     return ["Jump", "toggle", ...prefixes().map(prefix => `${prefix.value} ${prefix.label}`)].join(", ") + "…"
   }
 
@@ -431,15 +427,6 @@ export function Palette(props: {
    * line nobody is searching with.
    */
   const asked = () => (paletteOpen() && listing() ? query() : null)
-
-  /**
-   * WHAT THE FOCUSED PAGE IS CALLED — asked once, here, because two things
-   * want the same answer: the shelf's row draws it on its second line, and the
-   * box that asks for a pin's name wears it as the placeholder
-   * (`../pins/naming.ts`). It is the one fact about a page an address cannot
-   * say on its own, and it rides on that page's own reading (`../reading.tsx`).
-   */
-
 
   // The nodes, from the server — one primitive, its own failure, and no
   // request bookkeeping in this component ({@link ../search/nodes.ts}).
@@ -463,10 +450,9 @@ export function Palette(props: {
   const items = createMemo(() => {
     // NOTHING FOR A MODAL NOBODY CAN SEE, and it is the first line for the
     // reason `opRows` above is guarded: everything below reads values that move
-    // on their own. `pins()` moves whenever anything pinned is retitled
-    // anywhere, `router.route()` on every navigation, and `props.names` on a
-    // navigation that renamed something — so a shut palette rebuilt its whole
-    // list, re-parsing the shelf for `pinnedAt` each time, on every one of them
+    // on their own. `router.route()` on every navigation, and `props.names` on
+    // a navigation that renamed something — so a shut palette rebuilt its
+    // whole list on every one of them
     // (https://github.com/juspay/oss.olai/blob/main/projects/olai/brainstorming/reactivity-after-the-flip.md §4.5). Solid re-tracks
     // per run, so while the palette is shut this depends on `paletteOpen()`
     // and nothing else.
@@ -483,10 +469,6 @@ export function Palette(props: {
     // fold is a list nobody finds them in. What makes that safe is
     // {@link chosen}: an untouched palette has no row chosen, so being at the
     // top is not being one keystroke from a write.
-    // THE SHELF'S ROW sits with the commands: it is about the page rather than
-    // about the zoomed node, so it belongs with the contextual half and not
-    // with the fixed ones — and it is the one door a document or a filtered
-    // page has that a reader can find by looking (../pins/palette.ts).
     const commands = [
       ...opRows(),
       ...SHELL_ITEMS,
@@ -628,19 +610,12 @@ export function Palette(props: {
     levels.openAt(at)
   }
   /**
-   * …AND THE VERBS DO IT, in the frame they flip the flag (`./state.ts`'s
+   * …AND THE VERB DOES IT, in the frame it flips the flag (`./state.ts`'s
    * `PaletteBox`). Resolving a path of row ids reads the rows each level
-   * lists, which is this drawing's; the verb borrows the two acts and the
-   * box opens at its path in one frame instead of two.
-   *
-   * A question that OWNS the box arrives the same way, with the words it
-   * starts with — and only a LINE question, because a CONFIRM raised over a
-   * typed filter has never wiped the filter it is drawn over.
+   * lists, which is this drawing's; the verb borrows the act and the box opens
+   * at its path in one frame instead of two.
    */
-  onCleanup(holdPaletteBox({
-    showAt: openAt,
-    asked: (question) => { if (question.kind === "line") blank(question.initial) },
-  }))
+  onCleanup(holdPaletteBox({ showAt: openAt }))
 
   /**
    * Opening is an EFFECT of the signal rather than something a door does, so
@@ -709,17 +684,6 @@ export function Palette(props: {
       if (paletteAsking() === null) input?.focus()
     })
   }, { name: "palette.opening" })
-
-  /**
-   * …and a question that OWNS the box arrives with the words it starts with —
-   * in the verb (`./state.ts`'s `PaletteBox`), for the same reason `showAt`
-   * is there: a question raised as the palette opens would otherwise put its
-   * words in a flush after the flag, and everything drawn from the box would
-   * read the new flag beside the old line.
-   *
-   * A drawing rebuilt over a question standing already does nothing, which is
-   * what it did before: the words are the box's, and the box is retained.
-   */
 
   const runItem = (item: PaletteItem) => {
     const action = item.action
@@ -824,31 +788,13 @@ export function Palette(props: {
 
 
   /**
-   * The question answered: it goes, and the verb behind it does.
-   *
-   * A TYPED question is resolved into its op HERE rather than when it was
-   * raised, because the words do not exist yet then — and the refusal that
-   * resolution can carry keeps the question UP with the words still in the
-   * box, which is the same promise a refused capture makes to its line. The
-   * write that lands closes the palette through {@link sendEdit}, which is
-   * what takes the question down.
-   *
-   * What the answer MEANS is the asker's, carried on the question
-   * (`./asking.ts`): this knows that a typed one resolves to a write or to a
-   * sentence, and nothing about pins.
+   * The question answered: it goes, and the verb behind it does. The write
+   * that lands closes the palette through {@link sendEdit}, which is what
+   * takes the question down.
    */
   const answer = (question: Asking) => {
-    if (question.kind === "confirm") {
-      dropQuestion()
-      sendEdit(question.edit)
-      return
-    }
-    const outcome = question.resolve(query())
-    if (Outcome.isFailure(outcome)) {
-      setSaid({ tone: "alarm", text: outcome.failure })
-      return
-    }
-    sendEdit(outcome.success)
+    dropQuestion()
+    sendEdit(question.edit)
   }
 
   /** An action replies only to the opening, input and provider that submitted it. */
@@ -970,12 +916,6 @@ export function Palette(props: {
       return
     }
     dropQuestion()
-    // A TYPED question hands the box back empty: the words were about the
-    // question, and a name backed out of must not become the filter over the
-    // list underneath it. A confirm never took the box, so what was typed
-    // behind it is still there — which is what backing out of one has always
-    // left.
-    if (question.kind === "line") setQuery("")
     input?.focus()
   }
 
@@ -1355,7 +1295,7 @@ export function Palette(props: {
                 </ul>
                 {/* WHAT IS BEHIND THE HITS, and only ever about them: the rows
                     above the hits are this tab's own (the zoomed node's verbs,
-                    the shelf's row, the shell), so the count is taken off the
+                    the shell), so the count is taken off the
                     ANSWER rather than off the list it is drawn under — which is
                     also why the sentence names its subject (`../search/count.ts`).
                     Under the list rather than inside it, so it stays put while

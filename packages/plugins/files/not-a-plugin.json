@@ -19,9 +19,6 @@
   "pdf": {
     "src/tools.ts": 1
   },
-  "pins": {
-    "src/tools.ts": 1
-  },
   "sidebar": {
     "src/Files.tsx": 3,
     "src/browser.tsx": 2,

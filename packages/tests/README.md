@@ -17,7 +17,7 @@ This suite **is** for what only a real browser shows: stacking and overlap via `
 
 ## Where a scenario lives, which is not this package
 
-**A row owns the features it promises and the steps that drive its own surface.** They live in `packages/plugins/<name>/e2e/features/` and `packages/plugins/<name>/e2e/steps/`, beside the code they are about, and `cucumber.js` globs them alongside this package's own. One cucumber process runs the whole suite — one browser per worker, one server per corpus — so the split costs nothing at run time and buys the thing that was missing: a change to the pins row is a diff inside `packages/plugins/pins/`.
+**A row owns the features it promises and the steps that drive its own surface.** They live in `packages/plugins/<name>/e2e/features/` and `packages/plugins/<name>/e2e/steps/`, beside the code they are about, and `cucumber.js` globs them alongside this package's own. One cucumber process runs the whole suite — one browser per worker, one server per corpus — so the split costs nothing at run time and buys the thing that was missing: a change to the files row is a diff inside `packages/plugins/files/`.
 
 **The rule for a FEATURE is the promise.** It belongs to the row that would have to change if the promise changed. The row that merely happens to draw the page a scenario opens is not the owner; the row whose behaviour the scenario is claiming something about is.
 
@@ -71,7 +71,6 @@ This suite is 317 features and 2512 Gherkin `Scenario`/`Scenario Outline` entrie
 | `tabs` | 13 | 76 | | `claude` | 3 | 19 |
 | `files` | 8 | 64 | | `settings` | 4 | 18 |
 | `hypertext` | 1 | 50 | | `browsing` | 2 | 16 |
-| `pins` | 8 | 50 | | `capture` | 3 | 11 |
 | `git` | 9 | 41 | | `odu` | 1 | 11 |
 | `preferences` | 5 | 41 | | `sidebar` | 2 | 10 |
 | `mail` | 3 | 40 | | `antigravity` | 1 | 10 |

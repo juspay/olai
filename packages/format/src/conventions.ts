@@ -2,15 +2,15 @@
  * A BY-NAME ANSWER, HELD WITH THE PATH SET IT DESCRIBES — and re-read only for
  * the paths a revision actually moved.
  *
- * Three of this package's readings are about WHICH FILE a directory calls
- * something — the shelf (`./shelf.ts`), the inbox door's count (`./inbox.ts`)
- * and the property declarations (`./typing.ts`) — and each of them asks
+ * Two of this package's readings are about WHICH FILE a directory calls
+ * something — the inbox door's count (`./inbox.ts`) and the property
+ * declarations (`./typing.ts`) — and each of them asks
  * `./node.ts`'s convention walk in front of the reading it actually wanted.
  * That walk is over every served file, and the answer it gives moves only when
  * a file is ADDED, REMOVED or RENAMED. The server re-asked it per published
  * revision (`@olai/server`'s `runtime.ts`), which is per keystroke: a thousand
  * basenames sliced, folded and compared so that a title edit in one of them
- * could be told the shelf is still `Pins.olai`. The cell's `equals` then
+ * could be told the inbox is still `Inbox.olai`. The cell's `equals` then
  * swallowed the frame, having already paid for the work
  * (`perf-filename-conventions`).
  *
@@ -67,18 +67,12 @@
  *
  * ## Where the paths come from
  *
- * Two readers, two spellings of "the files", and the difference between them is
- * load-bearing rather than incidental — so each has its own door here:
+ * {@link conventionServed} reads the files a SET SERVES, which is where the
+ * inbox is found, because `byFile` groups PARSED RECORDS and an empty or torn
+ * `Inbox.olai` has no entry in it — so the count would name a different file
+ * from the one a capture lands in (`./inbox.ts` argues it at length).
  *
- * - {@link conventionServed} over the files a SET SERVES, which is where the
- *   inbox is found, because `byFile` groups PARSED RECORDS and an empty or
- *   torn `Inbox.olai` has no entry in it — so the count would name a different
- *   file from the one a capture lands in (`./inbox.ts` argues it at length);
- * - {@link conventionRecorded} over the files a DERIVATION HOLDS RECORDS FOR,
- *   which is where the shelf is found, because that is the list its rows come
- *   out of.
- *
- * The served one asks about EVERY served file and not only the outlines, and
+ * It asks about EVERY served file and not only the outlines, and
  * that is deliberate rather than sloppy: a `.md` arriving is a change to the
  * directory's file list, the answer is about which file a NAME belongs to, and
  * the alternative — a membership test narrowed to outlines — cannot be
@@ -88,7 +82,6 @@
  * is about.
  */
 import type { Claims } from "./kinds.ts"
-import type { Derived } from "./derive.ts"
 import { documentAt, type OutlineSet, outlinePaths } from "./set.ts"
 
 /**
@@ -115,10 +108,9 @@ export interface Convention {
  * it, and how many files are in it.
  *
  * A pair of questions and not a `Set`, which is the difference between
- * carrying an answer and copying a directory: the structures a revision is
- * already made of answer both — `Derived.byFile` IS a `has` and a `size`,
- * and a set answers them with its binary search and the length of its document
- * list ({@link ./set.ts}'s `documentAt`). Building a `Set` of every path to
+ * carrying an answer and copying a directory: a set answers both with its
+ * binary search and the length of its document list ({@link ./set.ts}'s
+ * `documentAt`). Building a `Set` of every path to
  * hold beside the answer would put the allocation this module removes back on
  * the one revision in a thousand that has to walk.
  *
@@ -157,13 +149,13 @@ export interface PathsMoved {
 }
 
 /**
- * The convention walk itself, as this module takes it: `./node.ts`'s `pinsIn`,
- * `inboxIn` or `propertiesIn`, handed in by the caller that knows which
- * question it is asking.
+ * The convention walk itself, as this module takes it: `./node.ts`'s `inboxIn`,
+ * `propertiesIn` or the trash's stem rule, handed in by the caller that knows
+ * which question it is asking.
  *
- * A FUNCTION rather than a name, so that the three named questions stay the
- * only spellings of the rule: a `name` parameter here would be a fourth place
- * a convention could be invented, and `./node.ts` says why there is one walk
+ * A FUNCTION rather than a name, so that the named questions stay the only
+ * spellings of the rule: a `name` parameter here would be another place a
+ * convention could be invented, and `./node.ts` says why there is one walk
  * behind all of them.
  */
 export type ConventionWalk = (claims: Claims, files: Iterable<string>) => string | undefined
@@ -196,30 +188,6 @@ const servedBy = (set: OutlineSet): PathSet => ({
   size: set.documents.length,
 })
 
-/**
- * The convention of the files a DERIVATION HOLDS RECORDS FOR — the shelf's
- * answer, and the declarations'.
- *
- * `byFile` answers membership and size in constant time, so this is the
- * cheaper of the two doors and needs no narrowing: a file EMPTIED leaves the
- * grouping while the set goes on serving it, and that is a move here and not
- * one next door — which is exactly the disagreement the two readings are
- * entitled to.
- */
-export const conventionRecorded = (
-  walk: ConventionWalk,
-  derived: Derived,
-  moved: PathsMoved,
-  held?: Convention,
-): Convention => {
-  const { byFile, claims } = derived
-  if (held !== undefined && held.claims === claims && !recordedMoved(held.paths, byFile, moved)) return held
-  // The grouping IS the path set — a `ReadonlyMap` answers both questions a
-  // {@link PathSet} is asked, so the cheaper of the two doors holds what it
-  // read rather than a copy of the keys.
-  return { claims, paths: byFile, file: walk(claims, byFile.keys()) }
-}
-
 /** Whether the files the set serves are not the files it served — asked of the
  *  delta, then of the count. See the header for what each half is for. */
 const servedMoved = (held: PathSet, set: OutlineSet, moved: PathsMoved): boolean => {
@@ -228,16 +196,4 @@ const servedMoved = (held: PathSet, set: OutlineSet, moved: PathsMoved): boolean
     if ((documentAt(set, path) !== undefined) !== held.has(path)) return true
   }
   return set.documents.length !== held.size
-}
-
-/** The same question of a grouping's keys — {@link servedMoved} with both
- *  halves in constant time per path. */
-const recordedMoved = (
-  held: PathSet,
-  byFile: ReadonlyMap<string, unknown>,
-  moved: PathsMoved,
-): boolean => {
-  for (const path of moved.removed) if (held.has(path)) return true
-  for (const path of moved.changed) if (byFile.has(path) !== held.has(path)) return true
-  return byFile.size !== held.size
 }
