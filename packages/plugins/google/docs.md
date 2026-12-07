@@ -52,7 +52,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
-[^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, or the service's permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
+[^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, a sign-in Google stopped accepting, Google out of reach, or the service's permission not granted, each refuses with the line's own reason, and nothing is sent to Google. A call happens only when an agent makes one.
 
 [^writes]: An event of your own with no guests is added or changed at once, and an invitation answered. Google asks you first when an event has or gains guests, and before every delete. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`. Left out, every guest is mailed, but only outside guests about your answer to an invitation.
 

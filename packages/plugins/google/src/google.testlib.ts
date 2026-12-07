@@ -16,7 +16,7 @@ import { DOOR } from "./doors.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost, type Poster } from "./post.ts"
 import { type Google, makeGoogle } from "./questions.ts"
-import type { Question } from "./wire.ts"
+import { type Account, GOOGLE_UNCONNECTED, type Question } from "./wire.ts"
 import type { Service } from "./service.ts"
 import { makeTools } from "./tools.ts"
 import { type Saved, openSaved } from "./saved.ts"
@@ -34,6 +34,9 @@ export interface Session {
   readonly renewals: () => number
   /** Forget the token, as a disconnect does. */
   readonly signOut: () => void
+  /** Drop the token while the account stays: a grant Google withdrew
+   *  (`retrying` false), or an outage olai is waiting out (`retrying` true). */
+  readonly lose: (reason: string, retrying: boolean) => void
   /** The activation's directory of saved saved, removed by {@link Session.stop}. */
   readonly saved: Saved
   /** The scope standing for the plugin's activation. */
@@ -63,11 +66,14 @@ export const session = async (over: {
     body: new URLSearchParams({ grant_type: "authorization_code", code, client_id: "cid", client_secret: "sec", redirect_uri: redirect, code_verifier: VERIFIER }),
   })).json() as { access_token: string; refresh_token: string; scope: string }
   let token: string | undefined = tokens.access_token
+  /** The account's reading, as the line shows it: connected while a token is held. */
+  let reading: Account = { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS, scope: tokens.scope }
   let renewals = 0
   const painted: Array<ReadonlyArray<Question>> = []
   const google = makeGoogle({
     machine: {
       bearer: () => token,
+      current: () => reading,
       granted: () => tokens.scope,
       renew: () =>
         Effect.promise(async () => {
@@ -91,6 +97,11 @@ export const session = async (over: {
     renewals: () => renewals,
     signOut: () => {
       token = undefined
+      reading = GOOGLE_UNCONNECTED
+    },
+    lose: (reason, retrying) => {
+      token = undefined
+      reading = { ...reading, status: retrying ? reading.status : "fault", reason, retrying }
     },
     saved,
     scope,

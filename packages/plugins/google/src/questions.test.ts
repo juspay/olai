@@ -150,6 +150,22 @@ test("no account, or the permission not granted: a refusal in words, and no call
   expect(narrow.fake.calls()).toEqual({})
 })
 
+test("with no token the refusal is the account's own: no account, a withdrawn grant, or a wait", async () => {
+  const signedOut = await start()
+  signedOut.signOut()
+  expect(failure(await run(signedOut.google.call(create(PRIVATE))))).toBe(SAID.noAccount)
+  const withdrawn = await start()
+  withdrawn.lose("invalid_grant: Token has been expired or revoked.", false)
+  const said = failure(await run(withdrawn.google.call(create(PRIVATE))))
+  expect(said).toBe("Google stopped accepting olai's sign-in (invalid_grant: Token has been expired or revoked.). The person presses Reconnect on the Google line in olai's Plugins panel.")
+  const outage = await start()
+  outage.lose("unreachable: no answer within 30 seconds", true)
+  expect(failure(await run(outage.google.call(create(PRIVATE))))).toBe(
+    "Google cannot be reached right now (unreachable: no answer within 30 seconds), and olai is trying again by itself. Make the same call again in a while.",
+  )
+  for (const one of [signedOut, withdrawn, outage]) expect(one.fake.calls()).toEqual({})
+})
+
 test("an expired token is refreshed once and the call repeated once: one write", async () => {
   const one = await start()
   one.fake.expire(1)

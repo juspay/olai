@@ -36,7 +36,7 @@ import type { AccountMachine } from "./account.ts"
 import { answerOf, callBody, callHeaders, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { type Poster, sent } from "./post.ts"
-import type { Question } from "./wire.ts"
+import type { Account, Question } from "./wire.ts"
 
 /** How many questions may wait at once. */
 export const MAX_QUESTIONS = 20
@@ -70,6 +70,18 @@ export const SAID = {
   tooMany: `${MAX_QUESTIONS} of Google's questions are already waiting for the person on the Google line in olai's Plugins panel. Ask them to answer those first.`,
   expired: "Google did not accept olai's sign-in for this call. The person presses Reconnect on the Google line in olai's Plugins panel.",
 } as const
+
+/** WHY NO CALL CAN BE MADE, from the account's own reading, so a tool says what
+ *  the Google line says: no account, a sign-in Google stopped accepting (its
+ *  own reason, and Reconnect), or a wait while olai tries again by itself. */
+export const unusable = (account: Account): string => {
+  const why = account.reason === null ? "" : ` (${account.reason})`
+  if (account.status === "absent") return SAID.noAccount
+  if (account.status === "fault" && !account.retrying) {
+    return `Google stopped accepting olai's sign-in${why}. The person presses Reconnect on the Google line in olai's Plugins panel.`
+  }
+  return `Google cannot be reached right now${why}, and olai is trying again by itself. Make the same call again in a while.`
+}
 
 /** The sentence for a permission Google did not grant. */
 export const notGranted = (service: string): string =>
@@ -119,7 +131,7 @@ export const canonical = (value: unknown): string =>
       : held)
 
 export const makeGoogle = (inputs: {
-  readonly machine: Pick<AccountMachine, "bearer" | "granted" | "renew">
+  readonly machine: Pick<AccountMachine, "bearer" | "current" | "granted" | "renew">
   readonly endpoints: Endpoints
   readonly post: Poster
   readonly paint: (questions: ReadonlyArray<Question>) => void
@@ -162,7 +174,7 @@ export const makeGoogle = (inputs: {
   const sendFresh = (asking: Asking, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer, Refused> =>
     Effect.gen(function*() {
       const token = machine.bearer()
-      if (token === undefined) return yield* Effect.fail(new Refused(SAID.noAccount))
+      if (token === undefined) return yield* Effect.fail(new Refused(unusable(machine.current())))
       const first = yield* send(asking, token, answer)
       if (first.kind !== "expired") return first
       const renewed = yield* machine.renew(token)
@@ -202,7 +214,7 @@ export const makeGoogle = (inputs: {
 
   /** Refuse before any request when there is no account or no permission. */
   const admitted = (accepts: ReadonlyArray<string>, service: string): Effect.Effect<void, Refused> => {
-    if (machine.bearer() === undefined) return Effect.fail(new Refused(SAID.noAccount))
+    if (machine.bearer() === undefined) return Effect.fail(new Refused(unusable(machine.current())))
     const granted = new Set(machine.granted().split(/\s+/).filter(Boolean))
     return accepts.some((scope) => granted.has(scope)) ? Effect.void : Effect.fail(new Refused(notGranted(service)))
   }
