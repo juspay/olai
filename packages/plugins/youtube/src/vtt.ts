@@ -24,11 +24,17 @@ const ENTITIES: Readonly<Record<string, string>> = {
   rlm: "",
 }
 
+/** Character references, decoded. A numeric one that names no Unicode scalar
+ *  value (past U+10FFFF, or a lone surrogate) is left as written: a caption
+ *  track is a stranger's text, and one bad reference must not end a call.
+ *  The result is plain text, never markup: `&lt;` becomes `<` by design, so
+ *  no reader may treat it as safe HTML. */
 const decode = (text: string): string =>
   text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name: string) => {
-    if (name.startsWith("#x") || name.startsWith("#X")) return String.fromCodePoint(Number.parseInt(name.slice(2), 16))
-    if (name.startsWith("#")) return String.fromCodePoint(Number.parseInt(name.slice(1), 10))
-    return Object.hasOwn(ENTITIES, name) ? ENTITIES[name]! : whole
+    if (!name.startsWith("#")) return Object.hasOwn(ENTITIES, name) ? ENTITIES[name]! : whole
+    const point = name[1] === "x" || name[1] === "X" ? Number.parseInt(name.slice(2), 16) : Number.parseInt(name.slice(1), 10)
+    const scalar = point <= 0x10ffff && (point < 0xd800 || point > 0xdfff)
+    return scalar ? String.fromCodePoint(point) : whole
   })
 
 export const vttToText = (vtt: string): string => {

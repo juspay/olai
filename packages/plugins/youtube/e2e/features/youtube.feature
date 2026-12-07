@@ -17,7 +17,7 @@ Feature: An agent reads a YouTube video as text
     And the agent's answer mentions "permission: allow"
     And the chat shows a completed tool call
     And the chat shows no question
-    And the downloader read "jNQXAC9IVRw" by its watch URL, with no credential option and only HOME, proxy and certificate variables
+    And the downloader read "jNQXAC9IVRw" by its watch URL, with no credential option and only HOME, PATH, proxy and certificate variables
     And the YouTube scratch holds no call's directory
     When I ask the agent "captions for youtube jNQXAC9IVRw"
     Then the agent's answer mentions "in front of the"
@@ -43,7 +43,7 @@ Feature: An agent reads a YouTube video as text
     And I ask the agent "captions for youtube botWall0000"
     Then the agent's answer mentions "olai never signs in to YouTube"
     And the chat shows a failed tool call
-    And the downloader read "botWall0000" by its watch URL, with no credential option and only HOME, proxy and certificate variables
+    And the downloader read "botWall0000" by its watch URL, with no credential option and only HOME, PATH, proxy and certificate variables
 
   @scratch:chat
   Scenario: With OLAI_YT_DLP empty, the agent is told why in words

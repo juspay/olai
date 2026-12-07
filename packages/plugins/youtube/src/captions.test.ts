@@ -50,3 +50,8 @@ test("text past the limit is cut on a whole line, and says so", () => {
   expect(oneLine.truncated).toBe(true)
   expect(oneLine.text).toBe("€".repeat(Math.floor(CAPTION_LIMIT_BYTES / 3)))
 })
+
+test("a character reference that names no Unicode character stays as written, and the rest of the cue reads", () => {
+  const vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nsnow &#9731; &#x2603; past &#x110000; &#1114112; lone &#xD800; huge &#99999999999999999999;\n"
+  expect(vttToText(vtt)).toBe("snow ☃ ☃ past &#x110000; &#1114112; lone &#xD800; huge &#99999999999999999999;")
+})

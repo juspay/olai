@@ -16,7 +16,7 @@ const roots = (world: OlaiWorld): ReadonlyArray<string> =>
   readdirSync(runtime(world)).filter((entry) => entry.startsWith("olai-youtube-"))
 
 Then(
-  "the downloader read {string} by its watch URL, with no credential option and only HOME, proxy and certificate variables",
+  "the downloader read {string} by its watch URL, with no credential option and only HOME, PATH, proxy and certificate variables",
   function (this: OlaiWorld, id: string) {
     const calls = recorded(runtime(this)).filter((one) => one.argv?.at(-1) === `https://www.youtube.com/watch?v=${id}`)
     assert.ok(calls.length > 0, `no recorded call read ${id}: ${JSON.stringify(recorded(runtime(this)).map((one) => one.argv))}`)

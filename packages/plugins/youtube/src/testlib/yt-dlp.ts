@@ -30,7 +30,7 @@ const fail = (stderr: string, code: number): never => {
   process.exit(code)
 }
 
-const TAKES_VALUE: ReadonlyArray<string> = [FLAG.jsRuntimes, FLAG.loadInfo, FLAG.subLangs, FLAG.subFormat, FLAG.output]
+const TAKES_VALUE: ReadonlyArray<string> = [FLAG.loadInfo, FLAG.subLangs, FLAG.subFormat, FLAG.output]
 const given: Record<string, string | true> = {}
 const urls: Array<string> = []
 for (let i = 0; i < argv.length; i++) {
@@ -52,13 +52,29 @@ const id = typeof info === "object" && info !== null && "id" in info
 const fixture = FIXTURES[id]
 if (fixture === undefined) fail(`ERROR: [youtube] ${id}: Video unavailable\n`, 1)
 
+/** Written aside and renamed, so a reader never sees half of it. */
+const record = (file: string, value: unknown): void => {
+  writeFileSync(join(runtime, `${file}.${process.pid}`), JSON.stringify(value))
+  renameSync(join(runtime, `${file}.${process.pid}`), join(runtime, file))
+}
+const forever = "setInterval(() => {}, 1 << 30)"
+
 if (fixture!.hangs) {
-  // The grandchild holds this child's output pipes, as a JavaScript runtime
-  // yt-dlp started would, so the call cannot end while it lives.
-  const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 1 << 30)"], { stdio: ["ignore", "inherit", "inherit"] })
-  // Written aside and renamed, so a reader never sees half of it.
-  writeFileSync(join(runtime, `hanging.json.${process.pid}`), JSON.stringify({ child: process.pid, grandchild: grandchild.pid }))
-  renameSync(join(runtime, `hanging.json.${process.pid}`), join(runtime, "hanging.json"))
+  // The grandchild holds this child's output pipes, as a program yt-dlp
+  // started would, so the call cannot end while it lives.
+  const grandchild = spawn(process.execPath, ["-e", forever], { stdio: ["ignore", "inherit", "inherit"] })
+  record("hanging.json", { child: process.pid, grandchild: grandchild.pid })
+  setInterval(() => {}, 1 << 30)
+} else if (fixture!.stubborn) {
+  process.on("SIGTERM", () => writeFileSync(join(runtime, `term-${process.pid}`), ""))
+  record("stubborn.json", { child: process.pid })
+  setInterval(() => {}, 1 << 30)
+} else if (fixture!.escapes) {
+  // A new session: outside the child's process group, so no signal to the
+  // group reaches it, and it keeps the child's output pipes open.
+  const grandchild = spawn(process.execPath, ["-e", forever], { stdio: ["ignore", "inherit", "inherit"], detached: true })
+  grandchild.unref()
+  record("escaped.json", { child: process.pid, grandchild: grandchild.pid })
   setInterval(() => {}, 1 << 30)
 } else if (fixture!.waits) {
   const release = join(runtime, `release-${process.pid}`)

@@ -15,11 +15,21 @@ export interface Fixture {
   readonly fails?: { readonly stderr: string; readonly code: number }
   /** Print this on stdout and exit 0. */
   readonly prints?: string
-  /** Start a grandchild, record both pids, and never answer. */
+  /** Start a grandchild in the child's own group, record both pids, and
+   *  never answer. */
   readonly hangs?: true
+  /** Ignore `SIGTERM` (recording that it arrived), record the pid, and never
+   *  answer: only `SIGKILL` ends it. */
+  readonly stubborn?: true
+  /** Start a grandchild that leaves the group and keeps the output pipes,
+   *  record both pids, and never answer. */
+  readonly escapes?: true
   /** Record the start, then answer only once the test releases this pid. */
   readonly waits?: true
 }
+
+/** yt-dlp's advice wherever YouTube's reason mentions a sign-in. */
+const COOKIE_HINT = "Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies"
 
 const track = { vtt: [{ ext: "vtt", url: "https://www.youtube.com/api/timedtext?fixture" }] }
 const tracks = (...codes: ReadonlyArray<string>) => Object.fromEntries(codes.map((code) => [code, track.vtt]))
@@ -121,7 +131,12 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
     vtt: { en: long },
   },
   noCaptions0: { info: video("noCaptions0", "Silent film", {}) },
-  privateVid0: { fails: { code: 1, stderr: "ERROR: [youtube] privateVid0: Private video. Sign in if you've been granted access to this video\n" } },
+  // yt-dlp's own wording: YouTube's reason, then `_youtube_login_hint` from
+  // `extractor/youtube/_base.py` (with `_login_hint(method="cookies")` from
+  // `extractor/common.py`) wherever the reason mentions a sign-in.
+  privateVid0: { fails: { code: 1, stderr: `ERROR: [youtube] privateVid0: Private video. Sign in if you've been granted access to this video. ${COOKIE_HINT}\n` } },
+  ageRestrict: { fails: { code: 1, stderr: `WARNING: [youtube] ageRestrict: This video is age-restricted; some formats may be missing without authentication. ${COOKIE_HINT}\nERROR: [youtube] ageRestrict: Sign in to confirm your age. This video may be inappropriate for some users. ${COOKIE_HINT}\n` } },
+  membersOnly: { fails: { code: 1, stderr: "ERROR: [youtube] membersOnly: Join this channel to get access to members-only content like this video, and other exclusive perks.\n" } },
   goneVideo00: { fails: { code: 1, stderr: "ERROR: [youtube] goneVideo00: Video unavailable. This video has been removed by the uploader\n" } },
   botWall0000: {
     fails: {
@@ -137,5 +152,7 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
   },
   notJson0000: { prints: "this is not json" },
   hangForever: { hangs: true },
+  ignoresTerm: { stubborn: true },
+  leavesGroup: { escapes: true },
   waitRelease: { info: video("waitRelease", "Waited for", { subtitles: tracks("en") }), waits: true },
 }

@@ -4,8 +4,9 @@
  *
  * Setup, in order: the downloader (the activation's scratch root and its
  * semaphore, `./ytdlp/run.ts`), the gate the tools are called through
- * (`./tools.ts`), then one `Surfaces.register` entry carrying the tools and
- * the charter on an empty surface. Teardown is the reverse: the entry leaves,
+ * (`./tools.ts`), then one `Surfaces.register` entry carrying the tools on
+ * an empty surface. No `charter`: the advice to an agent is in the tool
+ * descriptions (`./tools.ts`). Teardown is the reverse: the entry leaves,
  * so no host is offered the tools; the gate refuses late callers and cuts the
  * running ones, each of which ends its child and removes its own directory;
  * then the scratch root goes. Nothing is registered on `SessionStart`, and no
@@ -16,7 +17,7 @@ import type { ImplementSurfaceDeps } from "@kolu/surface/server"
 import { definePlugin, Env, Surfaces } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
-import { CHARTER, makeTools } from "./tools.ts"
+import { makeTools } from "./tools.ts"
 import { faces, name, surface } from "./wire.ts"
 import { openDownloader } from "./ytdlp/run.ts"
 
@@ -34,6 +35,6 @@ export default definePlugin({
     const downloader = yield* openDownloader({ binary: env.vars["OLAI_YT_DLP"], vars: env.vars })
     const tools = yield* makeTools(downloader)
     const deps: ImplementSurfaceDeps<typeof surface.spec> = {}
-    yield* surfaces.register({ surface, faces, tools, charter: CHARTER, deps })
+    yield* surfaces.register({ surface, faces, tools, deps })
   }),
 })

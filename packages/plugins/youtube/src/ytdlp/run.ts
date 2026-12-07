@@ -16,29 +16,33 @@
  * - Each CHILD belongs to the call that started it, acquired with its release
  *   in the same step. It leads a process group of its own, so the release
  *   reaches whatever it started too: `SIGTERM` to the group, then, once the
- *   child has exited or {@link GRACE} has passed, `SIGKILL` to the group, then
- *   a wait until every holder of its output pipes is gone. A call that is
- *   interrupted, times out or is cut by the gate leaves no process behind.
+ *   child has exited or {@link GRACE} has passed, `SIGKILL` to the group.
+ *   When the child itself has exited, olai closes its own ends of the
+ *   child's pipes, so a process that left the group and kept a pipe cannot
+ *   hold the release, the permit, the gate's cut or the plugin's unload. A
+ *   call that is interrupted, times out or is cut by the gate leaves no
+ *   process of the child's group behind.
  *
  * ## What a child may see
  *
- * `HOME` (the call's directory) and the proxy and certificate variables in
- * {@link PASSED}, read through the declared `Env` service. Nothing else: no
- * `PATH`, no `OLAI_*` door, no provider key. The packaged yt-dlp names every
- * program it runs by absolute path, so it needs no `PATH`.
+ * `HOME` (the call's directory), `PATH`, and the proxy and certificate
+ * variables in {@link PASSED}, read through the declared `Env` service.
+ * Nothing else: no `OLAI_*` door, no provider key.
  */
 
 import { spawn } from "node:child_process"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 
 import { Deferred, Duration, Effect, Semaphore } from "effect"
 
-import { NO_DOWNLOADER, NOT_EXECUTABLE, TIMED_OUT, TIMEOUT_SECONDS, YoutubeRefusal } from "../refusals.ts"
+import { NO_DOWNLOADER, NOT_ABSOLUTE, NOT_EXECUTABLE, TIMED_OUT, TIMEOUT_SECONDS, YoutubeRefusal } from "../refusals.ts"
 
-/** The variables passed through to a child, when set. */
+/** The variables passed through to a child, when set: where programs are
+ *  found, then proxies and certificates. None of them names a secret. */
 export const PASSED: ReadonlyArray<string> = [
+  "PATH",
   "HTTP_PROXY",
   "HTTPS_PROXY",
   "ALL_PROXY",
@@ -82,7 +86,13 @@ export interface Downloader {
 
 interface Running {
   readonly pid: number | undefined
+  /** The child's whole answer: its exit status and both streams, once every
+   *  holder of its pipes has let go, or once the release has closed them. */
   readonly ended: Deferred.Deferred<Child & { readonly started: boolean }>
+  /** The child itself has exited, or never started. */
+  readonly exited: Deferred.Deferred<void>
+  /** Close olai's ends of the pipes and settle `ended` with what was read. */
+  readonly letGo: () => void
 }
 
 const signal = (pid: number | undefined, which: NodeJS.Signals): void => {
@@ -94,11 +104,11 @@ const signal = (pid: number | undefined, which: NodeJS.Signals): void => {
   }
 }
 
-/** Start one child; never fails. The child's end — its exit status and both
- *  streams, once every holder of its pipes has closed them — completes
- *  `ended`. A binary that cannot start completes it with `started: false`. */
+/** Start one child; never fails. A binary that cannot start settles both
+ *  deferreds at once, `ended` with `started: false`. */
 const start = (binary: string, argv: ReadonlyArray<string>, dir: string, env: NodeJS.ProcessEnv): Running => {
   const ended = Deferred.makeUnsafe<Child & { readonly started: boolean }>()
+  const exited = Deferred.makeUnsafe<void>()
   let stdout = ""
   let stderr = ""
   const child = spawn(binary, [...argv], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true })
@@ -108,23 +118,34 @@ const start = (binary: string, argv: ReadonlyArray<string>, dir: string, env: No
   child.stderr.on("data", (chunk: string) => { stderr += chunk })
   child.on("error", (error) => {
     // A spawn that never happened has no pid and may never close.
-    if (child.pid === undefined) Deferred.doneUnsafe(ended, Effect.succeed({ code: null, stdout, stderr: error.message, started: false }))
+    if (child.pid !== undefined) return
+    Deferred.doneUnsafe(exited, Effect.void)
+    Deferred.doneUnsafe(ended, Effect.succeed({ code: null, stdout, stderr: error.message, started: false }))
   })
+  child.on("exit", () => { Deferred.doneUnsafe(exited, Effect.void) })
   child.on("close", (code) => {
     Deferred.doneUnsafe(ended, Effect.succeed({ code, stdout, stderr, started: true }))
   })
-  return { pid: child.pid, ended }
+  const letGo = (): void => {
+    child.stdout.destroy()
+    child.stderr.destroy()
+    Deferred.doneUnsafe(ended, Effect.succeed({ code: child.exitCode, stdout, stderr, started: true }))
+  }
+  return { pid: child.pid, ended, exited, letGo }
 }
 
-/** The release: nothing for a child that has ended; otherwise the group is
- *  asked, then made, to stop, and the release returns once it has. */
+/** The release: nothing for a child that has ended. Otherwise the group is
+ *  asked, then made, to stop; once the child has exited, olai's ends of its
+ *  pipes are closed, so the release never waits on a process outside the
+ *  group. */
 const stop = (running: Running): Effect.Effect<void> =>
   Effect.gen(function*() {
     if (yield* Deferred.isDone(running.ended)) return
     signal(running.pid, "SIGTERM")
-    yield* Effect.raceFirst(Effect.asVoid(Deferred.await(running.ended)), Effect.sleep(GRACE))
+    yield* Effect.raceFirst(Deferred.await(running.exited), Effect.sleep(GRACE))
     signal(running.pid, "SIGKILL")
-    yield* Deferred.await(running.ended)
+    yield* Deferred.await(running.exited)
+    running.letGo()
   })
 
 export const openDownloader = (input: {
@@ -163,6 +184,8 @@ export const openDownloader = (input: {
       call: (work) =>
         binary === undefined
           ? Effect.fail(new YoutubeRefusal({ reason: NO_DOWNLOADER }))
+          : !isAbsolute(binary)
+          ? Effect.fail(new YoutubeRefusal({ reason: NOT_ABSOLUTE }))
           : permits.withPermits(1)(
             Effect.acquireUseRelease(
               Effect.promise(() => mkdtemp(join(root, "call-"))),
