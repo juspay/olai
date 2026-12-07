@@ -14,6 +14,9 @@ const fixture = () => {
    *  asked over, moved by a start exactly as a binding write would move it. */
   const ties = new Map<string, { engine: string; session: string | null; title: string }>()
   const events: string[] = []
+  /** What the vault says each item's chat keeps, by ITEM KEY — written beside
+   *  the tie by the one caller that can ask for it. */
+  const restrictions = new Map<string, string>()
   let refuse: "start" | undefined
   const reading = () =>
     readingOf(setOf(texts, Object.entries(documents).map(([path, text]) => [path, text] as const)))
@@ -36,8 +39,13 @@ const fixture = () => {
         title: tie.title,
         session: tie.session,
       })),
+    restrict: (item, keeps) =>
+      Effect.sync(() => {
+        events.push(`restrict:${item}:${keeps}`)
+        restrictions.set(item, keeps)
+      }),
   }
-  return { owner, texts, documents, events, ties, refuse: (value: typeof refuse) => { refuse = value } }
+  return { owner, texts, documents, events, ties, restrictions, refuse: (value: typeof refuse) => { refuse = value } }
 }
 
 // ── the chat of a node or a note that exists ───────────────────────────
@@ -55,6 +63,33 @@ test("a note's own chat is started on the note, keyed by its path", async () => 
   const made = await Effect.runPromise(newChat(it.owner, { agent: "claude", item: { kind: "note", path: NOTE } }))
   expect(made.node).toBe(`/${NOTE}`)
   expect(it.events).toEqual(["start:claude"])
+})
+
+/**
+ * A READ-ONLY CONVERSATION IS MARKED BEFORE IT IS SEATED, and the mark is on
+ * the ITEM.
+ *
+ * The order is the whole of the test: a start writes the tie and the caller
+ * delivers its first message against it, so a restriction written afterwards
+ * would be a turn that ran unrestricted. Being on the item is what makes it
+ * survive a restart and a fresh start of this same chat.
+ */
+test("a read-only chat is restricted before it is started, on the item", async () => {
+  const it = fixture()
+  await Effect.runPromise(newChat(it.owner, {
+    agent: "claude",
+    item: { kind: "note", path: NOTE },
+    readOnly: { keeps: "dashboard" },
+  }))
+  expect(it.events).toEqual([`restrict:/${NOTE}:dashboard`, "start:claude"])
+  expect(it.restrictions.get(`/${NOTE}`)).toBe("dashboard")
+})
+
+test("an ordinary chat is restricted by nothing", async () => {
+  const it = fixture()
+  await Effect.runPromise(newChat(it.owner, { agent: "claude", item: { kind: "node", id: "kitchen" } }))
+  expect(it.events).toEqual(["start:claude"])
+  expect(it.restrictions.size).toBe(0)
 })
 
 test("an item that already has a started chat is refused by name, and nothing is started", async () => {

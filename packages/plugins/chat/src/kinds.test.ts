@@ -25,7 +25,7 @@ import { expect, test } from "bun:test"
 
 import { kindWordOf } from "@olai/plugin-api"
 
-import { SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, SESSION_KIND, SESSION_TYPE } from "./binding.ts"
+import { SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, SESSION_KIND, SESSION_TYPE, READ_ONLY_KIND, READ_ONLY_TYPE } from "./binding.ts"
 import { kinds } from "./kinds.ts"
 import { name } from "./wire.ts"
 
@@ -69,7 +69,10 @@ test("the contribution names the bare word, and its clause names the composed on
   const sleeping = kinds[2]
   expect(sleeping.kind).toBe(SLEEPING_KIND)
   expect(sleeping.takes).toContain(SLEEPING_TYPE)
-  expect(kinds.length).toBe(3)
+  const readOnly = kinds[3]
+  expect(readOnly.kind).toBe(READ_ONLY_KIND)
+  expect(readOnly.takes).toContain(READ_ONLY_TYPE)
+  expect(kinds.length).toBe(4)
 })
 
 test("the sleeping mark admits the two words a person writes, and nothing else", () => {

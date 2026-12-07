@@ -188,7 +188,7 @@ export default definePlugin({
         if (!noteHeld) {
           yield* Effect.catch(gate.run({ op: "create-doc", file: NOTE, text: NOTE_TEXT }, "web"), () => Effect.void)
         }
-        const opened = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message.text, teach: TEACH }))
+        const opened = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message.text, teach: TEACH, readOnly: { keeps: name } }))
         const refusal = opened._tag === "Success" ? opened.success.refusal : reasonOf(opened.failure)
         if (refusal !== null) return yield* fail(refusal)
         return

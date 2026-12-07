@@ -27,6 +27,18 @@ The name `conversations` belongs to olai's core rather than to chat, and chat is
 
 It offers four calls, and every one of them names a node or a document. `open` starts the chat of that item, gives it an agent and sends a first message. `say` speaks into the chat of an item, `here` takes a list of items and answers which of them have a chat, and `engines` says what this machine can start.
 
+`open` also takes `readOnly`, which says this conversation reads and changes nothing. It names the one plugin whose own changing tools the chat keeps: the plugin that opened it, which has something for the chat to do.
+
+Chat writes that beside the tie, as `chat-read-only` on the node or in the document's front matter. It holds after a restart and after a **Fresh start**, and the agent's own write door refuses that key as it refuses the tie.
+
+Three rules follow from it, each kept where it can be kept:
+
+- **Your files.** The session's credential answers `closed` at the write gate, so every call that would write the directory is refused there.
+- **Everything else olai can change.** A call to any olai tool that changes something is refused in a sentence the agent can read, unless the tool belongs to the keeping plugin. Reads are untouched.
+- **Other programs.** The conversation is handed olai's own tool server and none of the MCP servers this machine is running beside it, so a terminal, a CI runner or a browser is not in the room at all.
+
+What is not olai's to take away is the agent program's own built-in tools: its file editing, its shell, its web access are the engine's, and olai does not hand them over or withhold them.
+
 </details>
 
 <details>

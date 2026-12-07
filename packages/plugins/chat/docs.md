@@ -10,7 +10,7 @@ One engine plugin, the plugin that runs one agent program: [claude](claude.md), 
 
 ## Where a conversation is drawn
 
-Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter]
+Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly]
 
 ## Give a row or a document a chat
 
@@ -33,6 +33,8 @@ olai can shorten a node agent's memory, and does nothing until you ask. The line
 Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in the plugins panel ([settings](../settings.md)).[^off]
 
 [^workflow]: [Talking to an agent](../chat.md) explains how to work with an agent. This page describes the plugin itself: what it needs, what it draws, and what it stores. The seven services it offers other plugins have [a page of their own](../architecture/chat-services.md).
+
+[^readonly]: Its header reads **This chat can read your notes and change nothing.** A plugin opens one to read something and report on it. It changes nothing through olai's tools, your notes and your mail included, except that plugin's own, and it is handed no terminal, CI or browser. The agent program's built-in tools stay the engine's. The mark, `chat-read-only`, is on the item, so it survives a restart and no agent can remove it.
 
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 

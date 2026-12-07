@@ -5025,3 +5025,19 @@ Then("the remembered chat composer is detached", async function (this: OlaiWorld
   assert.ok(composer);
   await this.waitUntil(async () => !(await composer.evaluate(node => node.isConnected)), "the old composer to be detached");
 });
+
+/** A CHAT OPENED READ-ONLY says so in one line, naming the plugin whose own
+ *  tools it keeps (`Standing.tsx`'s `readOnlyOf`). */
+Then("the chat says it reads and changes nothing, keeping {string}", async function (this: OlaiWorld, keeps: string) {
+  const line = this.chat(selector(PLUGIN_TESTID.chatReadOnly));
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(oneLine(await line.innerText()), "This chat can read your notes and change nothing.");
+  assert.strictEqual(await line.getAttribute("data-keeps"), keeps);
+});
+
+/** The newest tool call in the chat, by its status: a chat with earlier calls
+ *  answers for the one the last turn made. */
+Then("the chat's last tool call {string}", async function (this: OlaiWorld, status: string) {
+  const last = this.chat(CHAT_TOOL).last();
+  await this.waitUntil(async () => (await last.getAttribute("data-tool-status")) === status, `the last tool call to be ${status}`);
+});

@@ -65,3 +65,27 @@ export const SLEEPING_KIND = "agent-sleep"
 /** ...and what a declaration writes for it:
  *  `{"title":"agent-sleep","custom":{"type":"chat-agent-sleep"}}`. */
 export const SLEEPING_TYPE = "chat-agent-sleep"
+
+/**
+ * WHETHER THIS CHAT CHANGES ANYTHING AT ALL — the fourth kind this plugin
+ * teaches a vault, and the same two-layer composition: the bare
+ * {@link READ_ONLY_KIND} this plugin contributes, and the word a declaration
+ * writes, `chat-read-only`.
+ *
+ * A VALUE IS THE PLUGIN WHOSE OWN CHANGING TOOLS THIS CHAT KEEPS, and the key
+ * being absent is an ordinary chat. One word rather than a flag and a second
+ * key, because the two halves are never apart: a conversation is opened
+ * read-only BY a row that has something for it to do, and the row that asked is
+ * the one exception the restriction carries
+ * (`@olai/plugin-api`'s `Conversations.open`).
+ *
+ * WRITTEN BY THE PROVIDER AND BY NOBODY ELSE, and refused to a session exactly
+ * as the tie is: a chat that could take its own restriction off is not a
+ * restricted chat (`./server.ts` puts it in the ticket's forbidden table beside
+ * the binding).
+ */
+export const READ_ONLY_KIND = "read-only"
+
+/** ...and what a declaration writes for it:
+ *  `{"title":"read-only","custom":{"type":"chat-read-only"}}`. */
+export const READ_ONLY_TYPE = "chat-read-only"

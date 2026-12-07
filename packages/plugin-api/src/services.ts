@@ -502,6 +502,23 @@ export interface Conversations {
     readonly engine: string
     readonly say: string
     readonly teach: ReadonlyArray<string>
+    /**
+     * ...AND THE CONVERSATION MAY BE ONE THAT CHANGES NOTHING — absent is the
+     * ordinary chat, and a value says this one READS.
+     *
+     * `keeps` is the plugin whose own changing tools it keeps, which is the
+     * whole shape of the input: a caller asks for a read-only conversation
+     * BECAUSE it has something for that conversation to do, and a restriction
+     * with no exception would be a chat that cannot do the one thing it was
+     * opened for. Everything else that changes anything is refused — the vault
+     * write door answers `closed` for every call, and any other row's tool
+     * that mutates is refused in a sentence — and reading stays.
+     *
+     * THE PROVIDER WRITES IT DOWN BESIDE THE TIE, so it is a fact about the
+     * conversation rather than about this call: it survives a restart, and a
+     * fresh start of that same chat, exactly as the tie does.
+     */
+    readonly readOnly?: { readonly keeps: string }
   }) => Effect.Effect<{ readonly refusal: string | null }, Refusal>
   /** Say something into the chat OF AN ITEM — the same conversation a person
    *  sees on that note or that node. `false` is one of FOUR ordinary absences:
@@ -1725,6 +1742,15 @@ export interface Tools {
      *  spelled out here because this package does not depend on that one. The
      *  caller that owns the sessions is the one that knows; core does not. */
     confined?: () => { readonly under: string; readonly says: string } | null,
+    /** WHETHER THIS SESSION CHANGES ANYTHING AT ALL, read per call beside the
+     *  fence: `null` is the ordinary conversation, and a value is one opened
+     *  READ-ONLY ({@link Conversations.open}'s `readOnly`). The vault write
+     *  door answers `closed` for every call it makes, and the MCP face refuses
+     *  any other row's tool that mutates — except the keeping plugin's own,
+     *  which is what `keeps` names. A THUNK for the fence's reason: the ticket
+     *  outlives the reading, and what the vault says about this conversation
+     *  can move under it. */
+    readOnly?: () => { readonly keeps: string } | null,
   ) => MintedTicket
 }
 export const Tools = serviceTag<Tools>("tools")
@@ -1970,6 +1996,7 @@ export interface PluginsConfig {
     forbidden: () => ReadonlyArray<Forbidden>,
     writer: string,
     confined?: () => { readonly under: string; readonly says: string } | null,
+    readOnly?: () => { readonly keeps: string } | null,
   ) => MintedTicket | null
   /** Optional live display lookup; absence means no tool is recognized as ours. */
   readonly advertisedFor?: Tools["advertised"]
@@ -2215,7 +2242,7 @@ export const openPlugins = (
       // with no MCP face seats a session with no remaining write rule, which is
       // the state it was already in ({@link PluginsConfig.ticketFor}).
       advertised: (server, tool) => config.advertisedFor?.(server, tool) ?? null,
-      ticket: (forbidden, writer, confined) => config.ticketFor?.(forbidden, writer, confined) ?? NO_TICKET,
+      ticket: (forbidden, writer, confined, readOnly) => config.ticketFor?.(forbidden, writer, confined, readOnly) ?? NO_TICKET,
     }))
 
     yield* provide(host, Bundle, () => ({ rank: config.rank ?? (() => 0) }))

@@ -46,6 +46,19 @@ export interface NewChat {
    *  one item is refused against, and what a tie whose start was refused is
    *  found by (`../seating.ts`'s `rosterIn`). */
   readonly chats: (reading: Reading) => ReadonlyArray<Pick<NodeAgent, "id" | "title" | "session">>
+  /**
+   * WRITE THIS ITEM'S RESTRICTION — the key beside the tie saying this chat
+   * reads and changes nothing, and whose tools it keeps
+   * (`./binding.ts`'s `restricted`).
+   *
+   * ON THE OWNER rather than reached for, like every other door here, and
+   * NOT optional: an owner that could not write one would open an
+   * unrestricted chat for a caller that asked for a restricted one, which is
+   * the single worst way this input could fail. It is simply never asked for
+   * by the gestures a PERSON makes — *New chat*, the door on a page, the
+   * palette — because none of them carries a `readOnly`.
+   */
+  readonly restrict: (item: string, keeps: string) => Effect.Effect<void, OpFailure>
 }
 
 /**
@@ -59,6 +72,11 @@ export interface NewChatInput {
   readonly agent: string
   readonly item: AgentItem
   readonly say?: string
+  /** THIS CONVERSATION READS AND CHANGES NOTHING, and `keeps` is the plugin
+   *  whose own changing tools it keeps — `@olai/plugin-api`'s
+   *  `Conversations.open` argues the whole of it. Absent is the ordinary chat
+   *  every person's gesture opens. */
+  readonly readOnly?: { readonly keeps: string }
 }
 
 /**
@@ -93,6 +111,13 @@ export const newChat = (owner: NewChat, input: NewChatInput) =>
         reason: `“${there.title}” already has a chat; no conversation was created`,
       })
     }
+    // THE RESTRICTION GOES ON BEFORE THE SEAT DOES, and it is the item's
+    // rather than the session's: a start writes the tie and may deliver the
+    // first turn in the same breath, so a mark written afterwards would be a
+    // conversation that was briefly allowed to change things. It is written
+    // through the owner's own door and refused to the session itself, which is
+    // what makes it survive a restart and a fresh start of this chat.
+    if (input.readOnly !== undefined) yield* owner.restrict(key, input.readOnly.keeps)
     const result = yield* Effect.result(owner.start(key, input.agent, reading))
     return {
       node: key,

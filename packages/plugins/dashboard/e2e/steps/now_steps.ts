@@ -12,7 +12,7 @@ import { isoDayOf } from "@olai/web/testlib";
 import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_PAGE, NOW_REFRESH, NOW_REST, NOW_SORT, NOW_SOURCE, NOW_STANDING } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_OPEN_CHAT, NOW_PAGE, NOW_REFRESH, NOW_REST, NOW_SORT, NOW_SOURCE, NOW_STANDING } from "../selectors.ts";
 
 const sourceOf = (plugin: string): string => `${NOW_PAGE} ${NOW_SOURCE}${attr("data-plugin", plugin)}`;
 
@@ -178,4 +178,8 @@ Then("Now shows the widgets {string}", async function (this: OlaiWorld, kinds: s
 Then("Now's {string} widget says {string}", async function (this: OlaiWorld, kind: string, said: string) {
   const widget = this.wholeWindow().locator(`${NOW_PAGE} [data-widget=${JSON.stringify(kind)}]`).first();
   await this.waitUntil(async () => oneLine(await widget.innerText()).includes(said), `the ${kind} widget to say ${said}`);
+});
+
+When("I open the Now chat", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_OPEN_CHAT}`).click({ timeout: POLL_TIMEOUT });
 });

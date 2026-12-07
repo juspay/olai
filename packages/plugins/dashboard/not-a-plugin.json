@@ -10,10 +10,10 @@
     "src/server.ts": 4,
     "src/testids.ts": 1
   },
-  "//mail": "The agent is told that a body between the markers is somebody's mail, and the page's sentence says it reads your mail.",
+  "//mail": "The agent is told that a body between the markers is somebody's mail, that it changes no mail, and an example about mail; the page's sentence says it reads your mail.",
   "mail": {
     "src/browser/Page.tsx": 1,
-    "src/message.ts": 3
+    "src/message.ts": 4
   },
   "//files": "The agent is told to change no files.",
   "files": {

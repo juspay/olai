@@ -24,3 +24,16 @@ Feature: An agent sorts the Now page with widgets
     Then the Now agent line reads "failed"
     And Now's standing says "The agent finished without sending a widget olai could show."
     And Now lists "order the worktop, measure the alcove" under "Agenda"
+
+  Scenario: The Now chat reads and changes nothing but the page
+    Given the agent answers Now with "kitchen-week"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now shows the widgets "headline, focus, list"
+    When I open the Now chat
+    Then the chat says it reads and changes nothing, keeping "dashboard"
+    When I ask the agent "done worktop"
+    Then the chat's last tool call "failed"
+    When I open the outline "house.olai"
+    Then node "worktop" is not done
+    And there should be no page errors
