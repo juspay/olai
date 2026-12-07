@@ -52,7 +52,7 @@ function parseEnvironment(source: string, dir: string): EnvDecl[] {
     .map((line) => JSON.parse(line.replace(/,\s*$/, "")) as EnvDecl)
   if (singleLine.length > 0) return singleLine
   // Multi-line: find balanced `{…}` blocks; entries may reference a constant
-  // for `key` (e.g. `key: DOOR.himalaya`). Resolve `DOOR.xxx` by reading the
+  // for `key` (e.g. `key: DOOR.client`). Resolve `DOOR.xxx` by reading the
   // plugin's `doors.ts` for the exported constant's string value. An
   // unresolvable key is skipped — the test would have no knob to compare.
   const entries: EnvDecl[] = []

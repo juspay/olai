@@ -38,11 +38,10 @@ import * as fs from "node:fs";
 import * as net from "node:net";
 import * as path from "node:path";
 import type { EventEmitter } from "node:events";
-// THE MAIL ROW'S DOOR NAMES, for the strip list below — derived rather than
-// remembered, so a door this row adds later cannot be inherited by a scenario.
-import { DOORS as MAIL_DOOR_NAMES } from "olai-plugin-mail/appliance/testlib";
-// ...AND THE GOOGLE ROW'S, for the same reason: a developer who pointed their
-// own olai at a real Google account has its credentials in the environment.
+// THE GOOGLE ROW'S VARIABLE NAMES, for the strip list below — derived rather
+// than remembered, so a variable this row adds later cannot be inherited by a
+// scenario. A developer who pointed their own olai at a real Google account
+// has its credentials in the environment.
 import { DOORS as GOOGLE_DOOR_NAMES } from "olai-plugin-google/appliance/testlib";
 // EVERY KNOB THE WRAPPER COULD BAKE, for the strip list below — derived from
 // the fold's `olai.knobs` so a plugin that declares one cannot be inherited
@@ -109,31 +108,13 @@ export const spawnFingerprint = (opts: {
   readonly padiSocket?: string;
   /** WHICH ODU SERVICE this server was pointed at (`@odu-service:<fleet>`). */
   readonly oduOrigin?: string;
-  /**
-   * WHICH HIMALAYA this server spawns (`@mail-himalaya:<fixture>`), as the
-   * absolute path of the fake's executable.
-   *
-   * Part of the key for the padi socket's reason one field up: the mail row
-   * runs `$OLAI_HIMALAYA`, so a scenario whose mailbox is a fake must not
-   * reuse a server that was handed another one — and the untagged case is a
-   * VALUE here (the empty string is the row's own off switch), not an absent
-   * field, because a server started with no binary at all is a different
-   * serve from one started with the packaged pin.
-   */
-  readonly himalaya?: string;
-  /** WHICH GOOGLE this server talks to (`@mail-google:<fixture>`), as the
-   *  fake's loopback origin — always set, for `ODU_WEB_ORIGIN`'s reason. */
-  readonly mailGoogle?: string;
-  /** Whether this server was given an OAuth client and secret (`@mail-doors`).
-   *  A boolean rather than the pair: the values are the same two constants for
-   *  every scenario that asks, and a key carrying them would be a fingerprint
-   *  with a secret in it (`olai-plugin-mail/appliance/testlib` spells them). */
-  readonly mailDoors?: boolean;
   /** WHICH GOOGLE the google row talks to (`@google:<fixture>`), as the fake's
    *  loopback origin, always set for `ODU_WEB_ORIGIN`'s reason. */
   readonly googleEndpoint?: string;
   /** Whether the google row was given an OAuth client and secret
-   *  (`@google-doors`), a boolean for `mailDoors`' reason. */
+   *  (`@google-doors`). A boolean rather than the pair: the values are the same
+   *  two constants for every scenario that asks, and a key carrying them would
+   *  be a fingerprint with a secret in it. */
   readonly googleDoors?: boolean;
   /** WHICH INTEGRATIONS this server composed (the file’s row selection), if the scenario
    *  said. Part of the key for the padi socket's reason one field up: a server
@@ -148,14 +129,9 @@ export const spawnFingerprint = (opts: {
   `stored=${opts.stored ? 1 : 0},agent=${opts.agent ? 1 : 0},fakes=${[...opts.fakes].sort().join("+")},git=${opts.git ?? "off"}` +
   `,commit=${opts.pin?.commit ?? "-"},push=${opts.pin?.push ?? "-"},avatar=${opts.avatar ?? "-"}` +
   `,padi=${opts.padiSocket ?? "-"},odu=${opts.oduOrigin ?? "-"},plugins=${opts.plugins ?? "-"}` +
-  // MAIL'S THREE follow `odu=` and are named the same way. `himalaya` is the
-  // one that is NOT "absent means off": the harness sets the variable on every
-  // spawn, so "" (no fake, the row's fault arm) and a fake's path are two
-  // different servers and the fingerprint says so. `google` is a fake's origin
-  // or the harness's own un-routable default, and `doors` whether the two
-  // credential values were handed over.
-  `,himalaya=${opts.himalaya ?? "(unset)"},google=${opts.mailGoogle ?? "-"},maildoors=${opts.mailDoors === true ? 1 : 0}` +
-  // THE GOOGLE ROW'S TWO, on mail's reasoning.
+  // THE GOOGLE ROW'S TWO follow `odu=` and are named the same way: a fake's
+  // origin or the harness's un-routable default, and whether the two credential
+  // values were handed over.
   `,googleendpoint=${opts.googleEndpoint ?? "-"},googledoors=${opts.googleDoors === true ? 1 : 0}` +
   `,extra=${opts.rowsOn ?? "-"},without=${opts.rowsOff ?? "-"}` +
   `,fetch=${[...opts.fetching ?? []].sort().join("+")},onpath=${[...opts.onPath ?? []].sort().join("+")}` +
@@ -245,7 +221,7 @@ export const isolateEnv = (
   // EVERY KNOB THE WRAPPER COULD HAVE BAKED, the same way, for that argument
   // one row over, and derived: the fold's `olai.knobs` is the one place a
   // plugin declares a wrapper variable, so a host mid-test of their own odu,
-  // ACP adapter or himalaya would otherwise point EVERY spawned server at a
+  // or ACP adapter would otherwise point EVERY spawned server at a
   // laptop's pin — which answer a server returns is the suite's to answer,
   // and the default answer is the wrapper's own. The harness overwrites them
   // per spawn (`hooks.ts`), so deleting here is not "absent", it is "the
@@ -253,22 +229,14 @@ export const isolateEnv = (
   // default. The list travels beside the roster, so a plugin that adds a
   // knob cannot be forgotten here.
   for (const knob of KNOBS) delete host[knob];
-  // THE MAIL ROW'S FOUR DOORS go the same way, for exactly that argument one
-  // row over, and they are the sharpest case of it in this file: a developer
-  // who has pointed their own laptop at a real Gmail account has all four set,
-  // and a scenario that inherited them would read THAT account's mailbox, on
-  // THAT person's consent, and report it as the scenario's answer. The two
-  // credential doors are the worse half — a scenario that forgot `@mail-doors`
-  // would find Connect working and assert about a real OAuth client. The
-  // harness sets `OLAI_HIMALAYA` and `OLAI_MAIL_GOOGLE` on every spawn
-  // (`hooks.ts`), so deleting them here is not "absent", it is "the scenario's
-  // to decide": a fake, or the off switch, or the un-routable default.
-  // ...and the LIST is the row's (`olai-plugin-mail/appliance/testlib`, which
-  // re-exports the names its own declaration reads), so a door this row adds in
-  // a later phase cannot be forgotten here and inherited by every scenario.
-  for (const door of MAIL_DOOR_NAMES) delete host[door];
-  // THE GOOGLE ROW'S THREE, the same way: the harness sets the endpoint on
-  // every spawn and the credentials only for `@google-doors` (`hooks.ts`).
+  // THE GOOGLE ROW'S THREE go the same way, and they are the sharpest case of
+  // that argument in this file: a developer who pointed their own olai at a
+  // real Google account has them set, and a scenario that inherited them would
+  // read THAT account, on THAT person's consent, and report it as the
+  // scenario's answer. The harness sets the endpoint on every spawn and the
+  // credentials only for `@google-doors` (`hooks.ts`), so deleting here is "the
+  // scenario's to decide". The list is the row's own, so a variable it adds
+  // later cannot be forgotten here.
   for (const door of GOOGLE_DOOR_NAMES) delete host[door];
   const env: NodeJS.ProcessEnv = {
     ...host,

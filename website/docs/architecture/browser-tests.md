@@ -51,7 +51,7 @@ Cucumber runs those 2,848 entries as about 3,000 cases.[^count] What each group 
 
 [^note]: The note's lines also go to the run's output, each prefixed `olai-e2e-evidence:`, and `just e2e` prints the notes and lists the kept files when the run ends.
 
-[^corpora]: The directories of test files are `good`, `broken`, `tangled`, `empty`, `typed`, `chat`, `journal`, `agenda`, `morning-agenda`, `lanes`, `mail`, `odu-run`, `plugins`, `plugin-services`, `browser-services`, `browser-services-failed` and `wikilinks`.
+[^corpora]: The directories of test files are `good`, `broken`, `tangled`, `empty`, `typed`, `chat`, `journal`, `agenda`, `morning-agenda`, `lanes`, `google`, `odu-run`, `plugins`, `plugin-services`, `browser-services`, `browser-services-failed` and `wikilinks`.
 
 [^scratch]: A scenario tagged `@scratch:<name>` is served a temporary copy of that directory. `@share-scratch` shares one copy per worker and puts the files back as they were between scenarios.
 
@@ -121,7 +121,7 @@ One row per group of feature files.
 | Pictures, PDF, CSV and the plugins that claim them | 20 | Each kind's page, when a picture is fetched, a table wider than the column it is drawn in, and a kind switched off. |
 | Days, the agenda and reminders | 125 | Setting and clearing dates, repeating work, the agenda and its menu, the Today row, daily notes, and a reminder that rings once. |
 | The ledger | 39 | A `.journal` page whose arithmetic adds up by hand, odd lines, a broken or empty file, and one rewritten under an open page. |
-| Mail | 49 | Connecting a mailbox, listing threads, inbox wakes for a conversation, and the tools an agent calls on it. |
+| Google | 27 | Connecting an account, Google's questions on the Google line, the calendar and mail tools an agent calls, and the alert on new mail. |
 | Git | 40 | The Commit readout, choosing files, committing automatically and pausing that, push policy, and the git plugin going away and coming back. |
 | Choosing an agent, and signing in | 195 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, downloading an agent, and a shutdown in the middle of a turn. |
 | A conversation | 221 | Sending, streaming, tool rows and diffs, a missing markdown renderer, refused writes, the newest rows drawn, the chat in the pane beside the page, and a restart with chats still live. |

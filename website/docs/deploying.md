@@ -80,8 +80,8 @@ the header bar, beside the health dot.[^trust]
 
 [^package]: The module picks the olai build for your platform out of the
     flake, so you do not set `package` yourself. That build carries the
-    browser files, a fixed version of `odu` and a fixed version of `himalaya`
-    inside it, so the service needs nothing else installed on the machine.
+    browser files and a fixed version of `odu` inside it, so the service
+    needs nothing else installed on the machine.
 
 [^agents]: Your Nix takes the signed copy only if it trusts it: add the user
     olai runs as to `nix.settings.trusted-users`, or agent-distro's cache key

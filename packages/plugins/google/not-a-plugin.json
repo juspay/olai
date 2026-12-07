@@ -27,25 +27,6 @@
     "src/mail/writes.ts": 1,
     "src/oauth.ts": 2
   },
-  "//mail": "Gmail is one of the services this plugin carries: its folder is `src/mail/`, its tools are `google_mail_*` and its setting is `mail`, Google's product word for the service rather than the mail row.",
-  "mail": {
-    "src/appliance/testlib/fake-gmail.ts": 3,
-    "src/appliance/testlib/fixtures.ts": 4,
-    "src/browser.tsx": 1,
-    "src/browser/Wake.tsx": 2,
-    "src/browser/story.ts": 3,
-    "src/mail/alert.ts": 12,
-    "src/mail/attachment.ts": 1,
-    "src/mail/enclosures.ts": 6,
-    "src/mail/index.ts": 3,
-    "src/mail/mailbox.ts": 3,
-    "src/mail/story.ts": 16,
-    "src/mail/tools.ts": 17,
-    "src/mail/writes.ts": 40,
-    "src/server.ts": 2,
-    "src/services.ts": 2,
-    "src/settings.ts": 3
-  },
   "//pdf": "The fake mailbox's invented attachment is a PDF, `quote.pdf` of type `application/pdf`, a draft's attachment named `.pdf` goes out as `application/pdf`, and the draft tool's description names one: a file's name and type, not the pdf row.",
   "pdf": {
     "src/appliance/testlib/fake-gmail.ts": 5,

@@ -2,10 +2,10 @@
  * THE SIGN-IN, AS SHAPES — every address, every form body, and the parse of
  * every answer, with no I/O anywhere in the file.
  *
- * Copied from `olai-plugin-mail`'s own and made general: the permissions asked
- * for and the name of the variable that moves the endpoints are inputs, so the
- * same file serves every Google service this plugin carries. Mail keeps its own
- * copy until it folds in here.
+ * First written for the old Gmail-only Mail plugin, and made general here:
+ * the permissions asked for and the name of the variable that moves the
+ * endpoints are inputs, so the same file serves every Google service this
+ * plugin carries.
  *
  * The flow is the authorization code with PKCE for a Web application client
  * with a secret, `access_type=offline` with `prompt=consent`. The address the

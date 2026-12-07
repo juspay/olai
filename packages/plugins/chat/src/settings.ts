@@ -54,8 +54,8 @@ const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000,
  * A span as the milliseconds it means — `undefined` for a value that is not
  * one.
  *
- * WHOLE NUMBERS, ONE UNIT, AND THE NODE TIMER'S OWN CEILING, which is mail's
- * poll rule word for word (`olai-plugin-mail`'s `pollMillis`): a duration the
+ * WHOLE NUMBERS, ONE UNIT, AND THE NODE TIMER'S OWN CEILING, which is the
+ * Google plugin's poll rule word for word (`olai-plugin-google`'s `pollMillis`): a duration the
  * timer cannot be handed is not a duration this server can wait, and a second
  * spelling of the grammar here would be a second thing to keep in step with
  * what a person reads in the panel.

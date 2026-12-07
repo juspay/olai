@@ -87,7 +87,7 @@ The **Plugins** entry, the panel and its switches go.[^serve]
 | `Needs approval` | the plugin's source code, for you to read and approve |
 | `Failed in this tab` | `In this tab: failed to start.` and the message, with **Try again** |
 | `Starting in this tab` | `In this tab: still starting (needs …).`, or `Not started in this tab yet.` |
-| `Needs setup` | the plugin's own sentence and its own button: mail asking you to connect an account, or an agent whose command line tool is not installed |
+| `Needs setup` | the plugin's own sentence and its own button: Google asking you to connect an account, or an agent whose command line tool is not installed |
 
 Where a plugin's browser part cannot be restarted on the spot, the details read `Reload the page to fix this. Save any unfinished edits first.` and offer **Reload** instead of **Try again**.
 

@@ -6,7 +6,7 @@
  * write path (the equals gate, the store write and the publish every open
  * subscription is relayed by), and it is a no-op when the store already holds
  * the value. Writing the store first would make an open tab miss the change
- * while a tab opened later read it, which is `olai-plugin-mail`'s own lesson.
+ * while a tab opened later read it, a lesson the old Mail plugin learned first.
  */
 
 import { inMemoryStore } from "@kolu/surface/server"

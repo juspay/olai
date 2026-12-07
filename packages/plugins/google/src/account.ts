@@ -2,8 +2,8 @@
  * THE ACCOUNT'S STATE MACHINE — the three arms, every edge between them, the
  * access token in memory, and the one fiber that keeps it live.
  *
- * Copied from `olai-plugin-mail`'s machine and made general. What it no longer
- * has is a program to hand the token to: the token stays in this closure, and
+ * First written for the old Gmail-only Mail plugin, and made general here.
+ * What it no longer has is a program to hand the token to: the token stays in this closure, and
  * the calls to Google's tool servers ask for it ({@link AccountMachine.bearer}).
  * The address comes from the sign-in itself (the ID token's `email`), so a
  * connect makes no call beyond the token exchange.

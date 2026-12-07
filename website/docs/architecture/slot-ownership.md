@@ -54,7 +54,7 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 
 [^undo]: Undo history belongs to whichever plugin drew the content, and the undo notice follows whichever history has focus. Going to a named file clears the old history straight away, without waiting for metadata still arriving.
 
-[^appliance]: One subscription per outside program: kolu has one fleet, odu one collection of runs, Xyne Spaces one link cell, mail one account cell. Each is opened in that plugin's own activation, the scope that lasts as long as the plugin is mounted, and provided to that plugin's own part of the page. None of them wraps unrelated content in `app.mount`, whose renderer belongs to the layout plugin.
+[^appliance]: One subscription per outside program: kolu has one fleet, odu one collection of runs, Xyne Spaces one link cell, Google one account cell. Each is opened in that plugin's own activation, the scope that lasts as long as the plugin is mounted, and provided to that plugin's own part of the page. None of them wraps unrelated content in `app.mount`, whose renderer belongs to the layout plugin.
 
 [^dot]: The readout in the header and the health dot read the same value, owned by the same plugin while it is mounted, so they cannot disagree, and both go away with the registration.
 

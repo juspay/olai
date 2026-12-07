@@ -347,24 +347,6 @@ test("shared write tags retain only their active content cases on the MCP catalo
 })
 
 
-test("mail advertises exactly twelve tools while running and withdraws them on every stop", async () => {
-  await withServing({ root: served(), plugins: ["vault", "ws", "mcp", "web-app", "chat", "mail"] }, async url => {
-    const names = async () => {
-      const response = await request(url)
-      const body = await response.json()
-      return body.result.tools.map((tool: { name: string }) => tool.name).filter((name: string) => name.startsWith("mail_")).sort()
-    }
-    const expected = ["archive", "attachment", "bulk", "draft", "draft_update", "inbox", "label", "read", "search", "thread", "trash", "untrash"].map(n => `mail_${n}`)
-    for (let round = 0; round < 2; round++) {
-      expect(await names()).toEqual(expected)
-      await flip(url, "mail", false)
-      expect(await names()).toEqual([])
-      await flip(url, "mail", true)
-    }
-    expect(await names()).toEqual(expected)
-  })
-}, 30_000)
-
 test("google advertises exactly its eight Calendar and twelve Mail tools while running and withdraws them on every stop", async () => {
   await withServing({ root: served(), plugins: ["vault", "ws", "mcp", "web-app", "chat", "google"] }, async url => {
     const names = async () => {
@@ -440,8 +422,8 @@ test("the chat panel's sentence to an agent is on the wire exactly while chat is
  * vanished there were the ones whose declarations were longest. That is a
  * correlation read off a real agy session, not a cause this suite has tested:
  * agy is not run here. The bound is held on the DESCRIPTION, and over the full
- * bundle — mail included, since that row is off by default and a subset serve
- * would never see its twelve verbs.
+ * bundle — google included, since that row is off by default and a subset
+ * serve would never see its twenty verbs.
  *
  * A tool whose description grows past the bound is not a style problem: it is
  * a tool an agent is never offered.
@@ -451,7 +433,7 @@ test("every advertised tool description fits the MCP host's size bound", async (
     root: served(),
     profile: "web",
     plugins: [
-      "vault", "ws", "mcp", "web-app", "chat", "mail", "outline-olai", "outlines",
+      "vault", "ws", "mcp", "web-app", "chat", "google", "outline-olai", "outlines",
       "markdown", "files", "capture", "trash", "search", "git", "vault-plugins",
     ],
   }, async url => {
@@ -459,8 +441,8 @@ test("every advertised tool description fits the MCP host's size bound", async (
       readonly name: string
       readonly description?: string
     }>
-    // A serve that lost the mail row would pass this test for the wrong reason.
-    expect(tools.some(tool => tool.name === "mail_bulk")).toBe(true)
+    // A serve that lost the google row would pass this test for the wrong reason.
+    expect(tools.some(tool => tool.name === "google_mail_bulk")).toBe(true)
     const over = tools
       .map(tool => ({ name: tool.name, bytes: Buffer.byteLength(tool.description ?? "", "utf8") }))
       .filter(tool => tool.bytes > MAX_TOOL_DESCRIPTION_BYTES)

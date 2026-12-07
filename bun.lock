@@ -81,7 +81,6 @@
         "olai-plugin-kolu": "workspace:*",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-link-preview": "workspace:*",
-        "olai-plugin-mail": "workspace:*",
         "olai-plugin-markdown": "workspace:*",
         "olai-plugin-mcp": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
@@ -708,28 +707,6 @@
       },
       "devDependencies": {
         "@olai/tests": "workspace:*",
-      },
-    },
-    "packages/plugins/mail": {
-      "name": "olai-plugin-mail",
-      "version": "0.1.0",
-      "dependencies": {
-        "@olai/effect-cordis": "workspace:*",
-        "@olai/format": "workspace:*",
-        "@olai/ops": "workspace:*",
-        "@olai/plugin-api": "workspace:*",
-        "@olai/ui-primitives": "workspace:*",
-        "@olai/web": "workspace:*",
-        "@solidjs/web": "^2.0.4",
-        "effect": "4.1.5",
-        "solid-js": "^2.0.4",
-      },
-      "devDependencies": {
-        "@olai/tests": "workspace:*",
-        "ajv": "^8.20.0",
-        "olai-plugin-chat": "workspace:*",
-        "olai-plugin-layout": "workspace:*",
-        "olai-plugin-plugin-inspector": "workspace:*",
       },
     },
     "packages/plugins/markdown": {
@@ -1389,7 +1366,6 @@
         "olai-plugin-hypertext": "workspace:*",
         "olai-plugin-image": "workspace:*",
         "olai-plugin-kolu": "workspace:*",
-        "olai-plugin-mail": "workspace:*",
         "olai-plugin-markdown": "workspace:*",
         "olai-plugin-odu": "workspace:*",
         "olai-plugin-outlines": "workspace:*",
@@ -2282,8 +2258,6 @@
     "olai-plugin-layout": ["olai-plugin-layout@workspace:packages/plugins/layout"],
 
     "olai-plugin-link-preview": ["olai-plugin-link-preview@workspace:packages/plugins/link-preview"],
-
-    "olai-plugin-mail": ["olai-plugin-mail@workspace:packages/plugins/mail"],
 
     "olai-plugin-markdown": ["olai-plugin-markdown@workspace:packages/plugins/markdown"],
 
