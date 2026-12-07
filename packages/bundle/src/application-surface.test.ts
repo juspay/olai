@@ -51,7 +51,6 @@ import { surface as capture } from "olai-plugin-capture/surface"
 import { surface as markdown } from "olai-plugin-markdown/surface"
 import { DocumentEntry } from "olai-plugin-markdown/wire"
 import { surface as outlines } from "olai-plugin-outlines/surface"
-import { surface as pins } from "olai-plugin-pins/surface"
 import { surface as definitions } from "olai-plugin-vault-plugins/surface"
 import { surface as vault } from "olai-plugin-vault/surface"
 import { LOADED, Manifest } from "olai-plugin-vault/wire"
@@ -208,7 +207,6 @@ const MEMBERS: ReadonlyArray<{
   { owner: "outlines", spec: outlines.spec },
   { owner: "markdown", spec: markdown.spec },
   { owner: "vault", spec: vault.spec },
-  { owner: "pins", spec: pins.spec },
   { owner: "capture", spec: capture.spec },
   // The four kinds are read off a WIDENED spec, and the widening is what the
   // aggregate used to do by spreading: a row declares only the kinds it has, so
@@ -257,7 +255,6 @@ test("every declaration names a field its own schema carries, and no other membe
   // slip past a suite that only knows four names.
   //
   // EACH UNDER ITS OWNER, which is the half this list gained when the aggregate
-  // went: `cells.pins` was a name with no owner in it, and the same name in two
   // rows would have collided silently in the spread that produced it.
   //
   // Odu's cell is declared — and its two array depths held — in
@@ -279,7 +276,6 @@ test("every declaration names a field its own schema carries, and no other membe
     "core.cells.plugins → name",
     "markdown.streams.documentPage → key",
     "outlines.streams.page → key",
-    "pins.cells.pins → id",
     "vault.streams.bodyPage → key",
   ])
   for (const one of declaring) {
@@ -337,12 +333,6 @@ test("the page stream is keyed by the field a Row carries, on every arm", () => 
       "shows.rows[].children",
       "shows.zoomed.children",
     ])
-})
-
-test("the pins cell is keyed by the field a Pinned carries", () => {
-  expect(pins.spec.cells.pins.arrayKey).toBe("id")
-  // The shelf IS the array — the member's whole value, so the root path.
-  expect(keyingsOf("pins.cells.pins").get("")).toBe("keyed")
 })
 
 // ── which plugins this build has, and which this serve runs ────────────

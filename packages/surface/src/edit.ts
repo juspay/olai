@@ -96,13 +96,6 @@
  * is read on the server like `docDay`'s path, and it is still ONE op at the
  * gate.
  *
- * ONE IS THE SIDEBAR'S, and it is the palette's verb read one convention over.
- * `pin` says "put this page on the shelf" — an address and nothing else — and
- * where the shelf IS is read on the server exactly as the inbox is. What it
- * does NOT have is a twin: unpinning is `archive` of the pin's own node,
- * because the shelf is a file of ordinary nodes and a removal it did not share
- * with `outlines_trash` would be a verb only one face knew.
- *
  * AND ONE IS BOTH THEIRS. `mark` names the mark a node should carry, which is
  * what a menu entry means ("this is doing now") and what an undo means ("it
  * carried `todo` before I ticked it off"). Two callers, one arm — a second
@@ -399,8 +392,6 @@ export const Edit = Schema.Union([
     /** What the title is EXPECTED to say right now, when the caller is putting
      *  something back rather than typing something new — see {@link Was}. */
     was: Was(Schema.String),
-    /** A shelf rename may only change a row still on the pinned shelf. */
-    pinned: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     verb: Schema.Literal("desc"),
@@ -796,80 +787,6 @@ export const Edit = Schema.Union([
    */
   Schema.Struct({ verb: Schema.Literal("capture"), title: Schema.String }),
 
-  // ── the shelf's one ──────────────────────────────────────────────────
-
-  /**
-   * A PAGE, PINNED — the sidebar's shelf gains a door onto whatever is on
-   * screen: a node's own page, a document, or the page a reader has narrowed
-   * with a query.
-   *
-   * It carries an ADDRESS and nothing else, and that is the whole design
-   * argument. A pin is not a placement of a node — a mirror already means
-   * "draw it here too", and a shelf that drew every pinned node's subtree
-   * inside `Pins.olai` would be saying something nobody meant — and it is not
-   * a field on a record either, because half the things worth pinning (the
-   * agenda, a day, a filtered outline) are not nodes at all. What every one of
-   * them IS is an address, this app already has exactly one spelling of those
-   * (`web/src/client/routes.ts`'s bijection), and a node's title is text. So a
-   * pin is an ordinary node whose title is the address, in an ordinary outline
-   * — and an agent pins, reorders and unpins with `outlines_add`, `outlines_move` and
-   * `outlines_trash`, which is the consistency rule paid up front rather than
-   * closed later.
-   *
-   * WHERE IT LANDS IS THE SERVER'S, exactly as {@link capture}'s inbox is and
-   * for the same argument: which file the shelf IS is a fact about the SET —
-   * the outline named `Pins.olai`, if the directory has one (`@olai/format`'s
-   * `pinsIn`) — so it is read against the reading the write is judged on
-   * rather than in a tab holding a file list some frames old. That is also
-   * what makes this ONE op rather than a sequence: an existing shelf takes an
-   * `add`, a directory with none takes a `create` seeded with this very
-   * address, and a seed that is refused leaves no file behind
-   * ({@link ../../server/src/edit.ts}).
-   *
-   * THERE IS NO `unpin`, deliberately: taking a pin off the shelf is
-   * {@link archive} of that pin's own node, which is the removal the set
-   * already has — reversible from the Trash, and undoable with ⌘Z like every
-   * other write here. A second verb would be `outlines_trash` under a name only
-   * one face knew.
-   */
-  Schema.Struct({
-    verb: Schema.Literal("pin"),
-    /**
-     * The address, exactly as this app spells one — `/#<id>`, `/<path>`,
-     * `/agenda?q=…`. Verbatim: nothing between the affordance that minted it
-     * and the node's title parses it, for the reason a `date` crosses as the
-     * ten characters that were picked. What reads it back is the same
-     * bijection that wrote it, in the browser, at view time.
-     */
-    at: Schema.String,
-    /**
-     * WHAT TO CALL IT, when somebody said — absent for the ordinary pin, which
-     * is a bare address drawn by whatever it points at.
-     *
-     * It is a field on this VERB and not a field on a record: what lands is
-     * still one ordinary node whose title is `[name](address)`, which is the
-     * spelling `Pins.olai` has always had for a named pin and the one an agent
-     * writes by hand (website/docs/format.md's Pins). So the format grew nothing, and
-     * the consistency rule is paid the way pinning itself paid it — an agent
-     * names a pin with the `outlines_add` it already has, and renaming one on
-     * either face is `outlines_title` on that row.
-     *
-     * WHY IT RIDES ALONG rather than being a `outlines_title` sent after the pin:
-     * one intention is one op. Two writes would be two rounds through the gate
-     * and two entries on the undo stack — so ⌘Z would leave a nameless pin
-     * standing — with a window between them in which the shelf holds a row
-     * nobody meant to leave bare.
-     *
-     * THE TITLE IS SPELLED WHERE THE ADDRESS IS RESOLVED
-     * ({@link ../../server/src/edit.ts}), with `@olai/format`'s `pinTitle` —
-     * the inverse of the reader that draws one. A browser that spelled it here
-     * would be writing a title past the one field this verb promises to carry
-     * verbatim, and a name the link's grammar cannot hold is refused there, in
-     * that function's own words.
-     */
-    name: Schema.optionalKey(Schema.String),
-  }),
-
   // ── the documents' three ─────────────────────────────────────────────
 
   /**
@@ -994,7 +911,7 @@ export const Edit = Schema.Union([
      * with it (the ops layer's own rule, spelled once on `outlines_add`'s pair and
      * read the same way here). Optional, because a placement recorded before
      * anything crossed still means what it said, and because the reorder
-     * gestures that emit one — a drag, the pin shelf — cannot cross.
+     * gestures that emit one — a drag — cannot cross.
      */
     file: Schema.optionalKey(Schema.String),
     /** The sibling it sat immediately AFTER — `null` when it was the first of

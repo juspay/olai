@@ -37,7 +37,7 @@ export const palette = definePlugin({ name: "palette", needs: [browserState, ren
       const node = zoomed?.kind === "node" ? zoomed : undefined
       return opItems(nav.routes, node, node?.under)
     },
-    accepts: request => Schema.is(Edit)(request) && !["doc", "docNew", "pin", "capture"].includes(request.verb),
+    accepts: request => Schema.is(Edit)(request) && !["doc", "docNew", "capture"].includes(request.verb),
     write: request => applying(Schema.decodeUnknownSync(Edit)(request), undo.record),
     key: action => {
       if (action === "undo") undo.undo()

@@ -51,4 +51,4 @@ Switching link previews off takes the cards away, and the links themselves keep 
 
 [^kinds]: Each kind of card comes from the plugin that owns that kind of content, so switching one of those plugins off removes its kind of card and leaves the rest. The footnote card is the one link previews draws itself. The listeners and timers behind the cards go when link previews go.
 
-[^layout]: A link to several pages side by side, as a **Chats** row or a pinned layout is, shows the page the press leaves you reading, drawn as the table says for that kind of page.
+[^layout]: A link to several pages side by side, as a **Chats** row is, shows the page the press leaves you reading, drawn as the table says for that kind of page.

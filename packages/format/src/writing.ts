@@ -397,8 +397,6 @@ export const TitleRequest = Schema.Struct({
   op: Schema.Literal("title"),
   id: Id,
   title: Title,
-  /** Require this record to remain a root of the active pins file. */
-  pinned: Schema.optionalKey(Schema.Literal(true)),
   was: Schema.optionalKey(
     Schema.String.annotate({
       description: Was("putting back a title you read a moment ago"),
@@ -1022,9 +1020,9 @@ export const CreateDocumentRequest = Schema.Struct({
  * read — is refused with the validator's own rows: deleting from a set that is
  * missing the file's contents would be dropping bytes nobody has seen.
  *
- * **WHAT IS NOT SAID.** Pins, shelf rows and markdown links into the path go
- * dead as honest dead rows — format.md's Pins documents exactly that cost of
- * path identity, and re-pinning is the fix. A `path`-typed property promises a
+ * **WHAT IS NOT SAID.** Address titles and markdown links into the path go dead
+ * as honest dead rows — format.md documents exactly that cost of path identity,
+ * and editing the title is the fix. A `path`-typed property promises a
  * shape and nothing else, so a value naming the path is no longer true and no
  * longer refused. A `doc`-typed property IS a promise the value names a served
  * document — that one the guards above hold.

@@ -19,10 +19,9 @@ const tool = async (world: OlaiWorld, name: string, args: Record<string, unknown
 Then("the file-kind page says {string}", async function(this: OlaiWorld, text: string) {
   await this.waitUntil(async () => (await this.frontLane().locator("main").allTextContents()).some(line => line.includes(text)), text)
 })
-Then("the Inbox and Pins entries explain the configured row is off", async function(this: OlaiWorld) {
+Then("the Inbox entry explains the configured row is off", async function(this: OlaiWorld) {
   await this.showSidebar()
   await this.wholeWindow().getByText("Inbox needs outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
-  await this.wholeWindow().getByText("Pins need outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
 })
 Then("no outline file is listed", async function(this: OlaiWorld) {
   await this.waitUntil(async () => await this.wholeWindow().locator(rowsOfKind("outline-olai")).count() === 0, "outline claim withdrawal")

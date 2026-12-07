@@ -270,12 +270,6 @@
   label: Files
   quiet: true
   profiles: [surface]
-- id: pins
-  name: olai-plugin-pins/server
-  section: Notes
-  label: Pins
-  quiet: true
-  profiles: [surface]
 - id: capture
   name: olai-plugin-capture/server
   section: Notes
@@ -334,7 +328,7 @@
   label: Outline files
   quiet: true
   profiles: [surface, test-minimal]
-  switchHint: Disabling this row unclaims outlines and prevents creating them; trash, inbox, pins and agenda become unavailable, and settings reading withdraws until it returns.
+  switchHint: Disabling this row unclaims outlines and prevents creating them; trash, inbox and agenda become unavailable, and settings reading withdraws until it returns.
 - id: markdown
   name: olai-plugin-markdown/server
   section: Notes

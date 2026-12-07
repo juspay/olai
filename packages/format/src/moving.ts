@@ -148,9 +148,9 @@ export type MovingAnswer = typeof MovingAnswer.Type
 export const NOT_MOVING: MovingAnswer = { moved: null, refusals: [] }
 
 /** Whether two answers say the same thing — derived from the schema, for the
- *  reason `./shelf.ts`'s `sameShelf` is: a hand-written comparison is these
- *  fields spelled twice, and the field that got forgotten would be a panel
- *  holding a verdict the directory has moved past. */
+ *  reason every equivalence in this package is: a hand-written comparison is
+ *  these fields spelled twice, and the field that got forgotten would be a
+ *  panel holding a verdict the directory has moved past. */
 export const sameMoving: (a: MovingAnswer, b: MovingAnswer) => boolean = Schema
   .toEquivalence(MovingAnswer)
 

@@ -858,7 +858,7 @@ test("a key spelled like a field, and the two words the bootstrap reserves", () 
   ).toContain("says about ITSELF")
 })
 
-// The declarations file is found BY NAME, wherever it sits — `pinsIn`'s rule
+// The declarations file is found BY NAME, wherever it sits — the inbox's rule
 // one convention over, so a vault keeping one at the root types just the same.
 test("the declarations file is found by stem under _olai", () => {
   const errors = errorsOf({

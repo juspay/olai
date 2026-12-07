@@ -47,7 +47,6 @@
  */
 
 import type { Situated } from "@olai/format"
-import { NO_PINS } from "@olai/format"
 
 import type { WorkspaceRouting } from "olai-plugin-navigation/workspace"
 import { subjectOfSituated, writeVerbs } from "../menu/verbs.ts"
@@ -61,8 +60,8 @@ import { atOnce } from "@olai/web/client/settled.ts"
  * agenda, the trash — and the frame before the first snapshot arrives.
  */
 export const opItems = (
-  /** The app's URL grammar, handed in — `writeVerbs` asks the shelf through it
-   *  (`../menu/verbs.ts`). */
+  /** The app's URL grammar, handed in — a plugin page can only be printed by
+   *  the plugin that owns it (`../menu/verbs.ts`). */
   routes: WorkspaceRouting,
   zoomed: Situated | undefined,
   /** How many records hang under the zoomed node, in the set — the number the
@@ -72,10 +71,6 @@ export const opItems = (
 ): ReadonlyArray<PaletteItem> => {
   if (zoomed === undefined) return []
   const title = zoomed.shows.node.title
-  // THE SHELF IS NOT ASKED FOR, and cannot matter: the one verb in that
-  // catalog that reads it is the pin, and the pin is dropped one line below —
-  // so an empty shelf is not a stub here, it is the honest argument.
-  //
   // THE INSTALLED AGENTS WERE A THIRD ARGUMENT here, always empty, for the one
   // verb they decided — *start an agent session*. That verb is
   // `olai-plugin-chat`'s now, hung in `outline.row.action`, so this catalog has
@@ -83,16 +78,8 @@ export const opItems = (
   // changed is why a palette would not have offered it anyway: it is a gesture
   // whose whole point is being on the ROW, and the node it would bind here is
   // the page.
-  return writeVerbs(routes, subjectOfSituated(zoomed), under, NO_PINS).flatMap((verb) =>
-    // AND THE SHELF'S VERB IS LEFT OUT, which is the one exclusion by NAME in
-    // this file and needs its own sentence because of that. The palette
-    // already carries a pin row, and that one is about the PAGE
-    // (`../pins/palette.ts`) — so on a zoomed node, where the page IS that
-    // node, keeping this one would put two rows in the list doing one thing,
-    // and the reader would have to know that one of them drops the `?q=`. The
-    // `•••` on a ROW is where a node is pinned from, and it goes on offering
-    // this verb from `../menu/verbs.ts` unchanged.
-    verb.id !== "pin" && verb.id !== "unpin" && verb.does.kind === "edit"
+  return writeVerbs(routes, subjectOfSituated(zoomed), under).flatMap((verb) =>
+    verb.does.kind === "edit"
       ? [{
         // Prefixed, because the palette's ids are one namespace and a shell
         // item called `archive` would collide with this one the day somebody

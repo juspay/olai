@@ -92,7 +92,6 @@
         "olai-plugin-outlines": "workspace:*",
         "olai-plugin-pdf": "workspace:*",
         "olai-plugin-pi": "workspace:*",
-        "olai-plugin-pins": "workspace:*",
         "olai-plugin-plugin-inspector": "workspace:*",
         "olai-plugin-preferences": "workspace:*",
         "olai-plugin-search": "workspace:*",
@@ -897,7 +896,6 @@
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-markdown": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
-        "olai-plugin-pins": "workspace:*",
         "olai-plugin-preferences": "workspace:*",
         "olai-plugin-search": "workspace:*",
         "olai-plugin-trash": "workspace:*",
@@ -939,32 +937,6 @@
       },
       "devDependencies": {
         "@agentclientprotocol/sdk": "1.9.0",
-        "@olai/tests": "workspace:*",
-      },
-    },
-    "packages/plugins/pins": {
-      "name": "olai-plugin-pins",
-      "version": "0.1.0",
-      "dependencies": {
-        "@olai/edit-history": "workspace:*",
-        "@olai/edit-intents": "workspace:*",
-        "@olai/format": "workspace:*",
-        "@olai/ops": "workspace:*",
-        "@olai/plugin-api": "workspace:*",
-        "@olai/store": "workspace:*",
-        "@olai/surface": "workspace:*",
-        "@olai/ui-primitives": "workspace:*",
-        "@olai/web": "workspace:*",
-        "@solidjs/web": "^2.0.4",
-        "effect": "4.1.5",
-        "olai-plugin-layout": "workspace:*",
-        "olai-plugin-navigation": "workspace:*",
-        "olai-plugin-sidebar": "workspace:*",
-        "olai-plugin-ui-renderer": "workspace:*",
-        "olai-plugin-vault": "workspace:*",
-        "solid-js": "^2.0.4",
-      },
-      "devDependencies": {
         "@olai/tests": "workspace:*",
       },
     },
@@ -2344,8 +2316,6 @@
     "olai-plugin-pdf": ["olai-plugin-pdf@workspace:packages/plugins/pdf"],
 
     "olai-plugin-pi": ["olai-plugin-pi@workspace:packages/plugins/pi"],
-
-    "olai-plugin-pins": ["olai-plugin-pins@workspace:packages/plugins/pins"],
 
     "olai-plugin-plugin-inspector": ["olai-plugin-plugin-inspector@workspace:packages/plugins/plugin-inspector"],
 

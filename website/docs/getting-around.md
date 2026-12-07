@@ -1,6 +1,6 @@
 # The sidebar, tabs and the palette
 
-The sidebar lists the files olai serves and your pinned pages, tabs keep several pages open, and the palette runs commands.
+The sidebar lists the files olai serves, tabs keep several pages open, and the palette runs commands.
 
 `Cmd` is the modifier on a Mac; press `Ctrl` elsewhere.
 
@@ -11,7 +11,6 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 | **Now** | What is waiting on you ([Now](plugins/dashboard.md)) |
 | **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
 | **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
-| **Pinned** | Pages you pinned |
 | **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
 | **olai** | Files olai keeps for itself, in `_olai/`[^olai] |
 | **Plugins** | The plugins this directory has |
@@ -22,10 +21,6 @@ The sidebar lists the files olai serves and your pinned pages, tabs keep several
 ## Move between panes
 
 A pane is one page beside another. `Alt` + click a link opens it in the pane to the right.[^panes] A chat is a pane too.[^chatpane]
-
-## Pin a page or a layout
-
-Pinned pages sit between **Chats** and **Files**. You can pin a row's page, a document, a narrowed page ([filtering.md](filtering.md)), or a layout of panes.[^pins][^shelf][^layout]
 
 ## Keep several pages open
 
@@ -57,16 +52,6 @@ On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] 
 
     A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
 
-[^pins]: In a row's menu, **Pin to sidebar** pins that row's page, and the entry reads **Unpin from sidebar** once it is pinned. In the palette, **Pin this page** pins the focused pane's page in one press, **Pin this page…** asks what to call a narrowed page first, and **Unpin this page** takes the focused page off the list. With nothing pinned, the list is not drawn at all.
-
-[^shelf]: Clicking a pinned narrowed page opens it with that filter in the box, which is how you save a search here; the query is drawn beside the pin's name. A pinned row shows its title as it reads now; no copy of the title is stored with the pin.
-
-    The list of pins is a `Pins.olai` in the directory olai serves. olai creates `_olai/Pins.olai` the first time you pin something, and never moves a `Pins.olai` you already have. You can edit it like any outline ([documents-and-kinds.md](documents-and-kinds.md)). Reordering and renaming a pin are in the closed block below.
-
-[^layout]: A layout pin is offered as **Pin this layout…**, with the names of the panes underneath, and as **Unpin this layout** when those pages are already pinned. It always asks for a name: `Enter` with nothing typed says *A layout needs a name* and keeps the question open, and `Escape` writes nothing.
-
-    A layout pin shows a split mark, and its tooltip lists its pages. Only the pages are saved, so it reopens with the panes equally wide and the first one focused.
-
 [^tabs]: The other ways to open a tab are a click in the sidebar or the palette on a page no tab shows, the `+` at the end of the strip, and **Open in new tab** from a link's menu.
 
     `Cmd` + `Shift` + `.` and `Cmd` + `Shift` + `,` move to the next and previous tab, and `Cmd` + `Shift` + `X` closes the tab in front, as do its `×` and a middle-click. Right-click a tab for **Duplicate tab** and **Close other tabs**, and drag a tab along the strip to reorder it.
@@ -86,36 +71,6 @@ On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] 
 [^terminal]: `olai surface capture` sends a line from outside the browser: from a shell, from a Raycast script pointed at Mail.app, or from a cron job that noticed something ([connecting-agents.md](connecting-agents.md)). It writes to the same inbox, and the **Inbox** entry in the sidebar lights up for it. What it can carry that a palette capture cannot is in the closed block at the foot of this page.
 
 [^say]: The palette's **Say to a chat** row opens a box aimed at one awake chat: `Enter` sends and leaves you where you are, and `Cmd` + `Enter` sends and opens that chat. `Cmd` + `U` opens the same step while you are typing, as **Say** on a chat's row in **Chats** does aimed at that chat ([giving an agent work](giving-an-agent-work.md)).
-
-<details>
-<summary>Keep the list of pins in order, and what the naming question takes</summary>
-
-## Keep the list of pins in order
-
-The naming question is asked in the palette's own box, with the name the page would take otherwise shown as a placeholder:
-
-| Key | What it writes |
-| --- | --- |
-| `Enter` with nothing typed | Pins the bare address, whose name is read live from the page |
-| `Enter` with words | Pins it under that name, as one row whose title is a Markdown link |
-| `Escape` | Nothing at all, since the question comes before the pin |
-
-A name the link cannot hold, such as one containing `]`, is refused in the palette's own line rather than mangled. While the question is up it replaces the list of commands.
-
-Hovering a pin shows a `✎` beside its `×`. The `✎` asks the same naming question, holding the name the pin has now, and `Enter` with nothing typed takes the name off, leaving a bare address drawn by whatever it points at. A rename is an ordinary title edit, so `Cmd` + `Z` takes it back; it is refused if another writer has changed that pin's name or destination in the meantime.
-
-Drag a pin to reorder the list: press, move, and a line shows where it will land. A press that does not move is the click it always was, and `Escape` cancels a drag you are holding. The `×` takes a pin off, which puts its row in the Trash keeping its id, so `Cmd` + `Z` and **Put back** both reach it ([organising.md](organising.md)).
-
-## Pin a layout
-
-| Click on a layout pin | What opens |
-| --- | --- |
-| A plain click | The tab already showing the layout, or the layout in a new tab in front |
-| `Alt` + click | Its pages to the right of the pane you are in |
-| `Alt` + `Shift` + click | Its pages as new panes |
-| `Cmd` + click or middle-click | Its address in a new browser tab |
-
-</details>
 
 <details>
 <summary>Every key for panes and tabs</summary>

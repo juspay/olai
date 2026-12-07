@@ -32,7 +32,7 @@
  * hold the two arms to one answer.
  */
 import type { Claims } from "./kinds.ts"
-import { conventionCalled, TRASH, INBOX, PINS } from "./node.ts"
+import { conventionCalled, TRASH, INBOX } from "./node.ts"
 import { byCorpus, type Derived, drawnFrom } from "./derive.ts"
 import {
   chainOf,
@@ -649,7 +649,7 @@ const suggest = (id: string, derived: Derived): string =>
 /** A convention has one source or none; never pick an arbitrary competing file. */
 export const reportConventions = (claims: Claims, set: OutlineSet): ReadonlyArray<OutlineError> => {
   const errors: OutlineError[] = []
-  for (const stem of [TRASH, INBOX, PINS, PROPERTIES]) {
+  for (const stem of [TRASH, INBOX, PROPERTIES]) {
     const files = set.documents.map(document => document.path).filter(file => conventionCalled(claims, file, stem))
     if (files.length < 2) continue
     for (const file of files) errors.push({

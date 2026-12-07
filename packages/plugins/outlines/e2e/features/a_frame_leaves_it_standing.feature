@@ -11,7 +11,7 @@ Feature: A frame leaves the rest of the page standing
   §2). A list drawn by reference therefore rebuilt itself on every frame,
   whether or not one word of it had changed: the crumbs over a zoomed node, the
   properties under a row, the chips in an open edge panel, the rows in a
-  document's referrers section, every pin on the shelf.
+  document's referrers section.
 
   Nothing on screen said so — a rebuilt list is drawn with the same tags, the
   same attributes and the same words as a patched one. What it costs is what the
@@ -116,29 +116,6 @@ Feature: A frame leaves the rest of the page standing
     Then the document is pointed at by 2 things
     And what points at the document is "install the cabinets, choose the handles"
     And the "referrers section" kept every element it had
-    And the page has not reloaded
-    And there should be no page errors
-
-  Scenario: The shelf holds still while a pinned node is retitled somewhere else
-    # A pins frame goes out for a pin added, a pin reordered, or — as here — a
-    # pinned node retitled in the file it lives in. Every `<Pin>` was rebuilt for
-    # it: a column of links flickering in the corner of the eye of somebody
-    # typing on a different page entirely.
-    Given I open the node "herbs"
-    And I pin the page
-    When I open the outline "house.olai"
-    And I mark the page
-    And I pin the page
-    Then the pinned shelf holds "/zoom/#herbs"
-    And the pinned shelf holds "/house.olai"
-    And I mark every element of the "pinned shelf"
-    When I rewrite "garden.olai" as:
-      """
-      {"id":"garden","ord":"a0","title":"garden #outdoors"}
-      {"id":"herbs","parent":"garden","ord":"a0","title":"the herb bed by the gate"}
-      """
-    Then the pin "/zoom/#herbs" is named "the herb bed by the gate"
-    And the "pinned shelf" kept every element it had
     And the page has not reloaded
     And there should be no page errors
 

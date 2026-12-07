@@ -11,8 +11,7 @@ Feature: A chat opens in the pane beside what it is about
   goes there instead. And a link pressed INSIDE a chat pane opens in the other
   pane — the one to its left, or one opened to its right — because a press on
   a path an agent wrote must not swallow the conversation that wrote it.
-  `Alt` keeps its own meaning, and so does a pin: it lands in the focused
-  pane, chat or not.
+  `Alt` keeps its own meaning.
 
   Scenario: Open beside on a row's fold puts the conversation in the pane to the right
     Given I open the outline "house.olai"
@@ -168,29 +167,6 @@ Feature: A chat opens in the pane beside what it is about
     And pane 1 is focused
     And pane 1 is showing "/chat/install"
     And the chat page conversation is ready
-    And there should be no page errors
-
-  # A PIN IS NOT A LINK IN THE CONVERSATION: it is pressed in the sidebar, and
-  # it goes where every press there goes — to a place, in a tab of its own.
-  # The tab with the chat beside is left as it was, the chat still focused.
-  Scenario: A pin pressed with the chat pane focused opens its page in a tab of its own
-    Given the directory has the pins:
-      | /yard.olai |
-    And I open the outline "house.olai"
-    When I open the "claude" agent on node "install"
-    And the node agent's fold is ready
-    And I open the chat beside the fold on "install"
-    Then pane 1 is showing "/chat/install"
-    And pane 1 is focused
-    When I follow the pin "/yard.olai"
-    Then there are 2 tabs
-    And tab 1 is in front
-    And there are 1 panes
-    And pane 0 is showing "/yard.olai"
-    When I press tab 0
-    Then there are 2 panes
-    And pane 1 is showing "/chat/install"
-    And pane 1 is focused
     And there should be no page errors
 
   # THE OTHER TWO PLACES A CONVERSATION USED TO BE DRAWN, each saying where it

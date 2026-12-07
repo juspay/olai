@@ -611,7 +611,7 @@ export const TRASH = "Trash"
  *  kind of statement: what a served file IS, by its name.
  *
  *  WHERE ONE IS MINTED is {@link mintedInto}'s and not this constant's, exactly
- *  as the shelf's is: `_olai/Inbox.olai`, beside the shelf and the trash
+ *  as the trash's is: `_olai/Inbox.olai`, beside the trash
  *  (human, 2026-08-20, reversing that of 2026-08-19 which kept it at the root).
  *  Nothing about the reading moved with it — {@link inboxIn} goes on finding
  *  whichever outline is CALLED this, directly under `_olai/`, with ambiguity refusing a winner. */
@@ -628,7 +628,7 @@ export const INBOX = "Inbox"
  * hand reads the same sentence rather than guessing at the browser's.
  *
  * HOW that file is found is {@link outlineCalled}'s, and it is that function
- * rather than a walk here because the shelf below is found the same way. WHERE
+ * rather than a walk here because the Trash below is found the same way. WHERE
  * one is minted when there is none is {@link mintedInto}'s, and the two
  * questions stay apart: only a node-holding file directly under `_olai/`
  * participates. A file elsewhere remains ordinary content; nothing migrates.
@@ -637,43 +637,18 @@ export const inboxIn = (claims: Claims, files: Iterable<string>): string | undef
   outlineCalled(claims, files, INBOX)
 
 /**
- * The outline the PINNED SHELF is — every pin the directory holds, one node
- * per pin, in the order they are drawn.
- *
- * The third filename in this file that means something, and it means it the
- * way the other two do: BY ITS NAME, with no field on any record saying so.
- * What is in it is ORDINARY NODES whose titles name an ADDRESS in this app —
- * which is what a bookmark is — so an agent reads the shelf with
- * `outlines_subtree`, adds to it with `outlines_add`, reorders it with `outlines_move`
- * and takes something off it with `outlines_trash`. Pinning grew no op and no
- * AGENT tool, which is the whole reason the shelf is a file of nodes rather
- * than a field (website/docs/format.md's Pins). The browser grew one verb of its own,
- * `pin`, and it resolves to that same `add` — what it saves a tab is the
- * READING of which file the shelf is, never an op (`@olai/surface`'s
- * `edit.ts`, where quick capture makes the identical trade).
- *
- * WHERE ONE IS MINTED is {@link mintedInto}'s and not this constant's, and the
- * two questions are deliberately apart: this is the NAME a directory's shelf is
- * found by directly under `_olai/`; two matches refuse a winner. A root-level
- * `Pins.olai` is ordinary content. What olai CREATES, when there is none, is
- * `_olai/Pins.olai` — a file olai made rather than one a person did, so it
- * goes where those go (human, 2026-08-19).
- */
-export const PINS = "Pins"
-
-/**
  * The outline a directory DECLARES ITS PROPERTY TYPES in — one node per key,
  * the title IS the key, and an enum's variants are that node's children
  * ({@link ./typing.ts}, where what a declaration says is read).
  *
- * The fourth filename in this file that means something, and it means it the
- * way the other three do: BY ITS NAME, with no field on any record saying so.
+ * The third filename in this file that means something, and it means it the
+ * way the other two do: BY ITS NAME, with no field on any record saying so.
  * Which is the whole of why declarations are DATA rather than config — editing
  * the vocabulary is editing an outline, the file is readable in olai like any
  * other, and adding a variant is adding a child row.
  *
- * NOTHING MINTS THIS ONE, which is where it parts company with the three
- * above: the shelf, the inbox and the trash are files olai made because
+ * NOTHING MINTS THIS ONE, which is where it parts company with the two
+ * above: the inbox and the trash are files olai made because
  * somebody pressed something, and there is no gesture that declares a key. A
  * directory with no such file has no typed key, which is the state every vault
  * starts in — typing is opt-in per key ({@link ./typing.ts}) — so the mint has
@@ -687,17 +662,16 @@ export const PROPERTIES = "Properties"
  * A served directory is somebody's — their outlines, their notes, their names,
  * at the top level where they put them. A file OLAI made because a person
  * pressed something is a different kind of thing, and it does not belong in
- * that list: the shelf was the first of them, and the trash is the second
- * (human, 2026-08-19).
+ * that list: the trash is one of them (human, 2026-08-19).
  *
  * `_` rather than `.`, and that is load-bearing rather than a style: a
  * dot-directory is not WALKED at all (`@olai/store`'s `disk.ts` prunes them,
- * because whoever put one there did not mean it as content), so a shelf under
- * one would never be read back. An underscore is an ordinary directory that
+ * because whoever put one there did not mean it as content), so a file olai
+ * made under one would never be read back. An underscore is an ordinary directory that
  * sorts to the top and reads as machine-owned to a person looking at `ls`.
  *
- * BOTH THE MINT DIRECTORY AND THE CONVENTION HOME. Inbox, Pins, Trash and
- * Properties resolve only directly here, by stem and a node-holding claim.
+ * BOTH THE MINT DIRECTORY AND THE CONVENTION HOME. Inbox, Trash and Properties
+ * resolve only directly here, by stem and a node-holding claim.
  * Two matches yield no winner and the validator reports ambiguous-convention.
  * Files outside this directory remain ordinary content; nothing migrates.
  */
@@ -718,11 +692,11 @@ const OLAI_PREFIX = `${OLAI_DIR}/`
  * apart from the reader's, and both are DRAWINGS: the sidebar, which keeps the
  * corpus in the tree and the `_olai/` rows in the quiet group at the column's
  * foot (`@olai/web`'s `Sidebar.tsx`), and the wake picker, which offers the
- * boards somebody keeps and not the shelf, the property declarations or a
+ * boards somebody keeps and not the property declarations or a
  * watcher's knobs (`@olai/web`'s `chat/scopable.ts`, which argues why that is
  * still a drawing rule: what it leaves off a list it does not refuse). It is a
  * DRAWING rule and nothing more: search, the agents, `outlines_index`, the
- * trash page and the shelf read the same set either way, and so does the
+ * trash page read the same set either way, and so does the
  * doorbell once a file has been picked.
  *
  * The ROOT `_olai/`, exactly, because that is the only one {@link mintedInto}
@@ -740,18 +714,17 @@ export const inOlaiDir = (file: string): boolean => file.startsWith(OLAI_PREFIX)
  * Where olai mints a file it names itself — one spelling, so a convention that
  * lands here is one call rather than a path assembled at three sites.
  *
- * The shelf was first; the trash moved here next (human, 2026-08-19); and the
- * inbox is the third — a capture into a directory with none mints
- * `_olai/Inbox.olai` (human, 2026-08-20, reversing the 2026-08-19 ruling that
- * kept it at the root). All three are files olai made because
- * somebody pressed something, and the top level of a served directory is the
- * reader's.
+ * The trash moved here first (human, 2026-08-19); and the inbox is the second —
+ * a capture into a directory with none mints `_olai/Inbox.olai` (human,
+ * 2026-08-20, reversing the 2026-08-19 ruling that kept it at the root). Both
+ * are files olai made because somebody pressed something, and the top level of
+ * a served directory is the reader's.
  */
 export const mintedInto = (name: string): string => `${OLAI_DIR}/${name}`
 
 /**
  * THE one trash. Minted here, found here, written here. Not "whichever
- * outline is called `Trash.olai`" — {@link pinsIn} and {@link inboxIn} still
+ * outline is called `Trash.olai`" — {@link inboxIn} still
  * find by stem directly under `_olai/`; the trash uses the same rule,
  * because a node put away from any outline has to have one place to go, and
  * an entry in that file records which outline it came from so untrash can
@@ -802,14 +775,8 @@ export const isLeftoverArchive = (file: string): boolean =>
 export const isPutAway = (claims: Claims, file: string): boolean =>
   isTrashed(claims, file) || isLeftoverArchive(file)
 
-/** The directory's shelf, or `undefined` when it has none — {@link inboxIn}'s
- *  question one convention over, answered by the same walk so that one
- *  directory cannot have two answers depending on who asked. */
-export const pinsIn = (claims: Claims, files: Iterable<string>): string | undefined =>
-  outlineCalled(claims, files, PINS)
-
 /** The directory's property declarations, or `undefined` when it has none —
- *  {@link pinsIn}'s question one convention over, answered by the same walk for
+ *  {@link inboxIn}'s question one convention over, answered by the same walk for
  *  the same reason: one directory, one answer, whoever asked. A vault with no
  *  such file declares no key, and every key in it is text. */
 export const propertiesIn = (claims: Claims, files: Iterable<string>): string | undefined =>

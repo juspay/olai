@@ -36,7 +36,7 @@
  * clause. The accepted cost: an EXISTING bare-bullet capture stops counting —
  * furniture now, until somebody marks it.
  *
- * A READING of the set, the way `./shelf.ts` is: the browser may not hold the
+ * A READING of the set: the browser may not hold the
  * vault, so the server answers this per published revision and the sidebar
  * draws the number (`@olai/surface`'s `inbox` cell). What it is NOT is a
  * second walk of the rows the inbox PAGE draws — those arrive on `page` —
@@ -79,8 +79,8 @@ export const NO_INBOX: InboxHeld = { count: 0 }
  * Whether two answers say the same thing — what keeps a revision that moved
  * no capture from sending a frame to every open tab.
  *
- * DERIVED from the schema, for `./shelf.ts`'s reason: a hand-written
- * comparison is the declaration spelled a second time.
+ * DERIVED from the schema: a hand-written comparison is the declaration
+ * spelled a second time.
  */
 export const sameInboxHeld: (a: InboxHeld, b: InboxHeld) => boolean =
   Schema.toEquivalence(InboxHeld)
@@ -107,10 +107,8 @@ export const inboxHeldOf = (set: OutlineSet, derived: Derived): InboxHeld =>
  * How full a NAMED file is — {@link inboxHeldOf} with the convention walk
  * lifted out of it, for the caller that carries which file the inbox is across
  * revisions instead of re-deriving it per one (`./conventions.ts`,
- * `perf-filename-conventions`). The shelf's twin one file over
- * (`./shelf.ts`'s `shelfIn`), and it takes a `Derived` alone for the same
- * reason that one does: with the file already named there is nothing left here
- * the SET can answer.
+ * `perf-filename-conventions`). It takes a `Derived` alone because with the
+ * file already named there is nothing left here the SET can answer.
  *
  * `undefined` is the answer "this directory has no inbox", which is `0` —
  * the same value an empty, a torn and an all-done one wear ({@link NO_INBOX}).
@@ -178,8 +176,8 @@ export type Capturing = Omit<Capture, "after" | "mark">
  * not an empty file.
  *
  * WHERE ONE IS MINTED is `_olai/Inbox.olai` and not the root ({@link
- * mintedInto}, human 2026-08-20, reversing the ruling of the day before): the
- * shelf's argument read one convention over — a file olai made because
+ * mintedInto}, human 2026-08-20, reversing the ruling of the day before): a
+ * file olai made because
  * somebody pressed something is not one of the reader's own. The READING is
  * untouched, so a directory that already keeps an `Inbox.olai` at its root, or
  * a `notes/inbox.olai`, goes on capturing into the file it has and nothing

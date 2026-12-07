@@ -176,9 +176,8 @@ export const NO_AGENT_ROSTER: Agents = []
 
 /** Whether two answers say the same thing — what keeps a revision that moved no
  *  node agent, and a chat frame that moved no binding, from reaching every open
- *  tab. DERIVED from the schema for `sameShelf`'s reason: a hand-written
- *  comparison is these fields spelled twice, and the next one added would
- *  simply not be compared. */
+ *  tab. DERIVED from the schema: a hand-written comparison is these fields
+ *  spelled twice, and the next one added would simply not be compared. */
 export const sameAgentRoster: (a: Agents, b: Agents) => boolean = Schema
   .toEquivalence(Agents)
 

@@ -93,8 +93,7 @@ export default definePlugin({
      * frame. A channel per stream, or a payload naming what changed, would be
      * this row deciding which readers care — which is the decision `isEqual`
      * already makes from the ANSWER rather than from a guess about it, and the
-     * only one that cannot be wrong. It is `pins`' `equals` argument
-     * (`olai-plugin-pins`'s `surface.ts`) one member shape over.
+     * only one that cannot be wrong. It is the inbox cell's `equals` argument one member shape over.
      */
     const revisions = inMemoryChannel<void>()
     yield* vault.revision<Snapshot<Reading>>(snapshot => Effect.sync(() => {

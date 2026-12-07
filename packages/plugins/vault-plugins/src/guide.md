@@ -278,7 +278,7 @@ yield* slots.register("app.palette", {
 })
 ```
 
-- A section stands with **Chats**, above the pinned pages and the files. Add `place: "bottom"` to stand it after the files, beside **Plugins**.
+- A section stands with **Chats**, above the files. Add `place: "bottom"` to stand it after the files, beside **Plugins**.
 - A link in a face is an ordinary `<a href>`. olai follows a link to one of its own addresses inside the app, with no reload.
 - A key's `press` and a command's `run` get nothing, so they open an address with `Navigate`, navigation's own verb: name it in `needs` and call `(yield* Navigate).open(address)`. It goes to that page as a click in the sidebar does, and where such a click lands is navigation's own page ([navigation](plugins/navigation.md)). `Cmd` + `Shift` + `Y` opens the vocabulary, and `whileEditing: false` leaves the key alone while the caret is in a text field.
 - A palette row opens its `href` the same way when you choose it, and is found by the words in its `search`.

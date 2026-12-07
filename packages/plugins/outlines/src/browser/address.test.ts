@@ -2,11 +2,10 @@
  * WHAT COUNTS AS AN ADDRESS, and what the page it names is CALLED.
  *
  * The interesting half is the refusals. This reading runs over every title the
- * app draws now, and the file it was written for — `Pins.olai` — is an
- * ordinary outline, so a person and an agent may write a heading, a note or a
- * nested checklist into it, and none of those names a place. What decides is
- * the BIJECTION (`../routes.ts`), which is why a title that merely begins with
- * a slash reads as text.
+ * app draws, and a title is ordinary text, so a person and an agent may write
+ * a heading, a note or a nested checklist, and none of those names a place.
+ * What decides is the BIJECTION (`../routes.ts`), which is why a title that
+ * merely begins with a slash reads as text.
  */
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
@@ -29,7 +28,7 @@ const nameOf = (route: Parameters<typeof nameWith>[1], shows: Parameters<typeof 
 
 // ── what is an address ─────────────────────────────────────────────────
 
-test("an address this app would mint is a pin, whatever page it names", () => {
+test("an address this app would mint is an address, whatever page it names", () => {
   for (const address of [
     "/#herbs",
     "/notes/finishes.md",
@@ -79,16 +78,16 @@ test("the query rides along, and is read back as the filter it is", () => {
   expect(route).toEqual({ kind: "trash", filter: "is:todo" })
 })
 
-test("a query somebody wrote by hand is the same pin as the one a browser mints", () => {
+test("a query somebody wrote by hand is the same address as the one a browser mints", () => {
   // `?q=is:todo` and `?q=is%3Atodo` are one filter spelled two ways, and a
-  // shelf that told them apart would refuse a pin for its punctuation.
+  // reader that told them apart would refuse an address for its punctuation.
   expect(addressIn("/trash?q=is:todo")).toEqual(addressIn("/trash?q=is%3Atodo"))
 })
 
 test("a title that merely begins with a slash is a title, not a door", () => {
   // `routeOf` answers the front page for anything it does not recognise, which
-  // is the right kindness in the address bar and would make every such row a
-  // pin to `/` here.
+  // is the right kindness in the address bar and would make every such row an
+  // address to `/` here.
   expect(addressIn("/etc/passwd")).toBeUndefined()
   expect(addressIn("/notes and things")).toBeUndefined()
 })
@@ -97,26 +96,26 @@ test("a title spelled with an escape nothing can read is not a door, and does no
   // `decodeURIComponent("%")` throws, and this parse runs during render on a
   // file the format invites a hand and an agent to edit — so a `URIError` here
   // was the whole sidebar going down, not one row being skipped (review,
-  // 2026-08-18). It reads as what it is: not an address, so not a pin.
+  // 2026-08-18). It reads as what it is: not an address.
   for (const title of ["/%", "/%ZZ.md", "/%2.olai", "[x](/%)"]) {
     expect(addressIn(title)).toBeUndefined()
   }
 })
 
-test("ordinary prose is not a pin", () => {
+test("ordinary prose is not an address", () => {
   expect(addressIn("the ones I keep coming back to")).toBeUndefined()
   expect(addressIn("")).toBeUndefined()
 })
 
-test("a markdown link is a NAMED pin; a blank label is no name", () => {
+test("a markdown link is a NAMED address; a blank label is no name", () => {
   const named = "[What is discarded](/trash?q=is%3Atodo)"
   expect(hrefOf(addressIn(named)!)).toBe("/trash?q=is%3Atodo")
   expect(addressIn("[](/#herbs)")).toEqual(atNode("herbs"))
 })
 
-test("prose either side of a link is a sentence, not a pin", () => {
-  // A row of `Pins.olai` may be a note about the shelf. Reading one as a door
-  // would put a sentence in the sidebar.
+test("prose either side of a link is a sentence, not an address", () => {
+  // A row may be a note about a place. Reading one as a door would put a
+  // sentence in the sidebar.
   expect(addressIn("see [the trash](/trash) tomorrow")).toBeUndefined()
 })
 
@@ -142,9 +141,8 @@ test("the label somebody wrote is a name; a blank one is not", () => {
 // The switch is PURE: exactly one address is not called what it says it is —
 // a node, which is called whatever that node is called right now — and the
 // row arm asks the same question when the set can answer it, and answers like
-// a heading when not. So that one fact is handed in. Who asks it is the
-// caller's, and the two callers ask it on opposite sides of the wire (the
-// shelf's is the server's answer, an outline row's is `shownIn` below).
+// a heading when not. So that one fact is handed in, and the caller asks it
+// off its page's reading (`shownIn` below).
 
 test("a node address is called whatever that node is called right now", () => {
   expect(nameOf(atNode("herbs"), "the herb bed")).toBe("the herb bed")
@@ -205,7 +203,7 @@ test("a landed row page is named by its file — the request the table answered 
 })
 
 // …and where the table DOES see the id — an in-tree title of the qualified
-// spelling, which `namesFor`'s pin half reliably asks about — the row arm
+// spelling, which `namesFor`'s written-address half reliably asks about — the row arm
 // answers the node's live name, the same answer the bare spelling draws.
 test("the qualified spelling of a node answers the node's own live name", () => {
   expect(shownIn(named("the herb bed"), atElement(TEST_CLAIMS, "garden.olai", "herbs"))).toBe("the herb bed")

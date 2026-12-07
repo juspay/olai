@@ -19,8 +19,6 @@ import {
   MirrorNode,
   type Node,
   OLAI_DIR,
-  PINS,
-  pinsIn,
   RegularNode,
 } from "./node.ts"
 
@@ -91,21 +89,17 @@ test("conventions match a node file's stem only directly under _olai", () => {
   expect(inboxIn(TEST_CLAIMS, ["Inbox.olai", "notes/inbox.olai"])).toBeUndefined()
   expect(inboxIn(TEST_CLAIMS, ["_olai/inbox.olai"])).toBe("_olai/inbox.olai")
   expect(inboxIn(TEST_CLAIMS, ["_olai/not-an-Inbox.olai", "_olai/Inbox.md"])).toBeUndefined()
-  expect(pinsIn(TEST_CLAIMS, ["_olai/Pins.olai"])).toBe("_olai/Pins.olai")
-  expect(pinsIn(TEST_CLAIMS, ["Pins.olai", "notes/Pins.olai"])).toBeUndefined()
-  expect(pinsIn(TEST_CLAIMS, [])).toBeUndefined()
 })
 
 test("ambiguous convention names never select an arbitrary file", () => {
-  for (const files of [["_olai/Pins.olai", "_olai/pins.olai"], ["_olai/pins.olai", "_olai/Pins.olai"]]) {
-    expect(pinsIn(TEST_CLAIMS, files)).toBeUndefined()
-    expect(pinsIn(TEST_CLAIMS, new Set(files))).toBeUndefined()
+  for (const files of [["_olai/Inbox.olai", "_olai/inbox.olai"], ["_olai/inbox.olai", "_olai/Inbox.olai"]]) {
+    expect(inboxIn(TEST_CLAIMS, files)).toBeUndefined()
+    expect(inboxIn(TEST_CLAIMS, new Set(files))).toBeUndefined()
   }
 })
 
 test("mints combine the convention stem with the configured format suffix", () => {
   expect(OLAI_DIR).toBe("_olai")
-  expect(mintedInto(`${PINS}${OUTLINE_EXT}`)).toBe("_olai/Pins.olai")
   expect(mintedInto(`${INBOX}${OUTLINE_EXT}`)).toBe("_olai/Inbox.olai")
   expect(TRASH_FILE(TEST_CLAIMS, "outline-olai")).toBe("_olai/Trash.olai")
   expect(isTrashed(TEST_CLAIMS, TRASH_FILE(TEST_CLAIMS, "outline-olai")!)).toBe(true)
@@ -118,7 +112,6 @@ test("mints combine the convention stem with the configured format suffix", () =
 // group). It is the mint read backwards rather than a second spelling of
 // `_olai/`, which is why it is here beside it.
 test("a file olai named for itself is one under _olai/, exactly", () => {
-  expect(inOlaiDir(mintedInto(PINS))).toBe(true)
   expect(inOlaiDir(mintedInto(INBOX))).toBe(true)
   expect(inOlaiDir(TRASH_FILE(TEST_CLAIMS, "outline-olai")!)).toBe(true)
   expect(inOlaiDir("house.olai")).toBe(false)
@@ -126,7 +119,7 @@ test("a file olai named for itself is one under _olai/, exactly", () => {
   // The mint is at the ROOT, so a `_olai` a person made under a folder of
   // their own is their directory and not olai's — and a file merely NAMED
   // for it is a file.
-  expect(inOlaiDir("notes/_olai/Pins.olai")).toBe(false)
+  expect(inOlaiDir("notes/_olai/Inbox.olai")).toBe(false)
   expect(inOlaiDir("_olai.olai")).toBe(false)
   expect(inOlaiDir("_olai")).toBe(false)
 })
@@ -143,12 +136,4 @@ test("a leftover Archive.olai is dormant by basename, and is not the trash", () 
   expect(isLeftoverArchive(TRASH_FILE(TEST_CLAIMS, "outline-olai")!)).toBe(false)
   expect(isLeftoverArchive("house.olai")).toBe(false)
   expect(isTrashed(TEST_CLAIMS, "Archive.olai")).toBe(false)
-})
-
-// The two conventions are two files and never one, which is what a directory
-// holding both has to be able to say.
-test("the inbox and the shelf are different files", () => {
-  const files = ["_olai/Inbox.olai", "_olai/Pins.olai"]
-  expect(inboxIn(TEST_CLAIMS, files)).toBe("_olai/Inbox.olai")
-  expect(pinsIn(TEST_CLAIMS, files)).toBe("_olai/Pins.olai")
 })

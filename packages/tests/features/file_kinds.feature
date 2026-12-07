@@ -7,9 +7,9 @@ Feature: File kinds follow their claiming rows
       """
       {"id":"kind-inbox","ord":"a0","title":"captured"}
       """
-    And I rewrite "_olai/Pins.olai" as:
+    And I rewrite "_olai/Notes.olai" as:
       """
-      {"id":"kind-pin","ord":"a0","title":"/house.olai"}
+      {"id":"kind-note","ord":"a0","title":"a note"}
       """
     And I open the outline "house.olai"
     And I mark the page
@@ -22,11 +22,11 @@ Feature: File kinds follow their claiming rows
     And the configured outline row refuses a mint without writing
     When I close the plugins panel
     Then no outline file is listed
-    And the Inbox and Pins entries explain the configured row is off
+    And the Inbox entry explains the configured row is off
     And the file-kind page says "olai can't open .olai files."
     When I navigate within the tab to "/_olai/Inbox.olai"
     Then the file-kind page says "olai can't open .olai files."
-    When I navigate within the tab to "/_olai/Pins.olai"
+    When I navigate within the tab to "/_olai/Notes.olai"
     Then the file-kind page says "olai can't open .olai files."
     When I navigate within the tab to "/trash"
     Then the file-kind page says "the outline-olai row is off"

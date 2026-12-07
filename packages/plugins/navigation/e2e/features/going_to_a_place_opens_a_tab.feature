@@ -218,7 +218,7 @@ Feature: Going to a place opens or brings forward a tab
     And the chat input reads "words not sent yet"
     And there should be no page errors
 
-  # ── Back, the folded strip, pins, a new file, the modifiers ──────────
+  # ── Back, the folded strip, a new file, the modifiers ───────────────
 
   # The tab in front has a page of its own behind it in the window's history
   # (the zoom), so Back from the new tab has somewhere it could wrongly go.
@@ -254,31 +254,6 @@ Feature: Going to a place opens or brings forward a tab
     Then there are 3 tabs
     And tab 1 is in front
     And pane 0 is showing "/trash"
-    And there should be no page errors
-
-  @scratch:good
-  Scenario: A pin to one page and a pin to a layout each open their tab once
-    Given the directory has the pins:
-      | /garden.olai                |
-      | /s/house.olai/finishes.md   |
-    And I open the outline "house.olai"
-    When I follow the pin "/garden.olai"
-    Then there are 2 tabs
-    And tab 1 is in front
-    And the address is "/garden.olai"
-    When I press tab 0
-    And I follow the pin "/garden.olai"
-    Then there are 2 tabs
-    And tab 1 is in front
-    # A LAYOUT, found by its whole address (decision 8).
-    When I follow the pin "/s/house.olai/finishes.md"
-    Then there are 3 tabs
-    And tab 2 is in front
-    And there are 2 panes
-    When I press tab 0
-    And I follow the pin "/s/house.olai/finishes.md"
-    Then there are 3 tabs
-    And tab 2 is in front
     And there should be no page errors
 
   @scratch:good

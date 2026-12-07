@@ -47,13 +47,10 @@ import {
   type Status,
 } from "@olai/format"
 import type { Edit } from "@olai/surface"
-import type { Shelf } from "@olai/format"
 import { datePick } from "../date/pick.ts"
 import { repeatPick } from "../date/repeat.ts"
 import { type Relation, RELATIONS } from "../edges/relation.ts"
-import { pinnedAt } from "olai-plugin-pins/values"
 import { customEntries } from "olai-plugin-outlines/property-values"
-import { zoomNode, hrefOfPlain } from "olai-plugin-navigation/routes"
 import type { WorkspaceRouting as Routing } from "olai-plugin-navigation/workspace"
 import { trashQuestion } from "olai-plugin-trash/questions"
 
@@ -167,7 +164,7 @@ const sends = (edit: Edit): Does => ({ kind: "edit", edit })
  * order, a rule between each):
  *
  *   - `mark`  — the status marks, under one `Mark ›` entry;
- *   - `plan`  — when and where to find it: the date, the repeat rule, the pin;
+ *   - `plan`  — when and where to find it: the date and the repeat rule;
  *   - `place` — where it lives: move it, copy it;
  *   - `more`  — reached for rarely, under `More ›`;
  *   - `away`  — `Move to Trash`, last and alone.
@@ -228,11 +225,9 @@ const MARK_LABEL: ReadonlyArray<readonly [Status, string]> = MARKS
   .map(([mark, entry]) => [mark, entry.label] as const)
 
 export const writeVerbs = (
-  /** The app's URL grammar, handed in — whether this node's page is already a
-   *  door on the shelf is asked through it (`olai-plugin-pins/values`'s
-   *  `pinnedAt`), and a pinned plugin page can only be printed by the plugin
-   *  that owns it. The caller has it off the router it is drawn inside; this
-   *  catalogue is pure over what it is given. */
+  /** The app's URL grammar, handed in — a plugin page can only be printed by
+   *  the plugin that owns it. The caller has it off the router it is drawn
+   *  inside; this catalogue is pure over what it is given. */
   routes: Routing,
   subject: Subject,
   /** How many records hang under the node this subject shows, IN THE SET — the
@@ -244,12 +239,6 @@ export const writeVerbs = (
    *  in — and the one verb that asks is then not offered rather than offered
    *  with a number nobody checked. */
   under: number | undefined,
-  /** The shelf, as the server answered it — the other question a subject
-   *  cannot answer: whether this node's page is already a door in the sidebar
-   *  (`../pins/answered.tsx`). A SECOND value rather than a field on the first
-   *  because it is a second reading, and one of them no longer comes from the
-   *  browser's copy of anything. */
-  shelf: Shelf,
   placement?: Parameters<typeof customEntries>[1],
 ): ReadonlyArray<Verb> => {
   const verbs: Array<Verb> = []
@@ -336,40 +325,6 @@ export const writeVerbs = (
         does: { kind: "pick-repeat" },
       })
     }
-    // THE SHELF, LAST of its group: the date and the rule are about the node,
-    // the pin is about the sidebar.
-    //
-    // ONE ENTRY WITH TWO LABELS, because pinning is a STATE rather than an
-    // event (`../pins/pinning.ts`): the shelf either holds this node's page or
-    // it does not, and a menu offering both at once would make a reader choose
-    // between two words while looking at a row that already knows which one
-    // applies.
-    //
-    // It names the node the row SHOWS rather than the record standing there —
-    // the rule a mark and a date already follow. A pin is a door to a PAGE,
-    // and a mirror's page is its target's; storing the placement's id instead
-    // would leave a pin that stops resolving the day somebody retires that
-    // placement, which is a write about a line and not about the shelf.
-    const pinned = pinnedAt(routes, shelf, zoomNode(shown.node.id))
-    verbs.push(
-      pinned === undefined
-        ? {
-          id: "pin",
-          group: "plan",
-          label: "Pin to sidebar",
-          does: sends({ verb: "pin", at: hrefOfPlain(zoomNode(shown.node.id)) }),
-        }
-        : {
-          id: "unpin",
-          group: "plan",
-          label: "Unpin from sidebar",
-          // The pin's OWN node, which is the one thing on the shelf this verb
-          // is about — never the node it opens. Archived rather than erased:
-          // that is the removal the set has, and it is what makes an unpin
-          // undoable and reversible from the Trash.
-          does: sends({ verb: "trash", id: pinned.id }),
-        },
-    )
     // THE PROPERTIES: ONE entry, and only on a node that carries none.
     //
     // This used to be `Add property…` plus an `Edit <key>…` and a

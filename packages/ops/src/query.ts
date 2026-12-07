@@ -1019,8 +1019,8 @@ const armOf = (
  * document path, a node id, a heading inside a body — and a search hit already
  * carries one. It is the wrong reuse here because it encapsulates a different
  * axis: an address is a place written as TEXT, parsed out of a title somebody
- * typed in `Pins.olai` or out of an address bar, and it carries an arm (a
- * heading in a body) this read has no answer for. Nothing in this request is
+ * typed as a title or out of an address bar, and it carries an arm (a heading
+ * in a body) this read has no answer for. Nothing in this request is
  * written text — it is two typed fields, and what is decided below is which of
  * them was given.
  */

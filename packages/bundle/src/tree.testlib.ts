@@ -115,9 +115,9 @@ export const memberOf = (file: string): string | undefined => {
 export const sourcesUnder = (dir: string): ReadonlyArray<string> =>
   TREE.sources
     .filter((source) => {
-      // A PATH BOUNDARY, not a string prefix: `plugins/pi` is a prefix of
-      // `plugins/pins`, and a filter that said so would hand one tenant the
-      // other's sources — which is the whole class of bug a fence is for.
+      // A PATH BOUNDARY, not a string prefix: `plugins/vault` is a prefix of
+      // `plugins/vault-plugins`, and a filter that said so would hand one tenant
+      // the other's sources — which is the whole class of bug a fence is for.
       const at = path.join(REPO, source.file)
       return at === dir || at.startsWith(`${dir}${path.sep}`)
     })

@@ -9,7 +9,7 @@ The directory olai serves, in two sections:
 | Section | Holds |
 | --- | --- |
 | **Files** | every file olai knows the kind of, outlines and the rest together, in one tree by name[^claimed] |
-| `olai` | the `_olai/` files — Pins, Settings, the Inbox — grouped under one entry[^olai] |
+| `olai` | the `_olai/` files — Settings, the Inbox — grouped under one entry[^olai] |
 
 Every line of the list shows where its file is, not only its name.[^paths] When the sidebar is collapsed to its narrow rail, the list becomes one icon, `Files`, named `Open files`.
 

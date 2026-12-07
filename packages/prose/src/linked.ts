@@ -10,13 +10,11 @@
  *
  * Here because several readers cut it, on opposite sides of a wire, and a
  * regex spelled twice is a rule that eventually disagrees with itself. The
- * SHELF's reading takes the target of it (`@olai/format`'s `shelf.ts`,
- * resolving what a pin's node is called), and the BROWSER takes both halves —
- * the target to read as a page, and the label as the name somebody chose
- * (`olai-plugin-navigation`'s `address/address.ts`, website/docs/format.md's
- * Pins). Neither of them is the other's caller, and both are about one
- * sentence of that convention. The WRITER stays where the escaping is
- * (`@olai/format`'s `pinTitle`).
+ * server takes the target of it when it resolves the node a title addresses
+ * (`@olai/format`'s `address.ts`), and the BROWSER takes both halves — the
+ * target to read as a page, and the label as the name somebody chose
+ * (`olai-plugin-navigation`'s `address/address.ts`). Neither of them is the
+ * other's caller, and both are about one sentence of that convention.
  *
  * DELIBERATELY NARROW: exactly one link and nothing around it. A title with
  * prose either side of a link is a sentence somebody wrote, not a place with a

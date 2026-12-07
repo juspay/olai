@@ -2,8 +2,8 @@
  * THE COLUMN'S ORDER, and its controls that wait for a pointer.
  *
  * The sidebar reads in one order: where to go (Agenda, Today, Inbox), what
- * needs you, your things (Pinned, then the files), then conversations, then
- * plugins, with Trash at the foot. A step names the parts a person would name
+ * needs you, your things (the files), then conversations, then plugins, with
+ * Trash at the foot. A step names the parts a person would name
  * and reads where each is drawn — the order is a fact about the screen, not
  * about the markup.
  *
@@ -27,7 +27,6 @@ const PART: Readonly<Record<string, string>> = {
   Agenda: selector(PLUGIN_TESTID.agendaLink),
   Today: selector(PLUGIN_TESTID.calendarToday),
   Inbox: selector(PLUGIN_TESTID.inboxLink),
-  Pinned: selector(PLUGIN_TESTID.pinShelf),
   Files: selector(PLUGIN_TESTID.sidebarFiles),
   Chats: selector(PLUGIN_TESTID.agentRoster),
   Plugins: selector(PLUGIN_TESTID.section),
