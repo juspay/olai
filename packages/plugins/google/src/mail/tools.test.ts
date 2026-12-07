@@ -8,18 +8,19 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname } from "node:path"
 
 import { afterEach, expect, test } from "bun:test"
-import { Effect } from "effect"
+import { Duration, Effect, Fiber } from "effect"
+import { TestClock } from "effect/testing"
 
 import { QUOTE_PDF } from "../appliance/testlib/fake-gmail.ts"
 import { storyOf } from "../browser/story.ts"
 import { calendar } from "../calendar/index.ts"
-import { CALENDAR_LIST, EVENTS, refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
-import { notGranted, SAID } from "../questions.ts"
+import { CALENDAR_LIST, EVENTS, holding, refusal, reply, type Session, toolCaller, until } from "../google.testlib.ts"
+import { CONCURRENT_CALLS, notGranted, SAID } from "../questions.ts"
 import { permissionsOf, servicesFor } from "../services.ts"
 import { NOT_SEEN, TOO_BIG } from "./attachment.ts"
 import { mail } from "./index.ts"
 import { BODY_LIMIT, capped, MODIFY, NOTICE } from "./tools.ts"
-import { fetchPost, type Poster } from "../post.ts"
+import { DOWNLOAD, fetchPost, type Poster } from "../post.ts"
 import { STOPPED } from "../tools.ts"
 
 const opened: Session[] = []
@@ -194,4 +195,33 @@ test("an attachment Gmail no longer has is refused in Google's words, and no fil
   one.fake.gmail.lose("m-quote", "att-quote")
   expect(refusal(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))).toBe("Google refused: Requested entity was not found.")
   expect(readdirSync(one.saved.root)).toEqual([])
+})
+
+test("an attachment Google takes a minute to send is saved; ones never sent are refused at five minutes and give their places back", async () => {
+  const slow = holding((request) => request.url.includes("/attachments/"))
+  const { calling, call } = await caller({ ...asMail, post: () => slow.post })
+  reply(await call("mail_thread", { thread: "t-quote" }))
+  const save = calling("mail_attachment", { message: "m-quote", attachment: "att-quote" })
+  const outcome = await Effect.runPromise(Effect.gen(function*() {
+    const first = yield* Effect.forkChild(save)
+    yield* until(() => slow.held() === 1)
+    yield* TestClock.adjust(Duration.toMillis(Duration.minutes(1)))
+    slow.release(1)
+    const saved = yield* Fiber.join(first)
+    const stuck = yield* Effect.forEach(Array.from({ length: CONCURRENT_CALLS }), () => Effect.forkChild(save))
+    yield* until(() => slow.held() === 1 + CONCURRENT_CALLS)
+    // A fifth call waits for a place while the four downloads hold them.
+    const inbox = yield* Effect.forkChild(calling("mail_inbox"))
+    yield* TestClock.adjust(Duration.toMillis(DOWNLOAD) - 1)
+    yield* until(() => true)
+    const early = [...slow.aborted]
+    expect(inbox.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust(1)
+    return { saved, early, refused: yield* Effect.forEach(stuck, Fiber.join), inbox: yield* Fiber.join(inbox) }
+  }).pipe(Effect.provide(TestClock.layer())))
+  expect(new Uint8Array(readFileSync(reply(outcome.saved)["path"] as string))).toEqual(QUOTE_PDF)
+  expect(outcome.early).toEqual([])
+  expect(outcome.refused.map(refusal)).toEqual(Array.from({ length: CONCURRENT_CALLS }, () => SAID.slow))
+  expect(slow.aborted.sort()).toEqual([2, 3, 4, 5])
+  expect(reply(outcome.inbox)["threads"]).toBeDefined()
 })

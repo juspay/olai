@@ -11,8 +11,10 @@
  * EVERY REQUEST HAS A DEADLINE ({@link sent}): a socket nobody answers would
  * otherwise hold its caller for ever — the sign-in on its first arm with no
  * retry, and a tool call on one of the four places every other call waits for.
- * Past the deadline the request is aborted and the answer is "could not be
- * reached", the word a refused connection gets.
+ * Past it the request is aborted. Thirty seconds, except a file's bytes (an
+ * attachment or a Drive download, up to 50 MB), which have five minutes: a
+ * slow line is still Google answering, and its caller says the file took too
+ * long rather than that Google could not be reached.
  */
 
 import { Duration, Effect } from "effect"
@@ -37,21 +39,24 @@ export type Poster = (request: Posted, signal: AbortSignal) => Promise<Answered>
 /** How long one request to Google may take, answer read, before it counts as not reached. */
 export const DEADLINE = Duration.seconds(30)
 
-/** A request that got no answer: refused, broken off, or past {@link DEADLINE}. */
+/** How long a file's bytes, an attachment or a Drive download, may take to arrive. */
+export const DOWNLOAD = Duration.minutes(5)
+
+/** A request that got no whole answer: refused or broken off, or `late`, past its deadline. */
 export class Unreached {
   readonly _tag = "Unreached"
-  constructor(readonly reason: string) {}
+  constructor(readonly reason: string, readonly late = false) {}
 }
 
-/** ONE REQUEST, BOUNDED: the answer, or {@link Unreached} once the deadline
+/** ONE REQUEST, BOUNDED: the answer, or {@link Unreached} once `within`
  *  passes, with the request aborted. The deadline runs on Effect's clock. */
-export const sent = (post: Poster, request: Posted): Effect.Effect<Answered, Unreached> =>
+export const sent = (post: Poster, request: Posted, within: Duration.Duration = DEADLINE): Effect.Effect<Answered, Unreached> =>
   Effect.tryPromise({
     try: (signal) => post(request, signal),
     catch: (error) => new Unreached(String(error)),
   }).pipe(Effect.timeoutOrElse({
-    duration: DEADLINE,
-    orElse: () => Effect.fail(new Unreached(`no answer within ${Duration.toSeconds(DEADLINE)} seconds`)),
+    duration: within,
+    orElse: () => Effect.fail(new Unreached(`no answer within ${Duration.toSeconds(within)} seconds`, true)),
   }))
 
 /** THE PLATFORM'S OWN POST, and the only code of this plugin that knows what a

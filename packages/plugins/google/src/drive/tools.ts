@@ -75,6 +75,7 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
       arguments: { fileId: input.file, ...optional("exportMimeType", input.as) },
       accepts: CONTENT,
       service: context.service.label,
+      download: true,
     })
     const got = answered
     if (typeof got["content"] !== "string") return yield* Effect.fail(new Refused("Google answered with no file content"))

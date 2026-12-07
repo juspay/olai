@@ -7,12 +7,15 @@
 import { existsSync, readFileSync } from "node:fs"
 
 import { afterEach, expect, test } from "bun:test"
+import { Duration, Effect, Fiber } from "effect"
+import { TestClock } from "effect/testing"
 
 import { CABINETS, DOCUMENT, ineligible, PLAN_PDF } from "../appliance/testlib/fake-drive.ts"
 import { storyOf } from "../browser/story.ts"
-import { CALENDAR_LIST, EVENTS, refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
-import { notGranted } from "../questions.ts"
+import { CALENDAR_LIST, EVENTS, holding, refusal, reply, type Session, toolCaller, until } from "../google.testlib.ts"
+import { CONCURRENT_CALLS, notGranted, SAID } from "../questions.ts"
 import { permissionsOf, servicesFor } from "../services.ts"
+import { DOWNLOAD } from "../post.ts"
 import { drive } from "./index.ts"
 import { cut, DRIVE_READ, READ_LIMIT, READ_NOTICE } from "./tools.ts"
 
@@ -127,4 +130,32 @@ test("Drive switched off has no tools and its permission is not asked for", () =
   expect(off.map((service) => service.word)).toEqual(["calendar", "mail"])
   expect(permissionsOf(off).map((one) => one.scope)).not.toContain(DRIVE_READ)
   expect(permissionsOf(servicesFor({ calendar: false, mail: false, drive: true }))).toEqual([{ service: "Drive", scope: DRIVE_READ }])
+})
+
+test("a file Google takes a minute to send is saved; ones never sent are refused at five minutes and give their places back", async () => {
+  const slow = holding((request) => request.body.includes("download_file_content"))
+  const { calling } = await caller({ ...asDrive, post: () => slow.post })
+  const download = calling("drive_download", { file: "f-plan", as: "application/pdf", filename: "plan.pdf" })
+  const outcome = await Effect.runPromise(Effect.gen(function*() {
+    const first = yield* Effect.forkChild(download)
+    yield* until(() => slow.held() === 1)
+    yield* TestClock.adjust(Duration.toMillis(Duration.minutes(1)))
+    slow.release(1)
+    const saved = yield* Fiber.join(first)
+    const stuck = yield* Effect.forEach(Array.from({ length: CONCURRENT_CALLS }), () => Effect.forkChild(download))
+    yield* until(() => slow.held() === 1 + CONCURRENT_CALLS)
+    // A fifth call waits for a place while the four downloads hold them.
+    const search = yield* Effect.forkChild(calling("drive_search", { query: "title contains 'cabinets'" }))
+    yield* TestClock.adjust(Duration.toMillis(DOWNLOAD) - 1)
+    yield* until(() => true)
+    const early = [...slow.aborted]
+    expect(search.pollUnsafe()).toBeUndefined()
+    yield* TestClock.adjust(1)
+    return { saved, early, refused: yield* Effect.forEach(stuck, Fiber.join), search: yield* Fiber.join(search) }
+  }).pipe(Effect.provide(TestClock.layer())))
+  expect(new Uint8Array(readFileSync(reply(outcome.saved)["path"] as string))).toEqual(PLAN_PDF)
+  expect(outcome.early).toEqual([])
+  expect(outcome.refused.map(refusal)).toEqual(Array.from({ length: CONCURRENT_CALLS }, () => SAID.slow))
+  expect(slow.aborted.sort()).toEqual([2, 3, 4, 5])
+  expect(titles(outcome.search)).toContain("cabinets.md")
 })

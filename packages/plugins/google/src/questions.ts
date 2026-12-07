@@ -40,7 +40,7 @@ import { Effect, Semaphore } from "effect"
 import type { AccountMachine } from "./account.ts"
 import { answerOf, callBody, callHeaders, contentOf, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
-import { type Poster, sent } from "./post.ts"
+import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
 import type { Account, Question } from "./wire.ts"
 
 /** How many questions may wait at once. */
@@ -65,6 +65,9 @@ export interface Asking {
   readonly accepts: ReadonlyArray<string>
   /** The words the refusal uses for the service: `Calendar`. */
   readonly service: string
+  /** A FILE'S BYTES: the request has {@link DOWNLOAD}, not thirty seconds, and
+   *  running out of it is {@link SAID.slow}. */
+  readonly download?: true
 }
 
 /** The sentences a call can be refused with, so tests and faces read one spelling. */
@@ -74,7 +77,13 @@ export const SAID = {
   waiting: "Google's question about this call is still waiting for the person on the Google line in olai's Plugins panel. Make the same call again once they have answered it.",
   tooMany: `${MAX_QUESTIONS} of Google's questions are already waiting for the person on the Google line in olai's Plugins panel. Ask them to answer those first.`,
   expired: "Google did not accept olai's sign-in for this call. The person presses Reconnect on the Google line in olai's Plugins panel.",
+  slow: "The file took longer than five minutes to arrive from Google, so olai stopped and saved nothing.",
 } as const
+
+/** A request with no whole answer, said: a download past its five minutes took
+ *  too long, and anything else could not reach Google. */
+const unreachedSaid = (unreached: Unreached, download: true | undefined): string =>
+  unreached.late && download ? SAID.slow : `Google could not be reached: ${unreached.reason}`
 
 /** WHY NO CALL CAN BE MADE, from the account's own reading, so a tool says what
  *  the Google line says: no account, a sign-in Google stopped accepting (its
@@ -119,7 +128,7 @@ export interface Google {
    *  with the same token, the same 401 rule and the same bound as a tool
    *  call. Answers the JSON body of a 2xx; anything else is a refusal in
    *  Google's words. */
-  readonly get: (asking: { readonly host: string; readonly path: string; readonly accepts: ReadonlyArray<string>; readonly service: string }) => Effect.Effect<unknown, Refused>
+  readonly get: (asking: { readonly host: string; readonly path: string; readonly accepts: ReadonlyArray<string>; readonly service: string; readonly download?: true }) => Effect.Effect<unknown, Refused>
   /** The person's choice, stored and not sent. */
   readonly answer: (id: string, choice: string) => Effect.Effect<void, Refused>
   /** Clear a stored choice. */
@@ -177,9 +186,9 @@ export const makeGoogle = (inputs: {
     if (endpoints.kind === "refused") return Effect.succeed({ kind: "refused", reason: endpoints.reason })
     const url = endpoints.endpoints.tools(asking.host)
     const body = callBody({ id: ++serial, name: asking.name, arguments: asking.arguments, ...(answer === undefined ? {} : { answer }) })
-    return sent(post, { url, headers: callHeaders(token), body }).pipe(
+    return sent(post, { url, headers: callHeaders(token), body }, asking.download ? DOWNLOAD : DEADLINE).pipe(
       Effect.map(answerOf),
-      Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: `Google could not be reached: ${unreached.reason}` })),
+      Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: unreachedSaid(unreached, asking.download) })),
     )
   }
 
@@ -264,8 +273,8 @@ export const makeGoogle = (inputs: {
       const url = `${endpoints.endpoints.api(asking.host)}${asking.path}`
       const once = (token: string) =>
         Effect.mapError(
-          sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }),
-          (unreached) => new Refused(`Google could not be reached: ${unreached.reason}`),
+          sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, asking.download ? DOWNLOAD : DEADLINE),
+          (unreached) => new Refused(unreachedSaid(unreached, asking.download)),
         )
       const token = machine.bearer() as string
       let answered = yield* once(token)

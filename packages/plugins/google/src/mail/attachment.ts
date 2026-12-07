@@ -38,6 +38,7 @@ export const saveAttachment = (
       path: `/gmail/v1/users/me/messages/${encodeURIComponent(input.message)}/attachments/${encodeURIComponent(input.attachment)}`,
       accepts,
       service: context.service.label,
+      download: true,
     })
     const data = isRecord(body) && typeof body["data"] === "string" ? body["data"] : undefined
     if (data === undefined) return yield* Effect.fail(new Refused("Gmail answered with no attachment data"))

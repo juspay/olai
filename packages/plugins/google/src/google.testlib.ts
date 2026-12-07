@@ -14,7 +14,7 @@ import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./app
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { DOOR } from "./doors.ts"
 import { googleOf } from "./oauth.ts"
-import { fetchPost, type Poster } from "./post.ts"
+import { fetchPost, type Posted, type Poster } from "./post.ts"
 import { type Google, makeGoogle } from "./questions.ts"
 import { type Account, GOOGLE_UNCONNECTED, type Question } from "./wire.ts"
 import type { Service } from "./service.ts"
@@ -121,14 +121,16 @@ export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Sessi
     const one = await session(over)
     opened.push(one)
     const tools = await Effect.runPromise(makeTools(one.google, one.saved, services, over.held).pipe(Scope.provide(one.scope)))
-    const call = (name: string, args: unknown = {}) =>
-      Effect.runPromise(Effect.result(Effect.gen(function*() {
+    /** The call as an effect, for a test that runs it on its own clock. */
+    const calling = (name: string, args: unknown = {}) =>
+      Effect.result(Effect.gen(function*() {
         const found = tools.find((each) => each.name === name)
         if (found === undefined || found.kind !== "surface") throw new Error(`no tool ${name}`)
         const decoded = yield* Schema.decodeUnknownEffect(found.schema as unknown as Schema.Codec<unknown>)(args)
         return yield* found.call(undefined as never, decoded as never)
-      })))
-    return { one, call, tools }
+      }))
+    const call = (name: string, args: unknown = {}) => Effect.runPromise(calling(name, args))
+    return { one, call, calling, tools }
   }
 
 /** A call's reply, or the test fails naming the refusal. */
@@ -144,3 +146,29 @@ export const refusal = (outcome: Result.Result<unknown, unknown>): string => {
   if (typeof failure === "object" && failure !== null && "reason" in failure) return String(failure.reason)
   return failure instanceof Error ? failure.message : String(failure)
 }
+
+/** A POST THAT HOLDS the requests `matches` picks, each until `release(n)`
+ *  sends the n-th on to the fake; one never released is answered by nothing,
+ *  and is recorded in `aborted` when its caller gives up on it. */
+export const holding = (matches: (request: Posted) => boolean) => {
+  const held: Array<() => void> = []
+  const aborted: number[] = []
+  const post: Poster = (request, signal) => {
+    if (!matches(request)) return fetchPost(request, signal)
+    const mine = held.length + 1
+    return new Promise((resolve, reject) => {
+      held.push(() => resolve(fetchPost(request, signal)))
+      signal.addEventListener("abort", () => {
+        aborted.push(mine)
+        reject(new Error("aborted"))
+      })
+    })
+  }
+  return { post, held: () => held.length, release: (n: number) => held[n - 1]?.(), aborted }
+}
+
+/** Yield to the event loop until `ready` holds: a real socket's work done, with no time passing. */
+export const until = (ready: () => boolean): Effect.Effect<void> =>
+  Effect.gen(function*() {
+    while (!ready()) yield* Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve)))
+  })
