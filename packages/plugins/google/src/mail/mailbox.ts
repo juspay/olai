@@ -7,10 +7,6 @@
  * (`ToolContext.held`), so they go when the plugin stops. A label list is read
  * once and read again when a name is not in it; a name still missing refuses
  * the write before anything is sent, and no label is ever created.
- *
- * A read made only to answer a write (the thread's labels after it) is asked
- * of Google under its own tool name, `<tool> (read)`, so it never voids a
- * question the write itself is waiting on.
  */
 
 import { Effect, Semaphore } from "effect"
@@ -49,7 +45,7 @@ const labelsOf = (content: Readonly<Record<string, unknown>>): ReadonlyArray<Lab
 /** THE MAILBOX'S LABELS, for one activation. */
 export const labels = (context: ToolContext, tool: string) => {
   const held = context.held("mail.labels", () => ({ permit: Semaphore.makeUnsafe(1), list: undefined as ReadonlyArray<Label> | undefined }))
-  const refresh = Effect.map(gmail(context, `${tool} (read)`, "list_labels", {}, ACCEPTS.labels), (result) => {
+  const refresh = Effect.map(gmail(context, tool, "list_labels", {}, ACCEPTS.labels), (result) => {
     held.list = labelsOf(result)
   })
   const find = (name: string) => held.list?.find((one) => one.name.toLowerCase() === name.toLowerCase())
@@ -80,7 +76,7 @@ export interface Standing {
 
 /** Read a thread's subject and labels (`get_thread`, `MINIMAL`). */
 export const standing = (context: ToolContext, tool: string, thread: string): Effect.Effect<Standing, Refused> =>
-  Effect.map(gmail(context, `${tool} (read)`, "get_thread", { threadId: thread, messageFormat: "MINIMAL" }, ACCEPTS.read), (result) => {
+  Effect.map(gmail(context, tool, "get_thread", { threadId: thread, messageFormat: "MINIMAL" }, ACCEPTS.read), (result) => {
     const content = result
     const messages = (Array.isArray(content["messages"]) ? content["messages"] : []).filter(isRecord)
     const first = messages[0]

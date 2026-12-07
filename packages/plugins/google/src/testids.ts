@@ -32,6 +32,8 @@ export const TESTID = {
   googleWakeSwitch: "google-wake-switch",
   /** **Withdraw**, under a choice made and not yet carried to Google. */
   googleWithdraw: "google-withdraw",
+  /** **Dismiss**, on every waiting question: removes it and sends nothing. */
+  googleDismiss: "google-dismiss",
 } as const
 
 import type {} from "@olai/ui-primitives/testids.ts"

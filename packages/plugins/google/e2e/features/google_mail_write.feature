@@ -80,3 +80,25 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
     Then the Google mail_draft_update story says "draft changed · order the worktop · to bob@olai.example.com"
     And the fake mailbox holds 2 drafts
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Two threads sent to Trash are two questions on the line; one is answered, one dismissed
+    When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
+    Then the Google refused story says "Google asked the person to confirm this call"
+    When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-plans\"}"
+    Then the conversation has 2 Google refused stories
+    When I open the plugins panel
+    Then the Google line holds 2 questions
+    When I choose "Allow once" on the Google question that says "cabinets delivery"
+    And I dismiss the Google question that says "kitchen plans"
+    Then the Google line holds 1 question
+    # Dismissing sent nothing to Google: two calls so far, one per question.
+    And the fake Google received 2 trash_thread calls
+    When I close the plugins panel
+    And I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
+    Then the Google mail_trash story says "moved to Trash · cabinets delivery"
+    And the fake mailbox thread "t-delivery" carries the labels "TRASH"
+    And the fake mailbox thread "t-plans" carries the labels "INBOX, UNREAD"
+    When I open the plugins panel
+    Then the Google line asks nothing
+    And there should be no page errors

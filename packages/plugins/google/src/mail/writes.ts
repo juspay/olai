@@ -176,7 +176,7 @@ const bulk = (args: BulkArgs, context: ToolContext) =>
     if (args.threads !== undefined) return yield* apply(context, [...new Set(args.threads)], plan)
     const query = args.query!
     const max = args.max ?? BULK_LIMIT
-    const listed = summaries(yield* gmail(context, `${TOOL_BULK} (read)`, "search_threads", { query, pageSize: max, ...(args.includeTrash === undefined ? {} : { includeTrash: args.includeTrash }) }, ACCEPTS.read))
+    const listed = summaries(yield* gmail(context, TOOL_BULK, "search_threads", { query, pageSize: max, ...(args.includeTrash === undefined ? {} : { includeTrash: args.includeTrash }) }, ACCEPTS.read))
     const ids = listed.threads.map((thread) => thread.id)
     const found = { query, matched: ids.length, more: listed.more }
     const code = createHash("sha256").update(JSON.stringify([args.action, plan.add, plan.remove, [...ids].sort()])).digest("hex").slice(0, 16)
@@ -254,7 +254,7 @@ const draft = (args: DraftArgs & { readonly body: string; readonly reply?: strin
     let to = args.to
     let subject = args.subject
     if (args.reply !== undefined) {
-      const answered = yield* gmail(context, `${TOOL_DRAFT} (read)`, "get_message", { messageId: args.reply, messageFormat: "MINIMAL" }, ACCEPTS.read)
+      const answered = yield* gmail(context, TOOL_DRAFT, "get_message", { messageId: args.reply, messageFormat: "MINIMAL" }, ACCEPTS.read)
       const message = answered
       const strings = (key: string) => Array.isArray(message[key]) ? message[key].filter((one: unknown): one is string => typeof one === "string") : []
       const mine = strings("labelIds").includes("SENT")

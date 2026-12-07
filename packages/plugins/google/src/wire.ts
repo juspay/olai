@@ -165,6 +165,12 @@ export const surface = defineSurface({
         output: Schema.Struct({}),
         error: GoogleRefusal,
       },
+      /** Remove a question; nothing is sent to Google. */
+      dismiss: {
+        input: Schema.Struct({ id: Schema.String }),
+        output: Schema.Struct({}),
+        error: GoogleRefusal,
+      },
     },
   },
 })
@@ -175,7 +181,7 @@ export const surface = defineSurface({
  * `begin` hands out an authorization address, `disconnect` would let a
  * conversation sign the account out, and an agent that could answer Google's
  * questions would be answering them for the person. `mutates: true` on all
- * four, because none is a read.
+ * five, because none is a read.
  */
 export const faces = {
   browser: {
@@ -185,5 +191,6 @@ export const faces = {
     "connect.disconnect": { tool: { mutates: true } },
     "question.answer": { tool: { mutates: true } },
     "question.withdraw": { tool: { mutates: true } },
+    "question.dismiss": { tool: { mutates: true } },
   },
 } as const

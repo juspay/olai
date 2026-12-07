@@ -12,13 +12,18 @@
  * browser is shown only an id, the tool, Google's message, Google's question,
  * Google's choices and the choice made ({@link Question}).
  *
- * A choice is stored with its question and sends nothing to Google. The next
- * call with the same tool and the same arguments carries it to Google and
+ * A QUESTION BELONGS TO ONE CALL TO GOOGLE: the tool server, Google's tool
+ * name and the arguments (Google binds its state to exactly those). A
+ * different call never removes it, so two threads sent to Trash are two
+ * questions, each answered on its own. A choice is stored with its question
+ * and sends nothing to Google. The same call again carries it to Google and
  * removes the question, so a write happens once, on the agent's own call, and
- * never twice. A call of the same tool with different arguments voids the
- * waiting question (Google binds its state to the exact arguments) and asks
- * afresh. **Withdraw** clears a stored choice. A lapsed or refused state is
- * answered by calling again without it, which shows Google's new question.
+ * never twice; before a choice, the same call is told it still waits. If
+ * Google asks again about a call that already waits, the newer state replaces
+ * the older. **Withdraw** clears a stored choice; **Dismiss** removes the
+ * question and sends nothing. A lapsed or refused state is answered by calling
+ * again without it, which shows Google's new question. olai's tool name is
+ * kept only for the person to read on the line.
  *
  * At most {@link MAX_QUESTIONS} wait at once; past that a call that would add
  * one is refused in a sentence. All of it is memory: it goes when the plugin
@@ -99,7 +104,7 @@ export class Refused {
 interface Waiting {
   readonly id: string
   readonly asking: Asking
-  /** The arguments as one string, to recognise the same call again. */
+  /** The call to Google as one string — server, tool and arguments — to recognise it again. */
   readonly key: string
   readonly message: string
   readonly question: string
@@ -119,6 +124,8 @@ export interface Google {
   readonly answer: (id: string, choice: string) => Effect.Effect<void, Refused>
   /** Clear a stored choice. */
   readonly withdraw: (id: string) => Effect.Effect<void, Refused>
+  /** Remove a question, sending nothing to Google. */
+  readonly dismiss: (id: string) => Effect.Effect<void, Refused>
   /** What the browser is shown. */
   readonly current: () => ReadonlyArray<Question>
 }
@@ -129,6 +136,10 @@ export const canonical = (value: unknown): string =>
     typeof held === "object" && held !== null && !Array.isArray(held)
       ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
       : held)
+
+/** ONE CALL TO GOOGLE, as one string: the server, Google's tool and the arguments. */
+export const callKey = (asking: Pick<Asking, "host" | "name" | "arguments">): string =>
+  canonical([asking.host, asking.name, asking.arguments])
 
 export const makeGoogle = (inputs: {
   readonly machine: Pick<AccountMachine, "bearer" | "current" | "granted" | "renew">
@@ -190,7 +201,13 @@ export const makeGoogle = (inputs: {
       case "complete":
         return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
       case "question": {
-        if (waiting.length >= MAX_QUESTIONS) return Effect.fail(new Refused(SAID.tooMany))
+        // ASKED AGAIN ABOUT A CALL THAT ALREADY WAITS: the newer state replaces the older.
+        const older = waiting.find((one) => one.key === key)
+        if (older !== undefined) drop(older)
+        if (waiting.length >= MAX_QUESTIONS) {
+          publish()
+          return Effect.fail(new Refused(SAID.tooMany))
+        }
         waiting.push({
           id: `q${++minted}`,
           asking,
@@ -222,9 +239,9 @@ export const makeGoogle = (inputs: {
   const call = (asking: Asking): Effect.Effect<Result, Refused> =>
     running.withPermit(Effect.gen(function*() {
       yield* admitted(asking.accepts, asking.service)
-      const key = canonical(asking.arguments)
-      const held = waiting.find((one) => one.asking.tool === asking.tool)
-      if (held !== undefined && held.key === key) {
+      const key = callKey(asking)
+      const held = waiting.find((one) => one.key === key)
+      if (held !== undefined) {
         if (held.chosen === null) return yield* Effect.fail(new Refused(SAID.waiting))
         // CARRIED, AND SPENT: the question leaves before the call goes out, so
         // two identical calls in flight cannot both carry the one answer.
@@ -234,11 +251,6 @@ export const makeGoogle = (inputs: {
         // A lapsed or refused state: call again without it, which shows Google's new question.
         const answer = carried.kind === "error" ? yield* sendFresh(asking) : carried
         return yield* settle(asking, key, answer)
-      }
-      if (held !== undefined) {
-        // A CHANGED ARGUMENT VOIDS IT: Google bound the state to the old ones.
-        drop(held)
-        publish()
       }
       return yield* settle(asking, key, yield* sendFresh(asking))
     }))
@@ -296,6 +308,12 @@ export const makeGoogle = (inputs: {
       Effect.flatMap(find(id), (one) =>
         Effect.sync(() => {
           one.chosen = null
+          publish()
+        })),
+    dismiss: (id) =>
+      Effect.flatMap(find(id), (one) =>
+        Effect.sync(() => {
+          drop(one)
           publish()
         })),
     current: shown,

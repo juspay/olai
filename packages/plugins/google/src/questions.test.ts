@@ -84,15 +84,37 @@ test("Don't allow comes back as Google's own sentence, and nothing is added", as
   expect(one.google.current()).toEqual([])
 })
 
-test("a changed argument voids the waiting question: a new one, the old gone, nothing added", async () => {
+test("a changed argument is another call: the old question stays with its answer, a new one is added, nothing is written", async () => {
   const one = await start()
   await run(one.google.call(create(WITH_GUEST)))
   const old = one.google.current()[0]?.id ?? ""
   await Effect.runPromise(one.google.answer(old, "ALLOW_ONCE"))
   expect(failure(await run(one.google.call(create({ ...WITH_GUEST, summary: "order the worktop today" }))))).toBe(SAID.asked)
   expect(added(one)).toBe(0)
-  expect(one.google.current().map((question) => question.id)).not.toContain(old)
+  expect(one.google.current().map((question) => [question.id, question.chosen])).toEqual([[old, "ALLOW_ONCE"], [expect.any(String), null]])
+  // The first call again carries its own answer.
+  expect(Result.isSuccess(await run(one.google.call(create(WITH_GUEST))))).toBe(true)
+  expect(added(one)).toBe(1)
   expect(one.google.current()).toHaveLength(1)
+})
+
+test("the same call asked twice while in flight leaves one question, the newer", async () => {
+  const one = await start()
+  const both = await Promise.all([run(one.google.call(create(WITH_GUEST))), run(one.google.call(create(WITH_GUEST)))])
+  expect(both.map(failure)).toEqual([SAID.asked, SAID.asked])
+  expect(one.google.current()).toHaveLength(1)
+  expect(one.fake.calls()["create_event"]).toBe(2)
+})
+
+test("Dismiss removes a question and sends nothing; the call then asks afresh", async () => {
+  const one = await start()
+  await run(one.google.call(create(WITH_GUEST)))
+  await Effect.runPromise(one.google.dismiss(one.google.current()[0]?.id ?? ""))
+  expect(one.google.current()).toEqual([])
+  expect(one.fake.calls()["create_event"]).toBe(1)
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
+  expect(one.fake.calls()["create_event"]).toBe(2)
+  expect(added(one)).toBe(0)
 })
 
 test("a withdrawn yes is not carried: the identical call is still waiting, and makes no call", async () => {
@@ -189,10 +211,10 @@ test("an answer sent as one server-sent event reads the same", async () => {
 test(`at most ${MAX_QUESTIONS} questions wait; past that a call is refused in a sentence`, async () => {
   const one = await start()
   for (let at = 0; at < MAX_QUESTIONS; at++) {
-    await run(one.google.call({ ...create(WITH_GUEST), tool: `google_test_${at}` }))
+    await run(one.google.call(create({ ...WITH_GUEST, summary: `order part ${at}` })))
   }
   expect(one.google.current()).toHaveLength(MAX_QUESTIONS)
-  expect(failure(await run(one.google.call({ ...create(WITH_GUEST), tool: "google_test_more" })))).toBe(SAID.tooMany)
+  expect(failure(await run(one.google.call(create({ ...WITH_GUEST, summary: "order one more" }))))).toBe(SAID.tooMany)
   expect(one.google.current()).toHaveLength(MAX_QUESTIONS)
 })
 

@@ -62,15 +62,14 @@ test("Don't allow, then the same call: nothing added, and the agent gets Google'
   expect(added(one)).toHaveLength(0)
 })
 
-test("a yes, then the call with one argument changed: nothing added, a new question, the old one gone", async () => {
+test("a yes, then the call with one argument changed: nothing added, the old question stays, a new one is added", async () => {
   const { one, call } = await caller()
   await call("calendar_create", WITH_GUEST)
   const old = one.google.current()[0]?.id
   await choose(one, "ALLOW_ONCE")
   expect(refusal(await call("calendar_create", { ...WITH_GUEST, end: "2026-08-12T11:00:00" }))).toBe(SAID.asked)
   expect(added(one)).toHaveLength(0)
-  expect(one.google.current().map((question) => question.id)).not.toContain(old)
-  expect(one.google.current()).toHaveLength(1)
+  expect(one.google.current().map((question) => [question.id, question.chosen])).toEqual([[old, "ALLOW_ONCE"], [expect.any(String), null]])
 })
 
 test("a yes withdrawn before the agent calls again: nothing added, and the call is asked again", async () => {

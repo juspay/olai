@@ -72,7 +72,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
-[^carried]: Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Don't allow** reaches the agent as Google's own sentence. An **Always allow** choice is kept by Google, not olai. At most twenty questions wait at once, and they are forgotten when the plugin stops.
+[^carried]: Each call Google asks about is its own question: two threads sent to Trash are two. Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Dismiss** removes a question and sends nothing. **Don't allow** reaches the agent as Google's own sentence. Google keeps an **Always allow**, not olai. At most twenty wait at once, and they are forgotten when the plugin stops.
 
 [^retry]: A brief outage at Google or on the network keeps your connection, and so does a request Google leaves unanswered for thirty seconds: olai retries by itself after thirty seconds, doubling the wait up to ten minutes. While the old token is still valid the line stays connected and says what it is retrying.
 

@@ -81,6 +81,24 @@ test("Trash is always a question with no always-allow; the thread stays in the i
   expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
 })
 
+test("Trash for two threads is two questions; each answer moves its own thread, and neither is lost", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
+  expect(refusal(await call("mail_trash", { thread: "t-plans" }))).toBe(SAID.asked)
+  const [forA, forB] = one.google.current()
+  expect(one.google.current()).toHaveLength(2)
+  await Effect.runPromise(one.google.answer(forA!.id, "ALLOW_ONCE"))
+  await Effect.runPromise(one.google.answer(forB!.id, "ALLOW_ONCE"))
+  reply(await call("mail_trash", { thread: "t-delivery" }))
+  expect(labelsOf(one, "t-delivery")).toEqual(["TRASH"])
+  expect(labelsOf(one, "t-plans")).toEqual(["INBOX", "UNREAD"])
+  expect(one.google.current().map((question) => [question.id, question.chosen])).toEqual([[forB!.id, "ALLOW_ONCE"]])
+  reply(await call("mail_trash", { thread: "t-plans" }))
+  expect(labelsOf(one, "t-plans")).toEqual(["UNREAD", "TRASH"])
+  expect(one.google.current()).toEqual([])
+  expect(one.fake.calls()["trash_thread"]).toBe(4)
+})
+
 test("many at once by query: the preview writes nothing, its code applies it, and a mailbox changed in between refuses it", async () => {
   const { one, call } = await caller(asMail)
   const preview = reply(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:inbox -label:kitchen" }))

@@ -59,7 +59,7 @@ const NOT_FOR_AGENTS = " Google leaves out, or refuses, a file it will not hand 
 const download = (input: { readonly file: string; readonly as?: string; readonly filename?: string }, context: ToolContext) =>
   Effect.gen(function*() {
     const details = yield* context.google.call({
-      tool: "google_drive_download (read)",
+      tool: "google_drive_download",
       host: context.service.host,
       name: "get_file_metadata",
       arguments: { fileId: input.file, excludeContentSnippets: true },

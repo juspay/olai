@@ -3,6 +3,9 @@
  * tool, Google's message, Google's question, and one button for each choice
  * Google offered, in Google's words. After a choice the line shows it and
  * **Withdraw**, until the agent's next identical call carries it to Google.
+ * **Dismiss** removes a question and sends nothing: more than one can wait,
+ * one for each call Google asked about, and each leaves only when its call
+ * comes back or the person dismisses it.
  *
  * Google's message is Markdown somebody else wrote, so it is drawn with olai's
  * sanitising Markdown renderer and never set as HTML. A press stores a choice
@@ -23,6 +26,7 @@ export interface QuestionClient {
     readonly question: {
       readonly answer: (input: { readonly id: string; readonly choice: string }) => Effect.Effect<unknown, unknown>
       readonly withdraw: (input: { readonly id: string }) => Effect.Effect<unknown, unknown>
+      readonly dismiss: (input: { readonly id: string }) => Effect.Effect<unknown, unknown>
     }
   }
 }
@@ -57,7 +61,13 @@ function OneQuestion(props: { readonly question: Question; readonly client: Ques
   return (
     <div class="flex flex-col gap-1 rounded-control border border-rule p-2" data-testid={TESTID.googleQuestion}
       data-google-tool={props.question.tool} data-google-chosen={props.question.chosen ?? undefined}>
-      <p class="text-label text-muted"><code>{props.question.tool}</code></p>
+      <div class="flex items-center justify-between gap-1.5">
+        <p class="text-label text-muted"><code>{props.question.tool}</code></p>
+        <button type="button" class={button} disabled={busy()} data-testid={TESTID.googleDismiss}
+          onClick={() => press(() => props.client.procedures.question.dismiss({ id: props.question.id }))}>
+          Dismiss
+        </button>
+      </div>
       <Markdown source={props.question.message} from="" class="olai-md-compact text-label" />
       <p class="text-label font-medium">{props.question.question}</p>
       <Show when={props.question.chosen === null} fallback={

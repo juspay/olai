@@ -69,6 +69,27 @@ Then("the Google line asks nothing", async function (this: OlaiWorld) {
   await this.waitUntil(async () => (await row.locator(attr("data-testid", TESTID.googleQuestion)).count()) === 0, "no question on the Google line")
 })
 
+/** Questions told apart by Google's own words, for when two are about the same tool. */
+const questionSaying = async (world: OlaiWorld, words: string) =>
+  (await world.showPluginRow("google")).locator(attr("data-testid", TESTID.googleQuestion)).filter({ hasText: words })
+
+Then("the Google line holds {int} question(s)", async function (this: OlaiWorld, count: number) {
+  const row = await this.showPluginRow("google")
+  await this.waitUntil(async () => (await row.locator(attr("data-testid", TESTID.googleQuestion)).count()) === count, `${count} questions on the Google line`)
+})
+
+When("I choose {string} on the Google question that says {string}", async function (this: OlaiWorld, label: string, words: string) {
+  const question = await questionSaying(this, words)
+  await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
+  await this.waitUntil(async () => (await question.getAttribute("data-google-chosen")) !== null, `a choice on the question saying ${words}`)
+})
+
+When("I dismiss the Google question that says {string}", async function (this: OlaiWorld, words: string) {
+  const question = await questionSaying(this, words)
+  await this.press(question.locator(attr("data-testid", TESTID.googleDismiss)))
+  await this.waitUntil(async () => (await question.count()) === 0, `the question saying ${words} to be gone`)
+})
+
 // ── the fake's record ─────────────────────────────────────────────────
 
 Then("the fake Google received {int} {word} call(s)", function (this: OlaiWorld, count: number, tool: string) {

@@ -130,6 +130,7 @@ export default definePlugin({
           question: {
             answer: ({ input }) => asRefusal(calls.answer(input.id, input.choice)).pipe(Effect.as({})),
             withdraw: ({ input }) => asRefusal(calls.withdraw(input.id)).pipe(Effect.as({})),
+            dismiss: ({ input }) => asRefusal(calls.dismiss(input.id)).pipe(Effect.as({})),
           },
         },
       } satisfies ImplementSurfaceDeps<typeof surface.spec>,
