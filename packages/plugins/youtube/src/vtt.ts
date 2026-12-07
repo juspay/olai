@@ -1,0 +1,49 @@
+/**
+ * WEBVTT TO PLAIN TEXT: what was said, one line per caption line, nothing else.
+ *
+ * Dropped: the `WEBVTT` header block (with YouTube's `Kind:` and `Language:`
+ * lines), `NOTE`, `STYLE` and `REGION` blocks, cue identifiers, timing lines,
+ * every inline tag (`<c>`, `<00:00:01.000>`, `<v Speaker>`) and blank lines.
+ * Character references are decoded.
+ *
+ * YouTube's automatic captions roll: each cue repeats the line before it, and
+ * between two cues a ten-millisecond cue repeats it again. So a line equal to
+ * the last one kept is a repeat, and is dropped. Written captions do not roll,
+ * and a speaker who really says the same line twice in a row loses one copy,
+ * which is the price of reading the automatic ones at all.
+ */
+
+const ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: "\"",
+  apos: "'",
+  nbsp: " ",
+  lrm: "",
+  rlm: "",
+}
+
+const decode = (text: string): string =>
+  text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name: string) => {
+    if (name.startsWith("#x") || name.startsWith("#X")) return String.fromCodePoint(Number.parseInt(name.slice(2), 16))
+    if (name.startsWith("#")) return String.fromCodePoint(Number.parseInt(name.slice(1), 10))
+    return Object.hasOwn(ENTITIES, name) ? ENTITIES[name]! : whole
+  })
+
+export const vttToText = (vtt: string): string => {
+  const kept: Array<string> = []
+  const blocks = vtt.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/)
+  for (const block of blocks) {
+    const lines = block.split("\n").filter((line) => line.trim() !== "")
+    const timing = lines.findIndex((line) => line.includes("-->"))
+    // The header, NOTE, STYLE and REGION blocks carry no timing line; a cue
+    // always does, with its identifier (if any) before it.
+    if (timing === -1) continue
+    for (const line of lines.slice(timing + 1)) {
+      const text = decode(line.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim()
+      if (text !== "" && text !== kept.at(-1)) kept.push(text)
+    }
+  }
+  return kept.join("\n")
+}
