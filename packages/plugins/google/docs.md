@@ -26,6 +26,14 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 | `No Google account` | No account is connected. Connect one from the plugins panel. |
 | `Google error` | Something needs attention. The tip and the line say what. |
 
+## What an agent can do with your calendar
+
+A conversation gets four Calendar tools while the plugin is on: list your calendars, list a calendar's events, read one event, and search.[^tools] Every call leaves one line under it in the conversation, such as `3 events · 2026-08-12`.[^story]
+
+## When Google asks you first
+
+Google may answer a call with a question for you instead of a result. The agent is told to wait, and the `google` line moves under **Needs attention**, showing Google's message and one button for each of Google's choices.[^asks] Choose one, and the agent's next identical call takes your answer to Google.[^carried]
+
 ## When something goes wrong
 
 The `google` line in the **Plugins** panel says what happened. A brief outage heals itself.[^retry] When Google stops accepting the connection, or you left a permission unticked, the line says so and offers **Reconnect**.[^reconnect] **Disconnect** signs olai out.[^disconnect]
@@ -44,11 +52,33 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
+[^tools]: The tools are `google_calendar_list`, `google_calendar_events`, `google_calendar_event` and `google_calendar_search`, listed in the closed block at the foot of this page. With no account connected, or the calendar permission not granted, each refuses with a sentence saying where to fix it, and nothing is sent to Google. A call happens only when an agent makes one.
+
+[^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. A refused call shows the refusal's own sentence.
+
+[^asks]: Google decides when to ask, on its own servers. By default it asks before reading an event that somebody outside your organization owns. Google's message is drawn as text, never as a web page.
+
+[^carried]: Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Don't allow** reaches the agent as Google's own sentence. An **Always allow** choice is kept by Google, not olai. At most twenty questions wait at once, and they are forgotten when the plugin stops.
+
 [^retry]: A brief outage at Google or on the network keeps your connection: olai retries by itself after thirty seconds, doubling the wait up to ten minutes. While the old token is still valid the line stays connected and says what it is retrying.
 
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. Google may end a sign-in after seven days while your project counts as being in testing. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 
 [^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai. It is forgotten even when Google cannot be reached.
+
+<details>
+<summary>The Calendar tools, and what each takes</summary>
+
+| Tool | What it does | What it takes |
+| --- | --- | --- |
+| `google_calendar_list` | lists your calendars, each with its id | nothing |
+| `google_calendar_events` | lists one calendar's events | `calendar`, `start`, `end`, `zone`, `text`, `order`, `max` (at most 50), `page` |
+| `google_calendar_event` | reads one event | `calendar`, `event` |
+| `google_calendar_search` | searches your primary calendar by words | `text`, `max` (at most 50), `page` |
+
+Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. An argument not in this table is refused before anything is sent to Google.
+
+</details>
 
 <details>
 <summary>What olai keeps, and the variable for tests</summary>

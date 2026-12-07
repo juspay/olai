@@ -1849,6 +1849,16 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     reply(id, { stopReason: "end_turn" })
     return
   }
+  // ONE TOOL BY ITS NAME, with its arguments as JSON: what any agent does with
+  // a tool a row registers, for scenarios that name the exact call. The answer
+  // comes back as prose, as the mail verbs' do.
+  const named = /^call tool (\S+) with (\{.*\})$/.exec(mailWords)
+  if (named) {
+    const answer = await useTool(named[1]!, JSON.parse(named[2]!) as Record<string, unknown>)
+    say("```json\n" + JSON.stringify(answer) + "\n```")
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
   const mailCall = (() => {
     const draft = /^draft mail to (.+?) subject (.+?) saying ([\s\S]+?)(?: attaching ([^\n]+))?$/.exec(mailWords)
     if (draft) return { name: "draft", args: { to: [draft[1]!], subject: draft[2]!.replace(/\\n/g, "\n"), body: draft[3], ...attaching(draft[4]) } }

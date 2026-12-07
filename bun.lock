@@ -515,6 +515,7 @@
       },
       "devDependencies": {
         "@olai/tests": "workspace:*",
+        "olai-plugin-chat": "workspace:*",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-plugin-inspector": "workspace:*",
       },

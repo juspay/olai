@@ -32,11 +32,12 @@
     "@olai/format": "workspace:*",
     "@olai/effect-cordis": "workspace:*"
   },
-  "//devDependencies": "`olai-plugin-layout` and `olai-plugin-plugin-inspector` for their slot CONTRACTS only, the declarations that make `app.header` and `plugins.row` names the compiler knows. `@olai/tests` is the e2e harness the feature files under `e2e/` are written against.",
+  "//devDependencies": "`olai-plugin-layout`, `olai-plugin-plugin-inspector` and `olai-plugin-chat` for their slot CONTRACTS only, the declarations that make `app.header`, `plugins.row` and `tool.reply` names the compiler knows. `@olai/tests` is the e2e harness the feature files under `e2e/` are written against.",
   "devDependencies": {
     "@olai/tests": "workspace:*",
     "olai-plugin-layout": "workspace:*",
-    "olai-plugin-plugin-inspector": "workspace:*"
+    "olai-plugin-plugin-inspector": "workspace:*",
+    "olai-plugin-chat": "workspace:*"
   },
   "olai": {
     "contracts": [

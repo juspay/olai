@@ -3,7 +3,7 @@ import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect"
 
 import { EVENTS, type Session, session } from "./google.testlib.ts"
 import type { Poster } from "./post.ts"
-import { type Service, tool } from "./services.ts"
+import { type Service, tool } from "./service.ts"
 import { makeTools, STOPPED } from "./tools.ts"
 
 const opened: Session[] = []

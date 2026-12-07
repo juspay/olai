@@ -11,11 +11,13 @@
   "markdown": {
     "src/browser/Questions.tsx": 2
   },
-  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, and Google's own tool `search_events`.",
+  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, and Google's own tool `search_events`, which olai offers as `google_calendar_search`.",
   "search": {
     "src/account.ts": 1,
     "src/appliance/testlib/fake-calendar.ts": 1,
     "src/appliance/testlib/fake-google.ts": 2,
+    "src/calendar/story.ts": 1,
+    "src/calendar/tools.ts": 8,
     "src/oauth.ts": 2
   }
 }

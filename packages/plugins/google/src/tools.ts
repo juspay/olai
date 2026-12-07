@@ -15,7 +15,7 @@ import { calls, type Tool } from "@olai/ops"
 import { Effect, Exit, Fiber, Result } from "effect"
 
 import { type Google, Refused } from "./questions.ts"
-import type { Service, ToolSpec } from "./services.ts"
+import type { Service, ToolSpec } from "./service.ts"
 import { name } from "./wire.ts"
 
 /** The sentence a call cut by the plugin stopping answers with. */

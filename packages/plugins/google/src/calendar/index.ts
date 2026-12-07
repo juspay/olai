@@ -8,7 +8,8 @@
  * permissions it accepts at its foot (Google's Calendar MCP reference).
  */
 
-import type { Service } from "../services.ts"
+import type { Service } from "../service.ts"
+import { readTools } from "./tools.ts"
 
 export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 export const CALENDAR_LIST = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
@@ -18,5 +19,5 @@ export const calendar: Service = {
   label: "Calendar",
   host: "calendarmcp",
   permissions: [EVENTS, CALENDAR_LIST],
-  tools: [],
+  tools: [...readTools],
 }

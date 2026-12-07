@@ -16,12 +16,14 @@ import { Effect } from "effect"
 // THE DECLARATIONS ONLY: the slot names below are checked against the tables
 // these merge in. Registering is by name, so no value is imported.
 import type {} from "olai-plugin-layout/slots"
+import type {} from "olai-plugin-chat/slots"
 import type {} from "olai-plugin-plugin-inspector/slots"
 
 import { GoogleQuestions, type QuestionClient, questionsNeedYou } from "./browser/Questions.tsx"
 import { GoogleReadout } from "./browser/Readout.tsx"
 import { connectNeeded, type GoogleClient, GoogleRow } from "./browser/Row.tsx"
 import { googleSaid } from "./browser/said.ts"
+import { story } from "./browser/story.tsx"
 import { type Account, GOOGLE_UNCONNECTED, name, NO_QUESTIONS, type Question, surface } from "./wire.ts"
 
 export { name, surface }
@@ -61,6 +63,9 @@ export default definePlugin({
       body: () => <GoogleReadout app={bar} account={owned.account} />,
       status: () => googleSaid(owned.account()),
     })
+
+    /** THE STORY LINE under each call of this plugin's tools in a conversation. */
+    yield* slots.register("tool.reply", { fileOf: () => null, story })
 
     /** THE ROW'S OWN FACE: filed under **Needs attention** while a press of
      *  Connect is what the account needs, or a question of Google's waits for

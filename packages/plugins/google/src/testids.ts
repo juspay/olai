@@ -7,6 +7,9 @@
  */
 
 export const TESTID = {
+  /** THE STORY LINE under a tool call: `data-google-story` is olai's tool word
+   *  (`calendar_events`) or `refused`. */
+  googleStory: "google-story",
   /** THE HEADER LINE: `data-google` is `absent` / `connected` / `fault`, and
    *  `data-address` the connected address. */
   google: "google",
