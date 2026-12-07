@@ -8,11 +8,10 @@
  * `/#<id>` reveals a row in it, whoever sits here, and with the seat empty
  * every route goes to the content handlers as it always did.
  */
+import { isFrontPage } from "./index.ts"
 import type { Route } from "./routes.ts"
 
-/** The bare `/`: no address, no filter, nothing to reveal. */
-export const isFrontPage = (route: Route): boolean =>
-  route.kind === "at" && route.address === null && route.filter === undefined && route.reveal !== true
+export { isFrontPage }
 
 /** The occupant that draws this route, or `undefined` when the content
  *  handlers do. */

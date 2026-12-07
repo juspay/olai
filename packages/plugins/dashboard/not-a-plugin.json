@@ -1,0 +1,6 @@
+{
+  "//sidebar": "The browser half registers its door in the sidebar's `sidebar.entry` slot, by that slot's name.",
+  "sidebar": {
+    "src/browser.tsx": 1
+  }
+}

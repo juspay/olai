@@ -70,6 +70,7 @@
         "olai-plugin-claude": "workspace:*",
         "olai-plugin-codex": "workspace:*",
         "olai-plugin-csv": "workspace:*",
+        "olai-plugin-dashboard": "workspace:*",
         "olai-plugin-files": "workspace:*",
         "olai-plugin-git": "workspace:*",
         "olai-plugin-hledger": "workspace:*",
@@ -438,6 +439,26 @@
       },
       "devDependencies": {
         "@olai/surface": "workspace:*",
+        "@olai/tests": "workspace:*",
+      },
+    },
+    "packages/plugins/dashboard": {
+      "name": "olai-plugin-dashboard",
+      "version": "0.1.0",
+      "dependencies": {
+        "@olai/format": "workspace:*",
+        "@olai/plugin-api": "workspace:*",
+        "@olai/ui-primitives": "workspace:*",
+        "@olai/web": "workspace:*",
+        "@solidjs/web": "^2.0.4",
+        "effect": "4.1.5",
+        "olai-plugin-layout": "workspace:*",
+        "olai-plugin-navigation": "workspace:*",
+        "olai-plugin-sidebar": "workspace:*",
+        "olai-plugin-ui-renderer": "workspace:*",
+        "solid-js": "^2.0.4",
+      },
+      "devDependencies": {
         "@olai/tests": "workspace:*",
       },
     },
@@ -2264,6 +2285,8 @@
     "olai-plugin-codex": ["olai-plugin-codex@workspace:packages/plugins/codex"],
 
     "olai-plugin-csv": ["olai-plugin-csv@workspace:packages/plugins/csv"],
+
+    "olai-plugin-dashboard": ["olai-plugin-dashboard@workspace:packages/plugins/dashboard"],
 
     "olai-plugin-files": ["olai-plugin-files@workspace:packages/plugins/files"],
 

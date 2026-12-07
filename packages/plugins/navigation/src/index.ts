@@ -149,6 +149,10 @@ export interface FrontPage {
   readonly Page: (props: { readonly index: number }) => JSX.Element
 }
 export const frontPage = location<FrontPage>("navigation.front-page", "one")
+/** The bare `/`: no address, no filter, nothing to reveal — the one route the
+ *  seat's occupant draws (`./front.ts`). */
+export const isFrontPage = (route: Route): boolean =>
+  route.kind === "at" && route.address === null && route.filter === undefined && route.reveal !== true
 
 /** Content owners offer read-only faces. Highest priority wins; equal priorities
  * are ordered by contribution owner, independent of activation order. Matching

@@ -24,6 +24,7 @@ Each entry says what the word means, what it carries, and what leaving it out co
 | [mark](#mark) | its logo |
 | [`Deliveries`](#deliveries) | sending a message into a conversation with an agent |
 | [`wake`](#wake) | this plugin's wording for the control that turns that on |
+| [`Attention`](#attention) | the lines this plugin hands in for the Now page |
 | [watching](#watching) | being told what happened in a conversation |
 | [local state](#local-state) | one record file and one directory per plugin |
 | [offer](#offer) | a service the plugin provides to other plugins |
@@ -62,6 +63,7 @@ A service is something olai hands a plugin, such as the served directory or the 
 | `Kinds` | teach the directory a word for a kind of property value |
 | `Surfaces` | put this plugin's calls on the connection |
 | `Wakes` | declare the wording of the control that turns delivery on |
+| `Attention` | hand in what is waiting on the person, for the Now page |
 | `Deliveries` | send a message into a conversation |
 | `Watching` | be told what a conversation did |
 | `SessionStart` | be asked a probe each time a conversation opens |
@@ -278,6 +280,22 @@ A service that tells the plugin what happened in a conversation: a message of it
 One record file per plugin and served directory, kept where olai keeps machine-local state rather than in the served directory. Core owns its path and writes saves one after another, and each save finishes with the result of its write.
 
 `LocalState.directory` is a directory beside that record, for state that is a tree of files another program writes. Olai creates it readable by its owner only, marks it with the served path, refuses it if it belongs to another path, and deletes it with the records when that path stops being served. What goes inside it is the plugin's business. It fails rather than hand back a path it could not keep private.
+
+### `Attention`
+
+Hands in what is waiting on the person, for the Now page ([../plugins/dashboard.md](../plugins/dashboard.md)). Core always provides it.
+
+```ts
+yield* (yield* Attention).register({
+  said: "Plants",                        // the heading
+  order: 50,                             // lower first; ties in registry order
+  href: "/plants.olai",                  // where the whole list is
+  read: (day) => Effect.succeed({ items: [{ id: "tomatoes", label: "Water the tomatoes" }] }),
+})
+```
+
+- One list per plugin, which leaves with it. A second `register` is refused.
+- `read` never fails: a source that cannot read answers one `notice` item saying so. Run `changed` when it may have moved.
 
 ### offer
 

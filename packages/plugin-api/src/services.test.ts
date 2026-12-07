@@ -39,6 +39,7 @@ import {
   Vault,
   vaultEvents,
   Wakes,
+  Attention,
   Watching,
 } from "./services.ts"
 import type { Configuration } from "./configuration.ts"
@@ -1226,4 +1227,68 @@ test("the configuration broker follows a reader through absence, a revision and 
     // what makes the absence safe for a follower that keeps its last value.
     yield* mountPlugin(plugins.host, reader(row("off")))
     expect((yield* Queue.take(seen))?.rows.get("git")?.config.commit).toBe("off")
+  }))))
+
+/**
+ * WHAT IS WAITING, as a reader sees it: each source stamped with the plugin
+ * that handed it in, in `order` and then bundle order, and a pulse when one
+ * arrives, says it changed, or leaves with its plugin.
+ */
+test("an attention source is stamped, ordered, pulses, and leaves with its plugin", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const RANK: Record<string, number> = { journal: 0, chat: 1, mail: 2 }
+    const plugins = yield* runtime({ rank: (plugin) => RANK[plugin] ?? 99 })
+    let attention: Attention | undefined
+    yield* mountPlugin(plugins.host, definePlugin({
+      name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+    }))
+    const pulses = yield* Queue.unbounded<void>()
+    yield* Effect.forkScoped(Stream.runForEach(attention!.changes, () => Queue.offer(pulses, undefined)))
+    yield* Queue.take(pulses)
+    const changes: Record<string, Effect.Effect<void>> = {}
+    const source = (name: string, order: number, label: string) => definePlugin({
+      name, needs: [Attention], apply: Effect.gen(function*() {
+        const { changed } = yield* (yield* Attention).register({
+          said: name, order, read: (day) => Effect.succeed({ items: [{ id: "a", label: `${label} ${day}` }] }),
+        })
+        changes[name] = changed
+      }),
+    })
+    const mail = yield* mountPlugin(plugins.host, source("mail", 10, "unread"))
+    yield* Queue.take(pulses)
+    yield* mountPlugin(plugins.host, source("chat", 10, "waiting"))
+    yield* Queue.take(pulses)
+    yield* mountPlugin(plugins.host, source("journal", 20, "late"))
+    yield* Queue.take(pulses)
+    // Lower `order` first; equal orders in bundle order, not arrival order.
+    expect(attention!.current().map((one) => [one.plugin, one.said])).toEqual([["chat", "chat"], ["mail", "mail"], ["journal", "journal"]])
+    const held = attention!.current().find((one) => one.plugin === "mail")!
+    expect((yield* held.read("2026-08-12")).items.map((item) => item.label)).toEqual(["unread 2026-08-12"])
+    // A source saying it changed is a pulse, and the table is the same.
+    yield* changes.mail!
+    yield* Queue.take(pulses)
+    expect(attention!.current().length).toBe(3)
+    // Its plugin leaving takes the source out, and a reading of the copy a
+    // reader still holds answers nothing.
+    yield* mail.dispose
+    yield* Queue.take(pulses)
+    expect(attention!.current().map((one) => one.plugin)).toEqual(["chat", "journal"])
+    expect((yield* held.read("2026-08-12")).items).toEqual([])
+  }))))
+
+test("a plugin's second attention source is refused in words that say so", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    let attention: Attention | undefined
+    const twice = yield* mountPlugin(plugins.host, definePlugin({
+      name: "mail", needs: [Attention], apply: Effect.gen(function*() {
+        attention = yield* Attention
+        const reading = { said: "Mail", order: 1, read: () => Effect.succeed({ items: [] }) }
+        yield* attention.register(reading)
+        yield* attention.register({ ...reading, said: "Mail again" })
+      }),
+    }))
+    const [state, fault] = yield* rowOf(twice)
+    expect(state).toBe("failed")
+    expect(fault).toContain("registered a second attention source")
   }))))

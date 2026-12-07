@@ -83,6 +83,7 @@ import {
   contained,
   type Host,
   openHost,
+  gate,
   offered as readOffered,
   hostChanges,
   closeHost,
@@ -100,7 +101,7 @@ import type { AgentItem } from "@olai/format"
 import type { Ops as Gate } from "@olai/ops"
 import { ConfigurationSource, ConfigurationWatch } from "./configuration.ts"
 export { ConfigurationSource, ConfigurationWatch } from "./configuration.ts"
-import { Deferred, Effect, Exit, Scope, Semaphore, Queue, Stream } from "effect"
+import { Deferred, Effect, Exit, Fiber, Scope, Semaphore, Queue, Stream } from "effect"
 
 import { ownedKey, ownService, type OwnServices } from "./owned.ts"
 import {
@@ -811,6 +812,75 @@ export interface Wakes {
   readonly declared: Effect.Effect<ReadonlyMap<string, Wake>>
 }
 export const Wakes = serviceTag<Wakes>("wakes")
+
+/**
+ * WHAT IS WAITING ON THE PERSON — the lines a plugin hands in, and the table a
+ * reader (the Now page) reads them from.
+ *
+ * Shaped like {@link Wakes}: a plugin registers, the registration is stamped
+ * with its name and ends with its scope, and a reader reads the table. Core
+ * always provides it, so a plugin that registers never waits on whoever reads
+ * it, and a plugin with nobody reading is a plugin whose lines go nowhere.
+ *
+ * A plugin hands in what is waiting, never a judgment of what matters.
+ */
+export interface AttentionItem {
+  /** Stable within its source. */
+  readonly id: string
+  /** The line. */
+  readonly label: string
+  /** Quieter words beside it. */
+  readonly detail?: string
+  /** `/…` or `https://…`; anything else draws no link. */
+  readonly href?: string
+  /** Absent: no mark. */
+  readonly tone?: "alarm" | "notice" | "quiet"
+  /** When: a day (`YYYY-MM-DD`) or an instant. A timeline needs it. */
+  readonly at?: string
+  /** `true`: always shown, whatever a sorting agent composed. */
+  readonly held?: boolean
+  /** For a sorting agent only: never drawn, never sent to a browser. */
+  readonly body?: string
+}
+/** One source's reading. `rest` is the plain list's last line, in the
+ *  plugin's own words. */
+export interface AttentionReading {
+  readonly items: ReadonlyArray<AttentionItem>
+  readonly rest?: string
+}
+export interface AttentionSource {
+  /** The heading. */
+  readonly said: string
+  /** Lower first; ties in bundle order. */
+  readonly order: number
+  /** Where the whole list is. */
+  readonly href?: string
+  /** What is waiting on `day` (`YYYY-MM-DD`). Never fails: a source that cannot
+   *  read answers one `notice` item saying so. */
+  readonly read: (day: string) => Effect.Effect<AttentionReading>
+}
+/** A registration as a reader sees it: stamped with its plugin's name, and its
+ *  `read` gated on that registration, so a reading started after the plugin
+ *  left answers nothing and one already running is cut before the plugin's
+ *  resources close. */
+export interface AttentionEntry extends AttentionSource {
+  readonly plugin: string
+}
+export interface Attention {
+  /** Hand in a source for as long as the calling scope is open. A plugin has
+   *  one. The answer is how the plugin says its reading may have moved; said
+   *  after the registration ended, it says nothing. */
+  readonly register: (source: AttentionSource) =>
+    Effect.Effect<{ readonly changed: Effect.Effect<void> }, never, Scope.Scope>
+  /** Every source registered now, by `order` and then bundle order. */
+  readonly current: () => ReadonlyArray<AttentionEntry>
+  /** A pulse on subscribing, and whenever a source arrives, leaves or says it
+   *  changed. */
+  readonly changes: Stream.Stream<void>
+}
+export const Attention = serviceTag<Attention>("attention")
+/** What a source that has left, or whose reading died, answers. */
+const NOTHING_WAITING: AttentionReading = { items: [] }
 
 /**
  * WHICH ACP ENGINES THIS BUILD CAN SEAT — one registration per engine plugin,
@@ -2021,6 +2091,59 @@ export const openPlugins = (
       current: wakes.read,
     }))
 
+    // WHAT IS WAITING ON THE PERSON ({@link Attention}) — keyed by the plugin
+    // and refused the same way a second wake is. Each registration's `read`
+    // goes through a gate of its own, so a reader holding an old copy of the
+    // table cannot call into a plugin that has left: nothing new starts, and a
+    // reading already running is cut before that plugin's resources close.
+    const attentionListeners = new Set<() => void>()
+    const attentionPulse = () => { for (const notify of attentionListeners) notify() }
+    const sources = registry<string, AttentionEntry>(attentionPulse)
+    const rankOf = config.rank ?? (() => 0)
+    let sortedFrom: ReadonlyMap<string, AttentionEntry> | null = null
+    let sorted: ReadonlyArray<AttentionEntry> = []
+    const attentionChanges = Stream.callback<void>((queue) => Effect.acquireRelease(
+      Effect.sync(() => {
+        const notify = () => { Queue.offerUnsafe(queue, undefined) }
+        attentionListeners.add(notify)
+        notify()
+        return notify
+      }),
+      (notify) => Effect.sync(() => { attentionListeners.delete(notify) }),
+    ), { bufferSize: 1, strategy: "sliding" })
+    yield* provide(host, Attention, (plugin) => ({
+      register: (source) => Effect.gen(function*() {
+        const shut = yield* gate(plugin, "an attention source")
+        const entry: AttentionEntry = {
+          plugin,
+          said: source.said,
+          order: source.order,
+          ...(source.href === undefined ? {} : { href: source.href }),
+          read: (day) => shut.through(
+            Effect.catchCause(
+              Effect.suspend(() => source.read(day)),
+              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), NOTHING_WAITING),
+            ),
+            (started) => started === undefined
+              ? Effect.succeed(NOTHING_WAITING)
+              : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : NOTHING_WAITING),
+          ),
+        }
+        yield* sources.claim(plugin, entry, () =>
+          `plugins: "${plugin}" registered a second attention source — a plugin hands in `
+            + "one list, and the second would silently replace the first.")
+        return { changed: Effect.sync(() => { if (sources.read().get(plugin) === entry) attentionPulse() }) }
+      }),
+      current: () => {
+        const table = sources.read()
+        if (table !== sortedFrom) {
+          sortedFrom = table
+          sorted = [...table.values()].sort((a, b) => a.order - b.order || rankOf(a.plugin) - rankOf(b.plugin))
+        }
+        return sorted
+      },
+      changes: attentionChanges,
+    }))
 
     // This table reports ownership; Cordis itself refuses duplicate providers.
     const offered = new Map<string, { readonly plugin: string }>()
@@ -2317,6 +2440,7 @@ export const SERVICES = [
   Kinds,
   Surfaces,
   Wakes,
+  Attention,
   Agents,
   AgentFetching,
   Watching,
