@@ -44,8 +44,7 @@ export const mailStory = (word: string, reply: Record<string, unknown>): Story |
     const said = ["applied", "unchanged", "failed", "skipped"].flatMap((key) => typeof counts[key] === "number" && counts[key] > 0 ? [`${counts[key]} ${key}`] : [])
     return { kind: word, text: [reply["action"], ...said].join(" · ") }
   }
-  const content = reply["structuredContent"]
-  if (!isRecord(content)) return null
+  const content = reply
   switch (word) {
     case "mail_draft":
     case "mail_draft_update": {

@@ -36,11 +36,6 @@ export const ACCEPTS = {
 export const gmail = (context: ToolContext, tool: string, name: string, args: Readonly<Record<string, unknown>>, accepts: ReadonlyArray<string>): Effect.Effect<Result, Refused> =>
   context.google.call({ tool, host: context.service.host, name, arguments: args, accepts, service: context.service.label })
 
-const structured = (result: Result): Readonly<Record<string, unknown>> => {
-  const content = result["structuredContent"]
-  return isRecord(content) ? content : {}
-}
-
 interface Label {
   readonly id: string
   readonly name: string
@@ -55,7 +50,7 @@ const labelsOf = (content: Readonly<Record<string, unknown>>): ReadonlyArray<Lab
 export const labels = (context: ToolContext, tool: string) => {
   const held = context.held("mail.labels", () => ({ permit: Semaphore.makeUnsafe(1), list: undefined as ReadonlyArray<Label> | undefined }))
   const refresh = Effect.map(gmail(context, `${tool} (read)`, "list_labels", {}, ACCEPTS.labels), (result) => {
-    held.list = labelsOf(structured(result))
+    held.list = labelsOf(result)
   })
   const find = (name: string) => held.list?.find((one) => one.name.toLowerCase() === name.toLowerCase())
   return {
@@ -86,7 +81,7 @@ export interface Standing {
 /** Read a thread's subject and labels (`get_thread`, `MINIMAL`). */
 export const standing = (context: ToolContext, tool: string, thread: string): Effect.Effect<Standing, Refused> =>
   Effect.map(gmail(context, `${tool} (read)`, "get_thread", { threadId: thread, messageFormat: "MINIMAL" }, ACCEPTS.read), (result) => {
-    const content = structured(result)
+    const content = result
     const messages = (Array.isArray(content["messages"]) ? content["messages"] : []).filter(isRecord)
     const first = messages[0]
     return {

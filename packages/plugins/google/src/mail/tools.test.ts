@@ -31,7 +31,7 @@ const caller = toolCaller([mail], opened)
 const asMail = { scopes: [MODIFY] }
 
 const subjects = (outcome: Parameters<typeof reply>[0]): ReadonlyArray<string> => {
-  const content = reply(outcome)["structuredContent"] as { threads: ReadonlyArray<{ messages: ReadonlyArray<{ subject: string }> }> }
+  const content = reply(outcome) as { threads: ReadonlyArray<{ messages: ReadonlyArray<{ subject: string }> }> }
   return content.threads.map((thread) => thread.messages[0]!.subject)
 }
 
@@ -54,7 +54,7 @@ test("a search passes Gmail's query as written, and pages with Google's token", 
   const { call } = await caller(asMail)
   expect(subjects(await call("mail_search", { query: "from:bob@olai.example.com" }))).toEqual(["worktop quote", "cabinets delivery"])
   const first = reply(await call("mail_search", { query: "in:anywhere", max: 3 }))
-  const content = first["structuredContent"] as { threads: ReadonlyArray<unknown>; nextPageToken: string }
+  const content = first as { threads: ReadonlyArray<unknown>; nextPageToken: string }
   expect(content.threads).toHaveLength(3)
   expect(subjects(await call("mail_search", { query: "in:anywhere", max: 3, page: content.nextPageToken }))).toEqual(["fitting date", "old newsletter"])
   expect(storyOf(first)).toEqual({ kind: "mail_search", text: "3 threads" })
@@ -63,7 +63,7 @@ test("a search passes Gmail's query as written, and pages with Google's token", 
 test("reading a thread answers its messages and the attachments they list", async () => {
   const { call } = await caller(asMail)
   const thread = reply(await call("mail_thread", { thread: "t-quote" }))
-  const [message] = (thread["structuredContent"] as { messages: ReadonlyArray<Record<string, unknown>> }).messages
+  const [message] = (thread as { messages: ReadonlyArray<Record<string, unknown>> }).messages
   expect(message?.["plaintextBody"]).toBe("The quote for the worktop is attached.")
   expect(message?.["attachments"]).toEqual([{ id: "att-quote", mimeType: "application/pdf", filename: "quote.pdf", partId: "1" }])
   expect(storyOf(thread)).toEqual({ kind: "mail_thread", text: "worktop quote · bob@olai.example.com · 1 message" })
@@ -78,11 +78,12 @@ test("a body over 64 KiB is cut on a character boundary with the notice, in the 
     messages: [{ id: "m-long", subject: "the long one", sender: "bob@olai.example.com", toRecipients: [], date: "2026-08-12T10:00:00Z", plaintextBody: long, htmlBody: "<p>short</p>", attachments: [] }],
   })
   const thread = reply(await call("mail_thread", { thread: "t-long" }))
-  const [message] = (thread["structuredContent"] as { messages: ReadonlyArray<Record<string, string>> }).messages
+  const [message] = (thread as { messages: ReadonlyArray<Record<string, string>> }).messages
   expect(message?.["plaintextBody"]).toBe("é".repeat(BODY_LIMIT / 2) + NOTICE)
   expect(message?.["htmlBody"]).toBe("<p>short</p>")
-  const text = (thread["content"] as ReadonlyArray<{ text: string }>)[0]!.text
-  expect(JSON.parse(text)).toEqual(thread["structuredContent"])
+  // ONE COPY: the agent's reply holds the body once, with no second text of it.
+  expect(JSON.stringify(thread).split(NOTICE.trim()).length - 1).toBe(1)
+  expect(thread["content"]).toBeUndefined()
   expect(capped("short")).toBe("short")
 })
 
@@ -173,4 +174,16 @@ test("a service switched off has no tools and its permission is not asked for", 
   expect(calendarOnly).toEqual([calendar])
   expect(permissionsOf(calendarOnly).map((one) => one.scope)).not.toContain(MODIFY)
   expect(permissionsOf(servicesFor({ calendar: false, mail: true, drive: false }))).toEqual([{ service: "Mail", scope: MODIFY }])
+})
+
+test("an answer carried only as text works the same: a thread read, a label write and an attachment save", async () => {
+  const { one, call } = await caller({ ...asMail, fixture: { textOnly: true } })
+  const thread = reply(await call("mail_thread", { thread: "t-quote" }))
+  expect((thread as { messages: ReadonlyArray<{ plaintextBody: string }> }).messages[0]?.plaintextBody).toBe("The quote for the worktop is attached.")
+  expect(storyOf(thread)).toEqual({ kind: "mail_thread", text: "worktop quote · bob@olai.example.com · 1 message" })
+  const labelled = reply(await call("mail_label", { thread: "t-quote", add: ["waiting"] }))
+  expect(labelled).toMatchObject({ labels: ["INBOX", "UNREAD", "waiting"] })
+  expect(one.fake.gmail.threads().find((each) => each.id === "t-quote")?.labelIds).toEqual(["INBOX", "UNREAD", "Label_1"])
+  const saved = reply(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))
+  expect(new Uint8Array(readFileSync(saved["path"] as string))).toEqual(QUOTE_PDF)
 })

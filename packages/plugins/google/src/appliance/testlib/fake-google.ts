@@ -59,6 +59,8 @@ export interface FakeGoogleInput {
   readonly sse?: boolean
   /** `false`: no always-allow choice is offered, as under an administrator's rule. */
   readonly persistent?: boolean
+  /** Results carry their answer only as JSON in the text part, with no structured object. */
+  readonly textOnly?: boolean
 }
 
 /** One request this fake was handed, kept verbatim. */
@@ -146,6 +148,7 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
   const toolServer = makeToolServer({ calendarmcp: calendar.tools, gmailmcp: gmail.tools, drivemcp: drive.drive, docsmcp: drive.docs }, tokens, {
     sse: () => fixture.sse === true,
     persistent: () => fixture.persistent !== false,
+    textOnly: () => fixture.textOnly === true,
   })
 
   const refuses = (said: string): Response =>

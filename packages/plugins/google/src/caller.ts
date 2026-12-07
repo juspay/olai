@@ -165,11 +165,37 @@ export const answerOf = (answered: { readonly status: number; readonly type: str
   return { kind: "complete", result }
 }
 
-/** The sentence of a result Google marked `isError`, from its text content. */
-export const sentenceOf = (result: Readonly<Record<string, unknown>>): string => {
+/** The text parts of a result, joined. */
+const textOf = (result: Readonly<Record<string, unknown>>): string => {
   const content = result["content"]
   const texts = Array.isArray(content)
     ? content.flatMap((part) => isRecord(part) && part["type"] === "text" && typeof part["text"] === "string" ? [part["text"]] : [])
     : []
-  return texts.join(" ").trim() || "Google refused the call and gave no reason"
+  return texts.join("\n")
+}
+
+/**
+ * WHAT GOOGLE ANSWERED, READ ONCE — the one reader every tool, story and check
+ * goes through. A tool result may carry its answer as a structured object
+ * (`structuredContent`), as JSON in its text part, or both; Google's pages show
+ * the answer's fields but not which. So: the structured object when it is
+ * there, otherwise the JSON object in the text, otherwise the text itself as
+ * `{ text }`. The agent is handed this, once.
+ */
+export const contentOf = (result: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
+  const structured = result["structuredContent"]
+  if (isRecord(structured)) return structured
+  const text = textOf(result)
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (isRecord(parsed)) return parsed
+  } catch {
+    // Not JSON: the text is the answer.
+  }
+  return { text }
+}
+
+/** The sentence of a result Google marked `isError`, from its text content. */
+export const sentenceOf = (result: Readonly<Record<string, unknown>>): string => {
+  return textOf(result).replace(/\n/g, " ").trim() || "Google refused the call and gave no reason"
 }

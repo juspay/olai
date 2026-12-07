@@ -39,8 +39,7 @@ test("a private event is added with no question, and the result is Google's own"
   const outcome = await run(one.google.call(create(PRIVATE)))
   expect(Result.isSuccess(outcome)).toBe(true)
   if (Result.isSuccess(outcome)) {
-    expect(outcome.success["resultType"]).toBe("complete")
-    expect(outcome.success["structuredContent"]).toMatchObject({ summary: "order the worktop", id: "created-1" })
+    expect(outcome.success).toMatchObject({ summary: "order the worktop", id: "created-1" })
   }
   expect(added(one)).toBe(1)
   expect(one.google.current()).toEqual([])

@@ -57,9 +57,8 @@ export const digest = (address: string, since: string, rows: ReadonlyArray<Arriv
 ].join("\n")
 
 /** The threads of one search, each at its newest message's time. */
-const arrivalsOf = (result: Readonly<Record<string, unknown>>): ReadonlyArray<Arrival> => {
-  const content = result["structuredContent"]
-  const threads = isRecord(content) && Array.isArray(content["threads"]) ? content["threads"].filter(isRecord) : []
+const arrivalsOf = (content: Readonly<Record<string, unknown>>): ReadonlyArray<Arrival> => {
+  const threads = Array.isArray(content["threads"]) ? content["threads"].filter(isRecord) : []
   return threads.flatMap((thread) => {
     const messages = (Array.isArray(thread["messages"]) ? thread["messages"] : []).filter(isRecord)
     const dated = messages.filter((one) => typeof one["date"] === "string").sort((a, b) => String(b["date"]).localeCompare(String(a["date"])))

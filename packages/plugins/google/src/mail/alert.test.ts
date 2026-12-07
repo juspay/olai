@@ -26,8 +26,8 @@ const CONNECTED = "2026-08-12T07:00:00.000Z"
 const record = { refreshToken: "1//rt", address: ADDRESS, scope: "openid email", connectedAt: CONNECTED }
 
 /** One alert over one mailbox: `on` is whether the conversation has the switch on. */
-const bench = async (over: { readonly stored?: boolean; readonly door?: ReturnType<typeof doorOver> } = {}) => {
-  const one = await session({ scopes: [MODIFY] })
+const bench = async (over: { readonly stored?: boolean; readonly door?: ReturnType<typeof doorOver>; readonly textOnly?: boolean } = {}) => {
+  const one = await session({ scopes: [MODIFY], fixture: { textOnly: over.textOnly === true } })
   opened.push(one)
   const door = over.door ?? doorOver(over.stored === false ? null : record)
   const memory = Effect.runSync(openMemory(door.door, () => undefined))
@@ -155,4 +155,13 @@ test("with no account the conversation is told once, and Google is not called", 
   await b.check()
   expect(b.said.map((say) => say())).toEqual([NO_ACCOUNT])
   expect(b.one.fake.calls()).toEqual({})
+})
+
+test("an answer carried only as text rings the same", async () => {
+  const b = await bench({ textOnly: true })
+  await b.check()
+  expect(b.memory.current()?.mark).toBe("2026-08-12T08:15:00Z")
+  arrive(b.one, "t-oak", "oak samples", "2026-08-12T09:00:00Z")
+  await b.check()
+  expect(b.said.map((say) => say())).toEqual([expect.stringContaining("t-oak (unread)")])
 })

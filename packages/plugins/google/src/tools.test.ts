@@ -55,7 +55,7 @@ test("a call cut by the plugin stopping aborts its request and answers that Goog
   expect(one.fake.calendar.events().filter((event) => event.id.startsWith("created-"))).toHaveLength(0)
 })
 
-test("a reply is Google's result as it came, plus the word its story reads", async () => {
+test("a reply is Google's answer read once, plus the word its story reads", async () => {
   const one = await session()
   opened.push(one)
   const reply = await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
@@ -65,5 +65,5 @@ test("a reply is Google's result as it came, plus the word its story reads", asy
     expect(live.mutates).toBe(true)
     return yield* live.call(undefined as never, { title: "order the worktop" } as never)
   })))
-  expect(reply).toMatchObject({ resultType: "complete", google: "calendar_create", structuredContent: { summary: "order the worktop" } })
+  expect(reply).toMatchObject({ google: "calendar_create", summary: "order the worktop" })
 })

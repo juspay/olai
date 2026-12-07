@@ -12,7 +12,6 @@
 
 import { Effect, Schema } from "effect"
 
-import { isRecord } from "../json.ts"
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
 import { Refused, type Result } from "../questions.ts"
 import { own, tool, type ToolContext } from "../service.ts"
@@ -44,22 +43,14 @@ const max = Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetw
 const page = Schema.optionalKey(described("The nextPageToken of the previous answer, for the next page.").check(Schema.isMinLength(1)))
 const optional = <A>(key: string, value: A | undefined): Record<string, A> => value === undefined ? {} : { [key]: value }
 
-/** A result whose structured content is `kept`, its text the same. */
-const restated = (result: Result, kept: Readonly<Record<string, unknown>>): Result => ({ ...result, structuredContent: kept, content: [{ type: "text", text: JSON.stringify(kept) }] })
-
 /** A file read, its text capped. */
-const capFile = (result: Result): Result => {
-  const content = result["structuredContent"]
-  if (!isRecord(content) || typeof content["fileContent"] !== "string") return result
-  return restated(result, { ...content, fileContent: cut(content["fileContent"]) })
-}
+const capFile = (content: Result): Result =>
+  typeof content["fileContent"] === "string" ? { ...content, fileContent: cut(content["fileContent"]) } : content
 
 /** A document read, capped as a file read is: over the cap, the text is cut and stands alone. */
-const capDocument = (result: Result): Result => {
-  const content = result["structuredContent"]
-  if (!isRecord(content)) return result
+const capDocument = (content: Result): Result => {
   const text = JSON.stringify(content)
-  return Buffer.byteLength(text, "utf8") <= READ_LIMIT ? result : restated(result, { truncated: true, text: cut(text) })
+  return Buffer.byteLength(text, "utf8") <= READ_LIMIT ? content : { truncated: true, text: cut(text) }
 }
 
 const NOT_FOR_AGENTS = " Google leaves out, or refuses, a file it will not hand an agent: one under rights management, encrypted on the client, or marked as spam."
@@ -75,7 +66,7 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
       accepts: LISTS,
       service: context.service.label,
     })
-    const about = isRecord(details["structuredContent"]) ? details["structuredContent"] : {}
+    const about = details
     if (Number(about["fileSize"] ?? 0) > MAX_FILE) return yield* Effect.fail(new Refused("This file is over 50 MB, so olai did not download it."))
     const answered = yield* context.google.call({
       tool: "google_drive_download",
@@ -85,7 +76,7 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
       accepts: CONTENT,
       service: context.service.label,
     })
-    const got = isRecord(answered["structuredContent"]) ? answered["structuredContent"] : {}
+    const got = answered
     if (typeof got["content"] !== "string") return yield* Effect.fail(new Refused("Google answered with no file content"))
     const bytes = Buffer.from(got["content"], "base64")
     if (bytes.length > MAX_FILE) return yield* Effect.fail(new Refused("This file is over 50 MB, so olai did not download it."))

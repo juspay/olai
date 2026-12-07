@@ -5,7 +5,6 @@
  */
 
 import type { Story } from "../calendar/story.ts"
-import { isRecord } from "../json.ts"
 import { sizeOf } from "../mail/story.ts"
 
 const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`
@@ -16,8 +15,7 @@ export const driveStory = (word: string, reply: Record<string, unknown>): Story 
       ? { kind: word, text: `${reply["filename"]} · ${sizeOf(reply["bytes"])}` }
       : null
   }
-  const content = reply["structuredContent"]
-  if (!isRecord(content)) return null
+  const content = reply
   switch (word) {
     case "drive_search":
     case "drive_recent": {

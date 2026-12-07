@@ -72,6 +72,8 @@ export interface ToolServerOptions {
   readonly sse: () => boolean
   /** Offer the always-allow choices where Google would. */
   readonly persistent: () => boolean
+  /** Answer with the JSON in the text part only, no `structuredContent`. */
+  readonly textOnly: () => boolean
 }
 
 export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tokens: ReadonlyMap<string, Minted>, options: ToolServerOptions) => {
@@ -92,7 +94,11 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
   const complete = (outcome: Outcome) =>
     "error" in outcome
       ? { resultType: "complete", isError: true, content: [{ type: "text", text: outcome.error }] }
-      : { resultType: "complete", content: [{ type: "text", text: JSON.stringify(outcome.output) }], structuredContent: outcome.output }
+      : {
+        resultType: "complete",
+        content: [{ type: "text", text: JSON.stringify(outcome.output) }],
+        ...(options.textOnly() ? {} : { structuredContent: outcome.output }),
+      }
 
   /** The always-allow keys a call would be covered by. */
   const coveredBy = (name: string, ask: Ask): ReadonlyArray<string> => [

@@ -148,11 +148,10 @@ const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
     return { action: plan.action, threads, counts, stopped: halt.reason }
   })
 
-const summaries = (result: Result) => {
-  const content = result["structuredContent"]
-  const threads = isRecord(content) && Array.isArray(content["threads"]) ? content["threads"].filter(isRecord) : []
+const summaries = (content: Result) => {
+  const threads = Array.isArray(content["threads"]) ? content["threads"].filter(isRecord) : []
   return {
-    more: isRecord(content) && typeof content["nextPageToken"] === "string",
+    more: typeof content["nextPageToken"] === "string",
     threads: threads.flatMap((thread) => {
       if (typeof thread["id"] !== "string") return []
       const first = Array.isArray(thread["messages"]) && isRecord(thread["messages"][0]) ? thread["messages"][0] : {}
@@ -256,7 +255,7 @@ const draft = (args: DraftArgs & { readonly body: string; readonly reply?: strin
     let subject = args.subject
     if (args.reply !== undefined) {
       const answered = yield* gmail(context, `${TOOL_DRAFT} (read)`, "get_message", { messageId: args.reply, messageFormat: "MINIMAL" }, ACCEPTS.read)
-      const message = isRecord(answered["structuredContent"]) ? answered["structuredContent"] : {}
+      const message = answered
       const strings = (key: string) => Array.isArray(message[key]) ? message[key].filter((one: unknown): one is string => typeof one === "string") : []
       const mine = strings("labelIds").includes("SENT")
       if (to === undefined) {

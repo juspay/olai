@@ -40,10 +40,9 @@ export const capped = (body: string): string => {
 }
 
 /** A thread read, capped and its attachments seen. The capped thread is what the
- *  agent gets, both as structured content and as its text. */
-const capThread = (result: Readonly<Record<string, unknown>>, remember: (message: string, attachments: ReadonlyArray<{ id: string; filename: string; mimeType: string }>) => void) => {
-  const thread = result["structuredContent"]
-  if (!isRecord(thread) || !Array.isArray(thread["messages"])) return result
+ *  agent gets, once. */
+const capThread = (thread: Readonly<Record<string, unknown>>, remember: (message: string, attachments: ReadonlyArray<{ id: string; filename: string; mimeType: string }>) => void) => {
+  if (!Array.isArray(thread["messages"])) return thread
   const messages = thread["messages"].map((message: unknown) => {
     if (!isRecord(message)) return message
     const id = message["id"]
@@ -60,8 +59,7 @@ const capThread = (result: Readonly<Record<string, unknown>>, remember: (message
       ...(typeof message["htmlBody"] === "string" ? { htmlBody: capped(message["htmlBody"]) } : {}),
     }
   })
-  const kept = { ...thread, messages }
-  return { ...result, structuredContent: kept, content: [{ type: "text", text: JSON.stringify(kept) }] }
+  return { ...thread, messages }
 }
 
 export const readTools = [

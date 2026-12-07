@@ -33,7 +33,7 @@
 import { Effect, Semaphore } from "effect"
 
 import type { AccountMachine } from "./account.ts"
-import { answerOf, callBody, callHeaders, type Answer, type Choice, sentenceOf } from "./caller.ts"
+import { answerOf, callBody, callHeaders, contentOf, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { type Poster, sent } from "./post.ts"
 import type { Account, Question } from "./wire.ts"
@@ -44,7 +44,7 @@ export const MAX_QUESTIONS = 20
 /** How many calls to Google run at once; the rest wait their turn. */
 export const CONCURRENT_CALLS = 4
 
-/** What a call returns: Google's own result object, as it came. */
+/** What a call returns: Google's answer, read once ({@link contentOf}). */
 export type Result = Readonly<Record<string, unknown>>
 
 /** One tool call, as the tool hands it over. */
@@ -188,7 +188,7 @@ export const makeGoogle = (inputs: {
   const settle = (asking: Asking, key: string, answer: Answer): Effect.Effect<Result, Refused> => {
     switch (answer.kind) {
       case "complete":
-        return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(answer.result)
+        return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
       case "question": {
         if (waiting.length >= MAX_QUESTIONS) return Effect.fail(new Refused(SAID.tooMany))
         waiting.push({

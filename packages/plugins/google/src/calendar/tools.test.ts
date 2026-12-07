@@ -31,7 +31,7 @@ test("listing calendars answers Google's own result", async () => {
   const { one, call } = await caller()
   const answer = reply(await call("calendar_list"))
   expect(answer["google"]).toBe("calendar_list")
-  expect((answer["structuredContent"] as { calendars: unknown[] }).calendars.map((each) => (each as { id: string }).id))
+  expect((answer as { calendars: unknown[] }).calendars.map((each) => (each as { id: string }).id))
     .toEqual(["alice@olai.example.com", "house@olai.example.com"])
   expect(one.fake.calls()).toEqual({ list_calendars: 1 })
 })
@@ -39,16 +39,16 @@ test("listing calendars answers Google's own result", async () => {
 test("listing events maps olai's names onto Google's: the three of 2026-08-12, in time order", async () => {
   const { call } = await caller()
   const answer = reply(await call("calendar_events", { start: "2026-08-12T00:00:00", end: "2026-08-13T00:00:00", order: "startTime", max: 10 }))
-  const events = (answer["structuredContent"] as { events: Array<{ summary: string }> }).events
+  const events = (answer as { events: Array<{ summary: string }> }).events
   expect(events.map((event) => event.summary)).toEqual(["measure the kitchen", "cabinets delivery", "fitting with the joiner"])
   const words = reply(await call("calendar_events", { text: "cabinets" }))
-  expect((words["structuredContent"] as { events: unknown[] }).events).toHaveLength(2)
+  expect((words as { events: unknown[] }).events).toHaveLength(2)
 })
 
 test("reading one event answers it; an event someone outside owns is a question first", async () => {
   const { one, call } = await caller()
   const mine = reply(await call("calendar_event", { event: "measure-kitchen" }))
-  expect((mine["structuredContent"] as { summary: string }).summary).toBe("measure the kitchen")
+  expect((mine as { summary: string }).summary).toBe("measure the kitchen")
   expect(refusal(await call("calendar_event", { event: "joiner-visit" }))).toBe(SAID.asked)
   expect(one.google.current().map((question) => question.choices.map((choice) => choice.value)))
     .toEqual([["ALLOW_ONCE", "ALLOW_OWNER_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]])
@@ -57,7 +57,7 @@ test("reading one event answers it; an event someone outside owns is a question 
 test("searching finds by words, and an empty search is refused by the schema with no call", async () => {
   const { one, call } = await caller()
   const found = reply(await call("calendar_search", { text: "worktop" }))
-  expect((found["structuredContent"] as { events: Array<{ id: string }> }).events.map((event) => event.id)).toEqual(["worktop-quote"])
+  expect((found as { events: Array<{ id: string }> }).events.map((event) => event.id)).toEqual(["worktop-quote"])
   expect(Result.isFailure(await call("calendar_search", { text: "   " }))).toBe(true)
   expect(Result.isFailure(await call("calendar_search", { text: "worktop", max: 51 }))).toBe(true)
   expect(one.fake.calls()).toEqual({ search_events: 1 })

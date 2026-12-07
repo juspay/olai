@@ -4,7 +4,7 @@ import { storyOf } from "./story.ts"
 
 const at = (local: string) => ({ dateTime: `${local}+02:00`, timeZone: "Europe/Zurich" })
 const event = (summary: string, local: string) => ({ id: summary, summary, start: at(local), end: at(local) })
-const result = (word: string, content: unknown) => ({ resultType: "complete", content: [{ type: "text", text: JSON.stringify(content) }], structuredContent: content, google: word })
+const result = (word: string, content: object) => ({ ...content, google: word })
 
 test("a read says how many, and the days they fall on", () => {
   expect(storyOf(result("calendar_events", { events: [event("a", "2026-08-12T09:00:00"), event("b", "2026-08-12T14:00:00"), event("c", "2026-08-12T16:00:00")] })))
@@ -30,7 +30,7 @@ test("a refusal is its own sentence, and a reply it cannot read draws nothing", 
   expect(storyOf({ reason: "No Google account is connected." })).toEqual({ kind: "refused", text: "No Google account is connected." })
   expect(storyOf({ detail: { reason: "Action canceled." } })).toEqual({ kind: "refused", text: "Action canceled." })
   expect(storyOf({ google: "calendar_events" })).toBeNull()
-  expect(storyOf({ google: "calendar_events", structuredContent: { events: "x" } })).toBeNull()
-  expect(storyOf({ google: "drive_read", structuredContent: {} })).toBeNull()
+  expect(storyOf({ google: "calendar_events", events: "x" })).toBeNull()
+  expect(storyOf({ google: "drive_read" })).toBeNull()
   expect(storyOf("text")).toBeNull()
 })

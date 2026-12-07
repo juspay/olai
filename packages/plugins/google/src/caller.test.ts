@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { answerOf, callBody, callHeaders, CLIENT_INFO, PROTOCOL_VERSION, sentenceOf } from "./caller.ts"
+import { answerOf, callBody, callHeaders, CLIENT_INFO, contentOf, PROTOCOL_VERSION, sentenceOf } from "./caller.ts"
 
 const QUESTION = {
   resultType: "input_required",
@@ -86,4 +86,12 @@ test("a refusal's sentence is the text content Google sent", () => {
   expect(sentenceOf({ isError: true, content: [{ type: "text", text: "Action canceled. The user declined the confirmation request." }] }))
     .toBe("Action canceled. The user declined the confirmation request.")
   expect(sentenceOf({ isError: true })).toBe("Google refused the call and gave no reason")
+})
+
+test("Google's answer is read once: the structured object, else the JSON in the text, else the text", () => {
+  const text = (said: string) => ({ resultType: "complete", content: [{ type: "text", text: said }] })
+  expect(contentOf({ ...text('{"events":[1]}'), structuredContent: { events: [2] } })).toEqual({ events: [2] })
+  expect(contentOf(text('{"events":[1]}'))).toEqual({ events: [1] })
+  expect(contentOf(text("Event deleted."))).toEqual({ text: "Event deleted." })
+  expect(contentOf(text("[1, 2]"))).toEqual({ text: "[1, 2]" })
 })

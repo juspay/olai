@@ -119,7 +119,7 @@ test("delete always asks, offering only Allow once and Don't allow; the event is
   expect(one.fake.calendar.events().some((event) => event.id === "measure-kitchen")).toBe(true)
   await choose(one, "ALLOW_ONCE")
   const answer = reply(await call("calendar_delete", { event: "measure-kitchen" }))
-  expect(answer["structuredContent"]).toMatchObject({ id: "measure-kitchen", status: "cancelled" })
+  expect(answer).toMatchObject({ id: "measure-kitchen", status: "cancelled" })
   expect(one.fake.calendar.events().some((event) => event.id === "measure-kitchen")).toBe(false)
 })
 

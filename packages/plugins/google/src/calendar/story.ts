@@ -2,8 +2,8 @@
  * CALENDAR'S STORY LINES — one short line under each call in a conversation,
  * read only from the reply that was stored, never from live state.
  *
- * A reply is Google's result plus the word naming olai's tool; what the line
- * reads is the `structuredContent` of that result, in the fields Google's
+ * A reply is Google's answer, read once, plus the word naming olai's tool; the
+ * line reads it in the fields Google's
  * Calendar pages name: `calendars`, `events`, and an event's `summary` and
  * `start`. A reply this file cannot read draws no line.
  */
@@ -43,8 +43,7 @@ const eventsLine = (events: ReadonlyArray<unknown>): string => {
 const WRITES: Readonly<Record<string, string>> = { calendar_create: "added", calendar_update: "changed", calendar_delete: "deleted" }
 
 export const calendarStory = (word: string, reply: Record<string, unknown>): Story | null => {
-  const content = reply["structuredContent"]
-  if (!isRecord(content)) return null
+  const content = reply
   switch (word) {
     case "calendar_list": {
       const calendars = content["calendars"]

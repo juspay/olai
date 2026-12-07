@@ -25,7 +25,7 @@ const caller = toolCaller([drive], opened)
 const asDrive = { scopes: [DRIVE_READ] }
 
 const titles = (outcome: Parameters<typeof reply>[0]): ReadonlyArray<string> =>
-  (reply(outcome)["structuredContent"] as { files: ReadonlyArray<{ title: string }> }).files.map((file) => file.title)
+  (reply(outcome) as { files: ReadonlyArray<{ title: string }> }).files.map((file) => file.title)
 
 test("Drive's tools are the six, all reads", async () => {
   const { tools } = await caller(asDrive)
@@ -46,14 +46,14 @@ test("a search passes Google's query as written, and a file Google will not hand
 test("reading a file answers its text, capped at 256 KiB on a character boundary with the notice", async () => {
   const { one, call } = await caller(asDrive)
   const read = reply(await call("drive_read", { file: "f-cabinets" }))
-  expect((read["structuredContent"] as { fileContent: string }).fileContent).toBe(CABINETS)
+  expect((read as { fileContent: string }).fileContent).toBe(CABINETS)
   expect(storyOf(read)).toEqual({ kind: "drive_read", text: "cabinets.md" })
   const long = "é".repeat(READ_LIMIT)
   one.fake.drive.add({ id: "f-long", title: "long.txt", mimeType: "text/plain", modifiedTime: "2026-08-12T10:00:00Z", bytes: new Uint8Array(), text: long })
   const capped = reply(await call("drive_read", { file: "f-long" }))
-  const kept = (capped["structuredContent"] as { fileContent: string }).fileContent
+  const kept = (capped as { fileContent: string }).fileContent
   expect(kept).toBe("é".repeat(READ_LIMIT / 2) + READ_NOTICE)
-  expect(JSON.parse((capped["content"] as ReadonlyArray<{ text: string }>)[0]!.text)).toEqual(capped["structuredContent"])
+  expect(capped["content"]).toBeUndefined()
   expect(cut("short")).toBe("short")
 })
 
@@ -95,9 +95,9 @@ test("a file over 50 MB is refused from its details, and nothing is downloaded o
 test("one file's details, and a Google document read through Docs' own server", async () => {
   const { one, call } = await caller(asDrive)
   const details = reply(await call("drive_file", { file: "f-plan" }))
-  expect(details["structuredContent"]).toMatchObject({ title: "kitchen plan", mimeType: DOCUMENT })
+  expect(details).toMatchObject({ title: "kitchen plan", mimeType: DOCUMENT })
   const document = reply(await call("docs_read", { document: "f-plan" }))
-  expect(document["structuredContent"]).toEqual({ content: { title: "kitchen plan", body: [{ paragraph: "Cabinets along the north wall; the worktop over them." }] } })
+  expect(document).toMatchObject({ content: { title: "kitchen plan", body: [{ paragraph: "Cabinets along the north wall; the worktop over them." }] } })
   expect(storyOf(document)).toEqual({ kind: "docs_read", text: "read" })
   expect(one.fake.calls()).toEqual({ get_file_metadata: 1, read_doc: 1 })
 })
@@ -106,7 +106,7 @@ test("a document over 256 KiB answers its text alone, cut with the notice", asyn
   const { one, call } = await caller(asDrive)
   one.fake.drive.add({ id: "f-huge", title: "huge", mimeType: DOCUMENT, modifiedTime: "2026-08-12T10:00:00Z", bytes: new Uint8Array(), document: { body: "x".repeat(READ_LIMIT) } })
   const document = reply(await call("docs_read", { document: "f-huge" }))
-  const content = document["structuredContent"] as { truncated: boolean; text: string }
+  const content = document as { truncated: boolean; text: string }
   expect(content.truncated).toBe(true)
   expect(content.text.endsWith(READ_NOTICE)).toBe(true)
   expect(Buffer.byteLength(content.text, "utf8")).toBe(READ_LIMIT + Buffer.byteLength(READ_NOTICE, "utf8"))
