@@ -73,7 +73,7 @@ This suite is 317 features and 2512 Gherkin `Scenario`/`Scenario Outline` entrie
 | `hypertext` | 1 | 50 | | `browsing` | 2 | 16 |
 | `git` | 9 | 41 | | `odu` | 1 | 11 |
 | `preferences` | 5 | 41 | | `sidebar` | 2 | 10 |
-| `google` | 6 | 27 | | `antigravity` | 1 | 10 |
+| `google` | 7 | 31 | | `antigravity` | 1 | 10 |
 | `hledger` | 7 | 38 | | `identity` | 2 | 9 |
 | `search` | 8 | 36 | | `omp` | 1 | 3 |
 | `link-preview` | 2 | 35 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |

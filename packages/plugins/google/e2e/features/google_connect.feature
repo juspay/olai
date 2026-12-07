@@ -115,3 +115,33 @@ Feature: The Google line signs in, and the header says whose account it is
     Then the Google row says Google did not grant "https://www.googleapis.com/auth/calendar.events"
     And the Google row offers the connect action
     And the plugins panel groups "google" under "Needs attention"
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Switching the plugin off takes its tools, its waiting question and its alert switch with it
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    And the plugins panel has no "mail" line
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    Then the Google mail alert is off for this conversation
+    When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
+    Then the Google refused story says "Google asked the person to confirm this call"
+    When I open the plugins panel
+    Then the plugins panel groups "google" under "Needs attention"
+    When I switch the plugin "google" off
+    Then olai offers 0 Google calendar tools
+    And the Google mail alert switch is not drawn
+    When I open the plugins panel
+    And I switch the plugin "google" on
+    Then the Google line reads connected
+    And olai offers 8 Google calendar tools
+    And the Google mail alert is off for this conversation
+    When I open the plugins panel
+    Then the Google line asks nothing
+    And Google's consent screen was shown 1 time
+    And there should be no page errors

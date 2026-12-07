@@ -26,6 +26,7 @@ Feature: An agent reads Drive and Docs, and Drive can be switched off
     Then the Google docs_read story says "read"
     When I ask the agent "call tool google_drive_download with {\"file\":\"f-plan\",\"as\":\"application/pdf\",\"filename\":\"plan.pdf\"}"
     Then the Google drive_download story says "plan.pdf · 53 bytes"
+    And no file named "plan.pdf" is in the served directory
     And the fake Google received 1 search_files call
     And the fake Google received 1 read_file_content call
     And the fake Google received 1 read_doc call

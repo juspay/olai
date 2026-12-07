@@ -153,3 +153,9 @@ Then("a Google callback with a state this serve did not mint is refused", async 
 Then("the Google callback route answers {int}", async function (this: OlaiWorld, status: number) {
   assert.equal((await this.fetch(REDIRECT_PATH)).status, status)
 })
+
+/** No line in the Plugins panel for `word`: the row it would be drawn from is not composed at all. */
+Then("the plugins panel has no {string} line", async function (this: OlaiWorld, word: string) {
+  await this.pluginsPanel().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  assert.equal(await this.pluginsPanel().locator(attr("data-pref", `plugin-${word}`)).count(), 0)
+})

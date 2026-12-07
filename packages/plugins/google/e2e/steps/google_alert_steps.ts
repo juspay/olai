@@ -73,3 +73,27 @@ Then("the latest Google mail alert names {string}", async function (this: OlaiWo
   await this.waitUntil(async () => ((await latest.textContent()) ?? "").includes(text), `the alert naming ${text}`)
   assert.equal(await latest.getAttribute("data-rang-by"), "google")
 })
+
+Then("the Google mail alert is off for this conversation", async function (this: OlaiWorld) {
+  const button = this.chat(SWITCH)
+  await this.waitUntil(async () => await button.count() === 1, "the Google mail alert switch")
+  assert.equal(await button.getAttribute("aria-checked"), "false")
+})
+
+Then("the Google mail alert switch is not drawn", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => await this.chat(SWITCH).count() === 0, "the Google mail alert switch to be gone")
+})
+
+/** Nothing the plugin saved lands among the person's notes: no file in the served directory ends with `name`. */
+Then("no file named {string} is in the served directory", function (this: OlaiWorld, name: string) {
+  const found: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith(name)) found.push(path)
+    }
+  }
+  walk(this.scratch())
+  assert.deepEqual(found, [])
+})

@@ -48,7 +48,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^button]: The **Connect Google** button stands on the `google` line, with the redirect address to register above it. With either variable unset, the line names them and shows no button; set them and restart. Pressing the button opens Google in a new tab.
 
-[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, and `gmail.modify` for your mail, and `drive.readonly` for Drive and Docs. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
+[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, `gmail.modify` for your mail, and `drive.readonly` for Drive and Docs. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
@@ -118,6 +118,8 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 
 Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`. `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Recipients are plain addresses, such as `bob@olai.example.com`, and the text is plain, never HTML. A reply goes to the message's sender unless `to` says otherwise. Attachments are absolute paths, at most 10 and 25 MB.
 
+Saving an attachment is the one call olai makes to Gmail's own API rather than to Google's tool server. The tool server lists a message's attachments but has no tool that hands over their contents, and Google's own note points to Gmail's API for them. The call uses the same sign-in and the same permission, and is refused before it is made unless a thread read has shown that attachment.
+
 </details>
 
 <details>
@@ -137,13 +139,27 @@ Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STAR
 </details>
 
 <details>
-<summary>What olai keeps, and the variable for tests</summary>
+<summary>If you used olai's Mail plugin before</summary>
+
+Gmail comes through this plugin. Connect once here with the Google client above: nothing else is installed, and olai reads no `OLAI_MAIL_*` variable. The tools are named `google_mail_…`. A few things work differently, because Google's tool server works differently:
+
+- Recipients are plain addresses, with no display names, and a reply goes to the sender, since Google gives no Reply-To.
+- A change to a draft keeps the fields it leaves out, except attachments, which must be given again.
+- Google asks you before each thread goes to Trash, and many threads at once cannot go to Trash.
+- **Alert on new mail** finds new mail by searching the inbox, and keeps its switch in each conversation's strip.
+
+</details>
+
+<details>
+<summary>What olai keeps, the daily limit, and the variable for tests</summary>
 
 | Kept | Where |
 | --- | --- |
-| the refresh token, your address, the permissions granted, when you connected | one record in olai's state directory, never in your notes |
+| the refresh token, your address, the permissions granted, when you connected, and the newest mail the alert has seen | one record in olai's state directory, never in your notes |
 | saved attachments and downloads | a temporary directory of the plugin, removed when it stops |
 | the access token | in memory only, refreshed five minutes before it expires |
+
+Google answers up to 5,000 calls a day for each of Calendar, Gmail, Drive and Docs, counted for your OAuth client's project, at no charge; past that it slows calls down until the next day. Some tools count as more than one call. The alert's look at your inbox is one call, 720 a day at the default two minutes.
 
 `OLAI_GOOGLE_ENDPOINT` moves every Google address to one loopback origin, which is how olai's own tests reach a pretend Google. It is unset in every deployment, and anything but a loopback origin is refused with a sentence on the line, because the client secret and your tokens go wherever it points.
 
