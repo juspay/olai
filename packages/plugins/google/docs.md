@@ -139,18 +139,6 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 </details>
 
 <details>
-<summary>If you used olai's Mail plugin before</summary>
-
-Gmail comes through this plugin. Connect once here with the Google client above: nothing else is installed, and olai reads no `OLAI_MAIL_*` variable. The tools are named `google_mail_…`. A few things work differently, because Google's tool server works differently:
-
-- Recipients are plain addresses, with no display names, and a reply goes to the sender, since Google gives no Reply-To.
-- A change to a draft keeps the fields it leaves out, except attachments, which must be given again.
-- Google asks you before each thread goes to Trash, and many threads at once cannot go to Trash.
-- **Alert on new mail** finds new mail by searching the inbox, and keeps its switch in each conversation's strip.
-
-</details>
-
-<details>
 <summary>What olai keeps, the daily limit, and the variable for tests</summary>
 
 | Kept | Where |
