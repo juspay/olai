@@ -28,7 +28,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 ## What agents can do
 
-An agent can read, search and change your calendar,[^tools] and read your mail and save its attachments.[^mail] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] Each service has its own switch in the preferences.[^services][^switchoff]
+An agent can read, search and change your calendar,[^tools] and read, file and draft your mail.[^mail][^filing] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] Each service has its own switch in the preferences.[^services][^switchoff]
 
 ## When Google asks you first
 
@@ -59,6 +59,8 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 [^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. The inbox shows how many threads it read, such as `4 threads in INBOX`, and a saved attachment its name and size, such as `quote.pdf · 54 bytes`. A refused call shows the refusal's own sentence.
 
 [^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB.
+
+[^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once. Google asks you before each thread goes to Trash. A label must already exist; olai never makes one. One call can change up to 50 threads, after a preview the agent shows you. A draft waits in Gmail's drafts for you to send: olai cannot send mail, and nothing deletes mail for good.
 
 [^services]: The switches, **Calendar** and **Mail**, are under **Google** in the preferences, and both start on. They are the `calendar` and `mail` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
 
@@ -100,8 +102,16 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 | `google_mail_search` | searches your mail with Gmail's query | `query`, `includeTrash`, `max` (at most 50), `page` |
 | `google_mail_thread` | reads a thread's messages and the attachments they list | `thread` |
 | `google_mail_attachment` | saves one attachment to a file and answers its path | `message`, `attachment`, `filename` |
+| `google_mail_archive` | takes a thread out of the inbox | `thread` |
+| `google_mail_trash` | moves a thread to Trash, after Google asks you | `thread` |
+| `google_mail_untrash` | restores a thread from Trash | `thread` |
+| `google_mail_label` | adds or removes existing labels | `thread`, `add`, `remove` |
+| `google_mail_read` | marks a thread read or unread | `thread`, `read` |
+| `google_mail_bulk` | archives, restores, marks or labels up to 50 threads, previewing a query first | `action`, `threads` or `query`, `includeTrash`, `max`, `confirm`, `add`, `remove` |
+| `google_mail_draft` | writes a draft, new or a reply to one message | `to`, `cc`, `bcc`, `subject`, `body`, `reply`, `attachments` |
+| `google_mail_draft_update` | changes a draft; attachments must be given again | `draft`, the same fields but `reply` |
 
-Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`. `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Sending mail is not among the tools.
+Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`. `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Recipients are plain addresses, such as `bob@olai.example.com`, and the text is plain, never HTML. A reply goes to the message's sender unless `to` says otherwise. Attachments are absolute paths, at most 10 and 25 MB.
 
 </details>
 

@@ -11,11 +11,14 @@ import type { Google, Refused, Result } from "./questions.ts"
 import { name as row } from "./wire.ts"
 
 /** What a tool's call is handed: the calls to Google, the activation's
- *  directory of saved files, and the service it belongs to. */
+ *  directory of saved files, the service it belongs to, and `held`: one value
+ *  per key for the activation (a label list, a thread's write permit), made on
+ *  first use and gone with the activation. */
 export interface ToolContext {
   readonly google: Google
   readonly saved: Saved
   readonly service: Service
+  readonly held: <T>(key: string, make: () => T) => T
 }
 
 /** ONE TOOL, as a service declares it: olai's own schema over a subset of

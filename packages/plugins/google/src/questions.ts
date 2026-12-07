@@ -77,7 +77,11 @@ export const notGranted = (service: string): string =>
 
 export class Refused {
   readonly _tag = "Refused"
-  constructor(readonly reason: string) {}
+  /** `call` when Google answered this one call with an error (a thread it does
+   *  not hold, a value it would not take): the same call on something else may
+   *  still work. Every other refusal (no account, no permission, Google out of
+   *  reach, the plugin stopping) would refuse the next call too. */
+  constructor(readonly reason: string, readonly about: "call" | "all" = "all") {}
 }
 
 interface Waiting {
@@ -175,7 +179,7 @@ export const makeGoogle = (inputs: {
   const settle = (asking: Asking, key: string, answer: Answer): Effect.Effect<Result, Refused> => {
     switch (answer.kind) {
       case "complete":
-        return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result))) : Effect.succeed(answer.result)
+        return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(answer.result)
       case "question": {
         if (waiting.length >= MAX_QUESTIONS) return Effect.fail(new Refused(SAID.tooMany))
         waiting.push({

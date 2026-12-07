@@ -10,7 +10,7 @@
 
 import * as assert from "node:assert"
 
-import { Then, When } from "@olai/tests/harness/runner.ts"
+import { After, Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
@@ -113,4 +113,35 @@ Then("olai offers {int} Google {word} tool(s)", async function (this: OlaiWorld,
     async () => (await listed(this)).filter((tool) => tool.startsWith(`google_${service}_`)).length === count,
     `olai to offer ${count} google_${service}_ tools`,
   )
+})
+
+// ── the fake's mailbox ────────────────────────────────────────────────
+
+const threadLabels = (world: OlaiWorld, thread: string): ReadonlyArray<string> => {
+  const found = fakeGoogle(world).gmail.threads().find((one) => one.id === thread)
+  if (found === undefined) throw new Error(`the fake mailbox holds no thread ${thread}`)
+  return found.labelIds
+}
+
+/** `none`, or the label ids as Gmail keeps them, comma-separated, in order. */
+Then("the fake mailbox thread {string} carries the labels {string}", async function (this: OlaiWorld, thread: string, labels: string) {
+  const expected = labels === "none" ? [] : labels.split(",").map((one) => one.trim())
+  await this.waitUntil(async () => threadLabels(this, thread).join(",") === expected.join(","), `thread ${thread} to carry ${labels}`)
+})
+
+Then("the fake mailbox holds {int} draft(s)", function (this: OlaiWorld, count: number) {
+  assert.equal(fakeGoogle(this).gmail.drafts().length, count)
+})
+
+Then("the fake mailbox's draft {int} is to {string} in thread {string}", function (this: OlaiWorld, at: number, to: string, thread: string) {
+  const draft = fakeGoogle(this).gmail.drafts()[at - 1]
+  assert.deepEqual([draft?.to.join(", "), draft?.threadId], [to, thread])
+})
+
+/** NOTHING SENDS MAIL: after every scenario with a fake Google, Google's three
+ *  sending tools were never called. */
+After(function (this: OlaiWorld) {
+  if (this.google === undefined) return
+  const calls = this.google.calls()
+  assert.deepEqual([calls["send_message"] ?? 0, calls["reply"] ?? 0, calls["forward"] ?? 0], [0, 0, 0], "olai asked the fake Google to send mail")
 })

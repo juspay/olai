@@ -365,7 +365,7 @@ test("mail advertises exactly twelve tools while running and withdraws them on e
   })
 }, 30_000)
 
-test("google advertises exactly its seven Calendar and four Mail tools while running and withdraws them on every stop", async () => {
+test("google advertises exactly its seven Calendar and twelve Mail tools while running and withdraws them on every stop", async () => {
   await withServing({ root: served(), plugins: ["vault", "ws", "mcp", "web-app", "chat", "google"] }, async url => {
     const names = async () => {
       const response = await request(url)
@@ -374,7 +374,7 @@ test("google advertises exactly its seven Calendar and four Mail tools while run
     }
     const expected = [
       ...["create", "delete", "event", "events", "list", "search", "update"].map(n => `google_calendar_${n}`),
-      ...["attachment", "inbox", "search", "thread"].map(n => `google_mail_${n}`),
+      ...["archive", "attachment", "bulk", "draft", "draft_update", "inbox", "label", "read", "search", "thread", "trash", "untrash"].map(n => `google_mail_${n}`),
     ]
     for (let round = 0; round < 2; round++) {
       expect(await names()).toEqual(expected)

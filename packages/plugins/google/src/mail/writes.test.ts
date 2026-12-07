@@ -1,0 +1,174 @@
+/**
+ * MAIL'S WRITES, as an agent calls them, against the fake Google's mailbox over
+ * a real socket. What each test holds is the fake's thread labels, its drafts,
+ * or its call counts; never a reply's wording alone.
+ */
+
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { afterEach, expect, test } from "bun:test"
+import { Effect } from "effect"
+
+import { storyOf } from "../browser/story.ts"
+import { refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
+import { notGranted, SAID } from "../questions.ts"
+import { mail } from "./index.ts"
+import { MODIFY } from "./tools.ts"
+
+const opened: Session[] = []
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((one) => one.stop()))
+})
+
+const caller = toolCaller([mail], opened)
+const asMail = { scopes: [MODIFY] }
+
+const labelsOf = (one: Session, thread: string) => one.fake.gmail.threads().find((each) => each.id === thread)?.labelIds
+/** Nothing ever reaches Google's three tools that send. */
+const neverSent = (one: Session) => {
+  const calls = one.fake.calls()
+  expect([calls["send_message"], calls["reply"], calls["forward"]]).toEqual([undefined, undefined, undefined])
+}
+
+test("Mail's tools are the twelve, and the eight writes are the mutating ones", async () => {
+  const { tools } = await caller(asMail)
+  expect(tools.filter((each) => each.kind === "surface" && each.mutates).map((each) => each.name)).toEqual([
+    "mail_archive", "mail_trash", "mail_untrash", "mail_label", "mail_read", "mail_bulk", "mail_draft", "mail_draft_update",
+  ])
+  expect(tools).toHaveLength(12)
+})
+
+test("archive, label, mark read and restore ask nothing and leave exactly the labels expected", async () => {
+  const { one, call } = await caller(asMail)
+  const archived = reply(await call("mail_archive", { thread: "t-delivery" }))
+  expect(labelsOf(one, "t-delivery")).toEqual([])
+  expect(storyOf(archived)).toEqual({ kind: "mail_archive", text: "archived · cabinets delivery" })
+  const labelled = reply(await call("mail_label", { thread: "t-quote", add: ["Waiting"], remove: ["UNREAD"] }))
+  expect(labelsOf(one, "t-quote")).toEqual(["INBOX", "Label_1"])
+  expect(labelled).toMatchObject({ labels: ["INBOX", "waiting"], added: ["Waiting"], removed: ["UNREAD"] })
+  expect(storyOf(labelled)).toEqual({ kind: "mail_label", text: "labelled · worktop quote · +Waiting −UNREAD" })
+  reply(await call("mail_read", { thread: "t-plans", read: true }))
+  expect(labelsOf(one, "t-plans")).toEqual(["INBOX"])
+  reply(await call("mail_read", { thread: "t-plans", read: false }))
+  expect(labelsOf(one, "t-plans")).toEqual(["INBOX", "UNREAD"])
+  expect(one.google.current()).toEqual([])
+  expect(one.fake.calls()).toMatchObject({ list_labels: 1, label_thread: 2, unlabel_thread: 3 })
+  neverSent(one)
+})
+
+test("a label that does not exist refuses the write before anything is sent, and none is created", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_label", { thread: "t-quote", add: ["waiting", "paid"] }))).toBe('this mailbox has no label "paid"; it has: INBOX, UNREAD, STARRED, IMPORTANT, TRASH, SENT, DRAFT, waiting, kitchen')
+  expect(refusal(await call("mail_label", { thread: "t-quote", add: ["waiting"], remove: ["waiting"] }))).toBe("a label cannot be both added and removed")
+  expect(refusal(await call("mail_label", { thread: "t-quote" }))).toBe("supply at least one label to add or remove")
+  expect(labelsOf(one, "t-quote")).toEqual(["INBOX", "UNREAD"])
+  expect(one.fake.calls()["label_thread"]).toBeUndefined()
+})
+
+test("Trash is always a question with no always-allow; the thread stays in the inbox until the yes is used", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
+  expect(one.google.current().map((question) => question.choices.map((choice) => choice.value))).toEqual([["ALLOW_ONCE", "DENY_ONCE"]])
+  expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
+  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
+  expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
+  const trashed = reply(await call("mail_trash", { thread: "t-delivery" }))
+  expect(labelsOf(one, "t-delivery")).toEqual(["TRASH"])
+  expect(storyOf(trashed)).toEqual({ kind: "mail_trash", text: "moved to Trash · cabinets delivery" })
+  reply(await call("mail_untrash", { thread: "t-delivery" }))
+  expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
+})
+
+test("many at once by query: the preview writes nothing, its code applies it, and a mailbox changed in between refuses it", async () => {
+  const { one, call } = await caller(asMail)
+  const preview = reply(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:inbox -label:kitchen" }))
+  expect(preview).toMatchObject({ matched: 4, more: false, preview: true })
+  expect(storyOf(preview)).toEqual({ kind: "mail_bulk", text: "preview · label · 4 threads" })
+  expect(one.fake.calls()["label_thread"]).toBeUndefined()
+  one.fake.gmail.add({ id: "t-new", labelIds: ["INBOX"], messages: [{ id: "m-new", subject: "new", sender: "bob@olai.example.com", toRecipients: [], date: "2026-08-12T11:00:00Z", plaintextBody: "new", attachments: [] }] })
+  const code = preview["confirm"] as string
+  expect(refusal(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:inbox -label:kitchen", confirm: code }))).toBe("the matching threads changed since the preview; call again without confirm to see them")
+  expect(one.fake.calls()["label_thread"]).toBeUndefined()
+  const again = reply(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:inbox -label:kitchen" }))
+  const done = reply(await call("mail_bulk", { action: "label", add: ["kitchen"], query: "in:inbox -label:kitchen", confirm: again["confirm"] }))
+  expect(done["counts"]).toEqual({ applied: 5, unchanged: 0, failed: 0, skipped: 0 })
+  expect(storyOf(done)).toEqual({ kind: "mail_bulk", text: "label · 5 applied" })
+  expect(one.fake.gmail.threads().filter((thread) => thread.labelIds.includes("Label_2")).map((thread) => thread.id)).toEqual(["t-quote", "t-delivery", "t-plans", "t-joiner", "t-new"])
+})
+
+test("many at once by ids: a row per thread says applied, unchanged or failed", async () => {
+  const { one, call } = await caller(asMail)
+  const done = reply(await call("mail_bulk", { action: "read", threads: ["t-quote", "t-delivery", "t-nowhere"] }))
+  expect((done["threads"] as ReadonlyArray<Record<string, unknown>>).map((row) => [row["id"], row["outcome"]])).toEqual([["t-quote", "applied"], ["t-delivery", "unchanged"], ["t-nowhere", "failed"]])
+  expect(done["stopped"]).toBeNull()
+  expect(labelsOf(one, "t-quote")).toEqual(["INBOX"])
+  expect(one.fake.calls()["unlabel_thread"]).toBe(1)
+})
+
+test("a failure that is not about one thread stops the run, and the threads not started are skipped", async () => {
+  const { one, call } = await caller(asMail)
+  one.signOut()
+  const done = reply(await call("mail_bulk", { action: "archive", threads: ["t-quote", "t-delivery", "t-plans", "t-joiner", "t-old"] }))
+  expect(done["stopped"]).toBe(SAID.noAccount)
+  expect(done["counts"]).toEqual({ applied: 0, unchanged: 0, failed: 1, skipped: 4 })
+  expect(one.fake.calls()).toEqual({})
+})
+
+test("many at once has no Trash: the schema refuses it and nothing is called", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_bulk", { action: "trash", threads: ["t-quote"] }))).toContain("action")
+  expect(refusal(await call("mail_bulk", { action: "archive", threads: ["t-quote"], confirm: "0123456789abcdef" }))).toBe("`confirm`, `max` and `includeTrash` go with `query`; a list of thread ids is applied at once")
+  expect(one.fake.calls()).toEqual({})
+})
+
+test("a draft carries the recipients, text and files sent; a reply lands in its thread, to its sender; nothing is sent", async () => {
+  const { one, call } = await caller(asMail)
+  const folder = mkdtempSync(join(tmpdir(), "olai-google-draft-"))
+  writeFileSync(join(folder, "cabinets.md"), "# cabinets\n60 cm\n")
+  const made = reply(await call("mail_draft", {
+    to: ["bob@olai.example.com"],
+    cc: ["carol@olai.example.com"],
+    subject: "order the worktop",
+    body: "Please order the worktop for 2026-08-12.",
+    attachments: [{ path: join(folder, "cabinets.md") }],
+  }))
+  expect(storyOf(made)).toEqual({ kind: "mail_draft", text: "drafted · order the worktop · to bob@olai.example.com" })
+  const answered = reply(await call("mail_draft", { reply: "m-joiner", body: "Yes, the twelfth works." }))
+  expect(one.fake.gmail.drafts().map((draft) => ({ ...draft, attachments: draft.attachments.map((file) => [file.filename, file.mimeType, Buffer.from(file.bytes).toString()]) }))).toEqual([
+    { id: "d-1", threadId: "t-draft-1", to: ["bob@olai.example.com"], cc: ["carol@olai.example.com"], bcc: [], subject: "order the worktop", body: "Please order the worktop for 2026-08-12.", attachments: [["cabinets.md", "text/markdown", "# cabinets\n60 cm\n"]] },
+    { id: "d-2", threadId: "t-joiner", to: ["joiner@example.org"], cc: [], bcc: [], subject: "Re: fitting date", body: "Yes, the twelfth works.", replyTo: "m-joiner", attachments: [] },
+  ])
+  expect(storyOf(answered)).toEqual({ kind: "mail_draft", text: "drafted · Re: fitting date · to joiner@example.org" })
+  neverSent(one)
+})
+
+test("a draft change keeps what it leaves out, except attachments, which Google drops unless sent again", async () => {
+  const { one, call } = await caller(asMail)
+  const folder = mkdtempSync(join(tmpdir(), "olai-google-draft-"))
+  writeFileSync(join(folder, "cabinets.md"), "60 cm")
+  reply(await call("mail_draft", { to: ["bob@olai.example.com"], subject: "worktop", body: "first", attachments: [{ path: join(folder, "cabinets.md") }] }))
+  const changed = reply(await call("mail_draft_update", { draft: "d-1", body: "second" }))
+  expect(one.fake.gmail.drafts()[0]).toMatchObject({ to: ["bob@olai.example.com"], subject: "worktop", body: "second", attachments: [] })
+  expect(storyOf(changed)).toEqual({ kind: "mail_draft_update", text: "draft changed · worktop · to bob@olai.example.com" })
+  expect(refusal(await call("mail_draft_update", { draft: "d-1" }))).toBe("supply at least one of `to`, `cc`, `bcc`, `subject`, `body` or `attachments` to change")
+  neverSent(one)
+})
+
+test("a draft refused before it is sent changes nothing: bad addresses, HTML, empty text, missing files", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_draft", { to: ["Bob <bob@olai.example.com>"], subject: "s", body: "b" }))).toBe('recipients are plain email addresses, such as bob@olai.example.com: "Bob <bob@olai.example.com>" is not one')
+  expect(refusal(await call("mail_draft", { to: ["bob@olai.example.com"], subject: "s", body: "b", htmlBody: "<p>b</p>" }))).toContain("htmlBody")
+  expect(refusal(await call("mail_draft", { to: ["bob@olai.example.com"], subject: "s", body: "  " }))).toBe("mail draft body cannot be empty")
+  expect(refusal(await call("mail_draft", { to: ["bob@olai.example.com"], body: "b" }))).toBe("new mail drafts require `to` and `subject`; a reply names the message it answers in `reply`")
+  expect(refusal(await call("mail_draft", { to: ["bob@olai.example.com"], subject: "s", body: "b", attachments: [{ path: "/nowhere/cabinets.md" }] }))).toBe("there is no file to attach at /nowhere/cabinets.md")
+  expect(one.fake.calls()).toEqual({})
+  expect(one.fake.gmail.drafts()).toEqual([])
+})
+
+test("without Mail's permission a write refuses naming Mail, with no call", async () => {
+  const { one, call } = await caller({ scopes: ["https://www.googleapis.com/auth/calendar.events"] })
+  expect(refusal(await call("mail_archive", { thread: "t-quote" }))).toBe(notGranted("Mail"))
+  expect(one.fake.calls()).toEqual({})
+})

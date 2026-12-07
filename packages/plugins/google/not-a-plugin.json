@@ -7,9 +7,11 @@
     "src/caller.ts": 1,
     "src/oauth.ts": 2
   },
-  "//markdown": "Google's question text is drawn with `Markdown`, the sanitising renderer of the general package `@olai/markdown-ui`: a component's name, not the markdown row.",
+  "//markdown": "Google's question text is drawn with `Markdown`, the sanitising renderer of the general package `@olai/markdown-ui`; a draft's attachment of type `text/markdown`, and the draft tool telling an agent not to write Markdown: a component's name and a file type, not the markdown row.",
   "markdown": {
-    "src/browser/Questions.tsx": 2
+    "src/browser/Questions.tsx": 2,
+    "src/mail/enclosures.ts": 1,
+    "src/mail/writes.ts": 1
   },
   "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, and Google's own tools `search_events` and `search_threads`, which olai offers as `google_calendar_search` and `google_mail_search`.",
   "search": {
@@ -21,27 +23,48 @@
     "src/calendar/tools.ts": 8,
     "src/mail/story.ts": 1,
     "src/mail/tools.ts": 6,
+    "src/mail/writes.ts": 1,
     "src/oauth.ts": 2
   },
   "//mail": "Gmail is one of the services this plugin carries: its folder is `src/mail/`, its tools are `google_mail_*` and its setting is `mail`, Google's product word for the service rather than the mail row.",
   "mail": {
-    "src/appliance/testlib/fake-gmail.ts": 2,
+    "src/appliance/testlib/fake-gmail.ts": 3,
     "src/appliance/testlib/fixtures.ts": 4,
     "src/browser/story.ts": 3,
     "src/mail/attachment.ts": 1,
+    "src/mail/enclosures.ts": 6,
     "src/mail/index.ts": 3,
-    "src/mail/story.ts": 6,
+    "src/mail/mailbox.ts": 3,
+    "src/mail/story.ts": 16,
     "src/mail/tools.ts": 17,
+    "src/mail/writes.ts": 40,
     "src/services.ts": 2,
     "src/settings.ts": 2
   },
-  "//pdf": "The fake mailbox's invented attachment is a PDF, `quote.pdf` of type `application/pdf`: a file's name and type, not the pdf row.",
+  "//pdf": "The fake mailbox's invented attachment is a PDF, `quote.pdf` of type `application/pdf`, a draft's attachment named `.pdf` goes out as `application/pdf`, and the draft tool's description names one: a file's name and type, not the pdf row.",
   "pdf": {
-    "src/appliance/testlib/fake-gmail.ts": 5
+    "src/appliance/testlib/fake-gmail.ts": 5,
+    "src/mail/enclosures.ts": 2,
+    "src/mail/writes.ts": 1
   },
-  "//trash": "Gmail's own `TRASH` label and its tool argument `includeTrash`, which olai passes through: Google's mailbox word, not the trash row.",
+  "//trash": "Gmail's own Trash: its `TRASH` label, its tools `trash_thread` and `untrash_thread`, and the argument `includeTrash`, which olai offers as `google_mail_trash`, `google_mail_untrash` and the same argument: Google's mailbox word, not the trash row.",
   "trash": {
-    "src/appliance/testlib/fake-gmail.ts": 3,
-    "src/mail/tools.ts": 2
+    "src/appliance/testlib/fake-gmail.ts": 12,
+    "src/mail/mailbox.ts": 1,
+    "src/mail/story.ts": 3,
+    "src/mail/tools.ts": 2,
+    "src/mail/writes.ts": 21
+  },
+  "//files": "The draft tool's description, telling an agent which files it may attach: a word in a sentence, not the files row.",
+  "files": {
+    "src/mail/writes.ts": 1
+  },
+  "//csv": "A draft's attachment named `.csv` goes out as `text/csv`: a file type, not the csv row.",
+  "csv": {
+    "src/mail/enclosures.ts": 2
+  },
+  "//image": "A draft's attachment named `.png`, `.jpg` and the like goes out as an `image/*` type: a file type, not the image row.",
+  "image": {
+    "src/mail/enclosures.ts": 7
   }
 }

@@ -32,6 +32,29 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A thread from somebody outside waits for the person's yes, which the next identical call carries
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_mail_thread with {\"thread\":\"t-joiner\"}"
+    Then the Google refused story says "Google asked the person to confirm this call"
+    When I open the plugins panel
+    Then the Google line asks about "google_mail_thread" with the choices "Allow once | Always allow for this owner | Always allow this tool | Don't allow"
+    And the Google question about "google_mail_thread" shows Google's words "fitting date"
+    When I choose "Allow once" on the Google question about "google_mail_thread"
+    And I close the plugins panel
+    And I ask the agent "call tool google_mail_thread with {\"thread\":\"t-joiner\"}"
+    Then the Google mail_thread story says "fitting date · joiner@example.org · 1 message"
+    And the fake Google received 2 get_thread calls
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: An attachment no thread read has shown is refused, and nothing is asked of Google
     Given I open the app
     When I open the plugins panel
@@ -72,7 +95,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     When I open the plugins panel
     And I press Connect in the Google row
     Then the Google line reads connected
-    And olai offers 4 Google mail tools
+    And olai offers 12 Google mail tools
     And olai offers 7 Google calendar tools
     When I close the plugins panel
     And I flip the preference "plugin-google-mail"
@@ -85,7 +108,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     When I close the plugins panel
     And I flip the preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "yes"
-    And olai offers 4 Google mail tools
+    And olai offers 12 Google mail tools
     When I press Escape on the preferences
     And I open the plugins panel
     Then the Google line reads connected

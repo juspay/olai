@@ -26,6 +26,11 @@ export const STOPPED = "Google is no longer running in olai: the plugin was swit
 export const makeTools = (google: Google, saved: Saved, services: ReadonlyArray<Service>) =>
   Effect.gen(function*() {
     const owned = yield* gate(name, "tools")
+    const store = new Map<string, unknown>()
+    const held = <T>(key: string, make: () => T): T => {
+      if (!store.has(key)) store.set(key, make())
+      return store.get(key) as T
+    }
     const tools: ReadonlyArray<Tool> = services.flatMap((service) =>
       service.tools.map((spec) =>
         calls(spec.name, spec.title, spec.description, spec.schema, spec.mutates, (_client: unknown, args) =>
@@ -33,7 +38,7 @@ export const makeTools = (google: Google, saved: Saved, services: ReadonlyArray<
             // CUT: a call the gate interrupted ends in an interruption, which
             // is the plugin stopping and is said that way.
             const result = yield* owned.through(
-              Effect.result(spec.call(args as never, { google, saved, service })),
+              Effect.result(spec.call(args as never, { google, saved, service, held })),
               (fiber) => fiber === undefined
                 ? Effect.succeed(Result.fail(new Refused(STOPPED)))
                 : Effect.map(Fiber.await(fiber), (exit) => Exit.isSuccess(exit) ? exit.value : Result.fail(new Refused(STOPPED))),

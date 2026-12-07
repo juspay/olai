@@ -19,6 +19,8 @@ import { permissionsOf, servicesFor } from "../services.ts"
 import { NOT_SEEN, TOO_BIG } from "./attachment.ts"
 import { mail } from "./index.ts"
 import { BODY_LIMIT, capped, MODIFY, NOTICE } from "./tools.ts"
+import { fetchPost, type Poster } from "../post.ts"
+import { STOPPED } from "../tools.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -35,8 +37,8 @@ const subjects = (outcome: Parameters<typeof reply>[0]): ReadonlyArray<string> =
 
 test("Mail's read tools are the four, none of them mutating", async () => {
   const { tools } = await caller(asMail)
-  expect(tools.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_thread", "mail_attachment"])
-  expect(tools.filter((each) => each.kind === "surface" && each.mutates)).toEqual([])
+  const reads = tools.filter((each) => each.kind === "surface" && !each.mutates)
+  expect(reads.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_thread", "mail_attachment"])
 })
 
 test("the inbox is Gmail's in:inbox, and unread narrows it to is:unread", async () => {
@@ -94,10 +96,33 @@ test("a thread from somebody outside the organization is a question first", asyn
   expect(storyOf(thread)).toEqual({ kind: "mail_thread", text: "fitting date · joiner@example.org · 1 message" })
 })
 
-test("an attachment no thread read has shown is refused before any request", async () => {
+test("an attachment no thread read has shown, or not on that message, is refused before any request", async () => {
   const { one, call } = await caller(asMail)
   expect(refusal(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))).toBe(NOT_SEEN)
   expect(one.fake.calls()).toEqual({})
+  reply(await call("mail_thread", { thread: "t-quote" }))
+  expect(refusal(await call("mail_attachment", { message: "m-quote", attachment: "att-plans" }))).toBe(NOT_SEEN)
+  expect(one.fake.calls()).toEqual({ get_thread: 1 })
+})
+
+test("a save cut by the plugin stopping answers that Google stopped, and leaves no file", async () => {
+  let begin = (): void => undefined
+  const begun = new Promise<void>((resolve) => {
+    begin = resolve
+  })
+  // The download never answers: only the stop's abort ends it.
+  const held: Poster = (request, signal) => {
+    if (request.method !== "GET") return fetchPost(request, signal)
+    begin()
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))))
+  }
+  const { one, call } = await caller({ ...asMail, post: () => held })
+  reply(await call("mail_thread", { thread: "t-quote" }))
+  const pending = call("mail_attachment", { message: "m-quote", attachment: "att-quote" })
+  await begun
+  await one.stop()
+  expect(refusal(await pending)).toBe(STOPPED)
+  expect(existsSync(one.saved.root)).toBe(false)
 })
 
 test("a seen attachment is saved under the plugin's directory with its own bytes, and stopping removes it", async () => {
