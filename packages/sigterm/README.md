@@ -1,6 +1,9 @@
 # @olai/sigterm
 
-The SIGTERM guard `olai web` boots with (Linux): `sigaction(2)` + `SA_SIGINFO`
+The SIGTERM guard the installed `olai web` service boots with (Linux): it arms
+only in the process systemd started for a unit, which systemd names by stamping
+that process's own pid in `SYSTEMD_EXEC_PID`; any other `olai web` keeps
+SIGTERM's ordinary handling. `sigaction(2)` + `SA_SIGINFO`
 names every TERM's sender (pid, uid, si_code — kernel-written, not asserted by
 the sender), `src/sigterm.ts` decides honor-or-refuse as a pure function, and a
 refusal lands in the journal with the sender's cmdline while the server keeps

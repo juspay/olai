@@ -80,6 +80,18 @@ export interface WebChild {
 }
 
 /**
+ * A program started the way systemd starts a unit's process: its own pid
+ * stamped in `SYSTEMD_EXEC_PID` (systemd.exec(5)), then exec'd. A shell is the
+ * one way to know a pid before the program in it runs, and `exec` keeps that
+ * pid, so the process the caller spawns IS the program, and the caller is its
+ * parent: the role the service manager plays.
+ */
+export const asService = (command: string, args: ReadonlyArray<string>): {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+} => ({ command: "sh", args: ["-c", 'export SYSTEMD_EXEC_PID=$$; exec "$@"', "sh", command, ...args] })
+
+/**
  * `olai web <root> …`, spawned the way a person's shell does — the packaged
  * artefact's own entry point, not this package's modules. No `--port`: the
  * process default is 0 (OS-assigned), and that is a fact these callers
@@ -97,6 +109,9 @@ export const startWeb = (options: {
   /** Process arguments after `web <root>`; policy belongs in the file fixture. */
   readonly extra?: ReadonlyArray<string>
   readonly policy?: FixturePolicy
+  /** Start it as the installed service is started ({@link asService}) rather
+   *  than as a person's shell starts it. */
+  readonly asService?: boolean
 }): WebChild => {
   const extra = options.extra ?? []
   writeFixturePolicy(options.root, { ...(options.policy ?? { commit: "off" }), process: { ...options.policy?.process, "log-format": "logfmt" } })
@@ -141,9 +156,13 @@ export const startWeb = (options: {
     XDG_STATE_HOME: fs.mkdtempSync(path.join(os.tmpdir(), "olai-child-state-")),
     ...options.env,
   }
+  const argv = [MAIN, "web", options.root, ...extra]
+  const spawned = options.asService === true
+    ? asService(process.execPath, argv)
+    : { command: process.execPath, args: argv }
   const child: Child = start(
-    process.execPath,
-    [MAIN, "web", options.root, ...extra],
+    spawned.command,
+    [...spawned.args],
     {
       env,
       stdio: ["ignore", "pipe", "pipe"],

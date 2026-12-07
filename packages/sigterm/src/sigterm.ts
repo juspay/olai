@@ -1,6 +1,7 @@
 /**
- * The SIGTERM guard: a stray `kill -TERM` can no longer stop this server,
- * and every attempt names itself (`refused SIGTERM from pid N uid U (…)`).
+ * The SIGTERM guard: a stray `kill -TERM` cannot stop the server systemd
+ * runs as a service, and every attempt names itself
+ * (`refused SIGTERM from pid N uid U (…)`).
  *
  * WHY: 2026-08-29, the production `olai.service` was killed twice in one
  * morning by agent lanes' broad `pkill -f` cleanups — everything on that
@@ -73,6 +74,22 @@
  * escalation (`TimeoutStopSec`, the OOM killer, a deliberate admin) is
  * untouched. This is a deterministic ban on TERM-CLASS ACCIDENTS, the
  * class the incident was made of; auditd names KILL senders.
+ *
+ * ONLY THE SERVICE IS GUARDED. The protection is for the one server a
+ * person relies on staying up, and the policy above only means something
+ * there: "the parent is the supervisor" is true when a service manager
+ * started this process, and is no promise at all when a shell or an
+ * agent's tool call did. Guarding those too refused every polite stop
+ * but their parent's, so a hand-started server outlived whoever started
+ * it, and the TERMs sent to end it were refused and named in its log. So
+ * the guard arms only in the process systemd started for a unit, and
+ * systemd says which one that is: it stamps that process's own pid in
+ * `SYSTEMD_EXEC_PID` (systemd.exec(5), since 248) for exactly the
+ * question "was I invoked by the service manager, or by something it
+ * started". A descendant inherits the variable and reads a pid that is
+ * not its own, so a server started from a shell that itself lives under
+ * some unit (a terminal under a terminal service) is not taken for the
+ * service. Every other server keeps SIGTERM's ordinary disposition.
  *
  * UNAVAILABLE IS LOUD, NOT SILENT: this depends on a documented but
  * experimental Bun API (`cc`) — if compilation, layout or the self-test
@@ -453,8 +470,9 @@ const drainForever = ({ libc, handler, readEnd, disarm }: Guard): void => {
 }
 
 /**
- * Replace SIGTERM's disposition with the attribution catcher and start the
- * drain loop — or say loudly why not and leave today's handling untouched.
+ * In the process systemd started for a unit, replace SIGTERM's disposition
+ * with the attribution catcher and start the drain loop — or say loudly why
+ * not and leave today's handling untouched. In any other process, do nothing.
  *
  * * Must run AFTER this process's own SIGTERM listeners exist (the composition root:
  * the console-line listener, and runMain's interruption): the disposition
@@ -473,6 +491,9 @@ export const installSigtermGuard = (): Promise<void> => {
 
 const installSigtermGuardOnce = async (): Promise<void> => {
   if (process.platform !== "linux") return
+  // The service only (the header's ONLY THE SERVICE IS GUARDED): systemd's
+  // own answer to "am I the process it started for the unit?".
+  if (process.env.SYSTEMD_EXEC_PID !== String(process.pid)) return
   if (armed) return // one disposition per process; serving two vaults from one process arms once
   // "At arm time" is HERE — and so is the MODULE slot: apply() is live
   // throughout verified(), judging with whatever armedParent holds, and a

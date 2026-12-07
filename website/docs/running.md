@@ -259,20 +259,23 @@ A `wire dropped` line in the server's log has one of these as its `cause`:
 how you tell, in the log, a server killed by a signal from one you stopped on
 purpose.
 
-On Linux olai obeys a `SIGTERM`, the polite request to shut down, only when it
-comes from the service manager that started it, from the kernel telling it its
-parent died, or from olai itself. It refuses every other one and says so on
-stderr:
+On Linux, the user service olai ships runs under systemd. An olai that systemd
+starts as a service obeys a `SIGTERM`, the polite request to shut down, only
+from systemd, from the kernel telling it its parent died, or from olai itself.
+It refuses every other one and says so on stderr:
 
 ```
 olai web: refused SIGTERM from pid N uid U (cmdline…)
 ```
 
-The server keeps serving after a refusal, so a stray `pkill -f` does not take
+The service keeps serving after a refusal, so a stray `pkill -f` does not take
 it down. No process can refuse a `SIGKILL`, so `kill -9`, a service manager
 running out of patience while stopping it, and the out-of-memory killer all
 still end it. If olai cannot set this guard up, it says so once at startup and
 `SIGTERM` works as it normally would.
+
+An olai you start any other way, from a shell, a script or an agent, stops on
+any `SIGTERM`.
 
 olai stops with the program that started it only when that program asked for
 it, by setting `OLAI_DIE_WITH_PARENT` to its own process id before starting
