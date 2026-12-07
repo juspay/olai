@@ -4,7 +4,7 @@ Feature: olai opens on Now
   page is the first outline again, with no reload; `/?q=…` and `/#<id>` stay
   the first outline's whichever plugin draws `/`.
 
-  @corpus:good @shipped-build
+  @corpus:reader @shipped-build
   Scenario: Opening the app shows Now, and with nothing waiting it says so
     Given I open the app
     Then the Now page is drawn
@@ -89,7 +89,7 @@ Feature: olai opens on Now
     And the page has not reloaded
     And there should be no page errors
 
-  @corpus:good @phone
+  @corpus:reader @phone
   Scenario: On a phone, Now is the page olai opens on
     Given I open the app
     Then the Now page is drawn

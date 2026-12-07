@@ -5,12 +5,13 @@
  * paint it.
  */
 import * as assert from "node:assert";
-import { Then } from "@olai/tests/harness/runner.ts";
+import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { isoDayOf } from "@olai/web/testlib";
 
 import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_LINE, NOW_LINK, NOW_PAGE, NOW_REST, NOW_SOURCE } from "../selectors.ts";
+import { NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_PAGE, NOW_REST, NOW_SOURCE } from "../selectors.ts";
 
 const sourceOf = (plugin: string): string => `${NOW_PAGE} ${NOW_SOURCE}${attr("data-plugin", plugin)}`;
 
@@ -87,4 +88,53 @@ Then("the {string} list on Now ends with {string}", async function (this: OlaiWo
   const rest = this.wholeWindow().locator(`${sourceOf(plugin)} ${NOW_REST}`);
   await rest.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(oneLine(await rest.innerText()), last);
+});
+
+/** A row given TODAY'S date on disk, as another writer would leave it: the
+ *  day is the browser's own (`isoDayOf`), so the row is due on the day the page
+ *  is drawn for. */
+Given("the row {string} is due today in {string}", function (this: OlaiWorld, id: string, file: string) {
+  const today = isoDayOf(new Date());
+  const lines = this.servedNodes(file).map((node) => JSON.stringify(node.id === id ? { ...node, date: today } : node));
+  this.writeServed(file, lines.join("\n"));
+});
+
+const lineOn = (world: OlaiWorld, label: string) =>
+  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_LINE}`).filter({
+    has: world.wholeWindow().locator(`span:nth-child(2):text-is(${JSON.stringify(label)})`),
+  }).first();
+
+Then("the line {string} on Now is marked {string}", async function (this: OlaiWorld, label: string, tone: string) {
+  const line = lineOn(this, label);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await line.getAttribute("data-tone"), tone);
+});
+
+Then("the line {string} on Now says {string}", async function (this: OlaiWorld, label: string, detail: string) {
+  const line = lineOn(this, label);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(
+    async () => oneLine(await line.locator(NOW_LINE_DETAIL).innerText()) === detail,
+    `the line ${JSON.stringify(label)} to say ${JSON.stringify(detail)}`,
+  );
+});
+
+Then("the line {string} on Now links to {string}", async function (this: OlaiWorld, label: string, href: string) {
+  const line = lineOn(this, label);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await line.getAttribute("href"), href);
+});
+
+Then("no line on Now says {string}", async function (this: OlaiWorld, detail: string) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(
+    async () => !(await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_LINE_DETAIL}`).allInnerTexts()).map(oneLine).includes(detail),
+    `no line on Now to say ${JSON.stringify(detail)}`,
+  );
+});
+
+When("I click the line {string} on Now", async function (this: OlaiWorld, label: string) {
+  const line = lineOn(this, label);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.press(line);
 });

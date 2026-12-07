@@ -2,14 +2,14 @@
  * WHAT A SOURCE'S READING BECOMES ON THE PAGE — every rule about a line that
  * can be stated without a browser, so each has a unit test (`./lines.test.ts`).
  */
-import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
+import { ATTENTION_PLAIN, type AttentionItem, type AttentionReading } from "@olai/plugin-api/services"
 
 import type { Line, Source } from "./wire.ts"
 
 /** How many of a source's items the plugin reads. */
 export const READ_CAP = 50
 /** How many lines a plain list draws before its last line. */
-export const PLAIN_CAP = 5
+export const PLAIN_CAP = ATTENTION_PLAIN
 
 /** An item as it may leave the server: no `body`, ever. */
 export const lineOf = (item: AttentionItem): Line => ({

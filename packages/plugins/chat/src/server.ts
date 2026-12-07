@@ -102,6 +102,7 @@ import {
 } from "@olai/plugin-api/services"
 import {
   AgentFetching,
+  Attention,
   Agents as AgentsDoor,
   Conversations,
   Deliveries,
@@ -115,6 +116,7 @@ import { Deferred, Duration, Effect, Scope, Semaphore, Stream } from "effect"
 import type { PanelAddress } from "./wire/session.ts"
 import { forLocalState as modelsIn } from "./models.ts"
 import { applyMoves } from "./server/move.ts"
+import { chatsAttention } from "./server/now.ts"
 import type { Forecast } from "./wire.ts"
 import { type Asked, makeSleeper, START } from "./server/sleep.ts"
 import { readings } from "./server/readings.ts"
@@ -210,7 +212,7 @@ const SLEEPING_MARK =
 
 export default definePlugin({
   name,
-  needs: [Bundle, Env, FileKinds, Kinds, LocalState, Offers, Ops, Surfaces, Tools, Vault, Wakes],
+  needs: [Attention, Bundle, Env, FileKinds, Kinds, LocalState, Offers, Ops, Surfaces, Tools, Vault, Wakes],
   config: Config,
   apply: (settings) => Effect.gen(function*() {
     // EVERY SERVICE THIS PLUGIN NAMED, YIELDED ONCE, at the top — the same list
@@ -623,17 +625,15 @@ export default definePlugin({
      * three rows.
      */
     const republishAgents = (): void => {
-      const cell = mine?.cells.agents
-      if (cell === undefined) return
-      cell.set(
-        nodeAgents.rowsWith(
-          chat === null ? [] : chat.overheard(),
-          chat === null ? new Map() : chat.live(),
-          // THE FORECAST RIDES THE ROW, from the one judgement the loop picks
-          // with — `null` while there is no sleeper, which is `sleep: off` here.
-          (node) => sleeper?.forecast(node) ?? null,
-        ),
+      const rows = nodeAgents.rowsWith(
+        chat === null ? [] : chat.overheard(),
+        chat === null ? new Map() : chat.live(),
+        // THE FORECAST RIDES THE ROW, from the one judgement the loop picks
+        // with — `null` while there is no sleeper, which is `sleep: off` here.
+        (node) => sleeper?.forecast(node) ?? null,
       )
+      tellNow(rows)
+      mine?.cells.agents.set(rows)
     }
 
     const whoOf = (state: ChatState): { agent: string; session: string } | null =>
@@ -658,6 +658,33 @@ export default definePlugin({
      * dropped it with nothing anywhere saying so.
      */
     const ring = yield* detached
+
+    /**
+     * WHAT CHAT HANDS THE NOW PAGE through core's `Attention` door: chats
+     * waiting on an answer, then unread ones (`./server/now.ts`). Read off the
+     * same rows the roster publishes, and said `changed` only when what it
+     * would hand in moved, so a chat frame that changed no line costs the page
+     * no read. Core's door is always there, so registering waits on nobody.
+     */
+    let toldNow = ""
+    const { changed: nowMoved } = yield* (yield* Attention).register({
+      said: "Chats",
+      order: 10,
+      read: () => Effect.sync(() => {
+        const reading = chatsAttention(nodeAgents.rowsWith(
+          chat === null ? [] : chat.overheard(),
+          chat === null ? new Map() : chat.live(),
+        ))
+        toldNow = JSON.stringify(reading.items)
+        return reading
+      }),
+    })
+    const tellNow = (rows: Parameters<typeof chatsAttention>[0]): void => {
+      const said = JSON.stringify(chatsAttention(rows).items)
+      if (said === toldNow) return
+      toldNow = said
+      ring(nowMoved)
+    }
 
     const publishState = (state: ChatState, entries: ReadonlyMap<string, ChatEntry>): void => {
       // Node bindings move behind conversation frames: a session opening,

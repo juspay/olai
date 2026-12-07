@@ -370,6 +370,7 @@
         "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
         "olai-plugin-alerts": "workspace:*",
+        "olai-plugin-dashboard": "workspace:*",
         "olai-plugin-files": "workspace:*",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-markdown": "workspace:*",

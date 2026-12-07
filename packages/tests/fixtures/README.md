@@ -294,6 +294,10 @@ dated between `permit` and `posts` (work.olai), so the two orders — path order
 across the groups, oldest first inside one — cannot both be satisfied by
 accident.
 
+## `now/` — a morning with something owed and a chat to start
+
+One outline and one note, for the Now page's features under `packages/plugins/dashboard/e2e/`. `worktop` is a `todo` dated `2026-08-09`, so it is late on every day this suite runs; the other two kitchen rows are undated until a scenario writes today's date onto one, which is how a row comes to be due today. `demo` is done and never owed. `cabinets.md` is a note a chat can belong to. Scenarios here are `@scratch:now`, because an agent and a person both write.
+
 ## `broken/` — two broken files and a healthy one
 
 - `pantry.olai:3` — an unquoted key, so the line is not JSON (`not-json`).

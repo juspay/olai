@@ -34,16 +34,18 @@
  * conversation: there is nothing here to select.
  */
 
-import { type AgentItem, type Claims, ID_SHAPE, isNotePath, readPath, spellPath } from "@olai/format"
+import { type AgentItem, type Claims, ID_SHAPE, isNotePath, readPath } from "@olai/format"
 import { defineSelfDrawnRoute } from "olai-plugin-navigation/routes"
 
 import { servedDirectory } from "../vault.ts"
+import { CHAT_PATH, chatAddressOf, chatSpelling } from "../../chat-address.ts"
 import { labelOfChat, titleOfNode } from "./called.ts"
 
-/** The prefix this page claims. Trailing slash, so `/chat` itself is not ours:
- *  a list of chats is the sidebar's job, and claiming the bare word would take
- *  an address away from a page that might want it. */
-export const CHAT_PATH = "/chat/"
+/** The prefix this page claims (`../../chat-address.ts`). Trailing slash, so
+ *  `/chat` itself is not ours: a list of chats is the sidebar's job, and
+ *  claiming the bare word would take an address away from a page that might
+ *  want it. */
+export { CHAT_PATH, chatSpelling }
 
 /** The item an address names, or `null` for an address that is not this page —
  *  the whole grammar, as a pure function of the claim table and the path, so
@@ -61,13 +63,6 @@ export const itemAt = (claims: Claims | undefined, pathname: string): AgentItem 
   return isNotePath(claims, path) ? { kind: "note", path } : null
 }
 
-/** ...and the same rule read backwards: what this page is written as. A
- *  node's id is spelled BARE — `ID_SHAPE` is the alphabet the parse arm tests
- *  against the raw segment, so an escape could only ever produce a spelling
- *  that arm then refuses. */
-export const chatSpelling = (item: AgentItem): string =>
-  item.kind === "node" ? item.id : spellPath(item.path)
-
 export const chatPage = defineSelfDrawnRoute<AgentItem>({
   claims: [{ kind: "prefix", path: CHAT_PATH }],
   // THE CLAIM TABLE IS READ HERE, off the held directory this row already
@@ -76,7 +71,7 @@ export const chatPage = defineSelfDrawnRoute<AgentItem>({
   // same memos the claims move through, so a table that arrives re-reads the
   // address rather than leaving it half-read.
   parse: (pathname) => itemAt(servedDirectory()?.claims(), pathname),
-  href: (item) => `${CHAT_PATH}${chatSpelling(item)}`,
+  href: chatAddressOf,
   // THE CRUMB IS THE ITEM'S NAME AND THE WORD `chat`, and the page itself
   // draws no breadcrumb at all: this is what the pane's header, a tab, the
   // phone's tab strip and a folded pane's rail read, and a column headed
