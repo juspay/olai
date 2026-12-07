@@ -2,7 +2,7 @@ import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
 import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
 import { createEffect, createSignal, flush, omit } from "solid-js"
 import { useShown } from "olai-plugin-navigation/routing"
-import { MENU_PANEL } from "@olai/ui-primitives/menu.ts"
+import { MENU_PANEL, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
 /**
  * The PRIMITIVE and its wiring — everything about the `•••` menu that is
  * Kobalte's, and the whole of what a first paint does not download.
@@ -421,13 +421,10 @@ function ViewportContent(props: PolymorphicProps<"div", DropdownMenuContentProps
       rest.onPointerDownOutside?.(event)
       if (props.nested.holds(event.detail.originalEvent.target)) event.preventDefault()
     }}
-    // The primitive measures from the viewport edge. An upward menu must
-    // reserve the header and strip as well, or its first entries sit behind it.
-    // Portal mount={overlayRoot()} is on document.body, so this inherits the
-    // root reserve even when the trigger lives in a pane with a zero offset.
-    // Downward menus reserve any bottom chrome reported by the phone strip.
-    style={{ "max-height": popper.currentPlacement().startsWith("top")
-      ? "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-chrome)))"
-      : "max(0px, calc(var(--kb-popper-content-available-height) - var(--height-bottom-chrome, 0px)))" }}
+    // The cap and the reserve behind it are `menuMaxHeight`'s. What is this
+    // file's own: mount={overlayRoot()} is on document.body, so the panel
+    // inherits the root reserve even when the trigger lives in a pane that
+    // published a zero offset of its own.
+    style={{ "max-height": menuMaxHeight(popper.currentPlacement()) }}
   >{content()}</DropdownMenu.Content>}>{props.children}</RetainedContent>
 }

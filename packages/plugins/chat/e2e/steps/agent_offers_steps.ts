@@ -92,3 +92,44 @@ Then("agent controls are drawn again", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(selector(PLUGIN_TESTID.chatNew)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentStart)).first().waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 });
+
+/** EVERY ROW THE MENU OFFERS, on screen and pressable — not merely a
+ *  `[data-engine]` element inside a panel that hides it.
+ *
+ *  An upward menu is placed from the top of the window, and this app's header
+ *  stands over that edge: a list with no height cap draws its first entry
+ *  behind the header, where it is still counted and still scrollable but
+ *  reachable by nothing. So each row is first brought into the list's own
+ *  scrollport and then hit-tested at its middle — the state a person needs,
+ *  and one no wait can produce. */
+Then("every agent the agent menu offers is on screen", async function (this: OlaiWorld) {
+  const shown = await menu(this);
+  const rows = shown.getByRole("menuitem");
+  const count = await rows.count();
+  assert.ok(count > 0, "the agent menu offers no row to check");
+  for (let index = 0; index < count; index++) {
+    const row = rows.nth(index);
+    const name = oneLine(await row.innerText());
+    await row.scrollIntoViewIfNeeded();
+    const state = await row.evaluate((element) => {
+      const panel = element.closest('[role="menu"]');
+      if (panel === null) throw new Error("a menu row outside its menu");
+      const box = element.getBoundingClientRect();
+      const list = panel.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return {
+        box: { top: box.top, right: box.right, bottom: box.bottom, left: box.left },
+        list: { top: list.top, bottom: list.bottom },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        reached: hit !== null && (element === hit || element.contains(hit)),
+      };
+    });
+    assert.ok(
+      state.box.top >= Math.max(0, state.list.top) &&
+        state.box.bottom <= Math.min(state.viewport.height, state.list.bottom) &&
+        state.box.left >= 0 && state.box.right <= state.viewport.width,
+      `${name}'s row is not inside the list a person sees: ${JSON.stringify(state)}`,
+    );
+    assert.ok(state.reached, `${name}'s row is under something else: ${JSON.stringify(state)}`);
+  }
+});
