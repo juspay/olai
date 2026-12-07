@@ -23,7 +23,7 @@ import { Effect } from "effect"
 import { overlays } from "olai-plugin-layout/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createMemo,createRoot,createRenderEffect,runWithOwner } from "solid-js"
-import { name,navigation,content,pages,type PaletteControl } from "./index.ts"
+import { name,navigation,content,pages,frontPage,type PaletteControl } from "./index.ts"
 import { askInPalette,closePalette,dropQuestion,openPalette,openPaletteAt,paletteAsking } from "./palette/state.ts"
 import { paletteOpen } from "./palette/state.ts"
 import { PageView, PluginFilePage } from "./PageView.tsx"
@@ -117,11 +117,13 @@ export const components = {
  yield* holdRouteFaces(yield* Faces)
  const slots=yield* rendererSlots
  // This integration owns the file-page location under the content container
- // (PageView dispatches the contributed file pages), and it HOSTS the
- // self-drawn plugin pages the claim table below settles: one component for
- // the table and its host, so a page and the claim that names it come and go
- // together. Node pages are outlines' to host (`./SelfDrawnPage.tsx`).
- yield* slots.contribute(content,{matches:selfDrawn,Page:SelfDrawnPage},{children:[pages]})
+ // (PageView dispatches the contributed file pages) and the front page's
+ // seat beside it (PageView draws its occupant for the bare `/`), and it
+ // HOSTS the self-drawn plugin pages the claim table below settles: one
+ // component for the table and its host, so a page and the claim that names
+ // it come and go together. Node pages are outlines' to host
+ // (`./SelfDrawnPage.tsx`).
+ yield* slots.contribute(content,{matches:selfDrawn,Page:SelfDrawnPage},{children:[pages,frontPage]})
  yield* Effect.acquireRelease(Effect.sync(()=>holdLocations(slots.read)),stop=>Effect.sync(stop))
  // The two memos are made in a root of their own and held outside it: a hold
  // is a write, and a root's body is an owned scope.

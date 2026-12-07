@@ -8,7 +8,7 @@ A pane is one column of the main area, showing one page.
 
 | Address | The page |
 | --- | --- |
-| `/` | the front page: the first outline found |
+| `/` | the front page[^front] |
 | `/notes/plan.olai` | a file |
 | `/notes/plan.olai#<id>` | that outline, with the row selected |
 | `/README.md#install` | a document, at that heading |
@@ -52,6 +52,8 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^leaving]: When a plugin is switched off, its page is removed from the screen and every open address is read again against the plugins that remain. The address stays in the bar and in the history, so the page comes back when the plugin does. An address nothing can read shows the front page rather than nothing.
 
+[^front]: The front page is the first outline found, unless a plugin draws it through `navigation.front-page`, which takes one plugin at a time. Such a plugin draws the bare `/` only: `/?q=…` is still the first outline narrowed, and `/#<id>` still selects the row. Switch that plugin off and `/` is the first outline again, with no reload.
+
 [^places]: A tab already showing the page counts when the page is one of several panes in it, and that pane takes the focus. A page already in the tab in front only takes the focus. Where no strip of tabs is drawn (on a phone, or with the tabs plugin off) the page opens in place instead. The sidebar marks its whole column for this, so a section another plugin adds to it behaves the same way.
 
 [^pane]: Anything outside every pane, such as the header, acts on the pane you last used. A link to a place on the page you are already on stays with the content that drew it, and so do `download` links and links aimed at another window.
@@ -74,7 +76,7 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^levels]: A further step replaces the list, puts a breadcrumb for itself before the box, and empties the box. A step is either a group of ordinary rows or a box you type a value into. The closed block below holds both kinds, the keys that move through them, how a plugin declares one, and what happens when its plugin is switched off.
 
-[^locations]: The nine places a plugin can add to are `app.route`, `navigation.pages`, `file.page`, `navigation.content`, `navigation.palette-adapters`, `navigation.link-previews`, `app.keys`, `app.palette` and `app.command`. The closed block below says what each takes, and how a keyboard shortcut is registered.
+[^locations]: The ten places a plugin can add to are `app.route`, `navigation.pages`, `file.page`, `navigation.content`, `navigation.front-page`, `navigation.palette-adapters`, `navigation.link-previews`, `app.keys`, `app.palette` and `app.command`. The closed block below says what each takes, and how a keyboard shortcut is registered.
 
 [^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` goes to an address the way a click in the sidebar does. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
 
@@ -110,7 +112,7 @@ Every one of them but `Loading…` offers **Go home**.
 
 | Row | Hint |
 | --- | --- |
-| **Go home** | `Open the first outline` |
+| **Go home** | `Open Now` while the Now plugin draws the front page, otherwise `Open the first outline` |
 | **Go to Trash** | `Deleted items` |
 | **Toggle sidebar** | `Cmd` + `\` |
 | **Keyboard shortcuts** | `All keys` |
@@ -181,6 +183,7 @@ The palette's steps are tested end to end against the maintained fixture in [tes
 | `app.route` | a plugin's own page: its `claims`, `parse`, `href`, `breadcrumb` and `narrowable`, plus what draws it. A page over rows hands over a reading of rows, which outlines draws; a page a plugin draws itself is drawn inside navigation |
 | `navigation.pages` | the page for a kind of file, keyed by the claiming plugin's id or by what the file holds |
 | `navigation.content` | a handler for a computed address |
+| `navigation.front-page` | the page the bare `/` draws, with the title its tab and **Go home** read; one plugin at a time, and a second is refused by name |
 | `navigation.palette-adapters` | palette rows and prefixes that depend on where you are |
 | `navigation.link-previews` | a preview of where a link goes |
 | `app.keys` | a keyboard shortcut |

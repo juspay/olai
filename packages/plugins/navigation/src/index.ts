@@ -133,6 +133,23 @@ export interface FilePage {
 }
 export const pages = location<FilePage>("navigation.pages", "many", "key")
 
+/**
+ * THE FRONT PAGE'S SEAT — what the bare `/` draws, when a plugin sits here.
+ *
+ * One occupant: a second plugin asking is refused by name, so which page `/`
+ * is never depends on the order plugins started in. Navigation hosts the
+ * occupant in the pane chrome every page wears and reports its `title` as the
+ * pane's. Only the bare address is the occupant's: `/?q=…` narrows the first
+ * outline and `/#<id>` reveals a row, as they do with the seat empty, and an
+ * empty seat leaves `/` to the content handlers (the first outline).
+ */
+export interface FrontPage {
+  /** The page's name, as its tab and the **Go home** hint read it. */
+  readonly title: string
+  readonly Page: (props: { readonly index: number }) => JSX.Element
+}
+export const frontPage = location<FrontPage>("navigation.front-page", "one")
+
 /** Content owners offer read-only faces. Highest priority wins; equal priorities
  * are ordered by contribution owner, independent of activation order. Matching
  * must only read already-held metadata, never acquire a target body. */

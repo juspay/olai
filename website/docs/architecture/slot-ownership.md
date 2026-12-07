@@ -66,7 +66,7 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 | Outlines | `outline.row.chip`, `.pane`, `.block`, `.placement`, `.aside`, `.fold`, `.action`, `outline.crumb.aside`, `outline.page.head`, `.foot` |
 | Outlines | `outlines.dated-row`, `outlines.page-view`, `outlines.title`, `outlines.property-route` |
 | Navigation | `app.route`, `app.keys`, `app.palette` |
-| Navigation | `navigation.content`, `navigation.pages`, `navigation.palette-adapters`, `navigation.link-previews` |
+| Navigation | `navigation.content`, `navigation.front-page`, `navigation.pages`, `navigation.palette-adapters`, `navigation.link-previews` |
 | Layout | `app.header`, `app.banner`, `app.viewer`, `app.mount` |
 | Layout | `layout.sidebar`, `layout.strip`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
 | Sidebar | `sidebar.entry`, `sidebar.section`, `sidebar.regions`, `sidebar.rail` |
@@ -167,5 +167,13 @@ A contribution is one component, drawn as a single line at the top of a note's p
 - The chat plugin fills it with how that note's chat stands and **Open beside ›**, or with a box that starts a chat where there is none.
 - The contribution lives for the life of its own activation, so a plugin that leaves takes the line with it and the page is whole.
 - No other page has one. An outline, a day, the Trash and the page of a kind olai only shows draw nothing here.
+
+### `navigation.front-page`
+
+A contribution is `{ title, Page }`: the page the bare `/` draws, and the name its tab and the **Go home** hint read. The slot takes one occupant.
+
+- Navigation hosts `Page` in the pane chrome every page wears, and reports `title` as the pane's title.
+- Only the bare `/` is the occupant's. `/?q=…` and `/#<id>` are the first outline's, as they are with the slot empty.
+- With nobody contributing, `/` is the first outline, and a plugin that leaves gives it back with no reload.
 
 </details>

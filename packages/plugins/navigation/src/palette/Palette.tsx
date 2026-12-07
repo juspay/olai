@@ -55,8 +55,10 @@ import { fileTable } from "../pages.ts"
 import type {} from "olai-plugin-search/box"
 import { paletteCrumbs, paletteOnly } from "../faces.ts"
 import { TESTID } from "olai-plugin-navigation/testids"
-import { type Navigation,paletteAdapters } from "../index.ts"
+import { type Navigation,frontPage,paletteAdapters } from "../index.ts"
 import { readLocation } from "../locations.ts"
+import { homeHint } from "../front.ts"
+import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import {
 createEffect,
 createMemo,
@@ -489,7 +491,10 @@ export function Palette(props: {
     // page has that a reader can find by looking (../pins/palette.ts).
     const commands = [
       ...opRows(),
-      ...SHELL_ITEMS,
+      // **Go home**'s hint names the page `/` draws: the front page's seat
+      // when a plugin sits there, the first outline when none does.
+      ...SHELL_ITEMS.map(item => item.action.kind === "route" && item.action.route === HOME_ROUTE
+        ? { ...item, hint: homeHint(readLocation(frontPage)[0]?.value) } : item),
       ...paletteFaces("app.palette").map(({ face }) => ({
         id: face.id,
         label: face.label,
