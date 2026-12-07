@@ -31,6 +31,8 @@ export const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
   streaming: { email: ADDRESS, sse: true },
   /** Offers no always-allow choice, as under an administrator's rule. */
   strict: { email: ADDRESS, persistent: false },
+  /** A second account, for a connection that replaces the first. */
+  second: { email: "carol@olai.example.com" },
 }
 
 /** The permissions the fake knows by name, for its own refusals. */

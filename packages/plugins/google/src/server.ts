@@ -28,6 +28,7 @@ import { Effect } from "effect"
 
 import { makeAccount } from "./account.ts"
 import { ownedCell } from "./cell.ts"
+import { forgetOnChange, makeHeld } from "./connection.ts"
 import { DOOR } from "./doors.ts"
 import { openSaved } from "./saved.ts"
 import { openMemory } from "./local.ts"
@@ -106,17 +107,24 @@ export default definePlugin({
       permissions: permissionsOf(services),
       memory,
       post,
-      paint: account.paint,
+      // EVERY PUBLISH ALSO ASKS WHETHER THE CONNECTION CHANGED: what belonged
+      // to the old one (labels, seen attachments, saved files, questions) goes.
+      paint: (next) => {
+        account.paint(next)
+        connectionSeen(memory.current()?.connectedAt)
+      },
       warn,
     })
 
     const questions = ownedCell(NO_QUESTIONS)
     const calls = makeGoogle({ machine, endpoints: google, post, paint: questions.paint })
+    const held = makeHeld()
+    const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, run })
 
     yield* surfaces.register({
       surface,
       faces,
-      tools: yield* makeTools(calls, saved, services),
+      tools: yield* makeTools(calls, saved, services, held),
       deps: {
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },

@@ -6,7 +6,7 @@
 
 import * as assert from "node:assert"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { Given, Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
@@ -96,4 +96,24 @@ Then("no file named {string} is in the served directory", function (this: OlaiWo
   }
   walk(this.scratch())
   assert.deepEqual(found, [])
+})
+
+/** The files the plugin saved, under its own directory in the serve's runtime directory. */
+const savedFiles = (world: OlaiWorld): ReadonlyArray<string> => {
+  if (world.serverState === undefined) throw new Error("this scenario's serve has no state directory of its own: tag it @scratch:")
+  const runtime = join(dirname(world.serverState), "runtime")
+  const found: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) walk(path)
+      else found.push(path)
+    }
+  }
+  for (const entry of readdirSync(runtime)) if (entry.startsWith("olai-google-saved-")) walk(join(runtime, entry))
+  return found
+}
+
+Then("the Google plugin holds {int} saved file(s)", async function (this: OlaiWorld, count: number) {
+  await this.waitUntil(async () => savedFiles(this).length === count, `${count} files saved by the Google plugin`)
 })

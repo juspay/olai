@@ -78,7 +78,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. Google may end a sign-in after seven days while your project counts as being in testing. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 
-[^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai. It is forgotten even when Google cannot be reached.
+[^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the questions waiting, the saved attachments and downloads, and the mailbox's labels olai had read. Connecting another account does the same.
 
 <details>
 <summary>The Calendar tools, and what each takes</summary>
@@ -156,7 +156,7 @@ Gmail comes through this plugin. Connect once here with the Google client above:
 | Kept | Where |
 | --- | --- |
 | the refresh token, your address, the permissions granted, when you connected, and the newest mail the alert has seen | one record in olai's state directory, never in your notes |
-| saved attachments and downloads | a temporary directory of the plugin, removed when it stops |
+| saved attachments and downloads | a temporary directory of the plugin, emptied on **Disconnect** and removed when it stops |
 | the access token | in memory only, refreshed five minutes before it expires |
 
 Google answers up to 5,000 calls a day for each of Calendar, Gmail, Drive and Docs, counted for your OAuth client's project, at no charge; past that it slows calls down until the next day. Some tools count as more than one call. The alert's look at your inbox is one call, 720 a day at the default two minutes.

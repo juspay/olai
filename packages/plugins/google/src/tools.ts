@@ -15,6 +15,7 @@ import { UsageFailure } from "@olai/format"
 import { calls, type Tool } from "@olai/ops"
 import { Effect, Exit, Fiber, Result } from "effect"
 
+import { type Held, makeHeld } from "./connection.ts"
 import type { Saved } from "./saved.ts"
 import { type Google, Refused } from "./questions.ts"
 import type { Service } from "./service.ts"
@@ -23,14 +24,10 @@ import { name } from "./wire.ts"
 /** The sentence a call cut by the plugin stopping answers with. */
 export const STOPPED = "Google is no longer running in olai: the plugin was switched off or replaced while this call ran."
 
-export const makeTools = (google: Google, saved: Saved, services: ReadonlyArray<Service>) =>
+export const makeTools = (google: Google, saved: Saved, services: ReadonlyArray<Service>, keep: Held = makeHeld()) =>
   Effect.gen(function*() {
     const owned = yield* gate(name, "tools")
-    const store = new Map<string, unknown>()
-    const held = <T>(key: string, make: () => T): T => {
-      if (!store.has(key)) store.set(key, make())
-      return store.get(key) as T
-    }
+    const held = keep.get
     const tools: ReadonlyArray<Tool> = services.flatMap((service) =>
       service.tools.map((spec) =>
         calls(spec.name, spec.title, spec.description, spec.schema, spec.mutates, (_client: unknown, args) =>

@@ -145,3 +145,34 @@ Feature: The Google line signs in, and the header says whose account it is
     Then the Google line asks nothing
     And Google's consent screen was shown 1 time
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Disconnect takes the waiting question and the saved files with it, and a second account starts afresh
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_mail_thread with {\"thread\":\"t-quote\"}"
+    And I ask the agent "call tool google_mail_attachment with {\"message\":\"m-quote\",\"attachment\":\"att-quote\"}"
+    Then the Google mail_attachment story says "quote.pdf"
+    And the Google plugin holds 1 saved file
+    When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
+    Then the Google refused story says "Google asked the person to confirm this call"
+    When I open the plugins panel
+    Then the Google line holds 1 question
+    When I press Disconnect in the Google row
+    Then the Google line asks nothing
+    And the Google plugin holds 0 saved files
+    When the Google fixture is second
+    And I press Connect in the Google row
+    Then the Google line names the address "carol@olai.example.com"
+    When I close the plugins panel
+    And I ask the agent "call tool google_mail_attachment with {\"message\":\"m-quote\",\"attachment\":\"att-quote\"}"
+    Then the Google refused story says "Read the thread with google_mail_thread first"
+    And the fake Google received 1 attachments.get call
+    And there should be no page errors

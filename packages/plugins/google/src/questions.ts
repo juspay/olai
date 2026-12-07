@@ -126,6 +126,8 @@ export interface Google {
   readonly withdraw: (id: string) => Effect.Effect<void, Refused>
   /** Remove a question, sending nothing to Google. */
   readonly dismiss: (id: string) => Effect.Effect<void, Refused>
+  /** Remove every question: the connection they were asked under is gone. */
+  readonly forget: () => void
   /** What the browser is shown. */
   readonly current: () => ReadonlyArray<Question>
 }
@@ -310,6 +312,11 @@ export const makeGoogle = (inputs: {
           one.chosen = null
           publish()
         })),
+    forget: () => {
+      if (waiting.length === 0) return
+      waiting.splice(0)
+      publish()
+    },
     dismiss: (id) =>
       Effect.flatMap(find(id), (one) =>
         Effect.sync(() => {

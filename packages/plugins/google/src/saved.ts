@@ -11,7 +11,7 @@
 
 import { createHash } from "node:crypto"
 import { writeFileSync } from "node:fs"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -41,6 +41,8 @@ export interface Saved {
   readonly seen: (message: string, attachment: string) => Seen | undefined
   /** Write `bytes` under `folder` (one path component, encoded) as `name`; the path. */
   readonly write: (folder: string, name: string, bytes: Uint8Array) => Effect.Effect<string, Error>
+  /** Forget every attachment seen and remove every file saved, keeping the directory. */
+  readonly forget: () => Effect.Effect<void>
 }
 
 export const openSaved = (runtime: string | undefined): Effect.Effect<Saved, never, Scope.Scope> =>
@@ -66,6 +68,11 @@ export const openSaved = (runtime: string | undefined): Effect.Effect<Saved, nev
             return path
           },
           catch: (error) => error instanceof Error ? error : new Error(String(error)),
+        }),
+      forget: () =>
+        Effect.promise(async () => {
+          known.clear()
+          for (const entry of await readdir(root)) await rm(join(root, entry), { recursive: true, force: true })
         }),
     }
   })

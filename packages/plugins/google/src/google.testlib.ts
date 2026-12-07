@@ -19,6 +19,7 @@ import { type Google, makeGoogle } from "./questions.ts"
 import { type Account, GOOGLE_UNCONNECTED, type Question } from "./wire.ts"
 import type { Service } from "./service.ts"
 import { makeTools } from "./tools.ts"
+import type { Held } from "./connection.ts"
 import { type Saved, openSaved } from "./saved.ts"
 
 export const EVENTS = "https://www.googleapis.com/auth/calendar.events"
@@ -116,10 +117,10 @@ export const session = async (over: {
  *  schema, then call. A schema refusal never reaches the tool. Each session is
  *  pushed onto `opened`, for the test file to stop. */
 export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Session>) =>
-  async (over: Parameters<typeof session>[0] = {}) => {
+  async (over: Parameters<typeof session>[0] & { readonly held?: Held } = {}) => {
     const one = await session(over)
     opened.push(one)
-    const tools = await Effect.runPromise(makeTools(one.google, one.saved, services).pipe(Scope.provide(one.scope)))
+    const tools = await Effect.runPromise(makeTools(one.google, one.saved, services, over.held).pipe(Scope.provide(one.scope)))
     const call = (name: string, args: unknown = {}) =>
       Effect.runPromise(Effect.result(Effect.gen(function*() {
         const found = tools.find((each) => each.name === name)

@@ -12,8 +12,8 @@ import { name as row } from "./wire.ts"
 
 /** What a tool's call is handed: the calls to Google, the activation's
  *  directory of saved files, the service it belongs to, and `held`: one value
- *  per key for the activation (a label list, a thread's write permit), made on
- *  first use and gone with the activation. */
+ *  per key for the current connection (a label list, a thread's write permit),
+ *  made on first use and forgotten with the connection (`./connection.ts`). */
 export interface ToolContext {
   readonly google: Google
   readonly saved: Saved
