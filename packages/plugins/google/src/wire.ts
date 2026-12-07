@@ -65,6 +65,9 @@ export const Account = Schema.Struct({
   /** A press of Connect would reach Google: both credentials set and the
    *  endpoint honoured. The line draws a Connect button only when this holds. */
   canConnect: Schema.Boolean,
+  /** The services the settings switch on, by word (`mail`): a face that belongs
+   *  to one service (the alert switch) is drawn only while it is on. */
+  services: Schema.Array(Schema.String),
 })
 export type Account = typeof Account.Type
 
@@ -80,6 +83,7 @@ export const GOOGLE_UNCONNECTED: Account = {
   reason: null,
   retrying: false,
   canConnect: false,
+  services: [],
 }
 
 export const sameAccount: (a: Account, b: Account) => boolean = Schema.toEquivalence(Account)

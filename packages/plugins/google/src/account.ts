@@ -94,6 +94,8 @@ export interface AccountInputs {
   /** Each switched-on service's permissions, asked for after
    *  {@link SIGN_IN_SCOPES} and checked against what Google granted. */
   readonly permissions: ReadonlyArray<{ readonly service: string; readonly scope: string }>
+  /** The words of the services switched on (`mail`), for the faces that belong to one. */
+  readonly services?: ReadonlyArray<string>
   readonly memory: Memory
   readonly post: Poster
   readonly paint: (account: Account) => void
@@ -188,6 +190,7 @@ export const makeAccount = (inputs: AccountInputs): AccountMachine => {
     reason: input.reason,
     retrying: input.retrying ?? false,
     canConnect: ready().kind === "every",
+    services: [...(inputs.services ?? [])],
   })
 
   const publish = (next: Account): void => {

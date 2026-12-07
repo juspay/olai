@@ -64,7 +64,7 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 
 [^drive]: An agent can search your files with Google's own query, such as `title contains 'cabinets'`, list the recent ones, read a file or a Google document, and download a file. Nothing changes in Drive. Text is cut at 256 KiB, with a notice where it was cut. A download goes where saved attachments go, at most 50 MB. Google leaves out, and refuses, a file under rights management or encrypted on your side.
 
-[^alert]: The switch stands in the conversation's own strip of switches, and starts off. While any conversation has it on, olai looks at your inbox every two minutes, the `poll` setting of the `google` plugin, such as `30s` or `1h`. The first look only notes the newest mail. After that, new mail arrives in the conversation as one message listing up to 50 threads. With no account connected, the conversation is told so once.
+[^alert]: The switch stands in the conversation's own strip of switches while Mail is on, and starts off. While any conversation has it on, olai looks at your inbox every two minutes, the `poll` setting of the `google` plugin, such as `30s` or `1h`. The first look only notes the newest mail. After that, new mail arrives in the conversation as one message listing up to 50 threads. With no account connected, the conversation is told so once.
 
 [^services]: The switches, **Calendar**, **Mail** and **Drive**, are under **Google** in the preferences, and all start on. They are the `calendar`, `mail` and `drive` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
 

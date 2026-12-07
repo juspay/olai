@@ -90,7 +90,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Switching Mail off takes its tools away and keeps the sign-in; switching it on brings them back
+  Scenario: Switching Mail off takes its tools and its alert switch away and keeps the sign-in; switching it on brings them back
     Given I open the app
     When I open the plugins panel
     And I press Connect in the Google row
@@ -98,19 +98,26 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And olai offers 12 Google mail tools
     And olai offers 8 Google calendar tools
     When I close the plugins panel
-    And I flip the preference "plugin-google-mail"
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    Then the Google mail alert is off for this conversation
+    When I flip the preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "no"
     And olai offers 0 Google mail tools
     And olai offers 8 Google calendar tools
     When I press Escape on the preferences
-    And I open the plugins panel
+    Then the Google mail alert switch is not drawn
+    When I open the plugins panel
     Then the Google line reads connected
     When I close the plugins panel
     And I flip the preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "yes"
     And olai offers 12 Google mail tools
     When I press Escape on the preferences
-    And I open the plugins panel
+    Then the Google mail alert is off for this conversation
+    When I open the plugins panel
     Then the Google line reads connected
     And Google's consent screen was shown 1 time
     And there should be no page errors

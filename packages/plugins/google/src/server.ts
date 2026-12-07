@@ -105,6 +105,7 @@ export default definePlugin({
       secret: doorOf(environment.vars, DOOR.secret),
       google,
       permissions: permissionsOf(services),
+      services: services.map((service) => service.word),
       memory,
       post,
       // EVERY PUBLISH ALSO ASKS WHETHER THE CONNECTION CHANGED: what belonged

@@ -3,15 +3,18 @@
  *
  *   - `app.header`: the Google line in the health list;
  *   - `plugins.row` (owned by `olai-plugin-plugin-inspector`): the sentence
- *     and the buttons in the row the panel draws for this plugin.
+ *     and the buttons in the row the panel draws for this plugin;
+ *   - `conversation.wake` and `delivery.mark` (owned by `olai-plugin-chat`):
+ *     the **Alert on new mail** switch and its mark, while Mail is on;
+ *   - `tool.reply`: the story line under each call.
  *
  * This chunk is evaluated only when the roster says `google` is running, and
  * every registration below unwinds with the activation.
  */
 
-import { createRoot, runWithOwner, type Accessor } from "solid-js"
+import { createEffect, createRoot, runWithOwner, type Accessor } from "solid-js"
 import { Bar, definePlugin, Slots, Wired } from "@olai/plugin-api"
-import { Effect } from "effect"
+import { Effect, Exit, Scope } from "effect"
 
 // THE DECLARATIONS ONLY: the slot names below are checked against the tables
 // these merge in. Registering is by name, so no value is imported.
@@ -65,9 +68,34 @@ export default definePlugin({
       status: () => googleSaid(owned.account()),
     })
 
-    /** A CONVERSATION'S **Alert on new mail** switch, and the mark on what the alert delivers. */
-    yield* slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
-    yield* slots.register("delivery.mark", () => <span aria-label="Google mail">✉</span>)
+    /** A CONVERSATION'S **Alert on new mail** switch, and the mark on what the
+     *  alert delivers — hung only while Mail is switched on, which is when the
+     *  server runs the alert. Each time Mail comes on they are hung in a scope
+     *  of their own, closed when it goes off and when this activation ends. */
+    const alertFaces = Effect.gen(function*() {
+      yield* slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
+      yield* slots.register("delivery.mark", () => <span aria-label="Google mail">✉</span>)
+    })
+    const hung = { scope: undefined as Scope.Closeable | undefined }
+    const unhang = (): void => {
+      const scope = hung.scope
+      hung.scope = undefined
+      if (scope !== undefined) Effect.runFork(Scope.close(scope, Exit.void))
+    }
+    yield* Effect.addFinalizer(() => Effect.sync(unhang))
+    yield* Effect.acquireRelease(
+      Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
+        createEffect(() => owned.account().services.includes("mail"), (on) => {
+          if (!on) return unhang()
+          if (hung.scope !== undefined) return
+          const scope = Effect.runSync(Scope.make())
+          hung.scope = scope
+          Effect.runFork(Scope.provide(scope)(alertFaces))
+        })
+        return dispose
+      }))),
+      (dispose) => Effect.sync(dispose),
+    )
 
     /** THE STORY LINE under each call of this plugin's tools in a conversation. */
     yield* slots.register("tool.reply", { fileOf: () => null, story })
