@@ -34,7 +34,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
 
-The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowlast][^nowunread][^nowlog][^nowtext][^nowasks]
+The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowagent][^nowlast][^nowunread][^nowlog][^nowtext][^nowasks]
 
 ## When Google asks you first
 
@@ -83,6 +83,8 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 [^switchoff]: A service switched off gives agents none of its tools, and olai stops asking Google for its permission. Changing a switch restarts the plugin, which reconnects from the stored sign-in without asking you. When a service is on but Google did not grant its permission, the line names the service; press **Reconnect** and tick it.
 
 [^now]: The **Now** switch, under **Google** in the preferences (the `google` plugin's `now` setting), starts off. **Mail** lists your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** lists your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai looks when Now reads them, at most once every `poll`, and at once when you answer Google's question.
+
+[^nowagent]: With an agent picked to sort the Now page, a mail or an event shows on it only where that agent puts it, and the rest of each list is a count ([the Now page](dashboard.md)).
 
 [^nowlast]: A list longer than the page shows ends in a line opening the rest in a new tab: your unread mail in Gmail, or the week in Google Calendar. That address names no account, so with two Google accounts signed in to one browser it can open the other account's mail or calendar.
 
