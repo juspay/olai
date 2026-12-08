@@ -41,6 +41,25 @@ test("an event with a guest is added at once", async () => {
   expect(one.fake.calls()["create_event"]).toBe(2)
 })
 
+test("a new event keeps its repeat and carries a video link", async () => {
+  const { one, call } = await caller()
+  const answer = reply(await call("calendar_create", { ...WORKTOP, meet: true, repeat: ["RRULE:FREQ=WEEKLY;COUNT=4"] }))
+  const event = added(one)[0]
+  expect(event?.recurrence).toEqual(["RRULE:FREQ=WEEKLY;COUNT=4"])
+  expect(event?.conferenceData?.videoEntryPoint?.uri).toBe("https://meet.google.com/olai-example")
+  expect(storyOf(answer)).toEqual({ kind: "calendar_create", text: "added · order the worktop · 2026-08-12 10:00 · repeats · video link" })
+})
+
+test("a changed event can gain a video link, and a repeat change is refused by the schema with no call", async () => {
+  const { one, call } = await caller()
+  reply(await call("calendar_update", { event: "measure-kitchen", meet: true }))
+  expect(one.fake.calendar.events().find((event) => event.id === "measure-kitchen")?.conferenceData?.videoEntryPoint?.uri)
+    .toBe("https://meet.google.com/olai-example")
+  expect(Result.isFailure(await call("calendar_update", { event: "measure-kitchen", repeat: ["RRULE:FREQ=WEEKLY"] }))).toBe(true)
+  expect(Result.isFailure(await call("calendar_update", { event: "measure-kitchen", recurrenceData: ["RRULE:FREQ=WEEKLY"] }))).toBe(true)
+  expect(one.fake.calls()).toEqual({ update_event: 1 })
+})
+
 test("changing a private event asks nothing; the event has the new fields and no others changed", async () => {
   const { one, call } = await caller()
   const before = one.fake.calendar.events().find((event) => event.id === "measure-kitchen")

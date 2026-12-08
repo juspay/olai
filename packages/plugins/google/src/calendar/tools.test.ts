@@ -8,6 +8,7 @@ import { afterEach, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
 
 import { reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
+import { storyOf } from "../browser/story.ts"
 import { notGranted, SAID } from "../calls.ts"
 import { calendar } from "./index.ts"
 
@@ -18,13 +19,59 @@ afterEach(async () => {
 
 const caller = toolCaller([calendar], opened)
 
-test("Calendar's tools are the eight, and only the four writes are mutating", async () => {
+test("Calendar's tools are the nine, and only the four writes are mutating", async () => {
   const { tools } = await caller()
   expect(tools.map((each) => each.name)).toEqual([
-    "calendar_list", "calendar_events", "calendar_event", "calendar_search", "calendar_create", "calendar_update", "calendar_delete",
-    "calendar_respond",
+    "calendar_list", "calendar_events", "calendar_event", "calendar_search", "calendar_suggest", "calendar_create", "calendar_update",
+    "calendar_delete", "calendar_respond",
   ])
-  expect(tools.map((each) => each.kind === "surface" && each.mutates)).toEqual([false, false, false, false, true, true, true, true])
+  expect(tools.map((each) => each.kind === "surface" && each.mutates)).toEqual([false, false, false, false, false, true, true, true, true])
+})
+
+test("free times avoid the three events of 2026-08-12, and an outside guest is reported as omitted", async () => {
+  const { one, call } = await caller()
+  const answer = reply(await call("calendar_suggest", {
+    guests: ["alice@olai.example.com", "bob@olai.example.com", "joiner@example.org"],
+    start: "2026-08-12T09:00:00",
+    end: "2026-08-12T18:00:00",
+    fromHour: "09:00",
+    toHour: "17:00",
+    minutes: 30,
+    max: 20,
+  }))
+  const times = (answer as { timeSlots: ReadonlyArray<{ start: { dateTime: string } }> }).timeSlots.map((slot) => slot.start.dateTime.slice(11, 16))
+  expect(times).toEqual(["10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "15:00", "15:30"])
+  expect(answer["omittedAttendees"]).toEqual(["joiner@example.org"])
+  expect(storyOf(answer)).toEqual({ kind: "calendar_suggest", text: "10 free times · 2026-08-12" })
+  expect(one.fake.calls()).toEqual({ suggest_time: 1 })
+})
+
+test("a window with no free time answers none, and a bad hour or an end before the start is refused with no call", async () => {
+  const { one, call } = await caller()
+  const blocked = reply(await call("calendar_suggest", {
+    guests: ["alice@olai.example.com"],
+    start: "2026-08-12T09:00:00",
+    end: "2026-08-12T10:00:00",
+    fromHour: "09:00",
+    toHour: "10:00",
+  }))
+  expect(blocked["timeSlots"]).toEqual([])
+  expect(storyOf(blocked)).toEqual({ kind: "calendar_suggest", text: "no free time" })
+  expect(Result.isFailure(await call("calendar_suggest", {
+    guests: ["alice@olai.example.com"], start: "2026-08-12T09:00:00", end: "2026-08-12T10:00:00", fromHour: "9am",
+  }))).toBe(true)
+  expect(refusal(await call("calendar_suggest", {
+    guests: ["alice@olai.example.com"], start: "2026-08-12T09:00:00", end: "2026-08-12T08:00:00",
+  }))).toBe("`end` must be after `start`")
+  expect(one.fake.calls()).toEqual({ suggest_time: 1 })
+})
+
+test("without the calendar permission calendar_suggest refuses naming Calendar, with no call", async () => {
+  const narrow = await caller({ scopes: ["https://www.googleapis.com/auth/calendar.calendarlist.readonly"] })
+  expect(refusal(await narrow.call("calendar_suggest", {
+    guests: ["alice@olai.example.com"], start: "2026-08-12T09:00:00", end: "2026-08-12T18:00:00",
+  }))).toBe(notGranted("Calendar"))
+  expect(narrow.one.fake.calls()).toEqual({})
 })
 
 test("listing calendars answers Google's own result", async () => {

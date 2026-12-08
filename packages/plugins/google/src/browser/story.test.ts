@@ -17,6 +17,17 @@ test("a read says how many, and the days they fall on", () => {
     .toEqual({ kind: "calendar_event", text: "measure the kitchen · 2026-08-12 09:00" })
 })
 
+test("a free-time search says how many and what day, and a repeat or video link is marked on a write", () => {
+  const slot = (local: string) => ({ start: at(local), end: at(local) })
+  expect(storyOf(result("calendar_suggest", { timeSlots: [slot("2026-08-12T09:00:00"), slot("2026-08-12T10:00:00"), slot("2026-08-12T11:00:00")] })))
+    .toEqual({ kind: "calendar_suggest", text: "3 free times · 2026-08-12" })
+  expect(storyOf(result("calendar_suggest", { timeSlots: [] }))).toEqual({ kind: "calendar_suggest", text: "no free time" })
+  expect(storyOf(result("calendar_create", { ...event("order the worktop", "2026-08-12T10:00:00"), recurrence: ["RRULE:FREQ=WEEKLY"] })))
+    .toEqual({ kind: "calendar_create", text: "added · order the worktop · 2026-08-12 10:00 · repeats" })
+  expect(storyOf(result("calendar_create", { ...event("order the worktop", "2026-08-12T10:00:00"), conferenceData: { videoEntryPoint: { uri: "https://meet.google.com/olai-example" } } })))
+    .toEqual({ kind: "calendar_create", text: "added · order the worktop · 2026-08-12 10:00 · video link" })
+})
+
 test("a write says what it did to which event, and when", () => {
   expect(storyOf(result("calendar_create", event("order the worktop", "2026-08-12T10:00:00"))))
     .toEqual({ kind: "calendar_create", text: "added · order the worktop · 2026-08-12 10:00" })

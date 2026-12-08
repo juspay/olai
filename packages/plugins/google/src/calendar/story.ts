@@ -54,6 +54,13 @@ export const calendarStory = (word: string, reply: Record<string, unknown>): Sto
       const line = eventLine(reply)
       return line === undefined ? null : { kind: word, text: line }
     }
+    case "calendar_suggest": {
+      const slots = reply["timeSlots"]
+      if (!Array.isArray(slots)) return null
+      if (slots.length === 0) return { kind: word, text: "no free time" }
+      const day = dayOf(slots[0])
+      return { kind: word, text: `${plural(slots.length, "free time")}${day === undefined ? "" : ` · ${day}`}` }
+    }
     case "calendar_respond": {
       const self = Array.isArray(reply["attendees"]) ? reply["attendees"].find((one: unknown) => isRecord(one) && one["self"] === true) : undefined
       const line = eventLine(reply)
@@ -62,7 +69,10 @@ export const calendarStory = (word: string, reply: Record<string, unknown>): Sto
     default: {
       const verb = WRITES[word]
       const line = eventLine(reply)
-      return verb === undefined || line === undefined ? null : { kind: word, text: `${verb} · ${line}` }
+      if (verb === undefined || line === undefined) return null
+      const video = isRecord(reply["conferenceData"]) && isRecord(reply["conferenceData"]["videoEntryPoint"]) && typeof reply["conferenceData"]["videoEntryPoint"]["uri"] === "string"
+      const extras = [Array.isArray(reply["recurrence"]) && reply["recurrence"].length > 0 ? "repeats" : "", video ? "video link" : ""].filter(Boolean)
+      return { kind: word, text: [verb, line, ...extras].join(" · ") }
     }
   }
 }
