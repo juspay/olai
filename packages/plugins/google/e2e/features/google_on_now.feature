@@ -43,6 +43,7 @@ Feature: Mail and Calendar from Google on the Now page
     And the fake Google received 1 search_threads call
     And the fake Google received 2 get_thread calls
     And the fake Google received 1 list_events call
+    And Now's lists stand side by side
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
@@ -63,6 +64,30 @@ Feature: Mail and Calendar from Google on the Now page
     Then the chat shows my message "label: worktop quote | detail: bob@olai.example.com"
     And the chat shows my message "body: The quote for the worktop is attached."
     And the chat shows my message "Place: house. Bring the worktop template."
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Five meetings half an hour apart stand at five heights, and no pin covers another
+    Given the fake calendar holds five meetings half an hour apart
+    And the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now-crowded"
+    Then Now lists "measure the kitchen, stand-up, plans with carol, call bob about the quote, site visit" under "Calendar"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "day full"
+    And Now's day has 5 pins
+    And no pin on Now's day covers another
+    And nothing on Now runs past its box
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: The day pins today's two events at their hours, in time order
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now-day"
+    Then Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "day full"
+    And widget 1 on Now holds "measure the kitchen, fitting with the joiner"
+    And Now's day has 2 pins
     And there should be no page errors
 
   # Now looks at Google every time the page reads it here (`poll` 1ms).

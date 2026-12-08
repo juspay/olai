@@ -18,20 +18,16 @@ Feature: A program on this machine reads what Now holds
     And the terminal was given the page's headline
     And there should be no page errors
 
-  Scenario: A chat waiting on your answer that the agent left out is a count for the terminal too
-    Given the harness keeps distinct sessions on disk
-    And the agent answers Now with "clearing-the-day"
-    And I open the app
-    When I pick "Claude Code" to sort Now
-    Then Now's widgets are "headline full, tally full, list half, list half"
+  Scenario: A chat waiting on your answer is not on Now, and not in what the terminal reads
+    Given I open the app
     When I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     And I ask the agent "ask"
     And the chat shows a question
     And I open the address "/"
-    Then Now's frame counts "Chats: 1" under "Waiting on your answer"
+    Then Now has no heading "Chats"
+    And no line on Now says "waiting on your answer"
     When I read Now from a terminal
-    Then the terminal was given the page's lines, in the page's order
-    And the terminal was told 1 of "Chats" waits on your answer, and given none of them
+    Then the terminal was given no list named "Chats"
     And there should be no page errors

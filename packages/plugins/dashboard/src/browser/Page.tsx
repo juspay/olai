@@ -1,15 +1,17 @@
 /**
- * THE NOW PAGE — the heading, the agent's line, and what is waiting.
+ * THE NOW PAGE — the heading, the agent's line, and what is waiting, as a
+ * board of cards as wide as its pane.
  *
  * With an agent picked, the page is the dashboard the agent composed, drawn
- * by the widget kit, inside a frame that is olai's own and only counts: per
- * list, how many lines waiting on your answer no widget shows above it, and
- * how many other lines no widget shows under it. With none, whatever
- * dashboard is stored, it is a heading per source with its plain list.
+ * by the widget kit on that board: the day across the top, a timeline down the
+ * side, and the rest in the main column. Around it is a frame that is olai's
+ * own and only counts: per list, how many lines no widget shows. With none,
+ * whatever dashboard is stored, it is a card per source with its plain list,
+ * side by side.
  */
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
 import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
-import { CATALOGUE } from "@olai/widgets"
+import { CATALOGUE, feltOn } from "@olai/widgets"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
 import { Dynamic, type JSX } from "@solidjs/web"
@@ -20,12 +22,14 @@ import { NOTE } from "../index.ts"
 import { openingOf, plainOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
 import { comingUp } from "../lookup.ts"
-import { clockOf } from "../reading.ts"
+import { clockOf, stampAt } from "../reading.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { Now, Source } from "../wire.ts"
 import { Line } from "./Line.tsx"
 import { panelDoor } from "./panel-door.ts"
+
+const CARD = "now-card rounded-surface border border-rule bg-panel p-3"
 
 export const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const BUTTON = "rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
@@ -47,7 +51,7 @@ const Link: LinkComponent = (props) => {
 function PlainList(props: { readonly source: Source }) {
   const plain = () => plainOf(props.source)
   return (
-    <section class="mt-4 mb-6" data-testid={TESTID.nowSource} data-plugin={props.source.plugin} data-list={props.source.key}>
+    <section class={CARD} data-testid={TESTID.nowSource} data-plugin={props.source.plugin} data-list={props.source.key}>
       <h2 class={HEADING}>{props.source.said}</h2>
       <ul class="m-0 list-none p-0">
         <For each={plain().shown} keyed={(line) => line.id}>{(line) => <li><Line line={line()} /></li>}</For>
@@ -68,16 +72,6 @@ function PlainList(props: { readonly source: Source }) {
   )
 }
 
-/** A frame section: a heading over lines, each with its source's name. */
-function Section(props: { readonly said: string; readonly testid: string; readonly children: JSX.Element }) {
-  return (
-    <section class="mt-4 mb-6" data-testid={props.testid}>
-      <h2 class={HEADING}>{props.said}</h2>
-      <ul class="m-0 list-none p-0">{props.children}</ul>
-    </section>
-  )
-}
-
 function AgentLine(props: {
   readonly now: Now
   readonly today: string
@@ -94,7 +88,7 @@ function AgentLine(props: {
   const waiting = () => props.now.sources.reduce(
     (sum, source) => sum + source.items.filter((item) => !comingUp(item.at, props.today)).length, 0)
   const ticking = createNow()
-  const LINE = "relative mb-2 flex flex-wrap items-center gap-2 border-y border-rule py-2 text-label text-muted mx-2"
+  const LINE = "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-surface border border-rule bg-panel px-3 py-1 text-label text-muted"
   return (
     // THE AGENTS THIS OLAI CAN START ARE CHAT'S, so an empty list is chat off,
     // and then there is no agent whatever was sorted before it went: the line
@@ -106,7 +100,6 @@ function AgentLine(props: {
         <Show when={panelDoor()}>{(door) =>
           <button type="button" class={BUTTON} data-testid={TESTID.nowOpenPlugins} onClick={() => door().open("chat")}>Open plugins</button>}
         </Show>
-        <span class="h-px flex-1 bg-rule" aria-hidden="true" />
         {/* With an agent picked the page draws the dashboard and counts, never
             a list, so the lists are only unsorted when none is picked. */}
         <Show when={props.now.agent === null}><span>The lists below are not sorted</span></Show>
@@ -142,7 +135,6 @@ function AgentLine(props: {
               </Show>
             </Show>
           </span>
-          <span class="h-px flex-1 bg-rule" aria-hidden="true" />
           <Show when={panelDoor()} fallback={<span class="px-1.5" data-testid={TESTID.nowEvery}>{everySaid(props.now.every)}</span>}>
             {(door) => <button type="button" class={BUTTON} data-testid={TESTID.nowEvery} onClick={() => door().open("dashboard")}>{everySaid(props.now.every)}</button>}
           </Show>
@@ -185,15 +177,15 @@ export function NowPage(props: {
   const needing = () => props.now().sources.some((source) => source.items.some((item) => !comingUp(item.at, props.today())))
   const partOf = (key: string) => props.parts().find((one) => one.key === key)
   /** A source with a part is drawn by its owner, in its place. */
-  const Part = (part: { readonly part: NowPart }) => (
-    <div data-testid={TESTID.nowPart} data-key={part.part.key} class="mt-4 mb-6">
+  const Part = (part: { readonly part: NowPart; readonly wide?: boolean }) => (
+    <div data-testid={TESTID.nowPart} data-key={part.part.key}
+      class={`${CARD}${part.wide === true ? " [grid-column:1/-1]" : " mb-3"}`}>
       <Dynamic component={part.part.Part}
         arrived={props.arrived() === part.part.word}
         filter={props.arrived() === part.part.word ? props.filter() : ""}
         narrow={(filter: string) => props.narrow(part.part.word, filter)} />
     </div>
   )
-  const answered = () => frame()?.counts.filter((one) => one.answers > 0) ?? []
   const also = () => frame()?.counts.filter((one) => one.waiting + one.fresh > 0) ?? []
   const withParts = () => props.now().sources.flatMap((source) => {
     const part = partOf(source.key)
@@ -207,53 +199,49 @@ export function NowPage(props: {
     return untrack(() => snapshot(props.now()))
   }, { equals: false })
   const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today(), (key) => partOf(key) !== undefined))
+  const ticking = createNow()
   return (
-    <section class={`now-page mx-auto w-full max-w-3xl px-4 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
-      <header class="mb-4 flex items-baseline gap-3">
-        <h1 class="m-0 font-sans text-display font-semibold tracking-tight italic">Now</h1>
-        <span class="text-body text-muted tabular-nums" data-testid={TESTID.nowDay} data-date={props.today()}>{props.today()}</span>
+    <section class={`now-page min-h-full w-full bg-desk px-4 md:px-6 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
+      <header class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 class="m-0 font-sans text-[1.5rem] font-semibold tracking-tight italic">Now</h1>
+        <span class="text-body text-muted tabular-nums" data-testid={TESTID.nowDay} data-date={props.today()}>{feltOn(props.today(), props.today()).calendar} · {stampAt(ticking()).slice(11, 16)}</span>
+        <div class="ml-auto min-w-0 max-w-full"><AgentLine now={props.now()} today={props.today()} seat={props.seat()} asking={asking()}
+          pick={(engine) => ask(() => props.pick(engine))} refresh={() => ask(props.refresh)} /></div>
       </header>
-      <div class="-mx-2" style={{ "max-width": "46rem" }}>
-        <AgentLine now={props.now()} today={props.today()} seat={props.seat()} asking={asking()}
-          pick={(engine) => ask(() => props.pick(engine))} refresh={() => ask(props.refresh)} />
-        <Show when={refused()}>{(said) => <p class="m-0 px-2 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
-        <Show when={frame() !== null} fallback={
-          <>
-            <Show when={props.now().read && !needing()}>
-              <Empty line="Nothing needs you right now." />
-            </Show>
+      <Show when={refused()}>{(said) => <p class="m-0 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
+      <Show when={frame() !== null} fallback={
+        <>
+          <Show when={props.now().read && !needing()}>
+            <Empty line="Nothing needs you right now." />
+          </Show>
+          <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
             <For each={props.now().sources} keyed={(source) => source.key}>{(source) =>
               <Show when={partOf(source().key)} fallback={<Show when={source().items.length > 0}><PlainList source={source()} /></Show>}>
-                {(part) => <Part part={part()} />}
+                {(part) => <Part part={part()} wide />}
               </Show>}
             </For>
-          </>
-        }>
-          {<>
-            <Show when={answered().length > 0}>
-              <Section said="Waiting on your answer" testid={TESTID.nowHeld}>
-                <For each={answered()} keyed={(one) => one.key}>{(one) =>
-                  <li><Line line={{ id: one().key, label: one().said, detail: `${one().answers}`, tone: "notice", ...(one().answersHref === undefined ? {} : { href: one().answersHref }) }} /></li>}
-                </For>
-              </Section>
-            </Show>
-            <Show when={frame()!.shown.length === 0 && frame()!.counts.length === 0}>
-              <Empty line="Nothing needs you right now." />
-            </Show>
-            <div class="mx-2 now-widgets">
-              <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} />
-            </div>
-            <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
+          </div>
+        </>
+      }>
+        <>
+          <Show when={frame()!.shown.length === 0 && frame()!.counts.length === 0}>
+            <Empty line="Nothing needs you right now." />
+          </Show>
+          <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
             <Show when={also().length > 0}>
-              <Section said="Also waiting" testid={TESTID.nowAlso}>
-                <For each={also()} keyed={(one) => one.key}>{(one) =>
-                  <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
-                </For>
-              </Section>
+              <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
+                <h2 class={HEADING}>Also waiting</h2>
+                <ul class="m-0 list-none p-0">
+                  <For each={also()} keyed={(one) => one.key}>{(one) =>
+                    <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                  </For>
+                </ul>
+              </section>
             </Show>
-          </>}
-        </Show>
-      </div>
+          </WidgetGrid>
+          <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
+        </>
+      </Show>
     </section>
   )
 }

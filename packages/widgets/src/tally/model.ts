@@ -1,7 +1,7 @@
 /** TALLY — two to four tiles, each a number and a caption. A tile over ids
  *  counts how many of them are still waiting; a tile over a source counts that
  *  source's whole list, under the agent's caption or the source's name. Every
- *  number is the host's. */
+ *  number is the host's. A tile whose items are all late wears the alarm ink. */
 import { Schema } from "effect"
 
 import { defineWidget } from "../kit.ts"
@@ -13,7 +13,9 @@ const Tile = Schema.Union([
   Schema.Struct({ source: Schema.String, title: Schema.optionalKey(Schema.String) }),
 ])
 const Data = Schema.Struct({ tiles: Schema.Array(Tile) })
-export interface TallyView { readonly tiles: ReadonlyArray<{ readonly count: number; readonly caption: string }> }
+export interface TallyView {
+  readonly tiles: ReadonlyArray<{ readonly count: number; readonly caption: string; readonly tone?: "alarm" }>
+}
 
 export const TALLY_LEAST = 2
 export const TALLY_MOST = 4
@@ -37,9 +39,21 @@ export const tally = defineWidget<typeof Data.Type, typeof Data.Type, TallyView>
   // A tile over a list the host no longer has is gone, and a tally with no
   // tile left is not drawn.
   view(data, lookup) {
-    const tiles = data.tiles.flatMap((tile) => "source" in tile
-      ? lookup.waiting(tile.source) === undefined ? [] : [{ count: lookup.waiting(tile.source)!, caption: tile.title ?? tile.source }]
-      : [{ count: tile.ids.filter((id) => lookup.item(id) !== undefined).length, caption: tile.title }])
+    const tiles = data.tiles.flatMap((tile) => {
+      if ("source" in tile) {
+        const waiting = lookup.waiting(tile.source)
+        return waiting === undefined ? [] : [{ count: waiting, caption: tile.title ?? tile.source }]
+      }
+      const waiting = tile.ids.flatMap((id) => {
+        const item = lookup.item(id)
+        return item === undefined ? [] : [item]
+      })
+      return [{
+        count: waiting.length,
+        caption: tile.title,
+        ...(waiting.length > 0 && waiting.every((item) => item.tone === "alarm") ? { tone: "alarm" as const } : {}),
+      }]
+    })
     return tiles.length === 0 ? undefined : { tiles }
   },
   report: (view) => ({ tiles: view.tiles.map((tile) => ({ title: tile.caption, count: tile.count })) }),

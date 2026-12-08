@@ -25,6 +25,7 @@ Feature: The agent composes Now from the kit's widgets
     And widget 1 on Now says "Ordering the worktop today unblocks the kitchen"
     And widget 2 on Now holds "order the worktop"
     And widget 2 on Now says "Three days late, and nothing else waits on it."
+    And widget 2 on Now says "First"
     And widget 3 on Now holds "measure the alcove"
     And widget 4 on Now says "2 due or late"
     And widget 4 on Now says "2 kitchen"
@@ -40,7 +41,7 @@ Feature: The agent composes Now from the kit's widgets
     And widget 3 on Now is above widget 4
     And there should be no page errors
 
-  Scenario: Planning the day: a headline, a timeline, and two half lists
+  Scenario: Planning the day: a headline, a timeline down the side, and two half lists
     Given the agent answers Now with "plan-the-day"
     And I open the app
     When I pick "Claude Code" to sort Now
@@ -51,25 +52,62 @@ Feature: The agent composes Now from the kit's widgets
     And widgets 3 and 4 on Now share a row
     And there should be no page errors
 
-  Scenario: Clearing the day: a chat waiting on you that the answer left out is one count above the widgets, and it opens that chat
-    Given the harness keeps distinct sessions on disk
-    And the agent answers Now with "clearing-the-day"
+  Scenario: The day: a late row and a row due today stand beside the strip of hours
+    Given the agent answers Now with "the-day"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "day full"
+    And widget 1 on Now holds "order the worktop, measure the alcove"
+    And widget 1 on Now says "Today"
+    And widget 1 on Now says "late"
+    And there should be no page errors
+
+  Scenario: The board: the day across the top, a timeline down the side, the rest in the agent's order
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And Now's top holds "day"
+    And Now's main holds "headline, list, list"
+    And Now's side holds "timeline"
+    And widget 2 on Now is above widget 1
+    And widgets 1 and 5 on Now share a row
+    And widgets 3 and 4 on Now share a row
+    And nothing on Now runs past its box
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone the board is one column: the day as a list, the timeline last
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And widget 2 on Now is above widget 1
+    And widget 3 on Now is above widget 4
+    And widget 4 on Now is above widget 5
+    And nothing on Now runs past its box
+    And there should be no page errors
+
+  Scenario: In a narrow pane the timeline goes under the main column, and the halves still share a row
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's side holds "timeline"
+    When the desktop window narrows to 1100 pixels
+    Then widget 2 on Now is above widget 1
+    And widget 1 on Now is above widget 5
+    And widgets 3 and 4 on Now share a row
+    And nothing on Now runs past its box
+    And there should be no page errors
+
+  Scenario: Clearing the day: a headline, tiles over two half lists, and the tile of late rows is red
+    Given the agent answers Now with "clearing-the-day"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, tally full, list half, list half"
-    When I open the outline "house.olai"
-    And I open the "claude" agent on node "kitchen"
-    And the node agent's fold is ready
-    And I ask the agent "ask"
-    And the chat shows a question
-    And I open the address "/"
-    Then Now's frame counts "Chats: 1" under "Waiting on your answer"
-    And the line "Chats" on Now is marked "notice"
-    And "Waiting on your answer" stands above Now's widgets
-    And Now's widgets are "headline full, tally full, list half, list half"
+    And Now's tile "late" is marked "alarm"
     And widget 3 on Now holds "measure the alcove"
-    When I click the line "Chats" on Now
-    Then the chat shows a question
+    And widgets 3 and 4 on Now share a row
     And there should be no page errors
 
   Scenario: A line dealt with leaves its widgets with no new sort, and a list left empty is gone

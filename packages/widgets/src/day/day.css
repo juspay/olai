@@ -1,0 +1,62 @@
+/* THE DAY — today across the board as one strip of hours, with now marked on
+ * it. An item with a clock time is a pin where its time falls; an item with
+ * only a day is a chip above the strip. Every position is the model's
+ * (./model.ts): `--wk-at` is how far along the strip, `--wk-lane` how high a
+ * pin stands so that two close in time do not cover each other.
+ *
+ * NARROW, THE SAME ELEMENTS ARE A LIST: under 40rem the strip, its hours and
+ * its stems go, and the pins and now are rows in time order, which is the
+ * order they are written in. Nothing is drawn twice. */
+.wk-day { padding: 12px 16px 10px; }
+.wk-day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+.wk-day-head .wk-title { margin: 0 4px 0 0; padding: 0; }
+.wk-chip { display: inline-flex; min-width: 0; max-width: 100%; padding: 2px 10px; border: 1px solid var(--wk-rule, #dbdbd4); border-radius: 999px; font-size: var(--wk-size-small, 0.75rem); line-height: 1.4; }
+.wk-chip-link { display: inline-flex; min-width: 0; align-items: baseline; gap: 6px; color: inherit; text-decoration: none; }
+a.wk-chip-link:hover .wk-label { text-decoration: underline; }
+.wk-chip[data-tone="alarm"] { border-color: color-mix(in srgb, var(--wk-alarm, #c0313f) 45%, var(--wk-rule, #dbdbd4)); background: color-mix(in srgb, var(--wk-alarm, #c0313f) 8%, transparent); }
+.wk-chip .wk-label, .wk-pin .wk-label { flex-shrink: 1; max-width: none; }
+.wk-chip-late { flex-shrink: 0; color: var(--wk-alarm, #c0313f); }
+
+.wk-day-track { position: relative; height: calc(84px + (var(--wk-lanes, 1) - 1) * 30px); margin: 0 6px; }
+/* What has gone of today, hatched. */
+.wk-day-gone { position: absolute; left: 0; top: 0; bottom: 22px; border-radius: 4px 0 0 4px; background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--wk-ink, #1b1b18) 5%, transparent) 6px 7px); }
+.wk-day-rail { position: absolute; left: 0; right: 0; bottom: 22px; height: 2px; background: var(--wk-rule, #dbdbd4); }
+.wk-day-hour { position: absolute; bottom: 0; transform: translateX(-50%); font-size: var(--wk-size-caption, 0.6875rem); font-variant-numeric: tabular-nums; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-day-hour::before { content: ""; position: absolute; left: 50%; bottom: 20px; width: 1px; height: 6px; background: var(--wk-rule, #dbdbd4); }
+
+/* Now: a line down the strip in the accent, saying its clock beside it, on
+ * the side that has room. */
+.wk-day-now { position: absolute; left: var(--wk-at); top: 0; bottom: 14px; width: 2px; margin-left: -1px; background: var(--wk-accent, #2f6f4f); }
+.wk-day-now > span { position: absolute; right: 7px; top: 0; line-height: 1; font-size: var(--wk-size-caption, 0.6875rem); font-weight: 700; white-space: nowrap; color: var(--wk-accent, #2f6f4f); }
+.wk-day-now[data-flip] > span { right: auto; left: 7px; }
+
+/* A pin: its tag, a stem as tall as its lane, and its dot on the strip. Past
+ * seven tenths of the strip the tag hangs to the left of the stem. */
+.wk-pin { position: absolute; left: var(--wk-at); bottom: 22px; width: calc(var(--wk-tag, 22%) - 6px); display: flex; flex-direction: column; align-items: flex-start; margin-left: -5px; }
+.wk-pin-tag { position: relative; z-index: 1; display: flex; min-width: 0; max-width: 100%; align-items: baseline; gap: 6px; padding: 3px 8px; border: 1px solid var(--wk-rule, #dbdbd4); border-radius: var(--wk-radius, 6px); background: var(--wk-paper, #faf9f5); font-size: var(--wk-size-small, 0.75rem); line-height: 1.4; white-space: nowrap; color: inherit; text-decoration: none; }
+a.wk-pin-tag:hover { border-color: var(--wk-ink-quiet, #5d5f57); }
+.wk-pin-time { flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk-pin .wk-label { overflow: hidden; text-overflow: ellipsis; }
+.wk-pin-stem { width: 1px; height: calc(12px + var(--wk-lane, 0) * 30px); margin-left: 4px; background: var(--wk-ink-quiet, #5d5f57); }
+.wk-pin-dot { box-sizing: content-box; width: 9px; height: 9px; margin: 0 0 -6px -2px; border: 2px solid var(--wk-card, var(--wk-paper, #faf9f5)); border-radius: 999px; background: var(--wk-ink-quiet, #5d5f57); }
+.wk-pin[data-tone="alarm"] .wk-pin-stem, .wk-pin[data-tone="alarm"] .wk-pin-dot { background: var(--wk-alarm, #c0313f); }
+.wk-pin[data-tone="notice"] .wk-pin-stem, .wk-pin[data-tone="notice"] .wk-pin-dot { background: var(--wk-notice, #8a5800); }
+.wk-pin[data-tone="notice"] .wk-pin-tag { border-color: color-mix(in srgb, var(--wk-notice, #8a5800) 50%, var(--wk-rule, #dbdbd4)); }
+.wk-pin[data-flip] { left: auto; right: calc(100% - var(--wk-at)); align-items: flex-end; margin: 0 -5px 0 0; }
+.wk-pin[data-flip] .wk-pin-stem { margin: 0 4px 0 0; }
+.wk-pin[data-flip] .wk-pin-dot { margin: 0 -2px -6px 0; }
+
+/* On a middling board a tag is short, so it drops its list's name. */
+@container (max-width: 60rem) { .wk-pin .wk-source { display: none; } }
+
+@container (max-width: 40rem) {
+  .wk-pin .wk-source { display: inline; }
+  .wk-day-track { display: flex; height: auto; flex-direction: column; margin: 0; }
+  .wk-day-gone, .wk-day-rail, .wk-day-hour, .wk-pin-stem { display: none; }
+  .wk-pin, .wk-pin[data-flip] { position: static; width: auto; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 8px; min-height: 1.75rem; margin: 0; }
+  .wk-pin-dot, .wk-pin[data-flip] .wk-pin-dot { flex-shrink: 0; width: 7px; height: 7px; margin: 0; border: 0; }
+  .wk-pin-tag { min-width: 0; max-width: none; padding: 0; border: 0; background: none; font-size: var(--wk-size-line, 0.875rem); }
+  .wk-day-now, .wk-day-now[data-flip] { position: static; display: flex; width: auto; align-items: center; gap: 8px; margin: 2px 0; background: none; }
+  .wk-day-now > span, .wk-day-now[data-flip] > span { position: static; }
+  .wk-day-now::after { content: ""; flex: 1 1 auto; border-top: 1px dashed color-mix(in srgb, var(--wk-accent, #2f6f4f) 45%, transparent); }
+}

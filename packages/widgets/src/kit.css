@@ -1,23 +1,37 @@
-/* `@olai/widgets` — the dashboard's grid, its boxes and the line every widget
- * draws an item with.
+/* `@olai/widgets` — the board, its boxes and the line every widget draws an
+ * item with.
  *
  *   --wk-ink, --wk-ink-quiet   text, and quieter text
  *   --wk-rule                  box borders and the line of time
  *   --wk-alarm, --wk-notice    the marks for `alarm` and `notice`
- *   --wk-accent                now, on the line of time
- *   --wk-paper                 the page under it, for the ring around now
+ *   --wk-accent                now, on the line of time and on the day
+ *   --wk-paper                 the surface under a line of time, for the ring around now
+ *   --wk-card                  the surface of a box; none by default
+ *   --wk-shadow                a box's shadow; none by default
  *   --wk-wash                  a line's background under the pointer
  *   --wk-size-line, --wk-size-small, --wk-size-caption
  *   --wk-size-lead, --wk-size-large, --wk-size-count
- *   --wk-radius
+ *   --wk-radius, --wk-radius-box
  */
-.wk-grid { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 18px; color: var(--wk-ink, #1b1b18); }
-.wk-row { display: flex; gap: 14px; }
-.wk-cell { flex: 1 1 0; min-width: 0; }
-@media (max-width: 700px) { .wk-row { flex-direction: column; } }
 
-.wk-box { border: 1px solid var(--wk-rule, #dbdbd4); border-radius: var(--wk-radius, 8px); padding: 10px 6px 6px; }
+/* THE BOARD measures itself, never the window: a host may draw it in a narrow
+ * pane. On top, the drawings that run across it; under them a main column of
+ * rows and, for the drawings that stand aside, a side column a third as wide.
+ * Narrow, the side column goes under the main one, and a row's halves stack. */
+.wk-board { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; margin: 14px 0 18px; color: var(--wk-ink, #1b1b18); }
+.wk-top, .wk-main, .wk-side { display: flex; min-width: 0; flex-direction: column; gap: 14px; }
+.wk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.wk-grid[data-side] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.wk-row { display: flex; gap: 14px; }
+.wk-cell { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; }
+.wk-cell > * { flex: 1 1 auto; }
+@container (max-width: 60rem) { .wk-grid[data-side] { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 40rem) { .wk-row { flex-direction: column; } }
+
+.wk-box { border: 1px solid var(--wk-rule, #dbdbd4); border-radius: var(--wk-radius-box, 8px); padding: 12px 10px 8px; background: var(--wk-card, transparent); box-shadow: var(--wk-shadow, none); }
 .wk-title { margin: 0 0 4px; padding: 0 8px; font-size: var(--wk-size-caption, 0.6875rem); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--wk-ink-quiet, #5d5f57); }
+/* A caption the kit writes itself over a box that has no title of its own. */
+.wk-cap { margin: 0 0 6px; font-size: var(--wk-size-caption, 0.6875rem); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--wk-ink-quiet, #5d5f57); }
 
 .wk-item { min-width: 0; }
 .wk-line { display: flex; min-width: 0; min-height: 1.75rem; align-items: center; gap: 0.5rem; border-radius: var(--wk-radius, 6px); padding: 0.125rem 0.5rem; font-size: var(--wk-size-line, 0.875rem); line-height: 1.4; color: inherit; text-decoration: none; }

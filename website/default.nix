@@ -5,7 +5,8 @@
 # package `website`, which `just website` builds.
 #
 # The source is `website/`, each plugin's `docs.md` and the app's palette
-# table. The pages under `website/docs/plugins/` are symlinks onto those
+# table. The widget page reads the kit's style sheets from
+# `packages/widgets/src`, which import nothing outside it. The pages under `website/docs/plugins/` are symlinks onto those
 # `docs.md` files, so both ends must be in the store for a symlink to resolve.
 # The plugin pages are named one directory at a time rather than found by a
 # filter over `packages/plugins`, which would walk every plugin's
@@ -35,6 +36,7 @@ pkgs.stdenv.mkDerivation {
       ./public
       ./docs
       ../packages/appearance/src/palettes.ts
+      (lib.fileset.fileFilter (file: file.hasExt "css") ../packages/widgets/src)
     ] ++ pluginPages);
   };
 

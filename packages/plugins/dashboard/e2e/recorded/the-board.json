@@ -1,0 +1,7 @@
+[
+  { "widget": "headline", "args": { "text": "One late row and one due today; the alcove first, while the fitters are out." } },
+  { "widget": "day", "args": { "labels": ["measure the alcove", "order the worktop"] } },
+  { "widget": "list", "args": { "title": "First", "items": [{ "label": "measure the alcove" }], "width": "half" } },
+  { "widget": "list", "args": { "title": "Then", "items": [{ "label": "order the worktop" }], "width": "half" } },
+  { "widget": "timeline", "args": { "title": "The week", "labels": ["order the worktop"] } }
+]

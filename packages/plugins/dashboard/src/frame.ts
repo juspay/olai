@@ -1,10 +1,9 @@
 /**
  * THE FRAME AROUND A DASHBOARD — olai's own, never the agent's, and only
  * counts: with an agent picked, no line reaches the page except inside a
- * widget the agent sent. Per list it counts the lines its source holds shown
- * that no widget shows (**Waiting on your answer**), the lines the last sort
- * knew that no widget shows, and the lines it did not know (**Also
- * waiting**: `17 waiting, 3 new`).
+ * widget the agent sent. Per list it counts the lines the last sort knew that
+ * no widget shows, and the lines it did not know (**Also waiting**:
+ * `17 waiting, 3 new`).
  *
  * There is a frame only while an agent is picked: also while a first sort
  * runs and after it failed, as counts with no widget. With none the page
@@ -27,11 +26,6 @@ export interface ListCount {
   readonly key: string
   readonly said: string
   readonly href?: string
-  /** Lines the source holds shown that no widget shows: waiting on your answer. */
-  readonly answers: number
-  /** Where the answers' line opens: the one line's address when there is one
-   *  line, else the list's, else nowhere. */
-  readonly answersHref?: string
   /** Lines the last sort knew that no widget shows. */
   readonly waiting: number
   /** Lines the last sort did not know. */
@@ -53,23 +47,19 @@ export const frameOf = (now: Now, catalogue: Catalogue, today: string, parted: (
 }
 
 /** THE ONE COUNT RULE, per list with any count: of the lines `placed` does
- *  not hold, the held ones are answers; the others, but for a coming-up one,
- *  wait when `known` holds them and are new when it does not. With `known`
- *  `null` nothing is new. */
+ *  not hold, and but for a coming-up one, a line waits when `known` holds it
+ *  and is new when it does not. With `known` `null` nothing is new. */
 export const countsOf = (
   sources: ReadonlyArray<Source>, placed: ReadonlySet<string>, known: ReadonlySet<string> | null, today: string,
   parted: (key: string) => boolean = () => false,
 ): ReadonlyArray<ListCount> =>
   sources.filter((source) => !parted(source.key)).flatMap((source): ReadonlyArray<ListCount> => {
-    const left = source.items.filter((line) => !placed.has(runIdOf(source.key, line.id)))
-    const held = left.filter((line) => line.held === true)
-    const rest = left.filter((line) => line.held !== true && !comingUp(line.at, today))
+    const rest = source.items.filter((line) => !placed.has(runIdOf(source.key, line.id)) && !comingUp(line.at, today))
+    if (rest.length === 0) return []
     const waiting = known === null ? rest.length : rest.filter((line) => known.has(runIdOf(source.key, line.id))).length
-    if (held.length + rest.length === 0) return []
-    const answersHref = held.length === 1 ? held[0]!.href ?? source.href : source.href
     return [{
       key: source.key, said: source.said, ...(source.href === undefined ? {} : { href: source.href }),
-      answers: held.length, ...(answersHref === undefined ? {} : { answersHref }), waiting, fresh: rest.length - waiting,
+      waiting, fresh: rest.length - waiting,
     }]
   })
 
