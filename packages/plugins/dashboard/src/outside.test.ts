@@ -215,6 +215,7 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
     catalogue: CATALOGUE,
     changed: () => {},
     token: () => "t1",
+    detach: (work) => Effect.asVoid(Effect.forkDetach(work)),
   })
   return { sorter, told, saved: () => saved, reads: () => reads, pass: (ms: number) => { at += ms } }
 }
@@ -222,7 +223,7 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
 test("a hundred reads start no run, read no source and do not end a pause", async () => {
   const w = world()
   await Effect.runPromise(w.sorter.tieTo(TIE, true))
-  await Effect.runPromise(w.sorter.pick("claude"))
+  await Effect.runPromise(w.sorter.pick("claude", "press-1"))
   expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
   await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
   w.pass(PAUSE_AFTER + 60_000)
@@ -248,7 +249,7 @@ test("a hundred reads start no run, read no source and do not end a pause", asyn
 test("a line's body reaches the agent and no program reading Now from outside", async () => {
   const w = world([{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09", body: "The fitters need it by Friday." }])
   await Effect.runPromise(w.sorter.tieTo(TIE, true))
-  await Effect.runPromise(w.sorter.pick("claude"))
+  await Effect.runPromise(w.sorter.pick("claude", "press-1"))
   expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
   await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
   expect(w.told[0]).toContain("| body: The fitters need it by Friday.")

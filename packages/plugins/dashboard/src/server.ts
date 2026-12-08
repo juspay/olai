@@ -6,7 +6,9 @@
  * every part: the `now` cell every tab reads; one timer fiber that reads the
  * sources on a tick, on a source's change and on a page opening, and starts a
  * sort when it may; one fiber following the conversation watcher for the end
- * of a sort's turn; and the widget tools the sorting agent calls.
+ * of a sort's turn; the work of each pick or Refresh press, forked here so a
+ * call a replaced connection cut leaves its press to finish; and the widget
+ * tools the sorting agent calls.
  *
  * THE AGENT IS THE CHAT OF THE NOTE `_olai/Now.md`. Which agent is that
  * note's own `chat-agent-session`; which model is chat's. Chat is reached per
@@ -82,6 +84,8 @@ export default definePlugin({
       if (ctx === undefined) store.set(value)
       else ctx.cells.now.set(value)
     }
+    /** This activation's scope: a press's work runs on it, so it ends with Now. */
+    const scope = yield* Effect.scope
     const sorter: Sorter = makeSorter({
       now: clock.now,
       entries: attention.current,
@@ -93,6 +97,7 @@ export default definePlugin({
       keeps: name,
       catalogue: CATALOGUE,
       changed: () => paint(),
+      detach: (work) => Effect.asVoid(Effect.forkIn(work, scope)),
     })
 
     /** THE TIMER: a tick on the interval, on a source's change, on a page
@@ -132,8 +137,8 @@ export default definePlugin({
         cells: { now: { store } },
         procedures: {
           agent: {
-            pick: ({ input }) => Effect.map(sorter.pick(input.engine), (refused) => ({ refused })),
-            refresh: () => Effect.map(sorter.refresh, (refused) => ({ refused })),
+            pick: ({ input }) => Effect.map(sorter.pick(input.engine, input.press), (refused) => ({ refused })),
+            refresh: ({ input }) => Effect.map(sorter.refresh(input.press), (refused) => ({ refused })),
           },
           page: {
             opened: ({ input }) => Effect.as(Effect.andThen(sorter.opened(input.day), wake), {}),

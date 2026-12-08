@@ -32,9 +32,11 @@
 
 import { expect, test } from "bun:test"
 import { Effect, Result } from "effect"
+import { RpcClientError } from "effect/rpc"
+import { Socket } from "effect/socket"
 
 import { BusyFailure, isOpFailure } from "@olai/format"
-import { runAsync } from "./run.ts"
+import { cutWithConnection, REPLACED, runAsync } from "./run.ts"
 
 /** A DECLARED FAILURE is data — the arm that already worked, held so a fix to
  *  the arm below cannot quietly take it with it. */
@@ -147,4 +149,31 @@ test("a defect that only mentions a dropped sibling is still loud", async () => 
       `the sibling "chat" was dropped from this rooted bundle`,
   )
   await expect(runAsync(Effect.die(impostor))).rejects.toBe(impostor)
+})
+
+/**
+ * A CALL CUT WITH ITS CONNECTION, from the socket's side: the socket closed
+ * under it. It is the interrupt's answer, so a caller that makes a cut call
+ * again on the next connection can tell it from every other failure.
+ */
+test("a call whose socket closed under it is cut with its connection, as an interrupted one is", async () => {
+  const closed = new RpcClientError.RpcClientError({ reason: new Socket.SocketCloseError({ code: 1006 }) })
+  for (const call of [Effect.fail(closed), Effect.interrupt]) {
+    const outcome = await runAsync(call)
+    expect(Result.isFailure(outcome)).toBe(true)
+    if (!Result.isFailure(outcome)) return
+    expect(outcome.failure).toEqual(new BusyFailure({ reason: REPLACED }))
+    expect(cutWithConnection(outcome.failure)).toBe(true)
+  }
+})
+
+/** ...AND NOTHING ELSE IS: a transport failure that is not the socket going,
+ *  and a declared refusal, are each that call's own, said in its words. */
+test("a transport failure that is not the socket going, and a declared refusal, are not cuts", async () => {
+  const undecoded = new RpcClientError.RpcClientError({ reason: new RpcClientError.RpcClientDefect({ message: "the answer could not be read", cause: null }) })
+  const transport = await runAsync(Effect.fail(undecoded))
+  expect(Result.isFailure(transport) && transport.failure).toEqual(new BusyFailure({ reason: undecoded.message }))
+  expect(Result.isFailure(transport) && cutWithConnection(transport.failure)).toBe(false)
+  const declared = await runAsync(Effect.fail(new BusyFailure({ reason: "Another write holds the row." })))
+  expect(Result.isFailure(declared) && cutWithConnection(declared.failure)).toBe(false)
 })

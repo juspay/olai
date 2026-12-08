@@ -12,7 +12,8 @@
  */
 import type { OpFailure } from "@olai/format"
 import { clientOf, Clocks, definePlugin, Offers, Slots, Wired } from "@olai/plugin-api"
-import { runAsync } from "@olai/web/client/run.ts"
+import { cutWithConnection, runAsync } from "@olai/web/client/run.ts"
+import { randomUuid } from "@olai/web/client/uuid.ts"
 import { connectionEpoch, connectionReachable } from "@olai/web/client/wire.ts"
 import { thumbs } from "olai-plugin-layout/contract"
 import { frontPage } from "olai-plugin-navigation/contract"
@@ -48,14 +49,39 @@ export default definePlugin({
       }))),
       (held) => Effect.sync(held.dispose),
     )
+    /** THE WAITS FOR A NEXT CONNECTION, owned by this activation like the
+     *  root above: switching Now off disposes every one, so a call cut for a
+     *  page that has gone is never made again. */
+    const waits = yield* Effect.acquireRelease(
+      Effect.sync(() => new Set<() => void>()),
+      (all) => Effect.sync(() => {
+        for (const dispose of all) dispose()
+        all.clear()
+      }),
+    )
+    /** Settles once a connection newer than `epoch` stands and a question can
+     *  reach the server; never, if this activation ends first. */
+    const nextConnection = (epoch: unknown): Promise<void> => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      runWithOwner(null, () => createRoot((dispose) => {
+        waits.add(dispose)
+        createEffect(() => connectionEpoch() !== epoch && connectionReachable(), (ready) => {
+          if (!ready) return
+          waits.delete(dispose)
+          queueMicrotask(dispose)
+          resolve()
+        })
+      }))
+      return promise
+    }
     /** EVERY CALL THIS PAGE MAKES GOES THROUGH THE CLIENT'S ONE DOOR
-     *  (`@olai/web/client/run.ts`), and a call a redial cut, which that door
-     *  answers `busy` (the server did not take it), is made again once the
-     *  next connection is established: the wire's clock, not a timer. Each call
-     *  here may be made twice: the page saying it is open twice says it once,
-     *  and a pick or a refresh the first connection did deliver answers the
-     *  second time that a sort is already running. `undefined` while this
-     *  plugin is not on the tab's wire. */
+     *  (`@olai/web/client/run.ts`). A call cut with its connection
+     *  (`cutWithConnection`: a redial, or the socket closing under it) is made
+     *  again, the same call, once the next connection stands: the wire's
+     *  clock, not a timer. Every other failure is said in the door's words. A
+     *  call made again must say it is the same one: a pick or a refresh carries
+     *  the press it is (`./wire.ts`), and the page saying it is open twice says
+     *  it once. `undefined` while this plugin is not on the tab's wire. */
     const throughDoor = <A,>(make: () => Effect.Effect<A, unknown> | undefined): Promise<Result.Result<A, OpFailure> | undefined> => {
       const work = make()
       if (work === undefined) return Promise.resolve(undefined)
@@ -63,28 +89,18 @@ export default definePlugin({
       // is made from an effect's callback as often as from a press.
       const epoch = untrack(connectionEpoch)
       return runAsync(work).then((outcome) =>
-        Result.isFailure(outcome) && outcome.failure._tag === "BusyFailure"
+        Result.isFailure(outcome) && cutWithConnection(outcome.failure)
           ? nextConnection(epoch).then(() => throughDoor(make))
           : outcome)
     }
-    /** Settles once a connection newer than `epoch` stands and a question can
-     *  reach the server. */
-    const nextConnection = (epoch: unknown): Promise<void> => {
-      const { promise, resolve } = Promise.withResolvers<void>()
-      runWithOwner(null, () => createRoot((dispose) => {
-        createEffect(() => connectionEpoch() !== epoch && connectionReachable(), (ready) => {
-          if (!ready) return
-          queueMicrotask(dispose)
-          resolve()
-        })
-      }))
-      return promise
-    }
-    /** A press's answer: the server's refusal, else the door's own sentence for
-     *  a failure, never a raw error's name. */
-    const refusedOf = (make: () => Effect.Effect<{ readonly refused: string | null }, unknown> | undefined): Promise<string | null> =>
-      throughDoor(make).then((outcome) =>
+    /** One press's answer: the server's refusal, else the door's own sentence
+     *  for a failure, never a raw error's name. The press id is minted here,
+     *  once, and every time the call is made it carries the same one. */
+    const pressed = (make: (press: string) => Effect.Effect<{ readonly refused: string | null }, unknown> | undefined): Promise<string | null> => {
+      const press = randomUuid()
+      return throughDoor(() => make(press)).then((outcome) =>
         outcome === undefined ? "Now is not on this tab's wire." : Result.isSuccess(outcome) ? outcome.success.refused : outcome.failure.reason)
+    }
     const mark = () => slots.read(entryMark)[0]?.value
     const parts = () => slots.read(nowPart).map((one) => one.value)
     /** NOW, DRAWN — the same page at `/` and at `/now[/<word>]`. A part's
@@ -102,8 +118,8 @@ export default definePlugin({
         arrived={() => props.part}
         filter={() => props.filter}
         narrow={(word, filter) => word === props.part && props.narrow !== undefined ? props.narrow(filter) : router.replace(nowPartRoute(word, filter))}
-        pick={(engine) => refusedOf(() => client()?.procedures.agent.pick({ engine }))}
-        refresh={() => refusedOf(() => client()?.procedures.agent.refresh({}))}
+        pick={(engine) => pressed((press) => client()?.procedures.agent.pick({ engine, press }))}
+        refresh={() => pressed((press) => client()?.procedures.agent.refresh({ press }))}
       />
     }
     yield* slots.contribute(frontPage, {

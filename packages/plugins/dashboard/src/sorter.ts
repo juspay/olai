@@ -18,7 +18,7 @@
  */
 import type { ConversationSeen, Conversations, AttentionEntry } from "@olai/plugin-api/services"
 import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
-import { Effect, Schema } from "effect"
+import { Deferred, Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
 import { type ReadSource, shownOf, sourceOf } from "./lines.ts"
@@ -30,6 +30,8 @@ import { type Now } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
+/** How many presses the sorter remembers the answers of. */
+export const PRESSES_KEPT = 16
 export const NOTE_ITEM = { kind: "note" as const, path: NOTE }
 
 export const SAID = {
@@ -83,6 +85,10 @@ export interface SorterDeps {
   /** Called after every change a reader would see. */
   readonly changed: () => void
   readonly token?: () => string
+  /** Runs a press's work apart from the call that brought it, on the
+   *  activation's own scope, so a call the connection cut leaves the press to
+   *  finish and its answer to be read by the call made again. */
+  readonly detach: (work: Effect.Effect<void>) => Effect.Effect<void>
 }
 
 interface Run {
@@ -121,10 +127,12 @@ export interface Sorter {
   readonly holdOf: () => string | null
   /** THE TIMER'S BEAT: read every source, then start a sort if it may. */
   readonly tick: Effect.Effect<void>
-  /** Pick the agent and start its first sort; a refusal, or `null`. */
-  readonly pick: (engine: string) => Effect.Effect<string | null>
-  /** Sort now, whatever the interval and the pause say. */
-  readonly refresh: Effect.Effect<string | null>
+  /** Pick the agent and start its first sort; a refusal, or `null`. `press`
+   *  is the page's one press: the same press again starts nothing and is
+   *  answered with that press's own answer. */
+  readonly pick: (engine: string, press: string) => Effect.Effect<string | null>
+  /** Sort now, whatever the interval and the pause say; `press` as for `pick`. */
+  readonly refresh: (press: string) => Effect.Effect<string | null>
   /** A page is open, drawn for `day`; ends a pause. */
   readonly opened: (day: string) => Effect.Effect<void>
   /** The `every` setting; `true` when it moved. */
@@ -305,6 +313,24 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return run === mine ? null : failed?.said ?? null
   })
 
+  /** ONE PRESS IS ONE PICK OR ONE REFRESH, however many times its call is
+   *  made: the page mints a press id once and sends it again when a replaced
+   *  connection cut the call. A press already taken is answered with its own
+   *  answer, waiting for it if it is still being made, and starts nothing.
+   *  The work runs apart from the call ({@link SorterDeps.detach}), so a call
+   *  that goes leaves the press to finish. The newest {@link PRESSES_KEPT}
+   *  presses are kept: a call is made again within one reconnection. */
+  const presses = new Map<string, Deferred.Deferred<string | null>>()
+  const pressed = (press: string, work: Effect.Effect<string | null>): Effect.Effect<string | null> =>
+    Effect.suspend(() => {
+      const taken = presses.get(press)
+      if (taken !== undefined) return Deferred.await(taken)
+      const answer = Deferred.makeUnsafe<string | null>()
+      presses.set(press, answer)
+      if (presses.size > PRESSES_KEPT) presses.delete(presses.keys().next().value!)
+      return Effect.andThen(deps.detach(Effect.flatMap(work, (said) => Deferred.succeed(answer, said))), Deferred.await(answer))
+    })
+
   /** Why the timer starts no sort now, or `null` when it may. */
   const holdOf = (): string | null => {
     const ms = everyMillis(every)
@@ -330,19 +356,19 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       yield* readAll
       if (holdOf() === null) yield* begin(null)
     }),
-    pick: (engine) => Effect.gen(function*() {
+    pick: (engine, press) => pressed(press, Effect.gen(function*() {
       lost()
       if (run !== null) return SAID.running
       yield* readAll
       return yield* begin(engine)
-    }),
-    refresh: Effect.gen(function*() {
+    })),
+    refresh: (press) => pressed(press, Effect.gen(function*() {
       lost()
       if (run !== null) return SAID.running
       if (tie === null) return SAID.noAgent
       yield* readAll
       return yield* begin(null)
-    }),
+    })),
     opened: (said) => Effect.gen(function*() {
       day = /^\d{4}-\d{2}-\d{2}$/.test(said) ? said : undefined
       opened = deps.now()

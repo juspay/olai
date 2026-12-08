@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { AttentionEntry, AttentionItem } from "@olai/plugin-api/services"
 import { CATALOGUE } from "@olai/widgets"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 
 import { comingUp } from "./lookup.ts"
 import { BODY_CAP, BODY_SAID, CUT, messageOf } from "./message.ts"
@@ -11,10 +11,13 @@ import { toolsFor } from "./tools.ts"
 const run = <A>(effect: Effect.Effect<A>): Promise<A> => Effect.runPromise(effect)
 const MINUTE = 60_000
 const TIE: Tie = { engine: "claude", session: "s1" }
+let presses = 0
+/** A press of the page's, minted once as the page mints it. */
+const press = (): string => `press-${++presses}`
 
 /** A world for one sorter: a clock to move, sources to change, a door that
  *  records what it was told, and the record it keeps. */
-const world = (options: { readonly kept?: unknown; readonly door?: boolean; readonly reports?: boolean } = {}) => {
+const world = (options: { readonly kept?: unknown; readonly door?: boolean; readonly reports?: boolean; readonly opening?: Promise<void> } = {}) => {
   let now = Date.parse("2026-08-12T09:00:00Z")
   let items: ReadonlyArray<AttentionItem> = [
     { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
@@ -40,7 +43,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
   })
   const door: Door = {
     engines: () => [{ id: "claude", name: "Claude Code" }],
-    open: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }) }), working), { refusal: null }),
+    open: (input) => Effect.as(Effect.andThen(Effect.promise(() => options.opening ?? Promise.resolve()), Effect.andThen(Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }) }), working)), { refusal: null }),
     say: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "say", text: input.text }) }), working), true),
   }
   let chatOn = options.door ?? true
@@ -55,6 +58,8 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
     catalogue: CATALOGUE,
     changed: () => {},
     token: () => `t${++tokens}`,
+    // The server forks a press's work on its activation's scope; here, apart.
+    detach: (work) => Effect.asVoid(Effect.forkDetach(work)),
   })
   return {
     sorter,
@@ -80,7 +85,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
 const sortedWorld = async (options: { readonly reports?: boolean } = {}) => {
   const w = world(options)
   await run(w.tie(TIE))
-  expect(await run(w.sorter.pick("claude"))).toBeNull()
+  expect(await run(w.sorter.pick("claude", press()))).toBeNull()
   expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
   await run(w.turn("done"))
   return w
@@ -149,7 +154,7 @@ describe("the widget tools", () => {
     expect(tools.every((tool) => "mutates" in tool && tool.mutates)).toBe(true)
     expect(w.sorter.call("headline", "nobody", { text: "Hi." })).toEqual({ ok: false, refused: SAID.token })
     await run(w.tie(TIE))
-    await run(w.sorter.pick("claude"))
+    await run(w.sorter.pick("claude", press()))
     expect(w.sorter.call("headline", "t0", { text: "Hi." })).toEqual({ ok: false, refused: SAID.token })
     expect(w.sorter.call("headline", w.token(), { text: "Hi." })).toEqual({ ok: true, widgets: 1 })
   })
@@ -211,11 +216,11 @@ describe("the timer", () => {
   })
   test("Refresh starts a run inside the interval and while paused", async () => {
     const w = await sortedWorld()
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     await run(w.turn("done"))
     w.pass(PAUSE_AFTER + MINUTE)
     expect(w.sorter.view().paused).toBe(true)
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.told.map((one) => one.how)).toEqual(["open", "say", "say"])
   })
   test("the pause ends when a page opens", async () => {
@@ -230,26 +235,81 @@ describe("the timer", () => {
   })
 })
 
+describe("one press", () => {
+  test("the same pick press twice says one message and answers the same", async () => {
+    const w = world()
+    await run(w.tie(TIE))
+    const one = press()
+    expect(await run(w.sorter.pick("claude", one))).toBeNull()
+    const sorting = w.sorter.view().sorting
+    expect(await run(w.sorter.pick("claude", one))).toBeNull()
+    expect(w.told).toHaveLength(1)
+    expect(w.sorter.view().sorting).toEqual(sorting)
+    expect(w.sorter.view().failed).toBeNull()
+  })
+  test("a press is answered with its own answer, a refusal included, and a new press is asked afresh", async () => {
+    const w = world({ door: false })
+    const one = press()
+    expect(await run(w.sorter.pick("claude", one))).toBe(SAID.chatOff)
+    await run(w.chat(true))
+    expect(await run(w.sorter.pick("claude", one))).toBe(SAID.chatOff)
+    expect(w.told).toHaveLength(0)
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+    expect(w.told).toHaveLength(1)
+  })
+  test("the same press made again while it is still being made waits for its answer", async () => {
+    const w = world()
+    await run(w.tie(TIE))
+    const one = press()
+    const answers = await run(Effect.all([w.sorter.pick("claude", one), w.sorter.pick("claude", one)], { concurrency: "unbounded" }))
+    expect(answers).toEqual([null, null])
+    expect(w.told).toHaveLength(1)
+  })
+  test("a pick whose call goes before it is answered is still made, and its press made again reads that answer", async () => {
+    const { promise: opening, resolve: open } = Promise.withResolvers<void>()
+    const w = world({ opening })
+    await run(w.tie(TIE))
+    const one = press()
+    const cut = Effect.runFork(w.sorter.pick("claude", one))
+    await Effect.runPromise(Fiber.interrupt(cut))
+    open()
+    expect(await run(w.sorter.pick("claude", one))).toBeNull()
+    expect(w.told).toHaveLength(1)
+    expect(w.sorter.view().sorting).not.toBeNull()
+  })
+  test("the same Refresh press twice says one message; a new press after the run is another", async () => {
+    const w = await sortedWorld()
+    const one = press()
+    expect(await run(w.sorter.refresh(one))).toBeNull()
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:alcove" }] })).toEqual({ ok: true, widgets: 1 })
+    await run(w.turn("done"))
+    expect(await run(w.sorter.refresh(one))).toBeNull()
+    expect(w.told.map((said) => said.how)).toEqual(["open", "say"])
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    expect(w.told.map((said) => said.how)).toEqual(["open", "say", "say"])
+  })
+})
+
 describe("a run", () => {
   test("opens the Now chat read-only, keeping this plugin's tools and reading only the directory", async () => {
     const w = world()
     await run(w.tie(TIE))
-    await run(w.sorter.pick("claude"))
+    await run(w.sorter.pick("claude", press()))
     expect(w.told[0]!.readOnly).toEqual({ keeps: "dashboard", reads: "directory" })
   })
   test("ending with an empty draft fails in words and keeps the last dashboard", async () => {
     const w = await sortedWorld()
     const last = w.sorter.view().sorted
-    await run(w.sorter.refresh)
+    await run(w.sorter.refresh(press()))
     await run(w.turn("done"))
     expect(w.sorter.view().failed?.said).toBe(SAID.empty)
     expect(w.sorter.view().sorted).toEqual(last)
   })
   test("with chat off, picking and Refresh fail in words and say nothing", async () => {
     const w = world({ door: false })
-    expect(await run(w.sorter.pick("claude"))).toBe(SAID.chatOff)
+    expect(await run(w.sorter.pick("claude", press()))).toBe(SAID.chatOff)
     await run(w.tie(TIE))
-    expect(await run(w.sorter.refresh)).toBe(SAID.chatOff)
+    expect(await run(w.sorter.refresh(press()))).toBe(SAID.chatOff)
     expect(w.told).toHaveLength(0)
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().failed?.said).toBe(SAID.chatOff)
@@ -265,7 +325,7 @@ describe("a run", () => {
     const w = world()
     w.setItems([{ id: "worktop", label: "order the worktop", at: "2026-08-09", body: "The fitters need it by Friday." }])
     await run(w.tie(TIE))
-    expect(await run(w.sorter.pick("claude"))).toBeNull()
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
     await run(w.turn("done"))
     expect(w.told[0]!.text).toContain("| body: The fitters need it by Friday.")
@@ -301,7 +361,7 @@ describe("in a zone west of UTC", () => {
       { id: "night", label: "porch light", at: "2026-08-13T04:30:00Z" },
     ])
     await run(w.tie(TIE))
-    expect(await run(w.sorter.pick("claude"))).toBeNull()
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
     expect(w.sorter.today()).toBe("2026-08-12")
     const message = w.told.at(-1)!.text.split("\n")
     const marks = Object.fromEntries(w.sorter.view().sources[0]!.items.map((item) => {
@@ -318,7 +378,7 @@ describe("a run's life", () => {
   test("a turn of another session leaves the run in flight, the tie known before the event", async () => {
     const w = world()
     await run(w.tie(TIE))
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
     await run(w.turn("done", "s2"))
     expect(w.sorter.view().sorting).not.toBeNull()
@@ -330,7 +390,7 @@ describe("a run's life", () => {
   })
   test("a turn of another session leaves the run in flight, the event before the tie", async () => {
     const w = world()
-    expect(await run(w.sorter.pick("claude"))).toBeNull()
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
     await run(w.turn("done", "s2"))
     expect(w.sorter.view().sorting).not.toBeNull()
@@ -343,7 +403,7 @@ describe("a run's life", () => {
   })
   test("a turn that ends before the tie names the conversation is the run's own", async () => {
     const w = world()
-    expect(await run(w.sorter.pick("claude"))).toBeNull()
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
     await run(w.turn("done"))
     expect(w.sorter.view().sorting).not.toBeNull()
@@ -359,11 +419,11 @@ describe("a run's life", () => {
     await run(w.turn("working"))
     expect(w.sorter.holdOf()).toBe("working")
     await run(w.sorter.tick)
-    expect(await run(w.sorter.refresh)).toBe(SAID.working)
-    expect(await run(w.sorter.pick("claude"))).toBe(SAID.working)
+    expect(await run(w.sorter.refresh(press()))).toBe(SAID.working)
+    expect(await run(w.sorter.pick("claude", press()))).toBe(SAID.working)
     expect(w.told).toHaveLength(said)
     await run(w.turn("done"))
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.told).toHaveLength(said + 1)
   })
   test("two starts at once say one message", async () => {
@@ -371,14 +431,14 @@ describe("a run's life", () => {
     const said = w.told.length
     w.pass(20 * MINUTE)
     w.setItems([{ id: "fresh", label: "call the electrician" }])
-    const answers = await run(Effect.all([Effect.as(w.sorter.tick, null), w.sorter.refresh], { concurrency: "unbounded" }))
+    const answers = await run(Effect.all([Effect.as(w.sorter.tick, null), w.sorter.refresh(press())], { concurrency: "unbounded" }))
     expect(w.told).toHaveLength(said + 1)
     expect(answers).toContain(SAID.running)
     expect(w.sorter.view().sorting).not.toBeNull()
   })
   test("chat leaving after the sort's turn was reported working ends the run at once, and the next Refresh says one message", async () => {
     const w = await sortedWorld({ reports: true })
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     // The sort's turn is running, as chat reports it, and its end will never come.
     expect(w.reported()).toBe(2)
     const said = w.told.length
@@ -390,19 +450,19 @@ describe("a run's life", () => {
     await run(w.chat(true))
     // The turn chat never said ended is forgotten with the chat that ran it.
     expect(w.sorter.holdOf()).not.toBe("working")
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.told).toHaveLength(said + 1)
     expect(w.sorter.view().sorting).not.toBeNull()
   })
   test("chat off and on again with no tick between ends the run in words, and the next Refresh starts one", async () => {
     const w = await sortedWorld({ reports: true })
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     const said = w.told.length
     await run(w.chat(false))
     await run(w.chat(true))
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().failed?.said).toBe(SAID.chatGone)
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.told).toHaveLength(said + 1)
   })
   test("chat arriving after an absence leaves a run in flight", async () => {
@@ -410,7 +470,7 @@ describe("a run's life", () => {
     await run(w.chat(false))
     // Chat back, its arrival not yet told: Refresh says the sort to it.
     w.chatOnly(true)
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     await run(w.sorter.conversationsChanged(true))
     expect(w.sorter.view().sorting).not.toBeNull()
     expect(w.sorter.view().failed).toBeNull()
@@ -418,31 +478,31 @@ describe("a run's life", () => {
   })
   test("a chat provider replaced by another forgets the old one's turns and ends the run", async () => {
     const w = await sortedWorld({ reports: true })
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     await run(w.chat(true))
     expect(w.sorter.view().failed?.said).toBe(SAID.chatGone)
     expect(w.sorter.holdOf()).not.toBe("working")
   })
   test("the note going ends the run in a sentence, and the next Refresh starts one", async () => {
     const w = await sortedWorld()
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     const said = w.told.length
     await run(w.tie(TIE, false))
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().failed?.said).toBe(SAID.noteGone)
     await run(w.tie(TIE, true))
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.told).toHaveLength(said + 1)
     expect(w.sorter.view().sorting).not.toBeNull()
   })
   test("a fresh session ends the run in a sentence, and the next Refresh starts one", async () => {
     const w = await sortedWorld()
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     const said = w.told.length
     await run(w.tie({ engine: "claude", session: "s2" }))
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().failed?.said).toBe(SAID.restarted)
-    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.told).toHaveLength(said + 1)
     expect(w.sorter.view().sorting).not.toBeNull()
   })

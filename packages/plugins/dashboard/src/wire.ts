@@ -85,10 +85,13 @@ export const surface = defineSurface({
   },
   procedures: {
     agent: {
-      /** Pick the agent that sorts the page, and start its first sort. */
-      pick: { input: Schema.Struct({ engine: Schema.String }), output: Refused },
-      /** Sort now, skipping the interval and the pause. */
-      refresh: { input: Schema.Struct({}), output: Refused },
+      /** Pick the agent that sorts the page, and start its first sort.
+       *  `press` is the one press this call is, minted by the page once and
+       *  sent again when a replaced connection cut the call: a press already
+       *  taken is answered with its own answer, and starts nothing. */
+      pick: { input: Schema.Struct({ engine: Schema.String, press: Schema.String }), output: Refused },
+      /** Sort now, skipping the interval and the pause; `press` as for `pick`. */
+      refresh: { input: Schema.Struct({ press: Schema.String }), output: Refused },
     },
     page: {
       /** A Now page is open, drawn for `day` (`YYYY-MM-DD`). */
