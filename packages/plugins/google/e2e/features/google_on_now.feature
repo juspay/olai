@@ -255,6 +255,50 @@ Feature: Mail and Calendar from Google on the Now page
     And the fake Google received 2 search_threads calls
     And there should be no page errors
 
+  # Now's `soon` at 1s: new lines may start a sort a second after the last one
+  # began. The second sort is held once asked, so the page can be read while it runs.
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Mail arriving on a sorted page is counted as new, never a line, and the agent is asked again with no press
+    Given the Google setting "poll" is "1ms"
+    And the Google setting "now" is "yes"
+    And Now sorts new lines "1s" after a sort began
+    And the agent answers Now with the Google recording "google-on-now"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And Now's frame counts "Mail: 1 waiting; Calendar: 1 waiting" under "Also waiting"
+    When the agent holds its next sort of Now
+    And the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
+    Then the agent was asked to sort Now 2 times
+    And Now's frame counts "Mail: 1 waiting, 5 new; Calendar: 1 waiting" under "Also waiting"
+    And the Now page does not say "more mail 1"
+    When the agent is released
+    Then Now's frame counts "Mail: 6 waiting; Calendar: 1 waiting" under "Also waiting"
+    And widget 1 on Now holds "worktop quote, fitting with the joiner"
+    And the Now page does not say "more mail 1"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: With every off, arriving mail is counted as new, no sort starts, and Refresh sorts it
+    Given the Google setting "poll" is "1ms"
+    And the Google setting "now" is "yes"
+    And Now sorts every "off"
+    And Now sorts new lines "1s" after a sort began
+    And the agent answers Now with the Google recording "google-on-now"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
+    # With every off the timer reads nothing by itself: opening the page reads
+    # the lists, and so looks at Google.
+    And I open the address "/"
+    Then Now's frame counts "Mail: 1 waiting, 5 new; Calendar: 1 waiting" under "Also waiting"
+    And the agent was asked to sort Now 1 time
+    When I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And Now's frame counts "Mail: 6 waiting; Calendar: 1 waiting" under "Also waiting"
+    And there should be no page errors
+
   # A first sort that sends no widget leaves no dashboard, and the page still
   # draws no list of its own: only counts.
   @scratch:google @rows-on:google @google:granted @google-doors

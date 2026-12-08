@@ -24,6 +24,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
     { id: "alcove", label: "measure the alcove", tone: "quiet", at: "2026-08-12" },
   ]
   let reads = 0
+  let ends = 0
   const told: Array<{ readonly how: "open" | "say"; readonly text: string; readonly readOnly?: unknown }> = []
   let saved: Kept | null = null
   let tokens = 0
@@ -57,6 +58,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
     keeps: "dashboard",
     catalogue: CATALOGUE,
     changed: () => {},
+    ended: () => { ends++ },
     token: () => `t${++tokens}`,
     // The server forks a press's work on its activation's scope; here, apart.
     detach: (work) => Effect.asVoid(Effect.forkDetach(work)),
@@ -65,6 +67,8 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
     sorter,
     told,
     reads: () => reads,
+    /** How many times a run's end woke the timer. */
+    ends: () => ends,
     /** How many turns the door reported working. */
     reported: () => reported,
     saved: () => saved,
@@ -175,7 +179,8 @@ describe("the timer", () => {
     w.pass(20 * MINUTE)
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("unchanged")
-    w.setItems([{ id: "fresh", label: "call the electrician" }])
+    // A changed word on a line the sort knew, so nothing is new.
+    w.setItems([{ id: "worktop", label: "order the oak worktop", tone: "alarm", at: "2026-08-09" }])
     await run(w.tie(null))
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("no agent")
@@ -232,6 +237,123 @@ describe("the timer", () => {
     await run(w.sorter.opened("2026-08-13"))
     await run(w.sorter.tick)
     expect(w.told).toHaveLength(2)
+  })
+})
+
+/** NEW LINES ARE SORTED SOON: a line the last sort did not know may start a
+ *  sort once `soon` (two minutes) has passed since the last one began,
+ *  whatever `every` says; every other change waits for `every`. */
+describe("the soon rule", () => {
+  const fresh: AttentionItem = { id: "fresh", label: "call the electrician" }
+  const known: ReadonlyArray<AttentionItem> = [
+    { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
+    { id: "alcove", label: "measure the alcove", tone: "quiet", at: "2026-08-12" },
+  ]
+  test("a new line starts no sort before soon, and one at soon, the timer waking for it by itself", async () => {
+    const w = await sortedWorld()
+    w.pass(30_000)
+    w.setItems([...known, fresh])
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("too soon")
+    expect(w.told).toHaveLength(1)
+    // The timer's own next wake is when soon runs out, with nothing else to wake it.
+    expect(w.sorter.nextWake()).toBe(90_000)
+    w.pass(89_999)
+    await run(w.sorter.tick)
+    expect(w.told).toHaveLength(1)
+    w.pass(1)
+    await run(w.sorter.tick)
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
+    expect(w.sorter.holdOf()).toBe("running")
+  })
+  test("a changed word alone waits for every", async () => {
+    const w = await sortedWorld()
+    w.pass(3 * MINUTE)
+    w.setItems([{ ...known[0]!, label: "order the oak worktop" }, known[1]!])
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("too soon")
+    // The timer reads the sources every soon, so a list that looks only when
+    // read still brings what arrived; a sort waits for every.
+    expect(w.sorter.nextWake()).toBe(2 * MINUTE)
+    w.pass(11 * MINUTE)
+    await run(w.sorter.tick)
+    expect(w.told).toHaveLength(1)
+    w.pass(MINUTE)
+    await run(w.sorter.tick)
+    expect(w.told).toHaveLength(2)
+  })
+  test("new lines during a run give one sort after it, soon after it began", async () => {
+    const w = await sortedWorld()
+    w.pass(20 * MINUTE)
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    w.pass(30_000)
+    w.setItems([...known, fresh])
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("running")
+    const ends = w.ends()
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    await run(w.turn("done"))
+    // The run's end wakes the timer, which finds it too soon and says when.
+    expect(w.ends()).toBe(ends + 1)
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("too soon")
+    expect(w.sorter.nextWake()).toBe(90_000)
+    w.pass(90_000)
+    await run(w.sorter.tick)
+    await run(w.sorter.tick)
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say", "say"])
+  })
+  test("a sort soon started that failed is not started again by it until the lists move", async () => {
+    const w = await sortedWorld()
+    w.pass(3 * MINUTE)
+    w.setItems([...known, fresh])
+    await run(w.sorter.tick)
+    expect(w.told).toHaveLength(2)
+    // The turn ends with no widget: a failed sort.
+    await run(w.turn("done"))
+    expect(w.sorter.view().failed?.said).toBe(SAID.empty)
+    w.pass(3 * MINUTE)
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("too soon")
+    expect(w.sorter.nextWake()).toBe(2 * MINUTE)
+    expect(w.told).toHaveLength(2)
+    w.setItems([...known, fresh, { id: "fresher", label: "ring the plumber" }])
+    await run(w.sorter.tick)
+    expect(w.told).toHaveLength(3)
+  })
+  test("every off, a paused page, chat off and a working Now chat start none, and the timer is not woken for soon", async () => {
+    const w = await sortedWorld({ reports: true })
+    w.setItems([...known, fresh])
+    w.pass(3 * MINUTE)
+    w.sorter.setEvery("off")
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("off")
+    expect(w.sorter.nextWake()).toBeNull()
+    w.sorter.setEvery("15m")
+    await run(w.chat(false))
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("chat off")
+    await run(w.chat(true))
+    await run(w.turn("working"))
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("working")
+    await run(w.turn("done"))
+    w.pass(PAUSE_AFTER)
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("paused")
+    // Paused, the timer reads only every `every`, or when woken.
+    expect(w.sorter.nextWake()).toBe(15 * MINUTE)
+    expect(w.told).toHaveLength(1)
+  })
+  test("soon off leaves new lines to every", async () => {
+    const w = await sortedWorld()
+    expect(w.sorter.setSoon("off")).toBe(true)
+    w.pass(3 * MINUTE)
+    w.setItems([...known, fresh])
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("too soon")
+    expect(w.told).toHaveLength(1)
+    expect(w.sorter.nextWake()).toBe(15 * MINUTE)
   })
 })
 

@@ -25,7 +25,7 @@ import { drawnOf, type ReadSource, sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
-import { DEFAULT_EVERY, everyMillis } from "./settings.ts"
+import { DEFAULT_EVERY, DEFAULT_SOON, everyMillis } from "./settings.ts"
 import { type Now } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
@@ -84,6 +84,8 @@ export interface SorterDeps {
   readonly catalogue: Catalogue
   /** Called after every change a reader would see. */
   readonly changed: () => void
+  /** Called when a run ends, however it ended, so the timer can look again. */
+  readonly ended: () => void
   readonly token?: () => string
   /** Runs a press's work apart from the call that brought it, on the
    *  activation's own scope, so a call the connection cut leaves the press to
@@ -125,6 +127,10 @@ export interface Sorter {
   readonly readAt: () => string | null
   /** Why the timer starts no sort now, or `null` when it may. */
   readonly holdOf: () => string | null
+  /** How long the timer may sleep before it looks again, unless woken: `every`,
+   *  or less when lines the last sort did not know wait for `soon` to run out;
+   *  `null` with `every` off. */
+  readonly nextWake: () => number | null
   /** THE TIMER'S BEAT: read every source, then start a sort if it may. */
   readonly tick: Effect.Effect<void>
   /** Pick the agent and start its first sort; a refusal, or `null`. `press`
@@ -137,6 +143,8 @@ export interface Sorter {
   readonly opened: (day: string) => Effect.Effect<void>
   /** The `every` setting; `true` when it moved. */
   readonly setEvery: (said: unknown) => boolean
+  /** The `soon` setting; `true` when it moved. */
+  readonly setSoon: (said: unknown) => boolean
   /** The note's tie, and whether the note exists. Ends the run in flight
    *  when the conversation it was said into is gone or replaced, and ends it
    *  with its page when the tie names the conversation a turn already
@@ -170,6 +178,11 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let readAt: string | null = null
   let day: string | undefined
   let every = DEFAULT_EVERY
+  let soon = DEFAULT_SOON
+  /** The lists' fingerprint the soon rule last started a sort over: it starts
+   *  none again over the same lists, so a sort that failed is not retried by
+   *  it until a list moves. */
+  let soonTried: string | null = null
   let tie: Tie | null = null
   let noteHeld = false
   let run: Run | null = null
@@ -229,6 +242,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     run = null
     failed = { at: deps.now(), said }
     changed()
+    deps.ended()
   }
 
   /** ...AND THE ONE PLACE IT ENDS WITH A PAGE: the turn it was waiting for
@@ -246,6 +260,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: due, fingerprint: finished.fingerprint }
     failed = null
     changed()
+    deps.ended()
     return save
   })
 
@@ -336,6 +351,20 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return Effect.andThen(deps.detach(Effect.asVoid(settled)), Deferred.await(answer))
     })
 
+  /** Lines the last sort did not know that are not only coming up: what the
+   *  soon rule sorts. */
+  const unseen = (): boolean => {
+    const known = new Set(sorted?.known ?? [])
+    return [...itemsOf(sources).values()].some((item) => !known.has(item.id) && !comingUp(item.at, dayNow()))
+  }
+  /** How long until the soon rule may start a sort, or `null` when it starts
+   *  none over these lists: soon off, nothing unseen, or tried already. */
+  const soonLeft = (): number | null => {
+    const ms = everyMillis(soon)
+    if (ms === null || ms === undefined || !unseen() || fingerprintOf(sources) === soonTried) return null
+    return lastRun + ms - Date.parse(deps.now())
+  }
+
   /** Why the timer starts no sort now, or `null` when it may. */
   const holdOf = (): string | null => {
     const ms = everyMillis(every)
@@ -345,7 +374,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (deps.door() === undefined) return "chat off"
     if (busy()) return "working"
     if (paused()) return "paused"
-    if (Date.parse(deps.now()) - lastRun < ms) return "too soon"
+    const left = soonLeft()
+    if (Date.parse(deps.now()) - lastRun < ms && (left === null || left > 0)) return "too soon"
     if (fingerprintOf(sources) === (sorted?.fingerprint ?? "")) return "unchanged"
     return null
   }
@@ -356,10 +386,25 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     today: dayNow,
     readAt: () => readAt,
     holdOf,
+    nextWake: () => {
+      const ms = everyMillis(every)
+      if (ms === null || ms === undefined) return null
+      // WHILE A SORT MAY START, THE SOURCES ARE READ EVERY `soon`: a list
+      // that looks only when it is read (Google's) brings what arrived no
+      // later than that.
+      const soonMs = everyMillis(soon)
+      const reads = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && !paused() ? soonMs : ms
+      const left = run === null ? soonLeft() : null
+      return left !== null && left > 0 && left < reads ? left : reads
+    },
     tick: Effect.gen(function*() {
       lost()
       yield* readAll
-      if (holdOf() === null) yield* begin(null)
+      if (holdOf() !== null) return
+      // Started inside `every`, the sort is the soon rule's: it is tried once
+      // over these lists.
+      if (Date.parse(deps.now()) - lastRun < (everyMillis(every) ?? 0)) soonTried = fingerprintOf(sources)
+      yield* begin(null)
     }),
     pick: (engine, press) => pressed(press, Effect.gen(function*() {
       lost()
@@ -385,6 +430,12 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (next === every) return false
       every = next
       changed()
+      return true
+    },
+    setSoon: (said) => {
+      const next = typeof said === "string" && everyMillis(said) !== undefined ? said : DEFAULT_SOON
+      if (next === soon) return false
+      soon = next
       return true
     },
     tieTo: (next, held) => Effect.suspend(() => {

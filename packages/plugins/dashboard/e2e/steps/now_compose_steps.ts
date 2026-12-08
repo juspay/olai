@@ -3,12 +3,13 @@
  * left, read as `data-` facts (`data-widget`, `data-width`, `data-line-id`)
  * and as the labels a person reads, never as the classes that paint them; the
  * frame around them; how many sorts the stand-in was asked for; and the
- * `every` setting.
+ * `every` and `soon` settings.
  */
 import * as assert from "node:assert";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { selector } from "@olai/web/testlib";
 import { attr, oneLine, POLL_TIMEOUT, PREFS_ROW } from "@olai/tests/harness/world.ts";
 import { showPreferences } from "@olai/tests/harness/preferences.ts";
@@ -19,14 +20,25 @@ import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_HELD, NOW_LINE, NOW_LINE_DETAI
 
 const WIDGET = `${NOW_PAGE} [data-widget]`;
 
-/** The `every` setting on the plugin's row of `_olai/Settings.olai`. */
-Given("Now sorts every {string}", function (this: OlaiWorld, value: string) {
+/** One of the plugin's settings on its row of `_olai/Settings.olai`. */
+const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void => {
   const file = "_olai/Settings.olai";
-  const nodes = existsSync(join(this.scratch(), file)) ? [...this.servedNodes(file)] : [];
+  const nodes = existsSync(join(world.scratch(), file)) ? [...world.servedNodes(file)] : [];
   const row = nodes.find((node) => node.title === "dashboard");
-  if (row) row.custom = { ...(row.custom as object), every: value };
-  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", every: value } });
-  this.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
+  if (row) row.custom = { ...(row.custom as object), [key]: value };
+  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", [key]: value } });
+  world.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
+};
+Given("Now sorts every {string}", function (this: OlaiWorld, value: string) {
+  setting(this, "every", value);
+});
+Given("Now sorts new lines {string} after a sort began", function (this: OlaiWorld, value: string) {
+  setting(this, "soon", value);
+});
+
+/** The stand-in's next sort stops once asked, until `the agent is released`. */
+When("the agent holds its next sort of Now", function (this: OlaiWorld) {
+  writeFileSync(join(this.scratch(), MARKER.holdNow), "");
 });
 
 /** The widgets, in page order, each as `kind width`. */
