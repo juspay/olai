@@ -11,9 +11,12 @@
  * agent's short reasons: a `Now` holds nothing else, so this value cannot
  * carry anything else either.
  *
- * `version` IS `1`. Within a version fields are only added, so a reader keeps
+ * `version` IS `2`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
- * is not a new version.
+ * is not a new version. Version 2 follows the page of the sorting agent: with
+ * an agent picked or a dashboard stored, `needsYou` is the lines the widgets
+ * place and nothing else, so a line waiting on your answer that the agent left
+ * out is counted in `waiting` rather than listed.
  */
 import { type Catalogue, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
@@ -21,7 +24,7 @@ import { frameOf } from "./frame.ts"
 import { comingUp, itemsOf, lookupOf, runIdOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
-export const VERSION = 1
+export const VERSION = 2
 
 /** One line of {@link Outside.needsYou} — the host's words, and the agent's
  *  reason where it gave one. */
@@ -54,8 +57,10 @@ export interface Outside {
   readonly headline: string | null
   readonly needsYou: ReadonlyArray<OutsideLine>
   readonly widgets: ReadonlyArray<Readonly<Record<string, unknown>>>
-  /** **Also waiting**: per source, the lines not in `needsYou`. */
-  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }>
+  /** Per source, the lines not in `needsYou` (**Waiting on your answer** and
+   *  **Also waiting**): `answers` of them wait on your answer, `new` arrived
+   *  since the last sort. */
+  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number; readonly answers: number; readonly new: number }>
 }
 
 /** FNV-1a over the value's own JSON, as a 32-bit number.
@@ -79,21 +84,23 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  * THE READING, over a `Now`, the catalogue it was composed from, the day it is
  * drawn for and when the sources were last read.
  *
- * `needsYou` is the page's own order: the lines a source holds shown that no
- * widget shows, then widget by widget, each line once, with the first reason
- * given for it. With nothing sorted it is the held lines alone, and every
- * other line is counted in `waiting`, as a line new since a sort is. A line
- * that is only coming up is in neither: it is not waiting on you today.
+ * `needsYou` is the page's own order. With an agent picked or a dashboard
+ * stored, it is the widgets' lines, widget by widget, each line once, with the
+ * first reason given for it, and every other line is counted in `waiting`.
+ * With neither it is the lines a source holds shown, as the page lists them,
+ * and every other line is counted. A line that is only coming up is in
+ * neither, unless its source holds it shown: it is not waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
   const items = itemsOf(now.sources)
   const lookup = lookupOf(now.sources, today)
   const frame = frameOf(now, catalogue, today)
-  // With nothing sorted the page draws every line plainly under its own
-  // heading, and the lines it holds shown are the ones waiting on your answer.
+  // With no frame the page draws every line plainly under its own heading,
+  // and the lines it holds shown are the ones waiting on your answer.
   const ids = frame === null
     ? [...items.values()].filter((item) => item.held === true).map((item) => item.id)
-    : [...frame.held.map((item) => item.id), ...frame.shown.flatMap((widget) => widget.placed.map((one) => one.id))]
+    : frame.shown.flatMap((widget) => widget.placed.map((one) => one.id))
+  const known = new Set(now.sorted?.known ?? [])
   const seen = new Set<string>()
   const order: Array<string> = []
   for (const id of ids) {
@@ -137,9 +144,12 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     needsYou,
     widgets,
     waiting: now.sources.flatMap((source) => {
-      const count = source.items.filter((line) =>
-        !seen.has(runIdOf(source.key, line.id)) && !comingUp(line.at, today)).length
-      return count === 0 ? [] : [{ source: source.said, count }]
+      const left = source.items.filter((line) => !seen.has(runIdOf(source.key, line.id)))
+      const answers = left.filter((line) => line.held === true).length
+      const rest = left.filter((line) => line.held !== true && !comingUp(line.at, today))
+      const fresh = rest.filter((line) => !known.has(runIdOf(source.key, line.id))).length
+      const count = answers + rest.length
+      return count === 0 ? [] : [{ source: source.said, count, answers, new: fresh }]
     }),
   }
   return { ...value, revision: revisionOf(value) }

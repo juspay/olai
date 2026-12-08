@@ -62,8 +62,11 @@ test("with no agent nothing is sorted, and only the chats waiting on your answer
   expect(said.widgets).toEqual([])
   expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
   expect(said.count).toBe(2)
-  // Every other line the page draws plainly is counted, list by list.
-  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 2 }, { source: "Letters", count: 1 }])
+  // Every other line the page draws plainly is counted, list by list; with no
+  // sort yet each of them is new.
+  expect(said.waiting).toEqual([
+    { source: "Chats", count: 1, answers: 0, new: 1 }, { source: "Agenda", count: 2, answers: 0, new: 2 }, { source: "Letters", count: 1, answers: 0, new: 1 },
+  ])
   expect(said.asOf).toBe(AS_OF)
 })
 
@@ -78,10 +81,10 @@ const SOON: Now = {
 test("a line that is only coming up is neither waiting on you nor counted", () => {
   const said = reading(SOON)
   expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
-  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 2 }, { source: "Letters", count: 1 }])
+  expect(said.waiting.map((one) => [one.source, one.count])).toEqual([["Chats", 1], ["Agenda", 2], ["Letters", 1]])
   // On the day it falls on, the same line is waiting like any other.
-  expect(outsideOf(SOON, CATALOGUE, "2026-08-20", AS_OF).waiting)
-    .toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 3 }, { source: "Letters", count: 1 }])
+  expect(outsideOf(SOON, CATALOGUE, "2026-08-20", AS_OF).waiting.map((one) => [one.source, one.count]))
+    .toEqual([["Chats", 1], ["Agenda", 3], ["Letters", 1]])
 })
 
 test("a coming-up line the agent put on the page is on it, and counted nowhere else", () => {
@@ -97,47 +100,50 @@ test("a coming-up line the agent put on the page is on it, and counted nowhere e
   }
   const said = reading(placed)
   expect(said.needsYou.map((line) => line.label)).toEqual([
-    "budget", "order the worktop", "cabinets", "the worktop quote", "measure the alcove", "the joiner starts",
+    "order the worktop", "cabinets", "the worktop quote", "measure the alcove", "the joiner starts",
   ])
-  expect(said.count).toBe(6)
-  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }])
+  expect(said.count).toBe(5)
+  // The chat waiting on your answer that no widget placed is counted, beside
+  // the chat the sort knew.
+  expect(said.waiting).toEqual([{ source: "Chats", count: 2, answers: 1, new: 0 }])
 })
 
-test("the first sort is running, with nothing sorted yet", () => {
+test("the first sort is running, with nothing sorted yet: no line needs you, and every line is counted", () => {
   const said = reading({ ...PICKED, sorting: "2026-08-12T09:10:00Z" })
   expect(said.agent).toBe("Claude Code")
   expect(said.sorting).toBe(true)
   expect(said.sortedAt).toBeNull()
   expect(said.widgets).toEqual([])
-  expect(said.count).toBe(2)
+  expect(said.count).toBe(0)
+  expect(said.waiting).toEqual([
+    { source: "Chats", count: 3, answers: 2, new: 1 }, { source: "Agenda", count: 2, answers: 0, new: 2 }, { source: "Letters", count: 1, answers: 0, new: 1 },
+  ])
 })
 
 test("a dashboard of every widget kind reads back in page order, each widget pointing into needsYou", () => {
   const said = reading(WHOLE)
-  // Held lines no widget shows first, then widget by widget, each line once.
+  // Widget by widget, each line once, and nothing a widget does not place.
   expect(said.needsYou.map((line) => line.label)).toEqual([
-    "budget", "order the worktop", "cabinets", "the worktop quote", "measure the alcove",
+    "order the worktop", "cabinets", "the worktop quote", "measure the alcove",
   ])
-  expect(said.count).toBe(5)
+  expect(said.count).toBe(4)
   expect(said.headline).toBe("The worktop quote came in this morning.")
   expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
-  expect(said.needsYou[1]).toEqual({
+  expect(said.needsYou[0]).toEqual({
     source: "Agenda", label: "order the worktop", detail: "3 days ago",
     why: "Three days late, and no longer blocked.", href: "/house.olai#a1b2c3", tone: "alarm", at: "2026-08-09",
   })
-  expect(said.needsYou[2]!.why).toBe("It is waiting on your answer.")
-  // A held line no widget shows has no reason: the agent never placed it.
-  expect(said.needsYou[0]!.why).toBeUndefined()
+  expect(said.needsYou[1]!.why).toBe("It is waiting on your answer.")
   expect(said.widgets).toEqual([
     { kind: "headline", width: "full", text: "The worktop quote came in this morning." },
-    { kind: "focus", width: "full", items: [1] },
-    { kind: "list", width: "half", title: "Kitchen", items: [2, 3] },
-    { kind: "timeline", width: "half", items: [4] },
+    { kind: "focus", width: "full", items: [0] },
+    { kind: "list", width: "half", title: "Kitchen", items: [1, 2] },
+    { kind: "timeline", width: "half", items: [3] },
     { kind: "tally", width: "full", tiles: [{ title: "Agenda", count: 2 }, { title: "unread letters", count: 1 }] },
   ])
-  // Also waiting: the lines of a source that are not in needsYou, and no entry
-  // for a source with none.
-  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }])
+  // The lines of a source that are not in needsYou, the held one counted as
+  // an answer, and no entry for a source with none.
+  expect(said.waiting).toEqual([{ source: "Chats", count: 2, answers: 1, new: 0 }])
 })
 
 test("sorting again keeps the dashboard it has, and says a sort is running", () => {
@@ -145,13 +151,13 @@ test("sorting again keeps the dashboard it has, and says a sort is running", () 
   expect(said.sorting).toBe(true)
   expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
   expect(said.widgets).toHaveLength(5)
-  expect(said.count).toBe(5)
+  expect(said.count).toBe(4)
 })
 
 test("paused and failed are each said, and a failure keeps the dashboard", () => {
   const paused = reading({ ...WHOLE, paused: true })
   expect(paused.paused).toBe(true)
-  expect(paused.count).toBe(5)
+  expect(paused.count).toBe(4)
   const failed = reading({ ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "The agent finished without sending a widget olai could show." } })
   expect(failed.failed).toEqual({ at: "2026-08-12T09:18:00Z", said: "The agent finished without sending a widget olai could show." })
   expect(failed.widgets).toHaveLength(5)
@@ -164,8 +170,8 @@ test("a widget with no line left is absent, and the lines after it move up", () 
   }
   const said = reading(dealt)
   expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally"])
-  expect(said.needsYou.map((line) => line.label)).toEqual(["budget", "order the worktop", "cabinets", "the worktop quote"])
-  expect(said.count).toBe(4)
+  expect(said.needsYou.map((line) => line.label)).toEqual(["order the worktop", "cabinets", "the worktop quote"])
+  expect(said.count).toBe(3)
   expect(said.widgets[3]).toEqual({ kind: "tally", width: "full", tiles: [{ title: "Agenda", count: 1 }, { title: "unread letters", count: 1 }] })
 })
 

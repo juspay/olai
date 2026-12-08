@@ -881,7 +881,9 @@ export interface AttentionItem {
   readonly tone?: "alarm" | "notice" | "quiet"
   /** When: a day (`YYYY-MM-DD`) or an instant. A timeline needs it. */
   readonly at?: string
-  /** `true`: always shown, whatever a sorting agent composed. */
+  /** `true`: waiting on the person's answer. With no agent sorting the page it
+   *  is drawn; one the sorting agent leaves out is counted at the top of the
+   *  page. */
   readonly held?: boolean
   /** Longer text of the item, such as the start of a mail, for whoever sorts
    *  the page: never drawn, and a reader may cut it. */

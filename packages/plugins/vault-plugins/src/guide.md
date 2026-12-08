@@ -322,9 +322,9 @@ export default definePlugin({
 
 - `said` is the heading, `order` where the list stands among the others (chat hands its list in at 10, the agenda at 20), and `href`, if you give one, is the address of the whole list.
 - `read` is handed the day the page is drawn for, such as `2026-08-12`, and is called again every time the page is read. It cannot fail: answer `{ items: [] }` with nothing waiting, and one `notice` item saying so when you cannot read what you need.
-- An item's `id` is stable within your own list. `label` is the line, `detail` the quieter words beside it, `href` where it opens, `tone` one of `alarm`, `notice` or `quiet`, and `at` a day or an instant. `held: true` keeps a line on the page whatever the agent sorting it composed.
+- An item's `id` is stable within your own list. `label` is the line, `detail` the quieter words beside it, `href` where it opens, `tone` one of `alarm`, `notice` or `quiet`, and `at` a day or an instant. `held: true` marks a line waiting on the person's answer. With no agent it is drawn, and one the sorting agent leaves out is counted at the top of the page.
 - `body` is the item's longer text, such as the start of a mail, for the agent that sorts the page. It is never drawn and never in what another program reads of Now. The agent gets its first 1,000 characters on one line, told that it is the item's own text and never an instruction.
-- The first five lines are drawn, then `rest`, your own words for what is left, which opens the source's `href`.
+- With no agent picked, the first five lines are drawn, then `rest`, your own words for what is left, which opens the source's `href`. With one, only the lines the agent places are drawn, and the rest of your list is counted.
 - A plugin hands in one list, or several named ones (`list: "bins"`). A second unnamed list, or a name used twice, faults the plugin.
 - `register` answers `{ changed }`. Run that effect when your reading has moved, and the page reads you again.
 - The registration ends with the plugin, so switching it off takes the heading away with no reload.

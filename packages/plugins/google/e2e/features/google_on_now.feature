@@ -238,18 +238,36 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Sorted while Google asks about the inbox search; answered, the mail stands under New since it last looked
+  Scenario: Sorted while Google asks about the inbox search; answered, the mail is counted as new and no mail is a line
     Given the fake Google asks before every search of the mailbox
     And the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now-calendar"
     Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
+    And Now lists no source
+    And Now's frame counts "Mail: 1 waiting; Calendar: 1 waiting" under "Also waiting"
     When I open the plugins panel
     And I choose "Always allow this tool" on the Google question about "google_now_mail"
     And I close the plugins panel
-    Then Now's frame lists "worktop quote, kitchen plans" under "New since it last looked"
+    Then Now's frame counts "Mail: 2 new; Calendar: 1 waiting" under "Also waiting"
+    And the Now page does not say "worktop quote"
     And the fake Google received 2 search_threads calls
+    And there should be no page errors
+
+  # A first sort that sends no widget leaves no dashboard, and the page still
+  # draws no list of its own: only counts.
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: An agent picked whose first sort fails: Mail and Calendar are counts, and no mail or event is a line
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with "nothing"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then the Now agent line reads "failed"
+    And Now lists no source
+    And Now's frame counts "Mail: 2 new; Calendar: 2 new" under "Also waiting"
+    And the Now page does not say "worktop quote"
+    And the Now page does not say "measure the kitchen"
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors

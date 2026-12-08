@@ -32,9 +32,8 @@ export const TESTID = {
   nowEvery: "now-every",
   nowOpenPlugins: "now-open-plugins",
   nowRefused: "now-refused",
-  /** The frame's three sections around a dashboard. */
+  /** The frame's two sections of counts around a dashboard. */
   nowHeld: "now-held",
-  nowFresh: "now-fresh",
   nowAlso: "now-also",
 } as const
 
