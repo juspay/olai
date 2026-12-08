@@ -30,7 +30,7 @@
  * is a fact about the text and the window rather than one we can be told.
  */
 import { TESTID } from "@olai/ui-primitives/testids.ts"
-import { createContext, useContext, createEffect, createSignal, onSettled, Show } from "solid-js"
+import { createContext, useContext, createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
 import { Portal, type JSX } from "@solidjs/web"
 
 import { LAYER } from "./layer.ts"
@@ -99,12 +99,7 @@ export function Tip(props: {
   const Enabled = () => {
     const me = takeTip()
     const [at, setAt] = createSignal<At>()
-    // THIS tip stops being the open one as it goes: a TEARDOWN write, and
-    // Solid takes a teardown write to a plain signal only from a cleanup an
-    // effect or `onSettled` returns.
-    // A tip is shown only from a gesture on its control, which comes after
-    // the control is on the page and so after this has settled.
-    onSettled(() => () => hideTip(me))
+    onCleanup(() => hideTip(me))
 
     const show = (): void => {
       // The CONTROL's box, not this wrapper's. The wrapper is `display:

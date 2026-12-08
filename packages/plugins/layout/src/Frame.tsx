@@ -25,6 +25,7 @@ import { contentStatus,overlays,sidebar,thumbs } from "./index.ts"
 import {
 createMemo,
 For,
+onCleanup,
 onSettled,
 Show
 } from "solid-js"
@@ -64,12 +65,8 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
   // The phone drawer is this frame's for as long as it is drawn — a signal in
   // `./layout/live.ts` so `layout.shell`'s `revealSidebar` can open it from a
   // control outside the sidebar. It starts shut, and it leaves shut: the
-  // frame shuts it as it goes. That write is the frame's TEARDOWN, and Solid
-  // takes a teardown write to a plain signal only from a cleanup an effect or
-  // `onSettled` returns — so it is that cleanup, as the content's withdrawal
-  // below is. A frame torn down before it settled was never on the page, so
-  // no person opened its drawer.
-  onSettled(() => () => setMenuOpen(false))
+  // frame's cleanup shuts it.
+  onCleanup(() => setMenuOpen(false))
 
   const split = router.split
   /** WHEN A SPLIT IS COLUMNS: on a desktop. The same list below `md` is one
