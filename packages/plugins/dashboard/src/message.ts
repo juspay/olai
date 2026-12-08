@@ -6,16 +6,19 @@
  * per item: source, id, label, detail, time, whether it is always shown, and
  * whether it is coming up rather than waiting (its day is after today).
  */
-import type { AttentionItem } from "@olai/plugin-api/services"
 import { CATALOGUE, toolsOf } from "@olai/widgets"
 
 import { comingUp, runIdOf } from "./lookup.ts"
+import type { Line } from "./wire.ts"
 
+/** A list as the agent reads it: the same lines the page draws
+ *  (`./lines.ts`'s `lineOf`), so a line's time, and so whether it is coming
+ *  up, is decided once for both. */
 export interface Reading {
   /** The list's identity (`AttentionEntry`'s `key`). */
   readonly key: string
   readonly said: string
-  readonly items: ReadonlyArray<AttentionItem>
+  readonly items: ReadonlyArray<Line>
 }
 
 /** What is waiting, as one string that moves when any item's id, label or

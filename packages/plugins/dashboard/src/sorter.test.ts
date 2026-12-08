@@ -1,8 +1,9 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { AttentionEntry, AttentionItem } from "@olai/plugin-api/services"
 import { CATALOGUE } from "@olai/widgets"
 import { Effect } from "effect"
 
+import { comingUp } from "./lookup.ts"
 import { messageOf } from "./message.ts"
 import { type Door, type Kept, makeSorter, PAUSE_AFTER, SAID, type Tie } from "./sorter.ts"
 import { toolsFor } from "./tools.ts"
@@ -219,6 +220,40 @@ describe("a run", () => {
     expect(reloaded.sorter.view().sorted).toEqual(w.sorter.view().sorted)
     expect(reloaded.saved()).toBeNull()
     expect(w.saved()?.sorted?.widgets).toEqual([{ kind: "list", width: "full", data: { items: [{ id: "journal:worktop" }] } }])
+  })
+})
+
+/** CHAT WRITES ITS TIMES IN UTC, and what is coming up is a question about
+ *  the reader's own day: four hours west of UTC, 01:30Z on the 13th is 21:30
+ *  on the 12th. The agent's message and the page must give one answer. */
+describe("in a zone west of UTC", () => {
+  let zone: string | undefined
+  beforeAll(() => {
+    zone = process.env["TZ"]
+    process.env["TZ"] = "America/New_York"
+  })
+  afterAll(() => {
+    if (zone === undefined) delete process.env["TZ"]
+    else process.env["TZ"] = zone
+  })
+  test("for a time near local midnight, the message marks coming up exactly where the page does", async () => {
+    expect(new Date("2026-08-13T01:30:00Z").getHours()).toBe(21)
+    const w = world()
+    w.setItems([
+      { id: "evening", label: "cabinets", at: "2026-08-13T01:30:00Z" },
+      { id: "night", label: "porch light", at: "2026-08-13T04:30:00Z" },
+    ])
+    await run(w.tie(TIE))
+    expect(await run(w.sorter.pick("claude"))).toBeNull()
+    expect(w.sorter.today()).toBe("2026-08-12")
+    const message = w.told.at(-1)!.text.split("\n")
+    const marks = Object.fromEntries(w.sorter.view().sources[0]!.items.map((item) => {
+      const said = message.find((line) => line.includes(`id=journal:${item.id} `))!
+      const page = comingUp(item.at, w.sorter.today())
+      expect(said.includes("(coming up)")).toBe(page)
+      return [item.id, page]
+    }))
+    expect(marks).toEqual({ evening: false, night: true })
   })
 })
 

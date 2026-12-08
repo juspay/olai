@@ -21,9 +21,9 @@ import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
 import { Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
-import { READ_CAP, sourceOf } from "./lines.ts"
+import { sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
-import { fingerprintOf, messageOf, type Reading, TEACH } from "./message.ts"
+import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
 import { DEFAULT_EVERY, everyMillis } from "./settings.ts"
 import { type Now, type Source } from "./wire.ts"
@@ -155,7 +155,6 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
   const save = Effect.suspend(() => deps.save({ sorted, opened }))
 
-  let readings: ReadonlyArray<Reading> = []
   let sources: ReadonlyArray<Source> = []
   let read = false
   let readAt: string | null = null
@@ -207,7 +206,6 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     const at = dayNow()
     const answered = yield* Effect.forEach(deps.entries(), (entry) =>
       Effect.map(entry.read(at), (reading) => ({ entry, reading })), { concurrency: "unbounded" })
-    readings = answered.map(({ entry, reading }) => ({ key: entry.key, said: entry.said, items: reading.items.slice(0, READ_CAP) }))
     sources = answered.map(({ entry, reading }) => sourceOf(entry, reading))
     read = true
     readAt = deps.now()
@@ -275,7 +273,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       ended: new Set(),
       tied: noteHeld,
       sources,
-      fingerprint: fingerprintOf(readings),
+      fingerprint: fingerprintOf(sources),
       draft: [],
     }
     lastRun = Date.parse(deps.now())
@@ -295,7 +293,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       stop(SAID.chatOff)
       return SAID.chatOff
     }
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, readings)
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "directory" } }))
@@ -315,7 +313,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (busy()) return "working"
     if (paused()) return "paused"
     if (Date.parse(deps.now()) - lastRun < ms) return "too soon"
-    if (fingerprintOf(readings) === (sorted?.fingerprint ?? "")) return "unchanged"
+    if (fingerprintOf(sources) === (sorted?.fingerprint ?? "")) return "unchanged"
     return null
   }
 
