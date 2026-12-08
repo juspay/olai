@@ -12,10 +12,12 @@
  *
  * THE ANSWER IS READ AS GOOGLE'S PAGE PROMISES IT (`./arrivals.ts`). What
  * cannot be read is said, never dropped: an answer that is not that page makes
- * the list one `notice` line, threads olai cannot read are counted in one, and
- * mail Google's filters left out is counted in a quiet one ({@link MAIL_SAID}).
- * The first two are one WARN, in key names and counts, said again only after
- * a look that reads cleanly.
+ * the list one `notice` line, threads olai cannot read are counted in one, a
+ * look that stops with no mail read while Google names a next page says so in
+ * one, and mail Google's filters left out is counted in a quiet one
+ * ({@link MAIL_SAID}). Unreadable threads, an answer that is not the page and
+ * keys the page does not name are one WARN, said again only after a look that
+ * reads cleanly, in the names and counts `../named.ts` allows.
  *
  * GOOGLE'S QUESTION, ONE AT A TIME, asked under the tool name
  * {@link NOW_MAIL}, which is also the look's name to the questions
@@ -47,6 +49,7 @@ import { Effect } from "effect"
 
 import type { Held } from "../connection.ts"
 import type { NowList, Trace } from "../now.ts"
+import { choiceSaid } from "../named.ts"
 import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
 import { messagesOf, newestOf, type SearchPage, searchPageOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
@@ -74,6 +77,8 @@ export const MAIL_SAID = {
   threads: (count: number): string => `${count} unread ${count === 1 ? "mail" : "mails"} olai cannot read ${count === 1 ? "is" : "are"} in Gmail.`,
   /** Threads Google's own filters left out. */
   omitted: (count: number): string => `Google left out ${count} ${count === 1 ? "mail" : "mails"} its filters held back.`,
+  /** The look stopped with no mail read while Google still named a next page. */
+  unread: "There is unread mail in Gmail that olai did not read.",
 } as const
 
 /** A thread's text as read at its newest date; `null` when the newest message
@@ -189,7 +194,12 @@ export const mailLook = (deps: {
     }
     const lacking = Object.entries(page.unreadable)
     const unreadable = lacking.reduce((sum, [, count]) => sum + count, 0)
-    warnOnce(unreadable === 0 ? null : `google: Now's Mail list could not read ${unreadable} of ${page.threads} threads in Google's answer to its inbox search: lacking ${lacking.map(([what, count]) => `${what} ${count}`).join(", ")}; their keys [${page.unreadableKeys.join(", ")}]; the answer's keys [${page.keys.join(", ")}]`)
+    // WHAT COULD NOT BE READ, in counts and the names `../named.ts` allows.
+    const unread = [
+      ...(unreadable === 0 ? [] : [`${unreadable} of ${page.threads} threads it could not read, lacking ${lacking.map(([what, count]) => `${what} ${count}`).join(", ")}; their keys [${page.unreadableKeys.join(", ")}]`]),
+      ...(page.unknown === 0 ? [] : [`${page.unknown} ${page.unknown === 1 ? "key" : "keys"} Google's page does not name`]),
+    ]
+    warnOnce(unread.length === 0 ? null : `google: Now's Mail list could not read all of Google's answer to its inbox search: ${unread.join("; ")}; the answer's keys [${page.keys.join(", ")}]`)
     trace.count("threads", page.threads)
     for (const [what, count] of lacking) trace.tally("dropped", what, count)
     const threads = [...page.found].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, MAIL_PAGE)
@@ -206,7 +216,7 @@ export const mailLook = (deps: {
     const asked = mine.asked
     if (reading && asked !== null) {
       const fate = dateOf.has(asked.thread) ? google.fate(asked.id) : "gone"
-      trace.question(`learned its question is ${fate}${fate === "chosen" ? ` (${google.chosen(asked.id)})` : ""}`)
+      trace.question(`learned its question is ${fate}${fate === "chosen" ? ` (${choiceSaid(google.chosen(asked.id) ?? "")})` : ""}`)
       if (fate === "waiting") {
         reading = false
       } else if (fate === "chosen") {
@@ -244,12 +254,14 @@ export const mailLook = (deps: {
         ...(body === undefined ? {} : { body }),
       }
     })
-    // WHAT COULD NOT BE SHOWN, said in counts above the mail it could.
+    // WHAT COULD NOT BE SHOWN, said in counts above the mail it could, and
+    // mail Google still holds when the look stopped before reading any.
     const said: ReadonlyArray<AttentionItem> = [
       ...(unreadable === 0 ? [] : [{ id: "unreadable", label: MAIL_SAID.threads(unreadable), tone: "notice" as const }]),
+      ...(threads.length === 0 && page.next !== undefined ? [{ id: "not-read", label: MAIL_SAID.unread, tone: "notice" as const }] : []),
       ...(omitted === 0 ? [] : [{ id: "omitted", label: MAIL_SAID.omitted(omitted), tone: "quiet" as const }]),
     ]
-    return { items: [...said, ...items], ...(page.next === undefined ? {} : { rest: MORE_MAIL }) }
+    return { items: [...said, ...items], ...(page.next === undefined || threads.length === 0 ? {} : { rest: MORE_MAIL }) }
   })
 
 /** NOW'S MAIL LIST, as `../now.ts` takes a list: its name, heading, order,

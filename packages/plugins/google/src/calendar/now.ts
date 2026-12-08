@@ -15,6 +15,7 @@ import { Effect } from "effect"
 
 import type { Held } from "../connection.ts"
 import { isRecord } from "../json.ts"
+import { keysSaid, namesOf } from "../named.ts"
 import type { NowList, Trace } from "../now.ts"
 import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
 import { calendar } from "./index.ts"
@@ -28,6 +29,9 @@ const EVENTS_PAGE = 50
 export const MORE_EVENTS = "More events this week are in Google Calendar"
 /** Google Calendar's week, which the list's last line opens. */
 const WEEK_PAGE = "https://calendar.google.com/calendar/r/week"
+/** The keys Google's page gives a `list_events` answer, and the `text` olai
+ *  reads a prose answer as: the only keys a log line names. */
+const SAID = namesOf("summary", "description", "updated", "timeZone", "accessRole", "defaultReminders", "events", "nextPageToken", "text")
 
 /** An event as Google answers it. */
 type Event = Readonly<Record<string, unknown>>
@@ -133,7 +137,7 @@ export const calendarLook = (deps: {
         return []
       })
       const more = typeof found["nextPageToken"] === "string"
-      trace.keys(Object.keys(found))
+      trace.keys(keysSaid([found], SAID))
       trace.count("events", events.length)
       trace.count("lines", items.length)
       if (more) trace.count("next page left unread")

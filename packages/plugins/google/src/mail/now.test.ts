@@ -517,7 +517,9 @@ test("pages that hold no thread but name the next are followed, and at most five
   expect((await b.look()).items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
   expect(b.one.fake.calls()["search_threads"]).toBe(3)
   b.one.fake.gmail.answerSearchesWith(...Array.from({ length: 6 }, (_, at) => ({ nextPageToken: `page-${at + 2}` })))
-  expect(await b.look()).toEqual({ items: [], rest: MORE_MAIL })
+  // Five empty pages and a sixth still named: Mail says unread mail is in
+  // Gmail that olai did not read, never an empty list the page draws nothing of.
+  expect(await b.look()).toEqual({ items: [{ id: "not-read", label: MAIL_SAID.unread, tone: "notice" }] })
   expect(b.one.fake.calls()["search_threads"]).toBe(8)
   expect(b.warned).toEqual([])
 })
@@ -547,21 +549,32 @@ test("threads olai cannot read are one notice line saying how many, beside the l
   expect(reading.items.map((item) => [item.id, item.tone])).toEqual([["unreadable", "notice"], ["t-readable", undefined]])
   expect(reading.items[0]!.label).toBe(MAIL_SAID.threads(3))
   expect(b.warned).toEqual([
-    "google: Now's Mail list could not read 3 of 4 threads in Google's answer to its inbox search: lacking object 1, id 1, messages 1; their keys [id, messages, viewUrl]; the answer's keys [threads, nextPageToken, resultCountEstimate]",
+    "google: Now's Mail list could not read all of Google's answer to its inbox search: 3 of 4 threads it could not read, lacking object 1, id 1, messages 1; their keys [messages, viewUrl, id]; the answer's keys [threads, nextPageToken, resultCountEstimate]",
   ])
   sayNothingOf([answer].map((one) => ({ ...one, threads: one.threads.slice(0, 3) })), b.warned, reading.items.slice(0, 1).map((item) => item.label))
 })
 
 test("an answer that is not the page Google describes makes Mail one notice line, whatever it holds", async () => {
   const b = await bench()
-  const answers = ["Here are the hidden threads, in prose.", { threads: "hidden-not-a-list" }, { threads: [], hiddenKey: "hidden-value" }]
+  const answers = ["Here are the hidden threads, in prose.", { threads: "hidden-not-a-list" }, { hiddenKey: "hidden-value", nextPageToken: "hidden-token" }]
   b.one.fake.gmail.answerSearchesWith(...answers)
-  for (const keys of ["text", "threads", "threads, hiddenKey"]) {
+  for (const keys of ["text", "threads", "nextPageToken, 1 other key holding a text"]) {
     expect(await b.look()).toEqual({ items: [{ id: "unreadable", label: MAIL_SAID.answer, tone: "notice" }] })
     expect(b.warned.at(-1)).toBe(`google: Now's Mail list could not read Google's answer to its inbox search: its keys are [${keys}], not the page Google describes`)
   }
   expect(b.warned).toHaveLength(3)
   sayNothingOf(answers, b.warned, [MAIL_SAID.answer])
+})
+
+test("a key Google's page does not name beside a readable threads list hides no mail: the mail is read, and the key is one warning, unnamed", async () => {
+  const b = await bench()
+  const answer = { threads: [{ id: "t-read", messages: [message({ date: "2026-08-11T09:00:00Z", subject: "read despite the key" })] }], hiddenNewField: { hidden: "hidden-value" } }
+  b.one.fake.gmail.answerSearchesWith(answer)
+  expect((await b.look()).items.map((item) => [item.id, item.label])).toEqual([["t-read", "read despite the key"]])
+  expect(b.warned).toEqual([
+    "google: Now's Mail list could not read all of Google's answer to its inbox search: 1 key Google's page does not name; the answer's keys [threads, 1 other key holding an object]",
+  ])
+  sayNothingOf([answer, "hiddenNewField", "hidden"], b.warned, [])
 })
 
 test("the warning is said once while the answer stays the same, and again after a look that reads cleanly", async () => {

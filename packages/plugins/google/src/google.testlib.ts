@@ -62,6 +62,9 @@ export const session = async (over: {
   readonly fixture?: Partial<FakeGoogleInput>
   readonly scopes?: ReadonlyArray<string>
   readonly post?: (fake: FakeGoogle) => Poster
+  /** The endpoint the calls are told to use, as `OLAI_GOOGLE_ENDPOINT` would
+   *  name it; the fake's own by default. */
+  readonly endpoint?: string
 } = {}): Promise<Session> => {
   const fake = await startFakeGoogleFor({ email: ADDRESS, ...over.fixture })
   const scope = Effect.runSync(Scope.make())
@@ -103,7 +106,7 @@ export const session = async (over: {
           return token
         }),
     },
-    endpoints: googleOf(fake.origin, DOOR.endpoint),
+    endpoints: googleOf(over.endpoint ?? fake.origin, DOOR.endpoint),
     post: over.post?.(fake) ?? fetchPost,
     paint: (questions) => painted.push(questions),
     report: (refusals) => reported.push(refusals),

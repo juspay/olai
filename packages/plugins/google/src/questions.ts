@@ -55,6 +55,7 @@ import { randomUUID } from "node:crypto"
 import { Effect, Semaphore } from "effect"
 
 import type { AccountMachine } from "./account.ts"
+import { choiceSaid } from "./named.ts"
 import { answerOf, callRequest, contentOf, rejectedSaid, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
@@ -294,7 +295,7 @@ export const metAgain = (google: Pick<Google, "fate" | "chosen" | "leave">, look
   // A choice stored for the question this call met goes out with it.
   const carrying = Effect.sync(() => {
     const chosen = met.question === null ? null : google.chosen(met.question)
-    if (chosen !== null) heard(`carries the choice ${chosen}`)
+    if (chosen !== null) heard(`carries the choice ${choiceSaid(chosen)}`)
   })
   return Effect.andThen(carrying, call.pipe(Effect.tap(() => meeting(null)), Effect.tapError((refused) => meeting(refused.question ?? null))))
 }

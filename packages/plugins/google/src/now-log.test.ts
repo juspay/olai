@@ -22,7 +22,7 @@ import { mailList } from "./mail/now.ts"
 import { MODIFY, wholeThread } from "./mail/tools.ts"
 import { nowLists } from "./now.ts"
 import { fetchPost, type Poster } from "./post.ts"
-import type { Google } from "./questions.ts"
+import { type Google, MAX_QUESTIONS } from "./questions.ts"
 import { GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const DAY = "2026-08-12"
@@ -41,9 +41,11 @@ const GIVEN: unknown[] = [ADDRESS]
 const timeless = (line: string): string => line.replace(/\d+ms/g, "Nms")
 
 /** Mail and Calendar over one fake Google, as the server joins them, saying
- *  every log line into `logged`. */
-const watch = async (over: Parameters<typeof session>[0] = {}) => {
-  const one = await session({ scopes: [MODIFY, EVENTS, CALENDAR_LIST], ...over })
+ *  every log line into `logged`. `chosen` stands in for the stored choice, as
+ *  an answer Google's page does not show might give it. */
+const watch = async (over: Parameters<typeof session>[0] & { readonly chosen?: (id: string) => string | null } = {}) => {
+  const { chosen, ...asked } = over
+  const one = await session({ scopes: [MODIFY, EVENTS, CALENDAR_LIST], ...asked })
   opened.push(one)
   const logged: string[] = []
   const say = (line: string) => {
@@ -59,7 +61,7 @@ const watch = async (over: Parameters<typeof session>[0] = {}) => {
         ),
       ),
     fate: (id) => one.google.fate(id),
-    chosen: (id) => one.google.chosen(id),
+    chosen: (id) => chosen === undefined ? one.google.chosen(id) : one.google.chosen(id) === null ? null : chosen(id),
     leave: (look, id) => one.google.leave(look, id),
   }
   let at = Date.parse("2026-08-12T09:00:00Z")
@@ -192,6 +194,10 @@ test("the question dismissed: the look learns it, leaves it and ends asking", as
 const answering = (status: number): Poster => (request, signal) =>
   request.body.includes("tools/call") ? Promise.resolve({ status, type: "application/json", body: "{}" }) : fetchPost(request, signal)
 
+/** A post that answers every tool call with `body`, status 200. */
+const answeringWith = (body: string): Poster => (request, signal) =>
+  request.body.includes("tools/call") ? Promise.resolve({ status: 200, type: "application/json", body }) : fetchPost(request, signal)
+
 test("each refusal that ends a look is said by its kind and, where there is one, its HTTP status", async () => {
   const kinds: string[] = []
   const ending = async (w: Awaited<ReturnType<typeof watch>>) => {
@@ -210,7 +216,94 @@ test("each refusal that ends a look is said by its kind and, where there is one,
   await ending(down)
   await ending(await watch({ post: () => answering(401) }))
   await ending(await watch({ post: () => () => Promise.reject(new Error("no route to the pretend host")) }))
-  expect(kinds).toEqual(["refused account", "refused not-granted", "refused rejected 403", "refused rejected 503", "refused expired 401", "refused unreached"])
+  await ending(await watch({ post: () => answeringWith(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "a hidden protocol sentence for hidden.sender@example.org" } })) }))
+  await ending(await watch({ post: () => answeringWith("hidden words that are no JSON-RPC answer") }))
+  await ending(await watch({ endpoint: "https://hidden.example.org/" }))
+  // TWENTY QUESTIONS WAITING, each an agent's read of mail from outside: the
+  // next one Google asks, the inbox search's, is one too many.
+  const full = await watch()
+  for (let n = 1; n <= MAX_QUESTIONS; n++) {
+    arrive(full.one, `t-outside-${n}`, `sender-${n}@example.org`, "2026-08-12T10:00:00Z")
+    const asked = await Effect.runPromise(Effect.result(full.one.google.call({
+      tool: "google_mail_thread", host: mail.host, name: "get_thread", arguments: wholeThread(`t-outside-${n}`),
+      accepts: ACCEPTS.read, service: mail.label, caller: { about: { kind: "node", id: `room-${n}` } },
+    })))
+    GIVEN.push(Result.isFailure(asked) ? asked.failure.reason : asked.success)
+  }
+  GIVEN.push(full.one.google.current().map((question) => [question.id, question.message, question.question]))
+  expect(full.one.google.current()).toHaveLength(MAX_QUESTIONS)
+  full.one.fake.gmail.askOnEverySearch()
+  await ending(full)
+  expect(kinds).toEqual([
+    "refused account",
+    "refused not-granted",
+    "refused rejected 403",
+    "refused rejected 503",
+    "refused expired 401",
+    "refused unreached",
+    "refused protocol",
+    "refused unreadable",
+    "refused unavailable",
+    "refused too-many",
+  ])
+})
+
+// ── what a line may name: Google's page's keys, its reason names, a bare
+// upper-case choice; everything else is counted, never printed ──────────
+
+/** The lines about Mail, the WARN among them, times taken out. */
+const mailLines = (w: Awaited<ReturnType<typeof watch>>) =>
+  w.logged.filter((line) => line.startsWith("google: Now's Mail ")).map(timeless)
+
+test("a search answer keyed by an address and a thread id: the keys are counted by what they hold, never named", async () => {
+  const w = await watch()
+  const answer = { "hidden.sender@example.org": { subject: "a hidden subject" }, "t-hidden-thread": ["hidden-value"] }
+  w.one.fake.gmail.answerSearchesWith(answer)
+  await w.look()
+  expect(mailLines(w)).toEqual([
+    "google: Now's Mail list could not read Google's answer to its inbox search: its keys are [1 other key holding an object, 1 other key holding a list], not the page Google describes",
+    "google: Now's Mail look read in Nms; calls search_threads 1 (Nms); pages 1; keys [1 other key holding an object, 1 other key holding a list]",
+  ])
+})
+
+test("a thread with no id keyed by a subject: its keys are said by Google's names and counts", async () => {
+  const w = await watch()
+  const answer = { threads: [{ "a hidden subject line": "hidden-value", messages: [{ subject: "hidden", date: "2026-08-12T08:00:00Z" }] }] }
+  w.one.fake.gmail.answerSearchesWith(answer)
+  await w.look()
+  expect(mailLines(w)[0]).toBe(
+    "google: Now's Mail list could not read all of Google's answer to its inbox search: 1 of 1 threads it could not read, lacking id 1; their keys [messages, 1 other key holding a text]; the answer's keys [threads]",
+  )
+})
+
+test("a reason for left-out mail that is not one of Google's eight names is another reason", async () => {
+  const w = await watch()
+  w.one.fake.gmail.answerSearchesWith({
+    threads: [],
+    omittedContent: { omittedReasonCounts: [{ reason: "held back for hidden.sender@example.org", omittedCount: 2 }, { reason: "SPAM", omittedCount: 1 }] },
+  })
+  await w.look()
+  expect(w.of("Mail")[0]).toBe("google: Now's Mail look read in Nms; calls search_threads 1 (Nms); pages 1; threads 0; lines 0; omitted another reason 2, SPAM 1; keys [threads, omittedContent]")
+})
+
+test("a choice that is not a bare upper-case name is another choice, for Mail's question and Calendar's", async () => {
+  const odd = "ALLOW_ONCE hidden.sender@example.org"
+  GIVEN.push(odd)
+  const w = await watch({ chosen: () => odd })
+  arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
+  w.one.fake.calendar.askOnEveryList()
+  await w.look()
+  for (const question of w.one.google.current()) await Effect.runPromise(w.one.google.answer(question.id, "ALLOW_ONCE"))
+  await Effect.runPromise(until(() => w.of("Mail").some((line) => line.includes("learned its question")) && w.of("Calendar").some((line) => line.includes("carries"))))
+  expect(w.of("Mail")).toContain("google: Now's Mail look learned its question is chosen (another choice)")
+  expect(w.of("Calendar")).toContain("google: Now's Calendar look carries the choice another choice")
+})
+
+test("a calendar answer keyed by an address: the key is counted by what it holds, never named", async () => {
+  const w = await watch()
+  w.one.fake.calendar.answerListsWith({ "hidden.sender@example.org": ["hidden-value"], events: [] })
+  await w.look()
+  expect(w.of("Calendar")[0]).toBe("google: Now's Calendar look read in Nms; calls list_events 1 (Nms); events 0; lines 0; keys [events, 1 other key holding a list]")
 })
 
 test("a call Google answers with an error is counted by its kind, and the look reads on", async () => {
@@ -257,15 +350,37 @@ const stringsIn = (value: unknown): ReadonlyArray<string> =>
   : typeof value === "object" && value !== null ? Object.values(value).flatMap(stringsIn)
   : []
 
+/** Every key anywhere in `value`. */
+const keysIn = (value: unknown): ReadonlyArray<string> =>
+  Array.isArray(value) ? value.flatMap(keysIn)
+  : typeof value === "object" && value !== null ? Object.entries(value).flatMap(([key, held]) => [key, ...keysIn(held)])
+  : []
+
 /** What the log may name although Google's answer holds it too: Google's
  *  names for why it left mail out, an event's `cancelled` status, and counts. */
 const NAMED: Readonly<Record<string, true>> = { SPAM: true, cancelled: true }
 
-test("the sweep: no log line holds a word Google gave, a question, a refusal's sentence or the account's address", () => {
+/** The keys Google's pages name that a line may print (and `text`, olai's
+ *  own); every other key, at any depth, is swept for. */
+const PAGE_NAMES: Readonly<Record<string, true>> = Object.fromEntries([
+  "threads", "nextPageToken", "resultCountEstimate", "omittedContent", "omittedReasonCounts", "reason", "omittedCount", "text",
+  "id", "messages", "viewUrl", "messageCount",
+  "summary", "description", "updated", "timeZone", "accessRole", "defaultReminders", "events", "start", "status",
+].map((name) => [name, true]))
+
+/** Whether `word` stands in `line` as a word of its own. */
+const standsIn = (line: string, word: string): boolean =>
+  new RegExp(`(^|[^A-Za-z0-9_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9_])`).test(line)
+
+test("the sweep: no log line holds a word Google gave, a key its pages do not name, a question, a refusal's sentence or the account's address", () => {
   expect(LOGGED.length).toBeGreaterThan(20)
   const words = [...new Set(stringsIn(GIVEN))].filter((word) => word.trim() !== "" && !/^\d+$/.test(word) && !Object.hasOwn(NAMED, word))
+  const keys = [...new Set(keysIn(GIVEN))].filter((key) => !Object.hasOwn(PAGE_NAMES, key) && !/^\d+$/.test(key))
   expect(words).toContain(ADDRESS)
+  expect(keys).toContain("hidden.sender@example.org")
+  expect(keys).toContain("a hidden subject line")
   for (const line of LOGGED) {
     for (const word of words) expect(line).not.toContain(word)
+    for (const key of keys) expect(standsIn(line, key)).toBe(false)
   }
 })
