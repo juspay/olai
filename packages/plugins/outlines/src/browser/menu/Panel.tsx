@@ -145,16 +145,7 @@ export function Panel(props: {
           data-testid={TESTID.nodeMenuSub}
           data-sub={sub.entry.id}
           aria-label={sub.entry.label}
-          onFocusIn={function rememberSubFocus(event: FocusEvent) {
-            // Pending writes land first, for the list's own handler after this
-            // one (`./Dropdown.tsx`'s `rememberFocus`, kobaltedev/kobalte#826).
-            // A named exception, as that one is: it goes when a Kobalte release
-            // carries kobaltedev/kobalte#827; it prints FLUSH_IN_EFFECT_CALLBACK
-            // when Kobalte moves focus from an effect; and `menu_panel.feature`
-            // :58 and :131 fail without it. The function's NAME is how the
-            // allowance ledger knows that finding came from here
-            // (`@olai/web/solid-diagnostics`).
-            flush()
+          onFocusIn={(event: FocusEvent) => {
             if (event.target instanceof HTMLElement && event.target.getAttribute("role") !== "menu") lastFocused = event.target
             props.gestures.onFocusIn(event)
           }}

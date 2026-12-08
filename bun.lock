@@ -355,7 +355,7 @@
       "name": "olai-plugin-chat",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/format": "workspace:*",
         "@olai/log": "workspace:*",
         "@olai/markdown-ui": "workspace:*",
@@ -471,7 +471,7 @@
       "name": "olai-plugin-files",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/edit-history": "workspace:*",
         "@olai/edit-intents": "workspace:*",
         "@olai/format": "workspace:*",
@@ -700,7 +700,7 @@
       "name": "olai-plugin-link-preview",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/markdown-ui": "workspace:*",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
@@ -742,7 +742,7 @@
       "name": "olai-plugin-markdown",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/edit-history": "workspace:*",
         "@olai/edit-intents": "workspace:*",
         "@olai/format": "workspace:*",
@@ -879,7 +879,7 @@
       "name": "olai-plugin-outlines",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/appearance": "workspace:*",
         "@olai/edit-history": "workspace:*",
         "@olai/edit-intents": "workspace:*",
@@ -1050,7 +1050,7 @@
       "name": "olai-plugin-tabs",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",
@@ -1214,7 +1214,7 @@
       "name": "olai-plugin-vault-plugins",
       "version": "0.1.0",
       "dependencies": {
-        "@kobalte/core": "^2.0.0",
+        "@kobalte/core": "^2.1.0",
         "@olai/format": "workspace:*",
         "@olai/markdown-ui": "workspace:*",
         "@olai/ops": "workspace:*",
@@ -1609,7 +1609,7 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@kobalte/core": ["@kobalte/core@2.0.0", "", { "dependencies": { "@floating-ui/dom": "^1.8.0", "@internationalized/number": "^3.6.9", "@kobalte/utils": "2.0.0", "@solid-primitives/a11y": "1.0.0", "@solid-primitives/controlled-signal": "1.0.0", "@solid-primitives/event-listener": "3.0.0", "@solid-primitives/focus": "1.0.0", "@solid-primitives/form": "1.0.1", "@solid-primitives/i18n": "3.0.1", "@solid-primitives/interaction": "1.1.0", "@solid-primitives/keyboard": "2.1.0", "@solid-primitives/platform": "1.0.0", "@solid-primitives/presence": "1.1.0", "@solid-primitives/props": "4.0.0", "@solid-primitives/refs": "3.0.0", "@solid-primitives/resize-observer": "4.1.0", "@solid-primitives/scroll": "3.1.0", "@solid-primitives/upload": "1.0.0", "@solid-primitives/utils": "7.0.1" }, "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-32Wcjj/2zZEkpuXPx4cCkuihbhtX3T7moLD4DETtwQsq2iFaZN99WIYFPtI+9iQUSYvRykgxPriIbzfBoRIU4A=="],
+    "@kobalte/core": ["@kobalte/core@2.1.0", "", { "dependencies": { "@floating-ui/dom": "^1.8.0", "@internationalized/number": "^3.6.9", "@kobalte/utils": "2.0.0", "@solid-primitives/a11y": "1.0.0", "@solid-primitives/controlled-signal": "1.0.0", "@solid-primitives/event-listener": "3.0.0", "@solid-primitives/focus": "1.0.0", "@solid-primitives/form": "1.0.1", "@solid-primitives/i18n": "3.0.1", "@solid-primitives/interaction": "1.1.0", "@solid-primitives/keyboard": "2.1.0", "@solid-primitives/platform": "1.0.0", "@solid-primitives/presence": "1.1.0", "@solid-primitives/props": "4.0.0", "@solid-primitives/refs": "3.0.0", "@solid-primitives/resize-observer": "4.1.0", "@solid-primitives/scroll": "3.1.0", "@solid-primitives/upload": "1.0.0", "@solid-primitives/utils": "7.0.1" }, "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-SnmZfZKYP6MQyYvufhQHqzDptgXEtjEmiMTSnLOBznLuXJLSWv0VA9G0fUbgSLsc3DsLW+8IqKOlw6si7kFr/A=="],
 
     "@kobalte/utils": ["@kobalte/utils@2.0.0", "", { "dependencies": { "@solid-primitives/event-listener": "3.0.0", "@solid-primitives/keyed": "3.0.0", "@solid-primitives/map": "1.0.0", "@solid-primitives/media": "4.0.0", "@solid-primitives/props": "4.0.0", "@solid-primitives/refs": "3.0.0", "@solid-primitives/utils": "7.0.1" }, "peerDependencies": { "@solidjs/web": "^2.0.0", "solid-js": "^2.0.0" } }, "sha512-ipBbQ55mffqtxT25DHD7KXfNe7KYTzh+TebogPfHsJ2pPdPzbXBpib3lhCwbpMBQXuvz+8jWB/FbuSZnOnCAmg=="],
 

@@ -7,18 +7,21 @@
  * scenario for it.
  *
  * NARROW ON PURPOSE: it forgives a finding of the given code raised from the
- * named function (a frame on the stack it was raised on, matched the way the
- * ledger matches the owner's exception), and nothing else. Any other finding
- * of the same code in the scenario still fails it.
+ * named function (a frame on the stack it was raised on), and nothing else.
+ * Any other finding of the same code in the scenario still fails it.
  */
 
 import * as assert from "node:assert";
 import { Then } from "@cucumber/cucumber";
 
-import { raisedFrom } from "@olai/web/testlib";
-
 import { solidWords } from "../support/solid_diagnostics.ts";
 import type { OlaiWorld } from "../support/world.ts";
+
+/** Does `stack` hold a frame of the function `name`? A frame names its
+ *  function before the place, in Chromium's stacks. The development client
+ *  keeps its function names for this (`@olai/web`'s `src/build.ts`). */
+const raisedFrom = (stack: string, name: string): boolean =>
+  new RegExp(`\\bat (?:[\\w$.<>]+\\.)?${name} \\(`).test(stack);
 
 Then(
   "Solid has raised {string} from {string} on this page, which alone would fail this scenario",
