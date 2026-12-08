@@ -1,7 +1,7 @@
 /**
  * THE NOW PAGE'S OWN STEPS — the page, its plain lists, its lines, and its
  * door in the sidebar. What a line is is asked as a `data-` fact
- * (`data-line-id`, `data-tone`, `data-plugin`), never as the classes that
+ * (`data-line-id`, `data-mark`, `data-plugin`), never as the classes that
  * paint it.
  */
 import * as assert from "node:assert";
@@ -109,7 +109,7 @@ const lineOn = (world: OlaiWorld, label: string) =>
 Then("the line {string} on Now is marked {string}", async function (this: OlaiWorld, label: string, tone: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await line.getAttribute("data-tone"), tone);
+  assert.strictEqual(await line.getAttribute("data-mark"), tone);
 });
 
 Then("the line {string} on Now says {string}", async function (this: OlaiWorld, label: string, detail: string) {

@@ -6,7 +6,7 @@ export const TESTID = {
   nowDay: "now-day",
   /** One source's plain list; `data-plugin` names the plugin that handed it in. */
   nowSource: "now-source",
-  /** One line; `data-line-id` is its id within its source, `data-tone` its mark. */
+  /** One line; `data-line-id` is its id within its source, `data-mark` its mark (the line's tone). */
   nowLine: "now-line",
   /** A line's quieter words. */
   nowLineDetail: "now-line-detail",

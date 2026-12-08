@@ -40,7 +40,7 @@ export function Line(props: { readonly line: LineValue; readonly source?: string
       class={`${SHAPE} ${opening() === null ? "" : "hover:bg-ink/5"}`}
       data-testid={TESTID.nowLine}
       data-line-id={props.line.id}
-      data-tone={props.line.tone}
+      data-mark={props.line.tone}
     >
       <span class={`size-1.5 shrink-0 ${props.line.tone === undefined ? "" : MARK[props.line.tone]}`} aria-hidden="true" />
       <span class="shrink-0 truncate">{props.line.label}</span>

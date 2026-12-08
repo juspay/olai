@@ -35,6 +35,7 @@ import { TESTID } from "olai-plugin-outlines/testids"
 import type { DayEntry, PageReading } from "@olai/format"
 import { type Accessor, createEffect, onCleanup, Show } from "solid-js"
 
+import { WITHIN } from "@olai/web/client/layer.ts"
 import { Face } from "@olai/web/client/marks.tsx"
 import { useGo, useRouter } from "olai-plugin-navigation/routing"
 
@@ -172,9 +173,9 @@ export function DatedControl(props: {
           the host's reading, which is what the edge panel resolves the ids a
           node already points at against. */}
       <PropertyReading page={props.page}>
-        <dates.Panels class="absolute left-0 top-full z-10" />
+        <dates.Panels class={`absolute left-0 top-full ${WITHIN.pop}`} />
         <Show when={edges.showing()}>
-          <div class="absolute left-0 top-full z-10">
+          <div class={`absolute left-0 top-full ${WITHIN.pop}`}>
             <edges.Panel />
           </div>
         </Show>
