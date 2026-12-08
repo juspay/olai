@@ -15,19 +15,21 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import { oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_HELD, NOW_LINE, NOW_PAGE } from "../selectors.ts";
+import { NOW_PAGE } from "../selectors.ts";
 
 const run = promisify(execFile);
 
-/** The two fields these steps read of the verb's answer. */
+/** The fields these steps read of the verb's answer. */
 interface Reading {
   readonly headline: string | null;
-  readonly needsYou: ReadonlyArray<{ readonly label: string }>;
+  readonly needsYou: ReadonlyArray<{ readonly source: string; readonly label: string }>;
+  readonly waiting: ReadonlyArray<{ readonly source: string; readonly answers: number }>;
 }
 
-/** What the last read answered, per scenario. A WeakMap rather than a field on
- *  the world: this answer is this file's business. */
-const lastReading = new WeakMap<OlaiWorld, Reading>();
+/** What the last read answered, per scenario, parsed and as printed. A
+ *  WeakMap rather than a field on the world: this answer is this file's
+ *  business. */
+const lastReading = new WeakMap<OlaiWorld, { readonly said: Reading; readonly printed: string }>();
 
 /** The binary under test, which is the one the harness spawned the server
  *  with, so the command and the server are one build. */
@@ -46,21 +48,31 @@ When("I read Now from a terminal", async function (this: OlaiWorld) {
     ["surface", "dashboard", "read", "--url", this.baseUrl],
     { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 },
   );
-  lastReading.set(this, JSON.parse(stdout) as Reading);
+  lastReading.set(this, { said: JSON.parse(stdout) as Reading, printed: stdout });
 });
 
-const readingIn = (world: OlaiWorld): Reading => {
-  const said = lastReading.get(world);
-  assert.ok(said !== undefined, "nothing was read from a terminal in this scenario");
-  return said;
+const printedIn = (world: OlaiWorld): { readonly said: Reading; readonly printed: string } => {
+  const read = lastReading.get(world);
+  assert.ok(read !== undefined, "nothing was read from a terminal in this scenario");
+  return read;
 };
+const readingIn = (world: OlaiWorld): Reading => printedIn(world).said;
 
-/** The page's own lines, in the order it draws them: the chats it holds shown
- *  above the widgets, then widget by widget, each line once. */
+/** A LINE'S WORDS ARE IN WHAT A PROGRAM READS, AND ITS BODY IS NOT, anywhere
+ *  in what the command printed. */
+Then(
+  "the terminal was given the line {string} and not the words {string}",
+  function (this: OlaiWorld, label: string, body: string) {
+    const { said, printed } = printedIn(this);
+    assert.ok(said.needsYou.some((line) => line.label === label), `the reading holds no line ${JSON.stringify(label)}: ${printed}`);
+    assert.ok(!printed.includes(body), `the reading holds ${JSON.stringify(body)}: ${printed}`);
+  },
+);
+
+/** The page's own lines, in the order it draws them: widget by widget, each
+ *  line once. The frame around them holds counts, never a line. */
 const drawn = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
-  const labels = await world.wholeWindow()
-    .locator(`${NOW_PAGE} ${NOW_HELD} ${NOW_LINE} > span:nth-child(2), ${NOW_PAGE} [data-widget] .wk-label`)
-    .allInnerTexts();
+  const labels = await world.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-label`).allInnerTexts();
   return [...new Set(labels.map(oneLine))];
 };
 
@@ -76,6 +88,18 @@ Then(
     }, `the page to draw ${JSON.stringify(want)}`).catch((error: unknown) => {
       throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
     });
+  },
+);
+
+/** A list's count in the reading: how many of its lines no widget places, and
+ *  how many of those wait on your answer. */
+Then(
+  "the terminal was told {int} of {string} wait(s) on your answer, and given none of them",
+  function (this: OlaiWorld, answers: number, source: string) {
+    const { said, printed } = printedIn(this);
+    const entry = said.waiting.find((one) => one.source === source);
+    assert.strictEqual(entry?.answers, answers, `the reading's count for ${source}: ${printed}`);
+    assert.ok(!said.needsYou.some((line) => line.source === source), `the reading lists a line of ${source}: ${printed}`);
   },
 );
 

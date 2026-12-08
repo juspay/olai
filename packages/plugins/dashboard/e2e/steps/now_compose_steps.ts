@@ -3,30 +3,42 @@
  * left, read as `data-` facts (`data-widget`, `data-width`, `data-line-id`)
  * and as the labels a person reads, never as the classes that paint them; the
  * frame around them; how many sorts the stand-in was asked for; and the
- * `every` setting.
+ * `every` and `soon` settings.
  */
 import * as assert from "node:assert";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { selector } from "@olai/web/testlib";
 import { attr, oneLine, POLL_TIMEOUT, PREFS_ROW } from "@olai/tests/harness/world.ts";
 import { showPreferences } from "@olai/tests/harness/preferences.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_FRESH, NOW_HELD, NOW_LINE, NOW_PAGE } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_HELD, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE } from "../selectors.ts";
 
 const WIDGET = `${NOW_PAGE} [data-widget]`;
 
-/** The `every` setting on the plugin's row of `_olai/Settings.olai`. */
-Given("Now sorts every {string}", function (this: OlaiWorld, value: string) {
+/** One of the plugin's settings on its row of `_olai/Settings.olai`. */
+const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void => {
   const file = "_olai/Settings.olai";
-  const nodes = existsSync(join(this.scratch(), file)) ? [...this.servedNodes(file)] : [];
+  const nodes = existsSync(join(world.scratch(), file)) ? [...world.servedNodes(file)] : [];
   const row = nodes.find((node) => node.title === "dashboard");
-  if (row) row.custom = { ...(row.custom as object), every: value };
-  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", every: value } });
-  this.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
+  if (row) row.custom = { ...(row.custom as object), [key]: value };
+  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", [key]: value } });
+  world.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
+};
+Given("Now sorts every {string}", function (this: OlaiWorld, value: string) {
+  setting(this, "every", value);
+});
+Given("Now sorts new lines {string} after a sort began", function (this: OlaiWorld, value: string) {
+  setting(this, "soon", value);
+});
+
+/** The stand-in's next sort stops once asked, until `the agent is released`. */
+When("the agent holds its next sort of Now", function (this: OlaiWorld) {
+  writeFileSync(join(this.scratch(), MARKER.holdNow), "");
 });
 
 /** The widgets, in page order, each as `kind width`. */
@@ -84,19 +96,31 @@ Then("widget {int} on Now is above widget {int}", async function (this: OlaiWorl
 
 const FRAME: Record<string, string> = {
   "Waiting on your answer": NOW_HELD,
-  "New since it last looked": NOW_FRESH,
   "Also waiting": NOW_ALSO,
 };
-/** A section of the frame and its lines, in order. */
-Then("Now's frame lists {string} under {string}", async function (this: OlaiWorld, labels: string, said: string) {
-  const want = labels.split(",").map((one) => one.trim());
+/** A section of the frame and its count lines, in order, each as
+ *  `<list>: <count>` and separated by `;`, such as
+ *  `Chats: 1; Mail: 17 waiting, 3 new`. */
+Then("Now's frame counts {string} under {string}", async function (this: OlaiWorld, counts: string, said: string) {
+  const want = counts.split(";").map((one) => one.trim());
   const section = this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`);
-  await this.waitUntil(async () =>
-    JSON.stringify((await section.locator(`${NOW_LINE} > span:nth-child(2)`).allInnerTexts()).map(oneLine)) === JSON.stringify(want),
-  `Now's frame to list ${labels} under ${said}`).catch(async (error: unknown) => {
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    const names = await section.locator(`${NOW_LINE} > span:nth-child(2)`).allInnerTexts();
+    const numbers = await section.locator(`${NOW_LINE} ${NOW_LINE_DETAIL}`).allInnerTexts();
+    seen = names.map((name, index) => `${oneLine(name)}: ${oneLine(numbers[index] ?? "")}`);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `Now's frame to count ${counts} under ${said}`).catch(async (error: unknown) => {
     const page = this.wholeWindow().locator(NOW_PAGE);
-    throw new Error(`${String(error)}; the page reads: ${oneLine((await page.count()) === 0 ? "(no Now page)" : await page.first().innerText())}`);
+    throw new Error(`${String(error)}; it counts ${JSON.stringify(seen)}, and the page reads: ${oneLine((await page.count()) === 0 ? "(no Now page)" : await page.first().innerText())}`);
   });
+});
+/** A section of the frame stands above every widget, read off where each is. */
+Then("{string} stands above Now's widgets", async function (this: OlaiWorld, said: string) {
+  const section = await this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`).boundingBox({ timeout: POLL_TIMEOUT });
+  const first = await this.wholeWindow().locator(WIDGET).first().boundingBox({ timeout: POLL_TIMEOUT });
+  assert.ok(section && first, `${said} and a widget to be drawn`);
+  assert.ok(first.y >= section.y + section.height - 1, `${said} to end above the first widget`);
 });
 Then("Now's frame has no {string}", async function (this: OlaiWorld, said: string) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -126,6 +150,50 @@ Then("Now's model is {string}", async function (this: OlaiWorld, model: string) 
   if (await press.count() === 1) await press.click();
   const picker = line.getByRole("button", { name: "Change model", exact: true });
   await this.waitUntil(async () => (await picker.count()) === 1 && oneLine(await picker.innerText()).includes(model), `Now's model to be ${model}`);
+});
+
+/** THE NEWEST SORT IN THE NOW CHAT, read line by line: the last row in the
+ *  person's lane. The first sort opens the chat and is drawn as the person's
+ *  own; a later one is said into it by Now and drawn as a machine's row,
+ *  folded to its first line, so it is opened first. */
+const lastSort = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  const lane = world.wholeWindow().locator(`${selector(PLUGIN_TESTID.chatMine)}, ${selector(PLUGIN_TESTID.chatRang)}`);
+  const row = world.chat(selector(PLUGIN_TESTID.chatEntry)).filter({ has: lane }).last();
+  const fold = row.locator(selector(PLUGIN_TESTID.chatRangFold));
+  if ((await fold.count()) === 1 && (await row.locator(selector(PLUGIN_TESTID.chatRangBody)).count()) === 0) await world.press(fold);
+  return (await row.innerText({ timeout: POLL_TIMEOUT })).split("\n").map((line) => line.trim());
+};
+Then("the Now chat's newest sort holds the line {string}", async function (this: OlaiWorld, said: string) {
+  let lines: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    lines = await lastSort(this);
+    return lines.filter((line) => line === said).length === 1;
+  }, `the Now chat's newest sort to hold the line ${said} once`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it reads ${JSON.stringify(lines)}`);
+  });
+});
+/** The labels of the lines it marks `(new)`, in order. */
+Then("the Now chat's newest sort marks {string} new, and no other line", async function (this: OlaiWorld, labels: string) {
+  const want = labels.split(",").map((one) => one.trim());
+  let lines: ReadonlyArray<string> = [];
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    lines = await lastSort(this);
+    seen = lines.filter((line) => line.includes(" | (new)")).map((line) => /label: (.*?) \|/.exec(line)?.[1] ?? line);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the Now chat's newest sort to mark ${labels} new`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it marks ${JSON.stringify(seen)} in the lines ${JSON.stringify(lines.filter((line) => line.includes("label:")))}`);
+  });
+});
+/** One line of it, by its label, carries a mark such as `(notice)`. */
+Then("the Now chat's newest sort marks the line {string} {string}", async function (this: OlaiWorld, label: string, mark: string) {
+  let line: string | undefined;
+  await this.waitUntil(async () => {
+    line = (await lastSort(this)).find((one) => one.split(" | ").includes(`label: ${label}`));
+    return line !== undefined && line.split(" | ").includes(mark);
+  }, `the Now chat's newest sort to mark the line ${label} ${mark}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; the line reads ${JSON.stringify(line ?? "(no such line)")}`);
+  });
 });
 
 When("I press Now's every", async function (this: OlaiWorld) {

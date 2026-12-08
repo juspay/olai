@@ -499,8 +499,8 @@ function PluginRow(props: {
   // saying the same word run after run.
   const condition = createMemo(() => rowCondition(plugin(), props.panel.management.reports(), props.face?.needs() ?? null),
     { equals: sameCondition })
-  const copy = () => { const now = condition(); return now === null ? null : conditionSaid(now) }
-  const tone = () => { const now = condition(); return now === null || CONDITION_TONE[now.kind] === undefined ? "" : `plugins-${CONDITION_TONE[now.kind]}` }
+  const copy = () => { const standing = condition(); return standing === null ? null : conditionSaid(standing) }
+  const tone = () => { const standing = condition(); return standing === null || CONDITION_TONE[standing.kind] === undefined ? "" : `plugins-${CONDITION_TONE[standing.kind]}` }
   const cost = () => pluginConfirm(plugin(), (one) => props.panel.management.look(one), props.plugins())
   const session = () => plugin().switchPersistence === "session" || !props.configurable()
   const environment = createMemo(() => (plugin().environment ?? []).filter(environmentVisible), { equals: sameList })
@@ -560,7 +560,7 @@ function PluginRow(props: {
             <span class="plugins-name-text">{shown()}</span>
           </button>
         </Show>
-        <Show when={condition()}>{now => <span class={`plugins-status ${tone()}`}>{conditionWords(now())}</span>}</Show>
+        <Show when={condition()}>{standing => <span class={`plugins-status ${tone()}`}>{conditionWords(standing())}</span>}</Show>
         <Switch label={enableLabel(shown())} on={strip().value === "on"} frozen={strip().frozen}
           session={session()} onPick={value => props.set(plugin().name, value)} />
       </div>

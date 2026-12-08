@@ -6,7 +6,9 @@
  * every part: the `now` cell every tab reads; one timer fiber that reads the
  * sources on a tick, on a source's change and on a page opening, and starts a
  * sort when it may; one fiber following the conversation watcher for the end
- * of a sort's turn; and the widget tools the sorting agent calls.
+ * of a sort's turn; the work of each pick or Refresh press, forked here so a
+ * call a replaced connection cut leaves its press to finish; and the widget
+ * tools the sorting agent calls.
  *
  * THE AGENT IS THE CHAT OF THE NOTE `_olai/Now.md`. Which agent is that
  * note's own `chat-agent-session`; which model is chat's. Chat is reached per
@@ -40,7 +42,7 @@ import { CATALOGUE } from "@olai/widgets"
 import { Effect, Queue, Stream } from "effect"
 
 import { NOTE } from "./index.ts"
-import { Config, everyMillis } from "./settings.ts"
+import { Config } from "./settings.ts"
 import { makeSorter, type Sorter } from "./sorter.ts"
 import { outsideOf } from "./outside.ts"
 import { readToolFor } from "./read-tool.ts"
@@ -82,6 +84,12 @@ export default definePlugin({
       if (ctx === undefined) store.set(value)
       else ctx.cells.now.set(value)
     }
+    /** This activation's scope: a press's work runs on it, so it ends with Now. */
+    const scope = yield* Effect.scope
+    /** THE TIMER'S WAKES: a source's change, a page opening, a changed setting
+     *  and a run's end. */
+    const wakes = yield* Queue.sliding<void>(1)
+    const wake = Queue.offer(wakes, undefined)
     const sorter: Sorter = makeSorter({
       now: clock.now,
       entries: attention.current,
@@ -93,22 +101,28 @@ export default definePlugin({
       keeps: name,
       catalogue: CATALOGUE,
       changed: () => paint(),
+      ended: () => { Queue.offerUnsafe(wakes, undefined) },
+      detach: (work) => Effect.asVoid(Effect.forkIn(work, scope)),
     })
 
-    /** THE TIMER: a tick on the interval, on a source's change, on a page
-     *  opening and on a changed setting — one fiber, so ticks never overlap. */
-    const wakes = yield* Queue.sliding<void>(1)
-    const wake = Queue.offer(wakes, undefined)
+    /** THE TIMER: a tick, then a sleep the sorter sizes (`every`, or until
+     *  `soon` runs out over lines it has not sorted) or a wake — one fiber, so
+     *  ticks never overlap. */
     yield* Effect.forkScoped(Effect.forever(Effect.gen(function*() {
       yield* sorter.tick
-      const ms = everyMillis(sorter.every())
-      yield* Effect.raceFirst(ms === null || ms === undefined ? Effect.never : Effect.sleep(ms), Queue.take(wakes))
+      const ms = sorter.nextWake()
+      yield* Effect.raceFirst(ms === null ? Effect.never : Effect.sleep(ms), Queue.take(wakes))
     })))
     yield* Effect.forkScoped(Stream.runForEach(attention.changes, () => wake))
 
-    /** THE `every` SETTING, followed live. */
-    const follow = (value: Configuration | undefined) =>
-      value !== undefined && sorter.setEvery(value.rows.get(name)?.config["every"]) ? wake : Effect.void
+    /** THE `every` AND `soon` SETTINGS, followed live. */
+    const follow = (value: Configuration | undefined) => {
+      if (value === undefined) return Effect.void
+      const config = value.rows.get(name)?.config
+      const every = sorter.setEvery(config?.["every"])
+      const soon = sorter.setSoon(config?.["soon"])
+      return every || soon ? wake : Effect.void
+    }
     yield* follow(configuration.current())
     yield* Effect.forkScoped(Stream.runForEach(configuration.changes, follow))
 
@@ -132,8 +146,8 @@ export default definePlugin({
         cells: { now: { store } },
         procedures: {
           agent: {
-            pick: ({ input }) => Effect.map(sorter.pick(input.engine), (refused) => ({ refused })),
-            refresh: () => Effect.map(sorter.refresh, (refused) => ({ refused })),
+            pick: ({ input }) => Effect.map(sorter.pick(input.engine, input.press), (refused) => ({ refused })),
+            refresh: ({ input }) => Effect.map(sorter.refresh(input.press), (refused) => ({ refused })),
           },
           page: {
             opened: ({ input }) => Effect.as(Effect.andThen(sorter.opened(input.day), wake), {}),

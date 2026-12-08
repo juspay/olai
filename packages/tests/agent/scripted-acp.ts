@@ -1833,6 +1833,11 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // EACH SORT IT WAS ASKED FOR, one line per run, so a scenario can count
     // the messages Now said (`.olai-now-runs` in the vault).
     appendFileSync(`${cwd}/.olai-now-runs`, `${token}\n`)
+    // A HELD SORT stops here, asked and counted, until the scenario says when.
+    if (existsSync(`${cwd}/${MARKER.holdNow}`)) {
+      rmSync(`${cwd}/${MARKER.holdNow}`, { force: true })
+      await released()
+    }
     const played: unknown = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : null
     // A recording that is the word `error` is the stand-in's failing turn.
     if (played === "error") {

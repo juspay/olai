@@ -17,7 +17,7 @@ import type { Config } from "./settings.ts"
 export const SERVICES: ReadonlyArray<Service> = [calendar, mail, drive]
 
 /** The services the settings switch on, in the list's order. */
-export const servicesFor = (config: Omit<Config, "poll">): ReadonlyArray<Service> =>
+export const servicesFor = (config: Pick<Config, "calendar" | "mail" | "drive">): ReadonlyArray<Service> =>
   SERVICES.filter((service) => config[service.word as keyof typeof config] === true)
 
 /** Every permission the services ask for, with the service that needs it. */

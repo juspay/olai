@@ -1,6 +1,7 @@
 /**
- * THE GOOGLE PLUGIN'S SETTINGS — which services are on (each starts on), and
- * how often the mail alert looks for new mail.
+ * THE GOOGLE PLUGIN'S SETTINGS — which services are on (each starts on),
+ * whether Mail and Calendar are lists on the Now page (off until the person
+ * turns it on), and how often olai looks at Google by itself.
  *
  * A service that is off has no tools and its permission is not asked for. A
  * change re-applies the plugin (the default), and the new activation brings
@@ -27,11 +28,16 @@ export const Config = Schema.Struct({
   calendar: service("Calendar tools for agents"),
   mail: service("Mail tools for agents"),
   drive: service("Drive and Docs tools for agents"),
+  now: Schema.Boolean.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(false)),
+    Schema.annotate({ description: "Mail and Calendar on the Now page, and their text to the agent that sorts it" }),
+    preference,
+  ),
   poll: Schema.String.check(Schema.makeFilter((value) => pollMillis(value) !== undefined, {
     expected: "a positive duration with a unit (500ms, 30s, 2m, 1h, 1d), at most 2147483647ms",
   })).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("2m")),
-    Schema.annotate({ description: "How often the alert on new mail looks for it" }),
+    Schema.annotate({ description: "How often olai looks at Google by itself: the alert on new mail, and Mail and Calendar on Now while the page reads them" }),
     preference,
   ),
 })

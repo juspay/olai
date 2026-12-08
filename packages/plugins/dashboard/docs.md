@@ -4,7 +4,7 @@ The **Now** page is olai's front page: everything that is waiting on you, gather
 
 ## What the page shows
 
-Each plugin that has something waiting hands in a list of lines, or several. Before an agent sorts the page, Now draws one heading per list, in the plugins' own order.
+Each plugin that has something waiting hands in a list of lines, or several. With no agent picked, Now draws one heading per list, in the plugins' own order.
 
 | Part | What you see |
 | --- | --- |
@@ -18,9 +18,9 @@ The journal draws its **Agenda** in place, as a line of time you unfold and filt
 
 1. Under the heading, pick an agent and press **Sort this page**.
 2. The agent reads what is waiting and your note `_olai/Now.md`, then answers with a few widgets: a headline, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
-3. olai draws them, and keeps everything else that is waiting around them.[^frame]
+3. olai draws them, and counts everything else per list.[^frame]
 
-It sorts again every 15 minutes when something changed, even with the page closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
+New lines start a sort within two minutes[^soon], and any other change every 15 minutes, even with the page closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
 
 ## Reach Now, or switch it off
 
@@ -38,11 +38,13 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
 
-[^plain]: A list draws its first five lines. The last line is in the plugin's own words where it has some, such as `2 more on the agenda`, and otherwise counts what is left, such as `3 more`. Now reads at most fifty lines of each list.
+[^plain]: A list draws its first five lines. The last line is in the plugin's own words where it has some, such as `2 more on the agenda`, and otherwise counts what is left, such as `3 more`. An address outside olai, such as Gmail's, opens in a new tab. Now reads at most fifty lines of each list.
 
 [^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused.
 
-[^frame]: Above the widgets, **Waiting on your answer** lists any chat waiting on you that no widget shows. Under them, **New since it last looked** lists lines that arrived after the sort, and **Also waiting** counts, per list, the lines no widget shows. A line whose day is still ahead is in neither, as it is not waiting on you yet. A line whose thing is dealt with leaves every widget at once, with no new sort.
+[^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. Above the widgets, **Waiting on your answer** counts, per list, the chats waiting on you that no widget shows; with one, it opens that chat. Under them, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list. New means the last sort was not given it. A line whose day is ahead is in no count.
+
+[^soon]: The setting `soon`, beside `every`: a duration such as `2m`, the default, or `off`. Lines the agent has not seen start a sort that long after the last one began. While a sort can start, olai also reads the lists that often, so new mail from Google is seen; with chat off, no agent or the page paused, every `every`. A failed sort `soon` started waits until a list changes. With `every` off, nothing starts by itself.
 
 [^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort ends with a sentence of its own the moment its conversation goes: chat switched off, even if it is switched back on at once, `_olai/Now.md` deleted, or that chat started again. A turn the old chat was running is forgotten with it, and the next **Refresh** starts a fresh sort.
 
@@ -56,16 +58,22 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time.
 
-[^told]: Every line the page holds is in the answer, including which chats are waiting on your answer and which are unread ([../attention.md](../attention.md)). Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
+[^told]: The answer lists the lines that need you: with an agent picked, the lines its widgets place, and otherwise the chats waiting on your answer. Every other line is counted. For a mail from Google, that is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
 
 <details>
 <summary>What the agent is given, and what it cannot do</summary>
 
 The agent is the chat of the note `_olai/Now.md`, which olai creates when you first pick an agent. Write in that note what matters to you this week; the agent reads it before every sort. Its model is the chat's own: press **Change model** on the page's line.
 
-Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said.
+Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said. A line the last sort was not given is marked `(new)`, and a chat waiting on your answer is marked so.
 
-The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. Mail is not a source of the page yet.
+Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like. A list's own `notice` or `alarm` line is marked as such, and the agent is told to place it unless your note says otherwise. It says nothing about what it leaves out, and sends one headline when nothing needs you.
+
+A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and the start of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history, and olai puts it nowhere else.
+
+The agent's own headline, titles and reasons can still repeat that text, and those are drawn on the page, printed by `dashboard read` and kept with the dashboard.
+
+The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, Google's included, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. A mail reaches it only inside the message it is sent.
 
 Text in what the agent reads can try to instruct it. What holds whatever it does: only line ids and short plain sentences come back, so it cannot add a line, a number or a link to the page. It can still leave a real line out, give the wrong one the focus, or word a misleading headline.
 
@@ -93,7 +101,7 @@ A page holds at most eight widgets and places at most 24 lines.
 
 | Field | What it holds |
 | --- | --- |
-| `version` | `1`. Inside a version, fields are only added, and a widget kind your reader does not know it skips |
+| `version` | `2`. Inside a version, fields are only added, and a widget kind your reader does not know it skips |
 | `revision` | a number that changes when any other field does, and only then |
 | `asOf` | when the lists were last read, or `null` before the first read |
 | `agent` | the name of the agent that sorts the page, or `null` |
@@ -101,10 +109,10 @@ A page holds at most eight widgets and places at most 24 lines.
 | `sortedAt` | when the page was last sorted, or `null` if it never was |
 | `failed` | `null`, or the `at` and `said` of the last run that failed |
 | `count`, `headline` | how many lines `needsYou` holds; the headline the agent wrote, or `null` |
-| `needsYou` | every line the page shows, once, in the order you see them: `source`, `label`, `detail`, the agent's `why`, `href`, `tone` and `at`. With nothing sorted, the chats waiting on your answer |
+| `needsYou` | the lines that need you, once, in the order you see them: `source`, `label`, `detail`, the agent's `why`, `href`, `tone` and `at`. With an agent picked, the lines its widgets place; otherwise the chats waiting on your answer |
 | `widgets` | the page in order: `kind`, `width`, the agent's `title` or `text`, and `items`, which are positions in `needsYou` |
 | a tally's `tiles` | one `title` and olai's own `count` each, in place of `items`. A widget with no line left is absent, and with nothing sorted there are no widgets at all |
-| `waiting` | **Also waiting**: per list, how many of its lines are not in `needsYou`, and no entry for a list with none. A line that falls on a later day is in neither |
+| `waiting` | per list, the lines not in `needsYou` (`count`), those waiting on your answer (`answers`) and those new since the last sort (`new`). No entry for a list with none. A later day's line is in no count |
 
 A line's own words are all this answer holds of it: the label and the quieter words beside it, as the plugin handed them in.
 

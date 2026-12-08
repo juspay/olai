@@ -110,7 +110,7 @@ export const ConnectBegun = Schema.Struct({ url: Schema.String })
  * ONE OF GOOGLE'S QUESTIONS, as the browser sees it. The tool's arguments and
  * Google's `requestState` stay on the server; the browser gets only what the
  * person needs to answer: which tool, Google's own Markdown message, Google's
- * question, Google's choices in Google's words, and the choice made.
+ * question, the choices offered in Google's words, and the choice made.
  */
 export const Question = Schema.Struct({
   id: Schema.String,
@@ -119,7 +119,11 @@ export const Question = Schema.Struct({
   /** Google's message, Markdown somebody else wrote: drawn sanitised, never as HTML. */
   message: Schema.String,
   question: Schema.String,
+  /** Google's choices, in Google's order, that olai offers: all of them, but
+   *  for a question only Now's own looks wait on. */
   choices: Schema.Array(Schema.Struct({ value: Schema.String, label: Schema.String })),
+  /** olai's own sentence, on a question whose choices it narrowed, saying why. */
+  narrowed: Schema.optionalKey(Schema.String),
   /** The choice the person made, not yet carried to Google; `null` until then. */
   chosen: Schema.NullOr(Schema.String),
 })

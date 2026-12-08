@@ -18,7 +18,7 @@ Feature: A program on this machine reads what Now holds
     And the terminal was given the page's headline
     And there should be no page errors
 
-  Scenario: A chat waiting on your answer comes first for the terminal too
+  Scenario: A chat waiting on your answer that the agent left out is a count for the terminal too
     Given the harness keeps distinct sessions on disk
     And the agent answers Now with "clearing-the-day"
     And I open the app
@@ -30,7 +30,8 @@ Feature: A program on this machine reads what Now holds
     And I ask the agent "ask"
     And the chat shows a question
     And I open the address "/"
-    Then Now's frame lists "kitchen" under "Waiting on your answer"
+    Then Now's frame counts "Chats: 1" under "Waiting on your answer"
     When I read Now from a terminal
     Then the terminal was given the page's lines, in the page's order
+    And the terminal was told 1 of "Chats" waits on your answer, and given none of them
     And there should be no page errors

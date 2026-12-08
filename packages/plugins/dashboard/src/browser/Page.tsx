@@ -1,11 +1,11 @@
 /**
  * THE NOW PAGE — the heading, the agent's line, and what is waiting.
  *
- * Sorted, the page is the dashboard the agent composed, drawn by the widget
- * kit, inside a frame that is olai's own: chats waiting on your answer that no
- * widget shows above it, what is new since the last sort and one line per
- * source counting what no widget shows under it. Not sorted, it is a heading
- * per source with its plain list.
+ * With an agent picked, the page is the dashboard the agent composed, drawn
+ * by the widget kit, inside a frame that is olai's own and only counts: per
+ * list, how many lines waiting on your answer no widget shows above it, and
+ * how many other lines no widget shows under it. With none, whatever
+ * dashboard is stored, it is a heading per source with its plain list.
  */
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
 import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
@@ -18,7 +18,7 @@ import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js
 import type { AgentLineProps, NowPart } from "../index.ts"
 import { NOTE } from "../index.ts"
 import { openingOf, plainOf } from "../lines.ts"
-import { frameOf } from "../frame.ts"
+import { alsoSaid, frameOf } from "../frame.ts"
 import { comingUp } from "../lookup.ts"
 import { clockOf } from "../reading.ts"
 import { everySaid } from "../settings.ts"
@@ -53,10 +53,16 @@ function PlainList(props: { readonly source: Source }) {
         <For each={plain().shown} keyed={(line) => line.id}>{(line) => <li><Line line={line()} /></li>}</For>
       </ul>
       <Show when={plain().last}>
-        {(last) => (
-          <Dynamic component={props.source.href === undefined ? "p" : "a"} href={props.source.href}
-            class="m-0 block px-2 py-1 text-caption text-muted no-underline hover:text-ink" data-testid={TESTID.nowRest}>{last()}</Dynamic>
-        )}
+        {(last) => {
+          // The source's whole list: inside olai, or another site in a new tab.
+          const opening = () => openingOf(props.source.href)
+          return (
+            <Dynamic component={opening() === null ? "p" : "a"} href={opening()?.href}
+              target={opening()?.kind === "outside" ? "_blank" : undefined}
+              rel={opening()?.kind === "outside" ? "noopener noreferrer" : undefined}
+              class="m-0 block px-2 py-1 text-caption text-muted no-underline hover:text-ink" data-testid={TESTID.nowRest}>{last()}</Dynamic>
+          )
+        }}
       </Show>
     </section>
   )
@@ -101,9 +107,9 @@ function AgentLine(props: {
           <button type="button" class={BUTTON} data-testid={TESTID.nowOpenPlugins} onClick={() => door().open("chat")}>Open plugins</button>}
         </Show>
         <span class="h-px flex-1 bg-rule" aria-hidden="true" />
-        {/* The dashboard a sort left stands until the next one, so the lists
-            are only unsorted while there is none. */}
-        <Show when={props.now.sorted === null}><span>The lists below are not sorted</span></Show>
+        {/* With an agent picked the page draws the dashboard and counts, never
+            a list, so the lists are only unsorted when none is picked. */}
+        <Show when={props.now.agent === null}><span>The lists below are not sorted</span></Show>
       </div>
     }>
       <Show when={props.now.agent !== null} fallback={
@@ -167,10 +173,13 @@ export function NowPage(props: {
 }) {
   const [asking, setAsking] = createSignal(false)
   const [refused, setRefused] = createSignal<string | null>(null)
+  /** A press's answer: a refusal in words, or `null`. The work goes through the
+   *  client's one door, which answers every failure in words and leaves a
+   *  defect, a bug, to the console. */
   const ask = (work: () => Promise<string | null>) => {
     setAsking(true)
     setRefused(null)
-    void work().then((said) => setRefused(said), (error) => setRefused(String(error))).finally(() => setAsking(false))
+    void work().then(setRefused).finally(() => setAsking(false))
   }
   /** What needs the reader: a line due on a later day is only coming up. */
   const needing = () => props.now().sources.some((source) => source.items.some((item) => !comingUp(item.at, props.today())))
@@ -184,7 +193,8 @@ export function NowPage(props: {
         narrow={(filter: string) => props.narrow(part.part.word, filter)} />
     </div>
   )
-  const fresh = () => frame()?.fresh ?? []
+  const answered = () => frame()?.counts.filter((one) => one.answers > 0) ?? []
+  const also = () => frame()?.counts.filter((one) => one.waiting + one.fresh > 0) ?? []
   const withParts = () => props.now().sources.flatMap((source) => {
     const part = partOf(source.key)
     return part === undefined ? [] : [part]
@@ -196,7 +206,7 @@ export function NowPage(props: {
     props.now().version
     return untrack(() => snapshot(props.now()))
   }, { equals: false })
-  const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today()))
+  const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today(), (key) => partOf(key) !== undefined))
   return (
     <section class={`now-page mx-auto w-full max-w-3xl px-4 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
       <header class="mb-4 flex items-baseline gap-3">
@@ -220,27 +230,24 @@ export function NowPage(props: {
           </>
         }>
           {<>
-            <Show when={frame()!.held.length > 0}>
+            <Show when={answered().length > 0}>
               <Section said="Waiting on your answer" testid={TESTID.nowHeld}>
-                <For each={frame()!.held} keyed={(item) => item.id}>{(item) => <li><Line line={item()} source={item().source} /></li>}</For>
+                <For each={answered()} keyed={(one) => one.key}>{(one) =>
+                  <li><Line line={{ id: one().key, label: one().said, detail: `${one().answers}`, tone: "notice", ...(one().answersHref === undefined ? {} : { href: one().answersHref }) }} /></li>}
+                </For>
               </Section>
             </Show>
-            <Show when={frame()!.shown.length === 0}>
+            <Show when={frame()!.shown.length === 0 && frame()!.counts.length === 0}>
               <Empty line="Nothing needs you right now." />
             </Show>
             <div class="mx-2 now-widgets">
               <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} />
             </div>
-            <Show when={fresh().length > 0}>
-              <Section said="New since it last looked" testid={TESTID.nowFresh}>
-                <For each={fresh()} keyed={(item) => item.id}>{(item) => <li><Line line={item()} source={item().source} /></li>}</For>
-              </Section>
-            </Show>
             <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
-            <Show when={frame()!.also.filter((one) => partOf(one.source.key) === undefined).length > 0}>
+            <Show when={also().length > 0}>
               <Section said="Also waiting" testid={TESTID.nowAlso}>
-                <For each={frame()!.also.filter((one) => partOf(one.source.key) === undefined)} keyed={(one) => one.source.key}>{(one) =>
-                  <li><Line line={{ id: one().source.key, label: one().source.said, detail: `${one().count} waiting`, ...(one().source.href === undefined ? {} : { href: one().source.href }) }} /></li>}
+                <For each={also()} keyed={(one) => one.key}>{(one) =>
+                  <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
                 </For>
               </Section>
             </Show>

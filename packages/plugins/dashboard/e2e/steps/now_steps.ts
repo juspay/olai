@@ -135,6 +135,15 @@ Then("no line on Now says {string}", async function (this: OlaiWorld, detail: st
   );
 });
 
+/** WORDS THE PAGE NEVER DRAWS anywhere — a line's body, which is for the
+ *  sorting agent alone. Asked once the lines it would sit beside are drawn. */
+Then("the Now page does not say {string}", async function (this: OlaiWorld, said: string) {
+  const page = this.wholeWindow().locator(NOW_PAGE);
+  await page.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const words = oneLine(await page.innerText());
+  assert.ok(!words.includes(said), `the Now page says ${JSON.stringify(said)}: ${JSON.stringify(words)}`);
+});
+
 When("I click the line {string} on Now", async function (this: OlaiWorld, label: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });

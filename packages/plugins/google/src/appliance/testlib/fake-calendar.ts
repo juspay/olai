@@ -49,6 +49,9 @@ export interface FakeEvent {
   readonly start: { readonly dateTime?: string; readonly date?: string; readonly timeZone: string }
   readonly end: { readonly dateTime?: string; readonly date?: string; readonly timeZone: string }
   readonly attendees?: ReadonlyArray<Attendee>
+  /** Google's page of the event (`list_events`' "an absolute link to this
+   *  event in the Google Calendar Web UI"). The seeded events carry none. */
+  readonly htmlLink?: string
 }
 
 const at = (local: string) => ({ dateTime: `${local}${OFFSET}`, timeZone: ZONE })
@@ -115,12 +118,22 @@ export interface FakeCalendar {
   /** The events a calendar holds now. */
   readonly events: (calendar?: string) => ReadonlyArray<FakeEvent>
   readonly notified: () => ReadonlyArray<Notified>
+  /** Put one more event on a calendar (the primary one by default), as
+   *  somebody else's invitation or another device's entry arriving. */
+  readonly add: (event: FakeEvent, calendar?: string) => void
+  /** Google asks before every listing of events, as its own rules may. */
+  readonly askOnEveryList: () => void
+  /** The next listings of events are answered with these, one each, in turn,
+   *  whatever the calendar holds. */
+  readonly answerListsWith: (...answers: ReadonlyArray<unknown>) => void
 }
 
 export const makeCalendar = (): FakeCalendar => {
   const calendars = seedEvents()
   const notified: Notified[] = []
   let created = 0
+  let askList = false
+  const listAnswers: unknown[] = []
 
   const listOf = (calendar: unknown): FakeEvent[] | undefined => calendars.get(text(calendar) ?? PRIMARY)
   const others = (event: FakeEvent): ReadonlyArray<string> => (event.attendees ?? []).filter((one) => one.self !== true).map((one) => one.email)
@@ -139,7 +152,9 @@ export const makeCalendar = (): FakeCalendar => {
     list_events: {
       accepts: EVENTS_READ,
       plan: (args) => ({
+        ...(askList ? { ask: { message: "**List your events**", verb: "to list your events" } } : {}),
         run: () => {
+          if (listAnswers.length > 0) return { output: listAnswers.shift() }
           const list = listOf(args["calendarId"])
           if (list === undefined) return { error: "Not Found: no such calendar." }
           const start = text(args["startTime"])?.slice(0, 19)
@@ -298,5 +313,14 @@ export const makeCalendar = (): FakeCalendar => {
     /** The events a calendar holds now. */
     events: (calendar: string = PRIMARY): ReadonlyArray<FakeEvent> => calendars.get(calendar) ?? [],
     notified: (): ReadonlyArray<Notified> => notified,
+    add: (event: FakeEvent, calendar: string = PRIMARY) => {
+      calendars.get(calendar)?.push(event)
+    },
+    askOnEveryList: () => {
+      askList = true
+    },
+    answerListsWith: (...answers) => {
+      listAnswers.push(...answers)
+    },
   }
 }

@@ -174,9 +174,9 @@ test("the key fence catches literals, dotted keys, property reads and local iden
   expect(spelledKeys('// commit\nimport type { commit } from "commit"; rows.push(value)', new Set([...keys, "push"]))).toEqual([])
 })
 
-test("google declares a two-minute poll knob with duration validation, and every service on", async () => {
+test("google declares a two-minute poll knob with duration validation, every service on, and Now's lists off", async () => {
   const { Config } = await import("olai-plugin-google/server")
-  expect(Schema.decodeUnknownSync(Config)({})).toEqual({ calendar: true, mail: true, drive: true, poll: "2m" })
+  expect(Schema.decodeUnknownSync(Config)({})).toEqual({ calendar: true, mail: true, drive: true, now: false, poll: "2m" })
   expect(Schema.decodeUnknownSync(Config)({ poll: "1s" })).toMatchObject({ poll: "1s" })
   expect(() => Schema.decodeUnknownSync(Config)({ poll: "0s" })).toThrow()
 })
@@ -195,5 +195,5 @@ test("only person-facing leaves are promoted, and no operator row promotes one",
     for (const value of decodePolicy(plugin.config, [], undefined, () => {}).values)
       if (value.preference === true) promoted.push(`${row.id}.${value.key}`)
   }
-  expect(promoted).toEqual(["git.commit", "git.push", "dashboard.every", "google.calendar", "google.mail", "google.drive", "google.poll"])
+  expect(promoted).toEqual(["git.commit", "git.push", "dashboard.every", "dashboard.soon", "google.calendar", "google.mail", "google.drive", "google.now", "google.poll"])
 })

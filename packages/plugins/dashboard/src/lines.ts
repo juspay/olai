@@ -21,8 +21,14 @@ const atOf = (at: string): string => {
   return Number.isNaN(taken.getTime()) ? at : stampOf(taken)
 }
 
-/** An item as the page receives it. */
-export const lineOf = (item: AttentionItem): Line => ({
+/** A line as the plugin read it: the page's line and, for the sorting agent
+ *  alone, the item's body. Only the agent's message reads `body`
+ *  (`./message.ts`); {@link drawnOf} is what everyone else is handed. */
+export type ReadLine = Line & { readonly body?: string }
+export type ReadSource = Omit<Source, "items"> & { readonly items: ReadonlyArray<ReadLine> }
+
+/** An item as it was read. */
+export const lineOf = (item: AttentionItem): ReadLine => ({
   id: item.id,
   label: item.label,
   ...(item.detail === undefined ? {} : { detail: item.detail }),
@@ -30,13 +36,14 @@ export const lineOf = (item: AttentionItem): Line => ({
   ...(item.tone === undefined ? {} : { tone: item.tone }),
   ...(item.at === undefined ? {} : { at: atOf(item.at) }),
   ...(item.held === undefined ? {} : { held: item.held }),
+  ...(item.body === undefined ? {} : { body: item.body }),
 })
 
-/** One source's reading as the page receives it: its first fifty items. */
+/** One source's reading as it was read: its first fifty items. */
 export const sourceOf = (
   entry: { readonly plugin: string; readonly key: string; readonly said: string; readonly href?: string },
   reading: AttentionReading,
-): Source => ({
+): ReadSource => ({
   plugin: entry.plugin,
   key: entry.key,
   said: entry.said,
@@ -44,6 +51,13 @@ export const sourceOf = (
   items: reading.items.slice(0, READ_CAP).map(lineOf),
   ...(reading.rest === undefined ? {} : { rest: reading.rest }),
 })
+
+/** A source as the page and every outside reader receive it: the same lines
+ *  with no body. A source none of whose lines has one is handed on as it is. */
+export const drawnOf = (source: ReadSource): Source =>
+  source.items.every((line) => line.body === undefined)
+    ? source
+    : { ...source, items: source.items.map(({ body: _body, ...line }) => line) }
 
 /** A plain list: the first five lines, then the source's own last line, else
  *  how many more there are, else nothing. */

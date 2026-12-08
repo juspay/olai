@@ -36,15 +36,42 @@ When(
   },
 );
 
+/** The last line of the list under heading `said`. */
+const lastLine = (world: OlaiWorld, said: string) =>
+  world.wholeWindow().locator(NOW_SOURCE).filter({ has: world.wholeWindow().locator(`h2:text-is(${JSON.stringify(said)})`) }).locator(NOW_REST);
+
 /** A LIST BY ITS HEADING, which is how a plugin with two lists is told
  *  apart: its last line, and where that line goes. */
 Then(
   "the list headed {string} on Now ends with {string} linking to {string}",
   async function (this: OlaiWorld, said: string, last: string, href: string) {
-    const section = this.wholeWindow().locator(NOW_SOURCE).filter({ has: this.wholeWindow().locator(`h2:text-is(${JSON.stringify(said)})`) });
-    const rest = section.locator(NOW_REST);
+    const rest = lastLine(this, said);
     await rest.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.strictEqual(oneLine(await rest.innerText()), last);
     assert.strictEqual(await rest.getAttribute("href"), href);
+  },
+);
+
+/** A LAST LINE THAT OPENS ANOTHER SITE: pressed, it opens a new tab on its
+ *  address and leaves the app's tab where it was. The browser's own route
+ *  answers that site, so nothing leaves the machine. */
+Then(
+  "pressing the last line of the list headed {string} on Now opens {string} in a new tab",
+  async function (this: OlaiWorld, said: string, href: string) {
+    const context = this.page.context();
+    const site = new URL(href).origin;
+    const elsewhere = (url: URL) => url.origin === site;
+    await context.route(elsewhere, (route) => route.fulfill({ contentType: "text/html", body: "<title>elsewhere</title>" }));
+    const before = this.page.url();
+    // The tab is awaited across the press: a `waitForEvent` armed afterwards
+    // races a window that has already opened.
+    const opened = context.waitForEvent("page");
+    await this.press(lastLine(this, said));
+    const tab = await opened;
+    await tab.waitForURL(elsewhere, { timeout: POLL_TIMEOUT });
+    assert.strictEqual(tab.url(), href);
+    assert.strictEqual(this.page.url(), before);
+    await tab.close();
+    await context.unroute(elsewhere);
   },
 );

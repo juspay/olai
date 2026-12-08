@@ -13,7 +13,7 @@ Feature: A conversation switches on the alert on new mail, and a digest arrives
     When I close the plugins panel
     # A changed setting restarts the plugin, which reconnects from the stored
     # sign-in: nothing below presses anything on the Google line.
-    And the Google mail alert looks every "1s"
+    And the Google setting "poll" is "1s"
     And I open the outline "house.olai"
     And I mark the page
     And I open the "claude" agent on node "kitchen"

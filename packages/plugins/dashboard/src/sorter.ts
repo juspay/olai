@@ -18,18 +18,20 @@
  */
 import type { ConversationSeen, Conversations, AttentionEntry } from "@olai/plugin-api/services"
 import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
-import { Effect, Schema } from "effect"
+import { Deferred, Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
-import { sourceOf } from "./lines.ts"
+import { drawnOf, type ReadSource, sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
-import { DEFAULT_EVERY, everyMillis } from "./settings.ts"
-import { type Now, type Source } from "./wire.ts"
+import { DEFAULT_EVERY, DEFAULT_SOON, everyMillis } from "./settings.ts"
+import { type Now } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
+/** How many presses the sorter remembers the answers of. */
+const PRESSES_KEPT = 16
 export const NOTE_ITEM = { kind: "note" as const, path: NOTE }
 
 export const SAID = {
@@ -82,7 +84,13 @@ export interface SorterDeps {
   readonly catalogue: Catalogue
   /** Called after every change a reader would see. */
   readonly changed: () => void
+  /** Called when a run ends, however it ended, so the timer can look again. */
+  readonly ended: () => void
   readonly token?: () => string
+  /** Runs a press's work apart from the call that brought it, on the
+   *  activation's own scope, so a call the connection cut leaves the press to
+   *  finish and its answer to be read by the call made again. */
+  readonly detach: (work: Effect.Effect<void>) => Effect.Effect<void>
 }
 
 interface Run {
@@ -98,7 +106,7 @@ interface Run {
   /** The note held this sort's conversation when the run started, so a note
    *  going is a conversation gone rather than one not written yet. */
   readonly tied: boolean
-  readonly sources: ReadonlyArray<Source>
+  readonly sources: ReadonlyArray<ReadSource>
   readonly fingerprint: string
   draft: Draft
 }
@@ -119,16 +127,24 @@ export interface Sorter {
   readonly readAt: () => string | null
   /** Why the timer starts no sort now, or `null` when it may. */
   readonly holdOf: () => string | null
+  /** How long the timer may sleep before it looks again, unless woken: `every`,
+   *  or less when lines the last sort did not know wait for `soon` to run out;
+   *  `null` with `every` off. */
+  readonly nextWake: () => number | null
   /** THE TIMER'S BEAT: read every source, then start a sort if it may. */
   readonly tick: Effect.Effect<void>
-  /** Pick the agent and start its first sort; a refusal, or `null`. */
-  readonly pick: (engine: string) => Effect.Effect<string | null>
-  /** Sort now, whatever the interval and the pause say. */
-  readonly refresh: Effect.Effect<string | null>
+  /** Pick the agent and start its first sort; a refusal, or `null`. `press`
+   *  is the page's one press: the same press again starts nothing and is
+   *  answered with that press's own answer. */
+  readonly pick: (engine: string, press: string) => Effect.Effect<string | null>
+  /** Sort now, whatever the interval and the pause say; `press` as for `pick`. */
+  readonly refresh: (press: string) => Effect.Effect<string | null>
   /** A page is open, drawn for `day`; ends a pause. */
   readonly opened: (day: string) => Effect.Effect<void>
   /** The `every` setting; `true` when it moved. */
   readonly setEvery: (said: unknown) => boolean
+  /** The `soon` setting; `true` when it moved. */
+  readonly setSoon: (said: unknown) => boolean
   /** The note's tie, and whether the note exists. Ends the run in flight
    *  when the conversation it was said into is gone or replaced, and ends it
    *  with its page when the tie names the conversation a turn already
@@ -155,11 +171,18 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
   const save = Effect.suspend(() => deps.save({ sorted, opened }))
 
-  let sources: ReadonlyArray<Source> = []
+  /** WHAT WAS READ, held once: the agent's message reads it whole, and
+   *  everyone else ({@link view}) reads it with no body. */
+  let sources: ReadonlyArray<ReadSource> = []
   let read = false
   let readAt: string | null = null
   let day: string | undefined
   let every = DEFAULT_EVERY
+  let soon = DEFAULT_SOON
+  /** The lists' fingerprint the soon rule last started a sort over: it starts
+   *  none again over the same lists, so a sort that failed is not retried by
+   *  it until a list moves. */
+  let soonTried: string | null = null
   let tie: Tie | null = null
   let noteHeld = false
   let run: Run | null = null
@@ -190,7 +213,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return {
       version,
       read,
-      sources,
+      sources: sources.map(drawnOf),
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
       sorting: run?.at ?? null,
@@ -219,6 +242,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     run = null
     failed = { at: deps.now(), said }
     changed()
+    deps.ended()
   }
 
   /** ...AND THE ONE PLACE IT ENDS WITH A PAGE: the turn it was waiting for
@@ -236,6 +260,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: due, fingerprint: finished.fingerprint }
     failed = null
     changed()
+    deps.ended()
     return save
   })
 
@@ -293,7 +318,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       stop(SAID.chatOff)
       return SAID.chatOff
     }
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources)
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources, sorted?.known ?? null)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "directory" } }))
@@ -302,6 +327,43 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     } else if (!(yield* door.say({ about: NOTE_ITEM, text: message })) && run === mine) stop(SAID.unreachable)
     return run === mine ? null : failed?.said ?? null
   })
+
+  /** ONE PRESS IS ONE PICK OR ONE REFRESH, however many times its call is
+   *  made: the page mints a press id once and sends it again when a replaced
+   *  connection cut the call. A press already taken is answered with its own
+   *  answer, waiting for it if it is still being made, and starts nothing.
+   *  The work runs apart from the call ({@link SorterDeps.detach}), so a call
+   *  that goes leaves the press to finish, and the answer is however the work
+   *  ended: a work that dies ends every call waiting on it with that defect.
+   *  The newest {@link PRESSES_KEPT} presses are kept: a call is made again
+   *  within one reconnection. */
+  const presses = new Map<string, Deferred.Deferred<string | null>>()
+  const pressed = (press: string, work: Effect.Effect<string | null>): Effect.Effect<string | null> =>
+    Effect.suspend(() => {
+      const taken = presses.get(press)
+      if (taken !== undefined) return Deferred.await(taken)
+      const answer = Deferred.makeUnsafe<string | null>()
+      presses.set(press, answer)
+      if (presses.size > PRESSES_KEPT) presses.delete(presses.keys().next().value!)
+      // The detached fiber ends quietly: the calls waiting on `answer` are
+      // where the work's end is said.
+      const settled = Effect.exit(Effect.onExit(work, (exit) => Deferred.done(answer, exit)))
+      return Effect.andThen(deps.detach(Effect.asVoid(settled)), Deferred.await(answer))
+    })
+
+  /** Lines the last sort did not know that are not only coming up: what the
+   *  soon rule sorts. */
+  const unseen = (): boolean => {
+    const known = new Set(sorted?.known ?? [])
+    return [...itemsOf(sources).values()].some((item) => !known.has(item.id) && !comingUp(item.at, dayNow()))
+  }
+  /** How long until the soon rule may start a sort, or `null` when it starts
+   *  none over these lists: soon off, nothing unseen, or tried already. */
+  const soonLeft = (): number | null => {
+    const ms = everyMillis(soon)
+    if (ms === null || ms === undefined || !unseen() || fingerprintOf(sources) === soonTried) return null
+    return lastRun + ms - Date.parse(deps.now())
+  }
 
   /** Why the timer starts no sort now, or `null` when it may. */
   const holdOf = (): string | null => {
@@ -312,10 +374,15 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (deps.door() === undefined) return "chat off"
     if (busy()) return "working"
     if (paused()) return "paused"
-    if (Date.parse(deps.now()) - lastRun < ms) return "too soon"
+    const left = soonLeft()
+    if (Date.parse(deps.now()) - lastRun < ms && (left === null || left > 0)) return "too soon"
     if (fingerprintOf(sources) === (sorted?.fingerprint ?? "")) return "unchanged"
     return null
   }
+
+  /** A setting as written when it is a duration or `off`, else its default. */
+  const durationOf = (said: unknown, fallback: string): string =>
+    typeof said === "string" && everyMillis(said) !== undefined ? said : fallback
 
   return {
     view,
@@ -323,24 +390,40 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     today: dayNow,
     readAt: () => readAt,
     holdOf,
+    nextWake: () => {
+      const ms = everyMillis(every)
+      if (ms === null || ms === undefined) return null
+      // WHILE A SORT MAY START, THE SOURCES ARE READ EVERY `soon`: a list
+      // that looks only when it is read (Google's) brings what arrived no
+      // later than that. With no agent, chat off or the page paused no sort
+      // can start, and they are read every `every`.
+      const soonMs = everyMillis(soon)
+      const reads = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && deps.door() !== undefined && !paused() ? soonMs : ms
+      const left = run === null ? soonLeft() : null
+      return left !== null && left > 0 && left < reads ? left : reads
+    },
     tick: Effect.gen(function*() {
       lost()
       yield* readAll
-      if (holdOf() === null) yield* begin(null)
+      if (holdOf() !== null) return
+      // Started inside `every`, the sort is the soon rule's: it is tried once
+      // over these lists.
+      if (Date.parse(deps.now()) - lastRun < (everyMillis(every) ?? 0)) soonTried = fingerprintOf(sources)
+      yield* begin(null)
     }),
-    pick: (engine) => Effect.gen(function*() {
+    pick: (engine, press) => pressed(press, Effect.gen(function*() {
       lost()
       if (run !== null) return SAID.running
       yield* readAll
       return yield* begin(engine)
-    }),
-    refresh: Effect.gen(function*() {
+    })),
+    refresh: (press) => pressed(press, Effect.gen(function*() {
       lost()
       if (run !== null) return SAID.running
       if (tie === null) return SAID.noAgent
       yield* readAll
       return yield* begin(null)
-    }),
+    })),
     opened: (said) => Effect.gen(function*() {
       day = /^\d{4}-\d{2}-\d{2}$/.test(said) ? said : undefined
       opened = deps.now()
@@ -348,10 +431,16 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       yield* save
     }),
     setEvery: (said) => {
-      const next = typeof said === "string" && everyMillis(said) !== undefined ? said : DEFAULT_EVERY
+      const next = durationOf(said, DEFAULT_EVERY)
       if (next === every) return false
       every = next
       changed()
+      return true
+    },
+    setSoon: (said) => {
+      const next = durationOf(said, DEFAULT_SOON)
+      if (next === soon) return false
+      soon = next
       return true
     },
     tieTo: (next, held) => Effect.suspend(() => {

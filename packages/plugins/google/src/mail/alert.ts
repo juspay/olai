@@ -20,10 +20,10 @@
 import type { Clock, Deliveries } from "@olai/plugin-api/services"
 import { Duration, Effect } from "effect"
 
-import { isRecord } from "../json.ts"
 import { plural } from "../lines.ts"
 import type { Memory } from "../local.ts"
 import type { Google } from "../questions.ts"
+import { type Arrival, arrivalsOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
 
@@ -36,15 +36,6 @@ export const ALERT = "google_mail_alert"
 const DIGEST_MAX = 50
 
 export const NO_ACCOUNT = "this conversation asks for alerts on new mail, but no Google account is connected to olai — connect one on the google line in the Plugins panel"
-
-export interface Arrival {
-  readonly id: string
-  readonly sender: string
-  readonly subject: string
-  readonly date: string
-  readonly snippet: string
-  readonly unread: boolean
-}
 
 type Bind = ReturnType<Deliveries["scopes"]>[number]
 
@@ -59,20 +50,6 @@ export const digest = (address: string, since: string, rows: ReadonlyArray<Arriv
   ...(rows.length > DIGEST_MAX ? [`${rows.length - DIGEST_MAX} more threads; use google_mail_inbox for the rest.`] : []),
   "Written by olai's Google mail alert, not by a person.",
 ].join("\n")
-
-/** The threads of one search, each at its newest message's time. */
-const arrivalsOf = (content: Readonly<Record<string, unknown>>): ReadonlyArray<Arrival> => {
-  const threads = Array.isArray(content["threads"]) ? content["threads"].filter(isRecord) : []
-  return threads.flatMap((thread) => {
-    const messages = (Array.isArray(thread["messages"]) ? thread["messages"] : []).filter(isRecord)
-    const dated = messages.filter((one) => typeof one["date"] === "string").sort((a, b) => String(b["date"]).localeCompare(String(a["date"])))
-    const newest = dated[0]
-    if (typeof thread["id"] !== "string" || newest === undefined) return []
-    const text = (key: string) => typeof newest[key] === "string" ? newest[key] : ""
-    const labels = Array.isArray(newest["labelIds"]) ? newest["labelIds"] : []
-    return [{ id: thread["id"], sender: text("sender"), subject: text("subject"), date: text("date"), snippet: text("snippet"), unread: labels.includes("UNREAD") }]
-  })
-}
 
 const keyOf = (bind: Bind) => JSON.stringify([bind.agent, bind.session])
 

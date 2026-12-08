@@ -30,6 +30,10 @@ export const QUERY = " Gmail's query syntax is passed as written: from:, newer_t
 /** A body cut to {@link BODY_LIMIT} bytes on a character boundary, with the notice. */
 export const capped = (body: string): string => cutTo(body, BODY_LIMIT, NOTICE)
 
+/** THE ARGUMENTS OF A WHOLE THREAD'S READ, the agent's `google_mail_thread`
+ *  and Now's Mail list alike: Google's question about one is the other's. */
+export const wholeThread = (thread: string): Readonly<Record<string, unknown>> => ({ threadId: thread, messageFormat: "FULL_CONTENT" })
+
 /** A thread read, capped and its attachments seen. The capped thread is what the
  *  agent gets, once. */
 const capThread = (thread: Readonly<Record<string, unknown>>, remember: (message: string, attachments: ReadonlyArray<{ id: string; filename: string; mimeType: string }>) => void) => {
@@ -87,7 +91,7 @@ export const readTools = [
     mutates: false,
     google: "get_thread",
     accepts: READ,
-    args: (input) => ({ threadId: input.thread, messageFormat: "FULL_CONTENT" }),
+    args: (input) => wholeThread(input.thread),
     after: (result, context) => Effect.succeed(capThread(result, context.saved.remember)),
   }),
   own({

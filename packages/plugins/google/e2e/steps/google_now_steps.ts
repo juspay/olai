@@ -1,0 +1,135 @@
+/**
+ * GOOGLE'S MAIL AND CALENDAR ON THE NOW PAGE, AS A SCENARIO DRIVES IT — a
+ * Google setting written the way the preferences keep it, the day's events in
+ * the fake calendar, mail arriving from a sender outside, a thread read in
+ * Gmail, and the fake's call counts held from one moment to another.
+ *
+ * THE EVENTS ARE TODAY'S, the browser's own day (`isoDayOf`): Now reads the
+ * calendar from the day its page is drawn for, and the harness cannot move the
+ * clock. Everything else is the fake's invented mailbox and cast.
+ */
+
+import * as assert from "node:assert"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { Given, Then, When } from "@olai/tests/harness/runner.ts"
+import type { OlaiWorld } from "@olai/tests/harness/world.ts"
+import { isoDayOf } from "@olai/web/testlib"
+
+import { fakeGoogle } from "./google_connect_steps.ts"
+
+const ME = "alice@olai.example.com"
+const ZONE = "Europe/Zurich"
+const SETTINGS = "_olai/Settings.olai"
+
+/** ONE GOOGLE SETTING, written to the plugin's row of `_olai/Settings.olai`
+ *  the way the preferences keep it, every other setting left as it is. A
+ *  changed setting restarts the plugin, which reconnects from the stored
+ *  sign-in. */
+Given("the Google setting {string} is {string}", function (this: OlaiWorld, key: string, value: string) {
+  const nodes = existsSync(join(this.scratch(), SETTINGS)) ? [...this.servedNodes(SETTINGS)] : []
+  const google = nodes.find((node) => node.title === "google")
+  if (google) google.custom = { ...(google.custom as object), [key]: value }
+  else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", [key]: value } })
+  this.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
+})
+
+/** THE SCRIPTED AGENT'S ANSWER for Now's next sort, from this plugin's own
+ *  recordings (`../recorded/`): widget calls naming Google's lines by label,
+ *  put where the stand-in reads a Now answer (`packages/tests/agent/scripted-acp.ts`). */
+Given("the agent answers Now with the Google recording {string}", function (this: OlaiWorld, recording: string) {
+  this.writeServed(".olai-now-answer.json", readFileSync(new URL(`../recorded/${recording}.json`, import.meta.url), "utf8"))
+})
+
+/** Two events today: alice's own, and an invitation from outside she has not
+ *  answered. */
+Given("the fake calendar holds today's events", function (this: OlaiWorld) {
+  const today = isoDayOf(new Date())
+  const at = (time: string) => ({ dateTime: `${today}T${time}+02:00`, timeZone: ZONE })
+  const calendar = fakeGoogle(this).calendar
+  calendar.add({
+    id: "today-measure", status: "confirmed", summary: "measure the kitchen", description: "Widths for cabinets.md.", location: "house",
+    organizer: { email: ME, self: true }, start: at("09:00:00"), end: at("10:00:00"),
+  })
+  calendar.add({
+    id: "today-fitting", status: "confirmed", summary: "fitting with the joiner", description: "Bring the worktop template.", location: "house",
+    organizer: { email: "joiner@example.org" }, start: at("16:00:00"), end: at("17:00:00"),
+    attendees: [{ email: "joiner@example.org", organizer: true, responseStatus: "accepted" }, { email: ME, self: true, responseStatus: "needsAction" }],
+  })
+})
+
+/** Unread mail in the inbox from `sender`. Google's preview is the text's first
+ *  eighty characters, so a longer text's end is in the text alone. */
+When(
+  "the fake mailbox receives thread {string} titled {string} from {string} at {string} saying {string}",
+  function (this: OlaiWorld, id: string, subject: string, sender: string, date: string, text: string) {
+    fakeGoogle(this).gmail.add({
+      id,
+      labelIds: ["INBOX", "UNREAD"],
+      messages: [{ id: `m-${id}`, subject, sender, toRecipients: [ME], date, plaintextBody: text, attachments: [] }],
+    })
+  },
+)
+
+/** `count` more unread threads from `sender`, each a day older than the last,
+ *  all older than the mailbox's own two. */
+Given("the fake mailbox receives {int} more unread threads from {string}", function (this: OlaiWorld, count: number, sender: string) {
+  for (let n = 1; n <= count; n++) {
+    fakeGoogle(this).gmail.add({
+      id: `t-more-${n}`,
+      labelIds: ["INBOX", "UNREAD"],
+      messages: [{ id: `m-more-${n}`, subject: `more mail ${n}`, sender, toRecipients: [ME], date: new Date(Date.UTC(2026, 7, 10 - n, 9)).toISOString(), plaintextBody: `The text of more mail ${n}.`, attachments: [] }],
+    })
+  }
+})
+
+Given("the fake Google asks before every search of the mailbox", function (this: OlaiWorld) {
+  fakeGoogle(this).gmail.askOnEverySearch()
+})
+
+/** The next inbox search is answered with `count` threads that name an id
+ *  and hold no message: threads olai cannot draw a line from. */
+Given("the fake Google answers the next inbox search with {int} threads that hold no message", function (this: OlaiWorld, count: number) {
+  fakeGoogle(this).gmail.answerSearchesWith({ threads: Array.from({ length: count }, (_, at) => ({ id: `t-empty-${at + 1}`, messages: [] })) })
+})
+
+When("the fake mailbox thread {string} is read in Gmail", function (this: OlaiWorld, id: string) {
+  const thread = fakeGoogle(this).gmail.threads().find((one) => one.id === id)
+  assert.ok(thread !== undefined, `the fake mailbox holds no thread ${id}`)
+  thread.labelIds = thread.labelIds.filter((label) => label !== "UNREAD")
+})
+
+/** The fake's call counts at one moment, per scenario, for the claim that
+ *  nothing was called after it. */
+const noted = new WeakMap<OlaiWorld, Readonly<Record<string, number>>>()
+
+When("I note the fake Google's calls", function (this: OlaiWorld) {
+  noted.set(this, fakeGoogle(this).calls())
+})
+
+Then("the fake Google received no call since", function (this: OlaiWorld) {
+  const before = noted.get(this)
+  assert.ok(before !== undefined, "this scenario noted no calls to compare with")
+  assert.deepEqual(fakeGoogle(this).calls(), before)
+})
+
+/** A LOOK'S LINE IN THE SERVER'S LOG: one line that opens with `opening`
+ *  and holds `holding`, such as the look's counts. */
+Then("the server's log holds a line opening {string} and holding {string}", async function (this: OlaiWorld, opening: string, holding: string) {
+  await this.waitUntil(
+    async () => this.serverLog.text.split("\n").some((line) => line.includes(opening) && line.includes(holding)),
+    `the server's log to hold a line opening ${opening} and holding ${holding}`,
+  )
+})
+
+/** NO MAIL IN THE SERVER'S LOG: none of the fake mailbox's subjects,
+ *  senders, thread ids, texts or previews. */
+Then("the server's log holds none of the fake mailbox's subjects, senders, thread ids or texts", function (this: OlaiWorld) {
+  const words = fakeGoogle(this).gmail.threads().flatMap((thread) => [
+    thread.id,
+    ...thread.messages.flatMap((one) => [one.subject, one.sender, one.plaintextBody, one.snippet]),
+  ]).filter((word): word is string => typeof word === "string" && word !== "")
+  assert.ok(words.length > 0, "the fake mailbox holds nothing to look for")
+  for (const word of words) assert.ok(!this.serverLog.text.includes(word), `the server's log holds ${JSON.stringify(word)}`)
+})

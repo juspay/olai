@@ -14,7 +14,8 @@ import type { ToolTable } from "../appliance/testlib/fake-mcp.ts"
 import { session, type Session } from "../google.testlib.ts"
 import { openMemory } from "../local.ts"
 import { doorOver } from "../local.testlib.ts"
-import { ALERT, alertLoop, type Arrival, digest, makeAlert, NO_ACCOUNT } from "./alert.ts"
+import { ALERT, alertLoop, digest, makeAlert, NO_ACCOUNT } from "./alert.ts"
+import type { Arrival } from "./arrivals.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []

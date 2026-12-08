@@ -39,6 +39,10 @@ export interface Session {
   readonly reported: ReadonlyArray<ReadonlyArray<ServerRefusal>>
   /** Every sentence said to a conversation, in order. */
   readonly told: ReadonlyArray<{ readonly about: AgentItem; readonly text: string }>
+  /** Every look the questions said may carry its question, in order. */
+  readonly readied: ReadonlyArray<string>
+  /** Where `ready` goes as well, as the server hands it to Now's lists. */
+  readonly onReady: (then: (look: string) => void) => void
   /** How many refreshes the calls asked for. */
   readonly renewals: () => number
   /** Forget the token, as a disconnect does. */
@@ -58,6 +62,9 @@ export const session = async (over: {
   readonly fixture?: Partial<FakeGoogleInput>
   readonly scopes?: ReadonlyArray<string>
   readonly post?: (fake: FakeGoogle) => Poster
+  /** The endpoint the calls are told to use, as `OLAI_GOOGLE_ENDPOINT` would
+   *  name it; the fake's own by default. */
+  readonly endpoint?: string
 } = {}): Promise<Session> => {
   const fake = await startFakeGoogleFor({ email: ADDRESS, ...over.fixture })
   const scope = Effect.runSync(Scope.make())
@@ -81,6 +88,8 @@ export const session = async (over: {
   const painted: Array<ReadonlyArray<Question>> = []
   const reported: Array<ReadonlyArray<ServerRefusal>> = []
   const told: Array<{ readonly about: AgentItem; readonly text: string }> = []
+  const readied: string[] = []
+  let readyThen: (look: string) => void = () => undefined
   const google = makeGoogle({
     machine: {
       bearer: () => token,
@@ -97,11 +106,15 @@ export const session = async (over: {
           return token
         }),
     },
-    endpoints: googleOf(fake.origin, DOOR.endpoint),
+    endpoints: googleOf(over.endpoint ?? fake.origin, DOOR.endpoint),
     post: over.post?.(fake) ?? fetchPost,
     paint: (questions) => painted.push(questions),
     report: (refusals) => reported.push(refusals),
     tell: (about, text) => Effect.sync(() => void told.push({ about, text })),
+    ready: (look) => {
+      readied.push(look)
+      readyThen(look)
+    },
   })
   return {
     fake,
@@ -109,6 +122,8 @@ export const session = async (over: {
     painted,
     reported,
     told,
+    readied,
+    onReady: (then) => { readyThen = then },
     renewals: () => renewals,
     signOut: () => {
       token = undefined

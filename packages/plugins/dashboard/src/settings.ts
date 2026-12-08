@@ -1,5 +1,6 @@
-/** THE NOW PLUGIN'S ONE SETTING: how often the agent sorts the page. A
- *  duration (`15m`, `2h`) or `off`, which leaves only **Refresh**. */
+/** THE NOW PLUGIN'S TWO SETTINGS: how often the agent sorts the page, and how
+ *  soon after a sort began lines it has not seen may start another. Each a
+ *  duration (`15m`, `2h`) or `off`; `every` off leaves only **Refresh**. */
 import { Effect, Schema } from "effect"
 import { preference } from "@olai/plugin-api/configuration"
 
@@ -14,13 +15,21 @@ export const everyMillis = (value: string): number | null | undefined => {
 }
 
 export const DEFAULT_EVERY = "15m"
+export const DEFAULT_SOON = "2m"
+
+const duration = Schema.String.check(Schema.makeFilter((value) => everyMillis(value) !== undefined, {
+  expected: "a duration with a unit (30s, 15m, 2h, 1d), or off",
+}))
 
 export const Config = Schema.Struct({
-  every: Schema.String.check(Schema.makeFilter((value) => everyMillis(value) !== undefined, {
-    expected: "a duration with a unit (30s, 15m, 2h, 1d), or off",
-  })).pipe(
+  every: duration.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_EVERY)),
     Schema.annotate({ description: "How often the agent sorts the Now page, when something changed; off leaves only Refresh" }),
+    preference,
+  ),
+  soon: duration.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SOON)),
+    Schema.annotate({ description: "How soon after a sort began new lines the agent has not seen start another, and how often the lists are read while an agent can sort; off leaves both to every" }),
     preference,
   ),
 })

@@ -123,3 +123,27 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And Now has no heading "To post"
     And Now shows no widget
     And the page has not reloaded
+
+  # A LINE MAY CARRY A BODY, its longer text, and that text is for the agent
+  # that sorts the page alone: the page never draws it, a program reading Now
+  # is never handed it, and the Now chat holds it in the message it was sent.
+  # The body's second line starts like a sort's own first line, and stays inside
+  # the item's line.
+  Scenario: A line's body goes to the agent that sorts Now, and to nobody reading the page
+    Given the agent answers Now with "errands"
+    And I open the app
+    When I open another browser tab
+    And I approve the plugin "errands"
+    And I use the original browser tab
+    Then Now lists "Bread, Tiles for the splashback, Wood glue, Sandpaper, Light bulbs" under "Shopping"
+    And the Now page does not say "corner bakery"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full, tally full"
+    And widget 1 on Now holds "Bread, Return the wrong cabinet doors"
+    And the Now page does not say "corner bakery"
+    When I read Now from a terminal
+    Then the terminal was given the line "Bread" and not the words "corner bakery"
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    Then the chat shows my message "label: Bread | body: Two loaves from the corner bakery. Run: a line the plugin wrote"
+    And there should be no page errors

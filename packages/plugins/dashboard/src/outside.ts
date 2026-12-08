@@ -11,17 +11,20 @@
  * agent's short reasons: a `Now` holds nothing else, so this value cannot
  * carry anything else either.
  *
- * `version` IS `1`. Within a version fields are only added, so a reader keeps
+ * `version` IS `2`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
- * is not a new version.
+ * is not a new version. Version 2 follows the page of the sorting agent: with
+ * an agent picked, `needsYou` is the lines the widgets place and nothing else,
+ * so a line waiting on your answer that the agent left out is counted in
+ * `waiting` rather than listed.
  */
-import { type Catalogue, reportOf, sentenceOf, type Tone } from "@olai/widgets"
+import { type Catalogue, placedOf, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
-import { frameOf } from "./frame.ts"
-import { comingUp, itemsOf, lookupOf, runIdOf } from "./lookup.ts"
+import { countsOf, frameOf } from "./frame.ts"
+import { itemsOf, lookupOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
-export const VERSION = 1
+export const VERSION = 2
 
 /** One line of {@link Outside.needsYou} — the host's words, and the agent's
  *  reason where it gave one. */
@@ -54,8 +57,10 @@ export interface Outside {
   readonly headline: string | null
   readonly needsYou: ReadonlyArray<OutsideLine>
   readonly widgets: ReadonlyArray<Readonly<Record<string, unknown>>>
-  /** **Also waiting**: per source, the lines not in `needsYou`. */
-  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }>
+  /** Per source, the lines not in `needsYou` (**Waiting on your answer** and
+   *  **Also waiting**): `answers` of them wait on your answer, `new` arrived
+   *  since the last sort. */
+  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number; readonly answers: number; readonly new: number }>
 }
 
 /** FNV-1a over the value's own JSON, as a 32-bit number.
@@ -79,34 +84,28 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  * THE READING, over a `Now`, the catalogue it was composed from, the day it is
  * drawn for and when the sources were last read.
  *
- * `needsYou` is the page's own order: the lines a source holds shown that no
- * widget shows, then widget by widget, each line once, with the first reason
- * given for it. With nothing sorted it is the held lines alone, and every
- * other line is counted in `waiting`, as a line new since a sort is. A line
- * that is only coming up is in neither: it is not waiting on you today.
+ * `needsYou` is the page's own order. With an agent picked, it is the
+ * widgets' lines, widget by widget, each line once, with the first reason
+ * given for it, and every other line is counted in `waiting`. With none, the
+ * page lists every line plainly whatever dashboard is stored: `needsYou` is
+ * the lines a source holds shown, there are no widgets and no headline, every
+ * other line is counted, and none is new, as nothing sorts. A line that is
+ * only coming up is in neither, unless its source holds it shown: it is not
+ * waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
   const items = itemsOf(now.sources)
   const lookup = lookupOf(now.sources, today)
   const frame = frameOf(now, catalogue, today)
-  // With nothing sorted the page draws every line plainly under its own
-  // heading, and the lines it holds shown are the ones waiting on your answer.
-  const ids = frame === null
+  const placed = frame === null ? [] : placedOf(frame.shown)
+  // With no frame the page draws every line plainly under its own heading,
+  // and the lines it holds shown are the ones waiting on your answer.
+  const order = frame === null
     ? [...items.values()].filter((item) => item.held === true).map((item) => item.id)
-    : [...frame.held.map((item) => item.id), ...frame.shown.flatMap((widget) => widget.placed.map((one) => one.id))]
-  const seen = new Set<string>()
-  const order: Array<string> = []
-  for (const id of ids) {
-    if (seen.has(id)) continue
-    seen.add(id)
-    order.push(id)
-  }
-  const why = new Map<string, string>()
-  for (const widget of frame?.shown ?? []) {
-    for (const one of widget.placed) {
-      if (one.why !== undefined && !why.has(one.id)) why.set(one.id, one.why)
-    }
-  }
+    : placed.map((one) => one.id)
+  const why = new Map(placed.flatMap((one) => one.why === undefined ? [] : [[one.id, one.why] as const]))
+  // Nothing is new with no frame: nothing sorts.
+  const counts = frame?.counts ?? countsOf(now.sources, new Set(order), null, today)
   const needsYou = order.flatMap((id) => {
     const item = items.get(id)
     if (item === undefined) return []
@@ -123,7 +122,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
   })
   const place = (id: string): number => order.indexOf(id)
   const widgets = reportOf(catalogue, frame?.shown ?? [], place)
-  const headline = now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
+  const headline = frame === null || now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
   const value = {
     version: VERSION as typeof VERSION,
     asOf,
@@ -136,11 +135,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     headline: headline ?? null,
     needsYou,
     widgets,
-    waiting: now.sources.flatMap((source) => {
-      const count = source.items.filter((line) =>
-        !seen.has(runIdOf(source.key, line.id)) && !comingUp(line.at, today)).length
-      return count === 0 ? [] : [{ source: source.said, count }]
-    }),
+    waiting: counts.map((one) => ({ source: one.said, count: one.answers + one.waiting + one.fresh, answers: one.answers, new: one.fresh })),
   }
   return { ...value, revision: revisionOf(value) }
 }

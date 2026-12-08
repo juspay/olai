@@ -36,11 +36,32 @@ Then("the conversation has {int} Google {word} stories", async function (this: O
 const questionAbout = async (world: OlaiWorld, tool: string) =>
   (await world.showPluginRow("google")).locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`)
 
+/** The labels a question's buttons carry, read until they are `choices`: a
+ *  question answered and then asked again is a new one, drawn a moment later. */
+const offers = async (world: OlaiWorld, question: Locator, choices: string): Promise<void> => {
+  let labels: ReadonlyArray<string> = []
+  await world.waitUntil(async () => {
+    labels = (await question.locator(attr("data-testid", TESTID.googleChoice)).allTextContents()).map((label) => label.trim())
+    return JSON.stringify(labels) === JSON.stringify(choices.split(" | "))
+  }, `the question to offer ${choices}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it offers ${JSON.stringify(labels)}`)
+  })
+}
+
 Then("the Google line asks about {string} with the choices {string}", async function (this: OlaiWorld, tool: string, choices: string) {
+  await offers(this, await questionAbout(this, tool), choices)
+})
+
+/** olai's own sentence under a question whose choices it narrowed. */
+Then("the Google question about {string} says {string} under Google's question", async function (this: OlaiWorld, tool: string, said: string) {
+  const sentence = (await questionAbout(this, tool)).locator(attr("data-testid", TESTID.googleNarrowed))
+  await this.waitUntil(async () => (await sentence.count()) === 1 && (await sentence.innerText()).trim() === said, `the question about ${tool} to say ${JSON.stringify(said)}`)
+})
+
+Then("the Google question about {string} carries no sentence of olai's", async function (this: OlaiWorld, tool: string) {
   const question = await questionAbout(this, tool)
   await question.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  const labels = await question.locator(attr("data-testid", TESTID.googleChoice)).allTextContents()
-  assert.deepEqual(labels.map((label) => label.trim()), choices.split(" | "))
+  assert.strictEqual(await question.locator(attr("data-testid", TESTID.googleNarrowed)).count(), 0)
 })
 
 Then("the Google question about {string} shows Google's words {string}", async function (this: OlaiWorld, tool: string, words: string) {
@@ -151,6 +172,15 @@ When("I choose {string} in the Google header line's panel on the question about 
     const question = panel.locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`)
     await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
     await this.waitUntil(async () => await chosenOrGone(question), `a choice in the Google panel on the question about ${tool}`)
+  })
+})
+
+Then("the Google header line's panel asks about {string} with the choices {string}", async function (this: OlaiWorld, tool: string, choices: string) {
+  await this.readStatus(async () => {
+    await this.press(headerLine(this))
+    const panel = this.wholeWindow().locator(attr("data-testid", TESTID.googlePanel))
+    await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+    await offers(this, panel.locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`), choices)
   })
 })
 

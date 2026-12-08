@@ -2,8 +2,8 @@
 Feature: The agent composes Now from the kit's widgets
   Each scenario plays one recorded answer: the widget calls a reading agent
   made, naming items by label (`../recorded/`). olai draws the accepted
-  widgets in their order and width, inside a frame that is its own, and keeps
-  the last dashboard when a sort goes wrong.
+  widgets in their order and width, inside a frame that is its own and only
+  counts, and keeps the last dashboard when a sort goes wrong.
 
   Background:
     Given the row "alcove" is due today in "house.olai"
@@ -51,7 +51,7 @@ Feature: The agent composes Now from the kit's widgets
     And widgets 3 and 4 on Now share a row
     And there should be no page errors
 
-  Scenario: Clearing the day: a chat waiting on you that the answer left out is above the widgets
+  Scenario: Clearing the day: a chat waiting on you that the answer left out is one count above the widgets, and it opens that chat
     Given the harness keeps distinct sessions on disk
     And the agent answers Now with "clearing-the-day"
     And I open the app
@@ -63,9 +63,13 @@ Feature: The agent composes Now from the kit's widgets
     And I ask the agent "ask"
     And the chat shows a question
     And I open the address "/"
-    Then Now's frame lists "kitchen" under "Waiting on your answer"
+    Then Now's frame counts "Chats: 1" under "Waiting on your answer"
+    And the line "Chats" on Now is marked "notice"
+    And "Waiting on your answer" stands above Now's widgets
     And Now's widgets are "headline full, tally full, list half, list half"
     And widget 3 on Now holds "measure the alcove"
+    When I click the line "Chats" on Now
+    Then the chat shows a question
     And there should be no page errors
 
   Scenario: A line dealt with leaves its widgets with no new sort, and a list left empty is gone
@@ -81,19 +85,20 @@ Feature: The agent composes Now from the kit's widgets
     And the agent was asked to sort Now 1 time
     And there should be no page errors
 
-  Scenario: A new line is under New since it last looked until the next sort
+  Scenario: A row arriving in the Agenda is drawn by the Agenda's own part, counted nowhere else, until the next sort
     Given the agent answers Now with "worktop-only"
     And Now sorts every "off"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
+    And the agenda part says "1 due today"
     And Now's frame has no "Also waiting"
     When the row "electrician" is due today in "house.olai"
-    Then Now's frame lists "book the electrician" under "New since it last looked"
+    Then the agenda part says "2 due today"
+    And Now's frame has no "Also waiting"
     And the agent was asked to sort Now 1 time
     When I refresh Now
     Then the agent was asked to sort Now 2 times
-    And Now's frame has no "New since it last looked"
 
   Scenario: The timer sorts with no page open, and the dashboard is there when the page opens
     Given the agent answers Now with "kitchen-week"
@@ -161,6 +166,7 @@ Feature: The agent composes Now from the kit's widgets
     Given I open the app
     Then the Now agent line reads "no-agent"
     And Now's line says "No agent is set up"
+    And Now's line says "The lists below are not sorted"
     And Now has the part "journal"
 
   Scenario: With chat off the sorted line says no agent is set up, and on again the agent is back
@@ -187,14 +193,35 @@ Feature: The agent composes Now from the kit's widgets
     And Now's line says "Sorted"
     And Now's line offers "Open chat ›"
 
-  Scenario: The note deleted outside olai leaves the page asking for an agent
+  # With chat off an agent can still be picked, and then the page draws counts
+  # and no list: the line does not call any list unsorted.
+  Scenario: With chat off and a picked agent whose first sort failed, the line does not say the lists are unsorted
+    Given the agent answers Now with "nothing"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then the Now agent line reads "failed"
+    When I open the plugins panel
+    And I switch the plugin "chat" off
+    And I close the plugins panel
+    Then the Now agent line reads "no-agent"
+    And Now's line says "No agent is set up"
+    And Now's line does not say "The lists below are not sorted"
+    And Now lists no source
+
+  Scenario: The note deleted outside olai leaves the page asking for an agent, the lists drawn plainly
     Given the agent answers Now with "one-list"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     When the note "_olai/Now.md" is deleted outside olai
     Then the Now agent line reads "pick"
-    And Now's widgets are "list full"
+    And Now shows no widget
+    And Now has the part "journal"
+    And the agenda part says "1 due today"
+    When the row "electrician" is due today in "house.olai"
+    Then the agenda part says "2 due today"
+    And Now shows no widget
+    And Now's frame has no "Also waiting"
 
   Scenario: Every set to off in Preferences stops the timer
     Given the agent answers Now with "one-list"
@@ -206,7 +233,7 @@ Feature: The agent composes Now from the kit's widgets
     And I press Escape on the preferences
     Then Now's line says "sorting off"
     When the row "electrician" is due today in "house.olai"
-    Then Now's frame lists "book the electrician" under "New since it last looked"
+    Then the agenda part says "2 due today"
     And the agent was asked to sort Now 1 time
 
   Scenario: A line whose own words carry an instruction changes nothing but the dashboard
