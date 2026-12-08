@@ -6,9 +6,10 @@
  * knew that no widget shows, and the lines it did not know (**Also
  * waiting**: `17 waiting, 3 new`).
  *
- * There is a frame whenever an agent is picked or a dashboard is stored: also
- * while a first sort runs and after it failed, as counts with no widget. Only
- * with neither does the page draw each list's own lines.
+ * There is a frame only while an agent is picked: also while a first sort
+ * runs and after it failed, as counts with no widget. With none the page
+ * draws each list's own lines, whatever dashboard is stored, which comes back
+ * with the next pick.
  *
  * A line that is only coming up is in no count: it is not waiting on you
  * today, which is the same rule the agent's own line counts by
@@ -42,10 +43,10 @@ export interface Frame {
   readonly counts: ReadonlyArray<ListCount>
 }
 
-/** The frame, or `null` with no agent picked and no dashboard stored. `parted`
- *  says which lists a part of their own draws. */
+/** The frame, or `null` with no agent picked. `parted` says which lists a
+ *  part of their own draws. */
 export const frameOf = (now: Now, catalogue: Catalogue, today: string, parted: (key: string) => boolean = () => false): Frame | null => {
-  if (now.agent === null && now.sorted === null) return null
+  if (now.agent === null) return null
   const shown = now.sorted === null ? [] : shownOf(catalogue, now.sorted.widgets, lookupOf(now.sources, today))
   const placed = new Set(placedOf(shown).map((one) => one.id))
   const known = new Set(now.sorted?.known ?? [])

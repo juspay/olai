@@ -166,6 +166,7 @@ Feature: The agent composes Now from the kit's widgets
     Given I open the app
     Then the Now agent line reads "no-agent"
     And Now's line says "No agent is set up"
+    And Now's line says "The lists below are not sorted"
     And Now has the part "journal"
 
   Scenario: With chat off the sorted line says no agent is set up, and on again the agent is back
@@ -192,14 +193,35 @@ Feature: The agent composes Now from the kit's widgets
     And Now's line says "Sorted"
     And Now's line offers "Open chat ›"
 
-  Scenario: The note deleted outside olai leaves the page asking for an agent
+  # With chat off an agent can still be picked, and then the page draws counts
+  # and no list: the line does not call any list unsorted.
+  Scenario: With chat off and a picked agent whose first sort failed, the line does not say the lists are unsorted
+    Given the agent answers Now with "nothing"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then the Now agent line reads "failed"
+    When I open the plugins panel
+    And I switch the plugin "chat" off
+    And I close the plugins panel
+    Then the Now agent line reads "no-agent"
+    And Now's line says "No agent is set up"
+    And Now's line does not say "The lists below are not sorted"
+    And Now lists no source
+
+  Scenario: The note deleted outside olai leaves the page asking for an agent, the lists drawn plainly
     Given the agent answers Now with "one-list"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     When the note "_olai/Now.md" is deleted outside olai
     Then the Now agent line reads "pick"
-    And Now's widgets are "list full"
+    And Now shows no widget
+    And Now has the part "journal"
+    And the agenda part says "1 due today"
+    When the row "electrician" is due today in "house.olai"
+    Then the agenda part says "2 due today"
+    And Now shows no widget
+    And Now's frame has no "Also waiting"
 
   Scenario: Every set to off in Preferences stops the timer
     Given the agent answers Now with "one-list"

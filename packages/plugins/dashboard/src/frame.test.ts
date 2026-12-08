@@ -32,8 +32,9 @@ const NOW: Now = {
 const counted = (now: Now, today = "2026-08-12", parted?: (key: string) => boolean) =>
   frameOf(now, CATALOGUE, today, parted)!.counts.map((one) => [one.said, one.answers, one.waiting, one.fresh])
 
-test("with no agent picked and no dashboard stored there is no frame: the page lists plainly", () => {
+test("with no agent picked there is no frame, whatever dashboard is stored: the page lists plainly", () => {
   expect(frameOf({ ...NOW, agent: null, sorted: null }, CATALOGUE, "2026-08-12")).toBeNull()
+  expect(frameOf({ ...NOW, agent: null }, CATALOGUE, "2026-08-12")).toBeNull()
 })
 
 test("an answer left out is counted, a known line waits, an unknown line is new, and a coming-up line is in no count", () => {

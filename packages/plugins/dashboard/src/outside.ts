@@ -14,9 +14,9 @@
  * `version` IS `2`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
  * is not a new version. Version 2 follows the page of the sorting agent: with
- * an agent picked or a dashboard stored, `needsYou` is the lines the widgets
- * place and nothing else, so a line waiting on your answer that the agent left
- * out is counted in `waiting` rather than listed.
+ * an agent picked, `needsYou` is the lines the widgets place and nothing else,
+ * so a line waiting on your answer that the agent left out is counted in
+ * `waiting` rather than listed.
  */
 import { type Catalogue, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
@@ -84,12 +84,14 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  * THE READING, over a `Now`, the catalogue it was composed from, the day it is
  * drawn for and when the sources were last read.
  *
- * `needsYou` is the page's own order. With an agent picked or a dashboard
- * stored, it is the widgets' lines, widget by widget, each line once, with the
- * first reason given for it, and every other line is counted in `waiting`.
- * With neither it is the lines a source holds shown, as the page lists them,
- * and every other line is counted. A line that is only coming up is in
- * neither, unless its source holds it shown: it is not waiting on you today.
+ * `needsYou` is the page's own order. With an agent picked, it is the
+ * widgets' lines, widget by widget, each line once, with the first reason
+ * given for it, and every other line is counted in `waiting`. With none, the
+ * page lists every line plainly whatever dashboard is stored: `needsYou` is
+ * the lines a source holds shown, there are no widgets and no headline, every
+ * other line is counted, and none is new, as nothing sorts. A line that is
+ * only coming up is in neither, unless its source holds it shown: it is not
+ * waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
   const items = itemsOf(now.sources)
@@ -101,6 +103,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     ? [...items.values()].filter((item) => item.held === true).map((item) => item.id)
     : frame.shown.flatMap((widget) => widget.placed.map((one) => one.id))
   const known = new Set(now.sorted?.known ?? [])
+  const isNew = (id: string): boolean => frame !== null && !known.has(id)
   const seen = new Set<string>()
   const order: Array<string> = []
   for (const id of ids) {
@@ -130,7 +133,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
   })
   const place = (id: string): number => order.indexOf(id)
   const widgets = reportOf(catalogue, frame?.shown ?? [], place)
-  const headline = now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
+  const headline = frame === null || now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
   const value = {
     version: VERSION as typeof VERSION,
     asOf,
@@ -147,7 +150,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
       const left = source.items.filter((line) => !seen.has(runIdOf(source.key, line.id)))
       const answers = left.filter((line) => line.held === true).length
       const rest = left.filter((line) => line.held !== true && !comingUp(line.at, today))
-      const fresh = rest.filter((line) => !known.has(runIdOf(source.key, line.id))).length
+      const fresh = rest.filter((line) => isNew(runIdOf(source.key, line.id))).length
       const count = answers + rest.length
       return count === 0 ? [] : [{ source: source.said, count, answers, new: fresh }]
     }),

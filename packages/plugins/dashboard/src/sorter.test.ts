@@ -126,6 +126,20 @@ describe("the message", () => {
     // The mark comes before a body, so nothing in a body can pass for it.
     expect(itemLines(messageOf("tok", W, mail("Hi."), []))[0]).toBe(`- [Mail] id=letters:m1 | label: Worktop quote | detail: Sam | ${NEW_MARK} | body: Hi.`)
   })
+  test("a list's own notice or alarm line is marked by its tone, before new, and a quiet line is not", () => {
+    const toned = [{ key: "letters", said: "Mail", items: [
+      { id: "asks", label: "Google asks before olai reads your mail", tone: "notice" as const },
+      { id: "late", label: "order the worktop", tone: "alarm" as const, at: "2026-08-09" },
+      { id: "news", label: "The weekly digest", tone: "quiet" as const },
+    ] }]
+    expect(itemLines(messageOf("tok", W, toned, []))).toEqual([
+      "- [Mail] id=letters:asks | label: Google asks before olai reads your mail | (notice) | (new)",
+      "- [Mail] id=letters:late | label: order the worktop | at: 2026-08-09 | (alarm) | (new)",
+      "- [Mail] id=letters:news | label: The weekly digest | (new)",
+    ])
+    // The standing line that says what those marks mean comes after the one on what to leave out.
+    expect(STANDING[2]).toBe("A line marked (notice) or (alarm) is its own list saying it needs the person: an answer it waits for, something it could not read, work that is late. Put it on the page unless the person's note says otherwise.")
+  })
   test("keeps one line per item when a plugin's words hold line breaks", () => {
     const broken = [{ key: "journal", said: "Agenda\nlist", items: [{ id: "tiles", label: "pick the tiles\nfor the kitchen", detail: "Due\r\n2026-08-12" }] }]
     const message = messageOf("tok", W, broken, null)
@@ -375,6 +389,17 @@ describe("the soon rule", () => {
     // Paused, the timer reads only every `every`, or when woken.
     expect(w.sorter.nextWake()).toBe(15 * MINUTE)
     expect(w.told).toHaveLength(1)
+  })
+  test("the timer reads the lists every soon only while a sort may start: chat off or no agent reads every `every`", async () => {
+    const w = await sortedWorld()
+    await run(w.sorter.tick)
+    expect(w.sorter.nextWake()).toBe(2 * MINUTE)
+    await run(w.chat(false))
+    expect(w.sorter.nextWake()).toBe(15 * MINUTE)
+    await run(w.chat(true))
+    expect(w.sorter.nextWake()).toBe(2 * MINUTE)
+    await run(w.tie(null))
+    expect(w.sorter.nextWake()).toBe(15 * MINUTE)
   })
   test("soon off leaves new lines to every", async () => {
     const w = await sortedWorld()

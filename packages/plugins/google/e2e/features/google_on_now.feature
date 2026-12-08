@@ -253,6 +253,32 @@ Feature: Mail and Calendar from Google on the Now page
     Then Now's frame counts "Mail: 2 new; Calendar: 1 waiting" under "Also waiting"
     And the Now page does not say "worktop quote"
     And the fake Google received 2 search_threads calls
+    # The sort was told Google's question line is Mail's own notice.
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    Then the Now chat's newest sort marks the line "Google asks before olai reads your mail: answer it on the Google line." "(notice)"
+    And there should be no page errors
+
+  # With no agent picked the lists are drawn plainly, whatever dashboard is
+  # stored; opening the page reads them.
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: The note deleted after a sort leaves the page listing Mail plainly, and mail that arrives is listed
+    Given the Google setting "poll" is "1ms"
+    And the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When the note "_olai/Now.md" is deleted outside olai
+    Then the Now agent line reads "pick"
+    And Now shows no widget
+    And Now lists "worktop quote, kitchen plans" under "Mail"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
+    And I open the address "/"
+    Then Now lists "worktop quote, kitchen plans, more mail 1, more mail 2, more mail 3" under "Mail"
+    And Now's frame has no "Also waiting"
+    And the agent was asked to sort Now 1 time
     And there should be no page errors
 
   # Now's `soon` at 1s: new lines may start a sort a second after the last one

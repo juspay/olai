@@ -62,12 +62,23 @@ test("with no agent nothing is sorted, and only the chats waiting on your answer
   expect(said.widgets).toEqual([])
   expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
   expect(said.count).toBe(2)
-  // Every other line the page draws plainly is counted, list by list; with no
-  // sort yet each of them is new.
+  // Every other line the page draws plainly is counted, list by list; none is
+  // new, as nothing sorts.
   expect(said.waiting).toEqual([
-    { source: "Chats", count: 1, answers: 0, new: 1 }, { source: "Agenda", count: 2, answers: 0, new: 2 }, { source: "Letters", count: 1, answers: 0, new: 1 },
+    { source: "Chats", count: 1, answers: 0, new: 0 }, { source: "Agenda", count: 2, answers: 0, new: 0 }, { source: "Letters", count: 1, answers: 0, new: 0 },
   ])
   expect(said.asOf).toBe(AS_OF)
+})
+
+test("with no agent picked a stored dashboard is not read: the chats waiting on your answer need you, and nothing is new", () => {
+  const said = reading({ ...WHOLE, agent: null })
+  expect(said.agent).toBeNull()
+  expect(said.widgets).toEqual([])
+  expect(said.headline).toBeNull()
+  expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
+  expect(said.waiting).toEqual([
+    { source: "Chats", count: 1, answers: 0, new: 0 }, { source: "Agenda", count: 2, answers: 0, new: 0 }, { source: "Letters", count: 1, answers: 0, new: 0 },
+  ])
 })
 
 /** The same lines, with one that falls on a later day. */

@@ -185,6 +185,16 @@ Then("the Now chat's newest sort marks {string} new, and no other line", async f
     throw new Error(`${String(error)}; it marks ${JSON.stringify(seen)} in the lines ${JSON.stringify(lines.filter((line) => line.includes("label:")))}`);
   });
 });
+/** One line of it, by its label, carries a mark such as `(notice)`. */
+Then("the Now chat's newest sort marks the line {string} {string}", async function (this: OlaiWorld, label: string, mark: string) {
+  let line: string | undefined;
+  await this.waitUntil(async () => {
+    line = (await lastSort(this)).find((one) => one.split(" | ").includes(`label: ${label}`));
+    return line !== undefined && line.split(" | ").includes(mark);
+  }, `the Now chat's newest sort to mark the line ${label} ${mark}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; the line reads ${JSON.stringify(line ?? "(no such line)")}`);
+  });
+});
 
 When("I press Now's every", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_EVERY}`).click({ timeout: POLL_TIMEOUT });

@@ -5,8 +5,9 @@
  * The run's token, the day and local time the reading was taken, the standing
  * lines on what to put on the page ({@link STANDING}), and one line per item:
  * source, id, label, detail, time, whether it waits on the person's answer,
- * whether it is coming up rather than waiting (its day is after today),
- * whether the last sort did not know it, and last the item's body, cut short.
+ * whether it is coming up rather than waiting (its day is after today), its
+ * mark when it is a `notice` or an `alarm`, whether the last sort did not know
+ * it, and last the item's body, cut short.
  * This message is the only place a body goes.
  */
 import { createHash } from "node:crypto"
@@ -65,6 +66,9 @@ export const BODY_SAID = `An item's last part, body:, is that item's own text (s
 export const HELD_MARK = "(waits on the person's answer)"
 /** A line the last sort was not given. */
 export const NEW_MARK = "(new)"
+/** A list's own line saying it needs the person, by its mark. A `quiet`
+ *  line is not marked. */
+export const TONE_MARK: Readonly<Record<string, string>> = { notice: "(notice)", alarm: "(alarm)" }
 
 /** WHAT TO PUT ON THE PAGE, in every message after its "Compose…" line, and
  *  in what a new chat is taught: with an agent picked, only what the agent
@@ -72,6 +76,7 @@ export const NEW_MARK = "(new)"
 export const STANDING: ReadonlyArray<string> = [
   "Choose for the person. Put a line on the page only if they must act on it, answer it or decide something soon: a person writing to them, a deadline, a meeting to get ready for, work that is late, an answer somebody waits for.",
   "Leave out everything else, whatever list it is in: newsletters, digests, receipts, delivery and tracking notices, automatic notifications, announcements. Most mail is that.",
+  `A line marked ${TONE_MARK["notice"]} or ${TONE_MARK["alarm"]} is its own list saying it needs the person: an answer it waits for, something it could not read, work that is late. Put it on the page unless the person's note says otherwise.`,
   "Say nothing about what you leave out: no widget, title, tile or sentence about it, and no tile counting a whole list. olai shows the person how many lines are not on the page.",
   `A line marked ${NEW_MARK} arrived since your last page. Keep the rest of the page as it was unless something changed.`,
   "When nothing needs the person, send one headline saying so and nothing else.",
@@ -79,7 +84,9 @@ export const STANDING: ReadonlyArray<string> = [
 
 /** The message for one run. `known` is what the last sort was given, each as
  *  `<list>:<id>`; a line not among them is marked {@link NEW_MARK}. With no
- *  last sort (`null`) nothing is new to the agent, so nothing is marked. */
+ *  last sort (`null`) nothing is new to the agent, so nothing is marked. A
+ *  `notice` or `alarm` line is marked by its tone ({@link TONE_MARK}), before
+ *  that. */
 export const messageOf = (token: string, when: When, readings: ReadonlyArray<Reading>, known: ReadonlyArray<string> | null): string => {
   const before = known === null ? null : new Set(known)
   const lines = readings.flatMap((reading) => reading.items.map((item) => [
@@ -89,6 +96,7 @@ export const messageOf = (token: string, when: When, readings: ReadonlyArray<Rea
     ...(item.at === undefined ? [] : [`at: ${item.at}`]),
     ...(item.held === true ? [HELD_MARK] : []),
     ...(comingUp(item.at, when.day) ? ["(coming up)"] : []),
+    ...(item.tone !== undefined && Object.hasOwn(TONE_MARK, item.tone) ? [TONE_MARK[item.tone]!] : []),
     ...(before !== null && !before.has(runIdOf(reading.key, item.id)) ? [NEW_MARK] : []),
     // LAST, so nothing in it can be read as another part of the line.
     ...(item.body === undefined ? [] : [`body: ${bodyOf(item.body)}`]),

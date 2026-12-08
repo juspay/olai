@@ -391,9 +391,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (ms === null || ms === undefined) return null
       // WHILE A SORT MAY START, THE SOURCES ARE READ EVERY `soon`: a list
       // that looks only when it is read (Google's) brings what arrived no
-      // later than that.
+      // later than that. With no agent, chat off or the page paused no sort
+      // can start, and they are read every `every`.
       const soonMs = everyMillis(soon)
-      const reads = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && !paused() ? soonMs : ms
+      const reads = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && deps.door() !== undefined && !paused() ? soonMs : ms
       const left = run === null ? soonLeft() : null
       return left !== null && left > 0 && left < reads ? left : reads
     },

@@ -107,9 +107,9 @@ function AgentLine(props: {
           <button type="button" class={BUTTON} data-testid={TESTID.nowOpenPlugins} onClick={() => door().open("chat")}>Open plugins</button>}
         </Show>
         <span class="h-px flex-1 bg-rule" aria-hidden="true" />
-        {/* The dashboard a sort left stands until the next one, so the lists
-            are only unsorted while there is none. */}
-        <Show when={props.now.sorted === null}><span>The lists below are not sorted</span></Show>
+        {/* With an agent picked the page draws the dashboard and counts, never
+            a list, so the lists are only unsorted when none is picked. */}
+        <Show when={props.now.agent === null}><span>The lists below are not sorted</span></Show>
       </div>
     }>
       <Show when={props.now.agent !== null} fallback={

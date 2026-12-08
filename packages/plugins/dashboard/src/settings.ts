@@ -29,7 +29,7 @@ export const Config = Schema.Struct({
   ),
   soon: duration.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SOON)),
-    Schema.annotate({ description: "How soon after a sort began new lines the agent has not seen start another; off leaves them to every" }),
+    Schema.annotate({ description: "How soon after a sort began new lines the agent has not seen start another, and how often the lists are read while an agent can sort; off leaves both to every" }),
     preference,
   ),
 })
