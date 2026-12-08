@@ -121,10 +121,7 @@ When(
 When(
   "I flip the preference {string}",
   async function (this: OlaiWorld, pref: string) {
-    await showPreferences(this.page);
-    const flip = preferenceKnob(this, pref).getByRole("switch");
-    await flip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await this.press(flip);
+    await flipPreference(this, pref);
   },
 );
 
