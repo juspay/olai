@@ -27,7 +27,7 @@
  * A `.ts` beside the provider rather than inside it, so the claim above can be
  * held by a count (`./table.browsertest.ts`) without a renderer on the graph.
  */
-import { type Accessor, createMemo, getOwner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createMemo, createRoot, getOwner, runWithOwner, untrack } from "solid-js"
 import { Schema } from "effect"
 
 import { NodeAgentRow } from "olai-plugin-chat/wire"
@@ -57,11 +57,15 @@ export const createRosterTable = (frame: Accessor<ReadonlyArray<NodeAgentRow>>):
     for (const row of frame()) map.set(row.id, row)
     return map
   })
-  // A CELL IS MINTED UNDER THE TABLE'S OWN OWNER rather than under whoever is
-  // drawing when a key is first asked about: it is cached here for the table's
-  // life, and a memo owned by the row that asked first would be disposed the
-  // moment that row went — leaving a dead answer under a live key.
-  const owner = getOwner()
+  // A CELL BELONGS TO THE TABLE rather than to whoever is drawing when a key
+  // is first asked about: it is cached here for the table's life, and a memo
+  // owned by the row that asked first would be disposed the moment that row
+  // went — leaving a dead answer under a live key. It hangs one level down,
+  // under a home made here up front, because the asker (the `rows` memo
+  // below, among others) runs BELOW the table's owner, and Solid does not let
+  // running code create a node on its own ancestor (RUN_WITH_ANCESTOR_OWNER).
+  // The home is a child of the table's owner, so the cells still end with it.
+  const home = createRoot(() => getOwner())
   const cells = new Map<string, Accessor<Row | undefined>>()
   // ...AND THE ONE DERIVED FACT IS ADDED HERE, in the cell, rather than over
   // the whole frame. `unread` is a function of the two instants the wire
@@ -73,7 +77,7 @@ export const createRosterTable = (frame: Accessor<ReadonlyArray<NodeAgentRow>>):
   const cellOf = (key: string): Accessor<Row | undefined> => {
     let cell = cells.get(key)
     if (cell === undefined) {
-      cell = runWithOwner(owner, () => createMemo(() => {
+      cell = runWithOwner(home, () => createMemo(() => {
         const row = index().get(key)
         return row === undefined ? undefined : { ...row, unread: unreadOf(row) }
       }, { equals: sameRow }))
