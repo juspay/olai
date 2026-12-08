@@ -84,12 +84,14 @@ test("a question is read into Google's message, question, paired choices and sta
   })
 })
 
-test("a 401 is an expired token; a JSON-RPC error is an error; anything else is refused in words", () => {
+test("a 401 is an expired token; a JSON-RPC error is an error; any other HTTP refusal keeps Google's message; anything else is refused in words", () => {
   expect(answerOf({ status: 401, type: "application/json", body: "{}" })).toEqual({ kind: "expired" })
   expect(answerOf({ status: 200, type: "application/json", body: JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "retry without inputResponses" } }) }))
     .toEqual({ kind: "error", reason: "retry without inputResponses" })
   expect(answerOf({ status: 403, type: "application/json", body: JSON.stringify({ error: { code: 403, message: "insufficient scopes" } }) }))
-    .toEqual({ kind: "refused", reason: "Google answered HTTP 403: insufficient scopes" })
+    .toEqual({ kind: "rejected", status: 403, message: "insufficient scopes" })
+  expect(answerOf({ status: 400, type: "application/json", body: JSON.stringify({ error: { code: -32020, message: "Header mismatch" }, id: 1, jsonrpc: "2.0" }) }))
+    .toEqual({ kind: "rejected", status: 400, message: "Header mismatch" })
   expect(answerOf({ status: 200, type: "text/html", body: "<html>" }).kind).toBe("refused")
   expect(answerOf({ status: 200, type: "application/json", body: JSON.stringify({ jsonrpc: "2.0", id: 1, result: { resultType: "input_required" } }) }).kind).toBe("refused")
 })

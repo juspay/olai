@@ -17,7 +17,7 @@ import { DOOR } from "./doors.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost, type Posted, type Poster } from "./post.ts"
 import { type Google, makeGoogle } from "./questions.ts"
-import { type Account, GOOGLE_UNCONNECTED, type Question } from "./wire.ts"
+import { type Account, GOOGLE_UNCONNECTED, type Question, type ServerRefusal } from "./wire.ts"
 import type { Service } from "./service.ts"
 import { makeTools } from "./tools.ts"
 import type { Held } from "./connection.ts"
@@ -31,6 +31,8 @@ export interface Session {
   readonly google: Google
   /** Every publish of the questions, in order. */
   readonly painted: ReadonlyArray<ReadonlyArray<Question>>
+  /** Every publish of Google's refusals of a server, in order. */
+  readonly reported: ReadonlyArray<ReadonlyArray<ServerRefusal>>
   /** How many refreshes the calls asked for. */
   readonly renewals: () => number
   /** Forget the token, as a disconnect does. */
@@ -71,6 +73,7 @@ export const session = async (over: {
   let reading: Account = { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS, scope: tokens.scope }
   let renewals = 0
   const painted: Array<ReadonlyArray<Question>> = []
+  const reported: Array<ReadonlyArray<ServerRefusal>> = []
   const google = makeGoogle({
     machine: {
       bearer: () => token,
@@ -90,11 +93,13 @@ export const session = async (over: {
     endpoints: googleOf(fake.origin, DOOR.endpoint),
     post: over.post?.(fake) ?? fetchPost,
     paint: (questions) => painted.push(questions),
+    report: (refusals) => reported.push(refusals),
   })
   return {
     fake,
     google,
     painted,
+    reported,
     renewals: () => renewals,
     signOut: () => {
       token = undefined

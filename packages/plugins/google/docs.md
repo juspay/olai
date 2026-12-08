@@ -1,10 +1,10 @@
 # Google
 
-Connect a Google account to olai once, so the agents in your conversations can use it through Google's own tool servers.
+Connect a Google account to olai once, and the agents in your conversations can use it.
 
 ## Make a Google OAuth client
 
-Google needs an OAuth client of type **Web application**, marked **Use this client for an AI-powered agent**.[^client] Its redirect address is where you reach olai, followed by `/_olai/google/oauth`.[^redirect]
+Google needs an OAuth client of type **Web application**, marked **Use this client for an AI-powered agent**.[^client] Its redirect address is where you reach olai, followed by `/_olai/google/oauth`.[^redirect] Enable each service's MCP API in its project.[^apis]
 
 Put the client id and secret in olai's environment.[^env]
 
@@ -18,7 +18,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 1. Switch **Google** on in the **Plugins** panel.[^off]
 2. Press **Connect Google** on the `google` line, now under **Needs attention**.[^button]
 3. Choose your account and approve.[^grant] On **Google hasn't verified this app**, press **Continue**.[^unverified]
-4. Google sends you back. The line then reads `Connected as alice@olai.example.com`.[^connected]
+4. The line then reads `Connected as alice@olai.example.com`.[^connected]
 
 | Health dot line | What it means |
 | --- | --- |
@@ -28,19 +28,21 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 ## What agents can do
 
-An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change.[^writes] Each call leaves a line, such as `worktop quote · bob@olai.example.com · 1 message`.[^story] A conversation can switch on **Alert on new mail**.[^alert] Each service has its own switch in the preferences.[^services][^switchoff]
+An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change.[^writes] Each call leaves a line under it.[^story] A conversation can switch on **Alert on new mail**.[^alert] Each service has its own switch in the preferences.[^services][^switchoff]
 
 ## When Google asks you first
 
-Google may answer a call with a question instead. The agent is told to wait, and the `google` line moves under **Needs attention** with Google's message and one button per choice.[^asks] Choose one, and the agent's next identical call takes your answer to Google.[^carried]
+Google may answer a call with a question instead. The agent is told to wait, and the `google` line moves under **Needs attention** with Google's message and one button per choice.[^asks] Choose one, and the agent's next identical call carries your answer.[^carried]
 
 ## When something goes wrong
 
-The `google` line in the **Plugins** panel says what happened. A brief outage heals itself.[^retry] When Google stops accepting the connection, or you left a permission unticked, the line says so and offers **Reconnect**.[^reconnect] **Disconnect** signs olai out.[^disconnect]
+The `google` line in the **Plugins** panel says what happened, in Google's words when it refuses a service.[^refused] A brief outage heals itself.[^retry] When Google stops accepting the connection or lacks a permission, the line offers **Reconnect**.[^reconnect] **Disconnect** signs olai out.[^disconnect]
 
 [^client]: Google's **personal mode** makes such a client on one page, for your own account, with no consent screen to fill in. Open **Personal mode onboarding** in the Google Cloud console, keep **Web application**, add the redirect address under **Authorized redirect URIs**, and check that **Use this client for an AI-powered agent** is selected. Google then shows the client ID and secret. A client without that mark gets only `invalid token` errors.
 
 [^redirect]: The redirect address looks like `https://olai.example.com/_olai/google/oauth`. The `google` line in the **Plugins** panel shows the exact string once the plugin is on. olai completes the sign-in on its own server, so no JavaScript origin is needed.
+
+[^apis]: Each Google service is an API of its own in the client's Google Cloud project: **Calendar MCP API**, **Gmail MCP API**, **Drive MCP API**, and **Docs MCP API** for reading a Google document. Saving a mail attachment also uses the **Gmail API**. Google says its personal mode setup enables them; check each one under **APIs & Services** in the Google Cloud console. A service whose API is off refuses every call, and the `google` line shows Google's message naming the API.
 
 [^env]: The two variables are `OLAI_GOOGLE_OAUTH_CLIENT`, the client id, and `OLAI_GOOGLE_OAUTH_SECRET`, the client secret. The panel shows only whether the secret is set, not its value. For the home-manager service that is the `environmentFile`; for `just serve`, export them in your shell first ([settings](../settings.md)).
 
@@ -75,6 +77,8 @@ The `google` line in the **Plugins** panel says what happened. A brief outage he
 [^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
 [^carried]: Each call Google asks about is its own question: two threads sent to Trash are two. Nothing reaches Google when you press a choice. After you choose, the line shows it with **Withdraw**, which takes it back before the agent uses it. **Dismiss** removes a question and sends nothing. **Don't allow** reaches the agent as Google's own sentence. Google keeps an **Always allow**, not olai. At most twenty wait at once, and they are forgotten when the plugin stops.
+
+[^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes.
 
 [^retry]: A brief outage at Google or on the network keeps your connection, and so does a request Google leaves unanswered for thirty seconds: olai retries by itself after thirty seconds, doubling the wait up to ten minutes. While the old token is still valid the line stays connected and says what it is retrying.
 

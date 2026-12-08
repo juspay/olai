@@ -8,6 +8,7 @@ import { afterEach, expect, test } from "bun:test"
 import { Duration, Effect, Fiber, Result } from "effect"
 import { TestClock } from "effect/testing"
 
+import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { CALENDAR_LIST, EVENTS, type Session, session } from "./google.testlib.ts"
 import { DEADLINE, fetchPost, type Poster } from "./post.ts"
 import { type Asking, CONCURRENT_CALLS, MAX_QUESTIONS, notGranted, SAID } from "./questions.ts"
@@ -254,4 +255,39 @@ test("calls Google never answers are refused at the deadline, aborted, and give 
   expect(aborted.sort()).toEqual([1, 2, 3, 4])
   expect(Result.isSuccess(outcome.fifth)).toBe(true)
   expect(added(one)).toBe(1)
+})
+
+const LIST: Asking = {
+  tool: "google_calendar_list", host: "calendarmcp", name: "list_calendars", arguments: {}, accepts: [CALENDAR_LIST], service: "Calendar",
+}
+const DISABLED = "Calendar MCP API has not been used in project olai-example before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/calendarmcp.googleapis.com/overview?project=olai-example then retry."
+
+test("Google refusing a service is held in Google's own words, and the call is refused with them, until a call there goes through", async () => {
+  const one = await start({ fixture: { disabled: ["calendarmcp"] } })
+  expect(failure(await run(one.google.call(LIST)))).toBe(`Google answered HTTP 403: ${DISABLED}`)
+  expect(one.google.refusals()).toEqual([{ service: "Calendar", status: 403, message: DISABLED }])
+  // Refused again: still one refusal for the one server.
+  await run(one.google.call(LIST))
+  expect(one.google.refusals()).toEqual([{ service: "Calendar", status: 403, message: DISABLED }])
+  // Enabled at Google: the next call goes through, and the refusal goes with it.
+  one.fake.rewrite({ email: ADDRESS })
+  expect(Result.isSuccess(await run(one.google.call(LIST)))).toBe(true)
+  expect(one.google.refusals()).toEqual([])
+  expect(one.reported).toEqual([
+    [{ service: "Calendar", status: 403, message: DISABLED }],
+    [{ service: "Calendar", status: 403, message: DISABLED }],
+    [],
+  ])
+})
+
+test("a refusal of one call is not Google refusing the service, and a changed connection forgets a refusal", async () => {
+  const one = await start({ fixture: { disabled: ["calendarmcp"] } })
+  await run(one.google.call(LIST))
+  expect(one.google.refusals()).toHaveLength(1)
+  one.google.forget()
+  expect(one.google.refusals()).toEqual([])
+  one.fake.rewrite({ email: ADDRESS })
+  // Google refuses one event it does not hold: the call fails, and nothing is held about the service.
+  expect(failure(await run(one.google.call({ ...create({}), name: "get_event", arguments: { eventId: "no-such-event" }, accepts: [EVENTS] })))).not.toBe("it succeeded")
+  expect(one.google.refusals()).toEqual([])
 })

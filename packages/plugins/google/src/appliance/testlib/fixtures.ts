@@ -25,6 +25,8 @@ const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
   narrowed: { email: ADDRESS, withhold: [EVENTS] },
   /** The person left the Gmail box unticked on the consent screen. */
   mailless: { email: ADDRESS, withhold: [MAIL] },
+  /** The client's project has not enabled the Calendar MCP API. */
+  disabled: { email: ADDRESS, disabled: ["calendarmcp"] },
   /** A second account, for a connection that replaces the first. */
   second: { email: "carol@olai.example.com" },
 }

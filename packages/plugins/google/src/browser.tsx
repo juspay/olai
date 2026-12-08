@@ -28,7 +28,7 @@ import { GoogleWake } from "./browser/Wake.tsx"
 import { connectNeeded, type GoogleClient, GoogleRow } from "./browser/Row.tsx"
 import { googleSaid } from "./browser/said.ts"
 import { story } from "./browser/story.tsx"
-import { type Account, GOOGLE_UNCONNECTED, name, NO_QUESTIONS, type Question, surface } from "./wire.ts"
+import { type Account, GOOGLE_UNCONNECTED, name, NO_QUESTIONS, NO_REFUSALS, type Question, type ServerRefusal, surface } from "./wire.ts"
 
 export { name, surface }
 
@@ -36,6 +36,7 @@ interface SiblingClient {
   readonly cells: {
     readonly account: { use: () => { readonly value: Accessor<Account | undefined> } }
     readonly questions: { use: () => { readonly value: Accessor<ReadonlyArray<Question> | undefined> } }
+    readonly refusals: { use: () => { readonly value: Accessor<ReadonlyArray<ServerRefusal> | undefined> } }
   }
   readonly procedures: GoogleClient["procedures"] & QuestionClient["procedures"]
 }
@@ -53,10 +54,12 @@ export default definePlugin({
       Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         const account = client.cells.account.use().value
         const questions = client.cells.questions.use().value
+        const refusals = client.cells.refusals.use().value
         return {
           dispose,
           account: (): Account => account() ?? GOOGLE_UNCONNECTED,
           questions: (): ReadonlyArray<Question> => questions() ?? NO_QUESTIONS,
+          refusals: (): ReadonlyArray<ServerRefusal> => refusals() ?? NO_REFUSALS,
         }
       }))),
       (held) => Effect.sync(held.dispose),
@@ -106,13 +109,13 @@ export default definePlugin({
     yield* slots.register("tool.reply", { fileOf: () => null, story })
 
     /** THE ROW'S OWN FACE: filed under **Needs attention** while a press of
-     *  Connect is what the account needs, or a question of Google's waits for
-     *  an answer. */
+     *  Connect is what the account needs, Google refuses a service, or a
+     *  question of Google's waits for an answer. */
     yield* slots.register("plugins.row", {
-      needs: () => connectNeeded(owned.account()) || questionsNeedYou(owned.questions()),
+      needs: () => connectNeeded(owned.account()) || owned.refusals().length > 0 || questionsNeedYou(owned.questions()),
       body: () => (
         <div class="flex flex-col gap-2">
-          <GoogleRow account={owned.account} client={client} />
+          <GoogleRow account={owned.account} refusals={owned.refusals} client={client} />
           <GoogleQuestions questions={owned.questions} client={client} />
         </div>
       ),

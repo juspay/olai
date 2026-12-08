@@ -20,6 +20,9 @@ export const TESTID = {
   googleAction: "google-action",
   /** The sentence a press came back with. */
   googleRefused: "google-refused",
+  /** GOOGLE REFUSED A SERVICE, in Google's own words: `data-google-service` is
+   *  the service by its readable name (`Calendar`). */
+  googleServiceRefused: "google-service-refused",
   /** The redirect address to register with Google (`data-google-redirect`). */
   googleRedirect: "google-redirect",
   /** ONE OF GOOGLE'S QUESTIONS on the line: `data-google-tool` is olai's tool

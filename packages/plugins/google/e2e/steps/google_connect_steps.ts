@@ -76,6 +76,17 @@ Then("the Google row's sentence names {string}", async function (this: OlaiWorld
   await this.waitUntil(async () => (await face.innerText()).includes(words), `the Google row's sentence to name ${JSON.stringify(words)}`)
 })
 
+/** Google's own words for refusing a service, on the line under the account's sentence. */
+Then("the Google row says Google refused {word} with {string}", async function (this: OlaiWorld, service: string, words: string) {
+  const said = (await rowFace(this)).locator(`${attr("data-testid", TESTID.googleServiceRefused)}${attr("data-google-service", service)}`)
+  await this.waitUntil(async () => (await said.count()) === 1 && (await said.innerText()).includes(words), `the Google row to say Google refused ${service} with ${JSON.stringify(words)}`)
+})
+
+Then("the Google row says no service was refused", async function (this: OlaiWorld) {
+  const said = (await rowFace(this)).locator(attr("data-testid", TESTID.googleServiceRefused))
+  await this.waitUntil(async () => (await said.count()) === 0, "no service refused on the Google row")
+})
+
 Then("the Google row offers the {word} action", async function (this: OlaiWorld, action: string) {
   await (await rowButton(this, action)).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })

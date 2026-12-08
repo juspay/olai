@@ -81,6 +81,16 @@ export interface ToolServerOptions {
   readonly persistent: () => boolean
   /** Answer with the JSON in the text part only, no `structuredContent`. */
   readonly textOnly: () => boolean
+  /** Tool servers (by host label) whose MCP API the client's project has not enabled. */
+  readonly disabled: () => ReadonlyArray<string>
+}
+
+/** The API a tool server's host label is, by the name Google's console gives it. */
+const API_NAMES: Readonly<Record<string, string>> = {
+  calendarmcp: "Calendar MCP API",
+  gmailmcp: "Gmail MCP API",
+  drivemcp: "Drive MCP API",
+  docsmcp: "Docs MCP API",
 }
 
 export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tokens: ReadonlyMap<string, Minted>, options: ToolServerOptions) => {
@@ -193,6 +203,18 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
     const named = decodedHeader(request.headers.get("mcp-name"))
     if (request.headers.get("mcp-method") !== method || (method === "tools/call" && (named === undefined || named !== name))) {
       return json(400, { error: { code: -32020, message: "Header mismatch" }, id: id ?? null, jsonrpc: "2.0" })
+    }
+    // AN API THE PROJECT HAS NOT ENABLED: Google refuses every call to it, in
+    // its own words, naming the API and where to enable it. The project is invented.
+    if (options.disabled().includes(host)) {
+      const api = API_NAMES[host] ?? host
+      return json(403, {
+        error: {
+          code: 403,
+          message: `${api} has not been used in project olai-example before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/${host}.googleapis.com/overview?project=olai-example then retry.`,
+          status: "PERMISSION_DENIED",
+        },
+      })
     }
     if (!isRecord(said) || said["jsonrpc"] !== "2.0" || said["method"] !== "tools/call" || params === undefined) return rpcError(id, -32600, "this server answers one JSON-RPC tools/call")
     const meta = params["_meta"]

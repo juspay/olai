@@ -3,7 +3,7 @@
   "//mcp": "Google's tool servers speak the Model Context Protocol at `/mcp/v1`, with the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers and `mcp_*` names in Google's own vocabulary: the protocol's word, not the mcp row.",
   "mcp": {
     "src/appliance/testlib/fake-google.ts": 1,
-    "src/appliance/testlib/fake-mcp.ts": 4,
+    "src/appliance/testlib/fake-mcp.ts": 8,
     "src/caller.ts": 3,
     "src/oauth.ts": 2
   },

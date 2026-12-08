@@ -16,13 +16,13 @@
  * buttons; everything else comes off the account cell the server writes.
  */
 
-import { createSignal, Show, type Accessor } from "solid-js"
+import { createSignal, For, Show, type Accessor } from "solid-js"
 import { Effect, Result } from "effect"
 
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
 
 import { TESTID } from "../testids.ts"
-import { REDIRECT_PATH, type Account } from "../wire.ts"
+import { REDIRECT_PATH, type Account, type ServerRefusal } from "../wire.ts"
 
 /** The procedures this face spends, at the depth the sibling client presents them. */
 export interface GoogleClient {
@@ -83,6 +83,8 @@ export const pressing = () => {
 
 export function GoogleRow(props: {
   readonly account: Accessor<Account>
+  /** What Google refused a service with, in Google's own words. */
+  readonly refusals: Accessor<ReadonlyArray<ServerRefusal>>
   readonly client: GoogleClient
 }) {
   const { refused, busy, press } = pressing()
@@ -120,6 +122,13 @@ export function GoogleRow(props: {
     <div class="flex flex-col gap-1.5" data-testid={TESTID.googleRow} data-google-row={props.account().status}
       data-google-missing={props.account().missing.join(" ")}>
       <p class="text-label leading-relaxed text-muted">{said()}</p>
+      <For each={props.refusals()}>
+        {(refusal) => (
+          <p class="text-label leading-relaxed text-alarm" data-testid={TESTID.googleServiceRefused} data-google-service={refusal.service}>
+            Google refused {refusal.service} (HTTP {refusal.status}): {refusal.message}
+          </p>
+        )}
+      </For>
       <Show when={props.account().status === "absent" && props.account().reason === null}>
         <p class="text-label leading-relaxed text-muted" data-testid={TESTID.googleRedirect} data-google-redirect={redirectFor(props.account(), window.location.origin)}>
           Register {redirectFor(props.account(), window.location.origin)} with Google as this client's redirect address.

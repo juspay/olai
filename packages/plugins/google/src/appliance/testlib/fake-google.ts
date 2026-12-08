@@ -53,6 +53,8 @@ export interface FakeGoogleInput {
   readonly refresh?: "ok" | "invalid_grant"
   /** Permissions the person did not tick: asked for, and not granted. */
   readonly withhold?: ReadonlyArray<string>
+  /** Tool servers (by host label, `calendarmcp`) whose MCP API the client's project has not enabled. */
+  readonly disabled?: ReadonlyArray<string>
   /** Tool servers answer as one server-sent event instead of JSON. */
   readonly sse?: boolean
   /** `false`: no always-allow choice is offered, as under an administrator's rule. */
@@ -147,6 +149,7 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     sse: () => fixture.sse === true,
     persistent: () => fixture.persistent !== false,
     textOnly: () => fixture.textOnly === true,
+    disabled: () => fixture.disabled ?? [],
   })
 
   const refuses = (said: string): Response =>

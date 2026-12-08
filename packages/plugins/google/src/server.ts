@@ -41,7 +41,7 @@ import { Config, pollMillis } from "./settings.ts"
 import { mail } from "./mail/index.ts"
 import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
 import { makeTools } from "./tools.ts"
-import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, surface } from "./wire.ts"
+import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
 export { Config } from "./settings.ts"
@@ -118,7 +118,8 @@ export default definePlugin({
     })
 
     const questions = ownedCell(NO_QUESTIONS)
-    const calls = makeGoogle({ machine, endpoints: google, post, paint: questions.paint })
+    const refusals = ownedCell(NO_REFUSALS)
+    const calls = makeGoogle({ machine, endpoints: google, post, paint: questions.paint, report: refusals.paint })
     const held = makeHeld()
     const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, run })
 
@@ -130,6 +131,7 @@ export default definePlugin({
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },
           questions: { store: questions.store, connect: questions.connect(calls.current) },
+          refusals: { store: refusals.store, connect: refusals.connect(calls.refusals) },
         },
         procedures: {
           connect: {

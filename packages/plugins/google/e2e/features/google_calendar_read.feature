@@ -91,3 +91,27 @@ Feature: An agent reads the calendar, and Google's questions wait on the Google 
     Then the Google refused story says "still waiting for the person"
     And the fake Google received 1 get_event call
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:disabled @google-doors
+  Scenario: A service whose MCP API the project has not enabled is refused in Google's own words, on the call and on the Google line
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    And the Google row says no service was refused
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_calendar_list with {}"
+    Then the Google refused story says "Calendar MCP API has not been used in project olai-example"
+    When I open the plugins panel
+    Then the Google row says Google refused Calendar with "Calendar MCP API has not been used in project olai-example before or it is disabled"
+    When the Google fixture is granted
+    And I close the plugins panel
+    And I ask the agent "call tool google_calendar_list with {}"
+    Then the Google calendar_list story says "2 calendars"
+    When I open the plugins panel
+    Then the Google row says no service was refused
+    And there should be no page errors

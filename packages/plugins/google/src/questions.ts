@@ -29,6 +29,14 @@
  * one is refused in a sentence. All of it is memory: it goes when the plugin
  * stops.
  *
+ * ## Google refusing a service
+ *
+ * An HTTP refusal from a tool server (an MCP API the client's project has not
+ * enabled, a quota, a malformed request), or a 403 from a Google API, is about
+ * the service, not the call. It is kept by server, in Google's own words, and
+ * published for the Google line, until a call to that server is answered or
+ * the connection changes. The call itself is refused with the same words.
+ *
  * ## Tokens
  *
  * The access token comes from the account machine. An answer of HTTP 401 is
@@ -38,10 +46,10 @@
 import { Effect, Semaphore } from "effect"
 
 import type { AccountMachine } from "./account.ts"
-import { answerOf, callRequest, contentOf, type Answer, type Choice, sentenceOf } from "./caller.ts"
+import { answerOf, callRequest, contentOf, rejectedSaid, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
-import type { Account, Question } from "./wire.ts"
+import type { Account, Question, ServerRefusal } from "./wire.ts"
 
 /** How many questions may wait at once. */
 export const MAX_QUESTIONS = 20
@@ -135,10 +143,12 @@ export interface Google {
   readonly withdraw: (id: string) => Effect.Effect<void, Refused>
   /** Remove a question, sending nothing to Google. */
   readonly dismiss: (id: string) => Effect.Effect<void, Refused>
-  /** Remove every question: the connection they were asked under is gone. */
+  /** Remove every question and every server refusal: the connection they were met under is gone. */
   readonly forget: () => void
   /** What the browser is shown. */
   readonly current: () => ReadonlyArray<Question>
+  /** What Google refused a service with, one per server, in Google's words. */
+  readonly refusals: () => ReadonlyArray<ServerRefusal>
 }
 
 /** The same JSON whatever order the keys were written in. */
@@ -157,9 +167,20 @@ export const makeGoogle = (inputs: {
   readonly endpoints: Endpoints
   readonly post: Poster
   readonly paint: (questions: ReadonlyArray<Question>) => void
+  readonly report: (refusals: ReadonlyArray<ServerRefusal>) => void
 }): Google => {
-  const { machine, endpoints, post, paint } = inputs
+  const { machine, endpoints, post, paint, report } = inputs
   const waiting: Waiting[] = []
+  /** Google's refusal of a server, by its host label, until a call there goes through. */
+  const rejected = new Map<string, ServerRefusal>()
+  const refusals = (): ReadonlyArray<ServerRefusal> => [...rejected.values()]
+  const rejectedBy = (host: string, refusal: ServerRefusal): void => {
+    rejected.set(host, refusal)
+    report(refusals())
+  }
+  const heard = (host: string): void => {
+    if (rejected.delete(host)) report(refusals())
+  }
   const running = Semaphore.makeUnsafe(CONCURRENT_CALLS)
   let serial = 0
   let minted = 0
@@ -212,6 +233,8 @@ export const makeGoogle = (inputs: {
 
   /** What a final answer means for the tool. */
   const settle = (asking: Asking, key: string, answer: Answer): Effect.Effect<Result, Refused> => {
+    // The server answered this call itself, so whatever it refused before is past.
+    if (answer.kind === "complete" || answer.kind === "question" || answer.kind === "error") heard(asking.host)
     switch (answer.kind) {
       case "complete":
         return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
@@ -236,6 +259,9 @@ export const makeGoogle = (inputs: {
         publish()
         return Effect.fail(new Refused(SAID.asked))
       }
+      case "rejected":
+        rejectedBy(asking.host, { service: asking.service, status: answer.status, message: answer.message })
+        return Effect.fail(new Refused(rejectedSaid(answer.status, answer.message)))
       case "expired":
         return Effect.fail(new Refused(SAID.expired))
       case "error":
@@ -292,8 +318,12 @@ export const makeGoogle = (inputs: {
       if (answered.status < 200 || answered.status >= 300) {
         const error = typeof body === "object" && body !== null && "error" in body ? body.error : undefined
         const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : `HTTP ${answered.status}`
+        // A 403 is the API refusing this client (not enabled, a quota); any other
+        // refusal is about the one thing asked for, such as a 404 for a vanished attachment.
+        if (answered.status === 403) rejectedBy(asking.host, { service: asking.service, status: 403, message })
         return yield* Effect.fail(new Refused(`Google refused: ${message}`))
       }
+      heard(asking.host)
       if (body === undefined) return yield* Effect.fail(new Refused("Google answered something olai cannot read"))
       return body
     }))
@@ -321,6 +351,10 @@ export const makeGoogle = (inputs: {
           publish()
         })),
     forget: () => {
+      if (rejected.size > 0) {
+        rejected.clear()
+        report(refusals())
+      }
       if (waiting.length === 0) return
       waiting.splice(0)
       publish()
@@ -332,5 +366,6 @@ export const makeGoogle = (inputs: {
           publish()
         })),
     current: shown,
+    refusals,
   }
 }

@@ -107,7 +107,10 @@ export type Answer =
   | { readonly kind: "expired" }
   /** A JSON-RPC error, such as a lapsed or refused `requestState`. */
   | { readonly kind: "error"; readonly reason: string }
-  /** Anything else: an HTTP failure, or a body that is no JSON-RPC answer. */
+  /** An HTTP refusal other than 401: Google refused the tool server, not this
+   *  one call (an API the project has not enabled, a quota, a malformed request). */
+  | { readonly kind: "rejected"; readonly status: number; readonly message: string }
+  /** Anything else: no answer, or a body that is no JSON-RPC answer. */
   | { readonly kind: "refused"; readonly reason: string }
 
 /** The JSON-RPC message an event stream carries: the `data:` lines of its
@@ -168,7 +171,7 @@ export const answerOf = (answered: { readonly status: number; readonly type: str
   if (answered.status < 200 || answered.status >= 300) {
     const error = isRecord(said) ? said["error"] : undefined
     const message = isRecord(error) && typeof error["message"] === "string" ? error["message"] : summary(answered.body)
-    return { kind: "refused", reason: `Google answered HTTP ${answered.status}${message === "" ? "" : `: ${message}`}` }
+    return { kind: "rejected", status: answered.status, message }
   }
   if (!isRecord(said)) return { kind: "refused", reason: `Google answered something olai cannot read: ${summary(answered.body)}` }
   const error = said["error"]
@@ -185,6 +188,9 @@ export const answerOf = (answered: { readonly status: number; readonly type: str
   }
   return { kind: "complete", result }
 }
+
+/** What a tool says for an HTTP refusal: the status, and Google's message. */
+export const rejectedSaid = (status: number, message: string): string => `Google answered HTTP ${status}${message === "" ? "" : `: ${message}`}`
 
 /** The text parts of a result, joined. */
 const textOf = (result: Readonly<Record<string, unknown>>): string => {

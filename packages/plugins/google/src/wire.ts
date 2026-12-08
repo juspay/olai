@@ -122,6 +122,25 @@ export const Question = Schema.Struct({
 })
 export type Question = typeof Question.Type
 
+/**
+ * GOOGLE REFUSED A SERVICE, NOT ONE CALL: an HTTP refusal from a tool server
+ * (an MCP API the client's project has not enabled, a quota, a malformed
+ * request), or a 403 from a Google API, in Google's own words. Held until a
+ * call to the same server goes through, or the connection changes.
+ */
+export const ServerRefusal = Schema.Struct({
+  /** The service by the name a person reads: `Calendar`. */
+  service: Schema.String,
+  status: Schema.Number,
+  /** Google's own message. */
+  message: Schema.String,
+})
+export type ServerRefusal = typeof ServerRefusal.Type
+
+export const ServerRefusals = Schema.Array(ServerRefusal)
+export const sameRefusals: (a: ReadonlyArray<ServerRefusal>, b: ReadonlyArray<ServerRefusal>) => boolean = Schema.toEquivalence(ServerRefusals)
+export const NO_REFUSALS: ReadonlyArray<ServerRefusal> = []
+
 export const Questions = Schema.Array(Question)
 export const sameQuestions: (a: ReadonlyArray<Question>, b: ReadonlyArray<Question>) => boolean = Schema.toEquivalence(Questions)
 export const NO_QUESTIONS: ReadonlyArray<Question> = []
@@ -139,6 +158,12 @@ export const surface = defineSurface({
       default: NO_QUESTIONS,
       verbs: ["get"],
       equals: sameQuestions,
+    },
+    refusals: {
+      schema: ServerRefusals,
+      default: NO_REFUSALS,
+      verbs: ["get"],
+      equals: sameRefusals,
     },
   },
   procedures: {
@@ -191,6 +216,7 @@ export const faces = {
   browser: {
     account: "resource",
     questions: "resource",
+    refusals: "resource",
     "connect.begin": { tool: { mutates: true } },
     "connect.disconnect": { tool: { mutates: true } },
     "question.answer": { tool: { mutates: true } },
