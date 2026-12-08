@@ -1468,6 +1468,26 @@ const completed = (toolCallId: string): void => {
 
 /** Announce a tool call, run it, and report how it went — the shape a real
  *  agent's `tool_call` / `tool_call_update` pair has. */
+/** The calls a plugin answered by naming a question of its own (the Google
+ *  plugin's `question`, on a call Google asked about or a run of many it
+ *  stopped), by that question's id: told later that the question was answered,
+ *  this agent makes that same call again, which is what a real agent does with
+ *  "make the same call again". */
+const askedCalls = new Map<string, { readonly name: string; readonly args: Record<string, unknown> }>()
+
+/** The question a tool's answer names, from its structured content or the JSON in its text. */
+const questionOf = (result: Record<string, unknown>): string | undefined => {
+  const structured = result["structuredContent"] as { readonly question?: unknown } | undefined
+  if (typeof structured?.question === "string") return structured.question
+  const text = (result["content"] as ReadonlyArray<{ readonly text?: unknown }> | undefined)?.[0]?.text
+  try {
+    const parsed = typeof text === "string" ? JSON.parse(text) as { readonly question?: unknown } : undefined
+    return typeof parsed?.question === "string" ? parsed.question : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const useTool = async (
   name: string,
   args: Record<string, unknown>,
@@ -1497,6 +1517,8 @@ const useTool = async (
       ...toolWire.wrapped(result as unknown as CallToolResult),
     },
   })
+  const question = questionOf(result)
+  if (question !== undefined) askedCalls.set(question, { name, args })
   return result
 }
 
@@ -1779,35 +1801,6 @@ const shellTerminal = (call: string) => ({
   }),
 })
 
-/** `… attaching invoice.pdf, notes.txt` — the files a drafting phrase names.
- *  The mail tools take ABSOLUTE paths, which is what an agent holds: a name
- *  relative to the session's own directory is resolved against it here,
- *  exactly as a real agent resolves one before it calls a tool. */
-const attaching = (named: string | undefined): { attachments?: Array<{ path: string }> } => {
-  if (named === undefined) return {}
-  const paths = named.split(",").map((one) => one.trim()).filter(Boolean)
-  return { attachments: paths.map((path) => ({ path: path.startsWith("/") ? path : `${cwd}/${path}` })) }
-}
-
-/** The `confirm` code of the last `mail_bulk` preview this agent saw — what a
- *  real agent carries from the preview it showed to the call that applies it.
- *  `confirm bulk … matching …` sends it back; `… confirming <code>` sends a
- *  code the scenario wrote instead, and `… at most <n>` passes `max`. */
-let previewed: string | undefined
-const bulkCall = (words: string) => {
-  const bulk = /^(confirm )?bulk (archive|trash|untrash|read|unread|label) mail (threads|matching) (.+?)(?: with (\S+))?(?: at most (\d+))?(?: confirming (\S+))?$/.exec(words)
-  if (!bulk) return null
-  const [, again, action, by, what, label, max, code] = bulk
-  const confirm = code ?? (again ? previewed : undefined)
-  return { name: "bulk", args: {
-    action,
-    ...(by === "threads" ? { threads: what!.split(",").map((one) => one.trim()) } : { query: what }),
-    ...(label ? { add: [label] } : {}),
-    ...(max ? { max: Number(max) } : {}),
-    ...(confirm ? { confirm } : {}),
-  } }
-}
-
 const runTurn = async (id: unknown, text: string): Promise<void> => {
   cancelled = false
   noise(`fake agent: ${text}`)
@@ -1878,8 +1871,9 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     return
   }
 
-  const mailWords = [verb, ...rest].join(" ")
-  const property = /^set property (\S+) (\S+) (\S+)$/.exec(mailWords)
+  /** THE PROMPT AS ONE LINE OF WORDS, which the whole-phrase verbs below are matched against. */
+  const spoken = [verb, ...rest].join(" ")
+  const property = /^set property (\S+) (\S+) (\S+)$/.exec(spoken)
   if (property) {
     const answer = await useTool("outlines_prop", { id: property[1], key: property[2], value: property[3] })
     say(JSON.stringify(answer))
@@ -1898,7 +1892,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // ONE PASSAGE, through the session's door: the read the note chat's contract
   // teaches (the version alone), then the edit conditional on it — the two
   // calls an agent changing a document makes, in that order.
-  const passage = /^passage (\S+) from (.+?) to (.+)$/.exec(mailWords)
+  const passage = /^passage (\S+) from (.+?) to (.+)$/.exec(spoken)
   if (passage) {
     const file = passage[1]!
     const read = await useTool("markdown_read", { file, fields: [] })
@@ -1917,7 +1911,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // tools it was offered, and it asks its client before calling one, so the
   // turn lists the tools, asks permission under the tool's own name, and
   // calls only if both say yes. The panel answers olai's own tools by itself.
-  const youtube = /^(read|captions for) youtube (\S+)(?: in (\S+))?$/.exec(mailWords)
+  const youtube = /^(read|captions for) youtube (\S+)(?: in (\S+))?$/.exec(spoken)
   if (youtube) {
     const name = youtube[1] === "read" ? "youtube_read" : "youtube_captions"
     const args = { target: youtube[2], ...(youtube[3] ? { lang: youtube[3] } : {}) }
@@ -1961,30 +1955,31 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     reply(id, { stopReason: "end_turn" })
     return
   }
-  const mailCall = (() => {
-    const draft = /^draft mail to (.+?) subject (.+?) saying ([\s\S]+?)(?: attaching ([^\n]+))?$/.exec(mailWords)
-    if (draft) return { name: "draft", args: { to: [draft[1]!], subject: draft[2]!.replace(/\\n/g, "\n"), body: draft[3], ...attaching(draft[4]) } }
-    const draftReply = /^draft reply to mail thread (\S+)(?: cc (.+?))? saying (.+)$/.exec(mailWords)
-    if (draftReply) return { name: "draft", args: { thread: draftReply[1], ...(draftReply[2] ? { cc: draftReply[2].split(",").map(value => value.trim()) } : {}), body: draftReply[3] } }
-    const draftUpdate = /^update mail draft (\S+)(?: on thread (\S+))? saying (.+?)(?: attaching ([^\n]+))?$/.exec(mailWords)
-    if (draftUpdate) return { name: "draft_update", args: { draft: draftUpdate[1], ...(draftUpdate[2] ? { thread: draftUpdate[2] } : { to: ["ravi@example.com"], subject: "Revised" }), body: draftUpdate[3], ...attaching(draftUpdate[4]) } }
-    if (mailWords === "list my inbox") return { name: "inbox", args: {} }
-    if (mailWords.startsWith("search mail for ")) return { name: "search", args: { query: mailWords.slice(16) } }
-    const thread = /^(read|archive|trash|untrash) mail thread (\S+)$/.exec(mailWords)
-    if (thread) return { name: thread[1] === "read" ? "thread" : thread[1]!, args: { thread: thread[2] } }
-    const attachment = /^save mail attachment (\S+) (\S+)$/.exec(mailWords)
-    if (attachment) return { name: "attachment", args: { message: attachment[1], attachment: attachment[2] } }
-    const label = /^label mail thread (\S+) with (.+)$/.exec(mailWords)
-    if (label) return { name: "label", args: { thread: label[1], add: [label[2]] } }
-    const read = /^mark mail thread (\S+) (read|unread)$/.exec(mailWords)
-    if (read) return { name: "read", args: { thread: read[1], read: read[2] === "read" } }
-    return bulkCall(mailWords)
-  })()
-  if (mailCall) {
-    const answer = await useTool(`mail_${mailCall.name}`, mailCall.args)
-    const confirm = (answer["structuredContent"] as { readonly confirm?: unknown } | undefined)?.confirm
-    if (mailCall.name === "bulk" && typeof confirm === "string") previewed = confirm
+  // ONE TOOL BY ITS NAME, with its arguments as JSON: what any agent does with
+  // a tool a row registers, for scenarios that name the exact call. The answer
+  // comes back as prose, as a fenced block of the tool's answer.
+  const named = /^call tool (\S+) with (\{.*\})$/.exec(spoken)
+  if (named) {
+    const answer = await useTool(named[1]!, JSON.parse(named[2]!) as Record<string, unknown>)
     say("```json\n" + JSON.stringify(answer) + "\n```")
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+  // TOLD BY A PLUGIN TO MAKE A CALL AGAIN (the Google plugin, once the person
+  // answers Google's question, naming it): it makes the call that question
+  // stopped, exactly as before, and reports the answer the way `call tool`
+  // does. Told the call did not run, it says so and makes none.
+  const answered = /question `([^`]+)`[^\n]*Make the same call again now/.exec(text)
+  const again = answered === null ? undefined : askedCalls.get(answered[1]!)
+  if (again !== undefined) {
+    askedCalls.delete(answered![1]!)
+    const answer = await useTool(again.name, again.args)
+    say("again:\n```json\n" + JSON.stringify(answer) + "\n```")
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+  if (text.includes("The call did not run; do not repeat it")) {
+    say("Understood: that call did not run, and I will not make it again.")
     reply(id, { stopReason: "end_turn" })
     return
   }

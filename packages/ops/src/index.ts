@@ -82,6 +82,7 @@ export {
   landed,
   type Acting,
   type Asking,
+  type CalledFrom,
   NoArgs,
   plan,
   type Planning,

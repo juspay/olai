@@ -180,6 +180,7 @@ const withRoute = <A>(
         root,
         vintage: Effect.map(store.read("verified"), (aged) => aged.vintage),
         doorAt: () => tickets.doorAt(panel()),
+        callerAt: () => tickets.callerAt(),
         record: (request) => ops.commit(request, "mcp"),
         push: ops.push,
       })),
@@ -218,7 +219,7 @@ const withRoute = <A>(
         url,
         jointlessUrl,
         retainedTicket: () => {
-          const ticket = tickets.mint(() => [], "chat-agent")
+          const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" })
           selectingTicket = ticket.bearer
           try { return { ticket, client: tickets.doorAt(panel()) } }
           finally { selectingTicket = null }
@@ -226,6 +227,7 @@ const withRoute = <A>(
         mintTicket: () => tickets.mint(
           () => [],
           "chat-agent",
+          { kind: "node", id: "seat" },
         ),
         post: postTo(url),
         postJointless: postTo(jointlessUrl),

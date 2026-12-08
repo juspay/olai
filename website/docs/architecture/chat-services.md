@@ -7,7 +7,7 @@ Every plugin that can reach a conversation uses one of seven services the chat p
 | Service | What it offers | Which plugins use it |
 | --- | --- | --- |
 | `agents` | Which engines this build can run. | claude, codex, opencode, pi, omp, antigravity |
-| `deliveries` | A way to send a message into a conversation. | kolu, odu, mail |
+| `deliveries` | A way to send a message into a conversation. | kolu, odu, google |
 | `session-start` | What to ask this machine when a conversation opens. | kolu, odu |
 | `chat.seating` | Which rows have agents, with the engine and session of each, from one reading of the directory. | [xyne-spaces](../plugins/xyne-spaces.md) |
 | `watching` | What a plugin that mirrors a conversation is told. | xyne-spaces |

@@ -66,7 +66,7 @@ const VARS = (binary: string | undefined) => ({
   PATH: process.env["PATH"],
   HTTPS_PROXY: "http://proxy.invalid:3128",
   SSL_CERT_FILE: "/etc/ssl/certs/ca-bundle.crt",
-  OLAI_MAIL_OAUTH_SECRET: "must-not-leak",
+  OLAI_GOOGLE_OAUTH_SECRET: "must-not-leak",
 })
 
 interface Rig {
@@ -89,7 +89,7 @@ const rig = async (binary: string | undefined): Promise<Rig> => {
       const tool = tools.find((one) => one.name === name)
       if (tool === undefined || tool.kind !== "surface") throw new Error(`no tool ${name}`)
       return Schema.decodeUnknownEffect(tool.schema as unknown as Schema.Codec<unknown>)(args).pipe(
-        Effect.flatMap((decoded) => tool.call(undefined as never, decoded as never)),
+        Effect.flatMap((decoded) => tool.call(undefined as never, decoded as never, null)),
       )
     },
   }

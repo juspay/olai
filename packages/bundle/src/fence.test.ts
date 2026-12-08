@@ -570,7 +570,7 @@ describe("only the registry knows a plugin's name", () => {
    * harness, and a row keeps the features it promises under its own `e2e/` — so
    * what is left here is what the HARNESS itself stands on: kolu's and odu's
    * appliance doors (the fake padi and the fake run service the spawn stands
-   * on), mail's pair of fakes, the agent downloads row's stand-in index (what
+   * on), the google row's fake Google, the agent downloads row's stand-in index (what
    * that row publishes, and the variables a serve reads it through, are that
    * row's own statements), chat's panel constant, the six `/testids` doors
    * (which row draws one KIND of file is a question about six rows at once),
@@ -586,18 +586,18 @@ describe("only the registry knows a plugin's name", () => {
     tests: [
       "tests/support/engine_sentences.ts: olai-plugin-chat/testlib",
       "tests/support/hooks.ts: olai-plugin-agent-distro/testlib",
+      "tests/support/hooks.ts: olai-plugin-google/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-kolu/appliance/testlib",
-      "tests/support/hooks.ts: olai-plugin-mail/appliance/testlib",
       "tests/support/hooks.ts: olai-plugin-odu/appliance/testlib",
       "tests/support/storage_keys.ts: olai-plugin-alerts/keys",
       "tests/support/storage_keys.ts: olai-plugin-outlines/testlib",
-      "tests/support/workers.ts: olai-plugin-mail/appliance/testlib",
+      "tests/support/workers.ts: olai-plugin-google/appliance/testlib",
       "tests/support/world.ts: olai-plugin-agent-distro/testlib",
       "tests/support/world.ts: olai-plugin-csv/testids",
+      "tests/support/world.ts: olai-plugin-google/appliance/testlib",
       "tests/support/world.ts: olai-plugin-hypertext/testids",
       "tests/support/world.ts: olai-plugin-image/testids",
       "tests/support/world.ts: olai-plugin-kolu/appliance/testlib",
-      "tests/support/world.ts: olai-plugin-mail/appliance/testlib",
       "tests/support/world.ts: olai-plugin-markdown/testids",
       "tests/support/world.ts: olai-plugin-odu/appliance/testlib",
       "tests/support/world.ts: olai-plugin-outlines/testids",
@@ -631,7 +631,7 @@ describe("only the registry knows a plugin's name", () => {
    *  tables and declares no plugin, which is the boundary claim stated where a
    *  MANIFEST can fail it. */
   const TESTLIB_DECLARED: Readonly<Record<string, ReadonlyArray<string>>> = {
-    tests: ["olai-plugin-agent-distro", "olai-plugin-chat", "olai-plugin-kolu", "olai-plugin-mail", "olai-plugin-odu", "olai-plugin-outlines"],
+    tests: ["olai-plugin-agent-distro", "olai-plugin-chat", "olai-plugin-google", "olai-plugin-kolu", "olai-plugin-odu", "olai-plugin-outlines"],
     server: ["olai-plugin-git", "olai-plugin-identity", "olai-plugin-mcp", "olai-plugin-vault", "olai-plugin-web-app"],
   }
 
@@ -1324,8 +1324,8 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "nix/kolu.nix": ["claude", "claude#knob", "kolu", "mcp"],
     "// justfile": "kolu-deps names the framework pin; git/odu are tool names, files is a plugin word",
     justfile: ["git", "kolu", "odu", "files"],
-    "// default.nix": "kolu is the framework pin; pins is the bundle's fold vocabulary; the comments enumerate the wrapper-baked knobs (OLAI_ACP_*, OLAI_ODU_BIN, OLAI_HIMALAYA) so the wrap text explains itself",
-    "default.nix": ["claude#knob", "codex#knob", "pi#knob", "kolu", "odu#knob", "mail#knob"],
+    "// default.nix": "kolu is the framework pin; pins is the bundle's fold vocabulary; the comments enumerate the wrapper-baked knobs (OLAI_ACP_*, OLAI_ODU_BIN) so the wrap text explains itself",
+    "default.nix": ["claude#knob", "codex#knob", "pi#knob", "kolu", "odu#knob"],
     "// flake.nix": "the flake folds plugin Nix halves as flake outputs through the fold (kolu is the npins source name); the e2e shell names nixpkgs' `playwright-mcp` for the browsing row's live scenarios",
     "flake.nix": ["kolu", "mcp"],
     "// packages/bundle/default.nix": "the bundle fold names the framework's surface pin and the bundle's pin vocabulary",
@@ -1341,10 +1341,10 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "scripts/test-shard.sh": ["git", "odu", "files", "markdown"],
     "// shell.nix": "the dev shell carries OLAI_KOLU_HYDRATE / OLAI_KOLU_EXTERNALS — harness constants outside any plugin's `olai.knobs`; the vault's OSS_OLAI_VAULT workspace import does not match `OLAI_VAULT` and is not a knob spelling",
     "shell.nix": ["kolu"],
-    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; its comments name OLAI_HIMALAYA so the mail row's knob counts, and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of its",
-    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro", "kolu", "odu", "mail", "mail#knob", "files", "capture", "markdown"],
-    "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the mail row's door names travel beside it",
-    "packages/tests/support/workers.ts": ["git", "odu", "mail", "mail#knob"],
+    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`, `@google:`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of its",
+    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro", "kolu", "odu", "google", "files", "capture", "markdown"],
+    "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the google row's variable names travel beside it",
+    "packages/tests/support/workers.ts": ["git", "odu", "google"],
   }
 
   /** The word, spelled the way a path identifier or a variable is written. The

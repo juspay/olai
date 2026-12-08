@@ -11,6 +11,7 @@ import { expect, test } from "bun:test"
 import {
   CONDITION_TONE,
   CONDITION_WORDS,
+  conditionWords,
   conditionSaid,
   displayName,
   environmentValue,
@@ -36,9 +37,9 @@ const pluginHint = (plugin: BuiltPlugin, reports?: ReadonlyMap<string, RowReport
 }
 
 /** The few words beside a row's name, read the way the panel reads them. */
-const rowStatus = (plugin: BuiltPlugin, reports?: ReadonlyMap<string, RowReport>, needs = false): string | null => {
+const rowStatus = (plugin: BuiltPlugin, reports?: ReadonlyMap<string, RowReport>, needs: string | null = null): string | null => {
   const now = rowCondition(plugin, reports, needs)
-  return now === null ? null : CONDITION_WORDS[now.kind]
+  return now === null ? null : conditionWords(now)
 }
 
 
@@ -577,7 +578,7 @@ test("a row's short state is drawn only when it is not fine", () => {
   expect(rowStatus(live, new Map([["alpha", { state: "failed", fault: "x" }]]))).toBe("Failed in this tab")
   expect(rowStatus(live, new Map([["alpha/extra", { state: "waiting" }]]))).toBe("Starting in this tab")
   expect(rowStatus(live, new Map([["alphabet", { state: "failed" }]]))).toBeNull()
-  expect(rowStatus(live, new Map(), true)).toBe("Needs setup")
+  expect(rowStatus(live, new Map(), "Connect an account")).toBe("Connect an account")
   const shell: BuiltPlugin = { name: "shell", running: true, state: "running", browserOnly: true }
   expect(rowStatus(shell)).toBeNull()
   expect(rowStatus(shell, new Map([["other", { state: "running" }]]))).toBe("Starting in this tab")
@@ -608,7 +609,7 @@ test("an environment reading reads as a sentence and a secret says only whether 
  */
 test("only the rows whose own plugin asks for a person are filed under Needs you", () => {
   const sent = roster(["alpha", "beta"])
-  const groups = pluginGroups(sent, () => ({}), new Map(), (name) => name === "beta")
+  const groups = pluginGroups(sent, () => ({}), new Map(), (name) => name === "beta" ? "Connect an account" : null)
   expect(groups.map((group) => group.label)).toEqual([NEEDS_YOU, "alpha"])
   expect(groups[0]!.rows.map((row) => row.name)).toEqual(["beta"])
   expect(groups[0]!.needs).toBe(true)
@@ -619,12 +620,31 @@ test("only the rows whose own plugin asks for a person are filed under Needs you
 })
 
 /**
+ * ...AND THE WORDS BESIDE THE NAME ARE THE ROW'S OWN, not a word core keeps.
+ *
+ * The panel has no idea what a mail row is waiting for, so it draws whatever
+ * the face answered — one plugin may be asking for an account and the next for
+ * a command line tool, and a single fixed word would have said the same thing
+ * about both. A face that answers nothing is filed and drawn as it always was.
+ */
+test("a row's own words are what the panel draws, and nothing files nothing", () => {
+  const live: BuiltPlugin = { name: "alpha", running: true, state: "running" }
+  expect(rowStatus(live, new Map(), "Connect an account")).toBe("Connect an account")
+  expect(rowStatus(live, new Map(), "Install its command")).toBe("Install its command")
+  expect(rowStatus(live, new Map(), null)).toBeNull()
+  const sent = roster(["alpha", "beta"])
+  expect(pluginGroups(sent, () => ({}), new Map(), () => null).map((group) => group.label)).toEqual(["alpha", "beta"])
+  expect(pluginGroups(sent, () => ({}), new Map(), (name) => name === "beta" ? "Connect an account" : null)
+    .map((group) => group.label)).toEqual([NEEDS_YOU, "alpha"])
+})
+
+/**
  * A BUILD WITH NO FACES IS THE BUILD THERE ALWAYS WAS.
  *
  * Most rows have no plugin behind them that wanted to say anything, so the
  * reader's DEFAULT is the whole of what those panels get: no face, nobody
  * asking, and the grouping the panel has always drawn. A face that answers
- * `false` — loaded, drawn, and with nothing to ask for — lands on the same
+ * `null` — loaded, drawn, and with nothing to ask for — lands on the same
  * answer, which is the case a reader that consulted the face's EXISTENCE could
  * not tell apart from a face that is pleading.
  */
@@ -632,7 +652,7 @@ test("a build whose faces ask for nothing keeps the groups it always had", () =>
   const sent = roster(["alpha", "beta"])
   const absent = pluginGroups(sent, () => ({}))
   expect(absent.map((group) => group.label)).toEqual(["alpha", "beta"])
-  const loaded = pluginGroups(sent, () => ({}), new Map(), () => false)
+  const loaded = pluginGroups(sent, () => ({}), new Map(), () => null)
   expect(loaded.map((group) => group.label)).toEqual(["alpha", "beta"])
   expect(loaded.every((group) => !group.needs)).toBe(true)
 })
@@ -697,8 +717,8 @@ test("a row's condition is read once, and its words and tone are tables over it"
   expect(rowCondition(live, new Map<string, RowReport>([["alpha", { state: "waiting", missing: ["slots"] }]]))?.kind).toBe("tabStarting")
   expect(rowCondition({ ...live, browserOnly: true }, new Map<string, RowReport>([["beta", { state: "running" }]]))?.kind).toBe("tabStarting")
   expect(rowCondition({ ...live, browserOnly: true })).toBeNull()
-  expect(rowCondition(live, new Map(), true)?.kind).toBe("setup")
-  expect(conditionSaid({ kind: "setup" })).toBeNull()
+  expect(rowCondition(live, new Map(), "Connect an account")).toEqual({ kind: "setup", said: "Connect an account" })
+  expect(conditionSaid({ kind: "setup", said: "Connect an account" })).toBeNull()
   expect(rowCondition(only(row("waiting", undefined, ["deliveries"])))?.kind).toBe("blocked")
   expect(CONDITION_TONE[rowCondition(only(row("failed")))!.kind]).toBe("alarm")
 })

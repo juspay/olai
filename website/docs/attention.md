@@ -75,7 +75,7 @@ A plugin's message sits in the left column, as prose.[^machine] It shows one lin
 | --- | --- |
 | **wake on terminal activity · terminals from** an outline | a terminal claimed by an unfinished row of that outline has stopped and is waiting on a person ([kolu](plugins/kolu.md)) |
 | **wake on CI runs · runs from** an outline | a run claimed by those rows first fails, and again when it settles ([odu](plugins/odu.md)) |
-| **Alert on new mail · On** | mail arrives ([mail](plugins/mail.md)) |
+| **Alert on new mail · On** | mail arrives ([Google](plugins/google.md)) |
 
 </details>
 

@@ -117,6 +117,17 @@ When(
   },
 );
 
+/** A yes/no preference, pressed once: its switch, the plugins panel's own. */
+When(
+  "I flip the preference {string}",
+  async function (this: OlaiWorld, pref: string) {
+    await showPreferences(this.page);
+    const flip = preferenceKnob(this, pref).getByRole("switch");
+    await flip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.press(flip);
+  },
+);
+
 When(
   "I use the default for the preference {string}",
   async function (this: OlaiWorld, pref: string) {

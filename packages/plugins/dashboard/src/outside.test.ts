@@ -16,7 +16,7 @@ const reading = (now: Now) => outsideOf(now, CATALOGUE, TODAY, AS_OF)
 
 /** The verb's own answer, called the way a surface tool is called. */
 const answerOf = (tool: Tool) =>
-  tool.kind === "surface" ? tool.call(undefined as never, {} as never) : Effect.die(`${tool.name} is not a surface verb`)
+  tool.kind === "surface" ? tool.call(undefined as never, {} as never, null) : Effect.die(`${tool.name} is not a surface verb`)
 
 const SOURCES: Now["sources"] = [
   { plugin: "chat", key: "chat", said: "Chats", items: [

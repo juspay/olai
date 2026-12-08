@@ -2,7 +2,7 @@
  * supplies only a composed generation and opaque static write reservations. */
 import type { RootedSurfaceClients } from "@kolu/surface/client"
 import type { CommitRequest, CommitResult, PushResult } from "@olai/format"
-import { liveOps, type Directory, type Ops } from "@olai/ops"
+import { type CalledFrom, liveOps, type Directory, type Ops } from "@olai/ops"
 import type { TransportSurface } from "@olai/plugin-api/transport"
 import { clientsFor, type Row } from "./bundle.ts"
 import type { Reading } from "./live-client.ts"
@@ -16,6 +16,8 @@ export interface AgentBinding {
   readonly root: string
   readonly vintage: Effect.Effect<Vintage | undefined>
   readonly doorAt: () => RootedSurfaceClients
+  /** Which conversation this request comes from (`./tickets.ts`'s `callerAt`). */
+  readonly callerAt: () => CalledFrom | null
   /** WHAT THIS REQUEST'S CALLER MAY NOT CHANGE — `./tickets.ts`'s
    *  `readOnlyAt`, read on the request's own stack for `doorAt`'s reason. */
   readonly readOnly: () => ReadOnly | null
@@ -68,6 +70,7 @@ export const bindAgent = (options: {
       return directory ? Effect.map(directory.store.read("verified"), aged => aged.vintage) : Effect.succeed(undefined)
     }),
     doorAt: () => tickets.doorAt(panel()),
+    callerAt: () => tickets.callerAt(),
     readOnly: tickets.readOnlyAt,
     record: request => ops.commit(request, "mcp"),
     push: ops.push,

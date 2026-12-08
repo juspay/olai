@@ -134,7 +134,7 @@ import type { RowSettings } from "./rows.ts"
 import {
   type PluginPick,
   CONDITION_TONE,
-  CONDITION_WORDS,
+  conditionWords,
   conditionSaid,
   configurationFrozen,
   configurationLinkLabel,
@@ -228,7 +228,7 @@ export function Panel(props: {
     plugin,
     (name) => props.management.look(name),
     props.management.reports(),
-    (name) => rowFaces().get(name)?.needs() === true,
+    (name) => rowFaces().get(name)?.needs() ?? null,
   ), { equals: samePlace })))
   const groups = createMemo(() => groupPlaces(places().map((place) => place())), { equals: sameList })
   let element: HTMLElement | undefined
@@ -497,7 +497,7 @@ function PluginRow(props: {
   const shown = () => displayName(plugin(), look())
   // ...and the same for the row's condition, which is a fresh little object
   // saying the same word run after run.
-  const condition = createMemo(() => rowCondition(plugin(), props.panel.management.reports(), props.face?.needs() === true),
+  const condition = createMemo(() => rowCondition(plugin(), props.panel.management.reports(), props.face?.needs() ?? null),
     { equals: sameCondition })
   const copy = () => { const now = condition(); return now === null ? null : conditionSaid(now) }
   const tone = () => { const now = condition(); return now === null || CONDITION_TONE[now.kind] === undefined ? "" : `plugins-${CONDITION_TONE[now.kind]}` }
@@ -560,7 +560,7 @@ function PluginRow(props: {
             <span class="plugins-name-text">{shown()}</span>
           </button>
         </Show>
-        <Show when={condition()}>{now => <span class={`plugins-status ${tone()}`}>{CONDITION_WORDS[now().kind]}</span>}</Show>
+        <Show when={condition()}>{now => <span class={`plugins-status ${tone()}`}>{conditionWords(now())}</span>}</Show>
         <Switch label={enableLabel(shown())} on={strip().value === "on"} frozen={strip().frozen}
           session={session()} onPick={value => props.set(plugin().name, value)} />
       </div>

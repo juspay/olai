@@ -346,24 +346,28 @@ test("shared write tags retain only their active content cases on the MCP catalo
   })
 })
 
-
-test("mail advertises exactly twelve tools while running and withdraws them on every stop", async () => {
-  await withServing({ root: served(), plugins: ["vault", "ws", "mcp", "web-app", "chat", "mail"] }, async url => {
+test("google advertises exactly its eight Calendar, twelve Mail and six Drive and Docs tools while running and withdraws them on every stop", async () => {
+  await withServing({ root: served(), plugins: ["vault", "ws", "mcp", "web-app", "chat", "google"] }, async url => {
     const names = async () => {
       const response = await request(url)
       const body = await response.json()
-      return body.result.tools.map((tool: { name: string }) => tool.name).filter((name: string) => name.startsWith("mail_")).sort()
+      return body.result.tools.map((tool: { name: string }) => tool.name).filter((name: string) => name.startsWith("google_")).sort()
     }
-    const expected = ["archive", "attachment", "bulk", "draft", "draft_update", "inbox", "label", "read", "search", "thread", "trash", "untrash"].map(n => `mail_${n}`)
+    const expected = [
+      ...["create", "delete", "event", "events", "list", "respond", "search", "update"].map(n => `google_calendar_${n}`),
+      "google_docs_read",
+      ...["download", "file", "read", "recent", "search"].map(n => `google_drive_${n}`),
+      ...["archive", "attachment", "bulk", "draft", "draft_update", "inbox", "label", "read", "search", "thread", "trash", "untrash"].map(n => `google_mail_${n}`),
+    ]
     for (let round = 0; round < 2; round++) {
       expect(await names()).toEqual(expected)
-      await flip(url, "mail", false)
+      await flip(url, "google", false)
       expect(await names()).toEqual([])
-      await flip(url, "mail", true)
+      await flip(url, "google", true)
     }
     expect(await names()).toEqual(expected)
   })
-}, 30_000)
+})
 
 /**
  * A ROW'S SENTENCE LEAVES WITH THE ROW — the prose twin of the three verbs
@@ -423,8 +427,8 @@ const advertised = async (url: string): Promise<ReadonlyArray<{ readonly name: s
  * vanished there were the ones whose declarations were longest. That is a
  * correlation read off a real agy session, not a cause this suite has tested:
  * agy is not run here. The bound is held on the DESCRIPTION, and over the full
- * bundle — mail included, since that row is off by default and a subset serve
- * would never see its twelve verbs.
+ * bundle — google included, since that row is off by default and a subset
+ * serve would never see its twenty-six verbs.
  *
  * A tool whose description grows past the bound is not a style problem: it is
  * a tool an agent is never offered.
@@ -434,13 +438,13 @@ test("every advertised tool description fits the MCP host's size bound", async (
     root: served(),
     profile: "web",
     plugins: [
-      "vault", "ws", "mcp", "web-app", "chat", "mail", "outline-olai", "outlines",
+      "vault", "ws", "mcp", "web-app", "chat", "google", "outline-olai", "outlines",
       "markdown", "files", "capture", "trash", "search", "git", "vault-plugins", "youtube",
     ],
   }, async url => {
     const tools = await advertised(url)
-    // A serve that lost the mail or youtube row would pass this test for the wrong reason.
-    expect(tools.some(tool => tool.name === "mail_bulk")).toBe(true)
+    // A serve that lost the google or youtube row would pass this test for the wrong reason.
+    expect(tools.some(tool => tool.name === "google_mail_bulk")).toBe(true)
     expect(tools.some(tool => tool.name === "youtube_captions")).toBe(true)
     const over = tools
       .map(tool => ({ name: tool.name, bytes: Buffer.byteLength(tool.description ?? "", "utf8") }))

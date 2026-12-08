@@ -1490,6 +1490,9 @@ export default definePlugin({
               ...nodeAgents.readOnlyKeys().map((key) => ({ key, says: RESTRICTION })),
             ],
             "chat-agent",
+            // THE CONVERSATION A CALL UNDER THIS TICKET COMES FROM: the seat's
+            // item, so a tool can say something back to it later.
+            itemOf(node),
             // ...AND WHERE IT MAY WRITE WHILE A PASS IS TIDYING THIS NODE. The
             // pass's turn is the one moment this session's writes are not its
             // own to choose: an injected row can talk an unattended turn with

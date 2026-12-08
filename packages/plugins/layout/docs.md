@@ -53,7 +53,7 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^name]: A screen reader reads the dot as `Status: all good`, or as `Status: ` followed by each piece of news in the words of the plugin that reported it, joined by ` · `, alarms first.
 
-[^rows]: A plugin's report is a line in the same list: git's Commit line, [kolu.md](kolu.md), [odu.md](odu.md), [mail.md](mail.md), [xyne-spaces.md](xyne-spaces.md). Lines stand worst first: alarms, then notices, then healthy, then quiet. Within one colour the connection comes first and the rest follow the order their plugins started in. The order updates as you watch, so a line whose colour changes moves, and `Tab` walks the lines in the order you see.
+[^rows]: A plugin's report is a line in the same list: git's Commit line, [kolu.md](kolu.md), [odu.md](odu.md), [google.md](google.md), [xyne-spaces.md](xyne-spaces.md). Lines stand worst first: alarms, then notices, then healthy, then quiet. Within one colour the connection comes first and the rest follow the order their plugins started in. The order updates as you watch, so a line whose colour changes moves, and `Tab` walks the lines in the order you see.
 
 [^votes]: Switching a plugin off takes its line away, and takes its colour out of the count for the dot, in the same step; an open list redraws without it. So a dot that is not green always has a line of exactly its colour under it.
 

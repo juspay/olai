@@ -98,12 +98,15 @@ export type RowCondition =
   | { readonly kind: "blocked"; readonly missing: ReadonlyArray<string> }
   | { readonly kind: "tabFailed"; readonly parts: ReadonlyArray<TabPart> }
   | { readonly kind: "tabStarting"; readonly parts: ReadonlyArray<TabPart> }
-  | { readonly kind: "setup" }
+  /** The row's own plugin answered with words for what it needs; `said` is
+   *  those words verbatim, and they are what the panel draws beside the name
+   *  (`./slots.ts`'s `PluginsRowFace.needs`). */
+  | { readonly kind: "setup"; readonly said: string }
 
 export const rowCondition = (
   plugin: BuiltPlugin,
   reports: ReadonlyMap<string, RowReport> = new Map(),
-  needs = false,
+  needs: string | null = null,
 ): RowCondition | null => {
   switch (pluginState(plugin)) {
     case "failed":
@@ -124,7 +127,7 @@ export const rowCondition = (
       if (parts.some(({ report }) => report.state === "failed")) return { kind: "tabFailed", parts }
       if (parts.length > 0 || (plugin.browserOnly && reports.size > 0 && reports.get(plugin.name)?.state !== "running"))
         return { kind: "tabStarting", parts }
-      return needs ? { kind: "setup" } : null
+      return needs === null ? null : { kind: "setup", said: needs }
     }
     default:
       return null
@@ -144,21 +147,28 @@ export const sameCondition = (a: RowCondition | null, b: RowCondition | null): b
     return a.parts.length === other.length
       && a.parts.every((part, at) => part.component === other[at]!.component && part.report === other[at]!.report)
   }
+  if (a.kind === "setup") return a.said === (b as typeof a).said
   return true
 }
 
 type ConditionKind = RowCondition["kind"]
 
-/** THE ROW'S STATE IN A FEW WORDS, beside its name at rest. */
-export const CONDITION_WORDS: { readonly [K in ConditionKind]: string } = {
+/** THE ROW'S STATE IN A FEW WORDS, beside its name at rest — every kind the
+ *  ROSTER can read. A `setup` row is not here: its words are its own plugin's
+ *  (`./slots.ts`'s `PluginsRowFace.needs`), carried on the condition itself,
+ *  which is what {@link conditionWords} reads. */
+export const CONDITION_WORDS: { readonly [K in Exclude<ConditionKind, "setup">]: string } = {
   failed: "Failed",
   pending: "Needs approval",
   starting: "Starting…",
   blocked: "Can't start",
   tabFailed: "Failed in this tab",
   tabStarting: "Starting in this tab",
-  setup: "Needs setup",
 }
+
+/** The few words the panel draws beside a row's name, from either source. */
+export const conditionWords = (condition: RowCondition): string =>
+  condition.kind === "setup" ? condition.said : CONDITION_WORDS[condition.kind]
 
 /** How the words are coloured: a fault is an alarm, a wait is in progress. */
 export const CONDITION_TONE: { readonly [K in ConditionKind]: "alarm" | "doing" | undefined } = {
@@ -354,9 +364,9 @@ export const samePlace = (a: RowPlace, b: RowPlace): boolean =>
 const needsYou = (
   plugin: BuiltPlugin,
   reports: ReadonlyMap<string, RowReport>,
-  needs: (plugin: string) => boolean,
+  needs: (plugin: string) => string | null,
 ): boolean => {
-  if (needs(plugin.name)) return true
+  if (needs(plugin.name) !== null) return true
   const state = pluginState(plugin)
   if (state === "failed" || state === "pending" || state === "waiting") return true
   for (const [name, report] of reports) {
@@ -376,7 +386,7 @@ export const rowPlace = (
   plugin: BuiltPlugin,
   look: (name: string) => PluginLook,
   reports: ReadonlyMap<string, RowReport> = new Map(),
-  needs: (plugin: string) => boolean = () => false,
+  needs: (plugin: string) => string | null = () => null,
 ): RowPlace => {
   const seen = look(plugin.name)
   return {
@@ -455,7 +465,7 @@ export const pluginGroups = (
   roster: PluginRoster,
   look: (name: string) => PluginLook,
   reports: ReadonlyMap<string, RowReport> = new Map(),
-  needs: (plugin: string) => boolean = () => false,
+  needs: (plugin: string) => string | null = () => null,
 ): ReadonlyArray<PluginGroup> =>
   groupPlaces(pluginRows(roster).map((plugin) => rowPlace(plugin, look, reports, needs)))
 

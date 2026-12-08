@@ -177,7 +177,7 @@ An agent that dies says so at the bottom of the conversation, in the word the ag
 
 | Server | What it brings | When it arrives |
 | --- | --- | --- |
-| `olai` | the outline, document and Trash tools above, plus the [mail](plugins/mail.md) and [YouTube](plugins/youtube.md) tools | always |
+| `olai` | the outline, document and Trash tools above, plus the [Google](plugins/google.md) and [YouTube](plugins/youtube.md) tools | always |
 | `kolu` | the terminals this host's [kolu](plugins/kolu.md) daemon is running | when the daemon answers |
 | `odu` | the run commands of [odu](plugins/odu.md), such as `run_start` and `run_wait` | when `odu` on the server's path answers |
 | `browser` | the [browsing](plugins/browsing.md) plugin's Playwright tools, which drive the browser olai runs for this directory | when its executable answers the probe |

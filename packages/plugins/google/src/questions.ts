@@ -1,0 +1,436 @@
+/**
+ * THE CALLS, AND GOOGLE'S QUESTIONS WAITING FOR THE PERSON.
+ *
+ * Every tool call passes through {@link Google.call}. A call happens only when
+ * an agent calls a tool: connecting, refreshing and idling make none.
+ *
+ * ## A question
+ *
+ * When Google answers a call with a question (`resultType: "input_required"`),
+ * the tool refuses with one sentence, and the question waits here: the tool
+ * name, the arguments and Google's `requestState` stay on the server, and the
+ * browser is shown only an id, the tool, Google's message, Google's question,
+ * Google's choices and the choice made ({@link Question}).
+ *
+ * A QUESTION BELONGS TO ONE CALL TO GOOGLE: the tool server, Google's tool
+ * name and the arguments (Google binds its state to exactly those). A
+ * different call never removes it, so two threads sent to Trash are two
+ * questions, each answered on its own. A choice is stored with its question
+ * and sends nothing to Google. The same call again carries it to Google and
+ * removes the question, so a write happens once, on the agent's own call, and
+ * never twice; before a choice, the same call is told it still waits. If
+ * Google asks again about a call that already waits, the newer state replaces
+ * the older. **Withdraw** clears a stored choice; **Dismiss** removes the
+ * question and sends nothing. A lapsed or refused state is answered by calling
+ * again without it, which shows Google's new question. olai's tool name is
+ * kept only for the person to read on the line.
+ *
+ * At most {@link MAX_QUESTIONS} wait at once; past that a call that would add
+ * one is refused in a sentence. All of it is memory: it goes when the plugin
+ * stops.
+ *
+ * ## Google refusing a service
+ *
+ * A 403 from a tool server (an MCP API the client's project has not enabled, a
+ * quota) or from a Google API is about the service, not the call. It is kept
+ * by server, in Google's own words, and published for the Google line, until a
+ * call to that server is answered or the connection changes. Any other HTTP
+ * failure (a 503, a 429, a malformed request) is that call's alone and leaves
+ * nothing behind. Either way the call is refused with Google's words.
+ *
+ * ## Tokens
+ *
+ * The access token comes from the account machine. An answer of HTTP 401 is
+ * one refresh and one repeat; a second 401 is a refusal.
+ */
+
+import { randomUUID } from "node:crypto"
+
+import { Effect, Semaphore } from "effect"
+
+import type { AccountMachine } from "./account.ts"
+import { answerOf, callRequest, contentOf, rejectedSaid, type Answer, type Choice, sentenceOf } from "./caller.ts"
+import type { Google as Endpoints } from "./oauth.ts"
+import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
+import { type AgentItem, itemKey } from "@olai/format"
+import type { CalledFrom } from "@olai/ops"
+
+import type { Account, Question, ServerRefusal } from "./wire.ts"
+
+/** How many questions may wait at once. */
+export const MAX_QUESTIONS = 20
+
+/** How many calls to Google run at once; the rest wait their turn. */
+export const CONCURRENT_CALLS = 4
+
+/** What a call returns: Google's answer, read once ({@link contentOf}). */
+export type Result = Readonly<Record<string, unknown>>
+
+/** One tool call, as the tool hands it over. */
+export interface Asking {
+  /** olai's tool name, which the line shows: `google_calendar_create`. */
+  readonly tool: string
+  /** The tool server's host label: `calendarmcp`. */
+  readonly host: string
+  /** Google's tool name: `create_event`. */
+  readonly name: string
+  readonly arguments: Readonly<Record<string, unknown>>
+  /** The permissions Google's page says the tool accepts, any one of them. */
+  readonly accepts: ReadonlyArray<string>
+  /** The words the refusal uses for the service: `Calendar`. */
+  readonly service: string
+  /** A FILE'S BYTES: the request has {@link DOWNLOAD}, not thirty seconds, and
+   *  running out of it is {@link SAID.slow}. */
+  readonly download?: true
+  /** The conversation the agent's call came from, told when the person answers
+   *  Google's question about it; absent or `null` for a call from none (the
+   *  loopback door, the mail alert's own look). */
+  readonly caller?: CalledFrom | null
+}
+
+/** The sentences a call can be refused with, so tests and faces read one spelling. */
+/** A call Google asks about, newly or still: where the question is, and that the agent stops. */
+const ASKING = "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn"
+const STILL = "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn"
+/** What comes next: the agent calls again by itself, or a conversation is told (`TOLD`). */
+const AGAIN = "; once they have answered, make the same call again with the same arguments."
+const WILL_TELL = ": olai will tell you in this conversation, naming this answer's `question`, once they have answered."
+
+export const SAID = {
+  noAccount: "No Google account is connected. The person connects one on the Google line in olai's Plugins panel.",
+  asked: `${ASKING}${AGAIN}`,
+  waiting: `${STILL}${AGAIN}`,
+  /** The same two, for a call from a conversation, which olai tells once the person answers. */
+  askedWillTell: `${ASKING}${WILL_TELL}`,
+  waitingWillTell: `${STILL}${WILL_TELL}`,
+  tooMany: `${MAX_QUESTIONS} of Google's questions are already waiting for the person on the Google line in olai's Plugins panel. Ask them to answer those first.`,
+  expired: "Google did not accept olai's sign-in for this call. The person presses Reconnect on the Google line in olai's Plugins panel.",
+  slow: "The file took longer than five minutes to arrive from Google, so olai stopped and saved nothing.",
+} as const
+
+/** WHAT A CONVERSATION IS TOLD when the person settles Google's question about
+ *  its call: the agent then makes the call again, or leaves it. */
+export const TOLD = {
+  answered: (id: string, tool: string, label: string): string =>
+    `The person answered Google's question \`${id}\` about \`${tool}\`: ${label}. Make the same call again now, with the same arguments.`,
+  dismissed: (id: string, tool: string): string =>
+    `The person dismissed Google's question \`${id}\` about \`${tool}\`. The call did not run; do not repeat it unless they ask.`,
+} as const
+
+/** A request with no whole answer, said: a download past its five minutes took
+ *  too long, and anything else could not reach Google. */
+const unreachedSaid = (unreached: Unreached, download: true | undefined): string =>
+  unreached.late && download ? SAID.slow : `Google could not be reached: ${unreached.reason}`
+
+/** WHY NO CALL CAN BE MADE, from the account's own reading, so a tool says what
+ *  the Google line says: no account, a sign-in Google stopped accepting (its
+ *  own reason, and Reconnect), or a wait while olai tries again by itself. */
+export const unusable = (account: Account): string => {
+  const why = account.reason === null ? "" : ` (${account.reason})`
+  if (account.status === "absent") return SAID.noAccount
+  if (account.status === "fault" && !account.retrying) {
+    return `Google stopped accepting olai's sign-in${why}. The person presses Reconnect on the Google line in olai's Plugins panel.`
+  }
+  return `Google cannot be reached right now${why}, and olai is trying again by itself. Make the same call again in a while.`
+}
+
+/** The sentence for a permission Google did not grant. */
+export const notGranted = (service: string): string =>
+  `Google did not grant olai the permission ${service} needs. The person presses Reconnect on the Google line in olai's Plugins panel and ticks it.`
+
+export class Refused {
+  readonly _tag = "Refused"
+  /** `call` when Google answered this one call with an error (a thread it does
+   *  not hold, a value it would not take): the same call on something else may
+   *  still work. Every other refusal (no account, no permission, Google out of
+   *  reach, the plugin stopping) would refuse the next call too.
+   *
+   *  `question` is the id of Google's question that stopped the call: nothing
+   *  failed, and the tool's reply says so (`./tools.ts`). A tool making several
+   *  calls stops at it all the same. */
+  constructor(readonly reason: string, readonly about: "call" | "all" = "all", readonly question?: string) {}
+}
+
+interface Waiting {
+  readonly id: string
+  readonly asking: Asking
+  /** The call to Google as one string — server, tool and arguments — to recognise it again. */
+  readonly key: string
+  readonly message: string
+  readonly question: string
+  readonly choices: ReadonlyArray<Choice>
+  readonly requestState: string
+  chosen: string | null
+  /** The conversations whose calls this question stopped, one each, by item. */
+  readonly askers: Map<string, AgentItem>
+}
+
+/** Add the conversation a call came from to those a question stopped. */
+const asker = (askers: Map<string, AgentItem>, caller: CalledFrom | null | undefined): void => {
+  if (caller != null) askers.set(itemKey(caller.about), caller.about)
+}
+
+export interface Google {
+  readonly call: (asking: Asking) => Effect.Effect<Result, Refused>
+  /** THE ONE DIRECT API CALL: a `GET` of `path` on a Google API's own origin,
+   *  with the same token, the same 401 rule and the same bound as a tool
+   *  call. Answers the JSON body of a 2xx; anything else is a refusal in
+   *  Google's words. */
+  readonly get: (asking: { readonly host: string; readonly path: string; readonly accepts: ReadonlyArray<string>; readonly service: string; readonly download?: true }) => Effect.Effect<unknown, Refused>
+  /** The person's choice, stored and not sent. */
+  readonly answer: (id: string, choice: string) => Effect.Effect<void, Refused>
+  /** Clear a stored choice. */
+  readonly withdraw: (id: string) => Effect.Effect<void, Refused>
+  /** Remove a question, sending nothing to Google. */
+  readonly dismiss: (id: string) => Effect.Effect<void, Refused>
+  /** Remove every question and every server refusal: the connection they were met under is gone. */
+  readonly forget: () => void
+  /** What the browser is shown. */
+  readonly current: () => ReadonlyArray<Question>
+  /** What Google refused a service with, one per server, in Google's words. */
+  readonly refusals: () => ReadonlyArray<ServerRefusal>
+}
+
+/** The same JSON whatever order the keys were written in. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, held: unknown) =>
+    typeof held === "object" && held !== null && !Array.isArray(held)
+      ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : held)
+
+/** ONE CALL TO GOOGLE, as one string: the server, Google's tool and the arguments. */
+const callKey = (asking: Pick<Asking, "host" | "name" | "arguments">): string =>
+  canonical([asking.host, asking.name, asking.arguments])
+
+export const makeGoogle = (inputs: {
+  readonly machine: Pick<AccountMachine, "bearer" | "current" | "granted" | "renew">
+  readonly endpoints: Endpoints
+  readonly post: Poster
+  readonly paint: (questions: ReadonlyArray<Question>) => void
+  readonly report: (refusals: ReadonlyArray<ServerRefusal>) => void
+  /** Say `text` in the conversation seated on `about`; a conversation that is
+   *  gone is an ordinary absence, not a failure. */
+  readonly tell: (about: AgentItem, text: string) => Effect.Effect<void>
+}): Google => {
+  const { machine, endpoints, post, paint, report, tell } = inputs
+  /** Tell every conversation the question stopped. */
+  const told = (one: Waiting, text: string): Effect.Effect<void> =>
+    Effect.forEach([...one.askers.values()], (about) => tell(about, text), { discard: true })
+  const waiting: Waiting[] = []
+  /** Google's refusal of a server, by its host label, until a call there goes through. */
+  const rejected = new Map<string, ServerRefusal>()
+  const refusals = (): ReadonlyArray<ServerRefusal> => [...rejected.values()]
+  /** ONLY A 403 SAYS THE SERVICE IS CLOSED TO THIS CLIENT (an API not enabled,
+   *  a quota): anything else, such as a 503, a 429 or a 404 for a vanished
+   *  attachment, is that call's failure and leaves nothing behind. */
+  const rejectedBy = (asking: Pick<Asking, "host" | "service">, status: number, message: string): void => {
+    if (status !== 403) return
+    rejected.set(asking.host, { service: asking.service, status, message })
+    report(refusals())
+  }
+  const heard = (host: string): void => {
+    if (rejected.delete(host)) report(refusals())
+  }
+  const running = Semaphore.makeUnsafe(CONCURRENT_CALLS)
+  let serial = 0
+
+  const shown = (): ReadonlyArray<Question> =>
+    waiting.map((one) => ({
+      id: one.id,
+      tool: one.asking.tool,
+      message: one.message,
+      question: one.question,
+      choices: one.choices.map((choice) => ({ ...choice })),
+      chosen: one.chosen,
+    }))
+
+  const publish = (): void => paint(shown())
+
+  const drop = (one: Waiting): void => {
+    const at = waiting.indexOf(one)
+    if (at >= 0) waiting.splice(at, 1)
+  }
+
+  /** One POST, read. A transport failure is a sentence, not a defect. */
+  const send = (asking: Asking, token: string, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer> => {
+    if (endpoints.kind === "refused") return Effect.succeed({ kind: "refused", reason: endpoints.reason })
+    const url = endpoints.endpoints.tools(asking.host)
+    const { headers, body } = callRequest(token, { id: ++serial, name: asking.name, arguments: asking.arguments, ...(answer === undefined ? {} : { answer }) })
+    return sent(post, { url, headers, body }, asking.download ? DOWNLOAD : DEADLINE).pipe(
+      Effect.map(answerOf),
+      Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: unreachedSaid(unreached, asking.download) })),
+    )
+  }
+
+  /** WITH THE ACCESS TOKEN: an answer `stale` says Google did not accept (HTTP
+   *  401) is one refresh and one repeat; a second is {@link SAID.expired}. */
+  const fresh = <A>(run: (token: string) => Effect.Effect<A, Refused>, stale: (answer: A) => boolean): Effect.Effect<A, Refused> =>
+    Effect.gen(function*() {
+      const token = machine.bearer()
+      if (token === undefined) return yield* Effect.fail(new Refused(unusable(machine.current())))
+      const first = yield* run(token)
+      if (!stale(first)) return first
+      const renewed = yield* machine.renew(token)
+      if (renewed === undefined) return yield* Effect.fail(new Refused(SAID.expired))
+      const again = yield* run(renewed)
+      if (stale(again)) return yield* Effect.fail(new Refused(SAID.expired))
+      return again
+    })
+
+  const sendFresh = (asking: Asking, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer, Refused> =>
+    fresh((token) => send(asking, token, answer), (one) => one.kind === "expired")
+
+  /** What a final answer means for the tool. */
+  const settle = (asking: Asking, key: string, answer: Answer): Effect.Effect<Result, Refused> => {
+    // The server answered this call itself, so whatever it refused before is past.
+    if (answer.kind === "complete" || answer.kind === "question" || answer.kind === "error") heard(asking.host)
+    switch (answer.kind) {
+      case "complete":
+        return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
+      case "question": {
+        // ASKED AGAIN ABOUT A CALL THAT ALREADY WAITS: the newer state replaces
+        // the older, and keeps the conversations the older one stopped.
+        const older = waiting.find((one) => one.key === key)
+        if (older !== undefined) drop(older)
+        const askers = new Map(older?.askers)
+        asker(askers, asking.caller)
+        if (waiting.length >= MAX_QUESTIONS) {
+          publish()
+          return Effect.fail(new Refused(SAID.tooMany))
+        }
+        // AN ID NO OTHER QUESTION EVER HAD: a reply stored under an old call
+        // names its question by this id, and after a restart a counter would
+        // hand the same id to another call's question.
+        const id = `q-${randomUUID()}`
+        waiting.push({
+          id,
+          asking,
+          key,
+          message: answer.asked.message,
+          question: answer.asked.question,
+          choices: answer.asked.choices,
+          requestState: answer.asked.requestState,
+          chosen: null,
+          askers,
+        })
+        publish()
+        return Effect.fail(new Refused(asking.caller == null ? SAID.asked : SAID.askedWillTell, "all", id))
+      }
+      case "rejected":
+        rejectedBy(asking, answer.status, answer.message)
+        return Effect.fail(new Refused(rejectedSaid(answer.status, answer.message)))
+      case "expired":
+        return Effect.fail(new Refused(SAID.expired))
+      case "error":
+      case "refused":
+        return Effect.fail(new Refused(answer.reason))
+    }
+  }
+
+  /** Refuse before any request when there is no account or no permission. */
+  const admitted = (accepts: ReadonlyArray<string>, service: string): Effect.Effect<void, Refused> => {
+    if (machine.bearer() === undefined) return Effect.fail(new Refused(unusable(machine.current())))
+    const granted = new Set(machine.granted().split(/\s+/).filter(Boolean))
+    return accepts.some((scope) => granted.has(scope)) ? Effect.void : Effect.fail(new Refused(notGranted(service)))
+  }
+
+  const call = (asking: Asking): Effect.Effect<Result, Refused> =>
+    running.withPermit(Effect.gen(function*() {
+      yield* admitted(asking.accepts, asking.service)
+      const key = callKey(asking)
+      const held = waiting.find((one) => one.key === key)
+      if (held !== undefined) {
+        if (held.chosen === null) {
+          asker(held.askers, asking.caller)
+          return yield* Effect.fail(new Refused(asking.caller == null ? SAID.waiting : SAID.waitingWillTell, "all", held.id))
+        }
+        // CARRIED, AND SPENT: the question leaves before the call goes out, so
+        // two identical calls in flight cannot both carry the one answer.
+        drop(held)
+        publish()
+        const carried = yield* sendFresh(asking, { requestState: held.requestState, choice: held.chosen })
+        // A lapsed or refused state: call again without it, which shows Google's new question.
+        const answer = carried.kind === "error" ? yield* sendFresh(asking) : carried
+        return yield* settle(asking, key, answer)
+      }
+      return yield* settle(asking, key, yield* sendFresh(asking))
+    }))
+
+  const get: Google["get"] = (asking) =>
+    running.withPermit(Effect.gen(function*() {
+      yield* admitted(asking.accepts, asking.service)
+      if (endpoints.kind === "refused") return yield* Effect.fail(new Refused(endpoints.reason))
+      const url = `${endpoints.endpoints.api(asking.host)}${asking.path}`
+      const answered = yield* fresh(
+        (token) =>
+          Effect.mapError(
+            sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, asking.download ? DOWNLOAD : DEADLINE),
+            (unreached) => new Refused(unreachedSaid(unreached, asking.download)),
+          ),
+        (one) => one.status === 401,
+      )
+      let body: unknown
+      try {
+        body = JSON.parse(answered.body)
+      } catch {
+        body = undefined
+      }
+      if (answered.status < 200 || answered.status >= 300) {
+        const error = typeof body === "object" && body !== null && "error" in body ? body.error : undefined
+        const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : `HTTP ${answered.status}`
+        rejectedBy(asking, answered.status, message)
+        return yield* Effect.fail(new Refused(`Google refused: ${message}`))
+      }
+      heard(asking.host)
+      if (body === undefined) return yield* Effect.fail(new Refused("Google answered something olai cannot read"))
+      return body
+    }))
+
+  const find = (id: string): Effect.Effect<Waiting, Refused> => {
+    const one = waiting.find((held) => held.id === id)
+    return one === undefined ? Effect.fail(new Refused("That question is no longer waiting.")) : Effect.succeed(one)
+  }
+
+  return {
+    call,
+    get,
+    answer: (id, choice) =>
+      Effect.flatMap(find(id), (one) => {
+        const offered = one.choices.find((each) => each.value === choice)
+        if (offered === undefined) return Effect.fail(new Refused("Google did not offer that choice."))
+        return Effect.andThen(
+          Effect.sync(() => {
+            one.chosen = choice
+            publish()
+          }),
+          told(one, TOLD.answered(one.id, one.asking.tool, offered.label)),
+        )
+      }),
+    withdraw: (id) =>
+      Effect.flatMap(find(id), (one) =>
+        Effect.sync(() => {
+          one.chosen = null
+          publish()
+        })),
+    forget: () => {
+      if (rejected.size > 0) {
+        rejected.clear()
+        report(refusals())
+      }
+      if (waiting.length === 0) return
+      waiting.splice(0)
+      publish()
+    },
+    dismiss: (id) =>
+      Effect.flatMap(find(id), (one) =>
+        Effect.andThen(
+          Effect.sync(() => {
+            drop(one)
+            publish()
+          }),
+          told(one, TOLD.dismissed(one.id, one.asking.tool)),
+        )),
+    current: shown,
+    refusals,
+  }
+}

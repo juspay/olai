@@ -35,6 +35,7 @@ const served = (readOnly: () => ReadOnly | null): Served => ({
   vintage: Effect.succeed(undefined),
   doorAt: () => ({ clients: {} } as unknown as RootedSurfaceClients),
   readOnly,
+  callerAt: () => null,
   record: () => Effect.succeed({} as never),
   push: Effect.succeed({} as never),
 })

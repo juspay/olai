@@ -54,7 +54,7 @@ import {
   stampOf,
 } from "@olai/format"
 import { isStale, type Vintage } from "@olai/store"
-import { landed, type Acting, type Applied, type Asking, type Planning, type Running, type Tool } from "@olai/ops"
+import { landed, type Acting, type Applied, type Asking, type CalledFrom, type Planning, type Running, type Tool } from "@olai/ops"
 import { type BespokeTool, scopedToolName, ToolFailure, type ToolInputSchema } from "@kolu/surface-mcp"
 import { Effect, Result, Schema } from "effect"
 import type { ReadOnly } from "@olai/plugin-api/services"
@@ -192,7 +192,7 @@ export const bespokeFrom = (
           ))
         }
         const door = at.doorAt()
-        const said = answer(tool, doorOver(door, rows, at), door, owner, scopedToolName(owner, tool.name), args, at.login())
+        const said = answer(tool, doorOver(door, rows, at), door, owner, scopedToolName(owner, tool.name), args, at.login(), at.callerAt())
         if (tool.kind !== "read") return Effect.map(said, (it) => named(it, at.root))
         // THE AGE IS ESTABLISHED FIRST, and that order is the honest one: the
         // look happens, then the read runs against a set that is at least as
@@ -253,6 +253,9 @@ export interface Served {
    *  a face with no ticket gets the panel bundle, which is the same answer it
    *  always got. */
   readonly doorAt: () => RootedSurfaceClients
+  /** WHICH CONVERSATION THIS REQUEST COMES FROM, or nobody's: read on the
+   *  request's own stack, as `doorAt` is, and handed to a row's own verb. */
+  readonly callerAt: () => CalledFrom | null
   /**
    * ...AND WHAT IT MAY NOT CHANGE OUTSIDE THE VAULT — the restriction on this
    * request's ticket, or `null` for every ordinary caller
@@ -533,6 +536,7 @@ const answer = (
   called: string,
   args: unknown,
   login: string | null,
+  caller: CalledFrom | null,
 ): Effect.Effect<unknown, ToolFailure> =>
   Effect.mapError(
     tool.kind === "write"
@@ -566,7 +570,7 @@ const answer = (
         const client = clientAt(bundle, owner)
         return client === undefined
           ? Effect.die(new Error(`the row "${owner}" is not standing`))
-          : tool.call(client as never, args as never)
+          : tool.call(client as never, args as never, caller)
       })
       : tool.ask(door, args as never),
     (failure: OpFailure) => refusal(called, failure),

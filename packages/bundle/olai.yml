@@ -187,15 +187,16 @@
   label: Xyne Spaces
   disabled: true
 # OFF BY DEFAULT for the same reason, and it is the row that made the reason
-# general rather than about Spaces: a Gmail account needs an OAuth client this
-# machine may not have, and the plugin reads a MESSAGE STORE — a bar nobody asked
-# for, over somebody's whole mailbox. The row still declares the four
-# environment doors it wants, so a person learns what to set before switching it
-# on, and a policy selecting only mail is what turns it on.
-- id: mail
-  name: olai-plugin-mail/server
+# general rather than about Spaces: a Google account needs an OAuth client this
+# machine may not have, and the plugin reads somebody's calendar and their
+# MESSAGE STORE — a bar nobody asked for, over somebody's whole mailbox. The
+# row still declares its three environment variables, so a person learns what
+# to set before switching it on, and a policy selecting only google is what
+# turns it on.
+- id: google
+  name: olai-plugin-google/server
   section: Connections
-  label: Mail
+  label: Google
   disabled: true
 # ON FROM THE START, unlike the two above: reading a public video needs no
 # secret and no account. Its two tools leave with the row when it is off.

@@ -13,7 +13,7 @@ repo=$(cd ../.. && pwd)
 public="$repo/website/public"
 what=${1:-all}
 
-unset PADI_SOCKET OLAI_MAIL_OAUTH_CLIENT OLAI_MAIL_OAUTH_SECRET GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+unset PADI_SOCKET OLAI_GOOGLE_OAUTH_CLIENT OLAI_GOOGLE_OAUTH_SECRET OLAI_GOOGLE_ENDPOINT GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 root=""
 stop() {
@@ -83,7 +83,7 @@ tour() {
     XDG_CACHE_HOME="$root/cache" \
     XDG_RUNTIME_DIR="$root/runtime" \
     ODU_WEB_ORIGIN=http://127.0.0.1:1 \
-    OLAI_ACP_CODEX= OLAI_ACP_PI= OLAI_HIMALAYA= \
+    OLAI_ACP_CODEX= OLAI_ACP_PI= \
     OLAI_HOSTNAME=laptop \
     AGENT="$PWD/tour-agent.ts" \
     CLAUDE="$PWD/../plugins/claude/e2e/fake/claude" \

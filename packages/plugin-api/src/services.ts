@@ -1763,6 +1763,11 @@ export interface Tools {
    * `writer` is the session provider’s attribution, validated by the host’s
    * ledger vocabulary; the transport does not choose a plugin’s name.
    *
+   * `about` is the item the session is seated on: the conversation a call
+   * under this bearer comes from. A tool is handed it with each call, in the
+   * open (`@olai/ops`' `CalledFrom`), so a plugin can say something back to the
+   * conversation that asked; it is forgotten with the ticket.
+   *
    * `release` is the session's own teardown, and it is the whole point of the
    * ticket being a value: reaping a node scope drops its MCP footprint in the
    * same breath rather than leaving a bearer alive for a session that is gone.
@@ -1770,6 +1775,7 @@ export interface Tools {
   readonly ticket: (
     forbidden: () => ReadonlyArray<Forbidden>,
     writer: string,
+    about: AgentItem,
     /** WHERE THIS SESSION'S WRITES MAY LAND, read per call: absent is the
      *  ordinary rule — the whole vault — and a value is a fence somebody raised
      *  for the span of their own work. Structurally `@olai/ops`' `Confinement`,
@@ -2030,6 +2036,7 @@ export interface PluginsConfig {
   readonly ticketFor?: (
     forbidden: () => ReadonlyArray<Forbidden>,
     writer: string,
+    about: AgentItem,
     confined?: () => { readonly under: string; readonly says: string } | null,
     readOnly?: () => ReadOnly | null,
   ) => MintedTicket | null
@@ -2287,7 +2294,7 @@ export const openPlugins = (
       // with no MCP face seats a session with no remaining write rule, which is
       // the state it was already in ({@link PluginsConfig.ticketFor}).
       advertised: (server, tool) => config.advertisedFor?.(server, tool) ?? null,
-      ticket: (forbidden, writer, confined, readOnly) => config.ticketFor?.(forbidden, writer, confined, readOnly) ?? NO_TICKET,
+      ticket: (forbidden, writer, about, confined, readOnly) => config.ticketFor?.(forbidden, writer, about, confined, readOnly) ?? NO_TICKET,
     }))
 
     yield* provide(host, Bundle, () => ({ rank: config.rank ?? (() => 0) }))

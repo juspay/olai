@@ -89,7 +89,7 @@ test("a released retained ticket remains closed when a provider returns with fre
     rows: () => live.rows(),
   })
   const panel = () => clientsFor(live.rows(), () => live.bound(), { writer: "mcp" })
-  const one = tickets.mint(() => [], "chat-agent")
+  const one = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" })
   bearer = one.bearer
   // RETAINED ACROSS EVERY GENERATION BELOW, which is the whole point: the door
   // is built once, here, and each of the three claims is about what it does
@@ -114,7 +114,7 @@ test("a released retained ticket remains closed when a provider returns with fre
     // ...and a NEW ticket over the same live generation writes, so the refusal
     // above was about the released credential rather than about anything having
     // gone stale.
-    const next = tickets.mint(() => [], "chat-agent")
+    const next = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" })
     bearer = next.bearer
     await Effect.runPromise(run(tickets.doorAt(panel()), "fresh"))
     expect([...first.invoked, ...second.invoked]).toEqual(["first:chat-agent", "second:chat-agent"])
@@ -152,7 +152,7 @@ test("a read-only ticket is closed for every write, and names the plugin it keep
     rows: () => only.rows(),
   })
   const panel = () => clientsFor(only.rows(), () => only.bound(), { writer: "mcp" })
-  const ticket = tickets.mint(() => [], "chat-agent", undefined, () => keeps === null ? null : { keeps })
+  const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" }, undefined, () => keeps === null ? null : { keeps })
   bearer = ticket.bearer
   try {
     // Unrestricted while the vault says nothing: the credential is an ordinary
@@ -188,7 +188,7 @@ test("a ticket minted before a row was switched on reaches that row once it stan
     rows: () => live.rows(),
   })
   const panel = () => clientsFor(live.rows(), () => live.bound(), { writer: "mcp" })
-  const one = tickets.mint(() => [], "chat-agent")
+  const one = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" })
   bearer = one.bearer
   try {
     expect(tickets.doorAt(panel()).clients![ROW]).toBeUndefined()
@@ -199,5 +199,39 @@ test("a ticket minted before a row was switched on reaches that row once it stan
     one.release()
   } finally {
     await Promise.all([absent.close(), arrived.close()])
+  }
+})
+
+test("a call names the conversation its ticket was minted for; the loopback door, an unknown token and a released ticket name none", async () => {
+  const live = generation("live", true)
+  let bearer: string | null = null
+  const tickets = ticketing({
+    reservations: [],
+    bound: () => live.bound(),
+    face: () => live.bound().expose,
+    ops: liveOps(() => undefined),
+    token: "operator",
+    currentTicket: () => bearer,
+    rows: () => live.rows(),
+  })
+  try {
+    const node = tickets.mint(() => [], "chat-agent", { kind: "node", id: "kitchen" })
+    const note = tickets.mint(() => [], "chat-agent", { kind: "note", path: "notes/plan.md" })
+    bearer = node.bearer
+    expect(tickets.callerAt()).toEqual({ about: { kind: "node", id: "kitchen" } })
+    bearer = note.bearer
+    expect(tickets.callerAt()).toEqual({ about: { kind: "note", path: "notes/plan.md" } })
+    bearer = null
+    expect(tickets.callerAt()).toBeNull()
+    bearer = "operator"
+    expect(tickets.callerAt()).toBeNull()
+    bearer = "olai-node-forged"
+    expect(tickets.callerAt()).toBeNull()
+    node.release()
+    bearer = node.bearer
+    expect(tickets.callerAt()).toBeNull()
+    note.release()
+  } finally {
+    await live.close()
   }
 })

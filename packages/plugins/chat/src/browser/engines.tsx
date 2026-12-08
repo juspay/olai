@@ -17,7 +17,10 @@ export const enginesService = (roster: Pick<Roster, "missing" | "engines">): Eng
   // know — the id it would start and the name a person reads.
   installed: () => roster.engines().map(({ id, name }) => ({ id, name })),
   row: engine => ({
-    needs: () => roster.missing(engine) !== null,
+    // The row needs the agent's command line tool PUT THERE, which is the one
+    // thing nobody can do from this tab — so the words name the absence and
+    // the body below spells out which tool and where it comes from.
+    needs: () => roster.missing(engine) === null ? null : "Not installed",
     body: () => <Show when={roster.missing(engine)}>{reason =>
       <p class="text-label leading-relaxed text-muted">
         <EngineAbsence id={engine} missing={reason()} testid={TESTID.engineMissing} />
