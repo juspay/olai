@@ -23,7 +23,7 @@ const run = promisify(execFile);
 interface Reading {
   readonly headline: string | null;
   readonly needsYou: ReadonlyArray<{ readonly source: string; readonly label: string }>;
-  readonly waiting: ReadonlyArray<{ readonly source: string; readonly answers: number }>;
+  readonly waiting: ReadonlyArray<{ readonly source: string }>;
 }
 
 /** What the last read answered, per scenario, parsed and as printed. A

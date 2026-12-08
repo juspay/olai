@@ -16,7 +16,7 @@ import { showPreferences } from "@olai/tests/harness/preferences.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_HELD, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE } from "../selectors.ts";
 
 const WIDGET = `${NOW_PAGE} [data-widget]`;
 
@@ -156,12 +156,11 @@ Then("widget {int} on Now is above widget {int}", async function (this: OlaiWorl
 });
 
 const FRAME: Record<string, string> = {
-  "Waiting on your answer": NOW_HELD,
   "Also waiting": NOW_ALSO,
 };
 /** A section of the frame and its count lines, in order, each as
  *  `<list>: <count>` and separated by `;`, such as
- *  `Chats: 1; Mail: 17 waiting, 3 new`. */
+ *  `Mail: 17 waiting, 3 new; Calendar: 1 waiting`. */
 Then("Now's frame counts {string} under {string}", async function (this: OlaiWorld, counts: string, said: string) {
   const want = counts.split(";").map((one) => one.trim());
   const section = this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`);
@@ -175,13 +174,6 @@ Then("Now's frame counts {string} under {string}", async function (this: OlaiWor
     const page = this.wholeWindow().locator(NOW_PAGE);
     throw new Error(`${String(error)}; it counts ${JSON.stringify(seen)}, and the page reads: ${oneLine((await page.count()) === 0 ? "(no Now page)" : await page.first().innerText())}`);
   });
-});
-/** A section of the frame stands above every widget, read off where each is. */
-Then("{string} stands above Now's widgets", async function (this: OlaiWorld, said: string) {
-  const section = await this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`).boundingBox({ timeout: POLL_TIMEOUT });
-  const first = await this.wholeWindow().locator(WIDGET).first().boundingBox({ timeout: POLL_TIMEOUT });
-  assert.ok(section && first, `${said} and a widget to be drawn`);
-  assert.ok(first.y >= section.y + section.height - 1, `${said} to end above the first widget`);
 });
 Then("Now's frame has no {string}", async function (this: OlaiWorld, said: string) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });

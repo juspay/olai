@@ -23,7 +23,6 @@ export const Line = Schema.Struct({
   href: Schema.optionalKey(Schema.String),
   tone: Schema.optionalKey(Tone),
   at: Schema.optionalKey(Schema.String),
-  held: Schema.optionalKey(Schema.Boolean),
 })
 export type Line = typeof Line.Type
 

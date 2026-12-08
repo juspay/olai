@@ -35,7 +35,6 @@ export const lineOf = (item: AttentionItem): ReadLine => ({
   ...(item.href === undefined ? {} : { href: item.href }),
   ...(item.tone === undefined ? {} : { tone: item.tone }),
   ...(item.at === undefined ? {} : { at: atOf(item.at) }),
-  ...(item.held === undefined ? {} : { held: item.held }),
   ...(item.body === undefined ? {} : { body: item.body }),
 })
 

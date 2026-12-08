@@ -11,12 +11,10 @@
  * agent's short reasons: a `Now` holds nothing else, so this value cannot
  * carry anything else either.
  *
- * `version` IS `2`. Within a version fields are only added, so a reader keeps
+ * `version` IS `3`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
- * is not a new version. Version 2 follows the page of the sorting agent: with
- * an agent picked, `needsYou` is the lines the widgets place and nothing else,
- * so a line waiting on your answer that the agent left out is counted in
- * `waiting` rather than listed.
+ * is not a new version. Version 3 has no line waiting on your answer, so
+ * `waiting` has no `answers`, and with no agent picked `needsYou` is empty.
  */
 import { type Catalogue, placedOf, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
@@ -24,7 +22,7 @@ import { countsOf, frameOf } from "./frame.ts"
 import { itemsOf, lookupOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
-export const VERSION = 2
+export const VERSION = 3
 
 /** One line of {@link Outside.needsYou} — the host's words, and the agent's
  *  reason where it gave one. */
@@ -57,10 +55,9 @@ export interface Outside {
   readonly headline: string | null
   readonly needsYou: ReadonlyArray<OutsideLine>
   readonly widgets: ReadonlyArray<Readonly<Record<string, unknown>>>
-  /** Per source, the lines not in `needsYou` (**Waiting on your answer** and
-   *  **Also waiting**): `answers` of them wait on your answer, `new` arrived
-   *  since the last sort. */
-  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number; readonly answers: number; readonly new: number }>
+  /** Per source, the lines not in `needsYou` (**Also waiting**): how many
+   *  there are, and how many arrived since the last sort. */
+  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number; readonly new: number }>
 }
 
 /** FNV-1a over the value's own JSON, as a 32-bit number.
@@ -86,23 +83,17 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  *
  * `needsYou` is the page's own order. With an agent picked, it is the
  * widgets' lines, widget by widget, each line once, with the first reason
- * given for it, and every other line is counted in `waiting`. With none, the
- * page lists every line plainly whatever dashboard is stored: `needsYou` is
- * the lines a source holds shown, there are no widgets and no headline, every
- * other line is counted, and none is new, as nothing sorts. A line that is
- * only coming up is in neither, unless its source holds it shown: it is not
- * waiting on you today.
+ * given for it, and every other line is counted in `waiting`. With no agent,
+ * `needsYou` is empty whatever dashboard is stored: there are no widgets and
+ * no headline, every line is counted, and none is new, as nothing sorts. A
+ * line that is only coming up is in no count: it is not waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
   const items = itemsOf(now.sources)
   const lookup = lookupOf(now.sources, today)
   const frame = frameOf(now, catalogue, today)
   const placed = frame === null ? [] : placedOf(frame.shown)
-  // With no frame the page draws every line plainly under its own heading,
-  // and the lines it holds shown are the ones waiting on your answer.
-  const order = frame === null
-    ? [...items.values()].filter((item) => item.held === true).map((item) => item.id)
-    : placed.map((one) => one.id)
+  const order = frame === null ? [] : placed.map((one) => one.id)
   const why = new Map(placed.flatMap((one) => one.why === undefined ? [] : [[one.id, one.why] as const]))
   // Nothing is new with no frame: nothing sorts.
   const counts = frame?.counts ?? countsOf(now.sources, new Set(order), null, today)
@@ -135,7 +126,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     headline: headline ?? null,
     needsYou,
     widgets,
-    waiting: counts.map((one) => ({ source: one.said, count: one.answers + one.waiting + one.fresh, answers: one.answers, new: one.fresh })),
+    waiting: counts.map((one) => ({ source: one.said, count: one.waiting + one.fresh, new: one.fresh })),
   }
   return { ...value, revision: revisionOf(value) }
 }

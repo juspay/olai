@@ -4,7 +4,7 @@ import { CATALOGUE } from "@olai/widgets"
 import { Effect, Fiber } from "effect"
 
 import { comingUp } from "./lookup.ts"
-import { BODY_CAP, BODY_SAID, CUT, HELD_MARK, messageOf, NEW_MARK, STANDING, TEACH } from "./message.ts"
+import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, STANDING, TEACH } from "./message.ts"
 import { type Door, type Kept, makeSorter, PAUSE_AFTER, SAID, type Tie } from "./sorter.ts"
 import { toolsFor } from "./tools.ts"
 
@@ -99,14 +99,14 @@ describe("the message", () => {
   const W = { day: "2026-08-12", time: "09:00" }
   const readings = [{
     plugin: "journal", key: "journal", said: "Agenda",
-    items: [{ id: "worktop", label: "order the worktop", detail: "3 days late", at: "2026-08-09" }, { id: "kitchen", label: "kitchen", held: true }],
+    items: [{ id: "worktop", label: "order the worktop", detail: "3 days late", at: "2026-08-09" }, { id: "kitchen", label: "kitchen" }],
   }]
   test("opens with the run, the day and the time, and lists each item by its run id", () => {
     const lines = messageOf("tok", W, readings, null).split("\n")
     expect(lines[0]).toBe("Run: tok")
     expect(lines[1]).toBe("Today is 2026-08-12; it is 09:00 local time.")
     expect(lines).toContain("- [Agenda] id=journal:worktop | label: order the worktop | detail: 3 days late | at: 2026-08-09")
-    expect(lines).toContain(`- [Agenda] id=journal:kitchen | label: kitchen | ${HELD_MARK}`)
+    expect(lines).toContain("- [Agenda] id=journal:kitchen | label: kitchen")
   })
   test("every message carries the standing lines once, right after its Compose line", () => {
     for (const message of [messageOf("tok", W, readings, null), messageOf("tok", W, readings, ["journal:worktop"]), messageOf("tok", W, [], [])]) {

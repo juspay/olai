@@ -5,10 +5,9 @@
  * With an agent picked, the page is the dashboard the agent composed, drawn
  * by the widget kit on that board: the day across the top, a timeline down the
  * side, and the rest in the main column. Around it is a frame that is olai's
- * own and only counts: per list, how many lines waiting on your answer no
- * widget shows above it, and how many other lines no widget shows after them.
- * With none, whatever dashboard is stored, it is a card per source with its
- * plain list, side by side.
+ * own and only counts: per list, how many lines no widget shows. With none,
+ * whatever dashboard is stored, it is a card per source with its plain list,
+ * side by side.
  */
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
 import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
@@ -197,7 +196,6 @@ export function NowPage(props: {
         narrow={(filter: string) => props.narrow(part.part.word, filter)} />
     </div>
   )
-  const answered = () => frame()?.counts.filter((one) => one.answers > 0) ?? []
   const also = () => frame()?.counts.filter((one) => one.waiting + one.fresh > 0) ?? []
   const withParts = () => props.now().sources.flatMap((source) => {
     const part = partOf(source.key)
@@ -236,13 +234,6 @@ export function NowPage(props: {
         </>
       }>
         {<>
-          <Show when={answered().length > 0}>
-            <Section said="Waiting on your answer" testid={TESTID.nowHeld}>
-              <For each={answered()} keyed={(one) => one.key}>{(one) =>
-                <li><Line line={{ id: one().key, label: one().said, detail: `${one().answers}`, tone: "notice", ...(one().answersHref === undefined ? {} : { href: one().answersHref }) }} /></li>}
-              </For>
-            </Section>
-          </Show>
           <Show when={frame()!.shown.length === 0 && frame()!.counts.length === 0}>
             <Empty line="Nothing needs you right now." />
           </Show>
