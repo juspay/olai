@@ -14,10 +14,14 @@
 import * as assert from "node:assert";
 import { Then } from "@cucumber/cucumber";
 
-import { raisedFrom } from "@olai/web/testlib";
-
 import { solidWords } from "../support/solid_diagnostics.ts";
 import type { OlaiWorld } from "../support/world.ts";
+
+/** Does `stack` hold a frame of the function `name`? A frame names its
+ *  function before the place, in Chromium's stacks. The development client
+ *  keeps its function names for this (`@olai/web`'s `src/build.ts`). */
+const raisedFrom = (stack: string, name: string): boolean =>
+  new RegExp(`\\bat (?:[\\w$.<>]+\\.)?${name} \\(`).test(stack);
 
 Then(
   "Solid has raised {string} from {string} on this page, which alone would fail this scenario",
