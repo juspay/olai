@@ -72,16 +72,6 @@ function PlainList(props: { readonly source: Source }) {
   )
 }
 
-/** A frame section: a heading over lines, each with its source's name. */
-function Section(props: { readonly said: string; readonly testid: string; readonly children: JSX.Element }) {
-  return (
-    <section class={`${CARD} mb-3`} data-testid={props.testid}>
-      <h2 class={HEADING}>{props.said}</h2>
-      <ul class="m-0 list-none p-0">{props.children}</ul>
-    </section>
-  )
-}
-
 function AgentLine(props: {
   readonly now: Now
   readonly today: string
@@ -233,21 +223,24 @@ export function NowPage(props: {
           </div>
         </>
       }>
-        {<>
+        <>
           <Show when={frame()!.shown.length === 0 && frame()!.counts.length === 0}>
             <Empty line="Nothing needs you right now." />
           </Show>
           <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
             <Show when={also().length > 0}>
-              <Section said="Also waiting" testid={TESTID.nowAlso}>
-                <For each={also()} keyed={(one) => one.key}>{(one) =>
-                  <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
-                </For>
-              </Section>
+              <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
+                <h2 class={HEADING}>Also waiting</h2>
+                <ul class="m-0 list-none p-0">
+                  <For each={also()} keyed={(one) => one.key}>{(one) =>
+                    <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                  </For>
+                </ul>
+              </section>
             </Show>
           </WidgetGrid>
           <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
-        </>}
+        </>
       </Show>
     </section>
   )

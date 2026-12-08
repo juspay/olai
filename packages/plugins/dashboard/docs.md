@@ -56,7 +56,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
-[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. It counts as nobody opening the page.
+[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
 [^told]: The answer lists the lines that need you: with an agent picked, the lines its widgets place; with none, no line. Every other line is counted. For a mail from Google, that is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
 

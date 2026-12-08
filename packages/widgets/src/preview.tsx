@@ -18,10 +18,10 @@ import { WidgetGrid } from "./solid/Grid.tsx"
 import type { LinkComponent } from "./solid/Line.tsx"
 
 /** The day the samples are drawn for, a Wednesday, and the instant. */
-export const SAMPLE_TODAY = "2026-08-12"
-export const SAMPLE_NOW = "2026-08-12T08:40"
+const SAMPLE_TODAY = "2026-08-12"
+const SAMPLE_NOW = "2026-08-12T08:40"
 
-export const SAMPLE_ITEMS: ReadonlyArray<Item> = [
+const SAMPLE_ITEMS: ReadonlyArray<Item> = [
   { id: "agenda:worktop", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-11", trail: "house › kitchen" },
   { id: "agenda:tiles", label: "choose the tiles", source: "Agenda", at: "2026-08-12", trail: "house › kitchen" },
   { id: "agenda:bins", label: "put the bins out", source: "Agenda", at: "2026-08-12T19:30" },
@@ -38,7 +38,7 @@ export const SAMPLE_ITEMS: ReadonlyArray<Item> = [
 /** How many lines each sample list holds, for a tile that counts a list. */
 const WAITING: Readonly<Record<string, number>> = { Agenda: 5, Mail: 23, Calendar: 4 }
 
-export const SAMPLE_LOOKUP: Lookup = {
+const SAMPLE_LOOKUP: Lookup = {
   item: (id) => SAMPLE_ITEMS.find((one) => one.id === id),
   waiting: (source) => WAITING[source],
   today: SAMPLE_TODAY,

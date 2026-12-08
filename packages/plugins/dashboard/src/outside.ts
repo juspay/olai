@@ -93,7 +93,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
   const lookup = lookupOf(now.sources, today)
   const frame = frameOf(now, catalogue, today)
   const placed = frame === null ? [] : placedOf(frame.shown)
-  const order = frame === null ? [] : placed.map((one) => one.id)
+  const order = placed.map((one) => one.id)
   const why = new Map(placed.flatMap((one) => one.why === undefined ? [] : [[one.id, one.why] as const]))
   // Nothing is new with no frame: nothing sorts.
   const counts = frame?.counts ?? countsOf(now.sources, new Set(order), null, today)

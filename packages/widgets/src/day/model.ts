@@ -12,9 +12,9 @@ import { dayOf, feltOn, pillOn, timeOf } from "../timeline/spine.ts"
 
 const Data = Schema.Struct({ ids: Schema.Array(Schema.String) })
 
-export const DAY_MOST = 12
+const DAY_MOST = 12
 /** The hours the strip always shows; an item outside them widens it. */
-export const DAY_HOURS = { from: 7, to: 21 } as const
+const DAY_HOURS = { from: 7, to: 21 } as const
 /** How much of the strip a pin's tag covers at most, as a share of its length: the drawing holds a tag to it. */
 export const DAY_TAG = 0.22
 /** Past this share of the strip a tag hangs to the left of its pin. */
