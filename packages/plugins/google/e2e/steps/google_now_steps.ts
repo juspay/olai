@@ -26,14 +26,32 @@ const SETTINGS = "_olai/Settings.olai"
 /** ONE GOOGLE SETTING, written to the plugin's row of `_olai/Settings.olai`
  *  the way the preferences keep it, every other setting left as it is. A
  *  changed setting restarts the plugin, which reconnects from the stored
- *  sign-in. */
-Given("the Google setting {string} is {string}", function (this: OlaiWorld, key: string, value: string) {
+ *  sign-in.
+ *
+ *  THE STEP ENDS ONCE THE ROW IS BACK: the server's log says the restart, and
+ *  after it the open tab says its readout is live again, which it is only
+ *  once the new row serves its cells. A press before that (a pick of Now's
+ *  agent) would reach a server that has no Google lists yet. So the app is
+ *  open before this step. */
+Given("the Google setting {string} is {string}", async function (this: OlaiWorld, key: string, value: string) {
   const nodes = existsSync(join(this.scratch(), SETTINGS)) ? [...this.servedNodes(SETTINGS)] : []
   const google = nodes.find((node) => node.title === "google")
+  const before = (google?.custom as Record<string, unknown> | undefined)?.[key]
   if (google) google.custom = { ...(google.custom as object), [key]: value }
   else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", [key]: value } })
+  const lines = () => this.serverLog.text.split("\n")
+  const restarts = () => lines().filter((line) => line.includes(RESTART)).length
+  const was = restarts()
   this.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
+  if (before === value) return
+  await this.waitUntil(async () => restarts() > was, "the server to restart the Google row")
+  await this.waitUntil(async () => {
+    const all = lines()
+    const at = all.findLastIndex((line) => line.includes(RESTART))
+    return all.slice(at + 1).some((line) => line.includes(`message="readout changed"`) && line.includes(" to=live"))
+  }, "the open tab's readout to be live again after the Google row restarted")
 })
+const RESTART = `config change restarts row \\"google\\"`
 
 /** THE SCRIPTED AGENT'S ANSWER for Now's next sort, from this plugin's own
  *  recordings (`../recorded/`): widget calls naming Google's lines by label,
@@ -105,10 +123,37 @@ Given("the fake Google answers the next inbox search with {int} threads that hol
   fakeGoogle(this).gmail.answerSearchesWith({ threads: Array.from({ length: count }, (_, at) => ({ id: `t-empty-${at + 1}`, messages: [] })) })
 })
 
+/** GOOGLE'S SEARCH LAGS: the next inbox search is answered with the inbox as
+ *  it is at this step, whatever changes after. */
+Given("the fake Google answers the next inbox search with the inbox as it is now", function (this: OlaiWorld) {
+  const gmail = fakeGoogle(this).gmail
+  gmail.answerSearchesWith(gmail.searched("in:inbox is:unread"))
+})
+
 When("the fake mailbox thread {string} is read in Gmail", function (this: OlaiWorld, id: string) {
   const thread = fakeGoogle(this).gmail.threads().find((one) => one.id === id)
   assert.ok(thread !== undefined, `the fake mailbox holds no thread ${id}`)
   for (const message of thread.messages) message.labelIds = (message.labelIds ?? []).filter((label) => label !== "UNREAD")
+})
+
+When("the fake calendar's event {string} is deleted on another device", function (this: OlaiWorld, id: string) {
+  assert.ok(fakeGoogle(this).calendar.events().some((event) => event.id === id), `the fake calendar holds no event ${id}`)
+  fakeGoogle(this).calendar.remove(id)
+})
+
+/** THE NEXT INBOX SEARCH WAITS at the fake, unanswered, until the scenario
+ *  lets it go: a gate, never a timer. */
+Given("the fake Google holds its next inbox search", function (this: OlaiWorld) {
+  fakeGoogle(this).holdNextSearch()
+})
+
+Then("the fake Google is holding an inbox search", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => fakeGoogle(this).searchHeld(), "the fake Google to hold an inbox search")
+})
+
+When("the fake Google lets the held inbox search go", function (this: OlaiWorld) {
+  assert.ok(fakeGoogle(this).searchHeld(), "the fake Google holds no inbox search")
+  fakeGoogle(this).releaseSearch()
 })
 
 /** The fake's call counts at one moment, per scenario, for the claim that
@@ -123,6 +168,19 @@ Then("the fake Google received no call since", function (this: OlaiWorld) {
   const before = noted.get(this)
   assert.ok(before !== undefined, "this scenario noted no calls to compare with")
   assert.deepEqual(fakeGoogle(this).calls(), before)
+})
+
+/** `count` calls of Google's `tool` since the counts were noted, waited for:
+ *  a look a write starts runs after the write's own answer. A count past it
+ *  fails at once. */
+Then("the fake Google received {int} {word} call(s) since", async function (this: OlaiWorld, count: number, tool: string) {
+  const before = noted.get(this)
+  assert.ok(before !== undefined, "this scenario noted no calls to compare with")
+  const since = () => (fakeGoogle(this).calls()[tool] ?? 0) - (before[tool] ?? 0)
+  await this.waitUntil(async () => {
+    assert.ok(since() <= count, `the fake Google received ${since()} ${tool} calls since, more than ${count}`)
+    return since() === count
+  }, `the fake Google to receive ${count} ${tool} call(s) since`)
 })
 
 /** A LOOK'S LINE IN THE SERVER'S LOG: one line that opens with `opening`

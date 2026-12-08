@@ -148,7 +148,9 @@ export default definePlugin({
     yield* surfaces.register({
       surface,
       faces,
-      tools: yield* makeTools(calls, saved, services, held),
+      // A CALL THAT CHANGES SOMETHING tells its service's list on Now, when
+      // there is one, so Now's next read of that list looks again.
+      tools: yield* makeTools(calls, saved, services, held, (word) => now?.changedList(word) ?? Effect.void),
       deps: {
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },

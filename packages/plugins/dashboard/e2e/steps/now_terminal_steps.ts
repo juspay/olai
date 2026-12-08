@@ -109,6 +109,21 @@ Then("the terminal was given no line and no count", function (this: OlaiWorld) {
   assert.deepStrictEqual([said.needsYou, said.widgets, said.waiting, said.asOf], [[], [], [], null], `the reading holds a line or a count: ${printed}`);
 });
 
+/** HOW MANY LINES OF ONE LIST WAIT, as a program reads it, read again until
+ *  it is `count`: a list with none is not in `waiting` at all. Reading from
+ *  a terminal opens no page, so it starts no look of its own. */
+Then("a terminal reads {int} waiting under {string}", async function (this: OlaiWorld, count: number, source: string) {
+  let printed = "";
+  await this.waitUntil(async () => {
+    const { stdout } = await run(binary(), ["surface", "dashboard", "read", "--url", this.baseUrl], { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 });
+    printed = stdout;
+    const said = JSON.parse(stdout) as { readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }> };
+    return (said.waiting.find((one) => one.source === source)?.count ?? 0) === count;
+  }, `a terminal to read ${count} waiting under ${source}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it read ${printed}`);
+  });
+});
+
 Then("the terminal was given the page's headline", async function (this: OlaiWorld) {
   const said = readingIn(this).headline;
   assert.ok(said !== null, "the reading to carry the page's sentence");

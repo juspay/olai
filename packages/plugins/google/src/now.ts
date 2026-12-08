@@ -123,6 +123,11 @@ export interface NowLists {
    *  connection changed, or the account came, went, broke or healed. Says
    *  every list changed. */
   readonly changed: Effect.Effect<void>
+  /** ONE LIST CHANGED, by its name, which is its service's word (`mail`): an
+   *  agent's call through olai changed something there. It looks at nothing
+   *  itself; whoever reads the list next looks. A name no list has says
+   *  nothing. */
+  readonly changedList: (list: string) => Effect.Effect<void>
   /** Whether the account `next` came, went, broke or healed since the last
    *  one seen, which is when {@link changed} is due; takes note of it. */
   readonly moved: (next: Account) => boolean
@@ -229,11 +234,12 @@ export const nowLists = (deps: {
           tools: list.tools,
           read: (day) => Effect.suspend(() => present() ? one.withPermits(1)(look(day)) : Effect.succeed(NOTHING)),
         })
-        return changed
+        return [list.list, changed] as const
       }))
 
     return {
-      changed: Effect.forEach(changes, (changed) => changed, { discard: true }),
+      changed: Effect.forEach(changes, ([, changed]) => changed, { discard: true }),
+      changedList: (list) => changes.find(([name]) => name === list)?.[1] ?? Effect.void,
       moved: (next) => {
         const state = stateOf(next)
         if (state === seen) return false

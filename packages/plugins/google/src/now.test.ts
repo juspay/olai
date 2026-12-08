@@ -229,6 +229,31 @@ test("every look leaves one line, a cut one too", async () => {
   expect(never.logged[0]!.startsWith("google: Now's Mail look cut in ")).toBe(true)
 })
 
+test("naming one list says that list changed, and only it, and starts no look by itself", async () => {
+  const said: string[] = []
+  let looks = 0
+  const scope = Effect.runSync(Scope.make())
+  scopes.push(scope)
+  const listOf = (list: string, heading: string): NowList => ({
+    list, said: heading, order: 30, href: "https://mail.google.com/", tools: [],
+    look: () => Effect.sync(() => { looks++; return ONE }),
+  })
+  const lists = await Effect.runPromise(nowLists({
+    attention: { register: (source) => Effect.sync(() => ({ changed: Effect.sync(() => { said.push(source.list ?? "") }) })) },
+    clock: { now: () => "2026-08-12T09:00:00Z" },
+    held: makeHeld(),
+    account: () => CONNECTED,
+    warn: () => undefined,
+    info: () => undefined,
+    lists: [listOf("mail", "Mail"), listOf("calendar", "Calendar")],
+  }).pipe(Scope.provide(scope)))
+  await Effect.runPromise(lists.changedList("mail"))
+  expect(said).toEqual(["mail"])
+  await Effect.runPromise(lists.changedList("drive"))
+  expect(said).toEqual(["mail"])
+  expect(looks).toBe(0)
+})
+
 /** THE LISTS BEHIND CORE'S OWN DOOR: a `google` plugin registering Mail over a
  *  fake Google whose inbox search the test holds, and a reader. */
 const behindTheDoor = (body: (parts: {

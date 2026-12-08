@@ -160,6 +160,11 @@ Then("Now's line does not say {string}", async function (this: OlaiWorld, said: 
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => !oneLine(await line.innerText()).includes(said), `Now's line not to say ${JSON.stringify(said)}`);
 });
+/** A press on Now's line, by its words, that cannot be pressed now. */
+Then("Now's press {string} is off", async function (this: OlaiWorld, said: string) {
+  const press = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`).getByRole("button", { name: said, exact: true });
+  await this.waitUntil(async () => (await press.count()) === 1 && await press.isDisabled(), `Now's press ${JSON.stringify(said)} to be off`);
+});
 
 When("I pick {string} to sort Now", async function (this: OlaiWorld, agent: string) {
   const window = this.wholeWindow();

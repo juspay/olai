@@ -1,13 +1,13 @@
 Feature: Mail and Calendar from Google on the Now page
 
-  With the Google setting `now` on, Now lists the unread inbox threads under
-  **Mail** and the events of today and the six days after under **Calendar**,
-  and the agent that sorts the page is handed each mail's text and each
-  event's. The fake Google's inbox has two unread threads from inside
-  (`worktop quote`, `kitchen plans`); today's two events are put in its
-  calendar, one of them an invitation from outside alice has not answered.
-  Google asks before handing over mail from a sender outside
-  `olai.example.com`, and olai answers for the person.
+  With the Google setting `now` on and an agent picked to sort Now, the
+  agent is handed the unread inbox threads under **Mail** and the events of
+  today and the six days after under **Calendar**: each mail's sender,
+  subject and Google's short preview, and each event's text. Now asks Google
+  afresh before every sort, and only while an agent is picked. The fake
+  Google's inbox has two unread threads from inside (`worktop quote`,
+  `kitchen plans`); today's two events are put in its calendar, one of them
+  an invitation from outside alice has not answered.
 
   Background:
     Given the fake calendar holds today's events
@@ -18,43 +18,69 @@ Feature: Mail and Calendar from Google on the Now page
     When I close the plugins panel
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: With the switch off, Now has no Mail and no Calendar, and olai asks Google nothing
+  Scenario: With the switch off, the agent is handed no Mail and no Calendar, and olai asks Google nothing
     When I open the address "/"
-    Then Now says "Nothing needs you right now."
-    And Now has no heading "Mail"
-    And Now has no heading "Calendar"
+    And I pick "Claude Code" to sort Now
+    Then the agent was asked to sort Now 1 time
+    And the agent's newest sort lists nothing under "Mail"
+    And the agent's newest sort lists nothing under "Calendar"
+    And Now counts nothing under "Mail"
     And the fake Google received no calls at all
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Switched on, Now lists the unread mail and today's events, and marks the invitation
-    When I flip the preference "plugin-google-now"
-    Then file "_olai/Settings.olai" has namespace "google" setting "now" as "yes"
-    When I press Escape on the preferences
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
-    And the line "worktop quote" on Now says "bob@olai.example.com"
-    And the line "kitchen plans" on Now says "carol@olai.example.com"
-    And the line "worktop quote" on Now links to "https://mail.google.com/mail/u/alice%40olai.example.com/#inbox/t-quote"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    And the line "measure the kitchen" on Now says "house"
-    And the line "fitting with the joiner" on Now is marked "notice"
-    And the line "fitting with the joiner" on Now says "invitation from joiner@example.org"
-    # One look: the inbox once, each thread's text once, the week once.
-    And the fake Google received 1 search_threads call
-    And the fake Google received 2 get_thread calls
-    And the fake Google received 1 list_events call
-    And Now's lists stand side by side
+  Scenario: With no agent picked, olai asks Google nothing for Now
+    Given the Google setting "now" is "yes"
+    When I open the address "/"
+    Then the Now agent line reads "pick"
+    And the Now page does not say "worktop quote"
+    And the Now page does not say "measure the kitchen"
+    When I read Now from a terminal
+    Then the terminal was given no line and no count
+    And the fake Google received no calls at all
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Sorted, the Now chat's message holds the mail's text and the event's, and the page draws neither
+  Scenario: A mail read in Gmail before an agent is picked is not in its first sort
+    Given the Google setting "now" is "yes"
+    When I open the address "/"
+    And the fake mailbox thread "t-plans" is read in Gmail
+    And I pick "Claude Code" to sort Now
+    Then Now's standing says "Sorted"
+    And the agent's newest sort lists "worktop quote" under "Mail"
+    And the agent's newest sort does not hold "kitchen plans"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Switched on, the agent is handed the unread mail and today's events in one look, and the invitation is marked
+    When I flip the preference "plugin-google-now"
+    Then file "_olai/Settings.olai" has namespace "google" setting "now" as "yes"
+    When I press Escape on the preferences
+    And I pick "Claude Code" to sort Now
+    Then Now's standing says "Sorted"
+    And the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And the line "worktop quote" on Now says "bob@olai.example.com"
+    And the line "kitchen plans" on Now says "carol@olai.example.com"
+    And the line "worktop quote" on Now links to "https://mail.google.com/mail/u/alice%40olai.example.com/#inbox/t-quote"
+    And the line "measure the kitchen" on Now says "house"
+    And the line "fitting with the joiner" on Now is marked "notice"
+    And the line "fitting with the joiner" on Now says "invitation from joiner@example.org"
+    # One look: the inbox once, the week once, and no mail opened.
+    And the fake Google received 1 search_threads call
+    And the fake Google received 0 get_thread calls
+    And the fake Google received 1 list_events call
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Sorted, the Now chat's message holds the mail's preview, the event's text and the lists' read tools, and the page draws neither text
     Given the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     And widget 1 on Now holds "worktop quote, fitting with the joiner"
+    And the agent's newest sort holds "google_mail_search"
+    And the agent's newest sort holds "google_calendar_events"
     And the Now page does not say "The quote for the worktop is attached."
     And the Now page does not say "Bring the worktop template."
     When I read Now from a terminal
@@ -71,9 +97,9 @@ Feature: Mail and Calendar from Google on the Now page
     Given the fake calendar holds five meetings half an hour apart
     And the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now-crowded"
-    Then Now lists "measure the kitchen, stand-up, plans with carol, call bob about the quote, site visit" under "Calendar"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "day full"
+    And the agent's newest sort lists "measure the kitchen, stand-up, plans with carol, call bob about the quote, site visit, lunch with the joiner, fitting with the joiner" under "Calendar"
     And Now's day has 5 pins
     And no pin on Now's day covers another
     And nothing on Now runs past its box
@@ -83,111 +109,123 @@ Feature: Mail and Calendar from Google on the Now page
   Scenario: The day pins today's two events at their hours, in time order
     Given the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now-day"
-    Then Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "day full"
     And widget 1 on Now holds "measure the kitchen, fitting with the joiner"
     And Now's day has 2 pins
     And there should be no page errors
 
-  # Now looks at Google every time the page reads it here (`poll` 1ms).
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Mail from outside is read with no question, and its text is handed to the agent
+  Scenario: Mail from outside is handed over as Google's preview, with no mail opened and no question
     Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
-    And the Google setting "poll" is "1ms"
     And the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now"
-    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
-    And the line "fitting date" on Now says "joiner@example.org"
-    And olai answered Google's question about get_thread with "ALLOW_TOOL_ALWAYS"
-    And the Google header line says "Google alice@olai.example.com" in tone healthy
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
-    And the note "_olai/Now.md" carries a chat as "now"
-    When I open the Now chat
-    Then the chat shows my message "so the kitchen must be clear by eight."
+    And the agent's newest sort lists "fitting date, worktop quote, kitchen plans" under "Mail"
+    And the agent's newest sort holds "detail: joiner@example.org"
+    And the agent's newest sort holds "body: Can we fit the worktop on the twelfth? The van is booked for the morning, so the"
+    And the agent's newest sort does not hold "clear by eight"
+    And the fake Google received 0 get_thread calls
+    And the Google header line says "Google alice@olai.example.com" in tone healthy
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Google asks about the inbox search, and Mail lists the mail all the same
+  Scenario: Google asks about the inbox search, and the agent is handed the mail all the same
     Given the fake Google asks before every search of the mailbox
     And the Google setting "now" is "yes"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's standing says "Sorted"
+    And the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
     And olai answered Google's question about search_threads with "ALLOW_TOOL_ALWAYS"
     And the fake Google received 2 search_threads calls
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:once @google-doors
-  Scenario: With Google offering no always-allow choice, Now answers Allow once and still hands over the text
-    Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
+  Scenario: With Google offering no always-allow choice, Now answers Allow once for the inbox search and still hands over the mail
+    Given the fake Google asks before every search of the mailbox
     And the Google setting "now" is "yes"
-    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
-    And olai answered Google's question about get_thread with "ALLOW_ONCE"
+    When I pick "Claude Code" to sort Now
+    Then Now's standing says "Sorted"
+    And the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
+    And olai answered Google's question about search_threads with "ALLOW_ONCE"
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Mail switched off takes its heading, Disconnect takes both, and a second account shows only its own
+  Scenario: Mail switched off takes its list from the sort, Disconnect takes both, and a second account hands over only its own
     Given the Google setting "now" is "yes"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When I pick "Claude Code" to sort Now
+    Then the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
     When I flip the preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "no"
     When I press Escape on the preferences
-    Then Now has no heading "Mail"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort lists nothing under "Mail"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
     When I flip the preference "plugin-google-mail"
     And I press Escape on the preferences
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And I refresh Now
+    Then the agent was asked to sort Now 3 times
+    And the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
     When I open the plugins panel
     And I press Disconnect in the Google row
     Then the Google line reads absent
     When I close the plugins panel
-    Then Now has no heading "Mail"
-    And Now has no heading "Calendar"
+    And I refresh Now
+    Then the agent was asked to sort Now 4 times
+    And the agent's newest sort lists nothing under "Mail"
+    And the agent's newest sort lists nothing under "Calendar"
     When the fake mailbox thread "t-quote" is read in Gmail
     And the Google fixture is second
     And I open the plugins panel
     And I press Connect in the Google row
     Then the Google line names the address "carol@olai.example.com"
     When I close the plugins panel
-    Then Now lists "kitchen plans" under "Mail"
+    And I refresh Now
+    Then the agent was asked to sort Now 5 times
+    And the agent's newest sort lists "kitchen plans" under "Mail"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
     And the line "kitchen plans" on Now links to "https://mail.google.com/mail/u/carol%40olai.example.com/#inbox/t-plans"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Switched off again, olai asks Google nothing more
-    Given the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    Given the Google setting "now" is "yes"
+    When I pick "Claude Code" to sort Now
+    Then the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
     # The switch is pressed once it reads what the file says: pressed while
     # it still read the default, it would turn the setting on again.
     And the preference "plugin-google-now" shows "yes"
     When I flip the preference "plugin-google-now"
     Then file "_olai/Settings.olai" has namespace "google" setting "now" as "no"
     When I press Escape on the preferences
-    Then Now has no heading "Mail"
-    And Now has no heading "Calendar"
-    When I note the fake Google's calls
-    And I open the address "/"
-    Then Now says "Nothing needs you right now."
+    And I note the fake Google's calls
+    And I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort lists nothing under "Mail"
+    And the agent's newest sort lists nothing under "Calendar"
+    When I open the address "/"
+    Then the Now agent line reads "failed"
     And the fake Google received no call since
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:mailless @google-doors
-  Scenario: With Gmail's permission not granted, Mail is one line saying to reconnect, and Calendar lists
+  Scenario: With Gmail's permission not granted, Mail is one line saying to reconnect, and Calendar is handed over
     Given the Google setting "now" is "yes"
-    Then Now lists "olai could not read your mail: press Reconnect on the Google line in the Plugins panel." under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then the agent's newest sort lists "olai could not read your mail: press Reconnect on the Google line in the Plugins panel." under "Mail"
     And the line "olai could not read your mail: press Reconnect on the Google line in the Plugins panel." on Now is marked "notice"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
     And the fake Google received 0 search_threads calls
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Now switched off in the Plugins panel, with Google's switch on, and olai asks Google nothing more
-    Given the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    Given the Google setting "now" is "yes"
+    When I pick "Claude Code" to sort Now
+    Then the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
     When I open the plugins panel
     And I switch the plugin "dashboard" off
     Then the Now page is not drawn
@@ -200,45 +238,46 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: More unread mail than Now draws ends in a line that opens Gmail's unread mail in a new tab
+  Scenario: Unread mail the sort leaves out is counted under Also waiting, and that line opens Gmail's unread mail in a new tab
     Given the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
     And the Google setting "now" is "yes"
-    Then Now lists "worktop quote, kitchen plans, more mail 1, more mail 2, more mail 3" under "Mail"
-    And the list headed "Mail" on Now ends with "2 more" linking to "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
-    And pressing the last line of the list headed "Mail" on Now opens "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread" in a new tab
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And the agent's newest sort lists "worktop quote, kitchen plans, more mail 1, more mail 2, more mail 3, more mail 4, more mail 5" under "Mail"
+    And Now's frame counts "Mail: 6 waiting; Calendar: 1 waiting" under "Also waiting"
+    And the Also waiting line "Mail" on Now links to "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
+    And pressing the Also waiting line "Mail" on Now opens "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread" in a new tab
     And there should be no page errors
 
-  # With no agent picked the lists are drawn plainly, whatever dashboard is
-  # stored; opening the page reads them.
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: The note deleted after a sort leaves the page listing Mail plainly, and mail that arrives is listed
-    Given the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
+  Scenario: The note deleted after a sort leaves no agent, no line and no count, and mail that arrives is not asked for
+    Given the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     When the note "_olai/Now.md" is deleted outside olai
     Then the Now agent line reads "pick"
     And Now shows no widget
-    And Now lists "worktop quote, kitchen plans" under "Mail"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    When the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
-    And I open the address "/"
-    Then Now lists "worktop quote, kitchen plans, more mail 1, more mail 2, more mail 3" under "Mail"
     And Now's frame has no "Also waiting"
+    And the Now page does not say "worktop quote"
+    When I note the fake Google's calls
+    And the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
+    And I open the address "/"
+    Then the Now agent line reads "pick"
+    And the Now page does not say "more mail 1"
+    And the fake Google received no call since
     And the agent was asked to sort Now 1 time
     And there should be no page errors
 
-  # Now's `soon` at 1s: new lines may start a sort a second after the last one
-  # began. The second sort is held once asked, so the page can be read while it runs.
+  # Now's `soon` at 1s: while an agent is picked Now looks every second, and
+  # new lines may start a sort a second after the last one began. The second
+  # sort is held once asked, so the page can be read while it runs.
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Mail arriving on a sorted page is counted as new, never a line, and the agent is asked again with no press
-    Given the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
+    Given the Google setting "now" is "yes"
     And Now sorts new lines "1s" after a sort began
     And the agent answers Now with the Google recording "google-on-now"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     And Now's frame counts "Mail: 1 waiting; Calendar: 1 waiting" under "Also waiting"
@@ -261,13 +300,25 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: With every off, arriving mail is counted as new, no sort starts, and Refresh sorts it
-    Given the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
+  Scenario: A mail read in Gmail on a sorted page starts a sort with no press, and that sort does not hold it
+    Given the Google setting "now" is "yes"
+    And Now sorts new lines "1s" after a sort began
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And the agent's newest sort holds "label: kitchen plans"
+    When the fake mailbox thread "t-plans" is read in Gmail
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort lists "worktop quote" under "Mail"
+    And the agent's newest sort does not hold "kitchen plans"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: With every off, arriving mail is counted as new when the page is opened, no sort starts, and Refresh sorts it
+    Given the Google setting "now" is "yes"
     And Now sorts every "off"
     And Now sorts new lines "1s" after a sort began
     And the agent answers Now with the Google recording "google-on-now"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     When the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
@@ -287,24 +338,22 @@ Feature: Mail and Calendar from Google on the Now page
   Scenario: An agent picked whose first sort fails: Mail and Calendar are counts, and no mail or event is a line
     Given the Google setting "now" is "yes"
     And the agent answers Now with "nothing"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
     When I pick "Claude Code" to sort Now
     Then the Now agent line reads "failed"
-    And Now lists no source
     And Now's frame counts "Mail: 2 new; Calendar: 2 new" under "Also waiting"
     And the Now page does not say "worktop quote"
     And the Now page does not say "measure the kitchen"
     And there should be no page errors
 
-  # With `poll` and `soon` as they ship: Refresh must look at Google before it
-  # sorts, so a mail read in Gmail a moment ago is not handed to the agent.
+  # With `soon` as it ships: Refresh must look at Google before it sorts, so a
+  # mail read in Gmail a moment ago is not handed to the agent.
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: A mail read in Gmail after a sort is not in what Refresh sends the agent
     Given the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
+    And the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
     When the fake mailbox thread "t-plans" is read in Gmail
     And I refresh Now
     Then the agent was asked to sort Now 2 times
@@ -315,21 +364,158 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Google's answer to the inbox search holds threads with no message: Mail is a notice line, not nothing
-    Given the fake Google answers the next inbox search with 2 threads that hold no message
+  Scenario: An event taken off the calendar is not in what Refresh sends the agent
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When the fake calendar's event "today-measure" is deleted on another device
+    And I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort lists "fitting with the joiner" under "Calendar"
+    And the agent's newest sort does not hold "measure the kitchen"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: While Google is slow, Now's line reads that it is reading the lists, its presses are off, and the sort waits for the answer
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    And the fake Google holds its next inbox search
+    When I pick "Claude Code" to sort Now
+    Then the fake Google is holding an inbox search
+    And the Now agent line reads "reading"
+    And Now's line says "Reading your lists…"
+    And Now's press "Sort this page" is off
+    And the agent was asked to sort Now 0 times
+    When the fake Google lets the held inbox search go
+    Then Now's widgets are "list full"
+    And the agent was asked to sort Now 1 time
+    Given the fake Google holds its next inbox search
+    When I refresh Now
+    Then the fake Google is holding an inbox search
+    And the Now agent line reads "reading"
+    And Now's line says "Reading your lists…"
+    And Now's press "Refresh" is off
+    And the agent was asked to sort Now 1 time
+    When the fake Google lets the held inbox search go
+    Then the agent was asked to sort Now 2 times
+    And there should be no page errors
+
+  # The archive is called from a node's chat, away from the Now page, and the
+  # counts are read from a terminal: opening the Now page would read every
+  # list itself.
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: An agent archives a mail through olai, olai looks at Mail once, and Also waiting counts one fewer
+    Given the harness keeps distinct sessions on disk
+    And the fake mailbox receives 2 more unread threads from "dave@olai.example.com"
     And the Google setting "now" is "yes"
-    Then Now lists "2 unread mails olai cannot read are in Gmail." under "Mail"
-    And the line "2 unread mails olai cannot read are in Gmail." on Now is marked "notice"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    And the fake Google received 1 search_threads call
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And Now's frame counts "Mail: 3 waiting; Calendar: 1 waiting" under "Also waiting"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I note the fake Google's calls
+    And I ask the agent "call tool google_mail_archive with {\"thread\":\"t-more-1\"}"
+    Then the chat's last tool call "completed"
+    And the fake Google received 1 search_threads call since
+    And a terminal reads 2 waiting under "Mail"
+    And the fake Google received 0 list_events calls since
+    And the agent was asked to sort Now 1 time
+    When I open the address "/"
+    Then Now's frame counts "Mail: 2 waiting; Calendar: 1 waiting" under "Also waiting"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Google's search still lists the archived mail: one look, no second try, and the next look drops it
+    Given the harness keeps distinct sessions on disk
+    And the fake mailbox receives 2 more unread threads from "dave@olai.example.com"
+    And the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And Now's frame counts "Mail: 3 waiting; Calendar: 1 waiting" under "Also waiting"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I note the fake Google's calls
+    And the fake Google answers the next inbox search with the inbox as it is now
+    And I ask the agent "call tool google_mail_archive with {\"thread\":\"t-more-1\"}"
+    Then the chat's last tool call "completed"
+    And the fake Google received 1 search_threads call since
+    And a terminal reads 3 waiting under "Mail"
+    # Opening the page is the next look: it drops the mail, and it is the
+    # second search since, so the write's look was not tried again.
+    When I open the address "/"
+    Then Now's frame counts "Mail: 2 waiting; Calendar: 1 waiting" under "Also waiting"
+    And the fake Google received 2 search_threads calls since
+    When I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort does not hold "more mail 1"
+    And the agent's newest sort holds "label: more mail 2"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: An agent deletes an event through olai, and Calendar's count drops with no press
+    Given the harness keeps distinct sessions on disk
+    And the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And Now's frame counts "Mail: 1 waiting; Calendar: 1 waiting" under "Also waiting"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I note the fake Google's calls
+    And I ask the agent "call tool google_calendar_delete with {\"event\":\"today-measure\"}"
+    Then the chat's last tool call "completed"
+    And a terminal reads 0 waiting under "Calendar"
+    And a terminal reads 1 waiting under "Mail"
+    And the fake Google received 0 search_threads calls since
+    And the agent was asked to sort Now 1 time
+    When I open the address "/"
+    Then Now's frame counts "Mail: 1 waiting" under "Also waiting"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Google out of reach after a first look: Mail's notice says when its lines are from, beside them
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When the Google fixture is mailDown
+    And I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort holds "label: olai could not read your mail just now, and tries again by itself. What is listed is from "
+    And the agent's newest sort holds "| (notice)"
+    And the agent's newest sort holds "label: worktop quote"
+    And the agent's newest sort holds "label: kitchen plans"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: The agent opens a mail beyond the inbox from the Now chat
+    Given the Google setting "now" is "yes"
+    When I pick "Claude Code" to sort Now
+    Then Now's standing says "Sorted"
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    And I ask the agent "call tool google_mail_search with {\"query\":\"cabinets\"}"
+    Then the chat's last tool call "completed"
+    And the agent's answer mentions "cabinets delivery"
+    When I ask the agent "call tool google_mail_thread with {\"thread\":\"t-delivery\"}"
+    Then the chat's last tool call "completed"
+    And the agent's answer mentions "The cabinets arrive at two."
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Each look leaves one line in the server's log, in counts, and no mail
     Given the Google setting "now" is "yes"
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    And the server's log holds a line opening "google: Now's Mail look read in" and holding "; threads 2; lines 2; texts read 2; "
+    When I pick "Claude Code" to sort Now
+    Then the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And the server's log holds a line opening "google: Now's Mail look read in" and holding "; threads 2; lines 2; "
     And the server's log holds a line opening "google: Now's Calendar look read in" and holding "; calls list_events 1 ("
     And the server's log holds none of the fake mailbox's subjects, senders, thread ids or texts
     And there should be no page errors

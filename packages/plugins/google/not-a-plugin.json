@@ -2,7 +2,7 @@
   "//": "WHERE THE WORD IS NOT THE PLUGIN. Each record is a file of this package spelling another row's name as ordinary code, with the reason.",
   "//mcp": "Google's tool servers speak the Model Context Protocol at `/mcp/v1`, with the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers and `mcp_*` names in Google's own vocabulary: the protocol's word, not the mcp row.",
   "mcp": {
-    "src/appliance/testlib/fake-google.ts": 1,
+    "src/appliance/testlib/fake-google.ts": 2,
     "src/appliance/testlib/fake-mcp.ts": 8,
     "src/caller.ts": 3,
     "src/oauth.ts": 2
@@ -13,13 +13,13 @@
     "src/mail/enclosures.ts": 1,
     "src/mail/writes.ts": 1
   },
-  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, Google's own tools `search_events`, `search_threads` and `search_files`, which olai offers as `google_calendar_search`, `google_mail_search` and `google_drive_search` and a Now list names among its read tools, a `search_threads` answer read page by page as Google's page describes it, Gmail's own `#search/` page of unread mail, and the pretend Google asking before a search or answering one: Google's vocabulary, not the search row.",
+  "//search": "`url.searchParams` and `URL.search`, which every file that composes or parses an address uses, Google's own tools `search_events`, `search_threads` and `search_files`, which olai offers as `google_calendar_search`, `google_mail_search` and `google_drive_search` and a Now list names among its read tools, a `search_threads` answer read page by page as Google's page describes it, Gmail's own `#search/` page of unread mail, and the pretend Google asking before a search, answering one, replaying an earlier one or holding the next one until a test lets it go: Google's vocabulary, not the search row.",
   "search": {
     "src/account.ts": 1,
     "src/appliance/testlib/fake-calendar.ts": 1,
     "src/appliance/testlib/fake-drive.ts": 1,
-    "src/appliance/testlib/fake-gmail.ts": 7,
-    "src/appliance/testlib/fake-google.ts": 2,
+    "src/appliance/testlib/fake-gmail.ts": 10,
+    "src/appliance/testlib/fake-google.ts": 5,
     "src/calendar/now.ts": 1,
     "src/calendar/story.ts": 1,
     "src/calendar/tools.ts": 8,
