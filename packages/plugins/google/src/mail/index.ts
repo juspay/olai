@@ -5,6 +5,7 @@
  */
 
 import type { Service } from "../service.ts"
+import { labelTools } from "./labels.ts"
 import { MODIFY, readTools } from "./tools.ts"
 import { writeTools } from "./writes.ts"
 
@@ -13,5 +14,5 @@ export const mail: Service = {
   label: "Mail",
   host: "gmailmcp",
   permissions: [MODIFY],
-  tools: [...readTools, ...writeTools],
+  tools: [...readTools, ...writeTools, ...labelTools],
 }

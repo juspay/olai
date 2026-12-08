@@ -36,10 +36,10 @@ const subjects = (outcome: Parameters<typeof reply>[0]): ReadonlyArray<string> =
   return content.threads.map((thread) => thread.messages[0]!.subject)
 }
 
-test("Mail's read tools are the four, none of them mutating", async () => {
+test("Mail's read tools are the five, none of them mutating", async () => {
   const { tools } = await caller(asMail)
   const reads = tools.filter((each) => each.kind === "surface" && !each.mutates)
-  expect(reads.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_thread", "mail_attachment"])
+  expect(reads.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_thread", "mail_attachment", "mail_labels"])
 })
 
 test("the inbox is Gmail's in:inbox, and unread narrows it to is:unread", async () => {

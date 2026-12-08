@@ -26,6 +26,21 @@ test("a write says what it did to which event, and when", () => {
     .toEqual({ kind: "calendar_delete", text: "deleted · order the worktop · 2026-08-12 10:00" })
 })
 
+test("a label read, made, renamed and recoloured has one line each", () => {
+  expect(storyOf({ google: "mail_labels", labels: [{ labelId: "INBOX" }, { labelId: "Label_1" }] }))
+    .toEqual({ kind: "mail_labels", text: "2 labels" })
+  expect(storyOf({ google: "mail_label_create", created: true, name: "paid" }))
+    .toEqual({ kind: "mail_label_create", text: "made label · paid" })
+  expect(storyOf({ google: "mail_label_create", created: false, name: "paid" }))
+    .toEqual({ kind: "mail_label_create", text: "label exists · paid" })
+  expect(storyOf({ google: "mail_label_update", was: "paid", name: "invoices" }))
+    .toEqual({ kind: "mail_label_update", text: "renamed label · paid → invoices" })
+  expect(storyOf({ google: "mail_label_update", was: "paid", name: "invoices", colorPreset: "LABEL_COLOR_PRESET_RED" }))
+    .toEqual({ kind: "mail_label_update", text: "renamed label · paid → invoices · red" })
+  expect(storyOf({ google: "mail_label_update", was: "paid", name: "paid", colorPreset: "LABEL_COLOR_PRESET_RED" }))
+    .toEqual({ kind: "mail_label_update", text: "recoloured label · paid · red" })
+})
+
 test("a refusal is its own sentence, and a reply it cannot read draws nothing", () => {
   expect(storyOf({ reason: "No Google account is connected." })).toEqual({ kind: "refused", text: "No Google account is connected." })
   expect(storyOf({ detail: { reason: "Action canceled." } })).toEqual({ kind: "refused", text: "Action canceled." })

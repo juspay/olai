@@ -31,12 +31,13 @@ const neverSent = (one: Session) => {
   expect([calls["send_message"], calls["reply"], calls["forward"]]).toEqual([undefined, undefined, undefined])
 }
 
-test("Mail's tools are the twelve, and the eight writes are the mutating ones", async () => {
+test("Mail's tools are the fifteen, and the ten writes are the mutating ones", async () => {
   const { tools } = await caller(asMail)
   expect(tools.filter((each) => each.kind === "surface" && each.mutates).map((each) => each.name)).toEqual([
     "mail_archive", "mail_trash", "mail_untrash", "mail_label", "mail_read", "mail_bulk", "mail_draft", "mail_draft_update",
+    "mail_label_create", "mail_label_update",
   ])
-  expect(tools).toHaveLength(12)
+  expect(tools).toHaveLength(15)
 })
 
 test("archive, label, mark read and restore ask nothing and leave exactly the labels expected", async () => {
@@ -58,7 +59,7 @@ test("archive, label, mark read and restore ask nothing and leave exactly the la
 
 test("a label that does not exist refuses the write before anything is sent, and none is created", async () => {
   const { one, call } = await caller(asMail)
-  expect(refusal(await call("mail_label", { thread: "t-quote", add: ["waiting", "paid"] }))).toBe('this mailbox has no label "paid"; it has: INBOX, UNREAD, STARRED, IMPORTANT, TRASH, SENT, DRAFT, waiting, kitchen')
+  expect(refusal(await call("mail_label", { thread: "t-quote", add: ["waiting", "paid"] }))).toBe('this mailbox has no label "paid"; it has: INBOX, UNREAD, STARRED, IMPORTANT, TRASH, SENT, DRAFT, waiting, kitchen; make one with google_mail_label_create.')
   expect(refusal(await call("mail_label", { thread: "t-quote", add: ["waiting"], remove: ["waiting"] }))).toBe("a label cannot be both added and removed")
   expect(refusal(await call("mail_label", { thread: "t-quote" }))).toBe("supply at least one label to add or remove")
   expect(labelsOf(one, "t-quote")).toEqual(["INBOX", "UNREAD"])

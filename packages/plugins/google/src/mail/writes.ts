@@ -17,7 +17,7 @@ import { Effect, Schema } from "effect"
 
 import { isRecord } from "../json.ts"
 import { Refused, type Result } from "../calls.ts"
-import { own, refused, type ToolContext } from "../service.ts"
+import { described, own, refused, type ToolContext } from "../service.ts"
 import { CONTROL, type EnclosureArgs, readEnclosures } from "./enclosures.ts"
 import { ACCEPTS, gmail, labelIdsOf, labels, serialized, type Standing, standing } from "./mailbox.ts"
 import { QUERY, threadId } from "./tools.ts"
@@ -91,6 +91,19 @@ const writeOne = (context: ToolContext, action: Action, thread: string, named: {
       added: plan.added,
       removed: plan.removed,
     } as Result
+  }))
+
+/** ONE MESSAGE'S LABEL WRITE, answered from Google's answer with no read-back. */
+const labelMessage = (context: ToolContext, message: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> }) =>
+  serialized(context, `message:${message}`, Effect.gen(function*() {
+    const plan = yield* planOf(context, "label", named)
+    const answer = yield* gmail(context, "update_message_labels", {
+      messageId: message,
+      ...(plan.add.length === 0 ? {} : { addLabelIds: plan.add }),
+      ...(plan.remove.length === 0 ? {} : { removeLabelIds: plan.remove }),
+    }, ACCEPTS.messageLabel)
+    const ids = Array.isArray(answer["labelIds"]) ? answer["labelIds"].filter((one): one is string => typeof one === "string") : []
+    return { action: "label", message, labels: labels(context).names(ids), added: plan.added, removed: plan.removed } as Result
   }))
 
 const threadArgs = Schema.Struct({ thread: threadId })
@@ -319,15 +332,21 @@ export const writeTools = [
   }),
   own({
     name: "mail_label",
-    title: "Label a mail thread",
-    description: "Add or remove existing labels by the name Gmail shows. Supply at least one list; a label that does not exist refuses the whole write before anything is sent, and none is ever created." + MANY + QUERY,
+    title: "Label a mail thread or one message",
+    description: "Add or remove existing labels by the name Gmail shows, on a whole thread or on one message. Supply exactly one of `thread` or `message`, and at least one list; a label that does not exist refuses the whole write before anything is sent, and none is ever created (use google_mail_label_create)." + MANY + QUERY,
     schema: Schema.Struct({
-      thread: threadId,
-      add: Schema.optionalKey(names.annotate({ description: "Existing label names to add, 1 to 10." })),
-      remove: Schema.optionalKey(names.annotate({ description: "Existing label names to remove, 1 to 10." })),
+      thread: Schema.optionalKey(threadId),
+      message: Schema.optionalKey(described("One message's id, from google_mail_thread, to label that message alone.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/))),
+      add: Schema.optionalKey(names.annotate({ description: "Existing label names or ids to add, 1 to 10." })),
+      remove: Schema.optionalKey(names.annotate({ description: "Existing label names or ids to remove, 1 to 10." })),
     }),
     mutates: true,
-    call: (input, context) => writeOne(context, "label", input.thread, input),
+    call: (input, context) =>
+      (input.thread === undefined) === (input.message === undefined)
+        ? Effect.fail(new Refused("supply exactly one of `thread` or `message`"))
+        : input.message === undefined
+          ? writeOne(context, "label", input.thread!, input)
+          : labelMessage(context, input.message, input),
   }),
   own({
     name: "mail_read",

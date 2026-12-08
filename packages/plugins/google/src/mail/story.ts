@@ -30,10 +30,27 @@ export const mailStory = (word: string, reply: Record<string, unknown>): Story |
       ? { kind: word, text: `${reply["filename"]} · ${sizeOf(reply["bytes"])}` }
       : null
   }
+  if (word === "mail_labels") {
+    return Array.isArray(reply["labels"]) ? { kind: word, text: plural(reply["labels"].length, "label") } : null
+  }
+  if (word === "mail_label_create") {
+    const name = typeof reply["name"] === "string" ? reply["name"] : ""
+    return reply["created"] === false ? { kind: word, text: `label exists · ${name}` } : { kind: word, text: `made label · ${name}` }
+  }
+  if (word === "mail_label_update") {
+    const name = typeof reply["name"] === "string" ? reply["name"] : ""
+    const was = typeof reply["was"] === "string" ? reply["was"] : name
+    const colour = typeof reply["colorPreset"] === "string" ? reply["colorPreset"].replace("LABEL_COLOR_PRESET_", "").toLowerCase() : undefined
+    const renamed = was !== name ? `${was} → ${name}` : name
+    if (was !== name) return { kind: word, text: ["renamed label", renamed, colour ?? ""].filter(Boolean).join(" · ") }
+    return colour === undefined ? null : { kind: word, text: `recoloured label · ${name} · ${colour}` }
+  }
   if (["mail_archive", "mail_trash", "mail_untrash", "mail_label", "mail_read"].includes(word)) {
     const verb = typeof reply["action"] === "string" ? VERBS[reply["action"]] : undefined
     // A write sent before Google asked about reading the thread back has no subject: its thread's id stands in.
-    const named = typeof reply["subject"] === "string" ? reply["subject"] : reply["sent"] === true && typeof reply["thread"] === "string" ? reply["thread"] : undefined
+    const named = typeof reply["subject"] === "string" ? reply["subject"]
+      : typeof reply["message"] === "string" ? "one message"
+      : reply["sent"] === true && typeof reply["thread"] === "string" ? reply["thread"] : undefined
     if (verb === undefined || named === undefined) return null
     return { kind: word, text: [verb, named, word === "mail_label" ? changes(reply) : ""].filter(Boolean).join(" · ") }
   }
