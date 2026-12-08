@@ -59,3 +59,19 @@ test("a caller cut while its read waits leaves no read in flight: the next calle
   expect(list.reads()).toBe(2)
   expect(looks.looked()).toHaveLength(1)
 })
+
+test("a reading that says when its lines are from is held with that time, not the time it answered", async () => {
+  // Google out of reach: the lines read at 09:41, answered at 10:00 under a notice.
+  const kept: AttentionEntry = {
+    plugin: "google", key: "google.mail", said: "Mail", order: 30, moved: () => 0,
+    read: () => Effect.succeed({ items: [{ id: "quote", label: "worktop quote" }], from: "2026-08-12T09:41:00Z" }),
+  }
+  const looks = makeLooks({ holding: () => true, entries: () => [kept], day: () => "2026-08-12", now: () => "2026-08-12T10:00:00Z", changed: () => {} })
+  await Effect.runPromise(looks.fresh(kept, looks.started()))
+  expect(looks.looked().map((one) => one.at)).toEqual(["2026-08-12T09:41:00Z"])
+  // A reading with no `from` is from now.
+  const now: AttentionEntry = { ...kept, key: "google.calendar", read: () => Effect.succeed({ items: [] }) }
+  const looksNow = makeLooks({ holding: () => true, entries: () => [now], day: () => "2026-08-12", now: () => "2026-08-12T10:00:00Z", changed: () => {} })
+  await Effect.runPromise(looksNow.fresh(now, looksNow.started()))
+  expect(looksNow.looked().map((one) => one.at)).toEqual(["2026-08-12T10:00:00Z"])
+})

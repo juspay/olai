@@ -188,11 +188,11 @@ export const nowLists = (deps: {
         /** This connection's slot: a new connection is a new one. */
         const slot = (): { last: Last | null } => held.get(`now.${list.list}`, () => ({ last: null }))
         /** What a look that could not read answers: the notice, then the lines
-         *  read earlier for the same day. */
+         *  read earlier for the same day, with when they were read (`from`). */
         const unread = (mend: Mend, day: string, last: Last | null): AttentionReading =>
           last === null || last.day !== day
             ? { items: [unreadLine(list.said, mend)] }
-            : { items: [unreadLine(list.said, mend, last.at), ...last.items] }
+            : { items: [unreadLine(list.said, mend, last.at), ...last.items], from: last.at }
         const look = (day: string): Effect.Effect<AttentionReading> => Effect.suspend(() => {
           const mine = slot()
           const { trace, ended } = traceOf(list.said, info)

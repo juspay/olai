@@ -22,7 +22,8 @@ export interface Held {
   /** The entry it was read from: a list registered again is another one. */
   readonly entry: AttentionEntry
   readonly source: ReadSource
-  /** The clock time the read answered. */
+  /** When its lines were read: the reading's own `from` when it answered
+   *  lines from an earlier look, else the clock time the read answered. */
   readonly at: string
   /** The entry's `moved()` when the read started. */
   readonly moved: number
@@ -89,7 +90,7 @@ export const makeLooks = (deps: {
       return Effect.ensuring(
         restore(Effect.flatMap(entry.read(deps.day()), (reading) => Effect.sync(() => {
           if (from !== forgotten || !deps.holding() || !deps.entries().includes(entry)) return
-          held.set(entry.key, { entry, source: sourceOf(entry, reading), at: deps.now(), moved, look: mine.look })
+          held.set(entry.key, { entry, source: sourceOf(entry, reading), at: reading.from ?? deps.now(), moved, look: mine.look })
           deps.changed()
         }))),
         Effect.suspend(() => {

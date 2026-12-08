@@ -119,7 +119,7 @@ test("two reads at once go one after the other", async () => {
   expect(most).toBe(1)
 })
 
-test("a refusal with earlier lines for the day answers the notice with their time, then those lines; with none, or for another day, the notice alone", async () => {
+test("a refusal with earlier lines for the day answers the notice with their time, then those lines, from the good look's time; with none, or for another day, the notice alone", async () => {
   let refuse = true
   const b = await bench((day) => refuse ? Effect.fail(OFFLINE) : Effect.succeed({ items: [{ id: day, label: `mail of ${day}` }] }))
   expect(await b.look()).toEqual({ items: [unreadLine("Mail", "wait")] })
@@ -130,7 +130,8 @@ test("a refusal with earlier lines for the day answers the notice with their tim
   b.pass(5 * 60_000)
   refuse = true
   const answered = await b.look()
-  expect(answered).toEqual({ items: [unreadLine("Mail", "wait", readAt), ...earlier.items] })
+  // When the lines are from is data too, not only words in the notice.
+  expect(answered).toEqual({ items: [unreadLine("Mail", "wait", readAt), ...earlier.items], from: readAt })
   expect(answered.items[0]!.label).toBe(`olai could not read your mail just now, and tries again by itself. What is listed is from ${stampOf(new Date(readAt)).slice(11, 16)}.`)
   expect(await b.look("2026-08-13")).toEqual({ items: [unreadLine("Mail", "wait")] })
 })
