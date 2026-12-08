@@ -1,6 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
 import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
-import { createEffect, createSignal, flush, omit } from "solid-js"
+import { createEffect, createSignal, omit } from "solid-js"
 import { useShown } from "olai-plugin-navigation/routing"
 import { MENU_PANEL, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
 /**
@@ -167,21 +167,6 @@ export function Dropdown(props: {
   const [panel, setPanel] = createSignal<HTMLElement>()
   markPageSubject(panel)
   const rememberFocus = (event: FocusEvent) => {
-    // FIRST, PENDING WRITES LAND. An item focused from outside its list (a
-    // submenu closing back onto its trigger, an entry focused after the list
-    // was redrawn) records itself as the list's focused item, and the list's
-    // own handler, which runs after this one, reads that record before Solid
-    // has applied it — and moves the caret to the first or last item instead
-    // (kobaltedev/kobalte#826). Applying it here is what that handler needs.
-    // A NAMED EXCEPTION, kept until a Kobalte release carries
-    // kobaltedev/kobalte#827, which fixes this in the list's own handlers; the
-    // line goes then. Its cost: when Kobalte moves focus from one of its own
-    // effects, this call runs inside that effect, does nothing, and the page
-    // prints FLUSH_IN_EFFECT_CALLBACK. The proof it is still needed:
-    // `menu_panel.feature:58` and `:131` fail without it and its twin in
-    // `./Panel.tsx`. The allowance ledger names that finding by this
-    // function's name (`@olai/web/solid-diagnostics`), so keep the name.
-    flush()
     // Mount autofocus visits the replaceable shell before restoring its items.
     // Neither this shell nor a portalled submenu shell may overwrite the
     // entry remembered across suspension.
