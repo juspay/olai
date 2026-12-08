@@ -301,7 +301,7 @@ test("closing the activation's scope ends a refresh in flight, cutting its reque
   const one = await session({ scopes: [MODIFY], post: () => h.post })
   opened.push(one)
   const held = mailHeld()
-  const b = await bench(mailLook({ google: one.google, held: () => held, address: () => undefined }))
+  const b = await bench(mailLook({ google: one.google, held: () => held, address: () => undefined, warn: () => undefined }))
   b.read()
   await Effect.runPromise(until(() => h.held() === 1))
   await Effect.runPromise(Scope.close(b.scope, Exit.void))

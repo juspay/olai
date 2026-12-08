@@ -19,7 +19,7 @@ import { TOLD } from "../questions.ts"
 import { GOOGLE_UNCONNECTED } from "../wire.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
-import { INBOX_PAGE, MAIL_PAGE, mailHeld, mailLook, MORE_MAIL, NOW_MAIL, threadPage } from "./now.ts"
+import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailLook, MORE_MAIL, NOW_MAIL, threadPage } from "./now.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []
@@ -41,8 +41,9 @@ const connect = async () => {
 const bench = async () => {
   const one = await connect()
   const held = mailHeld()
-  const look = mailLook({ google: one.google, held: () => held, address: () => ADDRESS })
-  return { one, held, look: () => Effect.runPromise(look(DAY)) }
+  const warned: string[] = []
+  const look = mailLook({ google: one.google, held: () => held, address: () => ADDRESS, warn: (line) => { warned.push(line) } })
+  return { one, held, warned, look: () => Effect.runPromise(look(DAY)) }
 }
 
 /** An unread thread arriving in the inbox. */
@@ -266,7 +267,7 @@ const onNow = async (first: Session) => {
     fate: (id: string) => one.google.fate(id),
     leave: (look: string, id: string) => one.google.leave(look, id),
   }
-  const look = mailLook({ google, held: () => held.get("now.mail.held", mailHeld), address: () => ADDRESS })
+  const look = mailLook({ google, held: () => held.get("now.mail.held", mailHeld), address: () => ADDRESS, warn: () => undefined })
   const lists = await Effect.runPromise(nowLists({
     attention: { register: (source) => Effect.sync(() => {
       sources.push(source)
@@ -460,4 +461,118 @@ test("a new connection's first reading holds nothing of the old one", async () =
     ["t-plans", "Plans attached; see cabinets.md for the widths."],
   ])
   expect(second.fake.calls()).toEqual({ search_threads: 1, get_thread: 2 })
+})
+
+// ── the search's answer, read as Google's page promises it ──────────────
+
+/** Every string anywhere in `value`: what no warning and no line may hold. */
+const stringsIn = (value: unknown): ReadonlyArray<string> =>
+  typeof value === "string" ? [value]
+  : Array.isArray(value) ? value.flatMap(stringsIn)
+  : typeof value === "object" && value !== null ? Object.values(value).flatMap(stringsIn)
+  : []
+
+/** None of the answers' own words is in the warnings or in the list's lines. */
+const sayNothingOf = (answers: ReadonlyArray<unknown>, warned: ReadonlyArray<string>, labels: ReadonlyArray<string>) => {
+  for (const said of stringsIn(answers)) {
+    for (const line of [...warned, ...labels]) expect(line).not.toContain(said)
+  }
+}
+
+/** A message in a search answer, with invented words that must stay out of any warning. */
+const message = (over: Readonly<Record<string, unknown>> = {}) => ({
+  id: "m-hidden-1", subject: "hidden subject words", sender: "hidden.sender@example.org", snippet: "hidden preview words", ...over,
+})
+
+test("an empty answer, {}, is no mail and no fault", async () => {
+  const b = await bench()
+  b.one.fake.gmail.answerSearchesWith({}, { resultCountEstimate: "0" })
+  expect(await b.look()).toEqual({ items: [] })
+  expect(await b.look()).toEqual({ items: [] })
+  expect(b.warned).toEqual([])
+})
+
+test("a thread with an id and a message is a line: the latest dated message, else the last, and no time without a date", async () => {
+  const b = await bench()
+  const answer = {
+    threads: [
+      { id: "t-dated", messages: [message({ date: "2026-08-11T09:00:00Z", subject: "the dated one" }), message({ subject: "after it, undated" })] },
+      { id: "t-undated", messages: [message({ subject: "first, undated" }), message({ subject: "last, undated" })] },
+    ],
+  }
+  b.one.fake.gmail.answerSearchesWith(answer)
+  const reading = await b.look()
+  expect(reading.items.map((item) => [item.id, item.label, item.at])).toEqual([
+    ["t-dated", "the dated one", "2026-08-11T09:00:00Z"],
+    ["t-undated", "last, undated", undefined],
+  ])
+  expect(b.warned).toEqual([])
+})
+
+test("pages that hold no thread but name the next are followed, and at most five in one look", async () => {
+  const b = await bench()
+  b.one.fake.gmail.answerSearchesWith({ nextPageToken: "page-2" }, { threads: [], nextPageToken: "page-3" })
+  expect((await b.look()).items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
+  expect(b.one.fake.calls()["search_threads"]).toBe(3)
+  b.one.fake.gmail.answerSearchesWith(...Array.from({ length: 6 }, (_, at) => ({ nextPageToken: `page-${at + 2}` })))
+  expect(await b.look()).toEqual({ items: [], rest: MORE_MAIL })
+  expect(b.one.fake.calls()["search_threads"]).toBe(8)
+  expect(b.warned).toEqual([])
+})
+
+test("mail Google's filters left out is one quiet line saying how many", async () => {
+  const b = await bench()
+  const answer = { threads: [], omittedContent: { omittedReasonCounts: [{ reason: "SPAM", omittedCount: 2 }, { reason: "SUSPICIOUS_SENDER", omittedCount: 1 }] } }
+  b.one.fake.gmail.answerSearchesWith(answer)
+  expect(await b.look()).toEqual({ items: [{ id: "omitted", label: MAIL_SAID.omitted(3), tone: "quiet" }] })
+  expect(b.warned).toEqual([])
+})
+
+test("threads olai cannot read are one notice line saying how many, beside the lines it could, and one warning in key names and counts", async () => {
+  const b = await bench()
+  const answer = {
+    threads: [
+      "a thread that is hidden prose",
+      { messages: [message()], viewUrl: "https://mail.example.org/hidden-view" },
+      { id: "t-hidden-empty", messages: [] },
+      { id: "t-readable", messages: [message({ date: "2026-08-11T09:00:00Z", subject: "a readable subject" })] },
+    ],
+    nextPageToken: "hidden-token",
+    resultCountEstimate: "4096",
+  }
+  b.one.fake.gmail.answerSearchesWith(answer)
+  const reading = await b.look()
+  expect(reading.items.map((item) => [item.id, item.tone])).toEqual([["unreadable", "notice"], ["t-readable", undefined]])
+  expect(reading.items[0]!.label).toBe(MAIL_SAID.threads(3))
+  expect(b.warned).toEqual([
+    "google: Now's Mail list could not read 3 of 4 threads in Google's answer to its inbox search: lacking object 1, id 1, messages 1; their keys [id, messages, viewUrl]; the answer's keys [threads, nextPageToken, resultCountEstimate]",
+  ])
+  sayNothingOf([answer].map((one) => ({ ...one, threads: one.threads.slice(0, 3) })), b.warned, reading.items.slice(0, 1).map((item) => item.label))
+})
+
+test("an answer that is not the page Google describes makes Mail one notice line, whatever it holds", async () => {
+  const b = await bench()
+  const answers = ["Here are the hidden threads, in prose.", { threads: "hidden-not-a-list" }, { threads: [], hiddenKey: "hidden-value" }]
+  b.one.fake.gmail.answerSearchesWith(...answers)
+  for (const keys of ["text", "threads", "threads, hiddenKey"]) {
+    expect(await b.look()).toEqual({ items: [{ id: "unreadable", label: MAIL_SAID.answer, tone: "notice" }] })
+    expect(b.warned.at(-1)).toBe(`google: Now's Mail list could not read Google's answer to its inbox search: its keys are [${keys}], not the page Google describes`)
+  }
+  expect(b.warned).toHaveLength(3)
+  sayNothingOf(answers, b.warned, [MAIL_SAID.answer])
+})
+
+test("the warning is said once while the answer stays the same, and again after a look that reads cleanly", async () => {
+  const b = await bench()
+  const broken = { threads: [{ messages: [message()] }] }
+  b.one.fake.gmail.answerSearchesWith(broken, broken)
+  await b.look()
+  await b.look()
+  expect(b.warned).toHaveLength(1)
+  await b.look()
+  expect(b.warned).toHaveLength(1)
+  b.one.fake.gmail.answerSearchesWith(broken)
+  await b.look()
+  expect(b.warned).toHaveLength(2)
+  sayNothingOf([broken], b.warned, [])
 })

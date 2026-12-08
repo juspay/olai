@@ -148,7 +148,7 @@ export default definePlugin({
     // what this activation holds for the connection.
     const lists: ReadonlyArray<NowList> = config.now
       ? [
-        ...(services.includes(mail) ? [mailList({ google: calls, held, address: () => memory.current()?.address ?? undefined })] : []),
+        ...(services.includes(mail) ? [mailList({ google: calls, held, address: () => memory.current()?.address ?? undefined, warn })] : []),
         ...(services.includes(calendar) ? [calendarList({ google: calls, held })] : []),
       ]
       : []

@@ -147,6 +147,10 @@ export interface FakeGmail {
   readonly askOnEveryRead: (thread: string) => void
   /** Google asks before every search of the mailbox, as its own rules may. */
   readonly askOnEverySearch: () => void
+  /** The next searches are answered with these, one each, in turn, whatever
+   *  the mailbox holds; a string is answered as prose. The searches after
+   *  them read the mailbox. */
+  readonly answerSearchesWith: (...answers: ReadonlyArray<unknown>) => void
   /** The attachments route, as `/gmail/v1/users/me/messages/{m}/attachments/{a}`. */
   readonly attachment: (message: string, id: string) => { readonly size: number; readonly data: string } | undefined
   /** The permissions the attachments route accepts. */
@@ -173,6 +177,7 @@ export const makeGmail = (): FakeGmail => {
   const lost = new Set<string>()
   const askEvery = new Set<string>()
   let askSearch = false
+  const searchAnswers: unknown[] = []
   const threadOf = (args: Readonly<Record<string, unknown>>) => threads.find((one) => one.id === text(args["threadId"]))
   const missing = { run: () => ({ error: "Requested entity was not found." }) }
   /** A label write: every id must be a label the mailbox has. */
@@ -229,6 +234,7 @@ export const makeGmail = (): FakeGmail => {
       plan: (args) => ({
         ...(askSearch ? { ask: { message: `**Search your mail**  \n${text(args["query"]) ?? ""}`, verb: "to search your mail" } } : {}),
         run: () => {
+          if (searchAnswers.length > 0) return { output: searchAnswers.shift() }
           const terms = (text(args["query"]) ?? "").split(/\s+/).filter(Boolean)
           const trash = args["includeTrash"] === true
           const found = threads
@@ -344,6 +350,9 @@ export const makeGmail = (): FakeGmail => {
     },
     askOnEverySearch: () => {
       askSearch = true
+    },
+    answerSearchesWith: (...answers) => {
+      searchAnswers.push(...answers)
     },
     attachment: (messageId, id) => {
       if (lost.has(`${messageId}/${id}`)) return undefined

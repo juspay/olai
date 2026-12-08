@@ -88,6 +88,12 @@ Given("the fake Google asks before every search of the mailbox", function (this:
   fakeGoogle(this).gmail.askOnEverySearch()
 })
 
+/** The next inbox search is answered with `count` threads that name an id
+ *  and hold no message: threads olai cannot draw a line from. */
+Given("the fake Google answers the next inbox search with {int} threads that hold no message", function (this: OlaiWorld, count: number) {
+  fakeGoogle(this).gmail.answerSearchesWith({ threads: Array.from({ length: count }, (_, at) => ({ id: `t-empty-${at + 1}`, messages: [] })) })
+})
+
 When("the fake mailbox thread {string} is read in Gmail", function (this: OlaiWorld, id: string) {
   const thread = fakeGoogle(this).gmail.threads().find((one) => one.id === id)
   assert.ok(thread !== undefined, `the fake mailbox holds no thread ${id}`)
