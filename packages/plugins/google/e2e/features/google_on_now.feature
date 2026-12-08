@@ -158,6 +158,9 @@ Feature: Mail and Calendar from Google on the Now page
     Given the Google setting "poll" is "1ms"
     And the Google setting "now" is "yes"
     Then Now lists "worktop quote, kitchen plans" under "Mail"
+    # The switch is pressed once it reads what the file says: pressed while
+    # it still read the default, it would turn the setting on again.
+    And the preference "plugin-google-now" shows "yes"
     When I flip the preference "plugin-google-now"
     Then file "_olai/Settings.olai" has namespace "google" setting "now" as "no"
     When I press Escape on the preferences
