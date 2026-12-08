@@ -121,7 +121,7 @@ One row per group of feature files.
 | Pictures, PDF, CSV and the plugins that claim them | 20 | Each kind's page, when a picture is fetched, a table wider than the column it is drawn in, and a kind switched off. |
 | Days, the agenda and reminders | 136 | Setting and clearing dates, repeating work, the agenda on Now and its menu, the count beside **Now**, the Today row, daily notes, and a reminder that rings once. |
 | The ledger | 39 | A `.journal` page whose arithmetic adds up by hand, odd lines, a broken or empty file, and one rewritten under an open page. |
-| Google | 31 | Connecting an account, Google's questions on the Google line, the calendar, mail, Drive and Docs tools an agent calls, the service switches, and the alert on new mail. |
+| Google | 38 | Connecting an account, Google's questions on the Google line, the calendar, mail, Drive and Docs tools an agent calls, labels, drafts, free times, the service switches, and the alert on new mail. |
 | Git | 40 | The Commit readout, choosing files, committing automatically and pausing that, push policy, and the git plugin going away and coming back. |
 | Choosing an agent, and signing in | 195 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, downloading an agent, and a shutdown in the middle of a turn. |
 | A conversation | 221 | Sending, streaming, tool rows and diffs, a missing markdown renderer, refused writes, the newest rows drawn, the chat in the pane beside the page, and a restart with chats still live. |
