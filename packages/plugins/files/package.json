@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@olai/plugin-api": "workspace:*",
-    "@kobalte/core": "^2.0.0",
+    "@kobalte/core": "^2.1.0",
     "effect": "4.1.5",
     "solid-js": "^2.0.4",
     "@solidjs/web": "^2.0.4",

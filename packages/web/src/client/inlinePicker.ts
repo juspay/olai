@@ -279,7 +279,13 @@ export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): Inl
   // Without it a shut picker keeps its detached box and everything that was in
   // it, and `root()` answers a dismissal with an element that is no longer on
   // the page.
-  const [list, setBox] = createSignal<HTMLElement | undefined>(undefined)
+  //
+  // WRITTEN FROM THE DRAWING'S OWN SCOPE, on purpose (`ownedWrite`): the
+  // forgetting is that scope's teardown, which Solid counts as an owned scope.
+  // It is not moved to a cleanup returned from `onSettled`, because the ref
+  // can land the box before the drawing settles, and a drawing disposed before
+  // then never runs that callback — so it would keep the box it was handed.
+  const [list, setBox] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true })
 
   dismissOn({ open, root: () => list(), trigger: () => trigger, dismiss: shut })
 

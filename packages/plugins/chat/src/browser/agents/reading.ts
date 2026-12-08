@@ -36,7 +36,22 @@ export const createAgentReadings = (agents: Roster) => {
     return [...(readings().get(node) ?? [])].find(chat =>
       isShown(chat) && chat.state().session?.id === current.session)
   }
-  const owner = getOwner()
+  // TWO HOMES, MADE UP FRONT, for what this activation caches by key: the
+  // conversation UIs (`ui`, and the wait that keeps a busy one) and the
+  // conversations themselves. An entry is built when something first asks
+  // for it — a page drawing, the awake-chat lease below, a conversation's own
+  // build asking for its `ui` — and must outlive that asker, so it is not
+  // built under the asker's owner. Nor under this activation's owner itself:
+  // the asker is running BELOW that owner, and Solid does not let running
+  // code create a node on its own ancestor (RUN_WITH_ANCESTOR_OWNER). So each
+  // cache gets a child owner of its own here, before anything runs, and
+  // builds under it — Solid's stated shape. Both are children of this
+  // activation's owner, so every entry still ends when the activation ends,
+  // and each entry's own `dispose` still ends it sooner. Two, not one,
+  // because a conversation's build asks for its `ui`: with one home, that
+  // build would be running below the home it creates the `ui` on.
+  const uiHome = createRoot(() => getOwner())
+  const conversationHome = createRoot(() => getOwner())
   const cache = new Map<string, { to: PanelAddress; value: ReturnType<typeof createConversationUI>; dispose: () => void }>()
   const conversations = new Map<string, { value: Chat; dispose: () => void; leases: number }>()
   const awaitingEmpty = new Map<ReturnType<typeof createConversationUI>, () => void>()
@@ -64,7 +79,7 @@ export const createAgentReadings = (agents: Roster) => {
     let entry = cache.get(key)
     if (entry === undefined) {
       const address: PanelAddress = "session" in to ? { agent: to.agent, session: to.session } : { node: to.node }
-      entry = runWithOwner(owner, () => createRoot(dispose => ({ to: address, value: createConversationUI(previews), dispose })))
+      entry = runWithOwner(uiHome, () => createRoot(dispose => ({ to: address, value: createConversationUI(previews), dispose })))
       cache.set(key, entry)
     }
     return entry.value
@@ -104,7 +119,7 @@ export const createAgentReadings = (agents: Roster) => {
     if (emptyUI(value) || !belongs(value)) { evictUI(value); return }
     // A dispatched upload/send can finish after its last page leaves. Its UI
     // stays until that work clears, then releases without needing another visit.
-    runWithOwner(owner, () => createRoot(dispose => {
+    runWithOwner(uiHome, () => createRoot(dispose => {
       awaitingEmpty.set(value, dispose)
       onCleanup(() => awaitingEmpty.delete(value))
       createEffect(() => emptyUI(value) || !belongs(value), gone => {
@@ -145,7 +160,7 @@ export const createAgentReadings = (agents: Roster) => {
     const key = JSON.stringify("session" in to ? [to.agent, to.session, to.current === true, to.kept === true] : ["node", to.node])
     let entry = conversations.get(key)
     if (entry === undefined) {
-      entry = runWithOwner(owner, () => createRoot(dispose => {
+      entry = runWithOwner(conversationHome, () => createRoot(dispose => {
         const value = createChat(to, { expected, ui: ui(to) })
         value.ui.question.bind(createAsked(value))
         return { value, dispose, leases: 0 }

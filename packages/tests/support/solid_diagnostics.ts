@@ -17,7 +17,7 @@
  *   so no compiler wraps it in helpers the page does not have.
  * - THE STACK RIDES WITH THE FINDING. Taken inside the subscriber, which runs
  *   inside the read or the write that raised it: the only locator a finding
- *   with no owner has, and what an owner's exception is matched against.
+ *   with no owner has.
  * - A VERDICT SURVIVES A RETRY. A scenario that raised a finding is remembered
  *   by its place in its feature for the rest of this worker's run, and a later
  *   attempt of it fails on the earlier attempt's findings even if it raises
@@ -96,8 +96,7 @@ export const listenForSolid = async (
   record: (finding: StampedFinding) => void,
 ): Promise<void> => {
   await context.exposeBinding(BINDING, (_source, finding: PageFinding) => {
-    const stack = typeof finding.stack === "string" ? finding.stack : undefined
-    if (isAllowed(finding, stack)) return
+    if (isAllowed(finding)) return
     record({ ...finding, step: stamp() })
   })
   await context.addInitScript(initScript())

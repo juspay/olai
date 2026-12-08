@@ -7,9 +7,8 @@
  * scenario for it.
  *
  * NARROW ON PURPOSE: it forgives a finding of the given code raised from the
- * named function (a frame on the stack it was raised on, matched the way the
- * ledger matches the owner's exception), and nothing else. Any other finding
- * of the same code in the scenario still fails it.
+ * named function (a frame on the stack it was raised on), and nothing else.
+ * Any other finding of the same code in the scenario still fails it.
  */
 
 import * as assert from "node:assert";

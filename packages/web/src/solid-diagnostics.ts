@@ -10,8 +10,9 @@
  *   (`packages/tests/support/solid_diagnostics.ts`).
  * - {@link SOLID_ATTRIBUTION_OPTIONS}: the one judged set every judge turns
  *   Solid's attribution engine on with.
- * - {@link ALLOWANCES} and {@link isAllowed}: the allowance ledger. A finding
- *   it does not name fails the test or the scenario that raised it.
+ * - {@link ALLOWANCES} and {@link isAllowed}: the allowance ledger, findings
+ *   raised inside a library's own components. A finding it does not name
+ *   fails the test or the scenario that raised it.
  */
 
 /** The global the development client writes Solid's `OBSERVE` to. A
@@ -50,63 +51,37 @@ export interface DiagnosticFields {
 }
 
 /**
- * ONE ROW OF THE LEDGER. Two kinds, and nothing else passes:
- *
- * - a THIRD-PARTY FINDING: raised inside a library's own component, named by
- *   the code, the owner path ending in that component, and the upstream issue.
- * - the OWNER'S NAMED EXCEPTION: a finding olai's own code raises on purpose,
- *   kept by the owner's decision, named by the code and the functions that
- *   raise it, with the issue whose fix removes it.
+ * ONE ROW OF THE LEDGER: a THIRD-PARTY FINDING, raised inside a library's own
+ * component, named by the code, the owner path ending in that component, and
+ * the upstream issue. Nothing else passes.
  */
-export type Allowance =
-  | {
-    readonly kind: "third-party"
-    readonly code: string
-    readonly ownerTail: ReadonlyArray<string>
-    readonly issue: string
-  }
-  | {
-    readonly kind: "owner-exception"
-    readonly code: string
-    /** The functions that raise it: a finding is allowed only when one of
-     *  them is on the stack it was raised from. */
-    readonly raisedIn: ReadonlyArray<string>
-    readonly where: string
-    readonly issue: string
-    readonly goes: string
-  }
+export interface Allowance {
+  readonly kind: "third-party"
+  readonly code: string
+  readonly ownerTail: ReadonlyArray<string>
+  readonly issue: string
+}
 
 /** THE LEDGER. Adding a row is a decision, made here with its reason. */
 export const ALLOWANCES: ReadonlyArray<Allowance> = [
-  {
-    kind: "owner-exception",
-    code: "FLUSH_IN_EFFECT_CALLBACK",
-    raisedIn: ["rememberFocus", "rememberSubFocus"],
-    where:
-      "the row menu's two focus handlers, `rememberFocus` (the dropdown) and `rememberSubFocus` (a " +
-      "submenu's content): the two `flush()` calls that let Kobalte's list read the item focus moved " +
-      "to. When Kobalte moves focus from one of its own effects, the call runs inside that effect, does " +
-      "nothing, and Solid says so.",
-    issue: "kobaltedev/kobalte#826",
-    goes: "with the two lines, when a Kobalte release carries kobaltedev/kobalte#827",
-  },
   {
     // Kobalte registers each menu item into its list from an effect of the
     // item's own polymorphic element, writing the list that effect's inputs
     // read: one relay per opened menu, `Array(n) → Array(n + 1)`, from inside
     // the library's component, at every olai menu alike. Named down to the
     // menu item, so the polymorphic element of any other Kobalte part (where
-    // olai's own ref and props are applied too) is not passed by it.
+    // olai's own ref and props are applied too) is not passed by it. That
+    // effect is the `<div>`'s attribute effect, which Solid names `div.spread`.
     kind: "third-party",
     code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
     issue: "kobaltedev/kobalte#824",
   },
   {
     // The same registration, from a submenu's trigger.
     kind: "third-party",
     code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
     issue: "kobaltedev/kobalte#824",
   },
   {
@@ -114,7 +89,7 @@ export const ALLOWANCES: ReadonlyArray<Allowance> = [
     // another of Kobalte's own effects relays the item list it registers into.
     kind: "third-party",
     code: "EFFECT_RELAY_TEAR",
-    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
     issue: "kobaltedev/kobalte#824",
   },
   {
@@ -155,24 +130,17 @@ export const ALLOWANCES: ReadonlyArray<Allowance> = [
 ]
 
 /** Does `stack` hold a frame of the function `name`? A frame names its
- *  function before the place, in both Chromium's and Bun's stacks. The
- *  owner's exception is matched by it, and so is the one finding the browser
- *  suite raises on purpose. */
+ *  function before the place, in both Chromium's and Bun's stacks. The one
+ *  finding the browser suite raises on purpose is matched by it. */
 export const raisedFrom = (stack: string, name: string): boolean =>
   new RegExp(`\\bat (?:[\\w$.<>]+\\.)?${name} \\(`).test(stack)
 
-/** IS THIS FINDING ONE THE LEDGER NAMES? Every judge asks this one question.
- *  `stack` is the stack the finding was raised on, which an owner's exception
- *  is matched against. */
-export const isAllowed = (event: DiagnosticFields, stack: string | undefined): boolean =>
+/** IS THIS FINDING ONE THE LEDGER NAMES? Every judge asks this one question:
+ *  a row passes its code when the finding's owner path ends in the row's
+ *  tail. */
+export const isAllowed = (event: DiagnosticFields): boolean =>
   ALLOWANCES.some((row) => {
-    switch (row.kind) {
-      case "third-party": {
-        const path = event.ownerPath
-        return event.code === row.code && Array.isArray(path) && path.length >= row.ownerTail.length
-          && row.ownerTail.every((owner, at) => path[path.length - row.ownerTail.length + at] === owner)
-      }
-      case "owner-exception":
-        return event.code === row.code && stack !== undefined && row.raisedIn.some((name) => raisedFrom(stack, name))
-    }
+    const path = event.ownerPath
+    return event.code === row.code && Array.isArray(path) && path.length >= row.ownerTail.length
+      && row.ownerTail.every((owner, at) => path[path.length - row.ownerTail.length + at] === owner)
   })
