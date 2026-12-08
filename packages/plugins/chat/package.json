@@ -29,7 +29,7 @@
   "//local-state": "Chat reaches machine-local persistence through @olai/plugin-api's LocalState door, never through @olai/state. Core keys the one opaque document by this plugin's own name and serializes its writes. local.ts is the only adapter over that door: it reads the document once and carries memory, wake and heard as independently parsed and capped sections through one write lane, so the three state machines cannot overwrite one another.",
   "//surface": "@olai/surface is still here and its role has INVERTED. It used to declare this package's members; it now declares none of them, and what is imported from it is the framework-adjacent vocabulary a sibling still speaks — the `Applied` shape a keystroke answers with, the press rule, the plugin roster the tab follows. The member declarations are `./wire`'s, in this package, composed by core as `surface/chat/…`.",
   "dependencies": {
-    "@kobalte/core": "^2.0.0",
+    "@kobalte/core": "^2.1.0",
     "@olai/format": "workspace:*",
     "@olai/log": "workspace:*",
     "@olai/ops": "workspace:*",

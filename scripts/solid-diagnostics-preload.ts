@@ -70,7 +70,7 @@ if (build === "web.dev.js") {
   let raised: Raised[] = []
   OBSERVE.diagnostics.subscribe((event) => {
     const stack = new Error().stack ?? ""
-    if (!isAllowed(event, stack)) raised.push({ event, stack })
+    if (!isAllowed(event)) raised.push({ event, stack })
   })
 
   // The hold for the whole process, taken before any test file loads.
