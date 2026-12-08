@@ -7,12 +7,16 @@
  * else is text with no link (`../lines.ts`'s `openingOf`). A line has no
  * buttons.
  */
+import type { Item } from "@olai/widgets"
 import { Dynamic } from "@solidjs/web"
 import { Show } from "solid-js"
 
 import { openingOf } from "../lines.ts"
 import { TESTID } from "../testids.ts"
-import type { Line as LineValue } from "../wire.ts"
+
+/** The five fields a line is drawn from, which a wire line and a kit item
+ *  both have. */
+type LineValue = Pick<Item, "id" | "label" | "detail" | "tone" | "href">
 
 const SHAPE =
   "flex min-w-0 min-h-11 items-center gap-2 rounded-control px-2 py-1 text-body leading-snug text-ink no-underline md:min-h-7 md:py-0.5"

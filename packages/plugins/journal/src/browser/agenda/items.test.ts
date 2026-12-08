@@ -11,7 +11,7 @@ import { agendaOf, derive } from "@olai/format"
 import { nodesOfFiles, TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
-import { agendaRows, comingIn, isLate, owedIn } from "./items.ts"
+import { agendaRows, comingIn, owedIn } from "./items.ts"
 
 /** One house, three days: two gone, one on today and two ahead. The dates are
  *  written out rather than stepped from a clock — this is arithmetic over an
@@ -40,17 +40,4 @@ test("the lines come in time order: what slipped, then today's, then what is com
 test("the folded line's three numbers are counted inside one reading", () => {
   expect(owedIn(agenda())).toEqual({ overdue: 2, today: 1 })
   expect(comingIn(agenda())).toBe(2)
-})
-
-test("a line is late by its DAY, whatever time it carries", () => {
-  const rows = agendaRows(agenda())
-  const by = (id: string) => rows.find((row) => row.shows.node.id === id)!
-  expect(isLate(by("worktop"), TODAY)).toBe(true)
-  // Today's own rows are not late — the one boundary a string comparison has
-  // to get right, and the one a reader would notice at once.
-  expect(isLate(by("alcove"), TODAY)).toBe(false)
-  // ...and a datetime is still its day: `2026-08-19T14:00` is not "before
-  // 2026-08-19" because it is longer.
-  expect(isLate(by("gas"), "2026-08-19")).toBe(false)
-  expect(isLate(by("gas"), "2026-08-20")).toBe(true)
 })

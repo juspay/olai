@@ -175,7 +175,7 @@ describe("a stored dashboard drawn over a later lookup", () => {
   })
   test("each widget reports its own entry, pointing at the reader's places", () => {
     const places = new Map([["a", 0], ["b", 1]])
-    expect(reportOf(CATALOGUE, draft, LOOKUP, (id) => places.get(id)!)).toEqual([
+    expect(reportOf(CATALOGUE, shownOf(CATALOGUE, draft, LOOKUP), (id) => places.get(id)!)).toEqual([
       { kind: "headline", width: "full", text: "The worktop is late." },
       { kind: "focus", width: "full", items: [0] },
       { kind: "list", width: "full", items: [0, 1] },
@@ -212,7 +212,7 @@ test("a sixth widget is its own directory handed to the generic parts", () => {
   expect(call(answer.draft, "badge", { id: "zz" }, catalogue).ok).toBe(false)
   const shown = shownOf(catalogue, answer.draft, LOOKUP)
   expect(shown).toEqual([{ kind: "badge", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
-  expect(reportOf(catalogue, answer.draft, LOOKUP, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
+  expect(reportOf(catalogue, shown, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
   const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
   expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never })).toBe("measure the alcove")
 })

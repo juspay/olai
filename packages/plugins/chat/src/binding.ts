@@ -1,3 +1,5 @@
+import type { ReadOnly } from "@olai/plugin-api/services"
+
 /**
  * CHAT'S INTERNAL KIND WORDS. The bare contribution and its composed name
  * stay together because they describe one vocabulary decision. The literal
@@ -92,17 +94,12 @@ export const READ_ONLY_TYPE = "chat-read-only"
 
 /** A read-only chat's restriction as the value under {@link READ_ONLY_TYPE}
  *  holds it: the kept plugin's name, then ` reads directory` when the chat reads
- *  only the served directory besides that plugin's tools
- *  (`@olai/plugin-api`'s `ReadOnly`). */
-export interface Restricted {
-  readonly keeps: string
-  readonly reads?: "directory"
-}
-export const restrictionText = (restricted: Restricted): string =>
+ *  only the served directory besides that plugin's tools. */
+export const restrictionText = (restricted: ReadOnly): string =>
   restricted.reads === "directory" ? `${restricted.keeps} reads directory` : restricted.keeps
 /** ...read back. A value in no known shape still restricts: it keeps the
  *  plugin it names and nothing is widened. */
-export const restrictionIn = (text: string): Restricted => {
+export const restrictionIn = (text: string): ReadOnly => {
   const said = /^(\S+) reads directory$/.exec(text.trim())
   return said === null ? { keeps: text.trim() } : { keeps: said[1]!, reads: "directory" }
 }

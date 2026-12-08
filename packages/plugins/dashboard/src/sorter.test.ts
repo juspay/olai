@@ -67,6 +67,8 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
     setItems: (next: ReadonlyArray<AttentionItem>) => { items = next },
     /** Chat switched off or on, told to the sorter as core's watch tells it. */
     chat: (on: boolean) => { chatOn = on; return sorter.conversationsChanged(on) },
+    /** Chat switched off or on before the sorter is told of it. */
+    chatOnly: (on: boolean) => { chatOn = on },
     tie: (next: Tie | null, held = true) => sorter.tieTo(next, held),
     turn: (status: "working" | "done", session = "s1", agent = "claude") =>
       sorter.seen({ kind: "turn", agent, session, status }),
@@ -310,6 +312,17 @@ describe("a run's life", () => {
     expect(w.sorter.view().failed?.said).toBe(SAID.chatGone)
     expect(await run(w.sorter.refresh)).toBeNull()
     expect(w.told).toHaveLength(said + 1)
+  })
+  test("chat arriving after an absence leaves a run in flight", async () => {
+    const w = await sortedWorld({ reports: true })
+    await run(w.chat(false))
+    // Chat back, its arrival not yet told: Refresh says the sort to it.
+    w.chatOnly(true)
+    expect(await run(w.sorter.refresh)).toBeNull()
+    await run(w.sorter.conversationsChanged(true))
+    expect(w.sorter.view().sorting).not.toBeNull()
+    expect(w.sorter.view().failed).toBeNull()
+    expect(w.sorter.holdOf()).toBe("running")
   })
   test("a chat provider replaced by another forgets the old one's turns and ends the run", async () => {
     const w = await sortedWorld({ reports: true })

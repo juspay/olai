@@ -57,7 +57,7 @@ import { isStale, type Vintage } from "@olai/store"
 import { landed, type Acting, type Applied, type Asking, type Planning, type Running, type Tool } from "@olai/ops"
 import { type BespokeTool, scopedToolName, ToolFailure, type ToolInputSchema } from "@kolu/surface-mcp"
 import { Effect, Result, Schema } from "effect"
-import type { Restriction } from "./contract.ts"
+import type { ReadOnly } from "@olai/plugin-api/services"
 
 import type { Request } from "@olai/ops"
 import { resolvedWrite } from "@olai/ops/resolved"
@@ -263,7 +263,7 @@ export interface Served {
    * registry (the benches in this tree) has no bearer to resolve, which is the
    * state they were already in.
    */
-  readonly readOnly?: () => Restriction | null
+  readonly readOnly?: () => ReadOnly | null
   /**
    * RECORD A WRITE, with this face's writer already bound — `ops.commit`
    * through the ledger door. A serve that did not mount the git row refuses

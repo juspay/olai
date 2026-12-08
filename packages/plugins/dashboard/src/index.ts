@@ -21,6 +21,10 @@ export const name = "dashboard"
 /** The note the sorting agent's chat belongs to. */
 export const NOTE = "_olai/Now.md"
 
+/** How many lines a source's plain list draws before its last line, which is
+ *  what a source counts what it left out against (`AttentionReading.rest`). */
+export const PLAIN_CAP = 5
+
 export interface AgentLineProps {
   /** The item whose chat sorts the page. */
   readonly item: AgentItem
@@ -83,13 +87,15 @@ export interface EntryMark {
 }
 export const entryMark = location<EntryMark>("now.entry-mark", "one")
 
+/** The address of one of Now's parts, by its word (`./route.ts` parses it
+ *  back). A spelling, not a service: it is the same string whether or not the
+ *  page is served. */
+export const nowPartHref = (word: string): `/now/${string}` => `/now/${word}`
+
 /**
  * NOW IS RUNNING — offered by the Now plugin's browser half for as long as it
  * runs, so a component that `needs` it comes and goes with Now: the journal's
  * part, what it hangs on Now's entry, and its **Go to Agenda** row.
  */
-export interface NowRunning {
-  /** The word Now's address takes for a part (`/now/<word>`). */
-  readonly opens: (word: string) => `/now/${string}`
-}
+export interface NowRunning {}
 export const nowRunning = serviceTag<NowRunning>("dashboard.running")

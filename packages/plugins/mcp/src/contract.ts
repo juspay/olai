@@ -2,22 +2,7 @@
  * withdraws new credentials and reload supplies a fresh table. */
 import { serviceTag } from "@olai/plugin-api/contracts"
 import type { Confinement } from "@olai/ops"
-/**
- * A CONVERSATION THAT CHANGES NOTHING, and the one plugin it keeps.
- *
- * `keeps` is the row whose own changing tools a read-only session may still
- * call — the row that asked for the conversation and has something for it to
- * do. Everything else that mutates is refused: the vault write door is
- * `closed` for the whole ticket, and `./tools.ts` turns down any other row's
- * mutating tool in a sentence the agent can act on.
- */
-export interface Restriction {
-  readonly keeps: string
-  /** `"directory"`: besides the kept plugin's own tools, only the tools that read
-   *  the served directory answer; any other plugin's tool is refused, whether
-   *  or not it changes anything. */
-  readonly reads?: "directory"
-}
+import type { ReadOnly } from "@olai/plugin-api/services"
 
 export interface TicketMint {
   readonly mint: (
@@ -29,8 +14,8 @@ export interface TicketMint {
      *  matching it. */
     confined?: () => Confinement | null,
     /** ...and whether this session changes anything at all, read the same way
-     *  — see `@olai/plugin-api`'s `Tools.ticket` and {@link Restriction}. */
-    readOnly?: () => Restriction | null,
+     *  — see `@olai/plugin-api`'s `Tools.ticket` and `ReadOnly`. */
+    readOnly?: () => ReadOnly | null,
   ) => { readonly bearer: string; readonly release: () => void }
 }
 export const ticketMint = serviceTag<TicketMint>("mcp.ticket-mint")

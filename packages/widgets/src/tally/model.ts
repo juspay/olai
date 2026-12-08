@@ -42,9 +42,5 @@ export const tally = defineWidget<typeof Data.Type, typeof Data.Type, TallyView>
       : [{ count: tile.ids.filter((id) => lookup.item(id) !== undefined).length, caption: tile.title }])
     return tiles.length === 0 ? undefined : { tiles }
   },
-  report: (data, lookup) => ({
-    tiles: data.tiles.flatMap((tile) => "source" in tile
-      ? lookup.waiting(tile.source) === undefined ? [] : [{ title: tile.title ?? tile.source, count: lookup.waiting(tile.source)! }]
-      : [{ title: tile.title, count: tile.ids.filter((id) => lookup.item(id) !== undefined).length }]),
-  }),
+  report: (view) => ({ tiles: view.tiles.map((tile) => ({ title: tile.caption, count: tile.count })) }),
 })

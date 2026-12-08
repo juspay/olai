@@ -884,14 +884,12 @@ export interface AttentionItem {
   /** `true`: always shown, whatever a sorting agent composed. */
   readonly held?: boolean
 }
-/** One source's reading. `rest` is the plain list's last line, drawn after its
- *  first {@link ATTENTION_PLAIN} lines, in the plugin's own words. */
+/** One source's reading. `rest` is the plain list's last line, drawn after the
+ *  first few lines the reader draws, in the plugin's own words. */
 export interface AttentionReading {
   readonly items: ReadonlyArray<AttentionItem>
   readonly rest?: string
 }
-/** How many lines a source's plain list draws before its `rest`. */
-export const ATTENTION_PLAIN = 5
 export interface AttentionSource {
   /** This list's name, for a plugin that hands in more than one: lowercase
    *  letters, digits and hyphens, starting with a letter. Absent, the list is

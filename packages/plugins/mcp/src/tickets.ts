@@ -10,7 +10,7 @@ import { type Bound } from "./authority.ts"
 import type { RootedSurfaceClients } from "@kolu/surface/client"
 import { clientsFor, type Row } from "./bundle.ts"
 import type { Reading } from "./live-client.ts"
-import type { Restriction } from "./contract.ts"
+import type { ReadOnly } from "@olai/plugin-api/services"
 
 /**
  * THE WORDS NO SESSION MAY WRITE, whatever node it is on.
@@ -72,7 +72,7 @@ export interface Tickets {
      *  door is the thing being withheld — and `./tools.ts` reads the same
      *  answer back off {@link Tickets.readOnlyAt} to refuse another row's
      *  mutating tool, which never reaches that door at all. */
-    readOnly?: () => Restriction | null,
+    readOnly?: () => ReadOnly | null,
   ) => Ticket
   readonly doorAt: (held: RootedSurfaceClients) => RootedSurfaceClients
   /**
@@ -85,7 +85,7 @@ export interface Tickets {
    * touches a write gate — so the one place both can be judged is the tool
    * handler, and it asks this.
    */
-  readonly readOnlyAt: () => Restriction | null
+  readonly readOnlyAt: () => ReadOnly | null
 }
 
 export const ticketing = (options: {
@@ -107,7 +107,7 @@ export const ticketing = (options: {
    *  the bundle above, because what a tool handler asks is a question about the
    *  CALLER and not about the clients: the bundle is the write face, and a
    *  mutating tool that writes nothing in the vault never reaches it. */
-  const restrictions = new Map<string, () => Restriction | null>()
+  const restrictions = new Map<string, () => ReadOnly | null>()
 
   /** ONE BUNDLE PER RULE, and every sibling client in it carries that rule. It
    *  was one flat client until juspay/kolu#2234 gave the adapter a rooted
@@ -157,7 +157,7 @@ export const ticketing = (options: {
       /** The restriction as it stands right now — read per call like the fence
        *  beside it, and `null` once the ticket is released, which is a bearer
        *  nothing resolves any more. */
-      const restriction = (): Restriction | null =>
+      const restriction = (): ReadOnly | null =>
         released || readOnly === undefined ? null : readOnly()
       const rule = {
         // ...AND A READ-ONLY CONVERSATION IS `closed` FOR THE WHOLE VAULT, which

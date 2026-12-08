@@ -6,6 +6,7 @@
  * page's address answers with.
  */
 import { defineSelfDrawnRoute, type Route } from "olai-plugin-navigation/routes"
+import { nowPartHref } from "./index.ts"
 
 export interface NowAddress {
   /** The part this address opens, by its word. */
@@ -21,7 +22,7 @@ export const nowRoute = defineSelfDrawnRoute<NowAddress>({
     const word = pathname.slice("/now/".length)
     return WORD.test(word) ? { part: word } : null
   },
-  href: (value) => value.part === undefined ? "/now" : `/now/${value.part}`,
+  href: (value) => value.part === undefined ? "/now" : nowPartHref(value.part),
   breadcrumb: () => "Now",
   narrowable: true,
 })

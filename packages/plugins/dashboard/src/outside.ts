@@ -15,7 +15,7 @@
  * working; a widget kind it does not know it skips, which is why a new widget
  * is not a new version.
  */
-import { type Catalogue, reportOf, sentenceOf } from "@olai/widgets"
+import { type Catalogue, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
 import { frameOf } from "./frame.ts"
 import { comingUp, itemsOf, lookupOf, runIdOf } from "./lookup.ts"
@@ -33,7 +33,7 @@ export interface OutsideLine {
   /** The agent's reason, where a widget placing this line gave one. */
   readonly why?: string
   readonly href?: string
-  readonly tone?: "alarm" | "notice" | "quiet"
+  readonly tone?: Tone
   readonly at?: string
 }
 
@@ -122,7 +122,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     } satisfies OutsideLine]
   })
   const place = (id: string): number => order.indexOf(id)
-  const widgets = now.sorted === null ? [] : reportOf(catalogue, now.sorted.widgets, lookup, place)
+  const widgets = reportOf(catalogue, frame?.shown ?? [], place)
   const headline = now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
   const value = {
     version: VERSION as typeof VERSION,

@@ -18,7 +18,7 @@ import { expect, test } from "bun:test"
 import { Effect, Schema } from "effect"
 import { calls, read, type Tool } from "@olai/ops"
 import type { RootedSurfaceClients } from "@kolu/surface/client"
-import type { Restriction } from "./contract.ts"
+import type { ReadOnly } from "@olai/plugin-api/services"
 import { bespokeFrom, type Served } from "./tools.ts"
 
 const NOTHING = Schema.Struct({})
@@ -29,7 +29,7 @@ const READS: Tool = read("inbox", "Inbox", "List the inbox", NOTHING, NOTHING, (
 
 /** A face with no row behind it: the bundle is empty, so a call this rule lets
  *  through refuses one step later, in the capability's own words. */
-const served = (readOnly: () => Restriction | null): Served => ({
+const served = (readOnly: () => ReadOnly | null): Served => ({
   login: () => null,
   root: "/notes",
   vintage: Effect.succeed(undefined),
@@ -42,7 +42,7 @@ const served = (readOnly: () => Restriction | null): Served => ({
 /** What the call said, however it ended. A call this rule lets through reaches
  *  a bundle with no row in it and DIES there — which is the discrimination
  *  these cases want: the read-only refusal, or anything else. */
-const called = async (owner: string, tool: Tool, readOnly: () => Restriction | null) => {
+const called = async (owner: string, tool: Tool, readOnly: () => ReadOnly | null) => {
   const table = bespokeFrom(owner, [tool], () => [], served(readOnly))
   try {
     const outcome = await Effect.runPromise(
@@ -77,7 +77,7 @@ test("an ordinary conversation's mutating tool is not refused", async () => {
 
 /** THE CONVERSATION THAT READS ONLY THE DIRECTORY (`reads: "directory"`): besides
  *  the keeping plugin's tools, only the directory's reads answer. */
-const DIRECTORY = (): Restriction => ({ keeps: "dashboard", reads: "directory" })
+const DIRECTORY = (): ReadOnly => ({ keeps: "dashboard", reads: "directory" })
 /** Another row's tool that says it changes nothing. */
 const LOOKS: Tool = calls("inbox", "Inbox", "List the inbox", NOTHING, false, () => Effect.succeed({}))
 

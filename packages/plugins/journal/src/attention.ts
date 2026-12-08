@@ -28,8 +28,9 @@
  * says in the same words, about the same number.
  */
 import { type OwedReading, type OwedRow } from "@olai/format"
-import { ATTENTION_PLAIN, type AttentionReading } from "@olai/plugin-api/services"
+import type { AttentionReading } from "@olai/plugin-api/services"
 import { feltOn } from "@olai/widgets"
+import { PLAIN_CAP } from "olai-plugin-dashboard/contract"
 
 /** How many rows the journal reads for the Now page, owed and coming
  *  together. */
@@ -60,6 +61,6 @@ export const agendaAttention = (
   const lines = [...owed.rows, ...coming].slice(0, ATTENTION_CAP)
   return {
     items: lines.map((row) => lineOf(row, day)),
-    ...(total > ATTENTION_PLAIN ? { rest: `${total - ATTENTION_PLAIN} more on the agenda` } : {}),
+    ...(total > PLAIN_CAP ? { rest: `${total - PLAIN_CAP} more on the agenda` } : {}),
   }
 }

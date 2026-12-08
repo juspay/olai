@@ -14,7 +14,8 @@
  * the list of things in the vault ({@link itemLocations}).
  */
 
-import { type Restricted, restrictionText } from "../binding.ts"
+import { restrictionText } from "../binding.ts"
+import type { ReadOnly } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 import {
   type AgentItem,
@@ -77,7 +78,7 @@ export interface NewChatInput {
    *  whose own changing tools it keeps — `@olai/plugin-api`'s
    *  `Conversations.open` argues the whole of it. Absent is the ordinary chat
    *  every person's gesture opens. */
-  readonly readOnly?: Restricted
+  readonly readOnly?: ReadOnly
 }
 
 /**

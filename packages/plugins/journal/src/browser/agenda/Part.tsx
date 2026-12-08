@@ -49,7 +49,7 @@
  * (`olai-plugin-outlines`' `datedMenus`). A held finger on a phone opens it.
  */
 import { Spine } from "@olai/widgets/solid"
-import type { Item } from "@olai/widgets"
+import { feltOn, type Item } from "@olai/widgets"
 import type { DayEntry } from "@olai/format"
 import type { PartProps } from "olai-plugin-dashboard/contract"
 import type { Drawn } from "olai-plugin-outlines/page"
@@ -67,7 +67,7 @@ import { useToday } from "../clock.ts"
 import { readLocation } from "../locations.ts"
 import { dayRoute } from "../routes.ts"
 import { journalWire } from "../wire.ts"
-import { agendaRows, comingIn, isLate, owedIn } from "./items.ts"
+import { agendaRows, comingIn, owedIn } from "./items.ts"
 import { agendaPartFolded, setAgendaPartFolded } from "./fold.ts"
 import { partPhrase } from "./owed.ts"
 
@@ -257,7 +257,7 @@ const lineOf = (row: DayEntry, today: string): Item => {
     label: node.title,
     source: "",
     at: row.date,
-    tone: isLate(row, today) ? "alarm" : "quiet",
+    tone: feltOn(row.date, today).standing === "late" ? "alarm" : "quiet",
     ...(trail === "" ? {} : { trail }),
     data: {
       // The suite finds a node by this pair wherever one is drawn, so the part

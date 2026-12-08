@@ -4,5 +4,5 @@
 export { WidgetGrid } from "./solid/Grid.tsx"
 export { DRAWINGS } from "./solid/catalogue.ts"
 export { defineDrawing, type Drawing } from "./solid/drawn.ts"
-export { Line, type ControlComponent, type LinkComponent } from "./solid/Line.tsx"
-export { Spine } from "./solid/Spine.tsx"
+export { Line, type LinkComponent } from "./solid/Line.tsx"
+export { Spine, type ControlComponent } from "./solid/Spine.tsx"

@@ -29,18 +29,11 @@ export const itemsOf = (sources: ReadonlyArray<Source>): ReadonlyMap<string, Wai
     ...(line.held === undefined ? {} : { held: line.held }),
   }] as const)))
 
-/** The day an item's time falls on here: a day as written, an instant in
- *  this machine's zone. */
-const dayOf = (at: string): string => {
-  if (!at.includes("T")) return at.slice(0, 10)
-  const date = new Date(at)
-  if (Number.isNaN(date.getTime())) return at.slice(0, 10)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
 /** Whether an item is coming up rather than waiting: its time is on a day
- *  after `today`. */
-export const comingUp = (at: string | undefined, today: string): boolean => at !== undefined && dayOf(at) > today
+ *  after `today`. Every line's time is already local (`./lines.ts`'s
+ *  `lineOf`), so its day is its first ten characters. */
+export const comingUp = (at: string | undefined, today: string): boolean =>
+  at !== undefined && at.slice(0, 10) > today
 
 export const lookupOf = (sources: ReadonlyArray<Source>, today: string): Lookup => {
   const items = itemsOf(sources)

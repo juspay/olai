@@ -17,16 +17,16 @@
  * in a sentence the next Refresh clears.
  */
 import type { ConversationSeen, Conversations, AttentionEntry } from "@olai/plugin-api/services"
-import { accept, type Catalogue, type Draft } from "@olai/widgets"
+import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
 import { Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
 import { READ_CAP, sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, type Reading, TEACH } from "./message.ts"
-import { localDay } from "./reading.ts"
+import { clockOf, localDay } from "./reading.ts"
 import { DEFAULT_EVERY, everyMillis } from "./settings.ts"
-import { type Now, type Source, StoredWidget } from "./wire.ts"
+import { type Now, type Source } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
@@ -49,7 +49,7 @@ export const SAID = {
  *  last open. */
 const Kept = Schema.Struct({
   sorted: Schema.optionalKey(Schema.NullOr(Schema.Struct({
-    widgets: Schema.Array(StoredWidget),
+    widgets: Schema.Array(Stored),
     at: Schema.String,
     known: Schema.Array(Schema.String),
     count: Schema.Number,
@@ -109,11 +109,6 @@ const reasonOf = (failure: unknown): string =>
     ? failure.reason
     : String(failure)
 
-const clockOf = (at: string): string => {
-  const taken = new Date(at)
-  return `${String(taken.getHours()).padStart(2, "0")}:${String(taken.getMinutes()).padStart(2, "0")}`
-}
-
 export type Called = { readonly ok: true; readonly widgets: number } | { readonly ok: false; readonly refused: string }
 
 export interface Sorter {
@@ -143,11 +138,12 @@ export interface Sorter {
    *  ends the run, and a turn elsewhere leaves it in flight. */
   readonly seen: (event: ConversationSeen) => Effect.Effect<void>
   /** The conversations provider went (`false`), or one arrived (`true`) — core's
-   *  `ConversationsWatch.changes`, after the value it starts with. Nothing
-   *  the old provider promised survives it: a run in flight ends in its
-   *  sentence, every turn remembered as running is forgotten, and the page
-   *  is drawn again. A provider arriving over one still standing replaced
-   *  it, and counts as both. */
+   *  `ConversationsWatch.changes`, after the value it starts with. The page
+   *  is drawn again either way. When the provider went, or one arrived over
+   *  one still standing (a replacement), nothing the old one promised
+   *  survives: a run in flight ends in its sentence and every turn
+   *  remembered as running is forgotten. An arrival after an absence ends
+   *  nothing. */
   readonly conversationsChanged: (present: boolean) => Effect.Effect<void>
   /** One widget call: refused in a sentence, or added to the run's draft. */
   readonly call: (kind: string, token: string, input: unknown) => Called
@@ -375,11 +371,13 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return mine.ended.has(next.session) ? settle : Effect.void
     }),
     conversationsChanged: (present) => Effect.sync(() => {
-      // Turns of a provider still standing are its own to end; only when it
-      // goes, or another takes its place, is nobody left to say they ended.
-      if (!present || providerThere) turning.clear()
+      // GONE OR REPLACED: nobody is left to end the old provider's turns or
+      // the run said into it. A provider arriving after an absence is the one
+      // any run in flight was said to, so it ends nothing.
+      const lost = !present || providerThere
       providerThere = present
-      if (run !== null) stop(SAID.chatGone)
+      if (lost) turning.clear()
+      if (lost && run !== null) stop(SAID.chatGone)
       else changed()
     }),
     // THE TURN'S END IS THE VERDICT — the turn of the conversation the sort

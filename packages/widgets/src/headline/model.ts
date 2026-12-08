@@ -20,6 +20,6 @@ export const headline = defineWidget<{ readonly text: string }, typeof Data.Type
   },
   placed: () => [],
   view: (data) => ({ text: data.text }),
-  report: (data) => ({ text: data.text }),
+  report: (view) => ({ text: view.text }),
   sentence: (data) => data.text,
 })

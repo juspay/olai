@@ -78,7 +78,7 @@ export default definePlugin({
     const registry = yield* Slots
     yield* registry.register("app.route", defineSelfDrawnPage(nowRoute, (props) =>
       <Now {...(props.value.part === undefined ? {} : { part: props.value.part })} filter={props.filter} narrow={props.narrow} />))
-    yield* (yield* Offers).own("running", (): NowRunning => ({ opens: (word) => `/now/${word}` }))
+    yield* (yield* Offers).own("running", (): NowRunning => ({}))
     yield* registry.register("sidebar.entry", { place: "top", body: () => <NowEntry mark={mark} />, rail: () => <NowRail mark={mark} /> })
     yield* slots.contribute(thumbs, { order: 20, body: () => <NowThumb mark={mark} /> })
   }),

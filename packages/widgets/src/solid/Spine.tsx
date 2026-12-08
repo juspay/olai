@@ -15,8 +15,8 @@
  * control hangs off a row (`Control`). A widget the agent composed hands in no
  * control at all.
  */
-import { Dynamic } from "@solidjs/web"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { Dynamic, type JSX } from "@solidjs/web"
+import { type Accessor, createMemo, createSignal, For, Show } from "solid-js"
 
 import type { Item } from "../kit.ts"
 import {
@@ -30,7 +30,22 @@ import {
   tailOf,
   timeOf,
 } from "../timeline/spine.ts"
-import type { ControlComponent, LinkComponent } from "./Line.tsx"
+import type { LinkComponent } from "./Line.tsx"
+
+/** What a row's control is given: the item, and the row's own element — a menu
+ *  a host hangs here is opened from the ROW as well (a finger held on it on a
+ *  phone), and the row is the kit's element rather than the host's.
+ *
+ *  A COMPONENT, drawn once per row and fed the item as a reactive prop, which
+ *  is not a detail of taste: a control is a thing with a LIFE — an open menu,
+ *  a half-typed panel, the listeners it put on the row — and a seat that
+ *  called a function with the item would build a new one on every frame the
+ *  host's reading republished, taking whatever the person had open down with
+ *  it.
+ *
+ *  A WIDGET THE AGENT COMPOSED NEVER HAS ONE: a line it placed is a line, and
+ *  the verbs over a thing belong to the list it came from. */
+export type ControlComponent = (props: { readonly item: Item; readonly row: Accessor<HTMLElement | undefined> }) => JSX.Element
 
 /** Which side of now a run of days is on, said once over the run. */
 const BAND: Record<Rung["felt"]["standing"], string> = { late: "Earlier", today: "Today", ahead: "Later" }

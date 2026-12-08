@@ -8,6 +8,7 @@
  * procedures: pick an agent, refresh, and a page saying it is open on a day.
  */
 import { defineSurface } from "@kolu/surface/define"
+import { Stored } from "@olai/widgets"
 import { Schema } from "effect"
 
 export { name } from "./index.ts"
@@ -39,17 +40,10 @@ export const Source = Schema.Struct({
 })
 export type Source = typeof Source.Type
 
-/** One widget as stored: its kind, width and the widget's own data. */
-export const StoredWidget = Schema.Struct({
-  kind: Schema.String,
-  width: Schema.Literals(["full", "half"]),
-  data: Schema.Unknown,
-})
-
 /** The last dashboard the agent composed: the widgets, when, and which lines
  *  it was shown (each as `<plugin>:<id>`). */
 export const Sorted = Schema.Struct({
-  widgets: Schema.Array(StoredWidget),
+  widgets: Schema.Array(Stored),
   at: Schema.String,
   known: Schema.Array(Schema.String),
   count: Schema.Number,

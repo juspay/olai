@@ -42,8 +42,8 @@ export const timeline = defineWidget<typeof Data.Type, typeof Data.Type, Timelin
     if (items.length === 0) return undefined
     return { ...(data.title === undefined ? {} : { title: data.title }), today: lookup.today, items }
   },
-  report: (data, lookup, place) => ({
-    ...(data.title === undefined ? {} : { title: data.title }),
-    items: data.ids.filter((id) => lookup.item(id)?.at !== undefined).map(place),
+  report: (view, place) => ({
+    ...(view.title === undefined ? {} : { title: view.title }),
+    items: view.items.map((item) => place(item.id)),
   }),
 })

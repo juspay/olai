@@ -27,7 +27,7 @@ import { thumbs } from "olai-plugin-layout/contract"
 import { followCalendar } from "./browser/calendar/fold.ts"
 import { followAgendaPart, followAgendaRows } from "./browser/agenda/fold.ts"
 import { agenda as agendaKind, day as dayKind, dayRoute } from "./browser/routes.ts"
-import { entryMark, name as nowRow, nowPart, nowRunning } from "olai-plugin-dashboard/contract"
+import { entryMark, name as nowRow, nowPart, nowPartHref, nowRunning } from "olai-plugin-dashboard/contract"
 import { AgendaPart } from "./browser/agenda/Part.tsx"
 import { createEntryMark } from "./browser/agenda/entry.tsx"
 import { type JournalClient, holdJournalWire } from "./browser/wire.ts"
@@ -151,7 +151,8 @@ export const components = {
    * condition rather than three.
    *
    * The journal does NOT import the Now plugin's drawing: what it names is
-   * that plugin's contract — two seats and the word its address takes.
+   * that plugin's contract — two seats, the spelling of a part's address, and
+   * the service that stands for as long as the page does.
    */
   now: definePlugin({ name: "now", needs: [Slots, nowRunning, rendererSlots], apply: Effect.gen(function*() {
     const running = yield* nowRunning
@@ -171,7 +172,7 @@ export const components = {
       label: "Go to Agenda",
       hint: "What's due",
       search: "go to agenda due overdue upcoming owed",
-      href: running.opens("agenda"),
+      href: nowPartHref("agenda"),
     })
   }) }),
   reminders: definePlugin({ name: "reminders", needs: [alertsChannel, navigation, deployment], apply: Effect.gen(function*() {

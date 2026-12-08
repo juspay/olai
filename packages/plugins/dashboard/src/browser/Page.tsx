@@ -19,7 +19,8 @@ import type { AgentLineProps, NowPart } from "../index.ts"
 import { NOTE } from "../index.ts"
 import { openingOf, plainOf } from "../lines.ts"
 import { frameOf } from "../frame.ts"
-import { comingUp, type WaitingItem } from "../lookup.ts"
+import { comingUp } from "../lookup.ts"
+import { clockOf } from "../reading.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { Now, Source } from "../wire.ts"
@@ -69,13 +70,6 @@ function Section(props: { readonly said: string; readonly testid: string; readon
       <ul class="m-0 list-none p-0">{props.children}</ul>
     </section>
   )
-}
-
-/** The failure's clock time, which is a stamp rather than an age: it says
- *  when a run gave up and does not go on counting. */
-const clockOf = (at: string): string => {
-  const date = new Date(at)
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
 }
 
 function AgentLine(props: {
@@ -132,6 +126,8 @@ function AgentLine(props: {
           <span data-testid={TESTID.nowStanding}>
             <Show when={props.now.sorting === null} fallback={<>Working… reading {waiting()} items</>}>
               <Show when={props.now.failed === null} fallback={
+                // The failure's clock time is a stamp rather than an age: it
+                // says when a run gave up and does not go on counting.
                 <><span class="text-doing">Could not update at {clockOf(props.now.failed?.at ?? "")}.</span> {props.now.failed?.said}</>
               }>
                 <Show when={props.now.sorted !== null} fallback={<>Not sorted yet</>}>
@@ -201,12 +197,6 @@ export function NowPage(props: {
     return untrack(() => snapshot(props.now()))
   }, { equals: false })
   const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today()))
-  const lineOf = (item: WaitingItem) => ({
-    id: item.id, label: item.label,
-    ...(item.detail === undefined ? {} : { detail: item.detail }),
-    ...(item.href === undefined ? {} : { href: item.href }),
-    ...(item.tone === undefined ? {} : { tone: item.tone }),
-  })
   return (
     <section class={`now-page mx-auto w-full max-w-3xl px-4 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
       <header class="mb-4 flex items-baseline gap-3">
@@ -232,7 +222,7 @@ export function NowPage(props: {
           {<>
             <Show when={frame()!.held.length > 0}>
               <Section said="Waiting on your answer" testid={TESTID.nowHeld}>
-                <For each={frame()!.held} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
+                <For each={frame()!.held} keyed={(item) => item.id}>{(item) => <li><Line line={item()} source={item().source} /></li>}</For>
               </Section>
             </Show>
             <Show when={frame()!.shown.length === 0}>
@@ -243,7 +233,7 @@ export function NowPage(props: {
             </div>
             <Show when={fresh().length > 0}>
               <Section said="New since it last looked" testid={TESTID.nowFresh}>
-                <For each={fresh()} keyed={(item) => item.id}>{(item) => <li><Line line={lineOf(item())} source={item().source} /></li>}</For>
+                <For each={fresh()} keyed={(item) => item.id}>{(item) => <li><Line line={item()} source={item().source} /></li>}</For>
               </Section>
             </Show>
             <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>

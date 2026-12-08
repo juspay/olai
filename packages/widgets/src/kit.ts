@@ -89,8 +89,9 @@ export interface Widget<Input, Data, View> {
   placed(data: Data): ReadonlyArray<Placed>
   /** What to draw now, or nothing (a widget left with no line). */
   view(data: Data, lookup: Lookup): View | undefined
-  /** Its entry in the outside reading, given each placed item's position there. */
-  report(data: Data, lookup: Lookup, place: (id: string) => number): Readonly<Record<string, unknown>> | undefined
+  /** Its entry in the outside reading, over what it draws now, given each
+   *  placed item's position there. */
+  report(view: View, place: (id: string) => number): Readonly<Record<string, unknown>> | undefined
   /** The page's one sentence, where this widget supplies it. A widget that
    *  never does leaves this out. */
   sentence?(data: Data, lookup: Lookup): string | undefined
@@ -232,17 +233,14 @@ export const rowsOf = (widths: ReadonlyArray<Width>): ReadonlyArray<ReadonlyArra
  */
 export const reportOf = (
   catalogue: Catalogue,
-  widgets: Draft,
-  lookup: Lookup,
+  shown: ReadonlyArray<Shown>,
   place: (id: string) => number,
 ): ReadonlyArray<Readonly<Record<string, unknown>>> =>
-  widgets.flatMap((stored) => {
-    const widget = kindOf(catalogue, stored.kind)
+  shown.flatMap((one) => {
+    const widget = kindOf(catalogue, one.kind)
     if (widget === undefined) return []
-    const data = Schema.decodeUnknownOption(widget.data)(stored.data)
-    if (Option.isNone(data) || widget.view(data.value, lookup) === undefined) return []
-    const entry = widget.report(data.value, lookup, place)
-    return entry === undefined ? [] : [{ kind: stored.kind, width: stored.width, ...entry }]
+    const entry = widget.report(one.view, place)
+    return entry === undefined ? [] : [{ kind: one.kind, width: one.width, ...entry }]
   })
 
 /**

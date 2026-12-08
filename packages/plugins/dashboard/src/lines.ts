@@ -2,14 +2,24 @@
  * WHAT A SOURCE'S READING BECOMES ON THE PAGE — every rule about a line that
  * can be stated without a browser, so each has a unit test (`./lines.test.ts`).
  */
-import { ATTENTION_PLAIN, type AttentionItem, type AttentionReading } from "@olai/plugin-api/services"
+import { stampOf } from "@olai/format"
+import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
 
+import { PLAIN_CAP } from "./index.ts"
 import type { Line, Source } from "./wire.ts"
 
 /** How many of a source's items the plugin reads. */
 export const READ_CAP = 50
-/** How many lines a plain list draws before its last line. */
-export const PLAIN_CAP = ATTENTION_PLAIN
+
+/** A line's time in the one vocabulary the page, the widget kit and the
+ *  agent's message all read: a bare day as its source wrote it, an instant as
+ *  this machine's local stamp with its offset, and text no date can be read
+ *  from as it came. */
+const atOf = (at: string): string => {
+  if (!at.includes("T")) return at
+  const taken = new Date(at)
+  return Number.isNaN(taken.getTime()) ? at : stampOf(taken)
+}
 
 /** An item as the page receives it. */
 export const lineOf = (item: AttentionItem): Line => ({
@@ -18,7 +28,7 @@ export const lineOf = (item: AttentionItem): Line => ({
   ...(item.detail === undefined ? {} : { detail: item.detail }),
   ...(item.href === undefined ? {} : { href: item.href }),
   ...(item.tone === undefined ? {} : { tone: item.tone }),
-  ...(item.at === undefined ? {} : { at: item.at }),
+  ...(item.at === undefined ? {} : { at: atOf(item.at) }),
   ...(item.held === undefined ? {} : { held: item.held }),
 })
 

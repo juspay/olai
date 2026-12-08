@@ -30,6 +30,7 @@ import { agendaAttention, ATTENTION_CAP } from "./attention.ts"
 import { door as agendaDoor, WORD as AGENDA_WORD } from "./agenda.ts"
 import { coming, dated, owed } from "./readings.ts"
 import { faces, name, surface } from "./wire.ts"
+import { nowPartHref } from "olai-plugin-dashboard/contract"
 
 export { faces, name, surface } from "./wire.ts"
 
@@ -80,7 +81,7 @@ export default definePlugin({
       order: 20,
       // THE PART, not a page: the agenda is drawn as the Now page's Agenda
       // part, and the source's own line is the way to it.
-      href: "/now/agenda",
+      href: nowPartHref("agenda"),
       read: (day) => Effect.sync(() => {
         asked = day
         told = owedFor(day)

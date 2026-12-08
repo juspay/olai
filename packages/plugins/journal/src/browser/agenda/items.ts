@@ -48,12 +48,3 @@ export const owedIn = (agenda: Agenda): Owed => ({
   overdue: agenda.overdue.reduce((sum, day) => sum + rowsOn(day).length, 0),
   today: agenda.today.reduce((sum, group) => sum + group.nodes.length, 0),
 })
-
-/** The day a line is owed on, with any time cut off it — the kit buckets its
- *  rungs by exactly this, and the pill is what spends the time. */
-export const dayOf = (entry: DayEntry): string => entry.date.slice(0, 10)
-
-/** Is this line's day behind the reader's own today? The one predicate the
- *  part paints a line's tone from, and the one the pill's lateness agrees
- *  with. */
-export const isLate = (entry: DayEntry, today: string): boolean => dayOf(entry) < today
