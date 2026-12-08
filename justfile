@@ -482,6 +482,13 @@ runtime:
 website:
     nix build .#website --no-link --print-out-paths --accept-flake-config
 
+# The widget previews on the website's /widgets/ page are the real kit's
+# drawings of invented data, saved as website/src/generated/widgets.json.
+# packages/widgets/src/preview.test.ts fails when that file is stale.
+[doc("Redraw the website's widget previews from the real widget kit")]
+website-widgets: install
+    {{ nix_shell }} bun --preload ./scripts/solid-jsx-preload.ts packages/widgets/src/preview.write.ts
+
 [doc("Make the website's pictures of the real app")]
 website-tour what="all":
     #!/usr/bin/env bash
