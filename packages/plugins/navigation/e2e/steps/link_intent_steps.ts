@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict"
 import { Given, When, Then } from "@olai/tests/harness/runner.ts"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { attr, DESC, PALETTE_ITEM, SEE_REFS, ZOOM } from "@olai/tests/harness/world.ts"
+import type { Locator } from "@olai/tests/harness/playwright.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/web/testlib"
 
@@ -66,19 +67,33 @@ Then("the unified link menu offers Open in new tab", async function(this: OlaiWo
  *  `data-active` on its line. Found by the node it shows rather than by a
  *  link inside it, which is what makes the question the same question on
  *  every surface. */
+/** WHETHER EACH DRAWN ROW SAYS IT IS THE SELECTED ONE, asked of the row
+ *  itself: `data-focused` on it, or `data-active` on it or on a line whose
+ *  NEAREST row is this one. A tree row holds its children, so a mark anywhere
+ *  inside it is not this row's; and a host that draws no bullet (the Agenda
+ *  part) still marks the row. */
+const selectedOf = (rows: Locator): Promise<ReadonlyArray<boolean>> => rows.evaluateAll(found => found.map(row =>
+  row.getAttribute("data-focused") === "true" || row.hasAttribute("data-active") ||
+  [...row.querySelectorAll("[data-active]")].some(line => line.parentElement?.closest("[data-node-id]") === row)))
+
 Then("the unified destination row {string} is selected", async function(this: OlaiWorld, id: string) {
   const rows = () => this.frontLane().locator(attr("data-node-id", id))
-  const selected = (found: ReadonlyArray<Element>) => found.some(el =>
-    el.getAttribute("data-focused") === "true" || el.hasAttribute("data-active") || el.querySelector("[data-active]") !== null)
-  await this.waitUntil(async () => rows().evaluateAll(selected), "destination row selected").catch(async () => {
+  await this.waitUntil(async () => (await selectedOf(rows())).some(Boolean), "destination row selected").catch(async () => {
     // WHAT IT FOUND, because "the row is not drawn" and "the row is not
     // marked" are different failures and the message decided which one
     // somebody went looking for.
-    const seen = await rows().evaluateAll(found => found.map(el =>
-      `${el.tagName}:focused=${el.getAttribute("data-focused") ?? "-"}:active=${el.hasAttribute("data-active") || el.querySelector("[data-active]") !== null}`))
+    const said = await selectedOf(rows())
+    const seen = await rows().evaluateAll(found => found.map(row => `${row.tagName}:focused=${row.getAttribute("data-focused") ?? "-"}`))
     const focused = await this.frontLane().locator("[data-node-id][data-focused='true']").evaluateAll(rows => rows.map(row => row.getAttribute("data-node-id")))
-    assert.fail(`no destination row for ${JSON.stringify(id)} is selected — rows drawn [${seen.join(", ")}], rows marked focused [${focused.join(", ")}]`)
+    assert.fail(`no destination row for ${JSON.stringify(id)} is selected — rows drawn [${seen.map((one, at) => `${one}:selected=${said[at]}`).join(", ")}], rows marked focused [${focused.join(", ")}]`)
   })
+})
+/** ...AND ITS NEGATION, read once the scenario has already seen the selected
+ *  row: a parent holding the selected child must not say it is selected. */
+Then("the unified destination row {string} is not selected", async function(this: OlaiWorld, id: string) {
+  const rows = this.frontLane().locator(attr("data-node-id", id))
+  await rows.first().waitFor({ state: "attached" })
+  assert.deepStrictEqual((await selectedOf(rows)).filter(Boolean), [], `the row ${JSON.stringify(id)} says it is selected`)
 })
 Then("the unified destination row {string} is selected in pane {int}", async function(this: OlaiWorld, id: string, pane: number) {
   await this.frontLane().locator(`${attr("data-pane", String(pane))} ${attr("data-node-id", id)}[data-focused="true"]`).first().waitFor({ state: "visible" })
