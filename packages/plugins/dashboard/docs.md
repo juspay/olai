@@ -8,7 +8,7 @@ Each plugin with something waiting hands in a list of lines, or several. The pag
 
 | Part | What you see |
 | --- | --- |
-| a heading | the plugin's name for its list, such as **Chats** |
+| a heading | the plugin's name for its list, such as **Mail** |
 | a line | a mark, its words and quieter words beside them[^marks] |
 | the last line | how many lines are left, which opens the whole list[^plain] |
 
@@ -52,7 +52,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
-[^entry]: Closing the last tab lands on Now too. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not counted. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
+[^entry]: Closing the last tab lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not on Now: the sidebar's **Chats** list has the ones waiting on you. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
@@ -65,7 +65,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 The agent is the chat of the note `_olai/Now.md`, which olai creates when you first pick an agent. Write in that note what matters to you this week; the agent reads it before every sort. Its model is the chat's own: press **Change model** on the page's line.
 
-Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said. A line the last sort was not given is marked `(new)`, and a chat waiting on your answer is marked so.
+Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. A line the last sort was not given is marked `(new)`, and a chat waiting on your answer is marked so.
 
 Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like.
 

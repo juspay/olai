@@ -126,5 +126,4 @@ export const TEACH: ReadonlyArray<string> = [
   "This conversation reads the directory olai serves and what it was handed, and nothing else of another plugin's: compose from the lines in the message.",
   "Example: one row is late and the fitters arrive tomorrow: one sentence on top saying so, that row drawn large with its reason, then the other lines that need the person in one box.",
   "Example: a quiet morning with two meetings, a row due today and twenty mails that are newsletters and receipts: one day widget with the meetings and the row, and no word about the mail.",
-  "Example: one chat waits on an answer and nothing is late: that chat drawn large with why it matters, and the day's rows in one box.",
 ]

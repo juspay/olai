@@ -100,26 +100,14 @@ Feature: The agent composes Now from the kit's widgets
     And nothing on Now runs past its box
     And there should be no page errors
 
-  Scenario: Clearing the day: a chat waiting on you that the answer left out is one count above the widgets, and it opens that chat
-    Given the harness keeps distinct sessions on disk
-    And the agent answers Now with "clearing-the-day"
+  Scenario: Clearing the day: a headline, tiles over two half lists, and the tile of late rows is red
+    Given the agent answers Now with "clearing-the-day"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, tally full, list half, list half"
     And Now's tile "late" is marked "alarm"
-    When I open the outline "house.olai"
-    And I open the "claude" agent on node "kitchen"
-    And the node agent's fold is ready
-    And I ask the agent "ask"
-    And the chat shows a question
-    And I open the address "/"
-    Then Now's frame counts "Chats: 1" under "Waiting on your answer"
-    And the line "Chats" on Now is marked "notice"
-    And "Waiting on your answer" stands above Now's widgets
-    And Now's widgets are "headline full, tally full, list half, list half"
     And widget 3 on Now holds "measure the alcove"
-    When I click the line "Chats" on Now
-    Then the chat shows a question
+    And widgets 3 and 4 on Now share a row
     And there should be no page errors
 
   Scenario: A line dealt with leaves its widgets with no new sort, and a list left empty is gone

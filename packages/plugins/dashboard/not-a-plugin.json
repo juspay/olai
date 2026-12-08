@@ -6,7 +6,7 @@
   "//chat": "The Now page's agent is a chat: the words in the agent's teaching and in its refusals, and the plugins panel opened at chat's row.",
   "chat": {
     "src/browser/Page.tsx": 1,
-    "src/message.ts": 4,
+    "src/message.ts": 2,
     "src/server.ts": 1,
     "src/sorter.ts": 13
   },

@@ -12,14 +12,14 @@ const ITEMS: ReadonlyArray<Item> = [
   { id: "a", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-09" },
   { id: "b", label: "measure the alcove", source: "Agenda", tone: "quiet", at: "2026-08-12" },
   { id: "c", label: "Alice", detail: "cabinets", source: "Letters", at: "2026-08-14" },
-  { id: "d", label: "kitchen", source: "Chats" },
+  { id: "d", label: "kitchen", source: "Errands" },
   ...Array.from({ length: 30 }, (_, n) => ({ id: `n${n}`, label: `row ${n}`, source: "Agenda" })),
 ]
 const lookupOver = (items: ReadonlyArray<Item>): Lookup => ({
   item: (id) => items.find((one) => one.id === id),
   waiting: (source) => {
     const count = items.filter((one) => one.source === source).length
-    return count === 0 && !["Agenda", "Letters", "Chats"].includes(source) ? undefined : count
+    return count === 0 && !["Agenda", "Letters", "Errands"].includes(source) ? undefined : count
   },
   today: "2026-08-12",
 })

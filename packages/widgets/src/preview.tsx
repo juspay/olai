@@ -22,7 +22,6 @@ export const SAMPLE_TODAY = "2026-08-12"
 export const SAMPLE_NOW = "2026-08-12T08:40"
 
 export const SAMPLE_ITEMS: ReadonlyArray<Item> = [
-  { id: "chats:tiles", label: "tiles for the kitchen", detail: "asks: white or green?", source: "Chats", tone: "notice" },
   { id: "agenda:worktop", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-11", trail: "house › kitchen" },
   { id: "agenda:tiles", label: "choose the tiles", source: "Agenda", at: "2026-08-12", trail: "house › kitchen" },
   { id: "agenda:bins", label: "put the bins out", source: "Agenda", at: "2026-08-12T19:30" },
@@ -37,7 +36,7 @@ export const SAMPLE_ITEMS: ReadonlyArray<Item> = [
 ]
 
 /** How many lines each sample list holds, for a tile that counts a list. */
-const WAITING: Readonly<Record<string, number>> = { Chats: 1, Agenda: 5, Mail: 23, Calendar: 4 }
+const WAITING: Readonly<Record<string, number>> = { Agenda: 5, Mail: 23, Calendar: 4 }
 
 export const SAMPLE_LOOKUP: Lookup = {
   item: (id) => SAMPLE_ITEMS.find((one) => one.id === id),
@@ -52,14 +51,13 @@ export const SAMPLE_CALLS: Readonly<Record<string, Readonly<Record<string, unkno
   day: { ids: ["agenda:worktop", "agenda:tiles", "calendar:measure", "calendar:callback", "calendar:joiner", "agenda:bins"] },
   focus: { id: "agenda:worktop", why: "Late since yesterday, and nothing else can be fitted until it is ordered." },
   list: { title: "Answer these", items: [
-    { id: "chats:tiles", why: "The agent is stopped until you choose." },
     { id: "mail:quote", why: "The price you were waiting for." },
     { id: "mail:friday", why: "Carol needs a yes or no today." },
     { id: "calendar:joiner", why: "An invitation you have not answered." },
   ] },
   timeline: { title: "After today", ids: ["calendar:delivery", "agenda:electrician", "agenda:paint"] },
   tally: { tiles: [
-    { title: "need an answer", ids: ["chats:tiles", "mail:quote", "mail:friday", "calendar:joiner"] },
+    { title: "need an answer", ids: ["mail:quote", "mail:friday", "calendar:joiner"] },
     { title: "late", ids: ["agenda:worktop"] },
     { title: "on today", ids: ["calendar:measure", "calendar:callback", "agenda:tiles", "calendar:joiner", "agenda:bins"] },
     { title: "later this week", ids: ["calendar:delivery", "agenda:electrician"] },

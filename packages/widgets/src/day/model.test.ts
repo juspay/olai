@@ -24,7 +24,7 @@ const ITEMS: ReadonlyArray<Item> = [
   { id: "bare", label: "choose the tiles", source: "Agenda", at: TODAY },
   { id: "late", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-11" },
   { id: "tomorrow", label: "book the electrician", source: "Agenda", at: "2026-08-13" },
-  { id: "timeless", label: "tiles for the kitchen", source: "Chats" },
+  { id: "timeless", label: "tiles for the kitchen", source: "Errands" },
 ]
 const lookupOver = (items: ReadonlyArray<Item>): Lookup => ({
   item: (id) => items.find((one) => one.id === id),

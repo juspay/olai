@@ -91,17 +91,14 @@ Then(
   },
 );
 
-/** A list's count in the reading: how many of its lines no widget places, and
- *  how many of those wait on your answer. */
-Then(
-  "the terminal was told {int} of {string} wait(s) on your answer, and given none of them",
-  function (this: OlaiWorld, answers: number, source: string) {
-    const { said, printed } = printedIn(this);
-    const entry = said.waiting.find((one) => one.source === source);
-    assert.strictEqual(entry?.answers, answers, `the reading's count for ${source}: ${printed}`);
-    assert.ok(!said.needsYou.some((line) => line.source === source), `the reading lists a line of ${source}: ${printed}`);
-  },
-);
+/** No line and no count of the reading belongs to a list of this name. */
+Then("the terminal was given no list named {string}", function (this: OlaiWorld, source: string) {
+  const { said, printed } = printedIn(this);
+  assert.ok(
+    !said.waiting.some((one) => one.source === source) && !said.needsYou.some((line) => line.source === source),
+    `the reading holds the list ${source}: ${printed}`,
+  );
+});
 
 Then("the terminal was given the page's headline", async function (this: OlaiWorld) {
   const said = readingIn(this).headline;
