@@ -135,7 +135,7 @@ Feature: The Google line signs in, and the header says whose account it is
     When I open the plugins panel
     And I switch the plugin "google" on
     Then the Google line reads connected
-    And olai offers 8 Google calendar tools
+    And olai offers 9 Google calendar tools
     And the Google mail alert is off for this conversation
     And Google's consent screen was shown 1 time
     And there should be no page errors

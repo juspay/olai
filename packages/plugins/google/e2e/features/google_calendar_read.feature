@@ -63,3 +63,19 @@ Feature: An agent reads the calendar
     When I open the plugins panel
     Then the Google row says no service was refused
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: The agent finds times when two people are free
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_calendar_suggest with {\"guests\":[\"alice@olai.example.com\",\"bob@olai.example.com\"],\"start\":\"2026-08-12T09:00:00\",\"end\":\"2026-08-12T18:00:00\",\"fromHour\":\"09:00\",\"toHour\":\"17:00\",\"minutes\":30,\"max\":3}"
+    Then the Google calendar_suggest story says "3 free times · 2026-08-12"
+    And the fake Google received 1 suggest_time call
+    And there should be no page errors
