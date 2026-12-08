@@ -380,6 +380,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return null
   }
 
+  /** A setting as written when it is a duration or `off`, else its default. */
+  const durationOf = (said: unknown, fallback: string): string =>
+    typeof said === "string" && everyMillis(said) !== undefined ? said : fallback
+
   return {
     view,
     every: () => every,
@@ -427,14 +431,14 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       yield* save
     }),
     setEvery: (said) => {
-      const next = typeof said === "string" && everyMillis(said) !== undefined ? said : DEFAULT_EVERY
+      const next = durationOf(said, DEFAULT_EVERY)
       if (next === every) return false
       every = next
       changed()
       return true
     },
     setSoon: (said) => {
-      const next = typeof said === "string" && everyMillis(said) !== undefined ? said : DEFAULT_SOON
+      const next = durationOf(said, DEFAULT_SOON)
       if (next === soon) return false
       soon = next
       return true

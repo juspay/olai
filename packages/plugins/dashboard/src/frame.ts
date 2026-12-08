@@ -19,7 +19,7 @@
 import { type Catalogue, placedOf, type Shown, shownOf } from "@olai/widgets"
 
 import { comingUp, lookupOf, runIdOf } from "./lookup.ts"
-import type { Now } from "./wire.ts"
+import type { Now, Source } from "./wire.ts"
 
 /** One list's counts, for a list with any: its key, heading and address, and
  *  numbers, never a line. */
@@ -49,12 +49,22 @@ export const frameOf = (now: Now, catalogue: Catalogue, today: string, parted: (
   if (now.agent === null) return null
   const shown = now.sorted === null ? [] : shownOf(catalogue, now.sorted.widgets, lookupOf(now.sources, today))
   const placed = new Set(placedOf(shown).map((one) => one.id))
-  const known = new Set(now.sorted?.known ?? [])
-  const counts = now.sources.filter((source) => !parted(source.key)).flatMap((source): ReadonlyArray<ListCount> => {
+  return { shown, counts: countsOf(now.sources, placed, new Set(now.sorted?.known ?? []), today, parted) }
+}
+
+/** THE ONE COUNT RULE, per list with any count: of the lines `placed` does
+ *  not hold, the held ones are answers; the others, but for a coming-up one,
+ *  wait when `known` holds them and are new when it does not. With `known`
+ *  `null` nothing is new. */
+export const countsOf = (
+  sources: ReadonlyArray<Source>, placed: ReadonlySet<string>, known: ReadonlySet<string> | null, today: string,
+  parted: (key: string) => boolean = () => false,
+): ReadonlyArray<ListCount> =>
+  sources.filter((source) => !parted(source.key)).flatMap((source): ReadonlyArray<ListCount> => {
     const left = source.items.filter((line) => !placed.has(runIdOf(source.key, line.id)))
     const held = left.filter((line) => line.held === true)
     const rest = left.filter((line) => line.held !== true && !comingUp(line.at, today))
-    const waiting = rest.filter((line) => known.has(runIdOf(source.key, line.id))).length
+    const waiting = known === null ? rest.length : rest.filter((line) => known.has(runIdOf(source.key, line.id))).length
     if (held.length + rest.length === 0) return []
     const answersHref = held.length === 1 ? held[0]!.href ?? source.href : source.href
     return [{
@@ -62,8 +72,6 @@ export const frameOf = (now: Now, catalogue: Catalogue, today: string, parted: (
       answers: held.length, ...(answersHref === undefined ? {} : { answersHref }), waiting, fresh: rest.length - waiting,
     }]
   })
-  return { shown, counts }
-}
 
 /** The **Also waiting** line's words for one list: `17 waiting`,
  *  `17 waiting, 3 new` or `3 new`. */

@@ -18,10 +18,10 @@
  * so a line waiting on your answer that the agent left out is counted in
  * `waiting` rather than listed.
  */
-import { type Catalogue, reportOf, sentenceOf, type Tone } from "@olai/widgets"
+import { type Catalogue, placedOf, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
-import { frameOf } from "./frame.ts"
-import { comingUp, itemsOf, lookupOf, runIdOf } from "./lookup.ts"
+import { countsOf, frameOf } from "./frame.ts"
+import { itemsOf, lookupOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
 export const VERSION = 2
@@ -97,26 +97,15 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
   const items = itemsOf(now.sources)
   const lookup = lookupOf(now.sources, today)
   const frame = frameOf(now, catalogue, today)
+  const placed = frame === null ? [] : placedOf(frame.shown)
   // With no frame the page draws every line plainly under its own heading,
   // and the lines it holds shown are the ones waiting on your answer.
-  const ids = frame === null
+  const order = frame === null
     ? [...items.values()].filter((item) => item.held === true).map((item) => item.id)
-    : frame.shown.flatMap((widget) => widget.placed.map((one) => one.id))
-  const known = new Set(now.sorted?.known ?? [])
-  const isNew = (id: string): boolean => frame !== null && !known.has(id)
-  const seen = new Set<string>()
-  const order: Array<string> = []
-  for (const id of ids) {
-    if (seen.has(id)) continue
-    seen.add(id)
-    order.push(id)
-  }
-  const why = new Map<string, string>()
-  for (const widget of frame?.shown ?? []) {
-    for (const one of widget.placed) {
-      if (one.why !== undefined && !why.has(one.id)) why.set(one.id, one.why)
-    }
-  }
+    : placed.map((one) => one.id)
+  const why = new Map(placed.flatMap((one) => one.why === undefined ? [] : [[one.id, one.why] as const]))
+  // Nothing is new with no frame: nothing sorts.
+  const counts = frame?.counts ?? countsOf(now.sources, new Set(order), null, today)
   const needsYou = order.flatMap((id) => {
     const item = items.get(id)
     if (item === undefined) return []
@@ -146,14 +135,7 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     headline: headline ?? null,
     needsYou,
     widgets,
-    waiting: now.sources.flatMap((source) => {
-      const left = source.items.filter((line) => !seen.has(runIdOf(source.key, line.id)))
-      const answers = left.filter((line) => line.held === true).length
-      const rest = left.filter((line) => line.held !== true && !comingUp(line.at, today))
-      const fresh = rest.filter((line) => isNew(runIdOf(source.key, line.id))).length
-      const count = answers + rest.length
-      return count === 0 ? [] : [{ source: source.said, count, answers, new: fresh }]
-    }),
+    waiting: counts.map((one) => ({ source: one.said, count: one.answers + one.waiting + one.fresh, answers: one.answers, new: one.fresh })),
   }
   return { ...value, revision: revisionOf(value) }
 }
