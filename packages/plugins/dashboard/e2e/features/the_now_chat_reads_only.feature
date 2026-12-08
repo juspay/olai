@@ -1,8 +1,10 @@
 @scratch:now
 Feature: The Now chat reads and changes nothing but the page
-  Now opens its chat read-only, keeping its own widget tools: a note write is
-  refused there and no probed tool server is handed to it, while the same
-  words in an ordinary chat are not refused.
+  Now opens its chat read-only, keeping its own widget tools and reading the
+  directory and the read tools the lists on Now name: a note write is refused
+  there and no probed tool server is handed to it, while the same words in an
+  ordinary chat are not refused. Which of Google's tools answer there is
+  `a_chat_that_reads_only_the_lists.feature`'s.
 
   Scenario: Refused a note write and handed no probed server, while an ordinary chat is not
     Given the harness keeps distinct sessions on disk

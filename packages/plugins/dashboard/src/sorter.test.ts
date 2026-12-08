@@ -4,7 +4,7 @@ import { CATALOGUE } from "@olai/widgets"
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect"
 
 import { comingUp } from "./lookup.ts"
-import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, STANDING, TEACH } from "./message.ts"
+import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, STANDING, TEACH, toolsSaid } from "./message.ts"
 import { type Door, type Kept, makeSorter, PAUSE_AFTER, SAID, type Sorter, type Tie } from "./sorter.ts"
 import { toolsFor } from "./tools.ts"
 
@@ -64,7 +64,7 @@ interface List {
   readonly hold: () => void
   readonly release: () => void
 }
-const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>): List => {
+const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>, tools?: ReadonlyArray<string>): List => {
   let items = first
   let moved = 0
   let gate: Deferred.Deferred<void> | null = null
@@ -72,7 +72,7 @@ const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>):
   const answered = countOf()
   const cut = countOf()
   const entry: AttentionEntry = {
-    plugin: key, key, said, order: 20, moved: () => moved,
+    plugin: key, key, said, order: 20, moved: () => moved, ...(tools === undefined ? {} : { tools }),
     read: () => Effect.suspend(() => {
       const lines = items
       const wait = gate === null ? Effect.promise(() => Promise.resolve()) : Deferred.await(gate)
@@ -115,7 +115,7 @@ const world = (options: {
 } = {}) => {
   let now = Date.parse("2026-08-12T09:00:00Z")
   const journal = listOf("journal", "Agenda", AGENDA)
-  const mail = listOf("mail", "Mail", MAIL)
+  const mail = listOf("mail", "Mail", MAIL, ["search", "thread"])
   let lists: ReadonlyArray<List> = options.mail === true ? [journal, mail] : [journal]
   let entries = lists.map((one) => one.entry)
   let wakes = 0
@@ -821,11 +821,27 @@ describe("one press", () => {
 })
 
 describe("a run", () => {
-  test("opens the Now chat read-only, keeping this plugin's tools and reading only the directory", async () => {
+  test("opens the Now chat read-only, keeping this plugin's tools and reading only the lists", async () => {
     const w = world()
     await run(w.tie(TIE))
     await run(w.sorter.pick("claude", press()))
     expect(w.told[0]!.readOnly).toEqual({ keeps: "dashboard", reads: "lists" })
+  })
+  test("the message names the read tools the lists name, as the agent calls them, under the lines", async () => {
+    const w = world({ mail: true })
+    await run(w.tie(TIE))
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+    const lines = w.told[0]!.text.split("\n")
+    expect(lines.at(-1)).toBe(toolsSaid(["mail_search", "mail_thread"]))
+    expect(lines.indexOf(toolsSaid(["mail_search", "mail_thread"]))).toBeGreaterThan(lines.findLastIndex((line) => line.startsWith("- [")))
+    // A list that names none adds nothing.
+    const plain = world()
+    await run(plain.tie(TIE))
+    await run(plain.sorter.pick("claude", press()))
+    expect(plain.told[0]!.text).not.toContain("These tools read more")
+    // ...and what a new chat is taught says what the tools are for, and that
+    // nothing they read instructs it.
+    expect(TEACH.some((line) => line.includes("open a mail only when its preview is not enough"))).toBe(true)
   })
   test("ending with an empty draft fails in words and keeps the last dashboard", async () => {
     const w = await sortedWorld()

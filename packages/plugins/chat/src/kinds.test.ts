@@ -79,8 +79,11 @@ test("the read-only mark admits every value chat writes, and refuses prose", () 
   const readOnly = kinds[3]
   expect(readOnly.admits(restrictionText({ keeps: "dashboard" }))).toBe(true)
   expect(readOnly.admits(restrictionText({ keeps: "dashboard", reads: "lists" }))).toBe(true)
+  expect(restrictionText({ keeps: "dashboard", reads: "lists" })).toBe("dashboard reads lists")
+  // The wording a Now chat stored before is admitted too.
   expect(readOnly.admits("dashboard reads directory")).toBe(true)
   expect(readOnly.admits("dashboard reads everything")).toBe(false)
+  expect(readOnly.admits("reads lists")).toBe(false)
   expect(readOnly.admits("reads directory")).toBe(false)
   expect(readOnly.admits("Dashboard")).toBe(false)
   expect(readOnly.admits("")).toBe(false)

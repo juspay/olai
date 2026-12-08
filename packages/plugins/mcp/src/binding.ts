@@ -9,7 +9,7 @@ import type { Reading } from "./live-client.ts"
 import type { Vintage } from "@olai/store"
 import { Effect } from "effect"
 import { ticketing, type Tickets } from "./tickets.ts"
-import type { ReadOnly } from "@olai/plugin-api/services"
+import type { AttentionEntry, ReadOnly } from "@olai/plugin-api/services"
 
 export interface AgentBinding {
   readonly client: () => RootedSurfaceClients
@@ -21,6 +21,9 @@ export interface AgentBinding {
   /** WHAT THIS REQUEST'S CALLER MAY NOT CHANGE — `./tickets.ts`'s
    *  `readOnlyAt`, read on the request's own stack for `doorAt`'s reason. */
   readonly readOnly: () => ReadOnly | null
+  /** Whether a list on Now names `owner`'s `tool` among its read tools: core's
+   *  `Attention` table, read afresh on each call. */
+  readonly listed: (owner: string, tool: string) => boolean
   readonly record: (request: CommitRequest) => Effect.Effect<CommitResult>
   readonly push: Effect.Effect<PushResult>
 }
@@ -30,6 +33,8 @@ export const bindAgent = (options: {
   readonly ticket: () => string | null
   readonly directory: () => Directory | undefined
   readonly ops: () => Ops | undefined
+  /** The lists on Now as core's `Attention` table holds them now. */
+  readonly lists: () => ReadonlyArray<AttentionEntry>
 }): AgentBinding & { readonly tickets: Tickets } => {
   const { shared } = options
   const ops = liveOps(options.ops)
@@ -72,6 +77,7 @@ export const bindAgent = (options: {
     doorAt: () => tickets.doorAt(panel()),
     callerAt: () => tickets.callerAt(),
     readOnly: tickets.readOnlyAt,
+    listed: (owner, tool) => options.lists().some((entry) => entry.plugin === owner && entry.tools?.includes(tool) === true),
     record: request => ops.commit(request, "mcp"),
     push: ops.push,
   }

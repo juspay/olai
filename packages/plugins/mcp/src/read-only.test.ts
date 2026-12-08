@@ -28,13 +28,15 @@ const CHANGES: Tool = calls("archive", "Archive", "Archive a thread", NOTHING, t
 const READS: Tool = read("inbox", "Inbox", "List the inbox", NOTHING, NOTHING, () => Effect.succeed({}))
 
 /** A face with no row behind it: the bundle is empty, so a call this rule lets
- *  through refuses one step later, in the capability's own words. */
-const served = (readOnly: () => ReadOnly | null): Served => ({
+ *  through refuses one step later, in the capability's own words. `listed`
+ *  is the lists on Now: which of a row's tools one names. */
+const served = (readOnly: () => ReadOnly | null, listed?: (owner: string, tool: string) => boolean): Served => ({
   login: () => null,
   root: "/notes",
   vintage: Effect.succeed(undefined),
   doorAt: () => ({ clients: {} } as unknown as RootedSurfaceClients),
   readOnly,
+  ...(listed === undefined ? {} : { listed }),
   callerAt: () => null,
   record: () => Effect.succeed({} as never),
   push: Effect.succeed({} as never),
@@ -43,8 +45,8 @@ const served = (readOnly: () => ReadOnly | null): Served => ({
 /** What the call said, however it ended. A call this rule lets through reaches
  *  a bundle with no row in it and DIES there — which is the discrimination
  *  these cases want: the read-only refusal, or anything else. */
-const called = async (owner: string, tool: Tool, readOnly: () => ReadOnly | null) => {
-  const table = bespokeFrom(owner, [tool], () => [], served(readOnly))
+const called = async (owner: string, tool: Tool, readOnly: () => ReadOnly | null, listed?: (owner: string, tool: string) => boolean) => {
+  const table = bespokeFrom(owner, [tool], () => [], served(readOnly, listed))
   try {
     const outcome = await Effect.runPromise(
       Effect.result(table[tool.name]!.handler({}, undefined, undefined as never)),
@@ -76,22 +78,53 @@ test("an ordinary conversation's mutating tool is not refused", async () => {
   expect(await called("letters", CHANGES, () => null)).not.toContain("read-only")
 })
 
-/** THE CONVERSATION THAT READS ONLY THE DIRECTORY (`reads: "lists"`): besides
- *  the keeping plugin's tools, only the directory's reads answer. */
-const DIRECTORY = (): ReadOnly => ({ keeps: "dashboard", reads: "lists" })
-/** Another row's tool that says it changes nothing. */
+/** THE CONVERSATION THAT READS ONLY THE LISTS (`reads: "lists"`): besides the
+ *  keeping plugin's tools, the directory's reads answer, and the read tools a
+ *  list on Now names. */
+const LISTS = (): ReadOnly => ({ keeps: "dashboard", reads: "lists" })
+/** Another row's tool that says it changes nothing, and another. */
 const LOOKS: Tool = calls("inbox", "Inbox", "List the inbox", NOTHING, false, () => Effect.succeed({}))
+const DRAFTS: Tool = calls("drafts", "Drafts", "List the drafts", NOTHING, false, () => Effect.succeed({}))
+/** The lists on Now, as core's table holds them, set by each test: pairs of
+ *  a row and a tool one of its lists names. */
+let named: ReadonlyArray<readonly [string, string]> = []
+const LISTED = (owner: string, tool: string) => named.some(([one, name]) => one === owner && name === tool)
 
-test("reading only the directory, another plugin's tool that changes nothing is refused in words", async () => {
-  const said = await called("letters", LOOKS, DIRECTORY)
-  expect(said).toContain("`letters_inbox` was refused (read-only)")
-  expect(said).toContain("reads the directory olai serves and what it was handed, and nothing else of another plugin's")
+test("reading only the lists, a read tool a list names answers", async () => {
+  named = [["letters", "inbox"]]
+  expect(await called("letters", LOOKS, LISTS, LISTED)).not.toContain("read-only")
+})
+
+test("...and a read tool of the same plugin that no list names is refused in words", async () => {
+  named = [["letters", "inbox"]]
+  const said = await called("letters", DRAFTS, LISTS, LISTED)
+  expect(said).toContain("`letters_drafts` was refused (read-only)")
+  expect(said).toContain("reads the directory olai serves, what it was handed, and the read tools the lists on Now name, and nothing else of another plugin's")
+})
+
+test("...and a named tool that changes something is refused", async () => {
+  named = [["letters", "archive"]]
+  expect(await called("letters", CHANGES, LISTS, LISTED)).toContain("`letters_archive` was refused (read-only)")
+})
+
+test("...and a tool named by another plugin's list is refused", async () => {
+  named = [["post", "inbox"]]
+  expect(await called("letters", LOOKS, LISTS, LISTED)).toContain("`letters_inbox` was refused (read-only)")
+})
+
+test("...and with the list withdrawn the tool is refused again: the table is asked on every call", async () => {
+  named = [["letters", "inbox"]]
+  expect(await called("letters", LOOKS, LISTS, LISTED)).not.toContain("read-only")
+  named = []
+  expect(await called("letters", LOOKS, LISTS, LISTED)).toContain("`letters_inbox` was refused (read-only)")
+  expect(await called("letters", LOOKS, LISTS)).toContain("`letters_inbox` was refused (read-only)")
 })
 
 test("...while a read of the directory answers, and the keeping plugin's tools answer, changing or not", async () => {
-  expect(await called("outlines", READS, DIRECTORY)).not.toContain("read-only")
-  expect(await called("dashboard", CHANGES, DIRECTORY)).not.toContain("read-only")
-  expect(await called("dashboard", LOOKS, DIRECTORY)).not.toContain("read-only")
+  named = []
+  expect(await called("outlines", READS, LISTS, LISTED)).not.toContain("read-only")
+  expect(await called("dashboard", CHANGES, LISTS, LISTED)).not.toContain("read-only")
+  expect(await called("dashboard", LOOKS, LISTS, LISTED)).not.toContain("read-only")
 })
 
 test("without the word, the same tool answers as it does today", async () => {

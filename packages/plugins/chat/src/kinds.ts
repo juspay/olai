@@ -142,17 +142,19 @@ const SLEEPING = {
  * it like the tie.
  *
  * A VALUE IS A PLUGIN'S NAME — the row whose own changing tools this chat keeps
- * — optionally followed by ` reads directory` where the chat reads only the
- * served directory besides (`./binding.ts`'s `restrictionText`, the one writer),
- * so the admission is the shape of those words and nothing more: this
- * package cannot ask whether that row is installed, and a vault carrying a
- * restriction for a plugin this machine has not got is a restriction, not a
- * licence. The key being ABSENT is the ordinary chat.
+ * — optionally followed by ` reads lists` where the chat reads only the served
+ * directory and the read tools the lists on Now name besides
+ * (`./binding.ts`'s `restrictionText`, the one writer), or by ` reads
+ * directory`, the same rule as the Now chat wrote it before, so the admission
+ * is the shape of those words and nothing more: this package cannot ask
+ * whether that row is installed, and a vault carrying a restriction for a
+ * plugin this machine has not got is a restriction, not a licence. The key
+ * being ABSENT is the ordinary chat.
  */
 const READ_ONLY = {
   kind: READ_ONLY_KIND,
-  takes: `\`${READ_ONLY_TYPE}\` (the name of the plugin whose own tools this chat keeps, then \` reads directory\` if it reads only the served directory)`,
-  admits: (value: string) => /^[a-z][a-z0-9-]*(?: reads directory)?$/.test(value.trim()),
+  takes: `\`${READ_ONLY_TYPE}\` (the name of the plugin whose own tools this chat keeps, then \` reads lists\` if it reads only the served directory and the lists' read tools)`,
+  admits: (value: string) => /^[a-z][a-z0-9-]*(?: reads (?:lists|directory))?$/.test(value.trim()),
 } as const
 
 export const kinds = [SESSION, SLEPT, SLEEPING, READ_ONLY] as const

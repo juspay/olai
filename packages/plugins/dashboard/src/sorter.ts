@@ -440,7 +440,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       stop(SAID.chatOff)
       return SAID.chatOff
     }
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, sorted?.known ?? null)
+    // THE READ TOOLS THE HELD LISTS NAME, as an agent calls them: a row's tool
+    // is served under the row's name and its own (`google_mail_search`).
+    const tools = looked().flatMap((one) => (one.entry.tools ?? []).map((tool) => `${one.entry.plugin}_${tool}`))
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, sorted?.known ?? null, tools)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "lists" } }))
