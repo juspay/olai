@@ -97,7 +97,7 @@ Given("the fake Google answers the next inbox search with {int} threads that hol
 When("the fake mailbox thread {string} is read in Gmail", function (this: OlaiWorld, id: string) {
   const thread = fakeGoogle(this).gmail.threads().find((one) => one.id === id)
   assert.ok(thread !== undefined, `the fake mailbox holds no thread ${id}`)
-  thread.labelIds = thread.labelIds.filter((label) => label !== "UNREAD")
+  for (const message of thread.messages) message.labelIds = (message.labelIds ?? []).filter((label) => label !== "UNREAD")
 })
 
 /** The fake's call counts at one moment, per scenario, for the claim that
