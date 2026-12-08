@@ -146,10 +146,10 @@ test("the question answered: the look learns the choice by Google's name, carrie
   const w = await watch()
   arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
   await w.look()
-  await Effect.runPromise(w.one.google.answer(w.one.google.current()[0]!.id, "ALLOW_ONCE"))
+  await Effect.runPromise(w.one.google.answer(w.one.google.current()[0]!.id, "ALLOW_TOOL_ALWAYS"))
   await Effect.runPromise(until(() => w.of("Mail").length === 5))
   expect(w.of("Mail").slice(2)).toEqual([
-    "google: Now's Mail look learned its question is chosen (ALLOW_ONCE)",
+    "google: Now's Mail look learned its question is chosen (ALLOW_TOOL_ALWAYS)",
     "google: Now's Mail look left its question",
     "google: Now's Mail look read in Nms; calls search_threads 1 (Nms), get_thread 3 (Nms); pages 1; threads 3; lines 3; texts read 3, held 1; keys [threads, resultCountEstimate]",
   ])
@@ -293,7 +293,7 @@ for (const odd of ["ALLOW_ONCE hidden.sender@example.org", "A19B2C3D4E5F6071"]) 
     arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
     w.one.fake.calendar.askOnEveryList()
     await w.look()
-    for (const question of w.one.google.current()) await Effect.runPromise(w.one.google.answer(question.id, "ALLOW_ONCE"))
+    for (const question of w.one.google.current()) await Effect.runPromise(w.one.google.answer(question.id, "ALLOW_TOOL_ALWAYS"))
     await Effect.runPromise(until(() => w.of("Mail").some((line) => line.includes("learned its question")) && w.of("Calendar").some((line) => line.includes("carries"))))
     expect(w.of("Mail")).toContain("google: Now's Mail look learned its question is chosen (another choice)")
     expect(w.of("Calendar")).toContain("google: Now's Calendar look carries the choice another choice")

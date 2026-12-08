@@ -120,13 +120,13 @@ test("a sender from outside leaves one question under Now's own name; its line c
   expect(b.one.google.current()).toHaveLength(1)
 })
 
-test("Allow once hands over that mail's text first, and the next sender from outside is asked", async () => {
+test("Always allow for that sender hands over that mail's text first, and the next sender from outside is asked", async () => {
   const b = await bench()
   arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "Can we fit the worktop on the twelfth? The van is booked for the morning.", snippet: "Can we fit the worktop" })
   arrive(b.one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { snippet: "Tiles are in" })
   await b.look()
   const [question] = b.one.google.current()
-  await Effect.runPromise(b.one.google.answer(question!.id, "ALLOW_ONCE"))
+  await Effect.runPromise(b.one.google.answer(question!.id, "ALLOW_OWNER_ALWAYS"))
   const reading = await b.look()
   expect(reading.items.slice(0, 2).map((one) => [one.id, one.body])).toEqual([
     ["t-fitter", "Can we fit the worktop on the twelfth? The van is booked for the morning."],
@@ -325,7 +325,7 @@ test("the inbox search answered Always allow this tool: Now looks once more at o
   expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
 })
 
-test("one mail asked, Allow once: Now looks once more at once, reads that mail's text and asks about the next sender from outside", async () => {
+test("one mail asked, always allowed for its sender: Now looks once more at once, reads that mail's text and asks about the next sender from outside", async () => {
   const one = await connect()
   arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "The van is booked." })
   arrive(one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { plaintextBody: "The tiles are in." })
@@ -334,7 +334,7 @@ test("one mail asked, Allow once: Now looks once more at once, reads that mail's
   await Effect.runPromise(until(() => now.changes() === 1))
   const [question] = one.google.current()
   expect(question!.message).toContain("joiner@example.org")
-  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_ONCE"))
+  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_OWNER_ALWAYS"))
   await Effect.runPromise(until(() => now.looks() === 2 && one.google.current()[0]?.id !== question!.id))
   // Google's preview of so short a text is the text itself, so the reading
   // need not move: what was read is what the list holds.

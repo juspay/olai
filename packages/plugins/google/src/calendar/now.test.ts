@@ -62,7 +62,7 @@ test("the week's question, once dismissed or carried, is left by the next look a
   const carried = second.question!
   expect(carried).not.toBe(dismissed)
   expect(b.one.google.fate(dismissed)).toBe("gone")
-  await Effect.runPromise(b.one.google.answer(carried, "ALLOW_ONCE"))
+  await Effect.runPromise(b.one.google.answer(carried, "ALLOW_TOOL_ALWAYS"))
   expect((await b.look("2026-08-12")).items.length).toBeGreaterThan(0)
   expect(b.met.question).toBeNull()
   expect(b.one.google.fate(carried)).toBe("gone")

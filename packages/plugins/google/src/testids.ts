@@ -33,6 +33,8 @@ export const TESTID = {
   /** A button for one of Google's choices: `data-google-choice` is Google's
    *  identifier, the text Google's own words. */
   googleChoice: "google-choice",
+  /** olai's own sentence under a question whose choices it narrowed. */
+  googleNarrowed: "google-narrowed",
   /** A conversation's **Alert on new mail** switch: `aria-checked` says whether it is on. */
   googleWakeSwitch: "google-wake-switch",
   /** **Withdraw**, under a choice made and not yet carried to Google. */

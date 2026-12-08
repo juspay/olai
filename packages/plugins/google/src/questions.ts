@@ -12,7 +12,7 @@
  * the tool refuses with one sentence, and the question waits here: the tool
  * name, the arguments and Google's `requestState` stay on the server, and the
  * browser is shown only an id, the tool, Google's message, Google's question,
- * Google's choices and the choice made ({@link Question}).
+ * the choices offered and the choice made ({@link Question}).
  *
  * A QUESTION BELONGS TO ONE CALL TO GOOGLE: the tool server, Google's tool
  * name and the arguments (Google binds its state to exactly those). A
@@ -30,6 +30,12 @@
  * A LOOK OF OLAI'S OWN that waits on a question is told when it may carry it
  * (`ready`): once the person answers a question no conversation was told to
  * carry, or once the conversation's call that carried it has been made.
+ *
+ * A QUESTION ONLY LOOKS WAIT ON OFFERS NO ALLOW ONCE ({@link offeredOf}): a
+ * look is repeated, so an answer for one call would be asked for again at the
+ * next look. It offers Google's always-allow choices and **Don't allow**, with
+ * olai's sentence saying why. Once a conversation's call waits on it too, it
+ * offers all of Google's choices: that call carries the answer.
  *
  * At most {@link MAX_QUESTIONS} wait at once; past that a call that would add
  * one is refused in a sentence. All of it is memory: it goes when the plugin
@@ -55,7 +61,7 @@ import { randomUUID } from "node:crypto"
 import { Effect, Semaphore } from "effect"
 
 import type { AccountMachine } from "./account.ts"
-import { choiceSaid } from "./named.ts"
+import { choiceSaid, namesOf } from "./named.ts"
 import { answerOf, callRequest, contentOf, rejectedSaid, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
@@ -238,6 +244,21 @@ const stopped = (one: Pick<Waiting, "askers" | "lookers">, asking: Asking): void
   if (asking.look !== undefined) one.lookers.add(asking.look)
 }
 
+/** Google's choices a question only looks wait on may offer: its always-allow
+ *  ones and its refusal, never an answer for one call. */
+const REPEATABLE = namesOf("ALLOW_TOOL_ALWAYS", "ALLOW_RESOURCE_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_OWNER_ALWAYS", "DENY_ONCE")
+/** olai's sentence under such a question. */
+export const NARROWED = "Now looks again and again, so Allow once is not offered."
+
+/** Whether only olai's own looks wait on a question, and no conversation's call. */
+const looksOnly = (one: Pick<Waiting, "askers" | "lookers">): boolean => one.askers.size === 0 && one.lookers.size > 0
+
+/** THE CHOICES A QUESTION OFFERS, in Google's order and words: all of
+ *  Google's, or for a question only looks wait on, the repeatable ones. What
+ *  the browser is shown and what an answer is checked against alike. */
+const offeredOf = (one: Waiting): ReadonlyArray<Choice> =>
+  looksOnly(one) ? one.choices.filter((choice) => Object.hasOwn(REPEATABLE, choice.value)) : one.choices
+
 export interface Google {
   readonly call: (asking: Asking) => Effect.Effect<Result, Refused>
   /** THE ONE DIRECT API CALL: a `GET` of `path` on a Google API's own origin,
@@ -369,7 +390,8 @@ export const makeGoogle = (inputs: {
       tool: one.asking.tool,
       message: one.message,
       question: one.question,
-      choices: one.choices.map((choice) => ({ ...choice })),
+      choices: offeredOf(one).map((choice) => ({ ...choice })),
+      ...(looksOnly(one) ? { narrowed: NARROWED } : {}),
       chosen: one.chosen,
     }))
 
@@ -475,7 +497,11 @@ export const makeGoogle = (inputs: {
         // A LOOK NEVER CARRIES A CHOICE A CONVERSATION WAS TOLD TO REPEAT: that
         // conversation's own call carries it, and the look waits until then.
         if (held.chosen === null || (asking.look !== undefined && held.askers.size > 0)) {
+          // A conversation's call joining a question only looks waited on
+          // widens what it offers, so the browser is painted again.
+          const narrowed = looksOnly(held)
           stopped(held, asking)
+          if (looksOnly(held) !== narrowed) publish()
           return yield* Effect.fail(refused("waiting", asking.caller == null ? SAID.waiting : SAID.waitingWillTell, { question: held.id }))
         }
         // CARRIED, AND SPENT: the question leaves before the call goes out, so
@@ -539,7 +565,7 @@ export const makeGoogle = (inputs: {
     get,
     answer: (id, choice) =>
       Effect.flatMap(find(id), (one) => {
-        const offered = one.choices.find((each) => each.value === choice)
+        const offered = offeredOf(one).find((each) => each.value === choice)
         if (offered === undefined) return Effect.fail(new Refused("Google did not offer that choice."))
         return Effect.andThen(
           Effect.sync(() => {

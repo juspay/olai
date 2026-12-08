@@ -29,6 +29,8 @@ const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
   disabled: { email: ADDRESS, disabled: ["calendarmcp"] },
   /** A second account, for a connection that replaces the first. */
   second: { email: "carol@olai.example.com" },
+  /** An administrator's rule: Google offers Allow once and Don't allow, and no always-allow choice. */
+  once: { email: ADDRESS, persistent: false },
 }
 
 /** The two values `@google-doors` puts in the serve's environment. Neither is

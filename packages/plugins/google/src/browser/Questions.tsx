@@ -2,7 +2,8 @@
  * GOOGLE'S QUESTIONS, drawn alike on the Google line, in the header line's
  * panel and under the call each stopped — each one as Google sent it: which
  * tool, Google's message, Google's question, and one button for each choice
- * Google offered, in Google's words. A choice is told to the conversations the
+ * offered, in Google's words, with olai's sentence under a question whose
+ * choices it narrowed. A choice is told to the conversations the
  * question stopped, and until the agent's next identical call carries it to
  * Google the question shows it and **Withdraw**.
  * **Dismiss** removes a question and sends nothing: more than one can wait,
@@ -65,6 +66,7 @@ export function OneQuestion(props: { readonly question: Question; readonly clien
       </div>
       <Markdown source={props.question.message} from="" class="olai-md-compact text-label" />
       <p class="text-label font-medium">{props.question.question}</p>
+      <Show when={props.question.narrowed}>{(said) => <p class="text-label text-muted" data-testid={TESTID.googleNarrowed}>{said()}</p>}</Show>
       <Show when={props.question.chosen === null} fallback={
         <div class="flex items-center gap-1.5">
           <p class="text-label">Chosen: {chosenLabel()}. It goes to Google with the agent's next identical call.</p>

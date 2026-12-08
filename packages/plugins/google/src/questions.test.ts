@@ -11,7 +11,7 @@ import { TestClock } from "effect/testing"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { CALENDAR_LIST, EVENTS, type Session, session } from "./google.testlib.ts"
 import { DEADLINE, fetchPost, type Poster } from "./post.ts"
-import { type Asking, CONCURRENT_CALLS, MAX_QUESTIONS, notGranted, SAID, TOLD } from "./questions.ts"
+import { type Asking, CONCURRENT_CALLS, MAX_QUESTIONS, NARROWED, notGranted, SAID, TOLD } from "./questions.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -52,6 +52,8 @@ test("a guest is a question: the tool refuses in a sentence, nothing is added, t
   expect(added(one)).toBe(0)
   const [asked] = one.google.current()
   expect(asked).toMatchObject({ tool: "google_calendar_create", chosen: null, question: "Allow olai to use create_event for these recipients?" })
+  // A call that names no conversation and no look, as the mail alert's check
+  // is, offers all of Google's choices.
   expect(asked?.choices.map((choice) => choice.label)).toEqual(["Allow once", "Always allow for these recipients", "Always allow this tool", "Don't allow"])
   expect(asked?.message).toContain("bob@olai.example.com")
   // What the browser is shown carries neither the arguments nor Google's state.
@@ -344,4 +346,65 @@ test("dismissing tells the conversation the call did not run; a call from no con
   expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
   await Effect.runPromise(one.google.answer(one.google.current()[0]?.id ?? "", "ALLOW_ONCE"))
   expect(one.told).toHaveLength(1)
+})
+
+/** A LOOK OF OLAI'S OWN making the same call: a repeated call, which names its look. */
+const looked = (args: Record<string, unknown>): Asking => ({ ...create(args), look: "google_now_look" })
+const offered = (one: Session) => one.google.current()[0]?.choices.map((choice) => choice.value)
+const ALL = ["ALLOW_ONCE", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]
+
+test("a question only a look waits on offers Google's always-allow choices and Don't allow, never Allow once, and says why", async () => {
+  const one = await start()
+  expect(failure(await run(one.google.call(looked(WITH_GUEST))))).toBe(SAID.asked)
+  const id = one.google.current()[0]!.id
+  expect(offered(one)).toEqual(["ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"])
+  expect(one.google.current()[0]?.narrowed).toBe(NARROWED)
+  expect(failure(await run(one.google.answer(id, "ALLOW_ONCE")))).toBe("Google did not offer that choice.")
+  expect(one.google.current()[0]?.chosen).toBeNull()
+  await Effect.runPromise(one.google.answer(id, "ALLOW_TOOL_ALWAYS"))
+  expect(one.google.current()[0]?.chosen).toBe("ALLOW_TOOL_ALWAYS")
+})
+
+test("a choice Google's page does not name is not offered on a look's question, and is on a conversation's", async () => {
+  /** Google answering with one more choice than its page names, first. */
+  const more: Poster = (request, signal) => fetchPost(request, signal).then((answered) => ({
+    ...answered,
+    body: answered.body.replace('"enum":["ALLOW_ONCE"', '"enum":["ALLOW_FOREVER","ALLOW_ONCE"').replace('"enumNames":["Allow once"', '"enumNames":["Allow forever","Allow once"'),
+  }))
+  const one = await start({ post: () => more })
+  await run(one.google.call(looked(WITH_GUEST)))
+  expect(offered(one)).toEqual(["ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"])
+  await run(one.google.call({ ...create({ ...WITH_GUEST, summary: "fit the worktop" }), caller: KITCHEN }))
+  expect(one.google.current()[1]?.choices.map((choice) => choice.value)).toEqual(["ALLOW_FOREVER", ...ALL])
+})
+
+test("a question a conversation's call waits on offers all of Google's choices, a look joining it changes nothing, and Allow once is kept", async () => {
+  const one = await start()
+  await run(one.google.call({ ...create(WITH_GUEST), caller: KITCHEN }))
+  expect(offered(one)).toEqual(ALL)
+  expect(one.google.current()[0]).not.toHaveProperty("narrowed")
+  const painted = one.painted.length
+  expect(failure(await run(one.google.call(looked(WITH_GUEST))))).toBe(SAID.waiting)
+  expect(one.painted).toHaveLength(painted)
+  expect(offered(one)).toEqual(ALL)
+  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
+  expect(one.google.current()[0]?.chosen).toBe("ALLOW_ONCE")
+})
+
+test("a conversation's call joining a look's question paints it again, with all of Google's choices and no sentence", async () => {
+  const one = await start()
+  await run(one.google.call(looked(WITH_GUEST)))
+  const painted = one.painted.length
+  expect(failure(await run(one.google.call({ ...create(WITH_GUEST), caller: KITCHEN })))).toBe(SAID.waitingWillTell)
+  expect(one.painted).toHaveLength(painted + 1)
+  const [shown] = one.painted.at(-1)!
+  expect(shown?.choices.map((choice) => choice.value)).toEqual(ALL)
+  expect(shown).not.toHaveProperty("narrowed")
+})
+
+test("with Google offering no always-allow choice, a look's question offers Don't allow alone, and says why", async () => {
+  const one = await start({ fixture: { persistent: false } })
+  await run(one.google.call(looked(WITH_GUEST)))
+  expect(offered(one)).toEqual(["DENY_ONCE"])
+  expect(one.google.current()[0]?.narrowed).toBe(NARROWED)
 })
