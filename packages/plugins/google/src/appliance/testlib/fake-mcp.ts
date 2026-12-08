@@ -99,6 +99,7 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
   const counts: Record<string, number> = {}
   const pending = new Map<string, { binding: string; lapsed: boolean }>()
   const always = new Set<string>()
+  const answered: Array<{ readonly tool: string; readonly choice: string }> = []
   let expireNext = 0
 
   const json = (status: number, body: unknown): Response => Response.json(body, { status })
@@ -257,6 +258,7 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
     const content = isRecord(response) ? response["content"] : undefined
     const choice = isRecord(response) && response["action"] === "accept" && isRecord(content) ? content["approval_choice"] : "DENY_ONCE"
     if (typeof choice !== "string" || !choicesFor(plan.ask).includes(choice)) return rpcError(id, -32602, `${String(choice)} was not offered`)
+    answered.push({ tool: name, choice })
     if (choice === "DENY_ONCE") return answer(id, complete({ error: DENIED }))
     if (choice === "ALLOW_TOOL_ALWAYS") always.add(`tool:${name}`)
     if (choice === "ALLOW_AUDIENCE_ALWAYS" || choice === "ALLOW_RESOURCE_ALWAYS" || choice === "ALLOW_OWNER_ALWAYS") {
@@ -269,6 +271,8 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
     handle,
     /** Calls received by Google's tool name, refused ones included. */
     calls: (): Readonly<Record<string, number>> => ({ ...counts }),
+    /** Every choice a question was answered with, in order, by Google's tool name. */
+    answers: (): ReadonlyArray<{ readonly tool: string; readonly choice: string }> => [...answered],
     /** Every question still waiting lapses, as one does after seven days. */
     lapse: (): void => {
       for (const held of pending.values()) held.lapsed = true
