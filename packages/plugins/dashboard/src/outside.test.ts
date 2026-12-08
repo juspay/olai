@@ -35,8 +35,10 @@ const SOURCES: ReadonlyArray<ReadSource> = [
 
 const KNOWN = ["post:kitchen", "post:budget", "post:plan", "journal:worktop", "journal:alcove", "letters:quote"]
 
-/** One dashboard holding a widget of every kind in the catalogue. */
-const SORTED: NonNullable<Now["sorted"]> = {
+/** One dashboard holding a widget of every kind in the catalogue, as the
+ *  server keeps it: with what the sort was given, which no reader is sent. */
+type KeptSort = NonNullable<Now["sorted"]> & { readonly known: ReadonlyArray<string> }
+const SORTED: KeptSort = {
   widgets: [
     { kind: "headline", width: "full", data: { text: "The worktop quote came in this morning." } },
     { kind: "focus", width: "full", data: { id: "journal:worktop", why: "Three days late, and no longer blocked." } },
@@ -53,10 +55,12 @@ const CLAUDE = { engine: "claude", name: "Claude Code" }
 
 /** A `Now` as the server makes it: these fields, and the lines and counts it
  *  reads off `sources`, the lists it holds, on `today`. */
-const nowOf = (fields: Partial<Now>, sources: ReadonlyArray<ReadSource> = SOURCES, today = TODAY): Now => {
-  const base = { ...NOTHING_READ, ...fields }
-  return { ...base, ...cellOf(sources, base.sorted, CATALOGUE, today) }
+const nowOf = (fields: Partial<Omit<Now, "sorted">> & { readonly sorted?: KeptSort | null }, sources: ReadonlyArray<ReadSource> = SOURCES, today = TODAY): Now => {
+  const { sorted = null, ...rest } = fields
+  const base = { ...NOTHING_READ, ...rest, sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count } }
+  return { ...base, ...cellOf(sources, sorted, CATALOGUE, today) }
 }
+const RUNNING = { at: "2026-08-12T09:10:00Z", count: 6 }
 
 /** With no agent picked Now holds no list. */
 const NONE: Now = nowOf({}, [])
@@ -124,7 +128,7 @@ test("a coming-up line the agent put on the page is on it, and counted nowhere e
 })
 
 test("the first sort is running, with nothing sorted yet: no line needs you, and every line is counted as new", () => {
-  const said = reading({ ...PICKED, sorting: "2026-08-12T09:10:00Z" })
+  const said = reading({ ...PICKED, sorting: RUNNING })
   expect(said.agent).toBe("Claude Code")
   expect(said.sorting).toBe(true)
   expect(said.sortedAt).toBeNull()
@@ -168,7 +172,7 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
 })
 
 test("sorting again keeps the dashboard it has, and says a sort is running", () => {
-  const said = reading({ ...WHOLE, sorting: "2026-08-12T09:20:00Z" })
+  const said = reading({ ...WHOLE, sorting: { at: "2026-08-12T09:20:00Z", count: 6 } })
   expect(said.sorting).toBe(true)
   expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
   expect(said.widgets).toHaveLength(5)
@@ -199,12 +203,12 @@ test("revision moves on each change, and not otherwise", () => {
   const changes: ReadonlyArray<Now> = [
     NONE,
     PICKED,
-    { ...PICKED, sorting: "2026-08-12T09:10:00Z" },
+    { ...PICKED, sorting: RUNNING },
     WHOLE,
     { ...WHOLE, paused: true },
     { ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "no widget" } },
     nowOf({ agent: CLAUDE, sorted: SORTED }, SOURCES.slice(0, 2)),
-    { ...WHOLE, sorted: { ...SORTED, at: "2026-08-12T10:00:00Z" } },
+    { ...WHOLE, sorted: { widgets: SORTED.widgets, count: SORTED.count, at: "2026-08-12T10:00:00Z" } },
   ]
   const moved = changes.map((one) => reading(one).revision)
   expect(new Set(moved).size).toBe(changes.length)

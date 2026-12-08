@@ -42,6 +42,11 @@ export const itemsOf = (sources: ReadonlyArray<Listed>): ReadonlyMap<string, Ite
 export const comingUp = (at: string | undefined, today: string): boolean =>
   at !== undefined && at.slice(0, 10) > today
 
+/** HOW MANY LINES A SORT WAS HANDED, the one count a running sort and the
+ *  page it leaves both say: every line of `sources` but one only coming up. */
+export const handedOf = (sources: ReadonlyArray<Listed>, today: string): number =>
+  [...itemsOf(sources).values()].filter((item) => !comingUp(item.at, today)).length
+
 export const lookupOf = (sources: ReadonlyArray<Listed>, today: string): Lookup => {
   const items = itemsOf(sources)
   return {

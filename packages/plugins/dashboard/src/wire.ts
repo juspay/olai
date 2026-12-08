@@ -55,12 +55,12 @@ export const ListCount = Schema.Struct({
 })
 export type ListCount = typeof ListCount.Type
 
-/** The last dashboard the agent composed: the widgets, when, and which lines
- *  it was shown (each as `<list>:<id>`). */
+/** The last dashboard the agent composed: the widgets, when, and how many
+ *  lines it was handed (`./lookup.ts`'s `handedOf`). Which lines those were
+ *  is the server's alone: no reader is sent a line no widget places. */
 export const Sorted = Schema.Struct({
   widgets: Schema.Array(Stored),
   at: Schema.String,
-  known: Schema.Array(Schema.String),
   count: Schema.Number,
 })
 export type Sorted = typeof Sorted.Type
@@ -80,8 +80,9 @@ export const Now = Schema.Struct({
   engines: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
   /** The picked agent, or `null`. */
   agent: Schema.NullOr(Schema.Struct({ engine: Schema.String, name: Schema.String })),
-  /** A sort is running, and since when. */
-  sorting: Schema.NullOr(Schema.String),
+  /** A sort is running: since when, and how many lines it was handed,
+   *  counted as its finished sort's `count` will be. */
+  sorting: Schema.NullOr(Schema.Struct({ at: Schema.String, count: Schema.Number })),
   sorted: Schema.NullOr(Sorted),
   failed: Schema.NullOr(Schema.Struct({ at: Schema.String, said: Schema.String })),
   /** The `every` setting as written. */

@@ -336,6 +336,41 @@ describe("looking before a sort", () => {
     ])
     expect(w.sorter.asOf()).toBe(w.at())
   })
+  test("asOf is the older of two lists read at different times, and moves when that one is read again", async () => {
+    const w = await sortedWorld({ mail: true })
+    const first = w.at()
+    expect(w.sorter.asOf()).toBe(first)
+    w.pass(MINUTE)
+    w.mail.change()
+    await run(w.sorter.tick(false))
+    const mailAt = w.at()
+    expect(w.mail.answered.value()).toBe(2)
+    expect(w.journal.answered.value()).toBe(1)
+    // The journal's look is the older one.
+    expect(w.sorter.asOf()).toBe(first)
+    w.pass(MINUTE)
+    w.journal.change()
+    await run(w.sorter.tick(false))
+    expect(w.journal.answered.value()).toBe(2)
+    // Read again, the journal is the newer: the mail's look is now the oldest.
+    expect(w.sorter.asOf()).toBe(mailAt)
+  })
+  test("a running sort counts its lines as the page it leaves will: a line only coming up is in neither", async () => {
+    const w = world()
+    w.setItems([...AGENDA, { id: "joiner", label: "the joiner starts", at: "2026-08-20" }])
+    await run(w.tie(TIE))
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+    const running = w.sorter.view().sorting
+    expect(running?.count).toBe(2)
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    await run(w.turn("done"))
+    expect(w.sorter.view().sorted?.count).toBe(running?.count)
+  })
+  test("what the last sort was given is kept, and is in no reader's cell", async () => {
+    const w = await sortedWorld()
+    expect(Object.keys(w.sorter.view().sorted ?? {}).sort()).toEqual(["at", "count", "widgets"])
+    expect(w.saved()?.sorted?.known).toEqual(["journal:worktop", "journal:alcove"])
+  })
   test("the tie going forgets what was held, and with none a step reads nothing", async () => {
     const w = await sortedWorld()
     expect(lines(w.sorter, "journal")).toBe(2)
@@ -463,10 +498,14 @@ describe("reading", () => {
     // Never anything but the first press's time, then null.
     expect(new Set(w.readings.filter((one): one is string => one !== null))).toEqual(new Set([since!]))
   })
-  test("is null after a refusal once read, and after a press whose work dies", async () => {
+  test("a press the Now chat's turn refuses reads no list and leaves it null, and so does a press whose work dies", async () => {
     const w = await sortedWorld({ reports: true })
     await run(w.turn("working"))
+    const reads = w.reads()
+    const marks = w.readings.length
     expect(await run(w.sorter.refresh(press()))).toBe(SAID.working)
+    expect(w.reads()).toBe(reads)
+    expect(w.readings.slice(marks)).toEqual([])
     expect(w.sorter.reading()).toBeNull()
     const dying = world({ opening: Effect.die(new Error("the door broke")) })
     await expect(run(dying.sorter.pick("claude", press()))).rejects.toThrow("the door broke")
@@ -857,6 +896,8 @@ describe("a run", () => {
     await run(w.tie(TIE))
     expect(await run(w.sorter.refresh(press()))).toBe(SAID.chatOff)
     expect(w.told).toHaveLength(0)
+    // Refused before it looks: no list was read.
+    expect(w.reads()).toBe(0)
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().failed?.said).toBe(SAID.chatOff)
   })
@@ -975,8 +1016,10 @@ describe("a run's life", () => {
     await run(w.turn("working"))
     expect(w.sorter.holdOf()).toBe("working")
     await run(w.sorter.tick(true))
+    const reads = w.reads()
     expect(await run(w.sorter.refresh(press()))).toBe(SAID.working)
     expect(await run(w.sorter.pick("claude", press()))).toBe(SAID.working)
+    expect(w.reads()).toBe(reads)
     expect(w.told).toHaveLength(said)
     await run(w.turn("done"))
     expect(await run(w.sorter.refresh(press()))).toBeNull()

@@ -13,7 +13,7 @@
  * from, and that entry's count of `changed` when the read started. It uses
  * them to hand lines to the agent, to count, and to notice arrivals and
  * leavings. A read is a look (the `Attention` door's `read`), one at a time
- * per list, and lists do not wait on each other.
+ * per list, and lists do not wait on each other (`./looks.ts`).
  *
  * NO SORT WITHOUT A LOOK: the timer's step, `pick` and `refresh` each read
  * every list, after whatever started them, before a sort begins.
@@ -27,14 +27,16 @@
  * conversation that has gone or been started again are each a failed sort,
  * in a sentence the next Refresh clears.
  */
+import { scopedToolName } from "@kolu/surface-mcp"
 import type { AttentionEntry, ConversationSeen, Conversations } from "@olai/plugin-api/services"
 import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
-import { Deferred, Effect, Exit, Schema } from "effect"
+import { Deferred, Effect, Schema } from "effect"
 
 import { cellOf } from "./frame.ts"
 import { NOTE } from "./index.ts"
-import { type ReadSource, sourceOf } from "./lines.ts"
-import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
+import type { ReadSource } from "./lines.ts"
+import { makeLooks } from "./looks.ts"
+import { comingUp, handedOf, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
 import { DEFAULT_EVERY, DEFAULT_SOON, everyMillis } from "./settings.ts"
@@ -124,25 +126,6 @@ interface Run {
   draft: Draft
 }
 
-/** THE LAST LOOK OF ONE LIST. */
-interface Held {
-  /** The entry it was read from: a list registered again is another one. */
-  readonly entry: AttentionEntry
-  readonly source: ReadSource
-  /** The clock time the read answered. */
-  readonly at: string
-  /** The entry's `moved()` when the read started. */
-  readonly moved: number
-  /** Which read it was: reads are numbered as they start. */
-  readonly look: number
-}
-
-/** A read in flight, by the number it started under. */
-interface Looking {
-  readonly look: number
-  readonly done: Deferred.Deferred<void>
-}
-
 /** A refusal's own sentence, whichever shape the provider gave it. */
 const reasonOf = (failure: unknown): string =>
   typeof failure === "object" && failure !== null && "reason" in failure && typeof failure.reason === "string"
@@ -211,16 +194,6 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
   const save = Effect.suspend(() => deps.save({ sorted, opened }))
 
-  /** WHAT WAS LOOKED AT, by list key, held once: the agent's message reads it
-   *  whole, and everyone else ({@link view}) reads it with no body. */
-  const held = new Map<string, Held>()
-  /** The reads in flight, one per list. */
-  const looking = new Map<AttentionEntry, Looking>()
-  /** How many reads have started: a read's number is the count at its start. */
-  let looks = 0
-  /** Moves each time what is held is forgotten, so a read that started
-   *  before is kept by nobody. */
-  let forgotten = 0
   /** Every list is due on the next step: the first one, and after a page
    *  opened. */
   let everyDue = true
@@ -263,68 +236,23 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
 
   /** AN AGENT IS PICKED, or being picked: only then is anything held. */
   const holding = (): boolean => tie !== null || run !== null || picking > 0
-  /** ...and when none is, what was held is forgotten. */
+  /** WHAT WAS LOOKED AT, each list's last look held once: the agent's message
+   *  reads it whole, and everyone else ({@link view}) reads it with no body. */
+  const looks = makeLooks({ holding, entries: deps.entries, day: () => dayNow(), now: deps.now, changed: () => changed() })
+  /** ...and when none is picked, what was held is forgotten. */
   const forget = (): void => {
     if (holding()) return
-    forgotten++
-    if (held.size === 0) return
-    held.clear()
-    changed()
+    if (looks.forget()) changed()
   }
-
-  /** The last looks of the entries registered now, in the door's order. */
-  const looked = (): ReadonlyArray<Held> =>
-    deps.entries().flatMap((entry) => {
-      const one = held.get(entry.key)
-      return one !== undefined && one.entry === entry ? [one] : []
-    })
+  const looked = looks.looked
   const sources = (): ReadonlyArray<ReadSource> => looked().map((one) => one.source)
-
-  /** A LIST IS DUE when it was never read, was read from another entry, or
-   *  said `changed` since its read started. */
-  const due = (entry: AttentionEntry): boolean => {
-    const one = held.get(entry.key)
-    return one === undefined || one.entry !== entry || entry.moved() !== one.moved
-  }
-
-  /** ONE READ OF ONE LIST, on the caller's fiber, kept when it answers while
-   *  an agent is still picked and the entry still registered. */
-  const look = (entry: AttentionEntry): Effect.Effect<void> => Effect.suspend(() => {
-    const mine: Looking = { look: ++looks, done: Deferred.makeUnsafe<void>() }
-    looking.set(entry, mine)
-    const moved = entry.moved()
-    const from = forgotten
-    return Effect.ensuring(
-      Effect.flatMap(entry.read(dayNow()), (reading) => Effect.sync(() => {
-        if (from !== forgotten || !holding() || !deps.entries().includes(entry)) return
-        held.set(entry.key, { entry, source: sourceOf(entry, reading), at: deps.now(), moved, look: mine.look })
-        changed()
-      })),
-      Effect.suspend(() => {
-        looking.delete(entry)
-        return Deferred.done(mine.done, Exit.void)
-      }),
-    )
-  })
-
-  /** A READ OF `entry` STARTED AFTER `since`: one held already, one in flight
-   *  joined, else a new one once any earlier read of it has ended. A list no
-   *  longer registered, or no agent picked, needs none. */
-  const fresh = (entry: AttentionEntry, since: number): Effect.Effect<void> => Effect.suspend(() => {
-    if (!holding() || !deps.entries().includes(entry)) return Effect.void
-    const one = held.get(entry.key)
-    if (one !== undefined && one.entry === entry && one.look > since) return Effect.void
-    const flying = looking.get(entry)
-    return flying === undefined ? look(entry) : Effect.andThen(Deferred.await(flying.done), fresh(entry, since))
-  })
-  const readEach = (entries: ReadonlyArray<AttentionEntry>, since: number): Effect.Effect<void> =>
-    Effect.forEach(entries, (entry) => fresh(entry, since), { concurrency: "unbounded", discard: true })
+  const readEach = looks.readEach
 
   /** A PRESS'S READS: every list, after the press, with {@link readingSince}
    *  set from the first press that waits until none does. They are the
    *  every-list read the next step would otherwise make. */
   const readFirst = Effect.suspend(() => {
-    const since = looks
+    const since = looks.started()
     everyDue = false
     if (pressesReading++ === 0) readingSince = deps.now()
     changed()
@@ -346,8 +274,9 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       reading: readingSince,
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
-      sorting: run?.at ?? null,
-      sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, known: sorted.known, count: sorted.count },
+      sorting: run === null ? null : { at: run.at, count: handedOf(run.sources, dayNow()) },
+      // WHAT THE LAST SORT WAS GIVEN stays here: it is kept, never sent.
+      sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count },
       failed,
       every,
       paused: paused(),
@@ -375,9 +304,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return Effect.void
     }
     run = null
-    const items = itemsOf(finished.sources)
-    const waiting = [...items.values()].filter((item) => !comingUp(item.at, dayNow())).length
-    sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: waiting, fingerprint: finished.fingerprint }
+    sorted = {
+      widgets: finished.draft, at: deps.now(), known: [...itemsOf(finished.sources).keys()],
+      count: handedOf(finished.sources, dayNow()), fingerprint: finished.fingerprint,
+    }
     failed = null
     changed()
     forget()
@@ -399,6 +329,23 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   const lost = (): void => {
     const why = lostOf()
     if (why !== null) stop(why)
+  }
+
+  /** A PRESS REFUSED BEFORE IT LOOKS: what the claim would refuse that is
+   *  known before any list is read, so a refused press asks no list. Chat
+   *  off is a failed sort in its own sentence, as when the claim finds it.
+   *  The claim checks again after the reads. */
+  const refusedBefore = (engine: string | null): string | null => {
+    lost()
+    if (run !== null) return SAID.running
+    if (engine === null && tie === null) return SAID.noAgent
+    if (deps.door() === undefined) {
+      failed = { at: deps.now(), said: SAID.chatOff }
+      changed()
+      return SAID.chatOff
+    }
+    if (busy()) return SAID.working
+    return null
   }
 
   /** THE ONE PLACE A RUN BEGINS: a look and a claim with nothing suspended
@@ -440,9 +387,9 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       stop(SAID.chatOff)
       return SAID.chatOff
     }
-    // THE READ TOOLS THE HELD LISTS NAME, as an agent calls them: a row's tool
-    // is served under the row's name and its own (`google_mail_search`).
-    const tools = looked().flatMap((one) => (one.entry.tools ?? []).map((tool) => `${one.entry.plugin}_${tool}`))
+    // THE READ TOOLS THE HELD LISTS NAME, as an agent calls them: by the one
+    // rule the MCP face serves a row's tool under (`google_mail_search`).
+    const tools = looked().flatMap((one) => (one.entry.tools ?? []).map((tool) => scopedToolName(one.entry.plugin, tool)))
     const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, sorted?.known ?? null, tools)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
@@ -535,15 +482,13 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     tick: (slept) => Effect.gen(function*() {
       lost()
       if (tie === null) return
-      const since = looks
+      const since = looks.started()
       const entries = deps.entries()
       // A LIST WHOSE ENTRY LEFT is dropped, and the page loses its lines.
-      const left = [...held].filter(([, one]) => !entries.includes(one.entry))
-      for (const [key] of left) held.delete(key)
-      if (left.length > 0) changed()
+      if (looks.prune()) changed()
       const all = slept || everyDue
       everyDue = false
-      yield* readEach(all ? entries : entries.filter(due), since)
+      yield* readEach(all ? entries : entries.filter(looks.due), since)
       if (holdOf() !== null) return
       // A SORT MAY START: every list it is handed is read in this step.
       yield* readEach(deps.entries(), since)
@@ -554,8 +499,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       yield* begin(null)
     }),
     pick: (engine, press) => pressed(press, Effect.suspend(() => {
-      lost()
-      if (run !== null) return Effect.succeed(SAID.running)
+      const refused = refusedBefore(engine)
+      if (refused !== null) return Effect.succeed(refused)
       picking++
       return Effect.ensuring(
         Effect.andThen(readFirst, begin(engine)),
@@ -566,9 +511,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       )
     })),
     refresh: (press) => pressed(press, Effect.gen(function*() {
-      lost()
-      if (run !== null) return SAID.running
-      if (tie === null) return SAID.noAgent
+      const refused = refusedBefore(null)
+      if (refused !== null) return refused
       yield* readFirst
       return yield* begin(null)
     })),

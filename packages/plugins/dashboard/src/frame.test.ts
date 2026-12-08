@@ -19,7 +19,10 @@ const SOURCES: ReadonlyArray<ReadSource> = [
   ] },
 ]
 
-const SORTED: NonNullable<Now["sorted"]> = {
+/** The last sort as the server keeps it: the page's fields, and what it was
+ *  given, which no reader is sent. */
+type KeptSort = NonNullable<Now["sorted"]> & { readonly known: ReadonlyArray<string> }
+const SORTED: KeptSort = {
   widgets: [{ kind: "list", width: "full", data: { items: [{ id: "letters:quote" }, { id: "journal:worktop" }] } }],
   at: "2026-08-12T09:00:00Z",
   known: ["letters:quote", "letters:budget", "letters:plan", "journal:worktop", "journal:alcove"],
@@ -27,10 +30,10 @@ const SORTED: NonNullable<Now["sorted"]> = {
 }
 
 /** The cell the server makes from `sources` on `today`, with an agent picked. */
-const nowOf = (sorted: Now["sorted"], sources: ReadonlyArray<ReadSource> = SOURCES, today = "2026-08-12"): Now => ({
+const nowOf = (sorted: KeptSort | null, sources: ReadonlyArray<ReadSource> = SOURCES, today = "2026-08-12"): Now => ({
   ...NOTHING_READ,
   agent: { engine: "claude", name: "Claude Code" },
-  sorted,
+  sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count },
   ...cellOf(sources, sorted, CATALOGUE, today),
 })
 const NOW = nowOf(SORTED)

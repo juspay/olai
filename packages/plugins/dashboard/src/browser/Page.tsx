@@ -59,8 +59,6 @@ function AgentLine(props: {
 }) {
   const [engine, setEngine] = createSignal<string | undefined>(undefined)
   const chosen = () => engine() ?? props.now.engines[0]?.id
-  /** How many lines a running sort was handed. */
-  const waiting = () => props.now.lists.reduce((sum, list) => sum + list.lines, 0)
   /** A press is reading its lists, and no sort runs yet. */
   const reading = () => props.now.reading !== null && props.now.sorting === null
   const ticking = createNow()
@@ -97,7 +95,9 @@ function AgentLine(props: {
             {(seat) => <Dynamic component={seat()} item={{ kind: "note", path: NOTE }} draws="agent" />}
           </Show>
           <span data-testid={TESTID.nowStanding}>
-            <Show when={props.now.sorting === null} fallback={<>Working… reading {waiting()} items</>}>
+            {/* THE COUNT DOES NOT CHANGE WHEN THE SORT ENDS: the running sort's
+                number is the one its page will say. */}
+            <Show when={props.now.sorting === null} fallback={<>Working… reading {props.now.sorting?.count} items</>}>
               <Show when={!reading()} fallback={<>{READING_SAID}</>}>
                 <Show when={props.now.failed === null} fallback={
                   // The failure's clock time is a stamp rather than an age: it
