@@ -150,6 +150,28 @@ export const unusable = (account: Account): string => {
 export const notGranted = (service: string): string =>
   `Google did not grant olai the permission ${service} needs. The person presses Reconnect on the Google line in olai's Plugins panel and ticks it.`
 
+/** WHAT KIND OF REFUSAL, as data set where the refusal is made, so a log can
+ *  name it without Google's sentence (which can name a project or an
+ *  address): no usable account; a permission not granted; a sign-in Google did
+ *  not accept; Google asked, or its question still waits; too many questions;
+ *  Google answered the call with an error; an HTTP refusal; a JSON-RPC error;
+ *  an answer olai cannot read; no answer; no client to call with; anything
+ *  else, made outside these calls. */
+export type RefusalKind =
+  | "account"
+  | "not-granted"
+  | "expired"
+  | "asked"
+  | "waiting"
+  | "too-many"
+  | "call"
+  | "rejected"
+  | "protocol"
+  | "unreadable"
+  | "unreached"
+  | "unavailable"
+  | "other"
+
 export class Refused {
   readonly _tag = "Refused"
   /** `call` when Google answered this one call with an error (a thread it does
@@ -159,9 +181,20 @@ export class Refused {
    *
    *  `question` is the id of Google's question that stopped the call: nothing
    *  failed, and the tool's reply says so (`./tools.ts`). A tool making several
-   *  calls stops at it all the same. */
-  constructor(readonly reason: string, readonly about: "call" | "all" = "all", readonly question?: string) {}
+   *  calls stops at it all the same. `kind` and `status` say what happened in
+   *  data ({@link RefusalKind}); `status` is the HTTP status, where there is one. */
+  constructor(
+    readonly reason: string,
+    readonly about: "call" | "all" = "all",
+    readonly question?: string,
+    readonly kind: RefusalKind = "other",
+    readonly status?: number,
+  ) {}
 }
+
+/** A refusal of these calls, its kind first. */
+const refused = (kind: RefusalKind, reason: string, more: { readonly about?: "call" | "all"; readonly question?: string; readonly status?: number } = {}): Refused =>
+  new Refused(reason, more.about ?? "all", more.question, kind, more.status)
 
 /** WHAT TO DO ABOUT A REFUSAL, for a person: answer Google's question on the
  *  line, reconnect, or nothing while olai tries again by itself. */
@@ -225,6 +258,9 @@ export interface Google {
   readonly refusals: () => ReadonlyArray<ServerRefusal>
   /** What became of question `id`, for a look that waits on it. */
   readonly fate: (id: string) => Fate
+  /** The choice stored for question `id`, by Google's own name for it
+   *  (`ALLOW_ONCE`), or `null` while none is. */
+  readonly chosen: (id: string) => string | null
   /** The look `look` waits on question `id` no longer: the question goes when
    *  no conversation waits on it either. */
   readonly leave: (look: string, id: string) => void
@@ -239,20 +275,28 @@ export interface Met {
 /** A CALL A LOOK MAKES ON EVERY LOOK, which leaves the question it last met
  *  once that question is settled: carried, dismissed or gone. Without it, the
  *  record of how the question went ({@link Google.fate}) would stay until the
- *  connection changed. A question still on the line is left later. */
-export const metAgain = (google: Pick<Google, "fate" | "leave">, look: string, met: Met) =>
+ *  connection changed. A question still on the line is left later. `heard`
+ *  is told each fate learned and each question left, in words with no id. */
+export const metAgain = (google: Pick<Google, "fate" | "chosen" | "leave">, look: string, met: Met, heard: (said: string) => void = () => undefined) =>
 <A>(call: Effect.Effect<A, Refused>): Effect.Effect<A, Refused> => {
   const meeting = (next: string | null) =>
     Effect.sync(() => {
       const last = met.question
       if (last !== null && last !== next) {
         const fate = google.fate(last)
+        heard(`learned its question is ${fate}`)
         if (fate === "waiting" || fate === "chosen") return
         google.leave(look, last)
+        heard("left its question")
       }
       met.question = next
     })
-  return call.pipe(Effect.tap(() => meeting(null)), Effect.tapError((refused) => meeting(refused.question ?? null)))
+  // A choice stored for the question this call met goes out with it.
+  const carrying = Effect.sync(() => {
+    const chosen = met.question === null ? null : google.chosen(met.question)
+    if (chosen !== null) heard(`carries the choice ${chosen}`)
+  })
+  return Effect.andThen(carrying, call.pipe(Effect.tap(() => meeting(null)), Effect.tapError((refused) => meeting(refused.question ?? null))))
 }
 
 /** The same JSON whatever order the keys were written in. */
@@ -330,12 +374,12 @@ export const makeGoogle = (inputs: {
 
   /** One POST, read. A transport failure is a sentence, not a defect. */
   const send = (asking: Asking, token: string, answer?: { readonly requestState: string; readonly choice: string }): Effect.Effect<Answer> => {
-    if (endpoints.kind === "refused") return Effect.succeed({ kind: "refused", reason: endpoints.reason })
+    if (endpoints.kind === "refused") return Effect.succeed({ kind: "refused", reason: endpoints.reason, why: "unavailable" })
     const url = endpoints.endpoints.tools(asking.host)
     const { headers, body } = callRequest(token, { id: ++serial, name: asking.name, arguments: asking.arguments, ...(answer === undefined ? {} : { answer }) })
     return sent(post, { url, headers, body }, asking.download ? DOWNLOAD : DEADLINE).pipe(
       Effect.map(answerOf),
-      Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: unreachedSaid(unreached, asking.download) })),
+      Effect.catch((unreached) => Effect.succeed<Answer>({ kind: "refused", reason: unreachedSaid(unreached, asking.download), why: "unreached" })),
     )
   }
 
@@ -344,13 +388,13 @@ export const makeGoogle = (inputs: {
   const fresh = <A>(run: (token: string) => Effect.Effect<A, Refused>, stale: (answer: A) => boolean): Effect.Effect<A, Refused> =>
     Effect.gen(function*() {
       const token = machine.bearer()
-      if (token === undefined) return yield* Effect.fail(new Refused(unusable(machine.current())))
+      if (token === undefined) return yield* Effect.fail(refused("account", unusable(machine.current())))
       const first = yield* run(token)
       if (!stale(first)) return first
       const renewed = yield* machine.renew(token)
-      if (renewed === undefined) return yield* Effect.fail(new Refused(SAID.expired))
+      if (renewed === undefined) return yield* Effect.fail(refused("expired", SAID.expired, { status: 401 }))
       const again = yield* run(renewed)
-      if (stale(again)) return yield* Effect.fail(new Refused(SAID.expired))
+      if (stale(again)) return yield* Effect.fail(refused("expired", SAID.expired, { status: 401 }))
       return again
     })
 
@@ -363,7 +407,7 @@ export const makeGoogle = (inputs: {
     if (answer.kind === "complete" || answer.kind === "question" || answer.kind === "error") heard(asking.host)
     switch (answer.kind) {
       case "complete":
-        return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
+        return answer.result["isError"] === true ? Effect.fail(refused("call", sentenceOf(answer.result), { about: "call" })) : Effect.succeed(contentOf(answer.result))
       case "question": {
         // ASKED AGAIN ABOUT A CALL THAT ALREADY WAITS: the newer state replaces
         // the older, and keeps the conversations and looks the older one stopped.
@@ -374,7 +418,7 @@ export const makeGoogle = (inputs: {
         stopped({ askers, lookers }, asking)
         if (waiting.length >= MAX_QUESTIONS) {
           publish()
-          return Effect.fail(new Refused(SAID.tooMany))
+          return Effect.fail(refused("too-many", SAID.tooMany))
         }
         // AN ID NO OTHER QUESTION EVER HAD: a reply stored under an old call
         // names its question by this id, and after a restart a counter would
@@ -393,24 +437,25 @@ export const makeGoogle = (inputs: {
           lookers,
         })
         publish()
-        return Effect.fail(new Refused(asking.caller == null ? SAID.asked : SAID.askedWillTell, "all", id))
+        return Effect.fail(refused("asked", asking.caller == null ? SAID.asked : SAID.askedWillTell, { question: id }))
       }
       case "rejected":
         rejectedBy(asking, answer.status, answer.message)
-        return Effect.fail(new Refused(rejectedSaid(answer.status, answer.message)))
+        return Effect.fail(refused("rejected", rejectedSaid(answer.status, answer.message), { status: answer.status }))
       case "expired":
-        return Effect.fail(new Refused(SAID.expired))
+        return Effect.fail(refused("expired", SAID.expired, { status: 401 }))
       case "error":
+        return Effect.fail(refused("protocol", answer.reason))
       case "refused":
-        return Effect.fail(new Refused(answer.reason))
+        return Effect.fail(refused(answer.why ?? "unreadable", answer.reason))
     }
   }
 
   /** Refuse before any request when there is no account or no permission. */
   const admitted = (accepts: ReadonlyArray<string>, service: string): Effect.Effect<void, Refused> => {
-    if (machine.bearer() === undefined) return Effect.fail(new Refused(unusable(machine.current())))
+    if (machine.bearer() === undefined) return Effect.fail(refused("account", unusable(machine.current())))
     const granted = new Set(machine.granted().split(/\s+/).filter(Boolean))
-    return accepts.some((scope) => granted.has(scope)) ? Effect.void : Effect.fail(new Refused(notGranted(service)))
+    return accepts.some((scope) => granted.has(scope)) ? Effect.void : Effect.fail(refused("not-granted", notGranted(service)))
   }
 
   const call = (asking: Asking): Effect.Effect<Result, Refused> =>
@@ -423,7 +468,7 @@ export const makeGoogle = (inputs: {
         // conversation's own call carries it, and the look waits until then.
         if (held.chosen === null || (asking.look !== undefined && held.askers.size > 0)) {
           stopped(held, asking)
-          return yield* Effect.fail(new Refused(asking.caller == null ? SAID.waiting : SAID.waitingWillTell, "all", held.id))
+          return yield* Effect.fail(refused("waiting", asking.caller == null ? SAID.waiting : SAID.waitingWillTell, { question: held.id }))
         }
         // CARRIED, AND SPENT: the question leaves before the call goes out, so
         // two identical calls in flight cannot both carry the one answer.
@@ -449,13 +494,13 @@ export const makeGoogle = (inputs: {
   const get: Google["get"] = (asking) =>
     running.withPermit(Effect.gen(function*() {
       yield* admitted(asking.accepts, asking.service)
-      if (endpoints.kind === "refused") return yield* Effect.fail(new Refused(endpoints.reason))
+      if (endpoints.kind === "refused") return yield* Effect.fail(refused("unavailable", endpoints.reason))
       const url = `${endpoints.endpoints.api(asking.host)}${asking.path}`
       const answered = yield* fresh(
         (token) =>
           Effect.mapError(
             sent(post, { url, method: "GET", headers: { authorization: `Bearer ${token}`, accept: "application/json" }, body: "" }, asking.download ? DOWNLOAD : DEADLINE),
-            (unreached) => new Refused(unreachedSaid(unreached, asking.download)),
+            (unreached) => refused("unreached", unreachedSaid(unreached, asking.download)),
           ),
         (one) => one.status === 401,
       )
@@ -469,10 +514,10 @@ export const makeGoogle = (inputs: {
         const error = typeof body === "object" && body !== null && "error" in body ? body.error : undefined
         const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : `HTTP ${answered.status}`
         rejectedBy(asking, answered.status, message)
-        return yield* Effect.fail(new Refused(`Google refused: ${message}`))
+        return yield* Effect.fail(refused("rejected", `Google refused: ${message}`, { status: answered.status }))
       }
       heard(asking.host)
-      if (body === undefined) return yield* Effect.fail(new Refused("Google answered something olai cannot read"))
+      if (body === undefined) return yield* Effect.fail(refused("unreadable", "Google answered something olai cannot read"))
       return body
     }))
 
@@ -531,6 +576,7 @@ export const makeGoogle = (inputs: {
       if (one !== undefined) return one.chosen === null ? "waiting" : "chosen"
       return outcomes.get(id) ?? "gone"
     },
+    chosen: (id) => waiting.find((held) => held.id === id)?.chosen ?? null,
     leave: (look, id) => {
       outcomes.delete(id)
       const one = waiting.find((held) => held.id === id)

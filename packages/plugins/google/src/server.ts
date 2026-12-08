@@ -98,6 +98,7 @@ export default definePlugin({
     const transport = yield* TransportSurface
     const run = yield* detached
     const warn = (line: string): void => run(Effect.logWarning(line))
+    const info = (line: string): void => run(Effect.logInfo(line))
 
     const memory = yield* openMemory(localState, warn)
     const account = ownedCell(GOOGLE_UNCONNECTED)
@@ -154,7 +155,7 @@ export default definePlugin({
       : []
     const now = lists.length === 0
       ? undefined
-      : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, account: machine.current, warn, lists })
+      : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, account: machine.current, warn, info, lists })
     const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, forgotten: now?.changed ?? Effect.void, run })
 
     yield* surfaces.register({

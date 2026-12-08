@@ -113,3 +113,23 @@ Then("the fake Google received no call since", function (this: OlaiWorld) {
   assert.ok(before !== undefined, "this scenario noted no calls to compare with")
   assert.deepEqual(fakeGoogle(this).calls(), before)
 })
+
+/** A LOOK'S LINE IN THE SERVER'S LOG: one line that opens with `opening`
+ *  and holds `holding`, such as the look's counts. */
+Then("the server's log holds a line opening {string} and holding {string}", async function (this: OlaiWorld, opening: string, holding: string) {
+  await this.waitUntil(
+    async () => this.serverLog.text.split("\n").some((line) => line.includes(opening) && line.includes(holding)),
+    `the server's log to hold a line opening ${opening} and holding ${holding}`,
+  )
+})
+
+/** NO MAIL IN THE SERVER'S LOG: none of the fake mailbox's subjects,
+ *  senders, thread ids, texts or previews. */
+Then("the server's log holds none of the fake mailbox's subjects, senders, thread ids or texts", function (this: OlaiWorld) {
+  const words = fakeGoogle(this).gmail.threads().flatMap((thread) => [
+    thread.id,
+    ...thread.messages.flatMap((one) => [one.subject, one.sender, one.plaintextBody, one.snippet]),
+  ]).filter((word): word is string => typeof word === "string" && word !== "")
+  assert.ok(words.length > 0, "the fake mailbox holds nothing to look for")
+  for (const word of words) assert.ok(!this.serverLog.text.includes(word), `the server's log holds ${JSON.stringify(word)}`)
+})

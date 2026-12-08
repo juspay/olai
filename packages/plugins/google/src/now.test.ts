@@ -34,6 +34,7 @@ const bench = async (look: NowList["look"], over: { readonly account?: () => Acc
   let at = Date.parse("2026-08-12T09:00:00Z")
   const sources: AttentionSource[] = []
   const warned: string[] = []
+  const logged: string[] = []
   let changes = 0
   const held = makeHeld()
   const scope = Effect.runSync(Scope.make())
@@ -48,6 +49,7 @@ const bench = async (look: NowList["look"], over: { readonly account?: () => Acc
     held,
     account: over.account ?? (() => CONNECTED),
     warn: (line) => { warned.push(line) },
+    info: (line) => { logged.push(line) },
     lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", asks: "google_now_mail", look }],
   }).pipe(Scope.provide(scope)))
   return {
@@ -55,6 +57,7 @@ const bench = async (look: NowList["look"], over: { readonly account?: () => Acc
     held,
     scope,
     warned,
+    logged,
     read: (day = DAY) => Effect.runSync(sources[0]!.read(day)),
     source: () => sources[0]!,
     changes: () => changes,

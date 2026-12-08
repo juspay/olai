@@ -110,8 +110,9 @@ export type Answer =
   /** An HTTP refusal other than 401: Google refused the tool server, not this
    *  one call (an API the project has not enabled, a quota, a malformed request). */
   | { readonly kind: "rejected"; readonly status: number; readonly message: string }
-  /** Anything else: no answer, or a body that is no JSON-RPC answer. */
-  | { readonly kind: "refused"; readonly reason: string }
+  /** Anything else: no answer (`unreached`), no client to call with
+   *  (`unavailable`), or a body that is no JSON-RPC answer (no `why`). */
+  | { readonly kind: "refused"; readonly reason: string; readonly why?: "unreached" | "unavailable" }
 
 /** The JSON-RPC message an event stream carries: the `data:` lines of its
  *  events, joined per event, the last one that parses as an answer. */

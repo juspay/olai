@@ -14,7 +14,7 @@ import { ADDRESS } from "../appliance/testlib/fixtures.ts"
 import type { FakeMessage } from "../appliance/testlib/fake-gmail.ts"
 import { makeHeld } from "../connection.ts"
 import { session, type Session, until } from "../google.testlib.ts"
-import { nowLists, UNREAD } from "../now.ts"
+import { nowLists, traceOf, UNREAD } from "../now.ts"
 import { TOLD } from "../questions.ts"
 import { GOOGLE_UNCONNECTED } from "../wire.ts"
 import { mail } from "./index.ts"
@@ -43,7 +43,7 @@ const bench = async () => {
   const held = mailHeld()
   const warned: string[] = []
   const look = mailLook({ google: one.google, held: () => held, address: () => ADDRESS, warn: (line) => { warned.push(line) } })
-  return { one, held, warned, look: () => Effect.runPromise(look(DAY)) }
+  return { one, held, warned, look: () => Effect.runPromise(look(DAY, traceOf("Mail", () => undefined).trace)) }
 }
 
 /** An unread thread arriving in the inbox. */
@@ -265,6 +265,7 @@ const onNow = async (first: Session) => {
   const google = {
     call: (asking: Parameters<Session["google"]["call"]>[0]) => one.google.call(asking),
     fate: (id: string) => one.google.fate(id),
+    chosen: (id: string) => one.google.chosen(id),
     leave: (look: string, id: string) => one.google.leave(look, id),
   }
   const look = mailLook({ google, held: () => held.get("now.mail.held", mailHeld), address: () => ADDRESS, warn: () => undefined })
@@ -278,7 +279,8 @@ const onNow = async (first: Session) => {
     held,
     account: () => present ? { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS } : GOOGLE_UNCONNECTED,
     warn: () => undefined,
-    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, asks: NOW_MAIL, look: (day) => Effect.ensuring(look(day), Effect.sync(() => { looks++ })) }],
+    info: () => undefined,
+    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, asks: NOW_MAIL, look: (day, trace) => Effect.ensuring(look(day, trace), Effect.sync(() => { looks++ })) }],
   }).pipe(Scope.provide(scope)))
   // AS THE SERVER JOINS THEM: a question answered wakes the list at once.
   const joined = (session: Session) => session.onReady((asks) => { Effect.runFork(lists.ready(asks)) })

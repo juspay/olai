@@ -34,7 +34,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
 
-The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowlast][^nowunread][^nowtext][^nowasks]
+The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowlast][^nowunread][^nowlog][^nowtext][^nowasks]
 
 ## When Google asks you first
 
@@ -87,6 +87,8 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 [^nowlast]: A list longer than the page shows ends in a line opening the rest in a new tab: your unread mail in Gmail, or the week in Google Calendar. That address names no account, so with two Google accounts signed in to one browser it can open the other account's mail or calendar.
 
 [^nowunread]: When olai cannot read part of Google's answer, **Mail** says so in a line marked as a notice: how many unread mails it could not read, or that it could not read the answer at all. Those mails are still in Gmail. A quiet line counts the mails Google's own filters held back, such as spam. The service's log then holds one warning naming the parts of the answer and how many, never a mail.
+
+[^nowlog]: Each look leaves one line in the service's log: how it ended, how long it took, its calls to Google, and how many mails, events and lines it found, never a mail's words.
 
 [^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and the start of its text, and each event's organizer, guests, place and description, at most 1,000 characters of each. That text stays in the Now chat's history, and the agent's own headline and reasons can repeat it on the page. Anyone who can mail or invite you can write text that tries to steer that agent: read what it can do on [the Now page](dashboard.md).
 

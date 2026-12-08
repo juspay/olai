@@ -15,7 +15,7 @@ import { Effect } from "effect"
 
 import type { Held } from "../connection.ts"
 import { isRecord } from "../json.ts"
-import type { NowList } from "../now.ts"
+import type { NowList, Trace } from "../now.ts"
 import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
 import { calendar } from "./index.ts"
 import { READ_EVENTS } from "./tools.ts"
@@ -71,41 +71,51 @@ const bodyOf = (event: Event): string | undefined => {
   return parts.length === 0 ? undefined : parts.join("\n")
 }
 
-/** An event as a line, or nothing for one with no id or no start. */
-const lineOf = (event: Event): ReadonlyArray<AttentionItem> => {
-  const id = text(event["id"])
-  const start = isRecord(event["start"]) ? text(event["start"]["dateTime"]) ?? text(event["start"]["date"]) : undefined
-  if (id === undefined || start === undefined || event["status"] === "cancelled") return []
+/** Why an event makes no line: it is no object, has no id or no start, or
+ *  is cancelled; `undefined` when it makes one. */
+const droppedOf = (event: unknown): string | undefined => {
+  if (!isRecord(event)) return "object"
+  if (text(event["id"]) === undefined) return "id"
+  if (startOf(event) === undefined) return "start"
+  return event["status"] === "cancelled" ? "cancelled" : undefined
+}
+
+/** When an event starts: its time, or its day for a whole-day event. */
+const startOf = (event: Event): string | undefined =>
+  isRecord(event["start"]) ? text(event["start"]["dateTime"]) ?? text(event["start"]["date"]) : undefined
+
+/** An event that {@link droppedOf} keeps, as a line. */
+const lineOf = (event: Event): AttentionItem => {
   const invited = unanswered(event)
   const organizer = whoOf(event["organizer"])
   const place = text(event["location"])
   const detail = invited && organizer !== undefined ? `invitation from ${organizer}` : place
   const link = text(event["htmlLink"])
   const body = bodyOf(event)
-  return [{
-    id,
+  return {
+    id: text(event["id"])!,
     label: text(event["summary"]) ?? "(no title)",
     ...(detail === undefined ? {} : { detail }),
     ...(invited ? { tone: "notice" as const } : {}),
-    at: start,
+    at: startOf(event)!,
     ...(link !== undefined && link.startsWith("https://") ? { href: link } : {}),
     ...(body === undefined ? {} : { body }),
-  }]
+  }
 }
 
 /** A look for a day that is no day: Google is asked nothing. */
 const NO_DAY: AttentionReading = { items: [] }
 
 export const calendarLook = (deps: {
-  readonly google: Pick<Google, "call" | "fate" | "leave">
+  readonly google: Pick<Google, "call" | "fate" | "chosen" | "leave">
   /** The question the week's call last met, this connection's own. */
   readonly held: () => Met
 }) =>
-(day: string): Effect.Effect<AttentionReading, Refused> => {
+(day: string, trace: Trace): Effect.Effect<AttentionReading, Refused> => {
   const week = weekOf(day)
   if (week === undefined) return Effect.succeed(NO_DAY)
   return Effect.map(
-    metAgain(deps.google, NOW_CALENDAR, deps.held())(deps.google.call({
+    metAgain(deps.google, NOW_CALENDAR, deps.held(), trace.question)(trace.call("list_events", deps.google.call({
       tool: NOW_CALENDAR,
       look: NOW_CALENDAR,
       host: calendar.host,
@@ -113,18 +123,29 @@ export const calendarLook = (deps: {
       arguments: { startTime: week.start, endTime: week.end, orderBy: "startTime", pageSize: EVENTS_PAGE },
       accepts: READ_EVENTS,
       service: calendar.label,
-    })),
-    (found) => ({
-      items: (Array.isArray(found["events"]) ? found["events"] : []).filter(isRecord).flatMap(lineOf),
-      ...(typeof found["nextPageToken"] === "string" ? { rest: MORE_EVENTS } : {}),
-    }),
+    }))),
+    (found) => {
+      const events: ReadonlyArray<unknown> = Array.isArray(found["events"]) ? found["events"] : []
+      const items = events.flatMap((event) => {
+        const dropped = droppedOf(event)
+        if (dropped === undefined) return [lineOf(event as Event)]
+        trace.tally("dropped", dropped)
+        return []
+      })
+      const more = typeof found["nextPageToken"] === "string"
+      trace.keys(Object.keys(found))
+      trace.count("events", events.length)
+      trace.count("lines", items.length)
+      if (more) trace.count("next page left unread")
+      return { items, ...(more ? { rest: MORE_EVENTS } : {}) }
+    },
   )
 }
 
 /** NOW'S CALENDAR LIST, as `../now.ts` takes a list: its name, heading,
  *  order, the page its last line opens, and the look over this connection's
  *  own question. */
-export const calendarList = (deps: { readonly google: Pick<Google, "call" | "fate" | "leave">; readonly held: Held }): NowList => ({
+export const calendarList = (deps: { readonly google: Pick<Google, "call" | "fate" | "chosen" | "leave">; readonly held: Held }): NowList => ({
   list: "calendar",
   said: calendar.label,
   order: 40,

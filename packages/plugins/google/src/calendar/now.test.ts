@@ -11,7 +11,7 @@ import { Effect, Scope } from "effect"
 import type { FakeEvent } from "../appliance/testlib/fake-calendar.ts"
 import { makeHeld } from "../connection.ts"
 import { session, type Session, until } from "../google.testlib.ts"
-import { nowLists } from "../now.ts"
+import { nowLists, traceOf } from "../now.ts"
 import type { Met } from "../questions.ts"
 import { GOOGLE_UNCONNECTED } from "../wire.ts"
 import { calendarList, calendarLook, MORE_EVENTS, weekOf } from "./now.ts"
@@ -29,7 +29,8 @@ const bench = async () => {
   opened.push(one)
   const met: Met = { question: null }
   const look = calendarLook({ google: one.google, held: () => met })
-  return { one, met, raw: look, look: (day: string) => Effect.runPromise(look(day)) }
+  const raw = (day: string) => look(day, traceOf("Calendar", () => undefined).trace)
+  return { one, met, raw, look: (day: string) => Effect.runPromise(raw(day)) }
 }
 
 /** An event of alice's own at a local time. */
@@ -85,6 +86,7 @@ test("the week's question answered: Calendar looks again at once, and lists the 
     held,
     account: () => ({ ...GOOGLE_UNCONNECTED, status: "connected", address: ME }),
     warn: () => undefined,
+    info: () => undefined,
     lists: [calendarList({ google: one.google, held })],
   }).pipe(Scope.provide(one.scope)))
   one.onReady((asks) => { Effect.runFork(lists.ready(asks)) })

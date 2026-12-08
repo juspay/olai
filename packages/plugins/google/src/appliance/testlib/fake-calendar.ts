@@ -123,6 +123,9 @@ export interface FakeCalendar {
   readonly add: (event: FakeEvent, calendar?: string) => void
   /** Google asks before every listing of events, as its own rules may. */
   readonly askOnEveryList: () => void
+  /** The next listings of events are answered with these, one each, in turn,
+   *  whatever the calendar holds. */
+  readonly answerListsWith: (...answers: ReadonlyArray<unknown>) => void
 }
 
 export const makeCalendar = (): FakeCalendar => {
@@ -130,6 +133,7 @@ export const makeCalendar = (): FakeCalendar => {
   const notified: Notified[] = []
   let created = 0
   let askList = false
+  const listAnswers: unknown[] = []
 
   const listOf = (calendar: unknown): FakeEvent[] | undefined => calendars.get(text(calendar) ?? PRIMARY)
   const others = (event: FakeEvent): ReadonlyArray<string> => (event.attendees ?? []).filter((one) => one.self !== true).map((one) => one.email)
@@ -150,6 +154,7 @@ export const makeCalendar = (): FakeCalendar => {
       plan: (args) => ({
         ...(askList ? { ask: { message: "**List your events**", verb: "to list your events" } } : {}),
         run: () => {
+          if (listAnswers.length > 0) return { output: listAnswers.shift() }
           const list = listOf(args["calendarId"])
           if (list === undefined) return { error: "Not Found: no such calendar." }
           const start = text(args["startTime"])?.slice(0, 19)
@@ -313,6 +318,9 @@ export const makeCalendar = (): FakeCalendar => {
     },
     askOnEveryList: () => {
       askList = true
+    },
+    answerListsWith: (...answers) => {
+      listAnswers.push(...answers)
     },
   }
 }

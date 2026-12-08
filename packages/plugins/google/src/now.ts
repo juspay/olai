@@ -17,6 +17,11 @@
  * line saying, for the person, what to do ({@link unreadLine}). A look that
  * dies is warned of once and leaves the fiber standing for the next one.
  *
+ * EVERY LOOK LEAVES ONE LINE AT INFO when it ends ({@link Trace}): how it
+ * ended, how long it took, its calls by Google's tool name, its counts and the
+ * answer's key names; a question's events are said as they happen. A read
+ * that starts no look says nothing, and no line holds a word Google gave.
+ *
  * WHAT IS HELD BELONGS TO THE CONNECTION (`./connection.ts`): each list's
  * reading lives in the activation's `Held`, so Disconnect or a new connection
  * forgets it with the labels and the questions. A refresh still running for
@@ -50,9 +55,82 @@ export interface NowList {
    *  (`Asking.look`), by which it is told its question may be carried. */
   readonly asks: string
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It never
-   *  waits on the person. */
-  readonly look: (day: string) => Effect.Effect<AttentionReading, Refused>
+   *  waits on the person, and says what it did on `trace`. */
+  readonly look: (day: string, trace: Trace) => Effect.Effect<AttentionReading, Refused>
 }
+
+/** WHAT ONE LOOK DID, in names and counts only, for the line it leaves in
+ *  the log when it ends. Never a subject, sender, address, id, text, snippet,
+ *  Google's question or Google's own sentence: Google's tool names, the
+ *  answer's key names, Google's names for a choice and for why it left mail
+ *  out, and counts. */
+export interface Trace {
+  /** One call to Google under Google's tool name `tool`: counted and timed;
+   *  a question it meets is said at once, and a refusal is counted by kind. */
+  readonly call: <A>(tool: string, work: Effect.Effect<A, Refused>) => Effect.Effect<A, Refused>
+  /** Adds `by` to the count `name`: `pages`, `threads`, `lines`. */
+  readonly count: (name: string, by?: number) => void
+  /** Adds `by` to `name` within `group`: `dropped` by the part a thread or
+   *  event lacks, `omitted` by Google's reason, `texts` by what became of one. */
+  readonly tally: (group: string, name: string, by?: number) => void
+  /** The key names of Google's answer. */
+  readonly keys: (names: ReadonlyArray<string>) => void
+  /** Said at once about the look's question: a fate learned, the question
+   *  left, asking ended. */
+  readonly question: (said: string) => void
+}
+
+/** A look's trace, and the line it ends in: how the look ended, how long it
+ *  took, its calls by Google's tool name, then its counts. */
+export const traceOf = (said: string, info: (line: string) => void): { readonly trace: Trace; readonly ended: (how: string) => void } => {
+  const started = performance.now()
+  const calls = new Map<string, { count: number; ms: number }>()
+  const counts = new Map<string, number>()
+  const groups = new Map<string, Map<string, number>>()
+  let keys: ReadonlyArray<string> = []
+  const tally = (group: string, name: string, by = 1): void => {
+    const one = groups.get(group) ?? new Map<string, number>()
+    one.set(name, (one.get(name) ?? 0) + by)
+    groups.set(group, one)
+  }
+  const question = (what: string): void => info(`google: Now's ${said} look ${what}`)
+  const trace: Trace = {
+    call: (tool, work) =>
+      Effect.suspend(() => {
+        const from = performance.now()
+        return work.pipe(
+          Effect.tapError((refusal) =>
+            Effect.sync(() => {
+              if (refusal.question !== undefined) question(`met Google's question on ${tool} (${refusal.kind})`)
+              tally("refused", `${tool} ${refusal.kind}${refusal.status === undefined ? "" : ` ${refusal.status}`}`)
+            })
+          ),
+          Effect.ensuring(Effect.sync(() => {
+            const one = calls.get(tool) ?? { count: 0, ms: 0 }
+            calls.set(tool, { count: one.count + 1, ms: one.ms + performance.now() - from })
+          })),
+        )
+      }),
+    count: (name, by = 1) => { counts.set(name, (counts.get(name) ?? 0) + by) },
+    tally,
+    keys: (names) => { keys = [...new Set([...keys, ...names])] },
+    question,
+  }
+  const ms = (value: number): string => `${Math.round(value)}ms`
+  const ended = (how: string): void => {
+    const parts = [
+      `calls ${calls.size === 0 ? "none" : [...calls].map(([tool, one]) => `${tool} ${one.count} (${ms(one.ms)})`).join(", ")}`,
+      ...[...counts].map(([name, count]) => `${name} ${count}`),
+      ...[...groups].map(([group, one]) => `${group} ${[...one].map(([name, count]) => `${name} ${count}`).join(", ")}`),
+      ...(keys.length === 0 ? [] : [`keys [${keys.join(", ")}]`]),
+    ]
+    info(`google: Now's ${said} look ${how} in ${ms(performance.now() - started)}; ${parts.join("; ")}`)
+  }
+  return { trace, ended }
+}
+
+/** How a refusal ended a look, by kind and HTTP status. */
+const refusedHow = (refusal: Refused): string => `refused ${refusal.kind}${refusal.status === undefined ? "" : ` ${refusal.status}`}`
 
 export interface NowLists {
   /** What the lists read may have moved with no look of theirs: the
@@ -105,10 +183,12 @@ export const nowLists = (deps: {
   /** The account as the line reads it: absent is no lines and no call. */
   readonly account: () => Account
   readonly warn: (line: string) => void
+  /** Says one line in the service's log, at INFO: each look, once it ends. */
+  readonly info: (line: string) => void
   readonly lists: ReadonlyArray<NowList>
 }): Effect.Effect<NowLists, never, Scope.Scope> =>
   Effect.gen(function*() {
-    const { attention, clock, pollMs, held, account, warn } = deps
+    const { attention, clock, pollMs, held, account, warn, info } = deps
     const wakes = yield* Queue.sliding<void>(1)
     const wake = Queue.offer(wakes, undefined)
     const millis = (): number => Date.parse(clock.now())
@@ -146,11 +226,13 @@ export const nowLists = (deps: {
           // changes meanwhile has a standing of its own.
           const mine = standing()
           mine.tried = millis()
+          const { trace, ended } = traceOf(list.said, info)
           // The look is called inside the guarded effect: one that throws as it
           // is called is the same bug as one that dies while it runs.
-          return Effect.result(Effect.suspend(() => list.look(day))).pipe(
+          return Effect.result(Effect.suspend(() => list.look(day, trace))).pipe(
             Effect.flatMap((answer) => {
               warned = false
+              ended(answer._tag === "Success" ? "read" : refusedHow(answer.failure))
               const next = answer._tag === "Success"
                 ? answer.success
                 : mine.reading ?? { items: [unreadLine(list.said, mendOf(answer.failure, account(), list.said))] }
@@ -163,6 +245,7 @@ export const nowLists = (deps: {
             // next look; what was read before stands.
             Effect.catchDefect((defect) =>
               Effect.sync(() => {
+                ended("died")
                 if (warned) return
                 warned = true
                 warn(`google: Now's ${list.said} list failed to read; it tries again next time: ${String(defect)}`)
