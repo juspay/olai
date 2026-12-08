@@ -88,7 +88,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^nowlast]: A list longer than the page shows ends in a line opening the rest in a new tab: your unread mail in Gmail, or the week in Google Calendar. That address names no account, so with two Google accounts signed in to one browser it can open the other account's mail or calendar.
 
-[^nowunread]: When olai cannot read part of Google's answer, **Mail** says so in a notice line. The line counts the unread mails olai could not read, says it could not read the answer at all, or says unread mail is in Gmail that olai did not read. A quiet line counts the mails Google's own filters held back, such as spam. The service's log then holds one warning in Google's names for the parts and counts, never a mail.
+[^nowunread]: When olai cannot read part of Google's answer, **Mail** says so in a notice line. The line counts the unread mails olai could not read, says it could not read the answer at all, or says unread mail is in Gmail that olai did not read. A quiet line counts the mails Google's own filters held back, such as spam. The first two also leave one warning in the service's log, in Google's names and counts, never a mail.
 
 [^nowlog]: Each look leaves one line in the service's log: how it ended, how long it took, its calls to Google, and how many mails, events and lines it found, never a mail's words.
 

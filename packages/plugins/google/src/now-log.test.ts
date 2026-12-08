@@ -286,18 +286,19 @@ test("a reason for left-out mail that is not one of Google's eight names is anot
   expect(w.of("Mail")[0]).toBe("google: Now's Mail look read in Nms; calls search_threads 1 (Nms); pages 1; threads 0; lines 0; omitted another reason 2, SPAM 1; keys [threads, omittedContent]")
 })
 
-test("a choice that is not a bare upper-case name is another choice, for Mail's question and Calendar's", async () => {
-  const odd = "ALLOW_ONCE hidden.sender@example.org"
-  GIVEN.push(odd)
-  const w = await watch({ chosen: () => odd })
-  arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  w.one.fake.calendar.askOnEveryList()
-  await w.look()
-  for (const question of w.one.google.current()) await Effect.runPromise(w.one.google.answer(question.id, "ALLOW_ONCE"))
-  await Effect.runPromise(until(() => w.of("Mail").some((line) => line.includes("learned its question")) && w.of("Calendar").some((line) => line.includes("carries"))))
-  expect(w.of("Mail")).toContain("google: Now's Mail look learned its question is chosen (another choice)")
-  expect(w.of("Calendar")).toContain("google: Now's Calendar look carries the choice another choice")
-})
+for (const odd of ["ALLOW_ONCE hidden.sender@example.org", "A19B2C3D4E5F6071"]) {
+  test(`a choice that is not one of Google's six is another choice, for Mail's question and Calendar's: ${odd === "A19B2C3D4E5F6071" ? "an upper-case id" : "a name and an address"}`, async () => {
+    GIVEN.push(odd)
+    const w = await watch({ chosen: () => odd })
+    arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
+    w.one.fake.calendar.askOnEveryList()
+    await w.look()
+    for (const question of w.one.google.current()) await Effect.runPromise(w.one.google.answer(question.id, "ALLOW_ONCE"))
+    await Effect.runPromise(until(() => w.of("Mail").some((line) => line.includes("learned its question")) && w.of("Calendar").some((line) => line.includes("carries"))))
+    expect(w.of("Mail")).toContain("google: Now's Mail look learned its question is chosen (another choice)")
+    expect(w.of("Calendar")).toContain("google: Now's Calendar look carries the choice another choice")
+  })
+}
 
 test("a calendar answer keyed by an address: the key is counted by what it holds, never named", async () => {
   const w = await watch()
