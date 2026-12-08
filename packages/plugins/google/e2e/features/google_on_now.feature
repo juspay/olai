@@ -510,6 +510,18 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Google's answer to the inbox search holds threads with no message: Mail is a notice line, not nothing
+    Given the fake Google answers the next inbox search with 2 threads that hold no message
+    And the Google setting "now" is "yes"
+    When I pick "Claude Code" to sort Now
+    Then the agent's newest sort lists "2 unread mails olai cannot read are in Gmail." under "Mail"
+    And the agent's newest sort holds "label: 2 unread mails olai cannot read are in Gmail. | (notice)"
+    And the line "2 unread mails olai cannot read are in Gmail." on Now is marked "notice"
+    And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And the fake Google received 1 search_threads call
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Each look leaves one line in the server's log, in counts, and no mail
     Given the Google setting "now" is "yes"
     When I pick "Claude Code" to sort Now

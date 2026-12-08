@@ -272,6 +272,21 @@ Feature: The agent composes Now from the kit's widgets
     And the agent was asked to sort Now 0 times
     And there should be no page errors
 
+  # Both Agenda rows done: nothing waits in any list, and the recorded answer
+  # sends no widget, so the sort fails and the page has nothing to draw.
+  Scenario: An agent picked, nothing waiting in any list, and a sort that sends no widget: the page says nothing needs you, beside the failed line
+    Given the row "worktop" is marked done in "house.olai"
+    And the row "alcove" is marked done in "house.olai"
+    And the agent answers Now with "nothing"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then the Now agent line reads "failed"
+    And Now's line says "The agent finished without sending a widget olai could show."
+    And Now says "Nothing needs you right now."
+    And Now shows no widget
+    And Now's frame has no "Also waiting"
+    And there should be no page errors
+
   Scenario: Every set to off in Preferences stops the timer
     Given the agent answers Now with "one-list"
     And Now sorts every "1s"
