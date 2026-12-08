@@ -21,6 +21,8 @@ import { Cause, Deferred, Effect, Exit, Fiber, Layer, Logger, Queue, Scope, Stre
 import {
   ConfigurationSource,
   ConfigurationWatch,
+  Conversations,
+  ConversationsWatch,
   Deliveries,
   LocalState,
   Ledger,
@@ -1227,6 +1229,37 @@ test("the configuration broker follows a reader through absence, a revision and 
     // what makes the absence safe for a follower that keeps its last value.
     yield* mountPlugin(plugins.host, reader(row("off")))
     expect((yield* Queue.take(seen))?.rows.get("git")?.config.commit).toBe("off")
+  }))))
+
+test("the conversation broker says chat going and coming, each as its own value", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const seen = yield* Queue.unbounded<"door" | "none">()
+    yield* mountPlugin(plugins.host, definePlugin({
+      name: "follower",
+      needs: [ConversationsWatch],
+      apply: Effect.gen(function*() {
+        const watch = yield* ConversationsWatch
+        yield* Effect.forkScoped(Stream.runForEach(watch.changes, (door) => Queue.offer(seen, door === undefined ? "none" : "door")))
+      }),
+    }))
+    // No chat at all: the stream starts with the absence, not a wait.
+    expect(yield* Queue.take(seen)).toBe("none")
+    const chat = definePlugin({
+      name: "chat",
+      needs: [Offers],
+      apply: Effect.gen(function*() {
+        yield* (yield* Offers).offer(Conversations, () => ({ engines: () => [] }) as unknown as Conversations)
+      }),
+    })
+    const first = yield* mountPlugin(plugins.host, chat)
+    expect(yield* Queue.take(seen)).toBe("door")
+    // CHAT OFF AND ON AGAIN with nothing read between: two values, so a
+    // follower holding a turn across it learns that the provider went.
+    yield* first.dispose
+    yield* mountPlugin(plugins.host, chat)
+    expect(yield* Queue.take(seen)).toBe("none")
+    expect(yield* Queue.take(seen)).toBe("door")
   }))))
 
 /**

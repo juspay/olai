@@ -44,7 +44,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^frame]: Above the widgets, **Waiting on your answer** lists any chat waiting on you that no widget shows. Under them, **New since it last looked** lists lines that arrived after the sort, and **Also waiting** counts, per list, the lines no widget shows. A line whose day is still ahead is in neither, as it is not waiting on you yet. A line whose thing is dealt with leaves every widget at once, with no new sort.
 
-[^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort whose conversation goes, because chat was switched off, `_olai/Now.md` deleted, or that chat started again, ends with a sentence of its own, and the next **Refresh** starts a fresh one.
+[^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort ends with a sentence of its own the moment its conversation goes: chat switched off, even if it is switched back on at once, `_olai/Now.md` deleted, or that chat started again. A turn the old chat was running is forgotten with it, and the next **Refresh** starts a fresh sort.
 
 [^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
 

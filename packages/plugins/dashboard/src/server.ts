@@ -120,6 +120,9 @@ export default definePlugin({
     }))
 
     yield* Effect.forkScoped(Stream.runForEach(watching.seen, sorter.seen))
+    // CHAT GOING, COMING OR REPLACED is told the moment it happens: the first
+    // value is the provider standing now, and every one after is a change.
+    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) => sorter.conversationsChanged(door !== undefined)))
 
     yield* (yield* Surfaces).register({
       surface,

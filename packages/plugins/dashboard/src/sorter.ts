@@ -142,6 +142,13 @@ export interface Sorter {
   /** A conversation event; a finished turn OF THE RUN'S OWN CONVERSATION
    *  ends the run, and a turn elsewhere leaves it in flight. */
   readonly seen: (event: ConversationSeen) => Effect.Effect<void>
+  /** The conversations provider went (`false`), or one arrived (`true`) — core's
+   *  `ConversationsWatch.changes`, after the value it starts with. Nothing
+   *  the old provider promised survives it: a run in flight ends in its
+   *  sentence, every turn remembered as running is forgotten, and the page
+   *  is drawn again. A provider arriving over one still standing replaced
+   *  it, and counts as both. */
+  readonly conversationsChanged: (present: boolean) => Effect.Effect<void>
   /** One widget call: refused in a sentence, or added to the run's draft. */
   readonly call: (kind: string, token: string, input: unknown) => Called
 }
@@ -168,6 +175,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
    *  agent and session: a sort is never said into a Now chat that is
    *  working, so no earlier turn's end can be taken for the sort's own. */
   const turning = new Set<string>()
+  /** Whether a conversations provider stood at the last change {@link conversationsChanged} was told of. */
+  let providerThere = deps.door() !== undefined
   const busy = (): boolean => tie !== null && tie.session !== null && turning.has(`${tie.engine}\n${tie.session}`)
 
   /** Moves on every change a reader would see, so a browser can take the
@@ -364,6 +373,14 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (mine === null || mine.session !== null || next === null || next.engine !== mine.engine || next.session === null) return Effect.void
       mine.session = next.session
       return mine.ended.has(next.session) ? settle : Effect.void
+    }),
+    conversationsChanged: (present) => Effect.sync(() => {
+      // Turns of a provider still standing are its own to end; only when it
+      // goes, or another takes its place, is nobody left to say they ended.
+      if (!present || providerThere) turning.clear()
+      providerThere = present
+      if (run !== null) stop(SAID.chatGone)
+      else changed()
     }),
     // THE TURN'S END IS THE VERDICT — the turn of the conversation the sort
     // was said into, and of no other.

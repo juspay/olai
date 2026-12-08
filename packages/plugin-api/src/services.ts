@@ -593,11 +593,26 @@ export const Conversations = serviceTag<Conversations>("conversations")
  *
  * The door is the consuming ACTIVATION's, not the plugin's: a row that unloads
  * and comes back asks again and is handed a door gated on the new activation.
+ *
+ * ## CHAT COMING AND GOING is said, not left for a reader to notice
+ *
+ * A consumer that holds something across a turn — a message it said and an
+ * answer it waits for — has to know the moment the provider it said it to is
+ * gone, because nothing that provider promised survives it: its turns end
+ * with no word, and a reader polling `current()` sees chat off and on again as
+ * no change at all. `changes` is that word, {@link ConfigurationWatch}'s shape:
+ * the door standing when it is run, then each provider change in order — gone
+ * as `undefined`, and every arrival as the new provider's door — so a
+ * departure and a return are two values, never one.
  */
 export interface ConversationsWatch {
   /** The door while a provider stands behind it, gated on the asking
    *  activation, and `undefined` while none does. */
   readonly current: () => Conversations | undefined
+  /** The door standing when the stream is run, then one value for every
+   *  change of provider behind it: `undefined` when it goes, its door when
+   *  one arrives. Taken in the consumer's own scope. */
+  readonly changes: Stream.Stream<Conversations | undefined>
 }
 export const ConversationsWatch = serviceTag<ConversationsWatch>("conversations-watch")
 
@@ -2314,6 +2329,10 @@ export const openPlugins = (
     // with the same word.
     yield* provide(host, ConversationsWatch, (plugin, lifetime) => ({
       current: () => readOffered(host, Conversations, plugin, lifetime),
+      // EACH PROVIDER CHANGE, deduplicated at the service boundary by
+      // `serviceChanges`, re-read through the same gate `current()` uses.
+      changes: Stream.map(serviceChanges(host, Conversations), (door) =>
+        door === undefined ? undefined : readOffered(host, Conversations, plugin, lifetime)),
     }))
 
     // ...AND THE WATCHING BROKER, for that same reason ({@link WatchingWatch}):

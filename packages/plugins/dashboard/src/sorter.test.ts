@@ -13,7 +13,7 @@ const TIE: Tie = { engine: "claude", session: "s1" }
 
 /** A world for one sorter: a clock to move, sources to change, a door that
  *  records what it was told, and the record it keeps. */
-const world = (options: { readonly kept?: unknown; readonly door?: boolean } = {}) => {
+const world = (options: { readonly kept?: unknown; readonly door?: boolean; readonly reports?: boolean } = {}) => {
   let now = Date.parse("2026-08-12T09:00:00Z")
   let items: ReadonlyArray<AttentionItem> = [
     { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
@@ -29,10 +29,18 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean } = {
     // starts that read at once really interleave.
     read: () => Effect.map(Effect.promise(() => Promise.resolve()), () => { reads++; return { items } }),
   }
+  // REPORTING, the door does what chat does: the turn a message starts is
+  // reported working, and its end is reported only by a chat still standing.
+  let reported = 0
+  const working = Effect.suspend(() => {
+    if (options.reports !== true) return Effect.void
+    reported++
+    return sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "working" })
+  })
   const door: Door = {
     engines: () => [{ id: "claude", name: "Claude Code" }],
-    open: (input) => Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }); return { refusal: null } }),
-    say: (input) => Effect.sync(() => { told.push({ how: "say", text: input.text }); return true }),
+    open: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }) }), working), { refusal: null }),
+    say: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "say", text: input.text }) }), working), true),
   }
   let chatOn = options.door ?? true
   const sorter = makeSorter({
@@ -51,11 +59,14 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean } = {
     sorter,
     told,
     reads: () => reads,
+    /** How many turns the door reported working. */
+    reported: () => reported,
     saved: () => saved,
     token: () => `t${tokens}`,
     pass: (ms: number) => { now += ms },
     setItems: (next: ReadonlyArray<AttentionItem>) => { items = next },
-    chat: (on: boolean) => { chatOn = on },
+    /** Chat switched off or on, told to the sorter as core's watch tells it. */
+    chat: (on: boolean) => { chatOn = on; return sorter.conversationsChanged(on) },
     tie: (next: Tie | null, held = true) => sorter.tieTo(next, held),
     turn: (status: "working" | "done", session = "s1", agent = "claude") =>
       sorter.seen({ kind: "turn", agent, session, status }),
@@ -63,8 +74,8 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean } = {
 }
 
 /** A world with an agent picked and its first sort finished on a list. */
-const sortedWorld = async () => {
-  const w = world()
+const sortedWorld = async (options: { readonly reports?: boolean } = {}) => {
+  const w = world(options)
   await run(w.tie(TIE))
   expect(await run(w.sorter.pick("claude"))).toBeNull()
   expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
@@ -134,9 +145,9 @@ describe("the timer", () => {
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("no agent")
     await run(w.tie(TIE))
-    w.chat(false)
+    await run(w.chat(false))
     expect(w.sorter.holdOf()).toBe("chat off")
-    w.chat(true)
+    await run(w.chat(true))
     w.sorter.setEvery("off")
     expect(w.sorter.holdOf()).toBe("off")
     w.sorter.setEvery("1h")
@@ -271,18 +282,41 @@ describe("a run's life", () => {
     expect(answers).toContain(SAID.running)
     expect(w.sorter.view().sorting).not.toBeNull()
   })
-  test("chat leaving ends the run in a sentence, and the next Refresh starts one", async () => {
-    const w = await sortedWorld()
+  test("chat leaving after the sort's turn was reported working ends the run at once, and the next Refresh says one message", async () => {
+    const w = await sortedWorld({ reports: true })
     expect(await run(w.sorter.refresh)).toBeNull()
+    // The sort's turn is running, as chat reports it, and its end will never come.
+    expect(w.reported()).toBe(2)
     const said = w.told.length
-    w.chat(false)
-    await run(w.sorter.tick)
+    await run(w.chat(false))
+    // No tick: the departure itself ends the run, in its sentence.
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().failed?.said).toBe(SAID.chatGone)
-    expect(w.told).toHaveLength(said)
-    w.chat(true)
+    expect(w.sorter.view().engines).toEqual([])
+    await run(w.chat(true))
+    // The turn chat never said ended is forgotten with the chat that ran it.
+    expect(w.sorter.holdOf()).not.toBe("working")
     expect(await run(w.sorter.refresh)).toBeNull()
     expect(w.told).toHaveLength(said + 1)
+    expect(w.sorter.view().sorting).not.toBeNull()
+  })
+  test("chat off and on again with no tick between ends the run in words, and the next Refresh starts one", async () => {
+    const w = await sortedWorld({ reports: true })
+    expect(await run(w.sorter.refresh)).toBeNull()
+    const said = w.told.length
+    await run(w.chat(false))
+    await run(w.chat(true))
+    expect(w.sorter.view().sorting).toBeNull()
+    expect(w.sorter.view().failed?.said).toBe(SAID.chatGone)
+    expect(await run(w.sorter.refresh)).toBeNull()
+    expect(w.told).toHaveLength(said + 1)
+  })
+  test("a chat provider replaced by another forgets the old one's turns and ends the run", async () => {
+    const w = await sortedWorld({ reports: true })
+    expect(await run(w.sorter.refresh)).toBeNull()
+    await run(w.chat(true))
+    expect(w.sorter.view().failed?.said).toBe(SAID.chatGone)
+    expect(w.sorter.holdOf()).not.toBe("working")
   })
   test("the note going ends the run in a sentence, and the next Refresh starts one", async () => {
     const w = await sortedWorld()

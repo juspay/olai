@@ -8,7 +8,7 @@
     "src/browser/Page.tsx": 1,
     "src/message.ts": 4,
     "src/server.ts": 1,
-    "src/sorter.ts": 12
+    "src/sorter.ts": 13
   },
   "//files": "The agent is told to change no files.",
   "files": {
