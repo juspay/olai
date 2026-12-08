@@ -207,7 +207,8 @@ test("a new connection's first reading holds nothing of the old one", async () =
   await Effect.runPromise(until(() => now.changes() === 1))
   expect(now.read().items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
   const second = await connect()
-  second.fake.gmail.threads().find((one) => one.id === "t-quote")!.labelIds = ["INBOX"]
+  const held = second.fake.gmail.threads().find((one) => one.id === "t-quote")!
+  for (const message of held.messages) message.labelIds = ["INBOX"]
   arrive(second, "t-tiles", "dave@olai.example.com", "2026-08-12T10:00:00Z")
   await now.reconnect(second)
   expect(now.read()).toEqual({ items: [] })

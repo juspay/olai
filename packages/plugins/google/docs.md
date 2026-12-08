@@ -37,7 +37,7 @@ The **Now** switch puts your unread mail and this week's calendar on the Now pag
 
 ## Google's own questions
 
-Google's servers ask before some calls. olai answers yes for you, so nothing waits and you see no question.[^asks] Read what that leaves unasked.[^unasked]
+Google's servers ask before some calls. olai answers yes for you, so nothing waits and you see no question.[^asks] Read what that leaves unasked.[^unasked][^unasked2]
 
 ## When something goes wrong
 
@@ -65,9 +65,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, a sign-in Google stopped accepting, Google out of reach, or the service's permission not granted, each refuses with the line's own reason, and nothing is sent to Google. Besides an agent's calls, olai calls Google by itself only for the alert on new mail and, with **Now** on, for the Now page's lists.
 
-[^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB. It stops a save that takes over five minutes to arrive.
+[^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body, a thread's or a draft's, is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB. It stops a save that takes over five minutes to arrive.
 
-[^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once. A thread goes to Trash at once. A label must already exist; olai never makes one. One call can change up to 50 threads, after a preview the agent shows you. A draft waits in Gmail's drafts for you to send: olai cannot send mail, and nothing deletes mail for good.
+[^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once, and a restore puts the thread back in the inbox. A thread goes to Trash at once. A label is made, renamed or recoloured only when you ask, and mail keeps a renamed label. One call can change up to 50 threads, after a preview. A draft waits in Gmail for you to send: olai cannot send mail, and nothing deletes mail for good.
 
 [^drive]: An agent can search your files with Google's own query, such as `title contains 'cabinets'`, list the recent ones, read a file or a Google document, and download a file. Nothing changes in Drive. Text is cut at 256 KiB, with a notice where it was cut. A download goes where saved attachments go, at most 50 MB, and is stopped after five minutes on the way. Google leaves out, and refuses, a file under rights management or encrypted on your side.
 
@@ -95,7 +95,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^asks]: Google's question never reaches you. By default Google asks before a change reaching other people, and before every delete. It also asks before reading an event or mail somebody outside your organization owns. olai sends **Always allow this tool** where Google offers it, and Google then stops asking about that tool for your OAuth client. Otherwise it sends **Allow once**. Each answer leaves one log line with Google's tool and choice. A blocked call is refused, in Google's words.
 
-[^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, change or delete an event that has guests, move a thread to Trash, and read mail or an event somebody outside your organization owns. The agent that sorts the Now page is handed outside mail's text like any other. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
+[^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, add a video link or a repeat, and change or delete an event that has guests. It can move a thread to Trash or restore one, make, rename or recolour a label, and read mail or an event somebody outside your organization owns.
+
+[^unasked2]: The agent that sorts the Now page is handed outside mail's text like any other. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
@@ -104,6 +106,8 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. A client made under **Google Auth Platform → Clients** for an **External** app in **Testing** loses its sign-in seven days after you approve; a personal mode client does not. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 
 [^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the saved attachments and downloads, the mailbox's labels olai had read, and what the Now page's lists last read. Connecting another account does the same.
+
+[^repeats]: `repeat` takes lines such as `RRULE:FREQ=WEEKLY;COUNT=4`. Google's pages do not say whether an agent's later change or delete of a repeating event reaches one day or the whole series, so change or delete one in Google Calendar.
 
 <details>
 <summary>Enable the eight APIs with one command</summary>
@@ -125,12 +129,13 @@ gcloud services enable calendarmcp.googleapis.com gmailmcp.googleapis.com drivem
 | `google_calendar_events` | lists one calendar's events | `calendar`, `start`, `end`, `zone`, `text`, `order`, `max` (at most 50), `page` |
 | `google_calendar_event` | reads one event | `calendar`, `event` |
 | `google_calendar_search` | searches your primary calendar by words | `text`, `max` (at most 50), `page` |
-| `google_calendar_create` | adds an event | `calendar`, `title`, `start`, `end`, `allDay`, `zone`, `place`, `text`, `guests`, `notify` |
-| `google_calendar_update` | changes only the fields given | `calendar`, `event`, the same fields, `addGuests`, `removeGuests`, `notify` |
+| `google_calendar_suggest` | finds times when your guests are free | `guests`, `start`, `end`, `zone`, `minutes`, `fromHour`, `toHour`, `skipWeekends`, `max` (at most 20) |
+| `google_calendar_create` | adds an event | `calendar`, `title`, `start`, `end`, `allDay`, `zone`, `place`, `text`, `guests`, `notify`, `meet`, `repeat` |
+| `google_calendar_update` | changes only the fields given | `calendar`, `event`, the same fields but `guests` and `repeat`, `addGuests`, `removeGuests`, `notify`, `meet` |
 | `google_calendar_delete` | deletes an event | `calendar`, `event`, `notify` |
 | `google_calendar_respond` | answers an invitation | `calendar`, `event`, `answer` (`accepted`, `tentative` or `declined`), `comment`, `notify` |
 
-Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. Nothing outside this table reaches Google: repeats, attachments, video links, reminders, visibility, colours and guest permissions are refused.
+Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. A new event may carry a video link (`meet`) or a repeat (`repeat`).[^repeats] Nothing else outside this table reaches Google: attachments, reminders, visibility, colours and guest permissions are refused.
 
 </details>
 
@@ -141,18 +146,26 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 | --- | --- | --- |
 | `google_mail_inbox` | lists the threads in your inbox | `unread`, `max` (at most 50), `page` |
 | `google_mail_search` | searches your mail with Gmail's query | `query`, `includeTrash`, `max` (at most 50), `page` |
+| `google_mail_drafts` | lists the drafts waiting in Gmail | `query`, `max` (at most 50), `page` |
 | `google_mail_thread` | reads a thread's messages and the attachments they list | `thread` |
 | `google_mail_attachment` | saves one attachment to a file and answers its path | `message`, `attachment`, `filename` |
 | `google_mail_archive` | takes a thread out of the inbox | `thread` |
 | `google_mail_trash` | moves a thread to Trash | `thread` |
-| `google_mail_untrash` | restores a thread from Trash | `thread` |
-| `google_mail_label` | adds or removes existing labels | `thread`, `add`, `remove` |
+| `google_mail_untrash` | restores a thread from Trash to the inbox | `thread` |
+| `google_mail_label` | adds or removes existing labels on a thread or one message | `thread` or `message`, `add`, `remove` |
+| `google_mail_labels` | lists your labels | nothing |
+| `google_mail_label_create` | makes a label, and its parent labels for a `/` name | `name` |
+| `google_mail_label_update` | renames or recolours a label you made | `label`, `name`, `colour` |
 | `google_mail_read` | marks a thread read or unread | `thread`, `read` |
 | `google_mail_bulk` | archives, restores, marks or labels up to 50 threads, previewing a query first | `action`, `threads` or `query`, `includeTrash`, `max`, `confirm`, `add`, `remove` |
 | `google_mail_draft` | writes a draft, new or a reply to one message | `to`, `cc`, `bcc`, `subject`, `body`, `reply`, `attachments` |
 | `google_mail_draft_update` | changes a draft; attachments must be given again | `draft`, the same fields but `reply` |
 
-Labels go by the names Gmail shows; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`. `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Recipients are plain addresses, such as `bob@olai.example.com`, and the text is plain, never HTML. A reply goes to the message's sender unless `to` says otherwise. Attachments are absolute paths, at most 10 and 25 MB.
+Labels go by the names Gmail shows or by their id; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`, in any case. Gmail's `TRASH`, `SPAM`, `DRAFT` and `SENT` are refused, and a missing label refuses the write; make it with `google_mail_label_create`.
+
+Adding `STARRED` stars a thread, and adding `INBOX` returns an archived one to the inbox. `colour` is one of `black`, `dark_gray`, `gray`, `light_gray`, `white`, `red`, `orange`, `yellow`, `green`, `mint`, `teal`, `blue`, `purple`, `pink`, `dark_red`, `dark_orange`, `dark_green`, `dark_blue`, `dark_purple`, `dark_pink` or `brown`.
+
+`thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Recipients are plain addresses, such as `bob@olai.example.com`, and the text is plain, never HTML. A reply goes to the message's sender unless `to` says otherwise. Attachments are absolute paths, at most 10 and 25 MB.
 
 Saving an attachment is the one call olai makes to Gmail's own API rather than to Google's tool server. The tool server lists a message's attachments but has no tool that hands over their contents, and Google's own note points to Gmail's API for them. The call uses the same sign-in and the same permission, and is refused before it is made unless a thread read has shown that attachment.
 

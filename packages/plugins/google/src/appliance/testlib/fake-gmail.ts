@@ -35,12 +35,42 @@ export interface FakeMessage {
    *  with no plain text still has one. */
   readonly snippet?: string
   readonly attachments: ReadonlyArray<FakeAttachment>
+  /** The labels this message carries. A message added without any takes its
+   *  thread's; a thread's own `labelIds` are the union of its messages'. */
+  labelIds?: Array<string>
 }
 
 export interface FakeThread {
   readonly id: string
-  labelIds: Array<string>
+  /** Every label any message carries, once each, in first-seen order. */
+  readonly labelIds: ReadonlyArray<string>
   readonly messages: Array<FakeMessage>
+}
+
+/** One label the mailbox has, as Google's `Label` names it. */
+export interface FakeLabel {
+  labelId: string
+  name: string
+  labelType: "SYSTEM" | "USER"
+  colorPreset?: string
+}
+
+/** Gmail's 21 contrast-safe colour tiles, as Google's `LabelColorPreset` names them. */
+const PRESETS = [
+  "BLACK", "DARK_GRAY", "GRAY", "LIGHT_GRAY", "WHITE", "RED", "ORANGE", "YELLOW", "GREEN", "MINT", "TEAL",
+  "BLUE", "PURPLE", "PINK", "DARK_RED", "DARK_ORANGE", "DARK_GREEN", "DARK_BLUE", "DARK_PURPLE", "DARK_PINK", "BROWN",
+].map((one) => `LABEL_COLOR_PRESET_${one}`)
+
+/** A thread with per-message labels, and its own as their union. */
+const asThread = (seed: { readonly id: string; readonly labelIds: ReadonlyArray<string>; readonly messages: ReadonlyArray<FakeMessage> }): FakeThread => {
+  const messages = seed.messages.map((one) => ({ ...one, labelIds: [...(one.labelIds ?? seed.labelIds)] }))
+  return {
+    id: seed.id,
+    messages,
+    get labelIds(): ReadonlyArray<string> {
+      return [...new Set(messages.flatMap((one) => one.labelIds ?? []))]
+    },
+  }
 }
 
 const message = (id: string, subject: string, sender: string, date: string, body: string, over: Partial<FakeMessage> = {}): FakeMessage => ({
@@ -50,7 +80,7 @@ const message = (id: string, subject: string, sender: string, date: string, body
 /** The quote's bytes, so a test can hold the saved file to them. */
 export const QUOTE_PDF = new TextEncoder().encode("%PDF-1.4 the worktop quote, invented for olai's tests\n")
 
-const seedThreads = (): FakeThread[] => [
+const seedThreads = (): Array<{ readonly id: string; readonly labelIds: ReadonlyArray<string>; readonly messages: ReadonlyArray<FakeMessage> }> => [
   {
     id: "t-quote",
     labelIds: ["INBOX", "UNREAD"],
@@ -108,7 +138,7 @@ const summaryOf = (thread: FakeThread) => {
   const first = thread.messages[0]!
   return {
     id: thread.id,
-    messages: [{ id: first.id, snippet: snippetOf(first), subject: first.subject, sender: first.sender, toRecipients: first.toRecipients, date: first.date, labelIds: thread.labelIds }],
+    messages: [{ id: first.id, snippet: snippetOf(first), subject: first.subject, sender: first.sender, toRecipients: first.toRecipients, date: first.date, labelIds: first.labelIds ?? [] }],
   }
 }
 
@@ -118,7 +148,7 @@ const fullOf = (thread: FakeThread) => ({
   messages: thread.messages.map((one) => ({
     id: one.id, threadId: thread.id, subject: one.subject, sender: one.sender, toRecipients: one.toRecipients, date: one.date,
     snippet: snippetOf(one), plaintextBody: one.plaintextBody, ...(one.htmlBody === undefined ? {} : { htmlBody: one.htmlBody }),
-    labelIds: thread.labelIds, attachmentIds: one.attachments.map((a) => a.id), attachments: metadataOf(one),
+    labelIds: one.labelIds ?? [], attachmentIds: one.attachments.map((a) => a.id), attachments: metadataOf(one),
   })),
 })
 
@@ -134,13 +164,31 @@ export interface FakeDraft {
   readonly attachments: ReadonlyArray<{ readonly filename: string; readonly mimeType: string; readonly bytes: Uint8Array }>
 }
 
+/** Does a draft match one term of a Gmail query: `subject:`, `to:`, `cc:`,
+ *  `bcc:`, `has:attachment`, or words in its subject and body. */
+const draftMatches = (draft: FakeDraft, term: string): boolean => {
+  if (term.startsWith("-")) return !draftMatches(draft, term.slice(1))
+  const [key, value] = term.includes(":") ? [term.slice(0, term.indexOf(":")), term.slice(term.indexOf(":") + 1)] : ["", term]
+  switch (key.toLowerCase()) {
+    case "subject": return draft.subject.toLowerCase().includes(value.toLowerCase())
+    case "to": return draft.to.some((one) => one.toLowerCase().includes(value.toLowerCase()))
+    case "cc": return draft.cc.some((one) => one.toLowerCase().includes(value.toLowerCase()))
+    case "bcc": return draft.bcc.some((one) => one.toLowerCase().includes(value.toLowerCase()))
+    case "from": return ME.toLowerCase().includes(value.toLowerCase())
+    case "has": return value.toLowerCase() === "attachment" && draft.attachments.length > 0
+    default: return [draft.subject, draft.body, ...draft.to, ...draft.cc, ...draft.bcc].join(" ").toLowerCase().includes(term.toLowerCase())
+  }
+}
+
 export interface FakeGmail {
   readonly tools: ToolTable
   readonly threads: () => ReadonlyArray<FakeThread>
   /** Put one more thread in the mailbox, as mail arriving. */
-  readonly add: (thread: FakeThread) => void
+  readonly add: (thread: { readonly id: string; readonly labelIds: ReadonlyArray<string>; readonly messages: ReadonlyArray<FakeMessage> }) => void
   /** The drafts written, in order. */
   readonly drafts: () => ReadonlyArray<FakeDraft>
+  /** The labels the mailbox has now, as Google's `list_labels` shows them. */
+  readonly labels: () => ReadonlyArray<FakeLabel>
   /** Gmail no longer holds this attachment: the route answers 404 for it. */
   readonly lose: (message: string, attachment: string) => void
   /** Google asks before every read of this thread, its subject and labels too, as its own rules may. */
@@ -157,28 +205,36 @@ export interface FakeGmail {
   readonly attachmentScopes: ReadonlyArray<string>
 }
 
-/** The labels the mailbox has: Gmail's system ones, named as their ids, and two of the person's. */
-const LABELS = [
-  ...["INBOX", "UNREAD", "STARRED", "IMPORTANT", "TRASH", "SENT", "DRAFT"].map((id) => ({ labelId: id, name: id, labelType: "SYSTEM" })),
+const MODIFY_LABELS = ["https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.modify", "https://www.googleapis.com/auth/gmail.modify"]
+const TRASH_SCOPES = ["https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.delete", "https://www.googleapis.com/auth/gmail.modify"]
+const DRAFT_SCOPES = ["https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.create", "https://www.googleapis.com/auth/gmail.modify"]
+const LIST_DRAFT_SCOPES = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.readonly"]
+const LABEL_SCOPES = ["https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.labels.readonly", "https://www.googleapis.com/auth/gmail.metadata", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.readonly"]
+const CREATE_LABEL_SCOPES = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.labels.create", "https://www.googleapis.com/auth/gmail.modify"]
+const UPDATE_LABEL_SCOPES = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.modify"]
+const MODIFY_MESSAGE_LABELS = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.modify", "https://www.googleapis.com/auth/gmail.modify"]
+const PLAIN = /^[^\s@<>,;"()]+@[^\s@<>,;"()]+\.[^\s@<>,;"()]+$/
+const list = (value: unknown): ReadonlyArray<string> => Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []
+
+/** The labels a mailbox starts with: Gmail's system ones, named as their ids, and two of the person's. */
+const seedLabels = (): Array<FakeLabel> => [
+  ...["INBOX", "UNREAD", "STARRED", "IMPORTANT", "TRASH", "SENT", "DRAFT"].map((id) => ({ labelId: id, name: id, labelType: "SYSTEM" as const })),
   { labelId: "Label_1", name: "waiting", labelType: "USER" },
   { labelId: "Label_2", name: "kitchen", labelType: "USER" },
 ]
 
-const MODIFY_LABELS = ["https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.modify", "https://www.googleapis.com/auth/gmail.modify"]
-const TRASH_SCOPES = ["https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.delete", "https://www.googleapis.com/auth/gmail.modify"]
-const DRAFT_SCOPES = ["https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.create", "https://www.googleapis.com/auth/gmail.modify"]
-const LABEL_SCOPES = ["https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.labels.readonly", "https://www.googleapis.com/auth/gmail.metadata", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.readonly"]
-const PLAIN = /^[^\s@<>,;"()]+@[^\s@<>,;"()]+\.[^\s@<>,;"()]+$/
-const list = (value: unknown): ReadonlyArray<string> => Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []
-
 export const makeGmail = (): FakeGmail => {
-  const threads = seedThreads()
+  const threads = seedThreads().map(asThread)
+  const labels = seedLabels()
+  let serial = 2
   const drafts: Array<FakeDraft> = []
   const lost = new Set<string>()
   const askEvery = new Set<string>()
   let askSearch = false
   const searchAnswers: unknown[] = []
   const threadOf = (args: Readonly<Record<string, unknown>>) => threads.find((one) => one.id === text(args["threadId"]))
+  const labelById = (id: string) => labels.find((one) => one.labelId === id)
+  const labelNamed = (name: string) => labels.find((one) => one.name.toLowerCase() === name.toLowerCase())
   const missing = { run: () => ({ error: "Requested entity was not found." }) }
   /** A label write: every id must be a label the mailbox has. */
   const relabel = (scopes: ReadonlyArray<string>, change: (thread: FakeThread, ids: ReadonlyArray<string>) => void) => ({
@@ -187,7 +243,7 @@ export const makeGmail = (): FakeGmail => {
       const thread = threadOf(args)
       if (thread === undefined) return missing
       const ids = list(args["labelIds"])
-      const unknown = ids.find((id) => !LABELS.some((label) => label.labelId === id))
+      const unknown = ids.find((id) => labelById(id) === undefined)
       if (unknown !== undefined) return { run: () => ({ error: `Invalid label: ${unknown}` }) }
       return { run: () => {
         change(thread, ids)
@@ -197,7 +253,7 @@ export const makeGmail = (): FakeGmail => {
   })
   const minimal = (thread: FakeThread) => ({
     id: thread.id,
-    messages: thread.messages.map((one) => ({ id: one.id, threadId: thread.id, subject: one.subject, sender: one.sender, toRecipients: one.toRecipients, date: one.date, snippet: snippetOf(one), labelIds: thread.labelIds })),
+    messages: thread.messages.map((one) => ({ id: one.id, threadId: thread.id, subject: one.subject, sender: one.sender, toRecipients: one.toRecipients, date: one.date, snippet: snippetOf(one), labelIds: one.labelIds ?? [] })),
   })
   /** A draft from create_draft's or update_draft's arguments, over what it was. */
   const drafted = (args: Readonly<Record<string, unknown>>, was: FakeDraft | undefined, id: string, threadId: string): FakeDraft | string => {
@@ -269,15 +325,80 @@ export const makeGmail = (): FakeGmail => {
         const thread = threads.find((one) => one.messages.some((message) => message.id === text(args["messageId"])))
         const found = thread?.messages.find((message) => message.id === text(args["messageId"]))
         if (thread === undefined || found === undefined) return missing
-        return { run: () => ({ output: { id: found.id, threadId: thread.id, subject: found.subject, sender: found.sender, toRecipients: found.toRecipients, date: found.date, labelIds: thread.labelIds } }) }
+        return { run: () => ({ output: { id: found.id, threadId: thread.id, subject: found.subject, sender: found.sender, toRecipients: found.toRecipients, date: found.date, labelIds: found.labelIds ?? [] } }) }
       },
     },
-    list_labels: { accepts: LABEL_SCOPES, plan: () => ({ run: () => ({ output: { labels: LABELS } }) }) },
+    list_labels: { accepts: LABEL_SCOPES, plan: () => ({ run: () => ({ output: { labels: labels.map((one) => ({ ...one })) } }) }) },
+    create_label: {
+      accepts: CREATE_LABEL_SCOPES,
+      plan: (args) => {
+        const displayName = text(args["displayName"])
+        if (displayName === undefined) return { run: () => ({ error: "displayName is required" }) }
+        if (labelNamed(displayName) !== undefined) return { run: () => ({ error: `A label named ${displayName} already exists.` }) }
+        return { run: () => {
+          const parts = displayName.split("/")
+          let made: FakeLabel | undefined
+          for (let depth = 1; depth <= parts.length; depth++) {
+            const name = parts.slice(0, depth).join("/")
+            let label = labelNamed(name)
+            if (label === undefined) {
+              serial += 1
+              label = { labelId: `Label_${serial}`, name, labelType: "USER" }
+              labels.push(label)
+            }
+            if (depth === parts.length) made = label
+          }
+          return { output: { ...made! } }
+        } }
+      },
+    },
+    update_label: {
+      accepts: UPDATE_LABEL_SCOPES,
+      plan: (args) => {
+        const label = labelById(text(args["labelId"]) ?? "")
+        if (label === undefined) return missing
+        if (label.labelType === "SYSTEM") return { run: () => ({ error: `Cannot update the system label ${label.labelId}.` }) }
+        const displayName = text(args["displayName"])
+        const colorPreset = text(args["colorPreset"])
+        if (displayName !== undefined) {
+          const held = labelNamed(displayName)
+          if (held !== undefined && held.labelId !== label.labelId) return { run: () => ({ error: `A label named ${displayName} already exists.` }) }
+        }
+        if (colorPreset !== undefined && !PRESETS.includes(colorPreset)) return { run: () => ({ error: `Invalid color preset: ${colorPreset}` }) }
+        return { run: () => {
+          if (displayName !== undefined) label.name = displayName
+          if (colorPreset !== undefined) label.colorPreset = colorPreset
+          return { output: { ...label } }
+        } }
+      },
+    },
+    update_message_labels: {
+      accepts: MODIFY_MESSAGE_LABELS,
+      plan: (args) => {
+        const messageId = text(args["messageId"])
+        if (messageId === undefined) return { run: () => ({ error: "messageId is required" }) }
+        const message = threads.flatMap((thread) => thread.messages).find((one) => one.id === messageId)
+        if (message === undefined) return missing
+        const add = list(args["addLabelIds"])
+        const remove = list(args["removeLabelIds"])
+        if (add.length === 0 && remove.length === 0) return { run: () => ({ error: "addLabelIds or removeLabelIds is required" }) }
+        const unknown = [...add, ...remove].find((id) => labelById(id) === undefined)
+        if (unknown !== undefined) return { run: () => ({ error: `Invalid label: ${unknown}` }) }
+        const forbidden = [...add, ...remove].find((id) => id === "TRASH" || id === "SPAM")
+        if (forbidden !== undefined) return { run: () => ({ error: `Invalid label: ${forbidden} cannot be set with update_message_labels` }) }
+        return { run: () => {
+          const both = new Set([...(message.labelIds ?? []), ...add])
+          for (const id of remove) both.delete(id)
+          message.labelIds = [...both]
+          return { output: { messageId, labelIds: [...message.labelIds] } }
+        } }
+      },
+    },
     label_thread: relabel(MODIFY_LABELS, (thread, ids) => {
-      for (const id of ids) if (!thread.labelIds.includes(id)) thread.labelIds.push(id)
+      for (const one of thread.messages) for (const id of ids) if (!(one.labelIds ?? []).includes(id)) (one.labelIds ??= []).push(id)
     }),
     unlabel_thread: relabel(MODIFY_LABELS, (thread, ids) => {
-      thread.labelIds = thread.labelIds.filter((id) => !ids.includes(id))
+      for (const one of thread.messages) one.labelIds = (one.labelIds ?? []).filter((id) => !ids.includes(id))
     }),
     trash_thread: {
       accepts: TRASH_SCOPES,
@@ -287,7 +408,7 @@ export const makeGmail = (): FakeGmail => {
         return {
           ask: { message: `**${thread.messages[0]?.subject ?? ""}**  \nMove this thread to Trash`, destructive: true, verb: "to move this thread to Trash" },
           run: () => {
-            thread.labelIds = [...thread.labelIds.filter((id) => id !== "INBOX"), "TRASH"]
+            for (const one of thread.messages) one.labelIds = [...(one.labelIds ?? []).filter((id) => id !== "INBOX" && id !== "TRASH"), "TRASH"]
             return { output: {} }
           },
         }
@@ -299,7 +420,7 @@ export const makeGmail = (): FakeGmail => {
         const thread = threadOf(args)
         if (thread === undefined) return missing
         return { run: () => {
-          thread.labelIds = [...thread.labelIds.filter((id) => id !== "TRASH"), ...thread.labelIds.includes("INBOX") ? [] : ["INBOX"]]
+          for (const one of thread.messages) one.labelIds = (one.labelIds ?? []).filter((id) => id !== "TRASH")
           return { output: {} }
         } }
       },
@@ -331,6 +452,27 @@ export const makeGmail = (): FakeGmail => {
         } }
       },
     },
+    list_drafts: {
+      accepts: LIST_DRAFT_SCOPES,
+      plan: (args) => ({
+        run: () => {
+          const terms = (text(args["query"]) ?? "").split(/\s+/).filter(Boolean)
+          const matching = drafts.filter((draft) => terms.every((term) => draftMatches(draft, term)))
+          const size = Math.min(typeof args["pageSize"] === "number" ? args["pageSize"] : 20, 50)
+          const from = Number(text(args["pageToken"]) ?? "0") || 0
+          const slice = matching.slice(from, from + size)
+          const full = args["view"] === "DRAFT_VIEW_FULL"
+          return { output: {
+            drafts: slice.map((draft) => ({
+              id: draft.id, threadId: draft.threadId, toRecipients: draft.to, ccRecipients: draft.cc, bccRecipients: draft.bcc,
+              date: "2026-08-12T10:00:00Z",
+              ...(full ? { subject: draft.subject, plaintextBody: draft.body } : {}),
+            })),
+            ...(from + size < matching.length ? { nextPageToken: String(from + size) } : {}),
+          } }
+        },
+      }),
+    },
     send_message: never,
     reply: never,
     forward: never,
@@ -339,9 +481,10 @@ export const makeGmail = (): FakeGmail => {
     tools,
     threads: () => threads,
     add: (thread) => {
-      threads.push(thread)
+      threads.push(asThread(thread))
     },
     drafts: () => drafts,
+    labels: () => labels.map((one) => ({ ...one })),
     lose: (message, attachment) => {
       lost.add(`${message}/${attachment}`)
     },

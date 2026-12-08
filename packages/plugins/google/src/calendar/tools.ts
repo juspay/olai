@@ -8,9 +8,10 @@
  * anything reaches Google; any other unknown key never reaches Google either.
  */
 
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
-import { described, optional, page, refused, tool } from "../service.ts"
+import { Refused } from "../calls.ts"
+import { described, optional, own, page, refused, tool } from "../service.ts"
 
 
 /** The permissions each kind of tool accepts, from the foot of its page. */
@@ -19,6 +20,14 @@ export const READ_EVENTS = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.events.readonly",
   "https://www.googleapis.com/auth/calendar.readonly",
+]
+/** `suggest_time`'s own foot. */
+const SUGGEST_EVENTS = [
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.events.freebusy",
+  "https://www.googleapis.com/auth/calendar.freebusy",
 ]
 export const READ_CALENDARS = [
   "https://www.googleapis.com/auth/calendar",
@@ -31,6 +40,10 @@ export const READ_CALENDARS = [
 export const TIMES = "Times are the person's local time with no UTC offset and no trailing Z, such as 2026-08-12T10:00:00; give an offset only if the person stated one. A time zone the person named goes in `zone` as an IANA name, such as Europe/Zurich; otherwise leave `zone` out and Google uses the person's own."
 
 const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2})?$/
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** A plain email address, as Google's pages ask for guests. */
+export const EMAIL = described("An email address.").check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/))
 
 export const fields = {
   calendar: Schema.optionalKey(described("The calendar's id, an email address from google_calendar_list. Default: the person's primary calendar.").check(Schema.isMinLength(1))),
@@ -105,5 +118,47 @@ export const readTools = [
     google: "search_events",
     accepts: READ_EVENTS,
     args: (input) => ({ query: input.text, ...optional("pageSize", input.max), ...optional("pageToken", input.page) }),
+  }),
+  own({
+    name: "calendar_suggest",
+    title: "Find a free time",
+    description: `Suggest times when every guest is free, up to \`max\` of them, each at least \`minutes\` long, inside the window from \`start\` to \`end\`. Guests whose calendar Google cannot check are answered in \`omittedAttendees\`. To list what is already booked, use google_calendar_events. ${TIMES}`,
+    schema: Schema.Struct({
+      guests: Schema.Array(EMAIL).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "The people to find a free time for, 1 to 50 email addresses." }),
+      start: fields.time("The window's start"),
+      end: fields.time("The window's end"),
+      zone: fields.zone,
+      minutes: Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 1440 })).annotate({ description: "How long the meeting lasts, in minutes, 1 to 1440; 30 when left out." })),
+      fromHour: Schema.optionalKey(described("The earliest hour of the day to meet, HH:mm, such as 09:00.").check(Schema.isPattern(HOUR))),
+      toHour: Schema.optionalKey(described("The latest hour of the day to meet, HH:mm, such as 17:00.").check(Schema.isPattern(HOUR))),
+      skipWeekends: Schema.optionalKey(Schema.Boolean.annotate({ description: "Leave Saturday and Sunday out when true." })),
+      max: Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 20 })).annotate({ description: "At most this many times, 1 to 20." })),
+    }),
+    mutates: false,
+    call: (input, context) => {
+      if (!(new Date(input.end).getTime() > new Date(input.start).getTime())) {
+        return Effect.fail(new Refused("`end` must be after `start`"))
+      }
+      const preferences = {
+        ...optional("startHour", input.fromHour),
+        ...optional("endHour", input.toHour),
+        ...optional("excludeWeekends", input.skipWeekends),
+        ...optional("pageSize", input.max),
+      }
+      return context.google.call({
+        host: context.service.host,
+        name: "suggest_time",
+        arguments: {
+          attendeeEmails: input.guests,
+          startTime: input.start,
+          endTime: input.end,
+          ...optional("timeZone", input.zone),
+          ...optional("durationMinutes", input.minutes),
+          ...(Object.keys(preferences).length === 0 ? {} : { preferences }),
+        },
+        accepts: SUGGEST_EVENTS,
+        service: context.service.label,
+      })
+    },
   }),
 ]
