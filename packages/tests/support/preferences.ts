@@ -17,6 +17,8 @@
  * what is here is only the way in.
  */
 
+import { TESTID } from "@olai/bundle/testids";
+import { selector } from "@olai/web/testlib";
 import type { Page } from "playwright";
 
 import {
@@ -70,6 +72,16 @@ export const showPreferences = async (page: Page): Promise<void> => {
  *  body, so it is read off the whole window. */
 export const prefRow = (world: OlaiWorld, pref: string) =>
   world.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", pref)}`);
+
+/** A PROMOTED YES/NO PREFERENCE PRESSED ONCE: its switch, the plugins panel's
+ *  own knob drawn in the row. The preferences' own step and a plugin's step
+ *  that must wait out what the flip starts both press it this way. */
+export const flipPreference = async (world: OlaiWorld, pref: string): Promise<void> => {
+  await showPreferences(world.page);
+  const flip = prefRow(world, pref).locator(selector(TESTID.pluginKnob)).getByRole("switch");
+  await flip.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await world.press(flip);
+};
 
 /** What that row says the choice in force MEANS. Read by the theme steps too,
  *  for the promise the retired header pill used to keep. */

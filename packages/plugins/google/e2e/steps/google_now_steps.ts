@@ -13,6 +13,7 @@ import * as assert from "node:assert"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { flipPreference } from "@olai/tests/harness/preferences.ts"
 import { Given, Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { isoDayOf } from "@olai/web/testlib"
@@ -41,20 +42,16 @@ Given("the Google setting {string} is {string}", async function (this: OlaiWorld
   else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", [key]: value } })
   const was = restartsIn(this)
   this.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
-  if (before === value) {
-    restartsSeen.set(this, was)
-    return
-  }
+  if (before === value) return
   await backAfter(this, was)
 })
 
-/** A GOOGLE SETTING CHANGED IN THE PREFERENCES restarts the row the same way,
- *  and while the tab follows it the plugin card is up and takes no key: so a
- *  key pressed next (closing the preferences) waits for the row to be back,
- *  and for the card to be down. */
-Then("the Google row is back after its restart, and the plugin card is down", async function (this: OlaiWorld) {
-  const was = restartsSeen.get(this)
-  assert.ok(was !== undefined, "no Google restart was counted from in this scenario")
+/** A GOOGLE SWITCH FLIPPED IN THE PREFERENCES restarts the row, and the plugin
+ *  card is up while the tab follows. The step ends once the row is back and
+ *  the card is down, which is when a person's next key is taken. */
+When("I flip the Google preference {string}", async function (this: OlaiWorld, id: string) {
+  const was = restartsIn(this)
+  await flipPreference(this, id)
   await backAfter(this, was)
   await this.connectionLive("the plugin card to come down after the Google row restarted")
 })
@@ -62,8 +59,6 @@ Then("the Google row is back after its restart, and the plugin card is down", as
 const RESTART = `config change restarts row \\"google\\"`
 const serverLines = (world: OlaiWorld) => world.serverLog.text.split("\n")
 const restartsIn = (world: OlaiWorld) => serverLines(world).filter((line) => line.includes(RESTART)).length
-/** How many restarts of the Google row this scenario has waited out. */
-const restartsSeen = new WeakMap<OlaiWorld, number>()
 /** Until the server's log says one more restart than `was`, and after the
  *  newest one the open tab says its readout is live again. */
 const backAfter = async (world: OlaiWorld, was: number) => {
@@ -73,7 +68,6 @@ const backAfter = async (world: OlaiWorld, was: number) => {
     const at = all.findLastIndex((line) => line.includes(RESTART))
     return all.slice(at + 1).some((line) => line.includes(`message="readout changed"`) && line.includes(" to=live"))
   }, "the open tab's readout to be live again after the Google row restarted")
-  restartsSeen.set(world, restartsIn(world))
 }
 
 /** THE SCRIPTED AGENT'S ANSWER for Now's next sort, from this plugin's own

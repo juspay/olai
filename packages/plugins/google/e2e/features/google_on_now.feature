@@ -53,7 +53,7 @@ Feature: Mail and Calendar from Google on the Now page
 
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Switched on, the agent is handed the unread mail and today's events in one look, and the invitation is marked
-    When I flip the preference "plugin-google-now"
+    When I flip the Google preference "plugin-google-now"
     Then file "_olai/Settings.olai" has namespace "google" setting "now" as "yes"
     When I press Escape on the preferences
     And I pick "Claude Code" to sort Now
@@ -157,16 +157,14 @@ Feature: Mail and Calendar from Google on the Now page
     When I pick "Claude Code" to sort Now
     Then the agent's newest sort lists "worktop quote, kitchen plans" under "Mail"
     And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    When I flip the preference "plugin-google-mail"
+    When I flip the Google preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "no"
-    And the Google row is back after its restart, and the plugin card is down
     When I press Escape on the preferences
     And I refresh Now
     Then the agent was asked to sort Now 2 times
     And the agent's newest sort lists nothing under "Mail"
     And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    When I flip the preference "plugin-google-mail"
-    Then the Google row is back after its restart, and the plugin card is down
+    When I flip the Google preference "plugin-google-mail"
     And I press Escape on the preferences
     And I refresh Now
     Then the agent was asked to sort Now 3 times
@@ -200,7 +198,7 @@ Feature: Mail and Calendar from Google on the Now page
     # The switch is pressed once it reads what the file says: pressed while
     # it still read the default, it would turn the setting on again.
     And the preference "plugin-google-now" shows "yes"
-    When I flip the preference "plugin-google-now"
+    When I flip the Google preference "plugin-google-now"
     Then file "_olai/Settings.olai" has namespace "google" setting "now" as "no"
     When I press Escape on the preferences
     And I note the fake Google's calls

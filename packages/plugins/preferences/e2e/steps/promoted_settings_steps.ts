@@ -17,7 +17,7 @@ import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { TESTID } from "@olai/tests/harness/testids.ts";
-import { showPreferences } from "@olai/tests/harness/preferences.ts";
+import { flipPreference, showPreferences } from "@olai/tests/harness/preferences.ts";
 import { selector } from "@olai/web/testlib";
 import { attr, POLL_TIMEOUT, PREFS_ROW, PREFS_SCOPE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
