@@ -1,11 +1,11 @@
 /**
  * THE NOW PAGE — the heading, the agent's line, and what is waiting.
  *
- * With an agent picked or a dashboard stored, the page is the dashboard the
- * agent composed, drawn by the widget kit, inside a frame that is olai's own
- * and only counts: per list, how many lines waiting on your answer no widget
- * shows above it, and how many other lines no widget shows under it. With
- * neither, it is a heading per source with its plain list.
+ * With an agent picked, the page is the dashboard the agent composed, drawn
+ * by the widget kit, inside a frame that is olai's own and only counts: per
+ * list, how many lines waiting on your answer no widget shows above it, and
+ * how many other lines no widget shows under it. With none, whatever
+ * dashboard is stored, it is a heading per source with its plain list.
  */
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
 import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
