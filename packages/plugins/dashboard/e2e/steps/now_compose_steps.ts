@@ -61,7 +61,7 @@ Then("Now's widgets are {string}", async function (this: OlaiWorld, wanted: stri
 /** The kinds in one place of the board (top, main or side), in the agent's order. */
 Then("Now's {word} holds {string}", async function (this: OlaiWorld, seat: string, wanted: string) {
   const want = wanted.split(",").map((one) => one.trim());
-  const cells = this.wholeWindow().locator(`${NOW_PAGE} [data-widget][data-seat="${seat}"]`);
+  const cells = this.wholeWindow().locator(`${NOW_PAGE} [data-widget]${attr("data-seat", seat)}`);
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
     seen = (await cells.evaluateAll((all) => all.map((one) => ({
@@ -82,7 +82,7 @@ Then("Now shows no widget", async function (this: OlaiWorld) {
 /** The labels of the lines widget `n` (from 1) holds, in order. */
 Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: number, labels: string) {
   const want = labels.split(",").map((one) => one.trim());
-  const widget = this.wholeWindow().locator(`${WIDGET}[data-at="${n - 1}"]`);
+  const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
   await this.waitUntil(async () =>
     JSON.stringify((await widget.locator(".wk-label").allInnerTexts()).map(oneLine)) === JSON.stringify(want),
   `widget ${n} on Now to hold ${labels}`);
@@ -90,7 +90,7 @@ Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: n
 
 /** ...and the words in it (a headline, a reason, a caption, a count). */
 Then("widget {int} on Now says {string}", async function (this: OlaiWorld, n: number, said: string) {
-  const widget = this.wholeWindow().locator(`${WIDGET}[data-at="${n - 1}"]`);
+  const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
   // The words as read, whatever case a stylesheet draws them in.
   await this.waitUntil(async () => oneLine(await widget.innerText()).toLowerCase().includes(said.toLowerCase()), `widget ${n} on Now to say ${said}`);
 });
@@ -139,8 +139,8 @@ Then("Now's tile {string} is marked {string}", async function (this: OlaiWorld, 
 
 /** Two widgets side by side, or one above the other, read off where they are. */
 const boxes = async (world: OlaiWorld, a: number, b: number) => {
-  const one = await world.wholeWindow().locator(`${WIDGET}[data-at="${a - 1}"]`).boundingBox();
-  const two = await world.wholeWindow().locator(`${WIDGET}[data-at="${b - 1}"]`).boundingBox();
+  const one = await world.wholeWindow().locator(`${WIDGET}${attr("data-at", String(a - 1))}`).boundingBox();
+  const two = await world.wholeWindow().locator(`${WIDGET}${attr("data-at", String(b - 1))}`).boundingBox();
   assert.ok(one && two, "both widgets to be drawn");
   return { one, two };
 };
