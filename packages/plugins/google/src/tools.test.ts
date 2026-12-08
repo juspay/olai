@@ -4,7 +4,8 @@ import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect"
 import { EVENTS, type Session, session } from "./google.testlib.ts"
 import type { Poster } from "./post.ts"
 import { type Service, tool } from "./service.ts"
-import { makeTools, STOPPED } from "./tools.ts"
+import { SAID } from "./questions.ts"
+import { ASKED, makeTools, STOPPED } from "./tools.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -66,4 +67,37 @@ test("a reply is Google's answer read once, plus the word its story reads", asyn
     return yield* live.call(undefined as never, { title: "order the worktop" } as never)
   })))
   expect(reply).toMatchObject({ google: "calendar_create", summary: "order the worktop" })
+})
+
+const WITH_GUEST: Service = {
+  ...SERVICE,
+  tools: [tool({
+    name: "calendar_create",
+    title: "Add an event",
+    description: "test",
+    schema: Schema.Struct({ title: Schema.String }),
+    mutates: true,
+    google: "create_event",
+    accepts: [EVENTS],
+    args: (input) => ({ summary: input.title, startTime: "2026-08-12T10:00:00", endTime: "2026-08-12T10:30:00", attendees: [{ email: "bob@olai.example.com" }] }),
+  })],
+}
+
+test("a call Google asks about is no failure: the reply names the question and tells the agent to stop; the same call again names the same question", async () => {
+  const one = await session()
+  opened.push(one)
+  const [first, again] = await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const [live] = yield* makeTools(one.google, one.saved, [WITH_GUEST])
+    if (live === undefined || live.kind !== "surface") throw new Error("no tool")
+    const first = yield* live.call(undefined as never, { title: "order the worktop" } as never)
+    const again = yield* live.call(undefined as never, { title: "order the worktop" } as never)
+    return [first, again] as const
+  })))
+  const question = one.google.current()[0]?.id
+  expect(question).toBeDefined()
+  expect(first).toEqual({ google: ASKED, question, tool: "google_calendar_create", said: SAID.asked })
+  expect(again).toEqual({ google: ASKED, question, tool: "google_calendar_create", said: SAID.waiting })
+  expect(SAID.asked).toContain("Stop here and end your turn")
+  expect(one.google.current()).toHaveLength(1)
+  expect(one.fake.calendar.events().filter((event) => event.id.startsWith("created-"))).toHaveLength(0)
 })

@@ -10,7 +10,7 @@ import { existsSync, readdirSync } from "node:fs"
 import { afterEach, expect, test } from "bun:test"
 import { Effect } from "effect"
 
-import { reply, refusal, type Session, toolCaller } from "./google.testlib.ts"
+import { reply, asked, refusal, type Session, toolCaller } from "./google.testlib.ts"
 import { forgetOnChange, makeHeld } from "./connection.ts"
 import { NOT_SEEN } from "./mail/attachment.ts"
 import { mail } from "./mail/index.ts"
@@ -40,7 +40,7 @@ test("a changed connection forgets labels, seen attachments, saved files and que
   reply(await call("mail_label", { thread: "t-quote", add: ["waiting"] }))
   reply(await call("mail_thread", { thread: "t-quote" }))
   const saved = reply(await call("mail_attachment", { message: "m-quote", attachment: "att-quote" }))
-  expect(refusal(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
+  expect(asked(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
   expect(one.google.current()).toHaveLength(1)
   expect(existsSync(saved["path"] as string)).toBe(true)
 

@@ -68,7 +68,7 @@ const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<v
     if (plan.remove.length > 0) {
       yield* Effect.mapError(
         gmail(context, "unlabel_thread", { threadId: thread, labelIds: plan.remove }, ACCEPTS.label),
-        (refused) => plan.add.length > 0 ? new Refused(`the labels were added, but removing failed: ${refused.reason}`, refused.about) : refused,
+        (refused) => plan.add.length > 0 ? new Refused(`the labels were added, but removing failed: ${refused.reason}`, refused.about, refused.question) : refused,
       )
     }
   })

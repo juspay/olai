@@ -18,8 +18,9 @@ import type { Effect } from "effect"
 import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
 
 import { TESTID } from "../testids.ts"
-import type { Question } from "../wire.ts"
-import { pressing } from "./Row.tsx"
+import { plural } from "../lines.ts"
+import type { Account, Question, ServerRefusal } from "../wire.ts"
+import { connectNeeded, pressing } from "./Row.tsx"
 
 export interface QuestionClient {
   readonly procedures: {
@@ -31,11 +32,18 @@ export interface QuestionClient {
   }
 }
 
-/** Whether a question still waits for the person: none chosen yet. */
-export const questionsNeedYou = (questions: ReadonlyArray<Question>): boolean =>
-  questions.some((question) => question.chosen === null)
+/** WHAT THE ROW NEEDS, in the Plugins panel's few words, or nothing: a press
+ *  of Connect, a service Google refuses, or questions nobody has answered. */
+export const rowNeeds = (account: Account, refusals: ReadonlyArray<ServerRefusal>, questions: ReadonlyArray<Question>): string | null => {
+  if (connectNeeded(account)) return account.status === "absent" ? "Connect" : "Reconnect"
+  if (refusals.length > 0) return `Google refused ${refusals.map((refusal) => refusal.service).join(", ")}`
+  const waiting = questions.filter((question) => question.chosen === null).length
+  return waiting === 0 ? null : plural(waiting, "question")
+}
 
-function OneQuestion(props: { readonly question: Question; readonly client: QuestionClient }) {
+/** ONE OF GOOGLE'S QUESTIONS with its buttons, drawn on the Google line and
+ *  under the call it stopped alike. */
+export function OneQuestion(props: { readonly question: Question; readonly client: QuestionClient }) {
   const { refused, busy, press } = pressing()
   const chosenLabel = () => {
     const chosen = props.question.chosen

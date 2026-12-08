@@ -44,7 +44,7 @@ The **Plugins** entry, the panel and its switches go.[^serve]
 
 [^chevron]: A plugin with nothing to show has no arrow, and keeps the space so that the names line up.
 
-[^words]: The words that can stand beside a name are `Failed`, `Can't start`, `Starting…`, `Needs approval`, `Failed in this tab`, `Starting in this tab` and `Needs setup`. Each one appears on the line, and the plugin's details spell out the whole sentence behind it. Both are in the closed block at the foot of this page.
+[^words]: The words that can stand beside a name are `Failed`, `Can't start`, `Starting…`, `Needs approval`, `Failed in this tab` and `Starting in this tab` — and, where a plugin is running but waiting on you, the few words that plugin writes itself, such as `Needs a look` or `Not installed`. Each one appears on the line, and the plugin's details spell out the whole sentence behind it. Both are in the closed block at the foot of this page.
 
 [^groups]: A heading reads `5 on` where none is off. Every group except **Needs attention** starts closed, and a group you open stays open while the panel redraws. Pressing a switch opens the group that line is in, so a plugin that leaves **Needs attention** after a fix stays in view.
 
@@ -87,7 +87,7 @@ The **Plugins** entry, the panel and its switches go.[^serve]
 | `Needs approval` | the plugin's source code, for you to read and approve |
 | `Failed in this tab` | `In this tab: failed to start.` and the message, with **Try again** |
 | `Starting in this tab` | `In this tab: still starting (needs …).`, or `Not started in this tab yet.` |
-| `Needs setup` | the plugin's own sentence and its own button: Google asking you to connect an account, or an agent whose command line tool is not installed |
+| the plugin's own words | its own sentence and its own button: Google asking you to connect an account, or an agent whose command line tool is not installed |
 
 Where a plugin's browser part cannot be restarted on the spot, the details read `Reload the page to fix this. Save any unfinished edits first.` and offer **Reload** instead of **Try again**.
 

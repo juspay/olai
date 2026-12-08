@@ -7,7 +7,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
 
-import { reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
+import { reply, asked, refusal, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { calendar } from "./index.ts"
 
@@ -49,7 +49,7 @@ test("reading one event answers it; an event someone outside owns is a question 
   const { one, call } = await caller()
   const mine = reply(await call("calendar_event", { event: "measure-kitchen" }))
   expect((mine as { summary: string }).summary).toBe("measure the kitchen")
-  expect(refusal(await call("calendar_event", { event: "joiner-visit" }))).toBe(SAID.asked)
+  expect(asked(await call("calendar_event", { event: "joiner-visit" }))).toBe(SAID.asked)
   expect(one.google.current().map((question) => question.choices.map((choice) => choice.value)))
     .toEqual([["ALLOW_ONCE", "ALLOW_OWNER_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]])
 })

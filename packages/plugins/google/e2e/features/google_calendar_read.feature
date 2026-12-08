@@ -52,7 +52,7 @@ Feature: An agent reads the calendar, and Google's questions wait on the Google 
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_calendar_event" stands under the call
     When I open the plugins panel
     Then the plugins panel groups "google" under "Needs attention"
     And the Google line asks about "google_calendar_event" with the choices "Allow once | Always allow for this owner | Always allow this tool | Don't allow"
@@ -81,14 +81,14 @@ Feature: An agent reads the calendar, and Google's questions wait on the Google 
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_calendar_event" stands under the call
     When I open the plugins panel
     And I choose "Allow once" on the Google question about "google_calendar_event"
     Then the Google question about "google_calendar_event" shows "ALLOW_ONCE" chosen
     When I withdraw the choice on the Google question about "google_calendar_event"
     And I close the plugins panel
     And I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then the Google refused story says "still waiting for the person"
+    Then Google's question about "google_calendar_event" stands under the call
     And the fake Google received 1 get_event call
     And there should be no page errors
 
@@ -115,3 +115,48 @@ Feature: An agent reads the calendar, and Google's questions wait on the Google 
     When I open the plugins panel
     Then the Google row says no service was refused
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: After the plugin restarts, a call Google asked about says so quietly, and asking again brings a new question
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
+    Then Google's question about "google_calendar_event" stands under the call
+    When I open the plugins panel
+    And I switch the plugin "google" off
+    And I open the plugins panel
+    And I switch the plugin "google" on
+    Then the Google line reads connected
+    And every call Google asked about says Google asked before it ran
+    When I close the plugins panel
+    And I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
+    Then Google's question about "google_calendar_event" stands under the call
+    And the fake Google received 2 get_event calls
+    And there should be no page errors
+
+  @phone @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: On a phone the question stands under the call and is answered there
+    Given I open the app
+    When I tap the burger
+    And I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google row's sentence names "Connected as alice@olai.example.com"
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
+    Then Google's question about "google_calendar_event" stands under the call
+    When I choose "Allow once" under the call on Google's question about "google_calendar_event"
+    And I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
+    Then the Google calendar_event story says "fitting with the joiner · 2026-08-12 16:00"
+    And every call Google asked about says Google asked before it ran
+    And there should be no page errors
+

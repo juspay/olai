@@ -144,6 +144,13 @@ export const reply = (outcome: Result.Result<unknown, unknown>): Record<string, 
   return outcome.success as Record<string, unknown>
 }
 
+/** What a call Google asked about tells the agent (`said`), or why it was no such call. */
+export const asked = (outcome: Result.Result<unknown, unknown>): string => {
+  if (Result.isFailure(outcome)) return `refused: ${refusal(outcome)}`
+  const reply = outcome.success as Record<string, unknown>
+  return reply["google"] === "asked" && typeof reply["question"] === "string" && typeof reply["said"] === "string" ? reply["said"] : `not asked: ${JSON.stringify(reply)}`
+}
+
 /** A call's refusal sentence, a schema's message, or `it succeeded`. */
 export const refusal = (outcome: Result.Result<unknown, unknown>): string => {
   if (Result.isSuccess(outcome)) return "it succeeded"

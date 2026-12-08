@@ -81,6 +81,20 @@ export const pressing = () => {
   return { refused, busy, press }
 }
 
+/** GOOGLE REFUSING A SERVICE, one line each, in Google's own words: on the
+ *  Google line and in the header line's panel alike. */
+export function GoogleRefusals(props: { readonly refusals: Accessor<ReadonlyArray<ServerRefusal>> }) {
+  return (
+    <For each={props.refusals()}>
+      {(refusal) => (
+        <p class="text-label leading-relaxed text-alarm" data-testid={TESTID.googleServiceRefused} data-google-service={refusal.service}>
+          Google refused {refusal.service} (HTTP {refusal.status}): {refusal.message}
+        </p>
+      )}
+    </For>
+  )
+}
+
 export function GoogleRow(props: {
   readonly account: Accessor<Account>
   /** What Google refused a service with, in Google's own words. */
@@ -122,13 +136,7 @@ export function GoogleRow(props: {
     <div class="flex flex-col gap-1.5" data-testid={TESTID.googleRow} data-google-row={props.account().status}
       data-google-missing={props.account().missing.join(" ")}>
       <p class="text-label leading-relaxed text-muted">{said()}</p>
-      <For each={props.refusals()}>
-        {(refusal) => (
-          <p class="text-label leading-relaxed text-alarm" data-testid={TESTID.googleServiceRefused} data-google-service={refusal.service}>
-            Google refused {refusal.service} (HTTP {refusal.status}): {refusal.message}
-          </p>
-        )}
-      </For>
+      <GoogleRefusals refusals={props.refusals} />
       <Show when={props.account().status === "absent" && props.account().reason === null}>
         <p class="text-label leading-relaxed text-muted" data-testid={TESTID.googleRedirect} data-google-redirect={redirectFor(props.account(), window.location.origin)}>
           Register {redirectFor(props.account(), window.location.origin)} with Google as this client's redirect address.

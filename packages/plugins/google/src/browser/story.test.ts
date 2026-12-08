@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { storyOf } from "./story.ts"
+import { askedOf, storyOf } from "./story.ts"
 
 const at = (local: string) => ({ dateTime: `${local}+02:00`, timeZone: "Europe/Zurich" })
 const event = (summary: string, local: string) => ({ id: summary, summary, start: at(local), end: at(local) })
@@ -33,4 +33,12 @@ test("a refusal is its own sentence, and a reply it cannot read draws nothing", 
   expect(storyOf({ google: "calendar_events", events: "x" })).toBeNull()
   expect(storyOf({ google: "drive_read" })).toBeNull()
   expect(storyOf("text")).toBeNull()
+})
+
+test("a call Google asked about is read as its question and tool, and draws no story line of its own", () => {
+  const reply = { google: "asked", question: "q1", tool: "google_mail_trash", said: "Stop here." }
+  expect(askedOf(reply)).toEqual({ question: "q1", tool: "google_mail_trash" })
+  expect(storyOf(reply)).toBeNull()
+  expect(askedOf({ google: "asked", tool: "google_mail_trash" })).toBeNull()
+  expect(askedOf(result("calendar_events", { events: [] }))).toBeNull()
 })

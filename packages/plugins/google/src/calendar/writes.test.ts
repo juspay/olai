@@ -8,7 +8,7 @@ import { afterEach, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
 
 import { storyOf } from "../browser/story.ts"
-import { CALENDAR_LIST, reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
+import { CALENDAR_LIST, reply, asked, refusal, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { calendar } from "./index.ts"
 
@@ -37,7 +37,7 @@ test("an event with no guests is added with no question, holding the fields sent
 
 test("an event with a guest is a question with Google's choices, and nothing is added while it waits", async () => {
   const { one, call } = await caller()
-  expect(refusal(await call("calendar_create", WITH_GUEST))).toBe(SAID.asked)
+  expect(asked(await call("calendar_create", WITH_GUEST))).toBe(SAID.asked)
   expect(one.google.current()[0]?.choices.map((choice) => choice.label))
     .toEqual(["Allow once", "Always allow for these recipients", "Always allow this tool", "Don't allow"])
   expect(added(one)).toHaveLength(0)
@@ -50,7 +50,7 @@ test("Allow once, then the same call: exactly one event; a further identical cal
   expect(Result.isSuccess(await call("calendar_create", WITH_GUEST))).toBe(true)
   expect(added(one)).toHaveLength(1)
   expect(added(one)[0]?.attendees?.map((guest) => guest.email)).toEqual(["alice@olai.example.com", "bob@olai.example.com"])
-  expect(refusal(await call("calendar_create", WITH_GUEST))).toBe(SAID.asked)
+  expect(asked(await call("calendar_create", WITH_GUEST))).toBe(SAID.asked)
   expect(added(one)).toHaveLength(1)
 })
 
@@ -67,7 +67,7 @@ test("a yes, then the call with one argument changed: nothing added, the old que
   await call("calendar_create", WITH_GUEST)
   const old = one.google.current()[0]?.id
   await choose(one, "ALLOW_ONCE")
-  expect(refusal(await call("calendar_create", { ...WITH_GUEST, end: "2026-08-12T11:00:00" }))).toBe(SAID.asked)
+  expect(asked(await call("calendar_create", { ...WITH_GUEST, end: "2026-08-12T11:00:00" }))).toBe(SAID.asked)
   expect(added(one)).toHaveLength(0)
   expect(one.google.current().map((question) => [question.id, question.chosen])).toEqual([[old, "ALLOW_ONCE"], [expect.any(String), null]])
 })
@@ -77,7 +77,7 @@ test("a yes withdrawn before the agent calls again: nothing added, and the call 
   await call("calendar_create", WITH_GUEST)
   await choose(one, "ALLOW_ONCE")
   await Effect.runPromise(one.google.withdraw(one.google.current()[0]?.id ?? ""))
-  expect(refusal(await call("calendar_create", WITH_GUEST))).toBe(SAID.waiting)
+  expect(asked(await call("calendar_create", WITH_GUEST))).toBe(SAID.waiting)
   expect(added(one)).toHaveLength(0)
 })
 
@@ -104,7 +104,7 @@ test("changing a private event asks nothing; the event has the new fields and no
 test("changing an event that has guests is a question first, unchanged until the yes is used", async () => {
   const { one, call } = await caller()
   const change = { event: "cabinets-delivery", start: "2026-08-12T15:00:00", end: "2026-08-12T16:00:00" }
-  expect(refusal(await call("calendar_update", change))).toBe(SAID.asked)
+  expect(asked(await call("calendar_update", change))).toBe(SAID.asked)
   expect(one.fake.calendar.events().find((event) => event.id === "cabinets-delivery")?.start.dateTime).toBe("2026-08-12T14:00:00+02:00")
   await choose(one, "ALLOW_ONCE")
   reply(await call("calendar_update", change))
@@ -113,7 +113,7 @@ test("changing an event that has guests is a question first, unchanged until the
 
 test("delete always asks, offering only Allow once and Don't allow; the event is there until the yes is used", async () => {
   const { one, call } = await caller()
-  expect(refusal(await call("calendar_delete", { event: "measure-kitchen" }))).toBe(SAID.asked)
+  expect(asked(await call("calendar_delete", { event: "measure-kitchen" }))).toBe(SAID.asked)
   expect(one.google.current()[0]?.choices.map((choice) => choice.label)).toEqual(["Allow once", "Don't allow"])
   expect(one.fake.calendar.events().some((event) => event.id === "measure-kitchen")).toBe(true)
   await choose(one, "ALLOW_ONCE")

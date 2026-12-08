@@ -18,6 +18,8 @@ export const TESTID = {
   googleRow: "google-row",
   /** A button on that line: `data-google-action` is `connect` or `disconnect`. */
   googleAction: "google-action",
+  /** THE HEADER LINE'S OWN PANEL, opened from it while Google asks or refuses. */
+  googlePanel: "google-panel",
   /** The sentence a press came back with. */
   googleRefused: "google-refused",
   /** GOOGLE REFUSED A SERVICE, in Google's own words: `data-google-service` is

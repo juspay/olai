@@ -10,6 +10,13 @@ import { isRecord } from "../json.ts"
 import { driveStory } from "../drive/story.ts"
 import { mailStory } from "../mail/story.ts"
 
+/** A CALL GOOGLE ASKED ABOUT (`../tools.ts`): which question stopped it, and
+ *  olai's tool name; `null` for any other reply. */
+export const askedOf = (reply: unknown): { readonly question: string; readonly tool: string } | null =>
+  isRecord(reply) && reply["google"] === "asked" && typeof reply["question"] === "string" && typeof reply["tool"] === "string"
+    ? { question: reply["question"], tool: reply["tool"] }
+    : null
+
 export const storyOf = (reply: unknown): Story | null => {
   if (!isRecord(reply)) return null
   const detail = reply["detail"]

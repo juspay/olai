@@ -43,7 +43,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_mail_thread with {\"thread\":\"t-joiner\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_mail_thread" stands under the call
     When I open the plugins panel
     Then the Google line asks about "google_mail_thread" with the choices "Allow once | Always allow for this owner | Always allow this tool | Don't allow"
     And the Google question about "google_mail_thread" shows Google's words "fitting date"

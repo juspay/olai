@@ -87,6 +87,12 @@ Then("the Google row says no service was refused", async function (this: OlaiWor
   await this.waitUntil(async () => (await said.count()) === 0, "no service refused on the Google row")
 })
 
+/** The few words the Plugins panel shows beside a row's name, here the row's own `needs`. */
+Then("the plugins panel's {string} row says {string}", async function (this: OlaiWorld, plugin: string, words: string) {
+  const status = this.pluginsPanel().locator(`${attr("data-pref", `plugin-${plugin}`)} .plugins-status`).first()
+  await this.waitUntil(async () => (await status.count()) === 1 && (await status.innerText()).trim() === words, `the ${plugin} row to say ${JSON.stringify(words)}`)
+})
+
 Then("the Google row offers the {word} action", async function (this: OlaiWorld, action: string) {
   await (await rowButton(this, action)).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })

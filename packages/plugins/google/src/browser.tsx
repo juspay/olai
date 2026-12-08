@@ -22,10 +22,10 @@ import type {} from "olai-plugin-layout/slots"
 import type {} from "olai-plugin-chat/slots"
 import type {} from "olai-plugin-plugin-inspector/slots"
 
-import { GoogleQuestions, type QuestionClient, questionsNeedYou } from "./browser/Questions.tsx"
+import { GoogleQuestions, type QuestionClient, rowNeeds } from "./browser/Questions.tsx"
 import { GoogleReadout } from "./browser/Readout.tsx"
 import { GoogleWake } from "./browser/Wake.tsx"
-import { connectNeeded, type GoogleClient, GoogleRow } from "./browser/Row.tsx"
+import { type GoogleClient, GoogleRow } from "./browser/Row.tsx"
 import { googleSaid } from "./browser/said.ts"
 import { story } from "./browser/story.tsx"
 import { type Account, GOOGLE_UNCONNECTED, name, NO_QUESTIONS, NO_REFUSALS, type Question, type ServerRefusal, surface } from "./wire.ts"
@@ -67,8 +67,8 @@ export default definePlugin({
 
     yield* slots.register("app.header", {
       place: "cluster",
-      body: () => <GoogleReadout app={bar} account={owned.account} />,
-      status: () => googleSaid(owned.account()),
+      body: () => <GoogleReadout app={bar} account={owned.account} questions={owned.questions} refusals={owned.refusals} client={client} />,
+      status: () => googleSaid(owned.account(), owned.questions(), owned.refusals()),
     })
 
     /** A CONVERSATION'S **Alert on new mail** switch, and the mark on what the
@@ -106,13 +106,13 @@ export default definePlugin({
     )
 
     /** THE STORY LINE under each call of this plugin's tools in a conversation. */
-    yield* slots.register("tool.reply", { fileOf: () => null, story })
+    yield* slots.register("tool.reply", { fileOf: () => null, story: story(owned.questions, client) })
 
-    /** THE ROW'S OWN FACE: filed under **Needs attention** while a press of
-     *  Connect is what the account needs, Google refuses a service, or a
-     *  question of Google's waits for an answer. */
+    /** THE ROW'S OWN FACE: filed under **Needs attention**, in its own few
+     *  words, while a press of Connect is what the account needs, Google
+     *  refuses a service, or a question of Google's waits for an answer. */
     yield* slots.register("plugins.row", {
-      needs: () => connectNeeded(owned.account()) || owned.refusals().length > 0 || questionsNeedYou(owned.questions()),
+      needs: () => rowNeeds(owned.account(), owned.refusals(), owned.questions()),
       body: () => (
         <div class="flex flex-col gap-2">
           <GoogleRow account={owned.account} refusals={owned.refusals} client={client} />

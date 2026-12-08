@@ -129,7 +129,7 @@ Feature: The Google line signs in, and the header says whose account it is
     And the node agent's fold is ready
     Then the Google mail alert is off for this conversation
     When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_calendar_event" stands under the call
     When I open the plugins panel
     Then the plugins panel groups "google" under "Needs attention"
     When I switch the plugin "google" off
@@ -161,7 +161,7 @@ Feature: The Google line signs in, and the header says whose account it is
     Then the Google mail_attachment story says "quote.pdf"
     And the Google plugin holds 1 saved file
     When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_mail_trash" stands under the call
     When I open the plugins panel
     Then the Google line holds 1 question
     When I press Disconnect in the Google row

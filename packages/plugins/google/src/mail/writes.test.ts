@@ -12,7 +12,7 @@ import { afterEach, expect, test } from "bun:test"
 import { Effect } from "effect"
 
 import { storyOf } from "../browser/story.ts"
-import { refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
+import { asked, refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { mail } from "./index.ts"
 import { MODIFY } from "./tools.ts"
@@ -69,7 +69,7 @@ test("a label that does not exist refuses the write before anything is sent, and
 
 test("Trash is always a question with no always-allow; the thread stays in the inbox until the yes is used", async () => {
   const { one, call } = await caller(asMail)
-  expect(refusal(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
+  expect(asked(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
   expect(one.google.current().map((question) => question.choices.map((choice) => choice.value))).toEqual([["ALLOW_ONCE", "DENY_ONCE"]])
   expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
   await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
@@ -83,8 +83,8 @@ test("Trash is always a question with no always-allow; the thread stays in the i
 
 test("Trash for two threads is two questions; each answer moves its own thread, and neither is lost", async () => {
   const { one, call } = await caller(asMail)
-  expect(refusal(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
-  expect(refusal(await call("mail_trash", { thread: "t-plans" }))).toBe(SAID.asked)
+  expect(asked(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
+  expect(asked(await call("mail_trash", { thread: "t-plans" }))).toBe(SAID.asked)
   const [forA, forB] = one.google.current()
   expect(one.google.current()).toHaveLength(2)
   await Effect.runPromise(one.google.answer(forA!.id, "ALLOW_ONCE"))

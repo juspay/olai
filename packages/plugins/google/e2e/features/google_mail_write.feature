@@ -38,7 +38,7 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Moving a thread to Trash waits for the person's yes, which offers no always-allow
     When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_mail_trash" stands under the call
     And the fake mailbox thread "t-delivery" carries the labels "INBOX"
     When I open the plugins panel
     Then the Google line asks about "google_mail_trash" with the choices "Allow once | Don't allow"
@@ -84,9 +84,9 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Two threads sent to Trash are two questions on the line; one is answered, one dismissed
     When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
-    Then the Google refused story says "Google asked the person to confirm this call"
+    Then Google's question about "google_mail_trash" stands under the call
     When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-plans\"}"
-    Then the conversation has 2 Google refused stories
+    Then the conversation has 2 Google asked stories
     When I open the plugins panel
     Then the Google line holds 2 questions
     When I choose "Allow once" on the Google question that says "cabinets delivery"

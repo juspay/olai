@@ -81,8 +81,8 @@ export interface Asking {
 /** The sentences a call can be refused with, so tests and faces read one spelling. */
 export const SAID = {
   noAccount: "No Google account is connected. The person connects one on the Google line in olai's Plugins panel.",
-  asked: "Google asked the person to confirm this call before it runs. They answer on the Google line in olai's Plugins panel; once they have, make the same call again with the same arguments.",
-  waiting: "Google's question about this call is still waiting for the person on the Google line in olai's Plugins panel. Make the same call again once they have answered it.",
+  asked: "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn; once they have answered, make the same call again with the same arguments.",
+  waiting: "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn; once they have answered, make the same call again with the same arguments.",
   tooMany: `${MAX_QUESTIONS} of Google's questions are already waiting for the person on the Google line in olai's Plugins panel. Ask them to answer those first.`,
   expired: "Google did not accept olai's sign-in for this call. The person presses Reconnect on the Google line in olai's Plugins panel.",
   slow: "The file took longer than five minutes to arrive from Google, so olai stopped and saved nothing.",
@@ -114,8 +114,12 @@ export class Refused {
   /** `call` when Google answered this one call with an error (a thread it does
    *  not hold, a value it would not take): the same call on something else may
    *  still work. Every other refusal (no account, no permission, Google out of
-   *  reach, the plugin stopping) would refuse the next call too. */
-  constructor(readonly reason: string, readonly about: "call" | "all" = "all") {}
+   *  reach, the plugin stopping) would refuse the next call too.
+   *
+   *  `question` is the id of Google's question that stopped the call: nothing
+   *  failed, and the tool's reply says so (`./tools.ts`). A tool making several
+   *  calls stops at it all the same. */
+  constructor(readonly reason: string, readonly about: "call" | "all" = "all", readonly question?: string) {}
 }
 
 interface Waiting {
@@ -246,8 +250,9 @@ export const makeGoogle = (inputs: {
           publish()
           return Effect.fail(new Refused(SAID.tooMany))
         }
+        const id = `q${++minted}`
         waiting.push({
-          id: `q${++minted}`,
+          id,
           asking,
           key,
           message: answer.asked.message,
@@ -257,7 +262,7 @@ export const makeGoogle = (inputs: {
           chosen: null,
         })
         publish()
-        return Effect.fail(new Refused(SAID.asked))
+        return Effect.fail(new Refused(SAID.asked, "all", id))
       }
       case "rejected":
         rejectedBy(asking.host, { service: asking.service, status: answer.status, message: answer.message })
@@ -283,7 +288,7 @@ export const makeGoogle = (inputs: {
       const key = callKey(asking)
       const held = waiting.find((one) => one.key === key)
       if (held !== undefined) {
-        if (held.chosen === null) return yield* Effect.fail(new Refused(SAID.waiting))
+        if (held.chosen === null) return yield* Effect.fail(new Refused(SAID.waiting, "all", held.id))
         // CARRIED, AND SPENT: the question leaves before the call goes out, so
         // two identical calls in flight cannot both carry the one answer.
         drop(held)
