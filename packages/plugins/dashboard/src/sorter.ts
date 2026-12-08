@@ -318,8 +318,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
    *  connection cut the call. A press already taken is answered with its own
    *  answer, waiting for it if it is still being made, and starts nothing.
    *  The work runs apart from the call ({@link SorterDeps.detach}), so a call
-   *  that goes leaves the press to finish. The newest {@link PRESSES_KEPT}
-   *  presses are kept: a call is made again within one reconnection. */
+   *  that goes leaves the press to finish, and the answer is however the work
+   *  ended: a work that dies ends every call waiting on it with that defect.
+   *  The newest {@link PRESSES_KEPT} presses are kept: a call is made again
+   *  within one reconnection. */
   const presses = new Map<string, Deferred.Deferred<string | null>>()
   const pressed = (press: string, work: Effect.Effect<string | null>): Effect.Effect<string | null> =>
     Effect.suspend(() => {
@@ -328,7 +330,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       const answer = Deferred.makeUnsafe<string | null>()
       presses.set(press, answer)
       if (presses.size > PRESSES_KEPT) presses.delete(presses.keys().next().value!)
-      return Effect.andThen(deps.detach(Effect.flatMap(work, (said) => Deferred.succeed(answer, said))), Deferred.await(answer))
+      // The detached fiber ends quietly: the calls waiting on `answer` are
+      // where the work's end is said.
+      const settled = Effect.exit(Effect.onExit(work, (exit) => Deferred.done(answer, exit)))
+      return Effect.andThen(deps.detach(Effect.asVoid(settled)), Deferred.await(answer))
     })
 
   /** Why the timer starts no sort now, or `null` when it may. */

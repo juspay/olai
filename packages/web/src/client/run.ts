@@ -75,7 +75,7 @@
  * failure (`RpcClientError` over a socket reason). Both are answered with
  * {@link REPLACED}, so a caller can tell a call its connection cut, which the
  * next connection may carry again, from every other failure, which is that
- * call's own ({@link cutByRedial}).
+ * call's own ({@link cutWithConnection}).
  */
 
 import { BusyFailure, isOpFailure, type OpFailure } from "@olai/format"

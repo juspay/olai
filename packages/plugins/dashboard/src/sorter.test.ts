@@ -17,7 +17,7 @@ const press = (): string => `press-${++presses}`
 
 /** A world for one sorter: a clock to move, sources to change, a door that
  *  records what it was told, and the record it keeps. */
-const world = (options: { readonly kept?: unknown; readonly door?: boolean; readonly reports?: boolean; readonly opening?: Promise<void> } = {}) => {
+const world = (options: { readonly kept?: unknown; readonly door?: boolean; readonly reports?: boolean; readonly opening?: Effect.Effect<void> } = {}) => {
   let now = Date.parse("2026-08-12T09:00:00Z")
   let items: ReadonlyArray<AttentionItem> = [
     { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
@@ -43,7 +43,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
   })
   const door: Door = {
     engines: () => [{ id: "claude", name: "Claude Code" }],
-    open: (input) => Effect.as(Effect.andThen(Effect.promise(() => options.opening ?? Promise.resolve()), Effect.andThen(Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }) }), working)), { refusal: null }),
+    open: (input) => Effect.as(Effect.andThen(options.opening ?? Effect.void, Effect.andThen(Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }) }), working)), { refusal: null }),
     say: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "say", text: input.text }) }), working), true),
   }
   let chatOn = options.door ?? true
@@ -267,7 +267,7 @@ describe("one press", () => {
   })
   test("a pick whose call goes before it is answered is still made, and its press made again reads that answer", async () => {
     const { promise: opening, resolve: open } = Promise.withResolvers<void>()
-    const w = world({ opening })
+    const w = world({ opening: Effect.promise(() => opening) })
     await run(w.tie(TIE))
     const one = press()
     const cut = Effect.runFork(w.sorter.pick("claude", one))
@@ -276,6 +276,14 @@ describe("one press", () => {
     expect(await run(w.sorter.pick("claude", one))).toBeNull()
     expect(w.told).toHaveLength(1)
     expect(w.sorter.view().sorting).not.toBeNull()
+  })
+  test("a press whose work dies ends its call with that defect, and so does the same press made again", async () => {
+    const w = world({ opening: Effect.die(new Error("the door broke")) })
+    await run(w.tie(TIE))
+    const one = press()
+    await expect(run(w.sorter.pick("claude", one))).rejects.toThrow("the door broke")
+    await expect(run(w.sorter.pick("claude", one))).rejects.toThrow("the door broke")
+    expect(w.told).toHaveLength(0)
   })
   test("the same Refresh press twice says one message; a new press after the run is another", async () => {
     const w = await sortedWorld()
