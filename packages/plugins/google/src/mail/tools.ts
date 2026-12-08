@@ -30,8 +30,14 @@ export const QUERY = " Gmail's query syntax is passed as written: from:, newer_t
 /** A body cut to {@link BODY_LIMIT} bytes on a character boundary, with the notice. */
 export const capped = (body: string): string => cutTo(body, BODY_LIMIT, NOTICE)
 
+/** A message's or a draft's texts, each cut to {@link BODY_LIMIT}. */
+const cappedBodies = (one: Readonly<Record<string, unknown>>) => ({
+  ...(typeof one["plaintextBody"] === "string" ? { plaintextBody: capped(one["plaintextBody"]) } : {}),
+  ...(typeof one["htmlBody"] === "string" ? { htmlBody: capped(one["htmlBody"]) } : {}),
+})
+
 /** The permissions the draft list accepts (the foot of its page); olai asks for `gmail.modify`. */
-export const DRAFT_READ = ["https://mail.google.com/", MODIFY, "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.readonly"]
+const DRAFT_READ = ["https://mail.google.com/", MODIFY, "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.readonly"]
 
 /** THE ARGUMENTS OF A WHOLE THREAD'S READ, the agent's `google_mail_thread`
  *  and Now's Mail list alike. */
@@ -51,11 +57,7 @@ const capThread = (thread: Readonly<Record<string, unknown>>, remember: (message
           ? [{ id: one["id"], filename: typeof one["filename"] === "string" ? one["filename"] : "", mimeType: typeof one["mimeType"] === "string" ? one["mimeType"] : "application/octet-stream" }]
           : []))
     }
-    return {
-      ...message,
-      ...(typeof message["plaintextBody"] === "string" ? { plaintextBody: capped(message["plaintextBody"]) } : {}),
-      ...(typeof message["htmlBody"] === "string" ? { htmlBody: capped(message["htmlBody"]) } : {}),
-    }
+    return { ...message, ...cappedBodies(message) }
   })
   return { ...thread, messages }
 }
@@ -107,14 +109,7 @@ export const readTools = [
     after: (result) => Effect.succeed(Array.isArray(result["drafts"])
       ? {
         ...result,
-        drafts: result["drafts"].map((draft: unknown) =>
-          isRecord(draft)
-            ? {
-              ...draft,
-              ...(typeof draft["plaintextBody"] === "string" ? { plaintextBody: capped(draft["plaintextBody"]) } : {}),
-              ...(typeof draft["htmlBody"] === "string" ? { htmlBody: capped(draft["htmlBody"]) } : {}),
-            }
-            : draft),
+        drafts: result["drafts"].map((draft: unknown) => isRecord(draft) ? { ...draft, ...cappedBodies(draft) } : draft),
       }
       : result),
   }),

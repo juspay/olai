@@ -163,7 +163,7 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 
 Labels go by the names Gmail shows or by their id; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`, in any case. Gmail's `TRASH`, `SPAM`, `DRAFT` and `SENT` are refused, and a missing label refuses the write; make it with `google_mail_label_create`.
 
-Adding `STARRED` stars a thread, and adding `INBOX` returns an archived one to the inbox. `colour` is one of black, dark_gray, gray, light_gray, white, red, orange, yellow, green, mint, teal, blue, purple, pink, dark_red, dark_orange, dark_green, dark_blue, dark_purple, dark_pink or brown.
+Adding `STARRED` stars a thread, and adding `INBOX` returns an archived one to the inbox. `colour` is one of `black`, `dark_gray`, `gray`, `light_gray`, `white`, `red`, `orange`, `yellow`, `green`, `mint`, `teal`, `blue`, `purple`, `pink`, `dark_red`, `dark_orange`, `dark_green`, `dark_blue`, `dark_purple`, `dark_pink` or `brown`.
 
 `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Recipients are plain addresses, such as `bob@olai.example.com`, and the text is plain, never HTML. A reply goes to the message's sender unless `to` says otherwise. Attachments are absolute paths, at most 10 and 25 MB.
 

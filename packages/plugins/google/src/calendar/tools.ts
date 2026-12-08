@@ -22,7 +22,7 @@ export const READ_EVENTS = [
   "https://www.googleapis.com/auth/calendar.readonly",
 ]
 /** `suggest_time`'s own foot. */
-export const SUGGEST_EVENTS = [
+const SUGGEST_EVENTS = [
   "https://www.googleapis.com/auth/calendar",
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/calendar.events",

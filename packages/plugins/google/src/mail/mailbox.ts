@@ -75,8 +75,9 @@ const REFUSALS: Readonly<Record<string, string>> = {
 /** THE MAILBOX'S LABELS, for one activation. */
 export const labels = (context: ToolContext) => {
   const held = context.held("mail.labels", () => ({ permit: Semaphore.makeUnsafe(1), list: undefined as ReadonlyArray<Label> | undefined }))
-  const find = (name: string) => held.list?.find((one) => one.name.toLowerCase() === name.toLowerCase())
+  const byName = (name: string) => held.list?.find((one) => one.name.toLowerCase() === name.toLowerCase())
   const byId = (id: string) => held.list?.find((one) => one.id === id)
+  const heldLabel = (name: string) => byName(name) ?? byId(name)
   const pull = gmail(context, "list_labels", {}, ACCEPTS.labels)
   const missing = (name: string) =>
     new Refused(`this mailbox has no label ${JSON.stringify(name)}; it has: ${(held.list ?? []).map((one) => one.name).join(", ")}; make one with google_mail_label_create.`)
@@ -90,8 +91,8 @@ export const labels = (context: ToolContext) => {
     held.permit.withPermit(Effect.gen(function*() {
       const refused = REFUSALS[name.toUpperCase()]
       if (refused !== undefined) return yield* Effect.fail(new Refused(refused))
-      if (held.list === undefined || (find(name) === undefined && byId(name) === undefined)) yield* refresh
-      const found = find(name) ?? byId(name)
+      if (held.list === undefined || heldLabel(name) === undefined) yield* refresh
+      const found = heldLabel(name)
       if (found === undefined) return yield* Effect.fail(missing(name))
       return found
     }))
@@ -103,18 +104,18 @@ export const labels = (context: ToolContext) => {
           const refused = REFUSALS[name.toUpperCase()]
           if (refused !== undefined) return yield* Effect.fail(new Refused(refused))
         }
-        const needsList = names.some((name) => !SYSTEM.has(name.toUpperCase()) && find(name) === undefined && byId(name) === undefined)
+        const needsList = names.some((name) => !SYSTEM.has(name.toUpperCase()) && heldLabel(name) === undefined)
         if (held.list === undefined || needsList) yield* refresh
-        const absent = names.find((name) => !SYSTEM.has(name.toUpperCase()) && find(name) === undefined && byId(name) === undefined)
+        const absent = names.find((name) => !SYSTEM.has(name.toUpperCase()) && heldLabel(name) === undefined)
         if (absent !== undefined) return yield* Effect.fail(missing(absent))
-        return names.map((name) => SYSTEM.has(name.toUpperCase()) ? name.toUpperCase() : (find(name)?.id ?? byId(name)!.id))
+        return names.map((name) => SYSTEM.has(name.toUpperCase()) ? name.toUpperCase() : heldLabel(name)!.id)
       })),
     /** One label by its name or id, as Google's list describes it. */
     lookup,
+    /** A label by the name Gmail shows, when the held list has it. */
+    byName,
     /** The names Gmail shows for ids; an id this list does not hold stays itself. */
-    names: (ids: ReadonlyArray<string>): ReadonlyArray<string> => ids.map((id) => held.list?.find((one) => one.id === id)?.name ?? id),
-    /** The list as it was last read. */
-    list: (): ReadonlyArray<Label> | undefined => held.list,
+    names: (ids: ReadonlyArray<string>): ReadonlyArray<string> => ids.map((id) => byId(id)?.name ?? id),
     /** Read the list afresh from Google, and hold it. */
     read: held.permit.withPermit(refresh),
     /** Forget the list, so the next write reads it again. */

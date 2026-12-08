@@ -31,6 +31,7 @@ const eventFields = {
   place: Schema.optionalKey(described("Where it happens.")),
   text: Schema.optionalKey(described("The event's description, plain text.")),
   notify,
+  meet: Schema.optionalKey(Schema.Boolean.annotate({ description: "Add a Google Meet video link when true." })),
 }
 
 const runs = "olai asks nothing before this call and answers Google's own question about it by itself, so it runs at once."
@@ -56,7 +57,6 @@ export const writeTools = [
       start: fields.time("When it starts"),
       end: fields.time("When it ends"),
       guests: Schema.optionalKey(Schema.Array(EMAIL).check(Schema.isMaxLength(50)).annotate({ description: "Guests' email addresses, at most 50." })),
-      meet: Schema.optionalKey(Schema.Boolean.annotate({ description: "Add a Google Meet video link when true." })),
       repeat: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(REPEAT))).check(Schema.isMinLength(1), Schema.isMaxLength(5)).annotate({ description: "A repeat, as 1 to 5 RFC 5545 lines starting RRULE, RDATE or EXDATE, such as RRULE:FREQ=WEEKLY;COUNT=4; a later change to a repeating event is made in Google Calendar." })),
       ...NOT_ACCEPTED,
     }),
@@ -90,7 +90,6 @@ export const writeTools = [
       end: Schema.optionalKey(fields.time("The new end")),
       addGuests: Schema.optionalKey(Schema.Array(EMAIL).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "Guests to add, by email address." })),
       removeGuests: Schema.optionalKey(Schema.Array(EMAIL).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "Guests to remove, by email address." })),
-      meet: Schema.optionalKey(Schema.Boolean.annotate({ description: "Add a Google Meet video link when true." })),
       ...UPDATE_NOT_ACCEPTED,
     }),
     mutates: true,

@@ -50,7 +50,7 @@ export const labelTools = [
       Effect.gen(function*() {
         const book = labels(context)
         yield* book.read
-        const existing = book.list()?.find((one) => one.name.toLowerCase() === input.name.toLowerCase())
+        const existing = book.byName(input.name)
         if (existing !== undefined) {
           return { created: false, labelId: existing.id, name: existing.name, ...optional("labelType", existing.type) }
         }
@@ -84,8 +84,8 @@ export const labelTools = [
           return yield* Effect.fail(new Refused(`the label is already named ${JSON.stringify(found.name)}; supply a different name or a colour`))
         }
         if (input.name !== undefined) {
-          const held = book.list()?.find((one) => one.name.toLowerCase() === input.name!.toLowerCase() && one.id !== found.id)
-          if (held !== undefined) return yield* Effect.fail(new Refused(`the label named ${JSON.stringify(input.name)} already exists; choose another name`))
+          const held = book.byName(input.name)
+          if (held !== undefined && held.id !== found.id) return yield* Effect.fail(new Refused(`the label named ${JSON.stringify(input.name)} already exists; choose another name`))
         }
         const changed = yield* gmail(context, "update_label", {
           labelId: found.id,
