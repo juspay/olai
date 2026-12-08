@@ -296,6 +296,24 @@ Feature: Mail and Calendar from Google on the Now page
     And the Now page does not say "measure the kitchen"
     And there should be no page errors
 
+  # With `poll` and `soon` as they ship: Refresh must look at Google before it
+  # sorts, so a mail read in Gmail a moment ago is not handed to the agent.
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A mail read in Gmail after a sort is not in what Refresh sends the agent
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When the fake mailbox thread "t-plans" is read in Gmail
+    And I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    Then the Now chat's newest sort holds "label: worktop quote"
+    And the Now chat's newest sort does not hold "kitchen plans"
+    And there should be no page errors
+
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Google's answer to the inbox search holds threads with no message: Mail is a notice line, not nothing
     Given the fake Google answers the next inbox search with 2 threads that hold no message

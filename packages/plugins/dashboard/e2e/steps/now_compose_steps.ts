@@ -225,6 +225,27 @@ Then("the Now chat's newest sort holds the line {string}", async function (this:
     throw new Error(`${String(error)}; it reads ${JSON.stringify(lines)}`);
   });
 });
+/** Some line of it holds `said`, such as `label: worktop quote`. */
+Then("the Now chat's newest sort holds {string}", async function (this: OlaiWorld, said: string) {
+  let lines: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    lines = await lastSort(this);
+    return lines.some((line) => line.includes(said));
+  }, `the Now chat's newest sort to hold ${said}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it reads ${JSON.stringify(lines)}`);
+  });
+});
+/** No line of it holds `said`. The sort before it held it, so this waits for
+ *  the newest sort to be drawn, and fails while the newest still holds it. */
+Then("the Now chat's newest sort does not hold {string}", async function (this: OlaiWorld, said: string) {
+  let lines: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    lines = await lastSort(this);
+    return lines.length > 0 && !lines.some((line) => line.includes(said));
+  }, `the Now chat's newest sort not to hold ${said}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it reads ${JSON.stringify(lines.filter((line) => line.includes(said)))}`);
+  });
+});
 /** The labels of the lines it marks `(new)`, in order. */
 Then("the Now chat's newest sort marks {string} new, and no other line", async function (this: OlaiWorld, labels: string) {
   const want = labels.split(",").map((one) => one.trim());
