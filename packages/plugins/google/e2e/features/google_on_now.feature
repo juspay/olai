@@ -159,12 +159,14 @@ Feature: Mail and Calendar from Google on the Now page
     And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
     When I flip the preference "plugin-google-mail"
     Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "no"
+    And the Google row is back after its restart, and the plugin card is down
     When I press Escape on the preferences
     And I refresh Now
     Then the agent was asked to sort Now 2 times
     And the agent's newest sort lists nothing under "Mail"
     And the agent's newest sort lists "measure the kitchen, fitting with the joiner" under "Calendar"
     When I flip the preference "plugin-google-mail"
+    Then the Google row is back after its restart, and the plugin card is down
     And I press Escape on the preferences
     And I refresh Now
     Then the agent was asked to sort Now 3 times
