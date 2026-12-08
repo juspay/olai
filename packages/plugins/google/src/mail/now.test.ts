@@ -16,7 +16,7 @@ import { makeHeld } from "../connection.ts"
 import { session, type Session, until } from "../google.testlib.ts"
 import { nowLists, traceOf } from "../now.ts"
 import { GOOGLE_UNCONNECTED } from "../wire.ts"
-import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailLook, MORE_MAIL, threadPage } from "./now.ts"
+import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailLook, threadPage } from "./now.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []
@@ -65,7 +65,7 @@ test("one line per unread inbox thread, newest first, with its subject, sender, 
   expect(b.one.fake.calls()).toEqual({ search_threads: 1, get_thread: 2 })
 })
 
-test("a twenty-first unread thread is left out, the rest are newest first, and the last line says more is in Gmail", async () => {
+test("a twenty-first unread thread is left out, and the rest are newest first", async () => {
   const b = await bench()
   for (let n = 0; n < 19; n++) arrive(b.one, `t-n${n}`, "bob@olai.example.com", `2026-08-12T10:${String(n).padStart(2, "0")}:00Z`)
   const reading = await b.look()
@@ -76,7 +76,6 @@ test("a twenty-first unread thread is left out, the rest are newest first, and t
   const dates = reading.items.map((one) => one.at!)
   expect(dates).toEqual([...dates].sort().reverse())
   expect(reading.items[0]!.id).toBe("t-n17")
-  expect(reading.rest).toBe(MORE_MAIL)
   expect(b.one.fake.calls()).toEqual({ search_threads: 1, get_thread: MAIL_PAGE })
 })
 

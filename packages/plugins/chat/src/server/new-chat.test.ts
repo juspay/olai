@@ -94,10 +94,10 @@ test("a chat that reads only the directory writes that word beside the tie, and 
   await Effect.runPromise(newChat(it.owner, {
     agent: "claude",
     item: { kind: "note", path: NOTE },
-    readOnly: { keeps: "dashboard", reads: "directory" },
+    readOnly: { keeps: "dashboard", reads: "lists" },
   }))
   expect(it.events).toEqual([`restrict:/${NOTE}:dashboard reads directory`, "start:claude"])
-  expect(restrictionIn(it.restrictions.get(`/${NOTE}`)!)).toEqual({ keeps: "dashboard", reads: "directory" })
+  expect(restrictionIn(it.restrictions.get(`/${NOTE}`)!)).toEqual({ keeps: "dashboard", reads: "lists" })
   expect(restrictionIn("dashboard")).toEqual({ keeps: "dashboard" })
 })
 

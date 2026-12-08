@@ -1400,3 +1400,49 @@ test("one list's change is one pulse, and one list leaving leaves the plugin's o
     yield* Queue.take(after)
     expect(attention.current().map((one) => one.key)).toEqual(["home.bins"])
   }))))
+
+/** WHICH LIST MOVED: each entry counts the `changed` its own registration
+ *  said, so a reader that saw a bare pulse can tell which list to read again,
+ *  and two said between its reads are both seen. */
+test("a list's count moves only when it says changed, every time, and a list registered again starts from zero", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    let held: Attention | undefined
+    let bins: Effect.Effect<void> | undefined
+    let calendar: Scope.Closeable | undefined
+    yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      held = door
+      bins = (yield* door.register(listOf("bins", "Bins", 10))).changed
+      calendar = yield* Scope.make()
+      yield* Scope.provide(calendar)(door.register(listOf("calendar", "Calendar", 30)))
+    })))
+    const entry = (key: string) => attention.current().find((one) => one.key === key)!
+    const first = entry("home.calendar")
+    expect([entry("home.bins").moved(), first.moved()]).toEqual([0, 0])
+    yield* bins!
+    yield* bins!
+    expect([entry("home.bins").moved(), first.moved()]).toEqual([2, 0])
+    // The calendar list leaves and is handed in again: another entry, from zero.
+    yield* Scope.close(calendar!, Exit.void)
+    const later = yield* Scope.make()
+    const { changed } = yield* Scope.provide(later)(held!.register(listOf("calendar", "Calendar", 30)))
+    const second = entry("home.calendar")
+    expect(second).not.toBe(first)
+    expect(second.moved()).toBe(0)
+    yield* changed
+    expect([second.moved(), first.moved(), entry("home.bins").moved()]).toEqual([1, 0, 2])
+  }))))
+
+test("the read tools a list names reach its entry", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      yield* door.register({ ...listOf("mail", "Mail", 10), tools: ["mail_search", "mail_thread"] })
+      yield* door.register(listOf("bins", "Bins", 20))
+    })))
+    expect(attention.current().map((one) => [one.key, one.tools])).toEqual([
+      ["home.mail", ["mail_search", "mail_thread"]], ["home.bins", undefined],
+    ])
+  }))))

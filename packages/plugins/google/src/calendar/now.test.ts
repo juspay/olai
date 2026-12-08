@@ -10,7 +10,7 @@ import { Effect } from "effect"
 import type { FakeEvent } from "../appliance/testlib/fake-calendar.ts"
 import { session, type Session } from "../google.testlib.ts"
 import { traceOf } from "../now.ts"
-import { calendarList, calendarLook, MORE_EVENTS, weekOf } from "./now.ts"
+import { calendarList, calendarLook, weekOf } from "./now.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -61,7 +61,6 @@ test("the asked day and the six after, in time order, and nothing either side", 
   const reading = await b.look("2026-08-12")
   expect(reading.items.map((one) => one.id)).toEqual(["early", "measure-kitchen", "cabinets-delivery", "joiner-visit", "worktop-quote", "last-day"])
   expect(reading.items[1]!.at).toBe("2026-08-12T09:00:00+02:00")
-  expect(reading.rest).toBeUndefined()
   expect(b.one.fake.calls()).toEqual({ list_events: 1 })
 })
 
@@ -103,7 +102,7 @@ test("each line's body holds its organizer, guests, place and description", asyn
   expect(line("joiner-visit")?.body).toBe(`Organizer: joiner@example.org.\nGuests: joiner@example.org (accepted), ${ME} (needsAction).\nPlace: house.`)
 })
 
-test("a line opens the event's own page where Google names one, and past fifty events the last line says more", async () => {
+test("a line opens the event's own page where Google names one, and the list holds fifty events at most", async () => {
   const b = await bench()
   b.one.fake.calendar.add(event("linked", "2026-08-14T10:00:00", { htmlLink: "https://calendar.google.com/calendar/event?eid=linked" }))
   for (let n = 0; n < 50; n++) b.one.fake.calendar.add(event(`busy-${n}`, `2026-08-15T${String(8 + Math.floor(n / 6)).padStart(2, "0")}:${String((n % 6) * 10).padStart(2, "0")}:00`))
@@ -111,5 +110,4 @@ test("a line opens the event's own page where Google names one, and past fifty e
   expect(reading.items).toHaveLength(50)
   expect(reading.items.find((one) => one.id === "linked")?.href).toBe("https://calendar.google.com/calendar/event?eid=linked")
   expect(reading.items.find((one) => one.id === "measure-kitchen")?.href).toBeUndefined()
-  expect(reading.rest).toBe(MORE_EVENTS)
 })

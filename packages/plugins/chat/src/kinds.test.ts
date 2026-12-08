@@ -78,7 +78,7 @@ test("the contribution names the bare word, and its clause names the composed on
 test("the read-only mark admits every value chat writes, and refuses prose", () => {
   const readOnly = kinds[3]
   expect(readOnly.admits(restrictionText({ keeps: "dashboard" }))).toBe(true)
-  expect(readOnly.admits(restrictionText({ keeps: "dashboard", reads: "directory" }))).toBe(true)
+  expect(readOnly.admits(restrictionText({ keeps: "dashboard", reads: "lists" }))).toBe(true)
   expect(readOnly.admits("dashboard reads directory")).toBe(true)
   expect(readOnly.admits("dashboard reads everything")).toBe(false)
   expect(readOnly.admits("reads directory")).toBe(false)

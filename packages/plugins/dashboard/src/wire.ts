@@ -35,7 +35,6 @@ export const Source = Schema.Struct({
   said: Schema.String,
   href: Schema.optionalKey(Schema.String),
   items: Schema.Array(Line),
-  rest: Schema.optionalKey(Schema.String),
 })
 export type Source = typeof Source.Type
 

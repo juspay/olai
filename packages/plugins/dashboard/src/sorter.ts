@@ -321,7 +321,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources, sorted?.known ?? null)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
-      const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "directory" } }))
+      const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "lists" } }))
       const refusal = answer._tag === "Success" ? answer.success.refusal : reasonOf(answer.failure)
       if (refusal !== null && run === mine) stop(refusal)
     } else if (!(yield* door.say({ about: NOTE_ITEM, text: message })) && run === mine) stop(SAID.unreachable)

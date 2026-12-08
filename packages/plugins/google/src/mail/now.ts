@@ -43,9 +43,7 @@ export const MAIL_PAGE = 20
 /** How many search pages one look reads, when Google answers pages that hold
  *  no thread but name a next one. */
 export const MAIL_PAGES = 5
-/** The list's last line when Google holds more unread mail than that. */
-export const MORE_MAIL = "More unread mail is in Gmail"
-/** Gmail's page of the inbox's unread mail, which the list's last line opens.
+/** Gmail's page of the inbox's unread mail, where the whole list is.
  *  It names no account: the connection can change under one registration. */
 export const INBOX_PAGE = "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
 
@@ -192,7 +190,7 @@ export const mailLook = (deps: {
       ...(threads.length === 0 && page.next !== undefined ? [{ id: "not-read", label: MAIL_SAID.unread, tone: "notice" as const }] : []),
       ...(omitted === 0 ? [] : [{ id: "omitted", label: MAIL_SAID.omitted(omitted), tone: "quiet" as const }]),
     ]
-    return { items: [...said, ...items], ...(page.next === undefined || threads.length === 0 ? {} : { rest: MORE_MAIL }) }
+    return { items: [...said, ...items] }
   })
 
 /** NOW'S MAIL LIST, as `../now.ts` takes a list: its name, heading, order,

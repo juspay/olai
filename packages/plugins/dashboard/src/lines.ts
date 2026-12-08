@@ -48,7 +48,6 @@ export const sourceOf = (
   said: entry.said,
   ...(entry.href === undefined ? {} : { href: entry.href }),
   items: reading.items.slice(0, READ_CAP).map(lineOf),
-  ...(reading.rest === undefined ? {} : { rest: reading.rest }),
 })
 
 /** A source as the page and every outside reader receive it: the same lines
@@ -58,13 +57,13 @@ export const drawnOf = (source: ReadSource): Source =>
     ? source
     : { ...source, items: source.items.map(({ body: _body, ...line }) => line) }
 
-/** A plain list: the first five lines, then the source's own last line, else
- *  how many more there are, else nothing. */
+/** A plain list: the first five lines, then how many more there are, else
+ *  nothing. */
 export const plainOf = (source: Source): { readonly shown: ReadonlyArray<Line>; readonly last: string | undefined } => {
   const more = source.items.length - PLAIN_CAP
   return {
     shown: source.items.slice(0, PLAIN_CAP),
-    last: source.rest ?? (more > 0 ? `${more} more` : undefined),
+    last: more > 0 ? `${more} more` : undefined,
   }
 }
 

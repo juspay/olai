@@ -29,7 +29,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
   let saved: Kept | null = null
   let tokens = 0
   const entry: AttentionEntry = {
-    plugin: "journal", key: "journal", said: "Agenda", order: 20,
+    plugin: "journal", key: "journal", said: "Agenda", order: 20, moved: () => 0,
     // A source answers from another fiber, the way a plugin's does, so two
     // starts that read at once really interleave.
     read: () => Effect.map(Effect.promise(() => Promise.resolve()), () => { reads++; return { items } }),
@@ -483,7 +483,7 @@ describe("a run", () => {
     const w = world()
     await run(w.tie(TIE))
     await run(w.sorter.pick("claude", press()))
-    expect(w.told[0]!.readOnly).toEqual({ keeps: "dashboard", reads: "directory" })
+    expect(w.told[0]!.readOnly).toEqual({ keeps: "dashboard", reads: "lists" })
   })
   test("ending with an empty draft fails in words and keeps the last dashboard", async () => {
     const w = await sortedWorld()

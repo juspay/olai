@@ -23,14 +23,11 @@
  *
  * One cap, not one each: a directory owing fifty things has nothing spare to
  * say about next week, and a directory owing none has room for all of it.
- * {@link ATTENTION_CAP} is the whole of what this door will ever hand over,
- * and `rest` counts what is OWED and not drawn — which is the line the sidebar
- * says in the same words, about the same number.
+ * {@link ATTENTION_CAP} is the whole of what this door will ever hand over.
  */
 import { type OwedReading, type OwedRow } from "@olai/format"
 import type { AttentionReading } from "@olai/plugin-api/services"
 import { feltOn } from "@olai/widgets"
-import { PLAIN_CAP } from "olai-plugin-dashboard/contract"
 
 /** How many rows the journal reads for the Now page, owed and coming
  *  together. */
@@ -56,11 +53,6 @@ export const agendaAttention = (
   /** The rows of the days ahead, oldest first (`../readings.ts`'s `coming`) —
    *  empty where nothing is, which is most directories most days. */
   coming: ReadonlyArray<OwedRow> = [],
-): AttentionReading => {
-  const total = owed.overdue + owed.today
-  const lines = [...owed.rows, ...coming].slice(0, ATTENTION_CAP)
-  return {
-    items: lines.map((row) => lineOf(row, day)),
-    ...(total > PLAIN_CAP ? { rest: `${total - PLAIN_CAP} more on the agenda` } : {}),
-  }
-}
+): AttentionReading => ({
+  items: [...owed.rows, ...coming].slice(0, ATTENTION_CAP).map((row) => lineOf(row, day)),
+})

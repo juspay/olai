@@ -213,7 +213,7 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
   let at = Date.parse("2026-08-12T09:00:00Z")
   let reads = 0
   const told: Array<string> = []
-  const entry: AttentionEntry = { plugin: "journal", key: "journal", said: "Agenda", order: 20, read: () => Effect.sync(() => { reads++; return { items } }) }
+  const entry: AttentionEntry = { plugin: "journal", key: "journal", said: "Agenda", order: 20, moved: () => 0, read: () => Effect.sync(() => { reads++; return { items } }) }
   let saved: Kept | null = null
   const sorter = makeSorter({
     now: () => new Date(at).toISOString(),

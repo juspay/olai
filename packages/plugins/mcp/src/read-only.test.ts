@@ -76,9 +76,9 @@ test("an ordinary conversation's mutating tool is not refused", async () => {
   expect(await called("letters", CHANGES, () => null)).not.toContain("read-only")
 })
 
-/** THE CONVERSATION THAT READS ONLY THE DIRECTORY (`reads: "directory"`): besides
+/** THE CONVERSATION THAT READS ONLY THE DIRECTORY (`reads: "lists"`): besides
  *  the keeping plugin's tools, only the directory's reads answer. */
-const DIRECTORY = (): ReadOnly => ({ keeps: "dashboard", reads: "directory" })
+const DIRECTORY = (): ReadOnly => ({ keeps: "dashboard", reads: "lists" })
 /** Another row's tool that says it changes nothing. */
 const LOOKS: Tool = calls("inbox", "Inbox", "List the inbox", NOTHING, false, () => Effect.succeed({}))
 

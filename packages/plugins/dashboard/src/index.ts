@@ -21,8 +21,7 @@ export const name = "dashboard"
 /** The note the sorting agent's chat belongs to. */
 export const NOTE = "_olai/Now.md"
 
-/** How many lines a source's plain list draws before its last line, which is
- *  what a source counts what it left out against (`AttentionReading.rest`). */
+/** How many lines a source's plain list draws before its last line. */
 export const PLAIN_CAP = 5
 
 export interface AgentLineProps {
