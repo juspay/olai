@@ -31,6 +31,9 @@ export interface FakeMessage {
   readonly date: string
   readonly plaintextBody: string
   readonly htmlBody?: string
+  /** Google's short preview, when it is not the plain text's start: a mail
+   *  with no plain text still has one. */
+  readonly snippet?: string
   readonly attachments: ReadonlyArray<FakeAttachment>
 }
 
@@ -99,12 +102,13 @@ const matches = (thread: FakeThread, term: string): boolean => {
 }
 
 const metadataOf = (message: FakeMessage) => message.attachments.map((one) => ({ id: one.id, mimeType: one.mimeType, filename: one.filename, partId: one.partId }))
+const snippetOf = (message: FakeMessage): string => message.snippet ?? message.plaintextBody.slice(0, 80)
 
 const summaryOf = (thread: FakeThread) => {
   const first = thread.messages[0]!
   return {
     id: thread.id,
-    messages: [{ id: first.id, snippet: first.plaintextBody.slice(0, 80), subject: first.subject, sender: first.sender, toRecipients: first.toRecipients, date: first.date, labelIds: thread.labelIds }],
+    messages: [{ id: first.id, snippet: snippetOf(first), subject: first.subject, sender: first.sender, toRecipients: first.toRecipients, date: first.date, labelIds: thread.labelIds }],
   }
 }
 
@@ -113,7 +117,7 @@ const fullOf = (thread: FakeThread) => ({
   messageCount: thread.messages.length,
   messages: thread.messages.map((one) => ({
     id: one.id, threadId: thread.id, subject: one.subject, sender: one.sender, toRecipients: one.toRecipients, date: one.date,
-    snippet: one.plaintextBody.slice(0, 80), plaintextBody: one.plaintextBody, ...(one.htmlBody === undefined ? {} : { htmlBody: one.htmlBody }),
+    snippet: snippetOf(one), plaintextBody: one.plaintextBody, ...(one.htmlBody === undefined ? {} : { htmlBody: one.htmlBody }),
     labelIds: thread.labelIds, attachmentIds: one.attachments.map((a) => a.id), attachments: metadataOf(one),
   })),
 })
@@ -185,7 +189,7 @@ export const makeGmail = (): FakeGmail => {
   })
   const minimal = (thread: FakeThread) => ({
     id: thread.id,
-    messages: thread.messages.map((one) => ({ id: one.id, threadId: thread.id, subject: one.subject, sender: one.sender, toRecipients: one.toRecipients, date: one.date, snippet: one.plaintextBody.slice(0, 80), labelIds: thread.labelIds })),
+    messages: thread.messages.map((one) => ({ id: one.id, threadId: thread.id, subject: one.subject, sender: one.sender, toRecipients: one.toRecipients, date: one.date, snippet: snippetOf(one), labelIds: thread.labelIds })),
   })
   /** A draft from create_draft's or update_draft's arguments, over what it was. */
   const drafted = (args: Readonly<Record<string, unknown>>, was: FakeDraft | undefined, id: string, threadId: string): FakeDraft | string => {

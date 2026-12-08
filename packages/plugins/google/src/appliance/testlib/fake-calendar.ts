@@ -49,6 +49,9 @@ export interface FakeEvent {
   readonly start: { readonly dateTime?: string; readonly date?: string; readonly timeZone: string }
   readonly end: { readonly dateTime?: string; readonly date?: string; readonly timeZone: string }
   readonly attendees?: ReadonlyArray<Attendee>
+  /** Google's page of the event (`list_events`' "an absolute link to this
+   *  event in the Google Calendar Web UI"). The seeded events carry none. */
+  readonly htmlLink?: string
 }
 
 const at = (local: string) => ({ dateTime: `${local}${OFFSET}`, timeZone: ZONE })
@@ -115,6 +118,9 @@ export interface FakeCalendar {
   /** The events a calendar holds now. */
   readonly events: (calendar?: string) => ReadonlyArray<FakeEvent>
   readonly notified: () => ReadonlyArray<Notified>
+  /** Put one more event on a calendar (the primary one by default), as
+   *  somebody else's invitation or another device's entry arriving. */
+  readonly add: (event: FakeEvent, calendar?: string) => void
 }
 
 export const makeCalendar = (): FakeCalendar => {
@@ -298,5 +304,8 @@ export const makeCalendar = (): FakeCalendar => {
     /** The events a calendar holds now. */
     events: (calendar: string = PRIMARY): ReadonlyArray<FakeEvent> => calendars.get(calendar) ?? [],
     notified: (): ReadonlyArray<Notified> => notified,
+    add: (event: FakeEvent, calendar: string = PRIMARY) => {
+      calendars.get(calendar)?.push(event)
+    },
   }
 }
