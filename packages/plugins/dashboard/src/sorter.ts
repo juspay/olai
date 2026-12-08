@@ -7,6 +7,17 @@
  * calls it from its own fibers (`./server.ts`). Everything here is one
  * activation's state, gone with it.
  *
+ * NOW ALWAYS HAS AN AGENT. With none picked it reads no list and holds none;
+ * the tie going forgets what was held. While one is picked it holds THE LAST
+ * LOOK OF EACH LIST: its lines, when the read answered, the entry it was read
+ * from, and that entry's count of `changed` when the read started. It uses
+ * them to hand lines to the agent, to count, and to notice arrivals and
+ * leavings. A read is a look (the `Attention` door's `read`), one at a time
+ * per list, and lists do not wait on each other.
+ *
+ * NO SORT WITHOUT A LOOK: the timer's step, `pick` and `refresh` each read
+ * every list, after whatever started them, before a sort begins.
+ *
  * A RUN gets a random token and a snapshot of what is waiting. ONE PLACE
  * CLAIMS IT, so a tick, a `pick` and a `refresh` cannot start two, and one
  * place ends it. Each accepted widget call adds one widget to the run's
@@ -16,9 +27,9 @@
  * conversation that has gone or been started again are each a failed sort,
  * in a sentence the next Refresh clears.
  */
-import type { ConversationSeen, Conversations, AttentionEntry } from "@olai/plugin-api/services"
+import type { AttentionEntry, ConversationSeen, Conversations } from "@olai/plugin-api/services"
 import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
-import { Deferred, Effect, Schema } from "effect"
+import { Deferred, Effect, Exit, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
 import { drawnOf, type ReadSource, sourceOf } from "./lines.ts"
@@ -84,8 +95,9 @@ export interface SorterDeps {
   readonly catalogue: Catalogue
   /** Called after every change a reader would see. */
   readonly changed: () => void
-  /** Called when a run ends, however it ended, so the timer can look again. */
-  readonly ended: () => void
+  /** Called when the timer should step again: a run ended, however it ended,
+   *  or an agent was tied. */
+  readonly wake: () => void
   readonly token?: () => string
   /** Runs a press's work apart from the call that brought it, on the
    *  activation's own scope, so a call the connection cut leaves the press to
@@ -111,6 +123,25 @@ interface Run {
   draft: Draft
 }
 
+/** THE LAST LOOK OF ONE LIST. */
+interface Held {
+  /** The entry it was read from: a list registered again is another one. */
+  readonly entry: AttentionEntry
+  readonly source: ReadSource
+  /** The clock time the read answered. */
+  readonly at: string
+  /** The entry's `moved()` when the read started. */
+  readonly moved: number
+  /** Which read it was: reads are numbered as they start. */
+  readonly look: number
+}
+
+/** A read in flight, by the number it started under. */
+interface Looking {
+  readonly look: number
+  readonly done: Deferred.Deferred<void>
+}
+
 /** A refusal's own sentence, whichever shape the provider gave it. */
 const reasonOf = (failure: unknown): string =>
   typeof failure === "object" && failure !== null && "reason" in failure && typeof failure.reason === "string"
@@ -122,24 +153,32 @@ export type Called = { readonly ok: true; readonly widgets: number } | { readonl
 export interface Sorter {
   readonly view: () => Now
   readonly every: () => string
-  /** The day the sources are read for, and when they were last read. */
+  /** The day the lists are read for. */
   readonly today: () => string
-  readonly readAt: () => string | null
+  /** The oldest read time among the held lists, `null` with none. */
+  readonly asOf: () => string | null
+  /** Since when a press has been waiting for its lists, or `null`. */
+  readonly reading: () => string | null
   /** Why the timer starts no sort now, or `null` when it may. */
   readonly holdOf: () => string | null
   /** How long the timer may sleep before it looks again, unless woken: `every`,
    *  or less when lines the last sort did not know wait for `soon` to run out;
    *  `null` with `every` off. */
   readonly nextWake: () => number | null
-  /** THE TIMER'S BEAT: read every source, then start a sort if it may. */
-  readonly tick: Effect.Effect<void>
-  /** Pick the agent and start its first sort; a refusal, or `null`. `press`
-   *  is the page's one press: the same press again starts nothing and is
-   *  answered with that press's own answer. */
+  /** THE TIMER'S STEP: read the due lists (every list when `slept`, the
+   *  timer's sleep having run out, on the first step and after a page opened),
+   *  then, if a sort may start, every list not read in this step, then start
+   *  it. With no agent it reads nothing. */
+  readonly tick: (slept: boolean) => Effect.Effect<void>
+  /** Pick the agent, read every list and start its first sort; a refusal, or
+   *  `null`. `press` is the page's one press: the same press again starts
+   *  nothing and is answered with that press's own answer. */
   readonly pick: (engine: string, press: string) => Effect.Effect<string | null>
-  /** Sort now, whatever the interval and the pause say; `press` as for `pick`. */
+  /** Read every list and sort now, whatever the interval and the pause say;
+   *  `press` as for `pick`. */
   readonly refresh: (press: string) => Effect.Effect<string | null>
-  /** A page is open, drawn for `day`; ends a pause. */
+  /** A page is open, drawn for `day`; ends a pause, and the next step reads
+   *  every list. */
   readonly opened: (day: string) => Effect.Effect<void>
   /** The `every` setting; `true` when it moved. */
   readonly setEvery: (said: unknown) => boolean
@@ -171,11 +210,24 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
   const save = Effect.suspend(() => deps.save({ sorted, opened }))
 
-  /** WHAT WAS READ, held once: the agent's message reads it whole, and
-   *  everyone else ({@link view}) reads it with no body. */
-  let sources: ReadonlyArray<ReadSource> = []
-  let read = false
-  let readAt: string | null = null
+  /** WHAT WAS LOOKED AT, by list key, held once: the agent's message reads it
+   *  whole, and everyone else ({@link view}) reads it with no body. */
+  const held = new Map<string, Held>()
+  /** The reads in flight, one per list. */
+  const looking = new Map<AttentionEntry, Looking>()
+  /** How many reads have started: a read's number is the count at its start. */
+  let looks = 0
+  /** Moves each time what is held is forgotten, so a read that started
+   *  before is kept by nobody. */
+  let forgotten = 0
+  /** Every list is due on the next step: the first one, and after a page
+   *  opened. */
+  let everyDue = true
+  /** How many presses wait on their reads, and since when the first did. */
+  let pressesReading = 0
+  let readingSince: string | null = null
+  /** How many picks are under way: a pick reads before the tie exists. */
+  let picking = 0
   let day: string | undefined
   let every = DEFAULT_EVERY
   let soon = DEFAULT_SOON
@@ -208,12 +260,86 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   const dayNow = () => day ?? localDay(deps.now())
   const paused = () => Date.parse(deps.now()) - Date.parse(opened) > PAUSE_AFTER
 
+  /** AN AGENT IS PICKED, or being picked: only then is anything held. */
+  const holding = (): boolean => tie !== null || run !== null || picking > 0
+  /** ...and when none is, what was held is forgotten. */
+  const forget = (): void => {
+    if (holding()) return
+    forgotten++
+    if (held.size === 0) return
+    held.clear()
+    changed()
+  }
+
+  /** The last looks of the entries registered now, in the door's order. */
+  const looked = (): ReadonlyArray<Held> =>
+    deps.entries().flatMap((entry) => {
+      const one = held.get(entry.key)
+      return one !== undefined && one.entry === entry ? [one] : []
+    })
+  const sources = (): ReadonlyArray<ReadSource> => looked().map((one) => one.source)
+
+  /** A LIST IS DUE when it was never read, was read from another entry, or
+   *  said `changed` since its read started. */
+  const due = (entry: AttentionEntry): boolean => {
+    const one = held.get(entry.key)
+    return one === undefined || one.entry !== entry || entry.moved() !== one.moved
+  }
+
+  /** ONE READ OF ONE LIST, on the caller's fiber, kept when it answers while
+   *  an agent is still picked and the entry still registered. */
+  const look = (entry: AttentionEntry): Effect.Effect<void> => Effect.suspend(() => {
+    const mine: Looking = { look: ++looks, done: Deferred.makeUnsafe<void>() }
+    looking.set(entry, mine)
+    const moved = entry.moved()
+    const from = forgotten
+    return Effect.ensuring(
+      Effect.flatMap(entry.read(dayNow()), (reading) => Effect.sync(() => {
+        if (from !== forgotten || !holding() || !deps.entries().includes(entry)) return
+        held.set(entry.key, { entry, source: sourceOf(entry, reading), at: deps.now(), moved, look: mine.look })
+        changed()
+      })),
+      Effect.suspend(() => {
+        looking.delete(entry)
+        return Deferred.done(mine.done, Exit.void)
+      }),
+    )
+  })
+
+  /** A READ OF `entry` STARTED AFTER `since`: one held already, one in flight
+   *  joined, else a new one once any earlier read of it has ended. A list no
+   *  longer registered, or no agent picked, needs none. */
+  const fresh = (entry: AttentionEntry, since: number): Effect.Effect<void> => Effect.suspend(() => {
+    if (!holding() || !deps.entries().includes(entry)) return Effect.void
+    const one = held.get(entry.key)
+    if (one !== undefined && one.entry === entry && one.look > since) return Effect.void
+    const flying = looking.get(entry)
+    return flying === undefined ? look(entry) : Effect.andThen(Deferred.await(flying.done), fresh(entry, since))
+  })
+  const readEach = (entries: ReadonlyArray<AttentionEntry>, since: number): Effect.Effect<void> =>
+    Effect.forEach(entries, (entry) => fresh(entry, since), { concurrency: "unbounded", discard: true })
+
+  /** A PRESS'S READS: every list, after the press, with {@link readingSince}
+   *  set from the first press that waits until none does. They are the
+   *  every-list read the next step would otherwise make. */
+  const readFirst = Effect.suspend(() => {
+    const since = looks
+    everyDue = false
+    if (pressesReading++ === 0) readingSince = deps.now()
+    changed()
+    return Effect.ensuring(readEach(deps.entries(), since), Effect.sync(() => {
+      if (--pressesReading > 0) return
+      readingSince = null
+      changed()
+    }))
+  })
+
   const view = (): Now => {
     const engines = deps.door()?.engines() ?? []
     return {
       version,
-      read,
-      sources: sources.map(drawnOf),
+      read: held.size > 0,
+      sources: sources().map(drawnOf),
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
       sorting: run?.at ?? null,
@@ -224,17 +350,6 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     }
   }
 
-  /** READ EVERY SOURCE, for the day a page last said, in the door's order. */
-  const readAll = Effect.gen(function*() {
-    const at = dayNow()
-    const answered = yield* Effect.forEach(deps.entries(), (entry) =>
-      Effect.map(entry.read(at), (reading) => ({ entry, reading })), { concurrency: "unbounded" })
-    sources = answered.map(({ entry, reading }) => sourceOf(entry, reading))
-    read = true
-    readAt = deps.now()
-    changed()
-  })
-
   /** THE ONE PLACE A RUN ENDS IN WORDS: no run, and the sentence the Now
    *  line shows, so the next Refresh starts one. */
   const stop = (said: string): void => {
@@ -242,7 +357,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     run = null
     failed = { at: deps.now(), said }
     changed()
-    deps.ended()
+    forget()
+    deps.wake()
   }
 
   /** ...AND THE ONE PLACE IT ENDS WITH A PAGE: the turn it was waiting for
@@ -256,11 +372,12 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     }
     run = null
     const items = itemsOf(finished.sources)
-    const due = [...items.values()].filter((item) => !comingUp(item.at, dayNow())).length
-    sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: due, fingerprint: finished.fingerprint }
+    const waiting = [...items.values()].filter((item) => !comingUp(item.at, dayNow())).length
+    sorted = { widgets: finished.draft, at: deps.now(), known: [...items.keys()], count: waiting, fingerprint: finished.fingerprint }
     failed = null
     changed()
-    deps.ended()
+    forget()
+    deps.wake()
     return save
   })
 
@@ -283,13 +400,14 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   /** THE ONE PLACE A RUN BEGINS: a look and a claim with nothing suspended
    *  between them, so the timer's tick, `pick` and `refresh` cannot start
    *  two. Whoever loses the claim is answered in words and says nothing into
-   *  the chat. The sources are read before it, and the run is held to them. */
+   *  the chat. The lists are read before it, and the run is held to them. */
   const claim = (engine: string | null): Run | string => {
     lost()
     if (run !== null) return SAID.running
     const who = engine ?? tie?.engine
     if (who === undefined) return SAID.noAgent
     if (busy()) return SAID.working
+    const now = sources()
     run = {
       token: deps.token?.() ?? crypto.randomUUID(),
       at: deps.now(),
@@ -297,8 +415,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       session: tie !== null && tie.engine === who ? tie.session : null,
       ended: new Set(),
       tied: noteHeld,
-      sources,
-      fingerprint: fingerprintOf(sources),
+      sources: now,
+      fingerprint: fingerprintOf(now),
       draft: [],
     }
     lastRun = Date.parse(deps.now())
@@ -318,7 +436,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       stop(SAID.chatOff)
       return SAID.chatOff
     }
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources, sorted?.known ?? null)
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, sorted?.known ?? null)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "lists" } }))
@@ -351,17 +469,21 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return Effect.andThen(deps.detach(Effect.asVoid(settled)), Deferred.await(answer))
     })
 
-  /** Lines the last sort did not know that are not only coming up: what the
-   *  soon rule sorts. */
+  /** WHAT THE SOON RULE SORTS: a line the last sort did not know that is not
+   *  only coming up, or a line the last sort was given that no list holds
+   *  now, coming up or not. */
   const unseen = (): boolean => {
     const known = new Set(sorted?.known ?? [])
-    return [...itemsOf(sources).values()].some((item) => !known.has(item.id) && !comingUp(item.at, dayNow()))
+    const items = itemsOf(sources())
+    return [...items.values()].some((item) => !known.has(item.id) && !comingUp(item.at, dayNow()))
+      || [...known].some((id) => !items.has(id))
   }
   /** How long until the soon rule may start a sort, or `null` when it starts
-   *  none over these lists: soon off, nothing unseen, or tried already. */
+   *  none over these lists: soon off, nothing arrived or left, or tried
+   *  already. */
   const soonLeft = (): number | null => {
     const ms = everyMillis(soon)
-    if (ms === null || ms === undefined || !unseen() || fingerprintOf(sources) === soonTried) return null
+    if (ms === null || ms === undefined || !unseen() || fingerprintOf(sources()) === soonTried) return null
     return lastRun + ms - Date.parse(deps.now())
   }
 
@@ -376,7 +498,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (paused()) return "paused"
     const left = soonLeft()
     if (Date.parse(deps.now()) - lastRun < ms && (left === null || left > 0)) return "too soon"
-    if (fingerprintOf(sources) === (sorted?.fingerprint ?? "")) return "unchanged"
+    if (fingerprintOf(sources()) === (sorted?.fingerprint ?? "")) return "unchanged"
     return null
   }
 
@@ -388,45 +510,62 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     view,
     every: () => every,
     today: dayNow,
-    readAt: () => readAt,
+    asOf: () => looked().reduce<string | null>((oldest, one) => oldest === null || Date.parse(one.at) < Date.parse(oldest) ? one.at : oldest, null),
+    reading: () => readingSince,
     holdOf,
     nextWake: () => {
       const ms = everyMillis(every)
       if (ms === null || ms === undefined) return null
-      // WHILE A SORT MAY START, THE SOURCES ARE READ EVERY `soon`: a list
-      // that looks only when it is read (Google's) brings what arrived no
-      // later than that. With no agent, chat off or the page paused no sort
-      // can start, and they are read every `every`.
+      // THE BEAT IS WHEN NOW LOOKS: while a sort may start, the timer's sleep
+      // runs out every `soon`, and that step reads every list, so what
+      // arrived or left is seen no later than that. With no agent, chat off
+      // or the page paused no sort can start, and the beat is `every`.
       const soonMs = everyMillis(soon)
-      const reads = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && deps.door() !== undefined && !paused() ? soonMs : ms
-      const left = run === null ? soonLeft() : null
-      return left !== null && left > 0 && left < reads ? left : reads
+      const beat = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && deps.door() !== undefined && !paused() ? soonMs : ms
+      const left = run === null && tie !== null ? soonLeft() : null
+      return left !== null && left > 0 && left < beat ? left : beat
     },
-    tick: Effect.gen(function*() {
+    tick: (slept) => Effect.gen(function*() {
       lost()
-      yield* readAll
+      if (tie === null) return
+      const since = looks
+      const entries = deps.entries()
+      for (const [key, one] of held) if (!entries.includes(one.entry)) held.delete(key)
+      const all = slept || everyDue
+      everyDue = false
+      yield* readEach(all ? entries : entries.filter(due), since)
+      if (holdOf() !== null) return
+      // A SORT MAY START: every list it is handed is read in this step.
+      yield* readEach(deps.entries(), since)
       if (holdOf() !== null) return
       // Started inside `every`, the sort is the soon rule's: it is tried once
       // over these lists.
-      if (Date.parse(deps.now()) - lastRun < (everyMillis(every) ?? 0)) soonTried = fingerprintOf(sources)
+      if (Date.parse(deps.now()) - lastRun < (everyMillis(every) ?? 0)) soonTried = fingerprintOf(sources())
       yield* begin(null)
     }),
-    pick: (engine, press) => pressed(press, Effect.gen(function*() {
+    pick: (engine, press) => pressed(press, Effect.suspend(() => {
       lost()
-      if (run !== null) return SAID.running
-      yield* readAll
-      return yield* begin(engine)
+      if (run !== null) return Effect.succeed(SAID.running)
+      picking++
+      return Effect.ensuring(
+        Effect.andThen(readFirst, begin(engine)),
+        Effect.sync(() => {
+          picking--
+          forget()
+        }),
+      )
     })),
     refresh: (press) => pressed(press, Effect.gen(function*() {
       lost()
       if (run !== null) return SAID.running
       if (tie === null) return SAID.noAgent
-      yield* readAll
+      yield* readFirst
       return yield* begin(null)
     })),
     opened: (said) => Effect.gen(function*() {
       day = /^\d{4}-\d{2}-\d{2}$/.test(said) ? said : undefined
       opened = deps.now()
+      everyDue = true
       changed()
       yield* save
     }),
@@ -446,10 +585,14 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     tieTo: (next, held) => Effect.suspend(() => {
       noteHeld = held
       if (JSON.stringify(next) !== JSON.stringify(tie)) {
+        const arrived = tie === null && next !== null
         tie = next
         changed()
+        // AN AGENT TIED: the timer steps, and reads what it does not hold.
+        if (arrived) deps.wake()
       }
       lost()
+      forget()
       const mine = run
       // THE TIE NAMES THE CONVERSATION a first sort opened, which a turn can
       // end before the note says which one it is.

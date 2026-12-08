@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { AttentionEntry, AttentionItem } from "@olai/plugin-api/services"
 import { CATALOGUE } from "@olai/widgets"
-import { Effect, Fiber } from "effect"
+import { Deferred, Effect, Exit, Fiber, Scope } from "effect"
 
 import { comingUp } from "./lookup.ts"
 import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, STANDING, TEACH } from "./message.ts"
-import { type Door, type Kept, makeSorter, PAUSE_AFTER, SAID, type Tie } from "./sorter.ts"
+import { type Door, type Kept, makeSorter, PAUSE_AFTER, SAID, type Sorter, type Tie } from "./sorter.ts"
 import { toolsFor } from "./tools.ts"
 
 const run = <A>(effect: Effect.Effect<A>): Promise<A> => Effect.runPromise(effect)
@@ -15,25 +15,117 @@ let presses = 0
 /** A press of the page's, minted once as the page mints it. */
 const press = (): string => `press-${++presses}`
 
-/** A world for one sorter: a clock to move, sources to change, a door that
- *  records what it was told, and the record it keeps. */
-const world = (options: { readonly kept?: unknown; readonly door?: boolean; readonly reports?: boolean; readonly opening?: Effect.Effect<void> } = {}) => {
+const AGENDA: ReadonlyArray<AttentionItem> = [
+  { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
+  { id: "alcove", label: "measure the alcove", tone: "quiet", at: "2026-08-12" },
+]
+const MAIL: ReadonlyArray<AttentionItem> = [{ id: "quote", label: "worktop quote", detail: "bob@olai.example.com" }]
+
+/** A COUNT A TEST CAN WAIT ON: `at(n)` settles once it has reached `n`. */
+interface Count {
+  readonly value: () => number
+  readonly add: () => void
+  readonly at: (n: number) => Promise<void>
+}
+const countOf = (): Count => {
+  let value = 0
+  const waiting: Array<{ readonly n: number; readonly resolve: () => void }> = []
+  return {
+    value: () => value,
+    add: () => {
+      value++
+      for (const one of waiting.filter((wait) => wait.n <= value)) {
+        waiting.splice(waiting.indexOf(one), 1)
+        one.resolve()
+      }
+    },
+    at: (n) => {
+      if (value >= n) return Promise.resolve()
+      const { promise, resolve } = Promise.withResolvers<void>()
+      waiting.push({ n, resolve })
+      return promise
+    },
+  }
+}
+
+/** ONE LIST A TEST HOLDS AND COUNTS: a read takes the lines as they are when
+ *  it starts and answers them from another fiber, the way a plugin's does, or
+ *  once released while the test holds it. `change` is what the door's
+ *  `changed` does to the entry's count. */
+interface List {
+  readonly entry: AttentionEntry
+  /** Reads started, reads answered, and reads cut while they waited. */
+  readonly reads: Count
+  readonly answered: Count
+  readonly cut: Count
+  readonly set: (next: ReadonlyArray<AttentionItem>) => void
+  readonly change: () => void
+  /** Reads started from now wait until {@link release}. */
+  readonly hold: () => void
+  readonly release: () => void
+}
+const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>): List => {
+  let items = first
+  let moved = 0
+  let gate: Deferred.Deferred<void> | null = null
+  const reads = countOf()
+  const answered = countOf()
+  const cut = countOf()
+  const entry: AttentionEntry = {
+    plugin: key, key, said, order: 20, moved: () => moved,
+    read: () => Effect.suspend(() => {
+      const lines = items
+      const wait = gate === null ? Effect.promise(() => Promise.resolve()) : Deferred.await(gate)
+      reads.add()
+      return Effect.onInterrupt(
+        Effect.andThen(wait, Effect.sync(() => {
+          answered.add()
+          return { items: lines }
+        })),
+        () => Effect.sync(cut.add),
+      )
+    }),
+  }
+  return {
+    entry,
+    reads,
+    answered,
+    cut,
+    set: (next) => { items = next },
+    change: () => { moved++ },
+    hold: () => { gate = Deferred.makeUnsafe<void>() },
+    release: () => {
+      const held = gate
+      gate = null
+      if (held !== null) Deferred.doneUnsafe(held, Effect.void)
+    },
+  }
+}
+
+/** A world for one sorter: a clock to move, lists to change and hold, a door
+ *  that records what it was told, and the record it keeps. */
+const world = (options: {
+  readonly kept?: unknown
+  readonly door?: boolean
+  readonly reports?: boolean
+  readonly opening?: Effect.Effect<void>
+  readonly mail?: boolean
+  /** Where a press's work is forked; apart by default. */
+  readonly scope?: Scope.Scope
+} = {}) => {
   let now = Date.parse("2026-08-12T09:00:00Z")
-  let items: ReadonlyArray<AttentionItem> = [
-    { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
-    { id: "alcove", label: "measure the alcove", tone: "quiet", at: "2026-08-12" },
-  ]
-  let reads = 0
-  let ends = 0
+  const journal = listOf("journal", "Agenda", AGENDA)
+  const mail = listOf("mail", "Mail", MAIL)
+  let lists: ReadonlyArray<List> = options.mail === true ? [journal, mail] : [journal]
+  let entries = lists.map((one) => one.entry)
+  let wakes = 0
   const told: Array<{ readonly how: "open" | "say"; readonly text: string; readonly readOnly?: unknown }> = []
   let saved: Kept | null = null
   let tokens = 0
-  const entry: AttentionEntry = {
-    plugin: "journal", key: "journal", said: "Agenda", order: 20, moved: () => 0,
-    // A source answers from another fiber, the way a plugin's does, so two
-    // starts that read at once really interleave.
-    read: () => Effect.map(Effect.promise(() => Promise.resolve()), () => { reads++; return { items } }),
-  }
+  /** Every value `reading()` had at a change a reader would see, and how
+   *  many such changes there were. */
+  const readings: Array<string | null> = []
+  const changes = countOf()
   // REPORTING, the door does what chat does: the turn a message starts is
   // reported working, and its end is reported only by a chat still standing.
   let reported = 0
@@ -50,31 +142,50 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
   let chatOn = options.door ?? true
   const sorter = makeSorter({
     now: () => new Date(now).toISOString(),
-    entries: () => [entry],
+    entries: () => entries,
     door: () => chatOn ? door : undefined,
     kept: options.kept,
     save: (kept) => Effect.sync(() => { saved = kept }),
     createNote: Effect.void,
     keeps: "dashboard",
     catalogue: CATALOGUE,
-    changed: () => {},
-    ended: () => { ends++ },
+    changed: () => {
+      readings.push(sorter.reading())
+      changes.add()
+    },
+    wake: () => { wakes++ },
     token: () => `t${++tokens}`,
-    // The server forks a press's work on its activation's scope; here, apart.
-    detach: (work) => Effect.asVoid(Effect.forkDetach(work)),
+    // The server forks a press's work on its activation's scope.
+    detach: (work) => Effect.asVoid(options.scope === undefined ? Effect.forkDetach(work) : Effect.forkIn(work, options.scope)),
   })
   return {
     sorter,
+    /** Until `done` holds, waiting on each change a reader would see. */
+    until: async (done: () => boolean) => {
+      while (!done()) await changes.at(changes.value() + 1)
+    },
     told,
-    reads: () => reads,
-    /** How many times a run's end woke the timer. */
-    ends: () => ends,
+    journal,
+    mail,
+    /** How many reads of the journal's list started. */
+    reads: () => journal.reads.value(),
+    /** How many times the timer was woken: a run's end, an agent tied. */
+    wakes: () => wakes,
+    readings,
     /** How many turns the door reported working. */
     reported: () => reported,
     saved: () => saved,
     token: () => `t${tokens}`,
     pass: (ms: number) => { now += ms },
-    setItems: (next: ReadonlyArray<AttentionItem>) => { items = next },
+    at: () => new Date(now).toISOString(),
+    setItems: (next: ReadonlyArray<AttentionItem>) => journal.set(next),
+    /** A list leaving with its plugin. */
+    leave: (list: List) => {
+      lists = lists.filter((one) => one !== list)
+      entries = lists.map((one) => one.entry)
+    },
+    /** The newest message's item lines. */
+    lastLines: () => told.at(-1)!.text.split("\n").filter((line) => line.startsWith("- [")),
     /** Chat switched off or on, told to the sorter as core's watch tells it. */
     chat: (on: boolean) => { chatOn = on; return sorter.conversationsChanged(on) },
     /** Chat switched off or on before the sorter is told of it. */
@@ -86,7 +197,7 @@ const world = (options: { readonly kept?: unknown; readonly door?: boolean; read
 }
 
 /** A world with an agent picked and its first sort finished on a list. */
-const sortedWorld = async (options: { readonly reports?: boolean } = {}) => {
+const sortedWorld = async (options: { readonly reports?: boolean; readonly mail?: boolean } = {}) => {
   const w = world(options)
   await run(w.tie(TIE))
   expect(await run(w.sorter.pick("claude", press()))).toBeNull()
@@ -206,58 +317,225 @@ describe("the widget tools", () => {
   })
 })
 
-describe("the timer", () => {
-  test("each tick reads the sources", async () => {
-    const w = world()
-    await run(w.sorter.tick)
-    await run(w.sorter.tick)
-    await run(w.sorter.tick)
-    expect(w.reads()).toBe(3)
+/** NO SORT WITHOUT A LOOK, and no look with no agent. */
+describe("looking before a sort", () => {
+  const ids = (sorter: Sorter, key: string) => sorter.view().sources.find((one) => one.key === key)?.items.map((item) => item.id)
+  test("with no agent a tick reads nothing; a pick reads every list, then says the message", async () => {
+    const w = world({ mail: true })
+    await run(w.sorter.tick(true))
+    await run(w.sorter.tick(false))
+    expect([w.journal.reads.value(), w.mail.reads.value()]).toEqual([0, 0])
+    expect(w.sorter.view().sources).toEqual([])
+    expect(w.sorter.asOf()).toBeNull()
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+    expect([w.journal.answered.value(), w.mail.answered.value()]).toEqual([1, 1])
+    expect(w.lastLines()).toEqual([
+      "- [Agenda] id=journal:worktop | label: order the worktop | at: 2026-08-09 | (alarm)",
+      "- [Agenda] id=journal:alcove | label: measure the alcove | at: 2026-08-12",
+      "- [Mail] id=mail:quote | label: worktop quote | detail: bob@olai.example.com",
+    ])
+    expect(w.sorter.asOf()).toBe(w.at())
   })
+  test("the tie going forgets what was held, and with none a step reads nothing", async () => {
+    const w = await sortedWorld()
+    expect(ids(w.sorter, "journal")).toEqual(["worktop", "alcove"])
+    await run(w.tie(null))
+    expect(w.sorter.view().sources).toEqual([])
+    expect(w.sorter.asOf()).toBeNull()
+    const reads = w.reads()
+    await run(w.sorter.tick(true))
+    expect(w.reads()).toBe(reads)
+    // Tied again, the timer is woken, and its step reads what it does not hold.
+    const wakes = w.wakes()
+    await run(w.tie(TIE))
+    expect(w.wakes()).toBe(wakes + 1)
+    await run(w.sorter.tick(false))
+    expect(w.reads()).toBe(reads + 1)
+  })
+  test("Refresh reads every list after the press and sends what those reads answered: a line gone at its source is not in the message", async () => {
+    const w = await sortedWorld({ mail: true })
+    const before = [w.journal.reads.value(), w.mail.reads.value()]
+    // Done where the list lives, and nothing said to Now.
+    w.journal.set([AGENDA[1]!])
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    expect([w.journal.reads.value(), w.mail.reads.value()]).toEqual([before[0]! + 1, before[1]! + 1])
+    expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:alcove", "mail:quote"])
+  })
+  test("a press during a step's read waits for it, reads again, and sends the later answer", async () => {
+    const w = await sortedWorld()
+    w.journal.hold()
+    const step = Effect.runFork(w.sorter.tick(true))
+    await w.journal.reads.at(2)
+    // The step's read took the lines before this; the press must not sort them.
+    w.journal.set([AGENDA[1]!])
+    const refreshed = run(w.sorter.refresh(press()))
+    w.journal.release()
+    expect(await refreshed).toBeNull()
+    await run(Fiber.join(step))
+    expect(w.reads()).toBe(3)
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
+    expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:alcove"])
+  })
+  test("a list that says changed is read alone, and a slow list holds back no other list's read", async () => {
+    const w = await sortedWorld({ mail: true })
+    const journal = w.journal.reads.value()
+    const mail = w.mail.reads.value()
+    w.mail.change()
+    await run(w.sorter.tick(false))
+    expect([w.journal.reads.value(), w.mail.reads.value()]).toEqual([journal, mail + 1])
+    // Mail is slow: a press reads both, and the journal's look is held while
+    // Mail's read still waits.
+    w.mail.hold()
+    w.journal.set([AGENDA[1]!])
+    const refreshed = run(w.sorter.refresh(press()))
+    await w.until(() => ids(w.sorter, "journal")?.length === 1)
+    expect(w.mail.answered.value()).toBe(mail + 1)
+    expect(w.sorter.reading()).not.toBeNull()
+    w.mail.release()
+    expect(await refreshed).toBeNull()
+    expect(w.told).toHaveLength(2)
+  })
+  test("a timer step one list's change started, that may sort, reads the others first", async () => {
+    const w = await sortedWorld({ mail: true })
+    w.pass(20 * MINUTE)
+    const journal = w.journal.reads.value()
+    w.mail.set([...MAIL, { id: "fitting", label: "fitting date" }])
+    w.mail.change()
+    // Changed at its source, and nothing said.
+    w.journal.set([AGENDA[1]!])
+    await run(w.sorter.tick(false))
+    expect(w.journal.reads.value()).toBe(journal + 1)
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
+    expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:alcove", "mail:quote", "mail:fitting"])
+  })
+  test("a run ending and a changed setting read nothing when no sort starts; a page opening reads every list", async () => {
+    const w = await sortedWorld({ mail: true })
+    const reads = () => [w.journal.reads.value(), w.mail.reads.value()]
+    const before = reads()
+    // The first sort's end woke the timer.
+    expect(w.wakes()).toBeGreaterThan(0)
+    await run(w.sorter.tick(false))
+    expect(w.sorter.setEvery("1h")).toBe(true)
+    await run(w.sorter.tick(false))
+    expect(reads()).toEqual(before)
+    await run(w.sorter.opened("2026-08-12"))
+    await run(w.sorter.tick(false))
+    expect(reads()).toEqual([before[0]! + 1, before[1]! + 1])
+    // The sleep running out reads every list too.
+    await run(w.sorter.tick(true))
+    expect(reads()).toEqual([before[0]! + 2, before[1]! + 2])
+  })
+  test("closing the scope while a press waits on a read ends the press and cuts the read", async () => {
+    const scope = await run(Scope.make())
+    const w = world({ scope })
+    await run(w.tie(TIE))
+    w.journal.hold()
+    const refreshed = Effect.runPromiseExit(w.sorter.refresh(press()))
+    await w.journal.reads.at(1)
+    expect(w.sorter.reading()).not.toBeNull()
+    await run(Scope.close(scope, Exit.void))
+    expect(w.journal.cut.value()).toBe(1)
+    expect(Exit.hasInterrupts(await refreshed)).toBe(true)
+    expect(w.journal.answered.value()).toBe(0)
+    expect(w.told).toHaveLength(0)
+    expect(w.sorter.reading()).toBeNull()
+  })
+})
+
+/** SINCE WHEN A PRESS HAS BEEN WAITING FOR ITS LISTS: what the page says
+ *  while it reads, and nothing else. */
+describe("reading", () => {
+  test("is set from the press until its reads end, from the first of two presses until neither reads", async () => {
+    const w = await sortedWorld()
+    w.journal.hold()
+    const first = run(w.sorter.refresh(press()))
+    await w.journal.reads.at(2)
+    const since = w.sorter.reading()
+    expect(since).toBe(w.at())
+    w.pass(MINUTE)
+    const second = run(w.sorter.refresh(press()))
+    expect(w.sorter.reading()).toBe(since)
+    w.journal.release()
+    const answers = [await first, await second]
+    expect(answers).toContain(null)
+    expect(answers).toContain(SAID.running)
+    expect(w.sorter.reading()).toBeNull()
+    // Never anything but the first press's time, then null.
+    expect(new Set(w.readings.filter((one): one is string => one !== null))).toEqual(new Set([since!]))
+  })
+  test("is null after a refusal once read, and after a press whose work dies", async () => {
+    const w = await sortedWorld({ reports: true })
+    await run(w.turn("working"))
+    expect(await run(w.sorter.refresh(press()))).toBe(SAID.working)
+    expect(w.sorter.reading()).toBeNull()
+    const dying = world({ opening: Effect.die(new Error("the door broke")) })
+    await expect(run(dying.sorter.pick("claude", press()))).rejects.toThrow("the door broke")
+    expect(dying.sorter.reading()).toBeNull()
+    expect(dying.readings.some((one) => one !== null)).toBe(true)
+    expect(dying.readings.at(-1)).toBeNull()
+  })
+  test("a timer step and a press refused before it reads leave it null", async () => {
+    const w = await sortedWorld()
+    // A run in flight: the press is refused before it reads.
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    const marks = w.readings.length
+    const answers = await run(Effect.all([Effect.as(w.sorter.tick(true), null), w.sorter.refresh(press())], { concurrency: "unbounded" }))
+    expect(answers).toEqual([null, SAID.running])
+    // The step's read was seen, and set nothing.
+    expect(w.readings.slice(marks).length).toBeGreaterThan(0)
+    expect(w.readings.slice(marks).every((one) => one === null)).toBe(true)
+    const none = world()
+    expect(await run(none.sorter.refresh(press()))).toBe(SAID.noAgent)
+    expect(none.readings).toEqual([])
+  })
+})
+
+describe("the timer", () => {
   test("no agent, chat off, off, too soon, unchanged, running and paused each start nothing", async () => {
     const w = await sortedWorld()
     const said = () => w.told.length
     const before = said()
     w.pass(20 * MINUTE)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("unchanged")
-    // A changed word on a line the sort knew, so nothing is new.
-    w.setItems([{ id: "worktop", label: "order the oak worktop", tone: "alarm", at: "2026-08-09" }])
-    await run(w.tie(null))
-    await run(w.sorter.tick)
-    expect(w.sorter.holdOf()).toBe("no agent")
-    await run(w.tie(TIE))
-    await run(w.chat(false))
-    expect(w.sorter.holdOf()).toBe("chat off")
-    await run(w.chat(true))
+    // A changed word on a line the sort knew, so nothing is new, read with
+    // every off so that no sort starts.
+    w.setItems([{ id: "worktop", label: "order the oak worktop", tone: "alarm", at: "2026-08-09" }, AGENDA[1]!])
     w.sorter.setEvery("off")
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("off")
     w.sorter.setEvery("1h")
     expect(w.sorter.holdOf()).toBe("too soon")
     w.sorter.setEvery("15m")
+    await run(w.chat(false))
+    expect(w.sorter.holdOf()).toBe("chat off")
+    await run(w.chat(true))
     w.pass(PAUSE_AFTER)
     expect(w.sorter.holdOf()).toBe("paused")
+    await run(w.tie(null))
+    expect(w.sorter.holdOf()).toBe("no agent")
+    await run(w.sorter.tick(true))
     expect(said()).toBe(before)
   })
   test("a changed fingerprint starts exactly one run", async () => {
     const w = await sortedWorld()
     w.pass(20 * MINUTE)
     w.setItems([{ id: "fresh", label: "call the electrician" }])
-    await run(w.sorter.tick)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
+    await run(w.sorter.tick(true))
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.sorter.holdOf()).toBe("running")
   })
   test("a changed body alone starts a run", async () => {
     const w = await sortedWorld()
     w.pass(20 * MINUTE)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("unchanged")
     w.setItems([
       { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09", body: "The fitters need it by Friday." },
       { id: "alcove", label: "measure the alcove", tone: "quiet", at: "2026-08-12" },
     ])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.told[1]!.text).toContain("| body: The fitters need it by Friday.")
   })
@@ -274,10 +552,10 @@ describe("the timer", () => {
     const w = await sortedWorld()
     w.pass(PAUSE_AFTER + MINUTE)
     w.setItems([{ id: "fresh", label: "call the electrician" }])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("paused")
     await run(w.sorter.opened("2026-08-13"))
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told).toHaveLength(2)
   })
 })
@@ -295,16 +573,16 @@ describe("the soon rule", () => {
     const w = await sortedWorld()
     w.pass(30_000)
     w.setItems([...known, fresh])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.told).toHaveLength(1)
     // The timer's own next wake is when soon runs out, with nothing else to wake it.
     expect(w.sorter.nextWake()).toBe(90_000)
     w.pass(89_999)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told).toHaveLength(1)
     w.pass(1)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.sorter.holdOf()).toBe("running")
     // Said into the chat that exists, the message carries the standing lines
@@ -317,16 +595,16 @@ describe("the soon rule", () => {
     const w = await sortedWorld()
     w.pass(3 * MINUTE)
     w.setItems([{ ...known[0]!, label: "order the oak worktop" }, known[1]!])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("too soon")
     // The timer reads the sources every soon, so a list that looks only when
     // read still brings what arrived; a sort waits for every.
     expect(w.sorter.nextWake()).toBe(2 * MINUTE)
     w.pass(11 * MINUTE)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told).toHaveLength(1)
     w.pass(MINUTE)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told).toHaveLength(2)
   })
   test("new lines during a run give one sort after it, soon after it began", async () => {
@@ -335,58 +613,122 @@ describe("the soon rule", () => {
     expect(await run(w.sorter.refresh(press()))).toBeNull()
     w.pass(30_000)
     w.setItems([...known, fresh])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("running")
-    const ends = w.ends()
+    const wakes = w.wakes()
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
     await run(w.turn("done"))
-    // The run's end wakes the timer, which finds it too soon and says when.
-    expect(w.ends()).toBe(ends + 1)
-    await run(w.sorter.tick)
+    // The run's end wakes the timer, which reads nothing, finds it too soon
+    // and says when.
+    expect(w.wakes()).toBe(wakes + 1)
+    const reads = w.reads()
+    await run(w.sorter.tick(false))
+    expect(w.reads()).toBe(reads)
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.sorter.nextWake()).toBe(90_000)
     w.pass(90_000)
-    await run(w.sorter.tick)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
+    await run(w.sorter.tick(true))
     expect(w.told.map((one) => one.how)).toEqual(["open", "say", "say"])
   })
   test("a sort soon started that failed is not started again by it until the lists move", async () => {
     const w = await sortedWorld()
     w.pass(3 * MINUTE)
     w.setItems([...known, fresh])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told).toHaveLength(2)
     // The turn ends with no widget: a failed sort.
     await run(w.turn("done"))
     expect(w.sorter.view().failed?.said).toBe(SAID.empty)
     w.pass(3 * MINUTE)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.sorter.nextWake()).toBe(2 * MINUTE)
     expect(w.told).toHaveLength(2)
     w.setItems([...known, fresh, { id: "fresher", label: "ring the plumber" }])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.told).toHaveLength(3)
+  })
+  test("a line the last sort was given that leaves starts no sort before soon, and one at soon, the timer waking for it by itself", async () => {
+    const w = await sortedWorld()
+    w.pass(30_000)
+    // Done where it lives, and nothing said to Now.
+    w.setItems([known[1]!])
+    await run(w.sorter.tick(true))
+    expect(w.sorter.holdOf()).toBe("too soon")
+    expect(w.sorter.nextWake()).toBe(90_000)
+    w.pass(90_000)
+    await run(w.sorter.tick(true))
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
+    expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:alcove"])
+  })
+  test("a line only coming up that leaves starts a sort too", async () => {
+    const w = world()
+    const later: AttentionItem = { id: "tiles", label: "pick the tiles", at: "2026-08-14" }
+    w.setItems([...known, later])
+    await run(w.tie(TIE))
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    await run(w.turn("done"))
+    w.pass(3 * MINUTE)
+    w.setItems(known)
+    await run(w.sorter.tick(true))
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
+  })
+  test("lines that leave during a run give one sort after it; one that failed is not started again until the lists move", async () => {
+    const w = await sortedWorld()
+    w.pass(20 * MINUTE)
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    w.pass(30_000)
+    w.setItems([known[1]!])
+    await run(w.sorter.tick(true))
+    expect(w.sorter.holdOf()).toBe("running")
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    await run(w.turn("done"))
+    await run(w.sorter.tick(false))
+    expect(w.sorter.nextWake()).toBe(90_000)
+    w.pass(90_000)
+    await run(w.sorter.tick(true))
+    await run(w.sorter.tick(true))
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say", "say"])
+    // That sort fails: no second try over the same lists.
+    await run(w.turn("done"))
+    expect(w.sorter.view().failed?.said).toBe(SAID.empty)
+    w.pass(3 * MINUTE)
+    await run(w.sorter.tick(true))
+    expect(w.told).toHaveLength(3)
+    w.setItems([])
+    await run(w.sorter.tick(true))
+    expect(w.told).toHaveLength(4)
+  })
+  test("a list whose plugin left counts as its lines leaving", async () => {
+    const w = await sortedWorld({ mail: true })
+    w.pass(3 * MINUTE)
+    w.leave(w.mail)
+    // Its leaving woke the timer: nothing is due, and its lines are gone.
+    await run(w.sorter.tick(false))
+    expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
+    expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:worktop", "journal:alcove"])
   })
   test("every off, a paused page, chat off and a working Now chat start none, and the timer is not woken for soon", async () => {
     const w = await sortedWorld({ reports: true })
     w.setItems([...known, fresh])
     w.pass(3 * MINUTE)
     w.sorter.setEvery("off")
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("off")
     expect(w.sorter.nextWake()).toBeNull()
     w.sorter.setEvery("15m")
     await run(w.chat(false))
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("chat off")
     await run(w.chat(true))
     await run(w.turn("working"))
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("working")
     await run(w.turn("done"))
     w.pass(PAUSE_AFTER)
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("paused")
     // Paused, the timer reads only every `every`, or when woken.
     expect(w.sorter.nextWake()).toBe(15 * MINUTE)
@@ -394,7 +736,7 @@ describe("the soon rule", () => {
   })
   test("the timer reads the lists every soon only while a sort may start: chat off or no agent reads every `every`", async () => {
     const w = await sortedWorld()
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.nextWake()).toBe(2 * MINUTE)
     await run(w.chat(false))
     expect(w.sorter.nextWake()).toBe(15 * MINUTE)
@@ -408,7 +750,7 @@ describe("the soon rule", () => {
     expect(w.sorter.setSoon("off")).toBe(true)
     w.pass(3 * MINUTE)
     w.setItems([...known, fresh])
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.told).toHaveLength(1)
     expect(w.sorter.nextWake()).toBe(15 * MINUTE)
@@ -606,7 +948,7 @@ describe("a run's life", () => {
     w.setItems([{ id: "fresh", label: "call the electrician" }])
     await run(w.turn("working"))
     expect(w.sorter.holdOf()).toBe("working")
-    await run(w.sorter.tick)
+    await run(w.sorter.tick(true))
     expect(await run(w.sorter.refresh(press()))).toBe(SAID.working)
     expect(await run(w.sorter.pick("claude", press()))).toBe(SAID.working)
     expect(w.told).toHaveLength(said)
@@ -619,7 +961,7 @@ describe("a run's life", () => {
     const said = w.told.length
     w.pass(20 * MINUTE)
     w.setItems([{ id: "fresh", label: "call the electrician" }])
-    const answers = await run(Effect.all([Effect.as(w.sorter.tick, null), w.sorter.refresh(press())], { concurrency: "unbounded" }))
+    const answers = await run(Effect.all([Effect.as(w.sorter.tick(true), null), w.sorter.refresh(press())], { concurrency: "unbounded" }))
     expect(w.told).toHaveLength(said + 1)
     expect(answers).toContain(SAID.running)
     expect(w.sorter.view().sorting).not.toBeNull()

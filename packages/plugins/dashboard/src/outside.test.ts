@@ -229,7 +229,7 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
     keeps: "dashboard",
     catalogue: CATALOGUE,
     changed: () => {},
-    ended: () => {},
+    wake: () => {},
     token: () => "t1",
     detach: (work) => Effect.asVoid(Effect.forkDetach(work)),
   })
