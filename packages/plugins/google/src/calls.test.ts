@@ -12,7 +12,7 @@ import { TestClock } from "effect/testing"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { CALENDAR_LIST, EVENTS, type Session, session } from "./google.testlib.ts"
 import { DEADLINE, fetchPost, type Answered, type Poster } from "./post.ts"
-import { allowOf, type Asking, CONCURRENT_CALLS, notGranted, SAID } from "./questions.ts"
+import { allowOf, type Asking, CONCURRENT_CALLS, notGranted, SAID } from "./calls.ts"
 
 const opened: Session[] = []
 afterEach(async () => {

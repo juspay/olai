@@ -14,7 +14,7 @@ import { holding, session, type Session, until } from "./google.testlib.ts"
 import { mailHeld, mailLook } from "./mail/now.ts"
 import { MODIFY } from "./mail/tools.ts"
 import { type NowList, nowLists, UNREAD, unreadLine } from "./now.ts"
-import { Refused, SAID } from "./questions.ts"
+import { Refused, SAID } from "./calls.ts"
 import { type Account, GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const POLL = 120_000

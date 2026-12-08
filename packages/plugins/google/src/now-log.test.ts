@@ -19,7 +19,7 @@ import { mailList } from "./mail/now.ts"
 import { MODIFY } from "./mail/tools.ts"
 import { nowLists } from "./now.ts"
 import { fetchPost, type Poster } from "./post.ts"
-import type { Google } from "./questions.ts"
+import type { Google } from "./calls.ts"
 import { GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const DAY = "2026-08-12"

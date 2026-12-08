@@ -4,7 +4,7 @@
  *
  * The check asks Google's `search_threads` with arguments that never change
  * (the inbox, one page of fifty), and a question Google asks about it is
- * answered by olai like any other (`../questions.ts`). It counts on that page
+ * answered by olai like any other (`../calls.ts`). It counts on that page
  * being the newest fifty: Google's page for `search_threads` does not say so,
  * and that is not known until a real account is tried. New mail is mail newer
  * than the mark; the mark is kept in the record on disk, so it survives a
@@ -22,7 +22,7 @@ import { Duration, Effect } from "effect"
 
 import { plural } from "../lines.ts"
 import type { Memory } from "../local.ts"
-import type { Google } from "../questions.ts"
+import type { Google } from "../calls.ts"
 import { type Arrival, arrivalsOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"

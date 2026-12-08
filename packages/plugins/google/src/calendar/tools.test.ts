@@ -8,7 +8,7 @@ import { afterEach, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
 
 import { reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
-import { notGranted, SAID } from "../questions.ts"
+import { notGranted, SAID } from "../calls.ts"
 import { calendar } from "./index.ts"
 
 const opened: Session[] = []

@@ -34,7 +34,7 @@ import type { Attention, AttentionItem, AttentionReading, Clock } from "@olai/pl
 import { Effect, Queue, type Scope } from "effect"
 
 import type { Held } from "./connection.ts"
-import { type Mend, mendOf, type Refused } from "./questions.ts"
+import { type Mend, mendOf, type Refused } from "./calls.ts"
 import type { Account } from "./wire.ts"
 
 /** One list Google hands Now. */

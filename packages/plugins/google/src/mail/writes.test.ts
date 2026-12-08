@@ -12,7 +12,7 @@ import { afterEach, expect, test } from "bun:test"
 
 import { storyOf } from "../browser/story.ts"
 import { refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
-import { notGranted, SAID } from "../questions.ts"
+import { notGranted, SAID } from "../calls.ts"
 import { mail } from "./index.ts"
 import { MODIFY } from "./tools.ts"
 

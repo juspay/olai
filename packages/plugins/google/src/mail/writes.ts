@@ -16,7 +16,7 @@ import { createHash } from "node:crypto"
 import { Effect, Schema } from "effect"
 
 import { isRecord } from "../json.ts"
-import { Refused, type Result } from "../questions.ts"
+import { Refused, type Result } from "../calls.ts"
 import { own, refused, type ToolContext } from "../service.ts"
 import { CONTROL, type EnclosureArgs, readEnclosures } from "./enclosures.ts"
 import { ACCEPTS, gmail, labelIdsOf, labels, serialized, type Standing, standing } from "./mailbox.ts"

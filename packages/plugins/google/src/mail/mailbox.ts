@@ -12,7 +12,7 @@
 import { Effect, Semaphore } from "effect"
 
 import { isRecord } from "../json.ts"
-import { Refused, type Result } from "../questions.ts"
+import { Refused, type Result } from "../calls.ts"
 import type { ToolContext } from "../service.ts"
 import { MODIFY } from "./tools.ts"
 

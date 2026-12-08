@@ -13,7 +13,7 @@
 import { Effect, Schema } from "effect"
 
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
-import { Refused, type Result } from "../questions.ts"
+import { Refused, type Result } from "../calls.ts"
 import { cutTo, described, optional, own, page, tool, type ToolContext } from "../service.ts"
 
 /** The one permission olai asks for Drive and Docs. */

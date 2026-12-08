@@ -6,7 +6,7 @@
  *   1. the stored record (`./local.ts`), behind one write permit;
  *   2. the account cell and the machine (`./account.ts`), holding the access
  *      token in memory only;
- *   3. the calls (`./questions.ts`), a bound of four at once, answering
+ *   3. the calls (`./calls.ts`), a bound of four at once, answering
  *      Google's questions by themselves, and what Google refused a service
  *      with;
  *   4. with the `now` setting on, Mail's and Calendar's lists on the Now page
@@ -40,7 +40,7 @@ import { openSaved } from "./saved.ts"
 import { openMemory } from "./local.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost as post } from "./post.ts"
-import { makeGoogle } from "./questions.ts"
+import { makeGoogle } from "./calls.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
 import { Config, pollMillis } from "./settings.ts"

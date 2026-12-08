@@ -16,7 +16,7 @@ import { Effect } from "effect"
 import { isRecord } from "../json.ts"
 import { keysSaid, namesOf } from "../named.ts"
 import type { NowList, Trace } from "../now.ts"
-import type { Google, Refused } from "../questions.ts"
+import type { Google, Refused } from "../calls.ts"
 import { calendar } from "./index.ts"
 import { READ_EVENTS } from "./tools.ts"
 

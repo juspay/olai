@@ -32,7 +32,7 @@ import { Effect } from "effect"
 
 import type { Held } from "../connection.ts"
 import type { NowList, Trace } from "../now.ts"
-import type { Google, Refused } from "../questions.ts"
+import type { Google, Refused } from "../calls.ts"
 import { messagesOf, newestOf, type SearchPage, searchPageOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"

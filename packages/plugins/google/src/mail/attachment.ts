@@ -19,7 +19,7 @@ import { Effect } from "effect"
 
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
 import { isRecord } from "../json.ts"
-import { Refused, type Result } from "../questions.ts"
+import { Refused, type Result } from "../calls.ts"
 import type { ToolContext } from "../service.ts"
 
 export const NOT_SEEN = "Read the thread with google_mail_thread first: olai saves only an attachment a thread read has shown it."
