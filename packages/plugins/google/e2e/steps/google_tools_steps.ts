@@ -117,7 +117,7 @@ Then("the one question under a call is Google's question about {string}, and eve
 })
 
 Then("the Google header line's panel is shut", async function (this: OlaiWorld) {
-  await this.page.locator(attr("data-testid", TESTID.googlePanel)).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+  await this.wholeWindow().locator(attr("data-testid", TESTID.googlePanel)).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
 Given("the fake Google asks before every read of the thread {string}", function (this: OlaiWorld, thread: string) {
@@ -146,7 +146,7 @@ Then("the Google header line says {string} in tone {word}", async function (this
 When("I choose {string} in the Google header line's panel on the question about {string}", async function (this: OlaiWorld, label: string, tool: string) {
   await this.readStatus(async () => {
     await this.press(headerLine(this))
-    const panel = this.page.locator(attr("data-testid", TESTID.googlePanel))
+    const panel = this.wholeWindow().locator(attr("data-testid", TESTID.googlePanel))
     await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
     const question = panel.locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`)
     await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
