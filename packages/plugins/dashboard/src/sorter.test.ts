@@ -115,6 +115,8 @@ describe("the message", () => {
       expect(lines.slice(compose + 1, compose + 1 + STANDING.length)).toEqual([...STANDING])
       for (const line of STANDING) expect(lines.filter((one) => one === line)).toHaveLength(1)
     }
+    // The day widget's rule is said once, like the rest.
+    expect(STANDING.filter((line) => line.includes("one day widget"))).toHaveLength(1)
   })
   test("a line the last sort was not given is marked new, and with no last sort none is", () => {
     const marked = (known: ReadonlyArray<string> | null) =>

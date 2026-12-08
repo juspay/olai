@@ -14,6 +14,8 @@ export function WidgetGrid(props: {
   readonly shown: ReadonlyArray<Shown>
   readonly drawings: ReadonlyArray<Drawing>
   readonly Link: LinkComponent
+  /** The instant now, where the host holds one: a drawing that marks now reads it. */
+  readonly now?: string
 }) {
   const rows = () => rowsOf(props.shown.map((one) => one.width)).map((row) => row.map((index) => props.shown[index]!))
   const drawingOf = (kind: string) => props.drawings.find((one) => one.kind === kind)
@@ -24,7 +26,7 @@ export function WidgetGrid(props: {
           <For each={row}>{(widget) =>
             <Show when={drawingOf(widget.kind)}>{(drawing) =>
               <div class="wk-cell" data-widget={widget.kind} data-width={widget.width}>
-                <Dynamic component={drawing().Component} view={widget.view as never} Link={props.Link} />
+                <Dynamic component={drawing().Component} view={widget.view as never} Link={props.Link} now={props.now} />
               </div>}
             </Show>}
           </For>

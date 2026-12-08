@@ -20,7 +20,7 @@ import { NOTE } from "../index.ts"
 import { openingOf, plainOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
 import { comingUp } from "../lookup.ts"
-import { clockOf } from "../reading.ts"
+import { clockOf, stampAt } from "../reading.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { Now, Source } from "../wire.ts"
@@ -207,6 +207,7 @@ export function NowPage(props: {
     return untrack(() => snapshot(props.now()))
   }, { equals: false })
   const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today(), (key) => partOf(key) !== undefined))
+  const ticking = createNow()
   return (
     <section class={`now-page mx-auto w-full max-w-3xl px-4 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
       <header class="mb-4 flex items-baseline gap-3">
@@ -241,7 +242,7 @@ export function NowPage(props: {
               <Empty line="Nothing needs you right now." />
             </Show>
             <div class="mx-2 now-widgets">
-              <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} />
+              <WidgetGrid shown={frame()!.shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} />
             </div>
             <For each={withParts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
             <Show when={also().length > 0}>

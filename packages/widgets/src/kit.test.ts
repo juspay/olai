@@ -214,7 +214,7 @@ test("a sixth widget is its own directory handed to the generic parts", () => {
   expect(shown).toEqual([{ kind: "badge", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
   expect(reportOf(catalogue, shown, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
   const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
-  expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never })).toBe("measure the alcove")
+  expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never, now: undefined })).toBe("measure the alcove")
 })
 
 test("the sixth widget can supply the page's sentence, and the first one to does", () => {

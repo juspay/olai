@@ -51,6 +51,16 @@ Feature: The agent composes Now from the kit's widgets
     And widgets 3 and 4 on Now share a row
     And there should be no page errors
 
+  Scenario: The day: a late row and a row due today stand beside the strip of hours
+    Given the agent answers Now with "the-day"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "day full"
+    And widget 1 on Now holds "order the worktop, measure the alcove"
+    And widget 1 on Now says "Today"
+    And widget 1 on Now says "late"
+    And there should be no page errors
+
   Scenario: Clearing the day: a chat waiting on you that the answer left out is one count above the widgets, and it opens that chat
     Given the harness keeps distinct sessions on disk
     And the agent answers Now with "clearing-the-day"

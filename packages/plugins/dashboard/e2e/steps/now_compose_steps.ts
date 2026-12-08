@@ -75,6 +75,12 @@ Then("widget {int} on Now says {string}", async function (this: OlaiWorld, n: nu
   await this.waitUntil(async () => oneLine(await widget.innerText()).toLowerCase().includes(said.toLowerCase()), `widget ${n} on Now to say ${said}`);
 });
 
+/** How many items the day pins on its strip of hours. */
+Then("Now's day has {int} pin(s)", async function (this: OlaiWorld, count: number) {
+  const pins = this.wholeWindow().locator(`${WIDGET}[data-widget="day"] .wk-pin`);
+  await this.waitUntil(async () => (await pins.count()) === count, `Now's day to have ${count} pins`);
+});
+
 /** Two widgets side by side, or one above the other, read off where they are. */
 const boxes = async (world: OlaiWorld, a: number, b: number) => {
   const widgets = world.wholeWindow().locator(WIDGET);

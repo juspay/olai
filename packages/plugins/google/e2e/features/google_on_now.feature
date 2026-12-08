@@ -65,6 +65,17 @@ Feature: Mail and Calendar from Google on the Now page
     And the chat shows my message "Place: house. Bring the worktop template."
     And there should be no page errors
 
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: The day pins today's two events at their hours, in time order
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now-day"
+    Then Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "day full"
+    And widget 1 on Now holds "measure the kitchen, fitting with the joiner"
+    And Now's day has 2 pins
+    And there should be no page errors
+
   # Now looks at Google every time the page reads it here (`poll` 1ms).
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Mail from outside is read with no question, and its text is handed to the agent
