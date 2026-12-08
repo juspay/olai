@@ -6,13 +6,16 @@ import { describe, expect, test } from "bun:test"
 
 import { CATALOGUE } from "../catalogue.ts"
 import { accept, type Draft, type Item, type Lookup, reportOf, shownOf } from "../kit.ts"
-import { alongOf, type DayView } from "./model.ts"
+import { alongOf, DAY_TAG, type DayPin, type DayView } from "./model.ts"
 
 const TODAY = "2026-08-12"
 
 const ITEMS: ReadonlyArray<Item> = [
   { id: "morning", label: "measure the alcove", source: "Agenda", at: `${TODAY}T09:00` },
   { id: "half-past", label: "the electrician rings back", source: "Calendar", at: `${TODAY}T09:30` },
+  { id: "ten", label: "plans with carol", source: "Calendar", at: `${TODAY}T10:00` },
+  { id: "half-ten", label: "call bob about the quote", source: "Calendar", at: `${TODAY}T10:30` },
+  { id: "eleven", label: "site visit", source: "Calendar", at: `${TODAY}T11:00` },
   { id: "midday", label: "lunch with the joiner", source: "Calendar", at: `${TODAY}T14:00` },
   { id: "afternoon", label: "fitting with the joiner", source: "Calendar", at: `${TODAY}T16:00` },
   { id: "evening", label: "put the bins out", source: "Agenda", at: `${TODAY}T19:30` },
@@ -63,6 +66,21 @@ describe("the day", () => {
     const view = viewOf(["afternoon", "half-past", "morning"])
     expect(view.pins.map((pin) => [pin.item.id, pin.lane])).toEqual([["morning", 1], ["half-past", 0], ["afternoon", 0]])
     expect(view.lanes).toBe(2)
+  })
+
+  test("five pins half an hour apart stand at five heights, the earliest highest", () => {
+    const view = viewOf(["morning", "half-past", "ten", "half-ten", "eleven"])
+    expect(view.pins.map((pin) => pin.lane)).toEqual([4, 3, 2, 1, 0])
+    expect(view.lanes).toBe(5)
+  })
+
+  test("no two pins whose tags could meet share a height, however crowded the day", () => {
+    const view = viewOf(["early", "morning", "half-past", "ten", "half-ten", "eleven", "midday", "afternoon", "evening", "night"])
+    const span = (pin: DayPin) => pin.flip ? { start: pin.at - DAY_TAG, end: pin.at } : { start: pin.at, end: pin.at + DAY_TAG }
+    const meeting = view.pins.flatMap((one, index) => view.pins.slice(index + 1)
+      .filter((two) => span(one).start < span(two).end && span(two).start < span(one).end && one.lane === two.lane)
+      .map((two) => `${one.item.id} / ${two.item.id}`))
+    expect(meeting).toEqual([])
   })
 
   test("a pin past seven tenths of the strip hangs its tag to the left", () => {

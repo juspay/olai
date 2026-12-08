@@ -190,7 +190,7 @@ export function NowPage(props: {
   /** A source with a part is drawn by its owner, in its place. */
   const Part = (part: { readonly part: NowPart; readonly wide?: boolean }) => (
     <div data-testid={TESTID.nowPart} data-key={part.part.key}
-      class={`${CARD} mb-3${part.wide === true ? " [grid-column:1/-1]" : ""}`}>
+      class={`${CARD}${part.wide === true ? " [grid-column:1/-1]" : " mb-3"}`}>
       <Dynamic component={part.part.Part}
         arrived={props.arrived() === part.part.word}
         filter={props.arrived() === part.part.word ? props.filter() : ""}

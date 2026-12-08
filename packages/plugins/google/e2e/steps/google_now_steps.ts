@@ -42,6 +42,17 @@ Given("the agent answers Now with the Google recording {string}", function (this
   this.writeServed(".olai-now-answer.json", readFileSync(new URL(`../recorded/${recording}.json`, import.meta.url), "utf8"))
 })
 
+/** Five more events today, half an hour apart: a crowded stretch of the day's strip. */
+Given("the fake calendar holds five meetings half an hour apart", function (this: OlaiWorld) {
+  const today = isoDayOf(new Date())
+  const at = (time: string) => ({ dateTime: `${today}T${time}:00+02:00`, timeZone: ZONE })
+  const times = ["11:00", "11:30", "12:00", "12:30", "13:00", "13:30"]
+  const said = ["stand-up", "plans with carol", "call bob about the quote", "site visit", "lunch with the joiner"]
+  said.forEach((summary, index) => {
+    fakeGoogle(this).calendar.add({ id: `today-meeting-${index + 1}`, status: "confirmed", summary, organizer: { email: ME, self: true }, start: at(times[index]!), end: at(times[index + 1]!) })
+  })
+})
+
 /** Two events today: alice's own, and an invitation from outside she has not
  *  answered. */
 Given("the fake calendar holds today's events", function (this: OlaiWorld) {

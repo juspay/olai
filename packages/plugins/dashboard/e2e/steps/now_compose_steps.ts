@@ -101,6 +101,42 @@ Then("Now's day has {int} pin(s)", async function (this: OlaiWorld, count: numbe
   await this.waitUntil(async () => (await pins.count()) === count, `Now's day to have ${count} pins`);
 });
 
+/** Every word of every widget is inside its widget's box, and the page does not scroll sideways. */
+Then("nothing on Now runs past its box", async function (this: OlaiWorld) {
+  const past = await this.wholeWindow().locator(WIDGET).evaluateAll((cells) => {
+    const out: string[] = [];
+    for (const cell of cells) {
+      const box = cell.getBoundingClientRect();
+      for (const one of cell.querySelectorAll("*")) {
+        const worded = [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+        const own = one.getBoundingClientRect();
+        if (worded && own.width > 0 && (own.right > box.right + 1 || own.left < box.left - 1)) out.push(`${cell.getAttribute("data-widget")}: ${(one.textContent ?? "").trim()}`);
+      }
+    }
+    if (document.documentElement.scrollWidth > window.innerWidth) out.push(`the page is ${document.documentElement.scrollWidth} wide in a window of ${window.innerWidth}`);
+    return out;
+  });
+  assert.deepStrictEqual(past, []);
+});
+
+/** No pin's tag covers another's, and none covers now's clock. */
+Then("no pin on Now's day covers another", async function (this: OlaiWorld) {
+  const covered = await this.wholeWindow().locator(`${WIDGET}[data-widget="day"]`).evaluateAll((days) => days.flatMap((day) => {
+    const boxes = [...day.querySelectorAll(".wk-pin-tag, .wk-day-now > span")].map((one) => ({ said: (one.textContent ?? "").trim(), box: one.getBoundingClientRect() }));
+    return boxes.flatMap((one, index) => boxes.slice(index + 1)
+      .filter((two) => one.box.left < two.box.right - 1 && two.box.left < one.box.right - 1 && one.box.top < two.box.bottom - 1 && two.box.top < one.box.bottom - 1)
+      .map((two) => `${one.said} / ${two.said}`));
+  }));
+  assert.deepStrictEqual(covered, []);
+});
+
+/** A number tile, by its caption, and the tone it wears. */
+Then("Now's tile {string} is marked {string}", async function (this: OlaiWorld, caption: string, tone: string) {
+  const tile = this.wholeWindow().locator(`${WIDGET}[data-widget="tally"] .wk-tile`)
+    .filter({ has: this.wholeWindow().locator(`.wk-caption:text-is(${JSON.stringify(caption)})`) });
+  await this.waitUntil(async () => (await tile.getAttribute("data-tone")) === tone, `the tile ${caption} to be marked ${tone}`);
+});
+
 /** Two widgets side by side, or one above the other, read off where they are. */
 const boxes = async (world: OlaiWorld, a: number, b: number) => {
   const one = await world.wholeWindow().locator(`${WIDGET}[data-at="${a - 1}"]`).boundingBox();

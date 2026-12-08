@@ -2,7 +2,7 @@ import { For, Show } from "solid-js"
 
 import { defineDrawing } from "../solid/drawn.ts"
 import { dayOf, timeOf } from "../timeline/spine.ts"
-import { alongOf, day, type DayPin, type DayView } from "./model.ts"
+import { alongOf, day, DAY_TAG, type DayPin, type DayView } from "./model.ts"
 
 /** A share of the strip as a CSS length: `14.29%`. */
 const share = (along: number): string => `${Math.round(along * 10000) / 100}%`
@@ -61,7 +61,7 @@ export const drawnDay = defineDrawing<DayView>(day.kind, (props) => {
           </span>}
         </For>
       </div>
-      <div class="wk-day-track" style={{ "--wk-lanes": String(props.view.lanes) }}>
+      <div class="wk-day-track" style={{ "--wk-lanes": String(props.view.lanes), "--wk-tag": share(DAY_TAG) }}>
         <Show when={now()}>{(at) => <span class="wk-day-gone" aria-hidden="true" style={{ width: share(at().along) }} />}</Show>
         <span class="wk-day-rail" aria-hidden="true" />
         <For each={hours()}>{(hour) =>

@@ -12,7 +12,7 @@ Each plugin with something waiting hands in a list of lines, or several. The pag
 | a line | a mark, its words and quieter words beside them[^marks] |
 | the last line | how many lines are left, which opens the whole list[^plain] |
 
-The journal draws its **Agenda** in place, as a line of time you unfold and filter.[^part] With nothing waiting, it says `Nothing needs you right now.`
+The journal draws its **Agenda** in place, as a line of time you unfold and filter.[^part] With nothing waiting, the page says `Nothing needs you right now.`
 
 ## Let an agent sort the page
 
@@ -20,11 +20,11 @@ The journal draws its **Agenda** in place, as a line of time you unfold and filt
 2. The agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
 
-New lines start a sort within two minutes[^soon], any other change every 15 minutes, even while closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
+New lines start a sort within two minutes[^soon], any other change every 15 minutes, even with the page closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
 
 ## Reach Now, or switch it off
 
-The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its count is the agenda's.[^entry][^off]
+The sidebar's first entry is **Now**, where **Go home** and a new tab land.[^entry][^off]
 
 ## Read the page from another program
 
@@ -50,13 +50,13 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
 
-[^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. Click a line to open it. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
+[^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
-[^entry]: Closing the last tab lands on Now too. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. Chats are not counted. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
+[^entry]: Closing the last tab lands on Now too. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not counted. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
-[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time.
+[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. It counts as nobody opening the page.
 
 [^told]: The answer lists the lines that need you: with an agent picked, the lines its widgets place, and otherwise the chats waiting on your answer. Every other line is counted. For a mail from Google, that is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
 

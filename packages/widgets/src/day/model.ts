@@ -15,12 +15,10 @@ const Data = Schema.Struct({ ids: Schema.Array(Schema.String) })
 export const DAY_MOST = 12
 /** The hours the strip always shows; an item outside them widens it. */
 export const DAY_HOURS = { from: 7, to: 21 } as const
-/** How much of the strip a pin's tag may cover, as a share of its length. */
-const TAG = 0.18
+/** How much of the strip a pin's tag covers at most, as a share of its length: the drawing holds a tag to it. */
+export const DAY_TAG = 0.22
 /** Past this share of the strip a tag hangs to the left of its pin. */
 const FLIP = 0.7
-/** How many heights pins stand at. */
-const LANES = 3
 
 export interface DayPin {
   readonly item: Item
@@ -71,27 +69,27 @@ export const alongOf = (clock: string, strip: Pick<DayView, "from" | "to">): num
 
 /**
  * THE HEIGHT EACH PIN STANDS AT, so no tag covers another. A tag covers
- * {@link TAG} of the strip: to the right of its pin, or to the left once the
- * pin is past {@link FLIP}. Each pin takes the lowest height where its tag
- * meets no other. Pins whose tags hang right are seated latest first, and the
- * flipped ones earliest first, so a pin's stem never runs through a tag. With
- * every height taken, the top one is shared.
+ * {@link DAY_TAG} of the strip at most: to the right of its pin, or to the left
+ * once the pin is past {@link FLIP}. Pins whose tags hang right are seated
+ * latest first, then the flipped ones earliest first, and each stands one
+ * height above the highest pin already seated whose tag its own would meet.
+ * So among pins that hang the same way, an earlier one's stem never runs
+ * through a later one's tag. There is no most: a crowded hour makes a tall strip.
  */
 const seatedOf = (clocked: ReadonlyArray<{ readonly item: Item; readonly time: string; readonly at: number }>): ReadonlyArray<DayPin> => {
   const spans = clocked.map((one) => {
     const flip = one.at > FLIP
-    return { ...one, flip, start: flip ? one.at - TAG : one.at, end: flip ? one.at : one.at + TAG }
+    return { ...one, flip, start: flip ? one.at - DAY_TAG : one.at, end: flip ? one.at : one.at + DAY_TAG }
   })
   const order = [
     ...spans.filter((one) => !one.flip).sort((a, b) => b.at - a.at),
     ...spans.filter((one) => one.flip).sort((a, b) => a.at - b.at),
   ]
-  const heights: Array<Array<{ readonly start: number; readonly end: number }>> = []
+  const seated: Array<{ readonly start: number; readonly end: number; readonly lane: number }> = []
   const lane = new Map<string, number>()
   for (const one of order) {
-    const free = heights.findIndex((held) => held.every((other) => one.end <= other.start || one.start >= other.end))
-    const taken = free >= 0 ? free : heights.length < LANES ? heights.push([]) - 1 : LANES - 1
-    heights[taken]!.push(one)
+    const taken = Math.max(-1, ...seated.filter((other) => one.start < other.end && one.end > other.start).map((other) => other.lane)) + 1
+    seated.push({ start: one.start, end: one.end, lane: taken })
     lane.set(one.item.id, taken)
   }
   return spans.map(({ item, time, at, flip }) => ({ item, time, at, flip, lane: lane.get(item.id) ?? 0 }))

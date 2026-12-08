@@ -45,3 +45,16 @@
 .wk-tail { position: relative; height: 2.5rem; }
 
 .wk-empty { margin: 0; padding: 0.25rem 0.5rem; font-size: var(--wk-size-line, 0.875rem); font-style: italic; color: var(--wk-ink-quiet, #5d5f57); }
+
+/* A NARROW RUNG — in the board's side column, or on a board under 40rem — lets
+ * a line that does not fit break onto a second row, and never run past its box. */
+.wk-side .wk-line-of-time .wk-line { flex-wrap: wrap; row-gap: 0; }
+.wk-side .wk-line-of-time .wk-label { flex-shrink: 1; max-width: 100%; }
+.wk-side .wk-line-of-time .wk-detail { flex-basis: 0; }
+.wk-side .wk-line-of-time .wk-source { margin-left: auto; }
+@container (max-width: 40rem) {
+  .wk-line-of-time .wk-line { flex-wrap: wrap; row-gap: 0; }
+  .wk-line-of-time .wk-label { flex-shrink: 1; max-width: 100%; }
+  .wk-line-of-time .wk-detail { flex-basis: 0; }
+  .wk-line-of-time .wk-source { margin-left: auto; }
+}

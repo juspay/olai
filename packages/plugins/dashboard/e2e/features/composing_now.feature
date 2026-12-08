@@ -25,6 +25,7 @@ Feature: The agent composes Now from the kit's widgets
     And widget 1 on Now says "Ordering the worktop today unblocks the kitchen"
     And widget 2 on Now holds "order the worktop"
     And widget 2 on Now says "Three days late, and nothing else waits on it."
+    And widget 2 on Now says "First"
     And widget 3 on Now holds "measure the alcove"
     And widget 4 on Now says "2 due or late"
     And widget 4 on Now says "2 kitchen"
@@ -72,6 +73,7 @@ Feature: The agent composes Now from the kit's widgets
     And widget 2 on Now is above widget 1
     And widgets 1 and 5 on Now share a row
     And widgets 3 and 4 on Now share a row
+    And nothing on Now runs past its box
     And there should be no page errors
 
   @phone
@@ -83,6 +85,19 @@ Feature: The agent composes Now from the kit's widgets
     And widget 2 on Now is above widget 1
     And widget 3 on Now is above widget 4
     And widget 4 on Now is above widget 5
+    And nothing on Now runs past its box
+    And there should be no page errors
+
+  Scenario: In a narrow pane the timeline goes under the main column, and the halves still share a row
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's side holds "timeline"
+    When the desktop window narrows to 1100 pixels
+    Then widget 2 on Now is above widget 1
+    And widget 1 on Now is above widget 5
+    And widgets 3 and 4 on Now share a row
+    And nothing on Now runs past its box
     And there should be no page errors
 
   Scenario: Clearing the day: a chat waiting on you that the answer left out is one count above the widgets, and it opens that chat
@@ -91,6 +106,7 @@ Feature: The agent composes Now from the kit's widgets
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, tally full, list half, list half"
+    And Now's tile "late" is marked "alarm"
     When I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready

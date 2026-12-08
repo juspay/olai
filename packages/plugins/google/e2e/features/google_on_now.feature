@@ -47,16 +47,6 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Narrowed to a phone's width, Now's lists are one above the other
-    When I flip the preference "plugin-google-now"
-    And I press Escape on the preferences
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
-    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
-    When the desktop window narrows to 390 pixels
-    Then Now's lists stand one above the other
-    And there should be no page errors
-
-  @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Sorted, the Now chat's message holds the mail's text and the event's, and the page draws neither
     Given the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now"
@@ -74,6 +64,19 @@ Feature: Mail and Calendar from Google on the Now page
     Then the chat shows my message "label: worktop quote | detail: bob@olai.example.com"
     And the chat shows my message "body: The quote for the worktop is attached."
     And the chat shows my message "Place: house. Bring the worktop template."
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Five meetings half an hour apart stand at five heights, and no pin covers another
+    Given the fake calendar holds five meetings half an hour apart
+    And the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now-crowded"
+    Then Now lists "measure the kitchen, stand-up, plans with carol, call bob about the quote, site visit" under "Calendar"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "day full"
+    And Now's day has 5 pins
+    And no pin on Now's day covers another
+    And nothing on Now runs past its box
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors

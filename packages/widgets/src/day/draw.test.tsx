@@ -38,7 +38,8 @@ test("a pin says its time, its words and its list, and stands where the model pu
   const html = page(["morning"])
   expect(html).toContain(`data-line-id="morning"`)
   expect(html).toContain("--wk-at:14.29%")
-  expect(html).toContain("--wk-lane:")
+  expect(html).toContain("--wk-lane:0")
+  expect(html).toContain("--wk-tag:22%")
   expect(html).toContain(`<b class="wk-pin-time">09:00</b>`)
 })
 
