@@ -53,10 +53,16 @@ function PlainList(props: { readonly source: Source }) {
         <For each={plain().shown} keyed={(line) => line.id}>{(line) => <li><Line line={line()} /></li>}</For>
       </ul>
       <Show when={plain().last}>
-        {(last) => (
-          <Dynamic component={props.source.href === undefined ? "p" : "a"} href={props.source.href}
-            class="m-0 block px-2 py-1 text-caption text-muted no-underline hover:text-ink" data-testid={TESTID.nowRest}>{last()}</Dynamic>
-        )}
+        {(last) => {
+          // The source's whole list: inside olai, or another site in a new tab.
+          const opening = () => openingOf(props.source.href)
+          return (
+            <Dynamic component={opening() === null ? "p" : "a"} href={opening()?.href}
+              target={opening()?.kind === "outside" ? "_blank" : undefined}
+              rel={opening()?.kind === "outside" ? "noopener noreferrer" : undefined}
+              class="m-0 block px-2 py-1 text-caption text-muted no-underline hover:text-ink" data-testid={TESTID.nowRest}>{last()}</Dynamic>
+          )
+        }}
       </Show>
     </section>
   )
@@ -167,10 +173,13 @@ export function NowPage(props: {
 }) {
   const [asking, setAsking] = createSignal(false)
   const [refused, setRefused] = createSignal<string | null>(null)
+  /** A press's answer: a refusal in words, or `null`. The work goes through the
+   *  client's one door, which answers every failure in words and leaves a
+   *  defect, a bug, to the console. */
   const ask = (work: () => Promise<string | null>) => {
     setAsking(true)
     setRefused(null)
-    void work().then((said) => setRefused(said), (error) => setRefused(String(error))).finally(() => setAsking(false))
+    void work().then(setRefused).finally(() => setAsking(false))
   }
   /** What needs the reader: a line due on a later day is only coming up. */
   const needing = () => props.now().sources.some((source) => source.items.some((item) => !comingUp(item.at, props.today())))

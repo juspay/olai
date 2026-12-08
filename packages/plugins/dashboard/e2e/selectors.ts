@@ -18,6 +18,7 @@ export const NOW_AGENT_PICK = selector(TESTID.nowAgentPick);
 export const NOW_SORT = selector(TESTID.nowSort);
 export const NOW_STANDING = selector(TESTID.nowStanding);
 export const NOW_REFRESH = selector(TESTID.nowRefresh);
+export const NOW_REFUSED = selector(TESTID.nowRefused);
 export const NOW_HELD = selector(TESTID.nowHeld);
 export const NOW_FRESH = selector(TESTID.nowFresh);
 export const NOW_ALSO = selector(TESTID.nowAlso);

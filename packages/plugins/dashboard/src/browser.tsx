@@ -10,7 +10,10 @@
  * plugin's own `now` cell, in one root owned by this activation, so a page
  * cannot go on drawing a sibling that has left.
  */
+import type { OpFailure } from "@olai/format"
 import { clientOf, Clocks, definePlugin, Offers, Slots, Wired } from "@olai/plugin-api"
+import { runAsync } from "@olai/web/client/run.ts"
+import { connectionEpoch, connectionReachable } from "@olai/web/client/wire.ts"
 import { thumbs } from "olai-plugin-layout/contract"
 import { frontPage } from "olai-plugin-navigation/contract"
 import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
@@ -18,8 +21,8 @@ import { useRouter } from "olai-plugin-navigation/routing"
 import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import type {} from "olai-plugin-sidebar/slots"
-import { Effect } from "effect"
-import { createEffect, createRoot, runWithOwner } from "solid-js"
+import { Effect, Result } from "effect"
+import { createEffect, createRoot, runWithOwner, untrack } from "solid-js"
 
 import { NowEntry, NowRail, NowThumb } from "./browser/Entry.tsx"
 import { NowPage } from "./browser/Page.tsx"
@@ -45,8 +48,43 @@ export default definePlugin({
       }))),
       (held) => Effect.sync(held.dispose),
     )
-    const refusedOf = (work: Effect.Effect<{ readonly refused: string | null }, unknown> | undefined): Promise<string | null> =>
-      work === undefined ? Promise.resolve("Now is not on this tab's wire.") : Effect.runPromise(Effect.map(work, (answer) => answer.refused))
+    /** EVERY CALL THIS PAGE MAKES GOES THROUGH THE CLIENT'S ONE DOOR
+     *  (`@olai/web/client/run.ts`), and a call a redial cut, which that door
+     *  answers `busy` (the server did not take it), is made again once the
+     *  next connection is established: the wire's clock, not a timer. Each call
+     *  here may be made twice: the page saying it is open twice says it once,
+     *  and a pick or a refresh the first connection did deliver answers the
+     *  second time that a sort is already running. `undefined` while this
+     *  plugin is not on the tab's wire. */
+    const throughDoor = <A,>(make: () => Effect.Effect<A, unknown> | undefined): Promise<Result.Result<A, OpFailure> | undefined> => {
+      const work = make()
+      if (work === undefined) return Promise.resolve(undefined)
+      // The connection the call goes out on, read without subscribing: a call
+      // is made from an effect's callback as often as from a press.
+      const epoch = untrack(connectionEpoch)
+      return runAsync(work).then((outcome) =>
+        Result.isFailure(outcome) && outcome.failure._tag === "BusyFailure"
+          ? nextConnection(epoch).then(() => throughDoor(make))
+          : outcome)
+    }
+    /** Settles once a connection newer than `epoch` stands and a question can
+     *  reach the server. */
+    const nextConnection = (epoch: unknown): Promise<void> => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      runWithOwner(null, () => createRoot((dispose) => {
+        createEffect(() => connectionEpoch() !== epoch && connectionReachable(), (ready) => {
+          if (!ready) return
+          queueMicrotask(dispose)
+          resolve()
+        })
+      }))
+      return promise
+    }
+    /** A press's answer: the server's refusal, else the door's own sentence for
+     *  a failure, never a raw error's name. */
+    const refusedOf = (make: () => Effect.Effect<{ readonly refused: string | null }, unknown> | undefined): Promise<string | null> =>
+      throughDoor(make).then((outcome) =>
+        outcome === undefined ? "Now is not on this tab's wire." : Result.isSuccess(outcome) ? outcome.success.refused : outcome.failure.reason)
     const mark = () => slots.read(entryMark)[0]?.value
     const parts = () => slots.read(nowPart).map((one) => one.value)
     /** NOW, DRAWN — the same page at `/` and at `/now[/<word>]`. A part's
@@ -55,10 +93,7 @@ export default definePlugin({
       const router = useRouter()
       // A PAGE SAYING IT IS OPEN, and on which day: the timer counts a day
       // with no page opened as a pause, and the sources read for this day.
-      createEffect(clocks.today, (today) => {
-        const opened = client()?.procedures.page.opened({ day: today })
-        if (opened !== undefined) void Effect.runPromise(opened).catch(() => undefined)
-      })
+      createEffect(clocks.today, (today) => { void throughDoor(() => client()?.procedures.page.opened({ day: today })) })
       return <NowPage
         now={owned.now}
         today={clocks.today}
@@ -67,8 +102,8 @@ export default definePlugin({
         arrived={() => props.part}
         filter={() => props.filter}
         narrow={(word, filter) => word === props.part && props.narrow !== undefined ? props.narrow(filter) : router.replace(nowPartRoute(word, filter))}
-        pick={(engine) => refusedOf(client()?.procedures.agent.pick({ engine }))}
-        refresh={() => refusedOf(client()?.procedures.agent.refresh({}))}
+        pick={(engine) => refusedOf(() => client()?.procedures.agent.pick({ engine }))}
+        refresh={() => refusedOf(() => client()?.procedures.agent.refresh({}))}
       />
     }
     yield* slots.contribute(frontPage, {
