@@ -44,6 +44,7 @@ import {
   Attention,
   Watching,
 } from "./services.ts"
+import type { AttentionItem } from "./services.ts"
 import type { Configuration } from "./configuration.ts"
 
 /** What a probe answers on a machine that simply does not have the tool — the
@@ -1445,4 +1446,29 @@ test("the read tools a list names reach its entry", () =>
     expect(attention.current().map((one) => [one.key, one.tools])).toEqual([
       ["home.mail", ["mail_search", "mail_thread"]], ["home.bins", undefined],
     ])
+  }))))
+
+/** A LIST THAT BROKE ITS CONTRACT is told, not hidden: a read that dies or
+ *  answers no list of items is one notice line, which is not "nothing is
+ *  waiting". A read cut because its plugin is stopping answers no line: that
+ *  list is leaving. */
+test("a read that dies, or answers no list of items, is one notice line; a read cut by its plugin stopping answers none", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    const started = yield* Deferred.make<void>()
+    const home = yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      yield* door.register({ list: "bins", said: "Bins", order: 10, read: () => Effect.die(new Error("the bin feed broke")) })
+      yield* door.register({ list: "post", said: "Post", order: 20, read: () => Effect.succeed({} as never) })
+      yield* door.register({ list: "calendar", said: "Calendar", order: 30, read: () => Effect.andThen(Deferred.succeed(started, undefined), Effect.never) })
+    })))
+    const entry = (key: string) => attention.current().find((one) => one.key === key)!
+    const notice = (said: string): ReadonlyArray<AttentionItem> => [{ id: "unread", label: `olai could not read ${said} just now, and tries again by itself.`, tone: "notice" }]
+    expect((yield* entry("home.bins").read("2026-08-12")).items).toEqual(notice("Bins"))
+    expect((yield* entry("home.post").read("2026-08-12")).items).toEqual(notice("Post"))
+    const calendar = entry("home.calendar")
+    const reading = yield* Effect.forkScoped(calendar.read("2026-08-12"))
+    yield* Deferred.await(started)
+    yield* home.dispose
+    expect((yield* Fiber.join(reading)).items).toEqual([])
   }))))

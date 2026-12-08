@@ -890,6 +890,9 @@ export interface AttentionItem {
 /** One source's reading: what is waiting, as the source answered it. */
 export interface AttentionReading {
   readonly items: ReadonlyArray<AttentionItem>
+  /** When these lines were read, when that is not now: a source answering
+   *  the lines it kept from an earlier look says when that look was. */
+  readonly from?: string
 }
 export interface AttentionSource {
   /** This list's name, for a plugin that hands in more than one: lowercase
@@ -916,7 +919,9 @@ export interface AttentionSource {
 /** A registration as a reader sees it: stamped with its plugin's name, and its
  *  `read` gated on that registration, so a reading started after the plugin
  *  left answers nothing and one already running is cut before the plugin's
- *  resources close. */
+ *  resources close. A read that dies, or answers no list of items, answers one
+ *  `notice` line saying the list could not be read: the door keeps the
+ *  source's contract for a source that broke it. */
 export interface AttentionEntry extends AttentionSource {
   /** Who owns the list. */
   readonly plugin: string
@@ -945,8 +950,12 @@ export interface Attention {
   readonly changes: Stream.Stream<void>
 }
 export const Attention = serviceTag<Attention>("attention")
-/** What a source that has left, or whose reading died, answers. */
+/** What a source that has left answers: it is leaving, so it says nothing. */
 const NOTHING_WAITING: AttentionReading = { items: [] }
+/** What a list whose own read failed answers: it cannot say what waits. */
+const unread = (said: string): AttentionReading => ({
+  items: [{ id: "unread", label: `olai could not read ${said} just now, and tries again by itself.`, tone: "notice" }],
+})
 
 /**
  * WHICH ACP ENGINES THIS BUILD CAN SEAT — one registration per engine plugin,
@@ -2229,10 +2238,15 @@ export const openPlugins = (
           ...(source.href === undefined ? {} : { href: source.href }),
           ...(source.tools === undefined ? {} : { tools: [...source.tools] }),
           moved: () => moved,
+          // A READ THAT DIES OR ANSWERS NO LIST OF ITEMS is one notice line: the
+          // list cannot say what waits, which is not "nothing waits". A read
+          // never started, or cut because its plugin is stopping, answers
+          // nothing: that list is leaving.
           read: (day) => shut.through(
             Effect.catchCause(
-              Effect.suspend(() => source.read(day)),
-              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), NOTHING_WAITING),
+              Effect.map(Effect.suspend(() => source.read(day)),
+                (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
+              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), unread(source.said)),
             ),
             (started) => started === undefined
               ? Effect.succeed(NOTHING_WAITING)
