@@ -84,6 +84,10 @@ Given("the fake mailbox receives {int} more unread threads from {string}", funct
   }
 })
 
+Given("the fake Google asks before every search of the mailbox", function (this: OlaiWorld) {
+  fakeGoogle(this).gmail.askOnEverySearch()
+})
+
 When("the fake mailbox thread {string} is read in Gmail", function (this: OlaiWorld, id: string) {
   const thread = fakeGoogle(this).gmail.threads().find((one) => one.id === id)
   assert.ok(thread !== undefined, `the fake mailbox holds no thread ${id}`)

@@ -27,6 +27,10 @@
  * again without it, which shows Google's new question. olai's tool name is
  * kept only for the person to read on the line.
  *
+ * A LOOK OF OLAI'S OWN that waits on a question is told when it may carry it
+ * (`ready`): once the person answers a question no conversation was told to
+ * carry, or once the conversation's call that carried it has been made.
+ *
  * At most {@link MAX_QUESTIONS} wait at once; past that a call that would add
  * one is refused in a sentence. All of it is memory: it goes when the plugin
  * stops.
@@ -271,8 +275,14 @@ export const makeGoogle = (inputs: {
   /** Say `text` in the conversation seated on `about`; a conversation that is
    *  gone is an ordinary absence, not a failure. */
   readonly tell: (about: AgentItem, text: string) => Effect.Effect<void>
+  /** THE LOOK `look` MAY CARRY ITS QUESTION NOW, said once, when it first can:
+   *  the person answered a question no conversation was told to carry, or a
+   *  conversation's call carried one the look waited on (said after that
+   *  call). Never on Dismiss or Withdraw. Which look that is, and what it
+   *  does, is the caller's: these questions name no list. */
+  readonly ready: (look: string) => void
 }): Google => {
-  const { machine, endpoints, post, paint, report, tell } = inputs
+  const { machine, endpoints, post, paint, report, tell, ready } = inputs
   /** Tell every conversation the question stopped, each about its own tool. */
   const told = (one: Waiting, text: (tool: string) => string): Effect.Effect<void> =>
     Effect.forEach([...one.askers.values()], (asker) => tell(asker.about, text(asker.tool)), { discard: true })
@@ -420,10 +430,18 @@ export const makeGoogle = (inputs: {
         drop(held)
         settled(held, "carried", asking.look)
         publish()
-        const carried = yield* sendFresh(asking, { requestState: held.requestState, choice: held.chosen })
-        // A lapsed or refused state: call again without it, which shows Google's new question.
-        const answer = carried.kind === "error" ? yield* sendFresh(asking) : carried
-        return yield* settle(asking, key, answer)
+        const choice = held.chosen
+        const carrying = Effect.gen(function*() {
+          const carried = yield* sendFresh(asking, { requestState: held.requestState, choice })
+          // A lapsed or refused state: call again without it, which shows Google's new question.
+          const answer = carried.kind === "error" ? yield* sendFresh(asking) : carried
+          return yield* settle(asking, key, answer)
+        })
+        // A LOOK THAT WAITED FOR A CONVERSATION'S CALL may look again once
+        // that call has been made.
+        return yield* held.askers.size === 0
+          ? carrying
+          : Effect.ensuring(carrying, Effect.sync(() => { for (const look of held.lookers) ready(look) }))
       }
       return yield* settle(asking, key, yield* sendFresh(asking))
     }))
@@ -472,8 +490,12 @@ export const makeGoogle = (inputs: {
         if (offered === undefined) return Effect.fail(new Refused("Google did not offer that choice."))
         return Effect.andThen(
           Effect.sync(() => {
+            const first = one.chosen === null
             one.chosen = choice
             publish()
+            // With no conversation told to carry it, a look that waits on it
+            // carries it itself, at once.
+            if (first && one.askers.size === 0) for (const look of one.lookers) ready(look)
           }),
           told(one, (tool) => TOLD.answered(one.id, tool, offered.label)),
         )

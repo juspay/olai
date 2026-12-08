@@ -133,11 +133,14 @@ export default definePlugin({
     const refusals = ownedCell(NO_REFUSALS)
     // THE CONVERSATIONS A QUESTION STOPPED are told when the person settles
     // it, through chat's door as this activation sees it: once the plugin
-    // stops, `current()` answers nothing and nothing more is said.
+    // stops, `current()` answers nothing and nothing more is said. A look of
+    // Now's that may carry its question looks again at once, on this
+    // activation's runner, which runs nothing once it has stopped.
     const chats = yield* ConversationsWatch
     const calls = makeGoogle({
       machine, endpoints: google, post, paint: questions.paint, report: refusals.paint,
       tell: (about, text) => Effect.asVoid(chats.current()?.say({ about, text }) ?? Effect.void),
+      ready: (look) => { if (now !== undefined) run(now.ready(look)) },
     })
     const held = makeHeld()
     const pollMs = pollMillis(config.poll) ?? DEFAULT_POLL_MS

@@ -185,5 +185,6 @@ export const mailList = (deps: {
   said: mail.label,
   order: 30,
   href: INBOX_PAGE,
+  asks: NOW_MAIL,
   look: mailLook({ google: deps.google, held: () => deps.held.get("now.mail.held", mailHeld), address: deps.address }),
 })

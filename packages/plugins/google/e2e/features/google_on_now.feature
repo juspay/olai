@@ -223,3 +223,32 @@ Feature: Mail and Calendar from Google on the Now page
     And the list headed "Mail" on Now ends with "2 more" linking to "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
     And pressing the last line of the list headed "Mail" on Now opens "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread" in a new tab
     And there should be no page errors
+
+  # `poll` at its default: no look is due again, so only the answer can start one.
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Google asks about the inbox search; answered on the Google line, Now looks again at once and lists the mail
+    Given the fake Google asks before every search of the mailbox
+    And the Google setting "now" is "yes"
+    Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
+    When I open the plugins panel
+    And I choose "Always allow this tool" on the Google question about "google_now_mail"
+    And I close the plugins panel
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And the fake Google received 2 search_threads calls
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Sorted while Google asks about the inbox search; answered, the mail stands under New since it last looked
+    Given the fake Google asks before every search of the mailbox
+    And Now sorts every "off"
+    And the Google setting "now" is "yes"
+    And the agent answers Now with the Google recording "google-on-now-calendar"
+    Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When I open the plugins panel
+    And I choose "Always allow this tool" on the Google question about "google_now_mail"
+    And I close the plugins panel
+    Then Now's frame lists "worktop quote, kitchen plans" under "New since it last looked"
+    And the fake Google received 2 search_threads calls
+    And there should be no page errors

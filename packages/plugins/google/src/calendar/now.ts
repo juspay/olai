@@ -129,5 +129,6 @@ export const calendarList = (deps: { readonly google: Pick<Google, "call" | "fat
   said: calendar.label,
   order: 40,
   href: WEEK_PAGE,
+  asks: NOW_CALENDAR,
   look: calendarLook({ google: deps.google, held: () => deps.held.get("now.calendar.held", (): Met => ({ question: null })) }),
 })

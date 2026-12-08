@@ -277,22 +277,123 @@ const onNow = async (first: Session) => {
     held,
     account: () => present ? { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS } : GOOGLE_UNCONNECTED,
     warn: () => undefined,
-    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, look: (day) => Effect.ensuring(look(day), Effect.sync(() => { looks++ })) }],
+    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, asks: NOW_MAIL, look: (day) => Effect.ensuring(look(day), Effect.sync(() => { looks++ })) }],
   }).pipe(Scope.provide(scope)))
+  // AS THE SERVER JOINS THEM: a question answered wakes the list at once.
+  const joined = (session: Session) => session.onReady((asks) => { Effect.runFork(lists.ready(asks)) })
+  joined(first)
   return {
     read: () => Effect.runSync(sources[0]!.read(DAY)),
     changes: () => changes,
     looks: () => looks,
     pass: (ms: number) => { at += ms },
     absent: () => { present = false },
+    /** What the list holds for this connection. */
+    mail: () => held.get("now.mail.held", mailHeld),
     /** A new connection: another mailbox, what the old one held forgotten. */
     reconnect: (next: Session) => {
       one = next
+      joined(next)
       held.forget()
       return Effect.runPromise(lists.changed)
     },
   }
 }
+
+/** Ten turns of the loop with nothing to wait for: a look that was going to
+ *  start has started. */
+const settled = async () => {
+  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
+}
+
+test("the inbox search answered Always allow this tool: Now looks once more at once, and Mail holds the mail", async () => {
+  const one = await connect()
+  one.fake.gmail.askOnEverySearch()
+  const now = await onNow(one)
+  now.read()
+  await Effect.runPromise(until(() => now.changes() === 1))
+  const [question] = one.google.current()
+  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_TOOL_ALWAYS"))
+  await Effect.runPromise(until(() => now.changes() === 2))
+  expect(now.read().items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
+  await settled()
+  expect(now.looks()).toBe(2)
+  expect(one.google.current()).toEqual([])
+  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
+})
+
+test("one mail asked, Allow once: Now looks once more at once, reads that mail's text and asks about the next sender from outside", async () => {
+  const one = await connect()
+  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "The van is booked." })
+  arrive(one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { plaintextBody: "The tiles are in." })
+  const now = await onNow(one)
+  now.read()
+  await Effect.runPromise(until(() => now.changes() === 1))
+  const [question] = one.google.current()
+  expect(question!.message).toContain("joiner@example.org")
+  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_ONCE"))
+  await Effect.runPromise(until(() => now.looks() === 2 && one.google.current()[0]?.id !== question!.id))
+  // Google's preview of so short a text is the text itself, so the reading
+  // need not move: what was read is what the list holds.
+  expect(now.mail().texts.get("t-fitter")?.text).toBe("The van is booked.")
+  expect(now.read().items.find((item) => item.id === "t-fitter")?.body).toBe("The van is booked.")
+  const waiting = one.google.current()
+  expect(waiting).toHaveLength(1)
+  expect(waiting[0]!.message).toContain("tiler@example.org")
+  await settled()
+  expect(now.looks()).toBe(2)
+  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 3 })
+})
+
+test("Don't allow: Now looks once more at once, asking ends, no question is left, and nothing looks after it", async () => {
+  const one = await connect()
+  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
+  const now = await onNow(one)
+  now.read()
+  await Effect.runPromise(until(() => now.changes() === 1))
+  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "DENY_ONCE"))
+  await Effect.runPromise(until(() => now.looks() === 2))
+  await settled()
+  expect(now.mail().stopped).toBe(true)
+  expect(one.google.current()).toEqual([])
+  expect(now.looks()).toBe(2)
+  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
+})
+
+test("a question only an agent's call waits on, answered, starts no look", async () => {
+  const one = await connect()
+  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
+  one.fake.gmail.threads().find((thread) => thread.id === "t-fitter")!.labelIds = ["INBOX"]
+  const now = await onNow(one)
+  now.read()
+  await Effect.runPromise(until(() => now.changes() === 1))
+  expect((await agentReads(one, "t-fitter"))._tag).toBe("Failure")
+  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
+  await settled()
+  expect(one.readied).toEqual([])
+  expect(now.looks()).toBe(1)
+  expect(one.fake.calls()).toEqual({ search_threads: 1, get_thread: 3 })
+})
+
+test("a question an agent's call and Now both wait on: the answer starts no look; the agent's repeat carries it, and Now looks at once after it", async () => {
+  const one = await connect()
+  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
+  expect((await agentReads(one, "t-fitter"))._tag).toBe("Failure")
+  const now = await onNow(one)
+  now.read()
+  await Effect.runPromise(until(() => now.looks() === 1))
+  const [question] = one.google.current()
+  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_ONCE"))
+  await settled()
+  expect(now.looks()).toBe(1)
+  expect(one.google.current().map((waiting) => [waiting.id, waiting.chosen])).toEqual([[question!.id, "ALLOW_ONCE"]])
+  expect((await agentReads(one, "t-fitter"))._tag).toBe("Success")
+  await Effect.runPromise(until(() => now.looks() === 2))
+  await settled()
+  expect(now.looks()).toBe(2)
+  expect(one.readied).toEqual([NOW_MAIL])
+  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 3 })
+})
 
 test("Google asking about the inbox search itself: Mail is one line saying to answer on the Google line", async () => {
   const one = await connect()

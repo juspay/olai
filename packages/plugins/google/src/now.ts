@@ -23,6 +23,10 @@
  * the old connection writes into what was forgotten, never into the new one.
  * {@link NowLists.changed} then says every list changed and looks again at
  * once, as it does when the account comes, goes, breaks or heals.
+ *
+ * A QUESTION ANSWERED LOOKS AGAIN AT ONCE ({@link NowLists.ready}): the list
+ * whose look waited on it looks whatever `poll` says, and says `changed` only
+ * if its reading moved. An answer during a look gives one look after it.
  */
 
 import type { Attention, AttentionItem, AttentionReading, Clock } from "@olai/plugin-api/services"
@@ -42,6 +46,9 @@ export interface NowList {
   readonly order: number
   /** Where the whole list is: the address the list's last line opens. */
   readonly href: string
+  /** The name the list's calls go under to Google's questions
+   *  (`Asking.look`), by which it is told its question may be carried. */
+  readonly asks: string
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It never
    *  waits on the person. */
   readonly look: (day: string) => Effect.Effect<AttentionReading, Refused>
@@ -56,6 +63,9 @@ export interface NowLists {
   /** Whether the account `next` came, went, broke or healed since the last
    *  one seen, which is when {@link changed} is due; takes note of it. */
   readonly moved: (next: Account) => boolean
+  /** The list whose calls go under `look` may carry its question now: it
+   *  looks again at once, whatever `poll` says. */
+  readonly ready: (look: string) => Effect.Effect<void>
 }
 
 /** The account as the lists care about it: whether there is one, and
@@ -160,8 +170,9 @@ export const nowLists = (deps: {
             ),
           )
         })
-        const again = Effect.andThen(Effect.sync(() => { standing().tried = null }), changed)
-        return { refresh, again }
+        /** The next refresh looks, whatever `poll` says. */
+        const due = Effect.sync(() => { standing().tried = null })
+        return { asks: list.asks, refresh, due, again: Effect.andThen(due, changed) }
       }))
 
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(wakes), Effect.forEach(lanes, (lane) => lane.refresh, { discard: true }))))
@@ -174,5 +185,7 @@ export const nowLists = (deps: {
         seen = state
         return true
       },
+      ready: (look) =>
+        Effect.andThen(Effect.forEach(lanes.filter((lane) => lane.asks === look), (lane) => lane.due, { discard: true }), wake),
     }
   })
