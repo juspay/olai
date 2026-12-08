@@ -145,15 +145,16 @@ export interface Sorter {
   readonly reading: () => string | null
   /** Why the timer starts no sort now, or `null` when it may. */
   readonly holdOf: () => string | null
-  /** How long the timer may sleep before it looks again, unless woken: `every`,
-   *  or less when lines the last sort did not know wait for `soon` to run out;
-   *  `null` with `every` off. */
+  /** How long the timer may sleep before it looks again, unless woken: until
+   *  a beat has passed since every list was last read ({@link tick}), or less
+   *  when lines the last sort did not know wait for `soon` to run out; `null`
+   *  with `every` off. It answers 0 only when the next step reads every list. */
   readonly nextWake: () => number | null
-  /** THE TIMER'S STEP: read the due lists (every list when `slept`, the
-   *  timer's sleep having run out, on the first step and after a page opened),
-   *  then, if a sort may start, every list not read in this step, then start
-   *  it. With no agent it reads nothing. */
-  readonly tick: (slept: boolean) => Effect.Effect<void>
+  /** THE TIMER'S STEP: read the due lists (every list when a beat has passed
+   *  since every list was last read, whatever woke the step, and on the first
+   *  step and after a page opened), then, if a sort may start, every list not
+   *  read in this step, then start it. With no agent it reads nothing. */
+  readonly tick: Effect.Effect<void>
   /** Pick the agent, read every list and start its first sort; a refusal, or
    *  `null`. `press` is the page's one press: the same press again starts
    *  nothing and is answered with that press's own answer. */
@@ -197,6 +198,8 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   /** Every list is due on the next step: the first one, and after a page
    *  opened. */
   let everyDue = true
+  /** When every list was last read together (ms); never, at the start. */
+  let lookedAll = Number.NEGATIVE_INFINITY
   /** How many presses wait on their reads, and since when the first did. */
   let pressesReading = 0
   let readingSince: string | null = null
@@ -254,6 +257,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   const readFirst = Effect.suspend(() => {
     const since = looks.started()
     everyDue = false
+    lookedAll = Date.parse(deps.now())
     if (pressesReading++ === 0) readingSince = deps.now()
     changed()
     return Effect.ensuring(readEach(deps.entries(), since), Effect.sync(() => {
@@ -441,6 +445,21 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return lastRun + ms - Date.parse(deps.now())
   }
 
+  /** THE BEAT: how often every list is looked at. `soon` while a sort may
+   *  start, else `every`; `null` with `every` off. */
+  const beat = (): number | null => {
+    const ms = everyMillis(every)
+    if (ms === null || ms === undefined) return null
+    const soonMs = everyMillis(soon)
+    return soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && deps.door() !== undefined && !paused() ? soonMs : ms
+  }
+  /** Every list is due: a page opened, or a beat has passed since every list
+   *  was read, whatever woke this step. */
+  const allDue = (): boolean => {
+    const ms = beat()
+    return everyDue || (ms !== null && Date.parse(deps.now()) - lookedAll >= ms)
+  }
+
   /** Why the timer starts no sort now, or `null` when it may. */
   const holdOf = (): string | null => {
     const ms = everyMillis(every)
@@ -468,26 +487,27 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     reading: () => readingSince,
     holdOf,
     nextWake: () => {
-      const ms = everyMillis(every)
-      if (ms === null || ms === undefined) return null
-      // THE BEAT IS WHEN NOW LOOKS: while a sort may start, the timer's sleep
-      // runs out every `soon`, and that step reads every list, so what
-      // arrived or left is seen no later than that. With no agent, chat off
-      // or the page paused no sort can start, and the beat is `every`.
-      const soonMs = everyMillis(soon)
-      const beat = soonMs !== null && soonMs !== undefined && soonMs < ms && tie !== null && deps.door() !== undefined && !paused() ? soonMs : ms
-      const left = run === null && tie !== null ? soonLeft() : null
-      return left !== null && left > 0 && left < beat ? left : beat
+      const ms = beat()
+      if (ms === null) return null
+      // With no agent a step reads nothing, so nothing becomes due.
+      if (tie === null) return ms
+      // UNTIL THE BEAT IS DUE, not for a whole beat: a wake in between (a list
+      // saying it changed, a sort ending) does not put off the look at every
+      // list. At 0 the beat has passed, so the next step reads every list.
+      const untilBeat = Math.max(0, lookedAll + ms - Date.parse(deps.now()))
+      const left = run === null ? soonLeft() : null
+      return left !== null && left > 0 && left < untilBeat ? left : untilBeat
     },
-    tick: (slept) => Effect.gen(function*() {
+    tick: Effect.gen(function*() {
       lost()
       if (tie === null) return
       const since = looks.started()
       const entries = deps.entries()
       // A LIST WHOSE ENTRY LEFT is dropped, and the page loses its lines.
       if (looks.prune()) changed()
-      const all = slept || everyDue
+      const all = allDue()
       everyDue = false
+      if (all) lookedAll = Date.parse(deps.now())
       yield* readEach(all ? entries : entries.filter(looks.due), since)
       if (holdOf() !== null) return
       // A SORT MAY START: every list it is handed is read in this step.

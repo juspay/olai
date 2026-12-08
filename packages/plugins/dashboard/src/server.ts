@@ -108,16 +108,15 @@ export default definePlugin({
       detach: (work) => Effect.asVoid(Effect.forkIn(work, scope)),
     })
 
-    /** THE TIMER: a step, then a sleep the sorter sizes (`every`, or `soon`
-     *  while a sort may start, or until `soon` runs out over lines that
-     *  arrived or left) or a wake — one fiber, so steps never overlap. A step
-     *  after the sleep ran out reads every list; one after a wake reads the
-     *  lists that are due. */
-    let slept = true
+    /** THE TIMER: a step, then a sleep the sorter sizes (until a beat has
+     *  passed since every list was last read, or until `soon` runs out over
+     *  lines that arrived or left) or a wake — one fiber, so steps never
+     *  overlap. Whatever ended the sleep, the step reads every list once a
+     *  beat has passed, and the lists that are due before that. */
     yield* Effect.forkScoped(Effect.forever(Effect.gen(function*() {
-      yield* sorter.tick(slept)
+      yield* sorter.tick
       const ms = sorter.nextWake()
-      slept = yield* Effect.raceFirst(ms === null ? Effect.never : Effect.as(Effect.sleep(ms), true), Effect.as(Queue.take(wakes), false))
+      yield* Effect.raceFirst(ms === null ? Effect.never : Effect.sleep(ms), Queue.take(wakes))
     })))
     yield* Effect.forkScoped(Stream.runForEach(attention.changes, () => wake))
 
