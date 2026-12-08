@@ -883,6 +883,9 @@ export interface AttentionItem {
   readonly at?: string
   /** `true`: always shown, whatever a sorting agent composed. */
   readonly held?: boolean
+  /** Longer text of the item, such as the start of a mail, for whoever sorts
+   *  the page: never drawn, and a reader may cut it. */
+  readonly body?: string
 }
 /** One source's reading. `rest` is the plain list's last line, drawn after the
  *  first few lines the reader draws, in the plugin's own words. */

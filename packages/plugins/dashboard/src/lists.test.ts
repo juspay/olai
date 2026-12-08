@@ -31,6 +31,12 @@ test("the fingerprint tells the two lists apart", () => {
     .not.toBe(fingerprintOf([{ key: "home.bins", said: "Bins", items: [] }, { key: "home.calendar", said: "Calendar", items }]))
 })
 
+test("the fingerprint moves when only a body does, and holds none of a line's words", () => {
+  const said = (body: string) => fingerprintOf([{ key: "home.bins", said: "Bins", items: [{ ...line, body }] }])
+  expect(said("The lorry comes at seven.")).not.toBe(said("The lorry comes at eight."))
+  expect(said("The lorry comes at seven.")).toMatch(/^[0-9a-f]{64}$/)
+})
+
 test("the outside reading counts each list under its own heading", () => {
   const now = {
     ...NOTHING_READ, read: true, sources: HOME,

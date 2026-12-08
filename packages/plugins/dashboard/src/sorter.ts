@@ -21,12 +21,12 @@ import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
 import { Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
-import { sourceOf } from "./lines.ts"
+import { type ReadSource, shownOf, sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
 import { DEFAULT_EVERY, everyMillis } from "./settings.ts"
-import { type Now, type Source } from "./wire.ts"
+import { type Now } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
@@ -98,7 +98,7 @@ interface Run {
   /** The note held this sort's conversation when the run started, so a note
    *  going is a conversation gone rather than one not written yet. */
   readonly tied: boolean
-  readonly sources: ReadonlyArray<Source>
+  readonly sources: ReadonlyArray<ReadSource>
   readonly fingerprint: string
   draft: Draft
 }
@@ -155,7 +155,9 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
   const save = Effect.suspend(() => deps.save({ sorted, opened }))
 
-  let sources: ReadonlyArray<Source> = []
+  /** WHAT WAS READ, held once: the agent's message reads it whole, and
+   *  everyone else ({@link view}) reads it with no body. */
+  let sources: ReadonlyArray<ReadSource> = []
   let read = false
   let readAt: string | null = null
   let day: string | undefined
@@ -190,7 +192,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return {
       version,
       read,
-      sources,
+      sources: sources.map(shownOf),
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
       sorting: run?.at ?? null,

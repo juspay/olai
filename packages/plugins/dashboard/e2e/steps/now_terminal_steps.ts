@@ -25,9 +25,10 @@ interface Reading {
   readonly needsYou: ReadonlyArray<{ readonly label: string }>;
 }
 
-/** What the last read answered, per scenario. A WeakMap rather than a field on
- *  the world: this answer is this file's business. */
-const lastReading = new WeakMap<OlaiWorld, Reading>();
+/** What the last read answered, per scenario, parsed and as printed. A
+ *  WeakMap rather than a field on the world: this answer is this file's
+ *  business. */
+const lastReading = new WeakMap<OlaiWorld, { readonly said: Reading; readonly printed: string }>();
 
 /** The binary under test, which is the one the harness spawned the server
  *  with, so the command and the server are one build. */
@@ -46,14 +47,26 @@ When("I read Now from a terminal", async function (this: OlaiWorld) {
     ["surface", "dashboard", "read", "--url", this.baseUrl],
     { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 },
   );
-  lastReading.set(this, JSON.parse(stdout) as Reading);
+  lastReading.set(this, { said: JSON.parse(stdout) as Reading, printed: stdout });
 });
 
-const readingIn = (world: OlaiWorld): Reading => {
-  const said = lastReading.get(world);
-  assert.ok(said !== undefined, "nothing was read from a terminal in this scenario");
-  return said;
+const printedIn = (world: OlaiWorld): { readonly said: Reading; readonly printed: string } => {
+  const read = lastReading.get(world);
+  assert.ok(read !== undefined, "nothing was read from a terminal in this scenario");
+  return read;
 };
+const readingIn = (world: OlaiWorld): Reading => printedIn(world).said;
+
+/** A LINE'S WORDS ARE IN WHAT A PROGRAM READS, AND ITS BODY IS NOT, anywhere
+ *  in what the command printed. */
+Then(
+  "the terminal was given the line {string} and not the words {string}",
+  function (this: OlaiWorld, label: string, body: string) {
+    const { said, printed } = printedIn(this);
+    assert.ok(said.needsYou.some((line) => line.label === label), `the reading holds no line ${JSON.stringify(label)}: ${printed}`);
+    assert.ok(!printed.includes(body), `the reading holds ${JSON.stringify(body)}: ${printed}`);
+  },
+);
 
 /** The page's own lines, in the order it draws them: the chats it holds shown
  *  above the widgets, then widget by widget, each line once. */

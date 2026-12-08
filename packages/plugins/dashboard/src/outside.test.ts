@@ -194,11 +194,10 @@ const TIE: Tie = { engine: "claude", session: "s1" }
 
 /** A world for one sorter: a clock to move, one source that counts its reads,
  *  and a door that records what it was told. */
-const world = () => {
+const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" }]) => {
   let at = Date.parse("2026-08-12T09:00:00Z")
   let reads = 0
   const told: Array<string> = []
-  const items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" }]
   const entry: AttentionEntry = { plugin: "journal", key: "journal", said: "Agenda", order: 20, read: () => Effect.sync(() => { reads++; return { items } }) }
   let saved: Kept | null = null
   const sorter = makeSorter({
@@ -244,6 +243,18 @@ test("a hundred reads start no run, read no source and do not end a pause", asyn
   expect(w.told).toHaveLength(told)
   expect(w.saved()).toEqual(saved)
   expect(w.sorter.view().paused).toBe(true)
+})
+
+test("a line's body reaches the agent and no program reading Now from outside", async () => {
+  const w = world([{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09", body: "The fitters need it by Friday." }])
+  await Effect.runPromise(w.sorter.tieTo(TIE, true))
+  await Effect.runPromise(w.sorter.pick("claude"))
+  expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+  await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
+  expect(w.told[0]).toContain("| body: The fitters need it by Friday.")
+  const said = JSON.stringify(outsideOf(w.sorter.view(), CATALOGUE, TODAY, AS_OF))
+  expect(said).toContain("order the worktop")
+  expect(said).not.toContain("fitters")
 })
 
 test("the verb takes nothing, and with no dashboard to read it says so", async () => {

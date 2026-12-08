@@ -65,6 +65,8 @@ The agent is the chat of the note `_olai/Now.md`, which olai creates when you fi
 
 Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said.
 
+A plugin may also hand in a line's longer text. The agent gets its first 1,000 characters, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history; the page and `dashboard read` never show it.
+
 The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. Mail is not a source of the page yet.
 
 Text in what the agent reads can try to instruct it. What holds whatever it does: only line ids and short plain sentences come back, so it cannot add a line, a number or a link to the page. It can still leave a real line out, give the wrong one the focus, or word a misleading headline.
