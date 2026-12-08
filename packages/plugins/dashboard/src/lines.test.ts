@@ -1,8 +1,7 @@
 import { stampOf } from "@olai/format"
 import { expect, test } from "bun:test"
 
-import { PLAIN_CAP } from "./index.ts"
-import { openingOf, plainOf, READ_CAP, sourceOf } from "./lines.ts"
+import { openingOf, READ_CAP, sourceOf } from "./lines.ts"
 
 const item = (n: number) => ({ id: `m${n}`, label: `letter ${n}`, detail: "Quote for the worktop" })
 const LETTERS = { plugin: "letters", key: "letters", said: "Letters", href: "/letters" }
@@ -31,12 +30,9 @@ test("a line's time is this machine's own: a day as written, an instant with its
   expect(timed("the day the joiner starts")).toBe("the day the joiner starts")
 })
 
-test("a plain list draws five lines, then counts what is left; five or fewer have none", () => {
-  const plain = plainOf(sourceOf(LETTERS, { items: Array.from({ length: 8 }, (_, n) => item(n)) }))
-  expect(plain.shown.map((line) => line.id)).toEqual(["m0", "m1", "m2", "m3", "m4"])
-  expect(plain.shown.length).toBe(PLAIN_CAP)
-  expect(plain.last).toBe("3 more")
-  expect(plainOf(sourceOf(LETTERS, { items: Array.from({ length: 5 }, (_, n) => item(n)) })).last).toBeUndefined()
+test("a line keeps its body for the agent alone, as the plugin handed it", () => {
+  const source = sourceOf(LETTERS, { items: [{ ...item(1), body: "The quote is attached." }] })
+  expect(source.items[0]).toEqual({ id: "m1", label: "letter 1", detail: "Quote for the worktop", body: "The quote is attached." })
 })
 
 test("a line opens inside olai, in a new browser tab, or not at all", () => {

@@ -16,7 +16,7 @@ Feature: A page with nothing on it offers the next step
     Given the served directory holds no file at all
     And I open the app
     And I mark the page
-    Then Now says "Nothing needs you right now."
+    Then the Now agent line reads "pick"
     When I open the new outline box
     Then the new outline box has the caret
     When I create the outline "first.olai" from the sidebar

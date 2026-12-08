@@ -200,12 +200,13 @@ Feature: The agent composes Now from the kit's widgets
     Then Now's model is "Fake Two"
 
   @no-agent
-  Scenario: With no agent installed the page says so and lists plainly
+  Scenario: With no agent installed the page says so, and draws the Agenda and no list
     Given I open the app
     Then the Now agent line reads "no-agent"
     And Now's line says "No agent is set up"
-    And Now's line says "The lists below are not sorted"
     And Now has the part "journal"
+    And Now shows no widget
+    And Now's frame has no "Also waiting"
 
   Scenario: With chat off the sorted line says no agent is set up, and on again the agent is back
     Given the agent answers Now with "one-list"
@@ -232,8 +233,8 @@ Feature: The agent composes Now from the kit's widgets
     And Now's line offers "Open chat ›"
 
   # With chat off an agent can still be picked, and then the page draws counts
-  # and no list: the line does not call any list unsorted.
-  Scenario: With chat off and a picked agent whose first sort failed, the line does not say the lists are unsorted
+  # and no line of a list but those a widget places.
+  Scenario: With chat off and a picked agent whose first sort failed, the line says no agent is set up and no line is drawn
     Given the agent answers Now with "nothing"
     And I open the app
     When I pick "Claude Code" to sort Now
@@ -243,10 +244,10 @@ Feature: The agent composes Now from the kit's widgets
     And I close the plugins panel
     Then the Now agent line reads "no-agent"
     And Now's line says "No agent is set up"
-    And Now's line does not say "The lists below are not sorted"
-    And Now lists no source
+    And Now shows no widget
+    And Now has the part "journal"
 
-  Scenario: The note deleted outside olai leaves the page asking for an agent, the lists drawn plainly
+  Scenario: The note deleted outside olai leaves the page asking for an agent, with the Agenda and no list
     Given the agent answers Now with "one-list"
     And I open the app
     When I pick "Claude Code" to sort Now
@@ -260,6 +261,16 @@ Feature: The agent composes Now from the kit's widgets
     Then the agenda part says "2 due today"
     And Now shows no widget
     And Now's frame has no "Also waiting"
+
+  Scenario: Before an agent is picked, Now shows the pick line and the Agenda, and no list
+    Given I open the app
+    Then the Now agent line reads "pick"
+    And Now's line says "Reads your lists and your note _olai/Now.md."
+    And Now has the part "journal"
+    And Now shows no widget
+    And Now's frame has no "Also waiting"
+    And the agent was asked to sort Now 0 times
+    And there should be no page errors
 
   Scenario: Every set to off in Preferences stops the timer
     Given the agent answers Now with "one-list"

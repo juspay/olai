@@ -1,11 +1,11 @@
 /**
- * ONE LINE — its mark, its words, its quieter words, and where it opens.
+ * ONE LINE OF olai's OWN FRAME — a list's heading under **Also waiting**, its
+ * counts, and where the whole list is.
  *
- * Every word on it is the line's own, as its source handed it in. An olai
- * address opens inside olai like any link (navigation answers the click on an
- * ordinary anchor); an `https://` address opens a new browser tab; anything
- * else is text with no link (`../lines.ts`'s `openingOf`). A line has no
- * buttons.
+ * An olai address (`/…`) opens inside olai like any link (navigation answers
+ * the click on an ordinary anchor); an `https://` address opens a new browser
+ * tab; anything else is text with no link (`../lines.ts`'s `openingOf`). A
+ * line has no buttons.
  */
 import type { Item } from "@olai/widgets"
 import { Dynamic } from "@solidjs/web"

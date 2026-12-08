@@ -18,16 +18,30 @@ Feature: A program on this machine reads what Now holds
     And the terminal was given the page's headline
     And there should be no page errors
 
-  Scenario: A chat waiting on your answer is not on Now, and not in what the terminal reads
-    Given I open the app
+  Scenario: A chat waiting on your answer is not on Now, not in what the agent sorts, and not in what the terminal reads
+    # The node's chat and the Now chat are two conversations of one agent, so
+    # each gets an identity of its own.
+    Given the harness keeps distinct sessions on disk
+    And I open the app
     When I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     And I ask the agent "ask"
     And the chat shows a question
     And I open the address "/"
-    Then Now has no heading "Chats"
+    And I pick "Claude Code" to sort Now
+    Then the agent was asked to sort Now 1 time
+    And the agent's newest sort lists nothing under "Chats"
+    And Now counts nothing under "Chats"
     And no line on Now says "waiting on your answer"
     When I read Now from a terminal
     Then the terminal was given no list named "Chats"
+    And there should be no page errors
+
+  Scenario: With no agent picked, the terminal is given no line and no count
+    Given the row "alcove" is due today in "house.olai"
+    And I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal
+    Then the terminal was given no line and no count
     And there should be no page errors

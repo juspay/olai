@@ -319,13 +319,13 @@ describe("the widget tools", () => {
 
 /** NO SORT WITHOUT A LOOK, and no look with no agent. */
 describe("looking before a sort", () => {
-  const ids = (sorter: Sorter, key: string) => sorter.view().sources.find((one) => one.key === key)?.items.map((item) => item.id)
+  const lines = (sorter: Sorter, key: string) => sorter.view().lists.find((one) => one.key === key)?.lines
   test("with no agent a tick reads nothing; a pick reads every list, then says the message", async () => {
     const w = world({ mail: true })
     await run(w.sorter.tick(true))
     await run(w.sorter.tick(false))
     expect([w.journal.reads.value(), w.mail.reads.value()]).toEqual([0, 0])
-    expect(w.sorter.view().sources).toEqual([])
+    expect(w.sorter.view().lists).toEqual([])
     expect(w.sorter.asOf()).toBeNull()
     expect(await run(w.sorter.pick("claude", press()))).toBeNull()
     expect([w.journal.answered.value(), w.mail.answered.value()]).toEqual([1, 1])
@@ -338,9 +338,9 @@ describe("looking before a sort", () => {
   })
   test("the tie going forgets what was held, and with none a step reads nothing", async () => {
     const w = await sortedWorld()
-    expect(ids(w.sorter, "journal")).toEqual(["worktop", "alcove"])
+    expect(lines(w.sorter, "journal")).toBe(2)
     await run(w.tie(null))
-    expect(w.sorter.view().sources).toEqual([])
+    expect(w.sorter.view().lists).toEqual([])
     expect(w.sorter.asOf()).toBeNull()
     const reads = w.reads()
     await run(w.sorter.tick(true))
@@ -388,7 +388,7 @@ describe("looking before a sort", () => {
     w.mail.hold()
     w.journal.set([AGENDA[1]!])
     const refreshed = run(w.sorter.refresh(press()))
-    await w.until(() => ids(w.sorter, "journal")?.length === 1)
+    await w.until(() => lines(w.sorter, "journal") === 1)
     expect(w.mail.answered.value()).toBe(mail + 1)
     expect(w.sorter.reading()).not.toBeNull()
     w.mail.release()
@@ -868,6 +868,18 @@ describe("a run", () => {
     expect(kept).not.toContain("fitters")
     expect(kept).not.toContain("order the worktop")
   })
+  test("the cell holds only the lines a widget places, read off the latest looks, and counts the rest", async () => {
+    const w = await sortedWorld()
+    const cell = w.sorter.view()
+    expect(cell.items.map((item) => item.id)).toEqual(["journal:worktop"])
+    expect(JSON.stringify(cell)).not.toContain("measure the alcove")
+    expect(cell.lists).toEqual([{ key: "journal", said: "Agenda", lines: 2, waiting: 1, fresh: 0 }])
+    // Done where it lives and looked at again: the placed line leaves the cell.
+    w.setItems([AGENDA[1]!])
+    await run(w.sorter.tick(true))
+    expect(w.sorter.view().items).toEqual([])
+    expect(w.sorter.view().lists).toEqual([{ key: "journal", said: "Agenda", lines: 1, waiting: 1, fresh: 0 }])
+  })
 })
 
 /** CHAT WRITES ITS TIMES IN UTC, and what is coming up is a question about
@@ -894,13 +906,11 @@ describe("in a zone west of UTC", () => {
     expect(await run(w.sorter.pick("claude", press()))).toBeNull()
     expect(w.sorter.today()).toBe("2026-08-12")
     const message = w.told.at(-1)!.text.split("\n")
-    const marks = Object.fromEntries(w.sorter.view().sources[0]!.items.map((item) => {
-      const said = message.find((line) => line.includes(`id=journal:${item.id} `))!
-      const page = comingUp(item.at, w.sorter.today())
-      expect(said.includes("(coming up)")).toBe(page)
-      return [item.id, page]
-    }))
-    expect(marks).toEqual({ evening: false, night: true })
+    const marked = (id: string) => message.find((line) => line.includes(`id=journal:${id} `))!.includes("(coming up)")
+    expect([marked("evening"), marked("night")]).toEqual([false, true])
+    // The page's count agrees: of the two lines only the evening's is counted.
+    const list = w.sorter.view().lists[0]!
+    expect([list.lines, list.waiting + list.fresh]).toEqual([2, 1])
   })
 })
 

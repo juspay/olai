@@ -14,6 +14,8 @@
  *
  * The edit is VISIBLE on the Now page, because it is the heading: a scenario
  * can tell the source that stopped from one that merely changed its words.
+ * A list is also told apart by its heading in **Also waiting**, which is where
+ * its address is: the steps below read that line.
  */
 import * as assert from "node:assert";
 import * as fs from "node:fs";
@@ -23,7 +25,7 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import { oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_REST, NOW_SOURCE } from "../selectors.ts";
+import { NOW_ALSO, NOW_LINE, NOW_PAGE } from "../selectors.ts";
 
 When(
   "the heading of the plugin {string} is edited to {string}",
@@ -36,27 +38,27 @@ When(
   },
 );
 
-/** The last line of the list under heading `said`. */
-const lastLine = (world: OlaiWorld, said: string) =>
-  world.wholeWindow().locator(NOW_SOURCE).filter({ has: world.wholeWindow().locator(`h2:text-is(${JSON.stringify(said)})`) }).locator(NOW_REST);
+/** The line under **Also waiting** for the list headed `said`. */
+const alsoLine = (world: OlaiWorld, said: string) =>
+  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_ALSO} ${NOW_LINE}`).filter({ has: world.wholeWindow().locator(`span:nth-child(2):text-is(${JSON.stringify(said)})`) }).first();
 
 /** A LIST BY ITS HEADING, which is how a plugin with two lists is told
- *  apart: its last line, and where that line goes. */
+ *  apart: its line under **Also waiting**, and where that line goes. */
 Then(
-  "the list headed {string} on Now ends with {string} linking to {string}",
-  async function (this: OlaiWorld, said: string, last: string, href: string) {
-    const rest = lastLine(this, said);
-    await rest.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    assert.strictEqual(oneLine(await rest.innerText()), last);
-    assert.strictEqual(await rest.getAttribute("href"), href);
+  "the Also waiting line {string} on Now links to {string}",
+  async function (this: OlaiWorld, said: string, href: string) {
+    const line = alsoLine(this, said);
+    await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    assert.strictEqual(oneLine(await line.locator("span:nth-child(2)").innerText()), said);
+    assert.strictEqual(await line.getAttribute("href"), href);
   },
 );
 
-/** A LAST LINE THAT OPENS ANOTHER SITE: pressed, it opens a new tab on its
+/** A LINE THAT OPENS ANOTHER SITE: pressed, it opens a new tab on its
  *  address and leaves the app's tab where it was. The browser's own route
  *  answers that site, so nothing leaves the machine. */
 Then(
-  "pressing the last line of the list headed {string} on Now opens {string} in a new tab",
+  "pressing the Also waiting line {string} on Now opens {string} in a new tab",
   async function (this: OlaiWorld, said: string, href: string) {
     const context = this.page.context();
     const site = new URL(href).origin;
@@ -66,7 +68,7 @@ Then(
     // The tab is awaited across the press: a `waitForEvent` armed afterwards
     // races a window that has already opened.
     const opened = context.waitForEvent("page");
-    await this.press(lastLine(this, said));
+    await this.press(alsoLine(this, said));
     const tab = await opened;
     await tab.waitForURL(elsewhere, { timeout: POLL_TIMEOUT });
     assert.strictEqual(tab.url(), href);

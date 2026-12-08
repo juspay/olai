@@ -4,14 +4,10 @@ export const TESTID = {
   nowPage: "now-page",
   /** The day beside the heading. */
   nowDay: "now-day",
-  /** One source's plain list; `data-plugin` names the plugin that handed it in. */
-  nowSource: "now-source",
-  /** One line; `data-line-id` is its id within its source, `data-mark` its mark (the line's tone). */
+  /** One line under **Also waiting**; `data-line-id` is its list, `data-mark` its mark. */
   nowLine: "now-line",
   /** A line's quieter words. */
   nowLineDetail: "now-line-detail",
-  /** A plain list's last line. */
-  nowRest: "now-rest",
   /** The sidebar's entry, and its icon on the rail. */
   nowLink: "now-link",
   nowRail: "now-rail",

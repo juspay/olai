@@ -5,6 +5,8 @@ import type { Tool } from "@olai/ops"
 import { CATALOGUE } from "@olai/widgets"
 import { Effect } from "effect"
 
+import { cellOf } from "./frame.ts"
+import type { ReadSource } from "./lines.ts"
 import { type Outside, outsideOf, VERSION } from "./outside.ts"
 import { NOT_SERVING, readToolFor, tools } from "./read-tool.ts"
 import { type Kept, makeSorter, PAUSE_AFTER, type Tie } from "./sorter.ts"
@@ -18,7 +20,7 @@ const reading = (now: Now) => outsideOf(now, CATALOGUE, TODAY, AS_OF)
 const answerOf = (tool: Tool) =>
   tool.kind === "surface" ? tool.call(undefined as never, {} as never, null) : Effect.die(`${tool.name} is not a surface verb`)
 
-const SOURCES: Now["sources"] = [
+const SOURCES: ReadonlyArray<ReadSource> = [
   { plugin: "post", key: "post", said: "Post", items: [
     { id: "kitchen", label: "cabinets", detail: "a parcel to collect", href: "/cabinets.md", tone: "notice", at: "2026-08-12T09:02:00Z" },
     { id: "budget", label: "budget" },
@@ -47,12 +49,22 @@ const SORTED: NonNullable<Now["sorted"]> = {
   count: KNOWN.length,
 }
 
-const READ: Now = { ...NOTHING_READ, read: true, sources: SOURCES }
-const PICKED: Now = { ...READ, agent: { engine: "claude", name: "Claude Code" } }
-const WHOLE: Now = { ...PICKED, sorted: SORTED }
+const CLAUDE = { engine: "claude", name: "Claude Code" }
 
-test("with no agent nothing is sorted and no line needs you: every line is counted", () => {
-  const said = reading(READ)
+/** A `Now` as the server makes it: these fields, and the lines and counts it
+ *  reads off `sources`, the lists it holds, on `today`. */
+const nowOf = (fields: Partial<Now>, sources: ReadonlyArray<ReadSource> = SOURCES, today = TODAY): Now => {
+  const base = { ...NOTHING_READ, ...fields }
+  return { ...base, ...cellOf(sources, base.sorted, CATALOGUE, today) }
+}
+
+/** With no agent picked Now holds no list. */
+const NONE: Now = nowOf({}, [])
+const PICKED: Now = nowOf({ agent: CLAUDE })
+const WHOLE: Now = nowOf({ agent: CLAUDE, sorted: SORTED })
+
+test("with no agent Now holds no list: nothing needs you, nothing is counted, and no time is said", () => {
+  const said = reading(NONE)
   expect(said.version).toBe(VERSION)
   expect(said.agent).toBeNull()
   expect(said.sorting).toBe(false)
@@ -60,54 +72,48 @@ test("with no agent nothing is sorted and no line needs you: every line is count
   expect(said.failed).toBeNull()
   expect(said.headline).toBeNull()
   expect(said.widgets).toEqual([])
-  expect(said.needsYou.map((line) => line.label)).toEqual([])
+  expect(said.needsYou).toEqual([])
   expect(said.count).toBe(0)
-  // Every line is counted, list by list; none is new, as nothing sorts.
-  expect(said.waiting).toEqual([
-    { source: "Post", count: 3, new: 0 }, { source: "Agenda", count: 2, new: 0 }, { source: "Letters", count: 1, new: 0 },
-  ])
-  expect(said.asOf).toBe(AS_OF)
+  expect(said.waiting).toEqual([])
+  expect(said.asOf).toBeNull()
 })
 
-test("with no agent picked a stored dashboard is not read: no line needs you, and nothing is new", () => {
-  const said = reading({ ...WHOLE, agent: null })
+test("with no agent picked a stored dashboard is not read: no widget, no line, no count", () => {
+  const said = reading(nowOf({ sorted: SORTED }, []))
   expect(said.agent).toBeNull()
   expect(said.widgets).toEqual([])
   expect(said.headline).toBeNull()
-  expect(said.needsYou.map((line) => line.label)).toEqual([])
-  expect(said.waiting).toEqual([
-    { source: "Post", count: 3, new: 0 }, { source: "Agenda", count: 2, new: 0 }, { source: "Letters", count: 1, new: 0 },
-  ])
+  expect(said.needsYou).toEqual([])
+  expect(said.waiting).toEqual([])
+  // Even were a list held while a first pick reads, no line and no count is said.
+  const reading2 = reading(nowOf({ sorted: SORTED }))
+  expect([reading2.needsYou, reading2.widgets, reading2.waiting, reading2.asOf]).toEqual([[], [], [], null])
 })
 
 /** The same lines, with one that falls on a later day. */
-const SOON: Now = {
-  ...READ,
-  sources: SOURCES.map((source) => source.said === "Agenda"
-    ? { ...source, items: [...source.items, { id: "joiner", label: "the joiner starts", at: "2026-08-20" }] }
-    : source),
-}
+const LATER: ReadonlyArray<ReadSource> = SOURCES.map((source) => source.said === "Agenda"
+  ? { ...source, items: [...source.items, { id: "joiner", label: "the joiner starts", at: "2026-08-20" }] }
+  : source)
 
 test("a line that is only coming up is neither waiting on you nor counted", () => {
-  const said = reading(SOON)
-  expect(said.needsYou.map((line) => line.label)).toEqual([])
+  const said = reading(nowOf({ agent: CLAUDE }, LATER))
+  expect(said.needsYou).toEqual([])
   expect(said.waiting.map((one) => [one.source, one.count])).toEqual([["Post", 3], ["Agenda", 2], ["Letters", 1]])
   // On the day it falls on, the same line is waiting like any other.
-  expect(outsideOf(SOON, CATALOGUE, "2026-08-20", AS_OF).waiting.map((one) => [one.source, one.count]))
+  expect(outsideOf(nowOf({ agent: CLAUDE }, LATER, "2026-08-20"), CATALOGUE, "2026-08-20", AS_OF).waiting.map((one) => [one.source, one.count]))
     .toEqual([["Post", 3], ["Agenda", 3], ["Letters", 1]])
 })
 
 test("a coming-up line the agent put on the page is on it, and counted nowhere else", () => {
-  const placed: Now = {
-    ...SOON,
-    agent: { engine: "claude", name: "Claude Code" },
+  const placed = nowOf({
+    agent: CLAUDE,
     sorted: {
       ...SORTED,
       widgets: SORTED.widgets.map((widget) =>
         widget.kind === "timeline" ? { ...widget, data: { ids: ["journal:alcove", "journal:joiner"] } } : widget),
       known: [...KNOWN, "journal:joiner"],
     },
-  }
+  }, LATER)
   const said = reading(placed)
   expect(said.needsYou.map((line) => line.label)).toEqual([
     "order the worktop", "cabinets", "the worktop quote", "measure the alcove", "the joiner starts",
@@ -117,7 +123,7 @@ test("a coming-up line the agent put on the page is on it, and counted nowhere e
   expect(said.waiting).toEqual([{ source: "Post", count: 2, new: 0 }])
 })
 
-test("the first sort is running, with nothing sorted yet: no line needs you, and every line is counted", () => {
+test("the first sort is running, with nothing sorted yet: no line needs you, and every line is counted as new", () => {
   const said = reading({ ...PICKED, sorting: "2026-08-12T09:10:00Z" })
   expect(said.agent).toBe("Claude Code")
   expect(said.sorting).toBe(true)
@@ -127,6 +133,7 @@ test("the first sort is running, with nothing sorted yet: no line needs you, and
   expect(said.waiting).toEqual([
     { source: "Post", count: 3, new: 3 }, { source: "Agenda", count: 2, new: 2 }, { source: "Letters", count: 1, new: 1 },
   ])
+  expect(said.asOf).toBe(AS_OF)
 })
 
 test("a dashboard of every widget kind reads back in page order, each widget pointing into needsYou", () => {
@@ -153,6 +160,11 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
   // The lines of a source that are not in needsYou, and no entry for a source
   // with none.
   expect(said.waiting).toEqual([{ source: "Post", count: 2, new: 0 }])
+  // No line no widget places is in the value, and so in the reading.
+  for (const label of ["budget", "plan"]) {
+    expect(JSON.stringify(WHOLE)).not.toContain(`"${label}"`)
+    expect(JSON.stringify(said)).not.toContain(`"${label}"`)
+  }
 })
 
 test("sorting again keeps the dashboard it has, and says a sort is running", () => {
@@ -173,10 +185,7 @@ test("paused and failed are each said, and a failure keeps the dashboard", () =>
 })
 
 test("a widget with no line left is absent, and the lines after it move up", () => {
-  const dealt: Now = {
-    ...WHOLE,
-    sources: SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "alcove") })),
-  }
+  const dealt = nowOf({ agent: CLAUDE, sorted: SORTED }, SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "alcove") })))
   const said = reading(dealt)
   expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally"])
   expect(said.needsYou.map((line) => line.label)).toEqual(["order the worktop", "cabinets", "the worktop quote"])
@@ -188,13 +197,13 @@ test("revision moves on each change, and not otherwise", () => {
   const same = [reading(WHOLE), reading(WHOLE), reading({ ...WHOLE })]
   expect(new Set(same.map((one) => one.revision)).size).toBe(1)
   const changes: ReadonlyArray<Now> = [
-    READ,
+    NONE,
     PICKED,
     { ...PICKED, sorting: "2026-08-12T09:10:00Z" },
     WHOLE,
     { ...WHOLE, paused: true },
     { ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "no widget" } },
-    { ...WHOLE, sources: SOURCES.slice(0, 2) },
+    nowOf({ agent: CLAUDE, sorted: SORTED }, SOURCES.slice(0, 2)),
     { ...WHOLE, sorted: { ...SORTED, at: "2026-08-12T10:00:00Z" } },
   ]
   const moved = changes.map((one) => reading(one).revision)

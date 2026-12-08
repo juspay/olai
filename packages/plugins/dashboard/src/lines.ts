@@ -1,12 +1,11 @@
 /**
- * WHAT A SOURCE'S READING BECOMES ON THE PAGE — every rule about a line that
- * can be stated without a browser, so each has a unit test (`./lines.test.ts`).
+ * WHAT A LIST'S READING BECOMES IN NOW — every rule about a line that can be
+ * stated without a browser, so each has a unit test (`./lines.test.ts`).
  */
 import { stampOf } from "@olai/format"
 import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
 
-import { PLAIN_CAP } from "./index.ts"
-import type { Line, Source } from "./wire.ts"
+import type { Line } from "./wire.ts"
 
 /** How many of a source's items the plugin reads. */
 export const READ_CAP = 50
@@ -21,11 +20,20 @@ const atOf = (at: string): string => {
   return Number.isNaN(taken.getTime()) ? at : stampOf(taken)
 }
 
-/** A line as the plugin read it: the page's line and, for the sorting agent
- *  alone, the item's body. Only the agent's message reads `body`
- *  (`./message.ts`); {@link drawnOf} is what everyone else is handed. */
+/** A line as the plugin read it: its words and, for the sorting agent alone,
+ *  the item's body. Only the agent's message reads `body` (`./message.ts`);
+ *  the cell carries only the lines a widget places, with no body
+ *  (`./frame.ts`'s `cellOf`). */
 export type ReadLine = Line & { readonly body?: string }
-export type ReadSource = Omit<Source, "items"> & { readonly items: ReadonlyArray<ReadLine> }
+/** One list as Now holds it: who owns it, its identity (the plugin's name, or
+ *  `<plugin>.<list>`), its heading, where its whole list is, and its lines. */
+export interface ReadSource {
+  readonly plugin: string
+  readonly key: string
+  readonly said: string
+  readonly href?: string
+  readonly items: ReadonlyArray<ReadLine>
+}
 
 /** An item as it was read. */
 export const lineOf = (item: AttentionItem): ReadLine => ({
@@ -49,23 +57,6 @@ export const sourceOf = (
   ...(entry.href === undefined ? {} : { href: entry.href }),
   items: reading.items.slice(0, READ_CAP).map(lineOf),
 })
-
-/** A source as the page and every outside reader receive it: the same lines
- *  with no body. A source none of whose lines has one is handed on as it is. */
-export const drawnOf = (source: ReadSource): Source =>
-  source.items.every((line) => line.body === undefined)
-    ? source
-    : { ...source, items: source.items.map(({ body: _body, ...line }) => line) }
-
-/** A plain list: the first five lines, then how many more there are, else
- *  nothing. */
-export const plainOf = (source: Source): { readonly shown: ReadonlyArray<Line>; readonly last: string | undefined } => {
-  const more = source.items.length - PLAIN_CAP
-  return {
-    shown: source.items.slice(0, PLAIN_CAP),
-    last: more > 0 ? `${more} more` : undefined,
-  }
-}
 
 /**
  * HOW A LINE OPENS. An olai address (`/…`) opens inside olai like any link;

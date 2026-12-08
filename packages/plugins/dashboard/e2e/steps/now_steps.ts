@@ -1,8 +1,7 @@
 /**
- * THE NOW PAGE'S OWN STEPS — the page, its plain lists, its lines, and its
+ * THE NOW PAGE'S OWN STEPS — the page, the lines its widgets place, and its
  * door in the sidebar. What a line is is asked as a `data-` fact
- * (`data-line-id`, `data-mark`, `data-plugin`), never as the classes that
- * paint it.
+ * (`data-line-id`, `data-tone`), never as the classes that paint it.
  */
 import * as assert from "node:assert";
 import { readFileSync } from "node:fs";
@@ -13,9 +12,7 @@ import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIM
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_REST, NOW_SORT, NOW_SOURCE, NOW_STANDING, NOW_WORD } from "../selectors.ts";
-
-const sourceOf = (plugin: string): string => `${NOW_PAGE} ${NOW_SOURCE}${attr("data-plugin", plugin)}`;
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_SORT, NOW_STANDING, NOW_WORD } from "../selectors.ts";
 
 Then("the Now page is drawn", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -43,11 +40,6 @@ Then("Now says {string}", async function (this: OlaiWorld, said: string) {
   assert.strictEqual(oneLine(await nothing.innerText()), said);
 });
 
-Then("Now lists no source", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_SOURCE}`).count()) === 0, "Now to list no source");
-});
-
 Then("the sidebar's first entry is Now", async function (this: OlaiWorld) {
   const word = this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK} ${NOW_WORD}`);
   await word.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -67,31 +59,6 @@ Then("the palette's {string} row hints {string}", async function (this: OlaiWorl
   await this.waitUntil(async () => oneLine(await row.innerText()).includes(hint), `the ${JSON.stringify(label)} row to hint ${JSON.stringify(hint)}`);
 });
 
-/** A source's heading and its lines, in order, as `label` words. */
-Then("Now lists {string} under {string}", async function (this: OlaiWorld, labels: string, said: string) {
-  const wanted = labels.split(",").map((one) => one.trim());
-  await this.waitUntil(async () => {
-    const section = this.wholeWindow().locator(NOW_SOURCE).filter({ has: this.wholeWindow().locator(`h2:text-is(${JSON.stringify(said)})`) });
-    if ((await section.count()) !== 1) return false;
-    const lines = (await section.locator(`${NOW_LINE} > span:nth-child(2)`).allInnerTexts()).map(oneLine);
-    return JSON.stringify(lines) === JSON.stringify(wanted);
-  }, `Now to list ${JSON.stringify(wanted)} under ${JSON.stringify(said)}`);
-});
-
-Then("Now has no heading {string}", async function (this: OlaiWorld, said: string) {
-  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(
-    async () => (await this.wholeWindow().locator(`${NOW_SOURCE} h2:text-is(${JSON.stringify(said)})`).count()) === 0,
-    `Now to have no heading ${JSON.stringify(said)}`,
-  );
-});
-
-Then("the {string} list on Now ends with {string}", async function (this: OlaiWorld, plugin: string, last: string) {
-  const rest = this.wholeWindow().locator(`${sourceOf(plugin)} ${NOW_REST}`);
-  await rest.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(oneLine(await rest.innerText()), last);
-});
-
 /** A row given TODAY'S date on disk, as another writer would leave it: the
  *  day is the browser's own (`isoDayOf`), so the row is due on the day the page
  *  is drawn for. */
@@ -101,22 +68,35 @@ Given("the row {string} is due today in {string}", function (this: OlaiWorld, id
   this.writeServed(file, lines.join("\n"));
 });
 
+/** A row marked done on disk, today, as another writer would leave it: done
+ *  outside olai. A done row carries `done` in place of `todo`. */
+When("the row {string} is marked done in {string}", function (this: OlaiWorld, id: string, file: string) {
+  const today = isoDayOf(new Date());
+  const lines = this.servedNodes(file).map((node) => {
+    if (node.id !== id) return JSON.stringify(node);
+    const { todo: _todo, ...rest } = node as typeof node & { readonly todo?: unknown };
+    return JSON.stringify({ ...rest, done: today });
+  });
+  this.writeServed(file, lines.join("\n"));
+});
+
+/** A LINE A WIDGET PLACES, by its label: the only line of a list Now draws. */
 const lineOn = (world: OlaiWorld, label: string) =>
-  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_LINE}`).filter({
-    has: world.wholeWindow().locator(`span:nth-child(2):text-is(${JSON.stringify(label)})`),
+  world.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-item`).filter({
+    has: world.wholeWindow().locator(`.wk-label:text-is(${JSON.stringify(label)})`),
   }).first();
 
 Then("the line {string} on Now is marked {string}", async function (this: OlaiWorld, label: string, tone: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await line.getAttribute("data-mark"), tone);
+  assert.strictEqual(await line.getAttribute("data-tone"), tone);
 });
 
 Then("the line {string} on Now says {string}", async function (this: OlaiWorld, label: string, detail: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
-    async () => oneLine(await line.locator(NOW_LINE_DETAIL).innerText()) === detail,
+    async () => oneLine(await line.locator(".wk-detail").innerText()) === detail,
     `the line ${JSON.stringify(label)} to say ${JSON.stringify(detail)}`,
   );
 });
@@ -124,34 +104,14 @@ Then("the line {string} on Now says {string}", async function (this: OlaiWorld, 
 Then("the line {string} on Now links to {string}", async function (this: OlaiWorld, label: string, href: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await line.getAttribute("href"), href);
-});
-
-/** THE PLAIN LISTS ARE CARDS, and a card as wide as the pane fits beside
- *  another: read off where the first two are. */
-const listsOn = async (world: OlaiWorld) => {
-  const lists = world.wholeWindow().locator(`${NOW_PAGE} ${NOW_SOURCE}`);
-  await lists.nth(1).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const one = await lists.nth(0).boundingBox();
-  const two = await lists.nth(1).boundingBox();
-  assert.ok(one && two, "two plain lists to be drawn");
-  return { one, two };
-};
-Then("Now's lists stand side by side", async function (this: OlaiWorld) {
-  const { one, two } = await listsOn(this);
-  assert.strictEqual(Math.round(one.y), Math.round(two.y), "the two lists to start on one line");
-  assert.ok(two.x > one.x + one.width - 1, "the second list to stand right of the first");
-});
-Then("Now's lists stand one above the other", async function (this: OlaiWorld) {
-  const { one, two } = await listsOn(this);
-  assert.ok(two.y >= one.y + one.height - 1, "the second list to start under the first");
-  assert.strictEqual(Math.round(one.x), Math.round(two.x), "the two lists to share a left edge");
+  await this.waitUntil(async () => await line.locator("a.wk-line").getAttribute("href") === href,
+    `the line ${JSON.stringify(label)} to link to ${href}`);
 });
 
 Then("no line on Now says {string}", async function (this: OlaiWorld, detail: string) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
-    async () => !(await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_LINE_DETAIL}`).allInnerTexts()).map(oneLine).includes(detail),
+    async () => !(await this.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-detail`).allInnerTexts()).map(oneLine).includes(detail),
     `no line on Now to say ${JSON.stringify(detail)}`,
   );
 });
@@ -168,7 +128,7 @@ Then("the Now page does not say {string}", async function (this: OlaiWorld, said
 When("I click the line {string} on Now", async function (this: OlaiWorld, label: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.press(line);
+  await this.press(line.locator(".wk-line"));
 });
 
 /** THE SCRIPTED AGENT'S ANSWER for the next sort: a recorded list of widget

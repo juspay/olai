@@ -190,19 +190,22 @@ Feature: What is owed, listed under the Now row
   Scenario: The count stands still while another plugin's list comes and goes
     # The count beside **Now** is the agenda's own arithmetic and nothing
     # else's: a plugin somebody wrote into the directory arrives with a list of
-    # its own, and the number on this row does not move for it.
-    Given I open the app
+    # its own, Now counts it, and the number on this row does not move for it.
+    Given the agent answers Now with "worktop-only"
+    And I open the app
     And I mark the page
-    Then the agenda entry is on fire with 1 late
+    When I pick "Claude Code" to sort Now
+    Then Now shows the widgets "list"
+    And the agenda entry is on fire with 1 late
     When I open another browser tab
     And I approve the plugin "bin-day"
     And I use the original browser tab
-    Then Now lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
+    Then Now's frame counts "Bin day: 2 new" under "Also waiting"
     And the agenda entry is on fire with 1 late
     When I use the other browser tab
     And I switch the plugin "bin-day" off on its page
     And I use the original browser tab
-    Then Now has no heading "Bin day"
+    Then Now counts nothing under "Bin day"
     And the agenda entry is on fire with 1 late
     And the page has not reloaded
     And there should be no page errors

@@ -31,8 +31,9 @@ import type { AttentionEntry, ConversationSeen, Conversations } from "@olai/plug
 import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
 import { Deferred, Effect, Exit, Schema } from "effect"
 
+import { cellOf } from "./frame.ts"
 import { NOTE } from "./index.ts"
-import { drawnOf, type ReadSource, sourceOf } from "./lines.ts"
+import { type ReadSource, sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
@@ -334,12 +335,15 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     }))
   })
 
+  /** WHAT EVERY READER IS HANDED: the lines the stored dashboard places and
+   *  each list's counts, read off the held lists — never a body, and never a
+   *  line no widget places. */
   const view = (): Now => {
     const engines = deps.door()?.engines() ?? []
     return {
       version,
-      read: held.size > 0,
-      sources: sources().map(drawnOf),
+      ...cellOf(sources(), sorted, deps.catalogue, dayNow()),
+      reading: readingSince,
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
       sorting: run?.at ?? null,
@@ -530,7 +534,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (tie === null) return
       const since = looks
       const entries = deps.entries()
-      for (const [key, one] of held) if (!entries.includes(one.entry)) held.delete(key)
+      // A LIST WHOSE ENTRY LEFT is dropped, and the page loses its lines.
+      const left = [...held].filter(([, one]) => !entries.includes(one.entry))
+      for (const [key] of left) held.delete(key)
+      if (left.length > 0) changed()
       const all = slept || everyDue
       everyDue = false
       yield* readEach(all ? entries : entries.filter(due), since)

@@ -179,6 +179,13 @@ Then("Now's frame has no {string}", async function (this: OlaiWorld, said: strin
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => (await this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`).count()) === 0, `Now's frame to have no ${said}`);
 });
+/** No line under **Also waiting** for the list headed `said`, whether or not
+ *  there is such a section. */
+Then("Now counts nothing under {string}", async function (this: OlaiWorld, said: string) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const names = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_ALSO} ${NOW_LINE} > span:nth-child(2)`);
+  await this.waitUntil(async () => !(await names.allInnerTexts()).map(oneLine).includes(said), `Now to count nothing under ${said}`);
+});
 
 /** HOW MANY SORTS THE STAND-IN WAS ASKED FOR, one line each in the vault. */
 const sorts = (world: OlaiWorld): number => {
@@ -187,6 +194,43 @@ const sorts = (world: OlaiWorld): number => {
 };
 Then("the agent was asked to sort Now {int} time(s)", async function (this: OlaiWorld, count: number) {
   await this.waitUntil(async () => sorts(this) === count, `the agent to have been asked ${count} time(s)`);
+});
+
+/** WHAT THE AGENT WAS HANDED: the newest sort's message whole, as the
+ *  stand-in wrote it down (`.olai-now-said` in the vault), and its item lines'
+ *  labels under one heading, in order. */
+const said = (world: OlaiWorld): ReadonlyArray<string> => {
+  const file = join(world.scratch(), ".olai-now-said");
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
+};
+const listedUnder = (lines: ReadonlyArray<string>, heading: string): ReadonlyArray<string> =>
+  lines.flatMap((line) => {
+    const item = /^- \[(.*?)\] id=\S+ \| label: (.*?)(?: \| |$)/.exec(line);
+    return item !== null && item[1] === heading ? [item[2]!] : [];
+  });
+Then("the agent's newest sort lists {string} under {string}", async function (this: OlaiWorld, labels: string, heading: string) {
+  const want = labels.split(",").map((one) => one.trim());
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    seen = listedUnder(said(this), heading);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the agent's newest sort to list ${labels} under ${heading}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it lists ${JSON.stringify(seen)}`);
+  });
+});
+Then("the agent's newest sort lists nothing under {string}", async function (this: OlaiWorld, heading: string) {
+  await this.waitUntil(async () => said(this).length > 0 && listedUnder(said(this), heading).length === 0,
+    `the agent's newest sort to list nothing under ${heading}`);
+});
+/** Some line of it holds `words`, such as `body: The quote is attached.`. */
+Then("the agent's newest sort holds {string}", async function (this: OlaiWorld, words: string) {
+  await this.waitUntil(async () => said(this).some((line) => line.includes(words)), `the agent's newest sort to hold ${words}`)
+    .catch((error: unknown) => { throw new Error(`${String(error)}; its items read ${JSON.stringify(said(this).filter((line) => line.startsWith("- [")))}`) });
+});
+Then("the agent's newest sort does not hold {string}", async function (this: OlaiWorld, words: string) {
+  await this.waitUntil(async () => said(this).length > 0 && !said(this).some((line) => line.includes(words)),
+    `the agent's newest sort not to hold ${words}`)
+    .catch((error: unknown) => { throw new Error(`${String(error)}; its items read ${JSON.stringify(said(this).filter((line) => line.startsWith("- [")))}`) });
 });
 
 /** THE MODEL, from Now's own line: chat's seat, pressed, then chat's list. */
