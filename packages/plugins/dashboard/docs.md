@@ -38,7 +38,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
 
-[^plain]: A list draws its first five lines. The last line is in the plugin's own words where it has some, such as `2 more on the agenda`, and otherwise counts what is left, such as `3 more`. Now reads at most fifty lines of each list.
+[^plain]: A list draws its first five lines. The last line is in the plugin's own words where it has some, such as `2 more on the agenda`, and otherwise counts what is left, such as `3 more`. An address outside olai, such as Gmail's, opens in a new tab. Now reads at most fifty lines of each list.
 
 [^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused.
 

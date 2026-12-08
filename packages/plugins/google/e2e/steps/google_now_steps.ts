@@ -63,6 +63,18 @@ When(
   },
 )
 
+/** `count` more unread threads from `sender`, each a day older than the last,
+ *  all older than the mailbox's own two. */
+Given("the fake mailbox receives {int} more unread threads from {string}", function (this: OlaiWorld, count: number, sender: string) {
+  for (let n = 1; n <= count; n++) {
+    fakeGoogle(this).gmail.add({
+      id: `t-more-${n}`,
+      labelIds: ["INBOX", "UNREAD"],
+      messages: [{ id: `m-more-${n}`, subject: `more mail ${n}`, sender, toRecipients: [ME], date: new Date(Date.UTC(2026, 7, 10 - n, 9)).toISOString(), plaintextBody: `The text of more mail ${n}.`, attachments: [] }],
+    })
+  }
+})
+
 When("the fake mailbox thread {string} is read in Gmail", function (this: OlaiWorld, id: string) {
   const thread = fakeGoogle(this).gmail.threads().find((one) => one.id === id)
   assert.ok(thread !== undefined, `the fake mailbox holds no thread ${id}`)

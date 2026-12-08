@@ -211,3 +211,12 @@ Feature: Mail and Calendar from Google on the Now page
     Then the sidebar has no Now entry
     And the fake Google received no call since
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: More unread mail than Now draws ends in a line that opens Gmail's unread mail in a new tab
+    Given the fake mailbox receives 5 more unread threads from "dave@olai.example.com"
+    And the Google setting "now" is "yes"
+    Then Now lists "worktop quote, kitchen plans, more mail 1, more mail 2, more mail 3" under "Mail"
+    And the list headed "Mail" on Now ends with "2 more" linking to "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
+    And pressing the last line of the list headed "Mail" on Now opens "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread" in a new tab
+    And there should be no page errors
