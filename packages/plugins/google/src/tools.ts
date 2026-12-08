@@ -39,13 +39,13 @@ export const makeTools = (google: Google, saved: Saved, services: ReadonlyArray<
     const held = keep.get
     const tools: ReadonlyArray<Tool> = services.flatMap((service) =>
       service.tools.map((spec) =>
-        calls(spec.name, spec.title, spec.description, spec.schema, spec.mutates, (_client: unknown, args) =>
+        calls(spec.name, spec.title, spec.description, spec.schema, spec.mutates, (_client: unknown, args, caller) =>
           Effect.gen(function*() {
             const tool = `${name}_${spec.name}`
             // CUT: a call the gate interrupted ends in an interruption, which
             // is the plugin stopping and is said that way.
             const result = yield* owned.through(
-              Effect.result(spec.call(args as never, { tool, google, saved, service, held })),
+              Effect.result(spec.call(args as never, { tool, caller, google, saved, service, held })),
               (fiber) => fiber === undefined
                 ? Effect.succeed(Result.fail(new Refused(STOPPED)))
                 : Effect.map(Fiber.await(fiber), (exit) => Exit.isSuccess(exit) ? exit.value : Result.fail(new Refused(STOPPED))),

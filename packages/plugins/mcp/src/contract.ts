@@ -1,11 +1,14 @@
 /** An optional scoped mint. Consumers resolve the service per call, so unload
  * withdraws new credentials and reload supplies a fresh table. */
 import { serviceTag } from "@olai/plugin-api/contracts"
+import type { AgentItem } from "@olai/format"
 import type { Confinement } from "@olai/ops"
 export interface TicketMint {
   readonly mint: (
     forbidden: () => readonly { readonly key: string; readonly says: string }[],
     writer: string,
+    /** The item the session is seated on — see `@olai/plugin-api`'s `Tools.ticket`. */
+    about: AgentItem,
     /** The fence, read per call — see `@olai/plugin-api`'s `Tools.ticket`. THE
      *  SAME TYPE the mint's own implementation takes (`./tickets.ts`), because a
      *  structural copy of a shape that grows a field is a copy that stops

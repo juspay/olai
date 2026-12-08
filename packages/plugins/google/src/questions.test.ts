@@ -11,7 +11,7 @@ import { TestClock } from "effect/testing"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { CALENDAR_LIST, EVENTS, type Session, session } from "./google.testlib.ts"
 import { DEADLINE, fetchPost, type Poster } from "./post.ts"
-import { type Asking, CONCURRENT_CALLS, MAX_QUESTIONS, notGranted, SAID } from "./questions.ts"
+import { type Asking, CONCURRENT_CALLS, MAX_QUESTIONS, notGranted, SAID, TOLD } from "./questions.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -290,4 +290,40 @@ test("a refusal of one call is not Google refusing the service, and a changed co
   // Google refuses one event it does not hold: the call fails, and nothing is held about the service.
   expect(failure(await run(one.google.call({ ...create({}), name: "get_event", arguments: { eventId: "no-such-event" }, accepts: [EVENTS] })))).not.toBe("it succeeded")
   expect(one.google.refusals()).toEqual([])
+})
+
+const KITCHEN = { about: { kind: "node", id: "kitchen" } } as const
+const PLAN = { about: { kind: "note", path: "notes/plan.md" } } as const
+
+test("answering a question tells each conversation it stopped, once each, to make the same call again; withdrawing tells nothing", async () => {
+  const one = await start()
+  expect(failure(await run(one.google.call({ ...create(WITH_GUEST), caller: KITCHEN })))).toBe(SAID.askedWillTell)
+  // Asked again from the same conversation, and from another: one question, two conversations.
+  expect(failure(await run(one.google.call({ ...create(WITH_GUEST), caller: KITCHEN })))).toBe(SAID.waitingWillTell)
+  expect(failure(await run(one.google.call({ ...create(WITH_GUEST), caller: PLAN })))).toBe(SAID.waitingWillTell)
+  expect(one.google.current()).toHaveLength(1)
+  const id = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.answer(id, "ALLOW_ONCE"))
+  const said = TOLD.answered(id, "google_calendar_create", "Allow once")
+  expect(said).toBe(`The person answered Google's question \`${id}\` about \`google_calendar_create\`: Allow once. Make the same call again now, with the same arguments.`)
+  expect(one.told).toEqual([{ about: KITCHEN.about, text: said }, { about: PLAN.about, text: said }])
+  await Effect.runPromise(one.google.withdraw(id))
+  expect(one.told).toHaveLength(2)
+  // The repeat carries the answer and spends the question: nobody is left to tell.
+  await Effect.runPromise(one.google.answer(id, "ALLOW_ONCE"))
+  expect(Result.isSuccess(await run(one.google.call({ ...create(WITH_GUEST), caller: KITCHEN })))).toBe(true)
+  expect(one.google.current()).toEqual([])
+  expect(one.told).toHaveLength(4)
+})
+
+test("dismissing tells the conversation the call did not run; a call from no conversation is told nothing", async () => {
+  const one = await start()
+  await run(one.google.call({ ...create(WITH_GUEST), caller: KITCHEN }))
+  const id = one.google.current()[0]?.id ?? ""
+  await Effect.runPromise(one.google.dismiss(id))
+  expect(one.told).toEqual([{ about: KITCHEN.about, text: TOLD.dismissed(id, "google_calendar_create") }])
+  expect(TOLD.dismissed(id, "google_calendar_create")).toBe(`The person dismissed Google's question \`${id}\` about \`google_calendar_create\`. The call did not run; do not repeat it unless they ask.`)
+  expect(failure(await run(one.google.call(create(WITH_GUEST))))).toBe(SAID.asked)
+  await Effect.runPromise(one.google.answer(one.google.current()[0]?.id ?? "", "ALLOW_ONCE"))
+  expect(one.told).toHaveLength(1)
 })

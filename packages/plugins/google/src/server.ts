@@ -22,7 +22,7 @@
  */
 
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
-import { Clock, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
+import { Clock, ConversationsWatch, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
 import { TransportSurface } from "@olai/plugin-api/transport"
 import { Effect } from "effect"
 
@@ -79,7 +79,7 @@ export default definePlugin({
     },
   ],
   name,
-  needs: [Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes],
+  needs: [Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes, ConversationsWatch],
   config: Config,
   apply: (config: Config) => Effect.gen(function*() {
     const clock = yield* Clock
@@ -119,7 +119,14 @@ export default definePlugin({
 
     const questions = ownedCell(NO_QUESTIONS)
     const refusals = ownedCell(NO_REFUSALS)
-    const calls = makeGoogle({ machine, endpoints: google, post, paint: questions.paint, report: refusals.paint })
+    // THE CONVERSATIONS A QUESTION STOPPED are told when the person settles
+    // it, through chat's door as this activation sees it: once the plugin
+    // stops, `current()` answers nothing and nothing more is said.
+    const chats = yield* ConversationsWatch
+    const calls = makeGoogle({
+      machine, endpoints: google, post, paint: questions.paint, report: refusals.paint,
+      tell: (about, text) => Effect.asVoid(chats.current()?.say({ about, text }) ?? Effect.void),
+    })
     const held = makeHeld()
     const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, run })
 

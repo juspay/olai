@@ -71,15 +71,12 @@ export default definePlugin({
       status: () => googleSaid(owned.account(), owned.questions(), owned.refusals()),
     })
 
-    /** A CONVERSATION'S **Alert on new mail** switch, and the mark on what the
-     *  alert delivers — hung only while Mail is switched on, which is when the
-     *  server runs the alert. Each time Mail comes on they are hung in a scope
-     *  of their own, closed when it goes off (nobody waits there) and, waited
-     *  for, inside this activation's own shutdown. */
-    const alertFaces = Effect.gen(function*() {
-      yield* slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
-      yield* slots.register("delivery.mark", () => <span aria-label="Google mail">✉</span>)
-    })
+    /** A CONVERSATION'S **Alert on new mail** switch — hung only while Mail is
+     *  switched on, which is when the server runs the alert. Each time Mail
+     *  comes on it is hung in a scope of its own, closed when it goes off
+     *  (nobody waits there) and, waited for, inside this activation's own
+     *  shutdown. */
+    const alertFaces = slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
     const hung = { scope: undefined as Scope.Closeable | undefined }
     const taken = (): Effect.Effect<void> => {
       const scope = hung.scope
@@ -104,6 +101,10 @@ export default definePlugin({
       }))),
       (dispose) => Effect.sync(dispose),
     )
+
+    /** THE MARK beside every message this plugin delivers into a conversation:
+     *  the mail alert's digest, and the word that the person answered Google. */
+    yield* slots.register("delivery.mark", () => <span class="font-semibold" aria-label="Google">G</span>)
 
     /** THE STORY LINE under each call of this plugin's tools in a conversation. */
     yield* slots.register("tool.reply", { fileOf: () => null, story: story(owned.questions, client) })

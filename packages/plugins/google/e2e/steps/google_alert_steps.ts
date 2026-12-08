@@ -61,6 +61,11 @@ When("the fake mailbox receives thread {string} titled {string} at {string}", fu
   })
 })
 
+/** What the Google plugin said in this conversation (marked as delivered by it), here that the person answered Google. */
+Then("this conversation has a Google message saying {string}", async function (this: OlaiWorld, text: string) {
+  await this.waitUntil(async () => (await rang(this).allTextContents()).some((said) => said.includes(text)), `a Google message saying ${JSON.stringify(text)}`)
+})
+
 Then("this conversation has {int} Google mail alert(s)", async function (this: OlaiWorld, count: number) {
   await this.waitUntil(async () => await rang(this).count() === count, `${count} Google mail alerts`)
 })

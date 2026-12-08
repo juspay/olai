@@ -42,10 +42,7 @@ Feature: An agent changes the calendar, and Google's questions are the only stop
     And the Google line asks about "google_calendar_create" with the choices "Allow once | Always allow for these recipients | Always allow this tool | Don't allow"
     And the Google question about "google_calendar_create" shows Google's words "bob@olai.example.com"
     When I choose "Allow once" on the Google question about "google_calendar_create"
-    Then the Google question about "google_calendar_create" shows "ALLOW_ONCE" chosen
-    And the fake calendar holds 0 events titled "order the worktop"
-    When I close the plugins panel
-    And I ask the agent "call tool google_calendar_create with {\"title\":\"order the worktop\",\"start\":\"2026-08-12T10:00:00\",\"end\":\"2026-08-12T10:30:00\",\"guests\":[\"bob@olai.example.com\"]}"
+    And I close the plugins panel
     Then the Google calendar_create story says "added · order the worktop · 2026-08-12 10:00"
     And the fake calendar holds 1 event titled "order the worktop"
     And there should be no page errors
@@ -65,9 +62,7 @@ Feature: An agent changes the calendar, and Google's questions are the only stop
     Then Google's question about "google_calendar_create" stands under the call
     When I open the plugins panel
     And I choose "Don't allow" on the Google question about "google_calendar_create"
-    Then the Google question about "google_calendar_create" shows "DENY_ONCE" chosen
-    When I close the plugins panel
-    And I ask the agent "call tool google_calendar_create with {\"title\":\"order the worktop\",\"start\":\"2026-08-12T10:00:00\",\"end\":\"2026-08-12T10:30:00\",\"guests\":[\"bob@olai.example.com\"]}"
+    And I close the plugins panel
     Then the Google refused story says "Action canceled. The user declined the confirmation request."
     And the fake calendar holds 0 events titled "order the worktop"
     And there should be no page errors
@@ -89,10 +84,7 @@ Feature: An agent changes the calendar, and Google's questions are the only stop
     When I open the plugins panel
     Then the Google line asks about "google_calendar_delete" with the choices "Allow once | Don't allow"
     When I choose "Allow once" on the Google question about "google_calendar_delete"
-    Then the Google question about "google_calendar_delete" shows "ALLOW_ONCE" chosen
-    And the fake calendar still holds the event "measure-kitchen"
-    When I close the plugins panel
-    And I ask the agent "call tool google_calendar_delete with {\"event\":\"measure-kitchen\"}"
+    And I close the plugins panel
     Then the Google calendar_delete story says "deleted · measure the kitchen · 2026-08-12 09:00"
     And the fake calendar no longer holds the event "measure-kitchen"
     And there should be no page errors
@@ -136,14 +128,11 @@ Feature: An agent changes the calendar, and Google's questions are the only stop
     And the plugins panel's "google" row says "2 questions"
     When I close the plugins panel
     And I choose "Allow once" under the call on Google's question about "google_calendar_event"
-    Then the Google header line says "Google asks · 1" in tone notice
+    Then the Google calendar_event story says "fitting with the joiner · 2026-08-12 16:00"
+    And the Google header line says "Google asks · 1" in tone notice
     When I choose "Allow once" in the Google header line's panel on the question about "google_calendar_create"
     Then the Google header line says "Google alice@olai.example.com" in tone healthy
-    And the fake calendar holds 0 events titled "order the worktop"
-    When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then the Google calendar_event story says "fitting with the joiner · 2026-08-12 16:00"
-    When I ask the agent "call tool google_calendar_create with {\"title\":\"order the worktop\",\"start\":\"2026-08-12T10:00:00\",\"end\":\"2026-08-12T10:30:00\",\"guests\":[\"bob@olai.example.com\"]}"
-    Then the Google calendar_create story says "added · order the worktop · 2026-08-12 10:00"
+    And the Google calendar_create story says "added · order the worktop · 2026-08-12 10:00"
     And every call Google asked about says Google asked before it ran
     And the fake calendar holds 1 event titled "order the worktop"
     And there should be no page errors

@@ -12,6 +12,7 @@ import * as assert from "node:assert"
 
 import { After, Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
+import type { Locator } from "@olai/tests/harness/playwright.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
 
@@ -52,18 +53,6 @@ When("I choose {string} on the Google question about {string}", async function (
   await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
 })
 
-Then("the Google question about {string} shows {string} chosen", async function (this: OlaiWorld, tool: string, choice: string) {
-  const question = await questionAbout(this, tool)
-  await this.waitUntil(async () => (await question.getAttribute("data-google-chosen")) === choice, `${choice} to show as chosen`)
-  await question.locator(attr("data-testid", TESTID.googleWithdraw)).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-})
-
-When("I withdraw the choice on the Google question about {string}", async function (this: OlaiWorld, tool: string) {
-  const question = await questionAbout(this, tool)
-  await this.press(question.locator(attr("data-testid", TESTID.googleWithdraw)))
-  await this.waitUntil(async () => (await question.getAttribute("data-google-chosen")) === null, "the choice to be withdrawn")
-})
-
 Then("the Google line asks nothing", async function (this: OlaiWorld) {
   const row = await this.showPluginRow("google")
   await this.waitUntil(async () => (await row.locator(attr("data-testid", TESTID.googleQuestion)).count()) === 0, "no question on the Google line")
@@ -81,7 +70,7 @@ Then("the Google line holds {int} question(s)", async function (this: OlaiWorld,
 When("I choose {string} on the Google question that says {string}", async function (this: OlaiWorld, label: string, words: string) {
   const question = await questionSaying(this, words)
   await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
-  await this.waitUntil(async () => (await question.getAttribute("data-google-chosen")) !== null, `a choice on the question saying ${words}`)
+  await this.waitUntil(async () => await chosenOrGone(question), `a choice on the question saying ${words}`)
 })
 
 When("I dismiss the Google question that says {string}", async function (this: OlaiWorld, words: string) {
@@ -100,21 +89,20 @@ const asked = (world: OlaiWorld) =>
   world.frontLane().locator(`${attr("data-testid", TESTID.googleStory)}${attr("data-google-story", "asked")}`)
 
 const askedAbout = (world: OlaiWorld, tool: string) =>
-  asked(world).locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`).last()
+  asked(world).locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`)
 
 Then("Google's question about {string} stands under the call", async function (this: OlaiWorld, tool: string) {
-  await askedAbout(this, tool).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await askedAbout(this, tool).last().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 When("I choose {string} under the call on Google's question about {string}", async function (this: OlaiWorld, label: string, tool: string) {
   const question = askedAbout(this, tool)
-  await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
-  await this.waitUntil(async () => (await question.getAttribute("data-google-chosen")) !== null, `a choice under the call on the question about ${tool}`)
+  await this.press(question.last().locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
+  await this.waitUntil(async () => await chosenOrGone(question), `a choice under the call on the question about ${tool}`)
 })
 
 When("I dismiss Google's question about {string} under the call", async function (this: OlaiWorld, tool: string) {
-  const question = askedAbout(this, tool)
-  await this.press(question.locator(attr("data-testid", TESTID.googleDismiss)))
+  await this.press(askedAbout(this, tool).last().locator(attr("data-testid", TESTID.googleDismiss)))
 })
 
 Then("every call Google asked about says Google asked before it ran", async function (this: OlaiWorld) {
@@ -143,9 +131,17 @@ When("I choose {string} in the Google header line's panel on the question about 
     await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
     const question = panel.locator(`${attr("data-testid", TESTID.googleQuestion)}${attr("data-google-tool", tool)}`)
     await this.press(question.locator(attr("data-testid", TESTID.googleChoice)).filter({ hasText: label }))
-    await this.waitUntil(async () => (await question.getAttribute("data-google-chosen")) !== null, `a choice in the Google panel on the question about ${tool}`)
+    await this.waitUntil(async () => await chosenOrGone(question), `a choice in the Google panel on the question about ${tool}`)
   })
 })
+
+/** A choice made, or the question already gone: once a choice is told to the
+ *  conversation the agent makes the call again at once, which spends it. Read
+ *  without waiting on an element that may have just left. */
+async function chosenOrGone(question: Locator): Promise<boolean> {
+  const chosen = await question.evaluateAll((all) => all.map((one) => one.getAttribute("data-google-chosen")))
+  return chosen.every((one) => one !== null)
+}
 
 // ── the fake's record ─────────────────────────────────────────────────
 

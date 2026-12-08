@@ -5,6 +5,7 @@
  * other.
  */
 
+import type { CalledFrom } from "@olai/ops"
 import { Effect, Schema } from "effect"
 
 import type { Saved } from "./saved.ts"
@@ -17,6 +18,8 @@ import type { Google, Refused, Result } from "./questions.ts"
  *  made on first use and forgotten with the connection (`./connection.ts`). */
 export interface ToolContext {
   readonly tool: string
+  /** The conversation the agent's call came from, or `null` (`@olai/ops`' `CalledFrom`). */
+  readonly caller: CalledFrom | null
   readonly google: Google
   readonly saved: Saved
   readonly service: Service
@@ -62,6 +65,7 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
     Effect.flatMap(
       context.google.call({
         tool: context.tool,
+        caller: context.caller,
         host: spec.host ?? context.service.host,
         name: spec.google,
         arguments: spec.args(input),

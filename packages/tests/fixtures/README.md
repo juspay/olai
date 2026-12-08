@@ -35,9 +35,10 @@ whose only outline is broken, then correct it or create healthy content beside i
 `empty_vault_capture.feature` creates the Inbox through capture on desktop and
 through the phone header’s touch control.
 
-## `google/` — one row to talk from
+## `google/` — two rows to talk from
 
-One outline, `house.olai`, holding one row, `kitchen`. The scenarios in
+One outline, `house.olai`, holding two rows, `kitchen` and `pantry`: one
+conversation, and a second for when two wait on Google at once. The scenarios in
 `packages/plugins/google/e2e/features/` are about a serve's Google account and
 the tools an agent calls on it: the row is where a conversation opens, and what
 the tools read and write lives in the fake Google, never in this directory.

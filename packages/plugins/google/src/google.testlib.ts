@@ -8,6 +8,9 @@
 
 import { createHash } from "node:crypto"
 
+import type { AgentItem } from "@olai/format"
+import type { CalledFrom } from "@olai/ops"
+
 import { Effect, Exit, Result, Schema, Scope } from "effect"
 
 import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
@@ -33,6 +36,8 @@ export interface Session {
   readonly painted: ReadonlyArray<ReadonlyArray<Question>>
   /** Every publish of Google's refusals of a server, in order. */
   readonly reported: ReadonlyArray<ReadonlyArray<ServerRefusal>>
+  /** Every sentence said to a conversation, in order. */
+  readonly told: ReadonlyArray<{ readonly about: AgentItem; readonly text: string }>
   /** How many refreshes the calls asked for. */
   readonly renewals: () => number
   /** Forget the token, as a disconnect does. */
@@ -74,6 +79,7 @@ export const session = async (over: {
   let renewals = 0
   const painted: Array<ReadonlyArray<Question>> = []
   const reported: Array<ReadonlyArray<ServerRefusal>> = []
+  const told: Array<{ readonly about: AgentItem; readonly text: string }> = []
   const google = makeGoogle({
     machine: {
       bearer: () => token,
@@ -94,12 +100,14 @@ export const session = async (over: {
     post: over.post?.(fake) ?? fetchPost,
     paint: (questions) => painted.push(questions),
     report: (refusals) => reported.push(refusals),
+    tell: (about, text) => Effect.sync(() => void told.push({ about, text })),
   })
   return {
     fake,
     google,
     painted,
     reported,
+    told,
     renewals: () => renewals,
     signOut: () => {
       token = undefined
@@ -127,14 +135,14 @@ export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Sessi
     opened.push(one)
     const tools = await Effect.runPromise(makeTools(one.google, one.saved, services, over.held).pipe(Scope.provide(one.scope)))
     /** The call as an effect, for a test that runs it on its own clock. */
-    const calling = (name: string, args: unknown = {}) =>
+    const calling = (name: string, args: unknown = {}, caller: CalledFrom | null = null) =>
       Effect.result(Effect.gen(function*() {
         const found = tools.find((each) => each.name === name)
         if (found === undefined || found.kind !== "surface") throw new Error(`no tool ${name}`)
         const decoded = yield* Schema.decodeUnknownEffect(found.schema as unknown as Schema.Codec<unknown>)(args)
-        return yield* found.call(undefined as never, decoded as never)
+        return yield* found.call(undefined as never, decoded as never, caller)
       }))
-    const call = (name: string, args: unknown = {}) => Effect.runPromise(calling(name, args))
+    const call = (name: string, args: unknown = {}, caller: CalledFrom | null = null) => Effect.runPromise(calling(name, args, caller))
     return { one, call, calling, tools }
   }
 

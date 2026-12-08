@@ -43,9 +43,7 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
     When I open the plugins panel
     Then the Google line asks about "google_mail_trash" with the choices "Allow once | Don't allow"
     When I choose "Allow once" on the Google question about "google_mail_trash"
-    Then the fake mailbox thread "t-delivery" carries the labels "INBOX"
-    When I close the plugins panel
-    And I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
+    And I close the plugins panel
     Then the Google mail_trash story says "moved to Trash · cabinets delivery"
     And the fake mailbox thread "t-delivery" carries the labels "TRASH"
     When I ask the agent "call tool google_mail_untrash with {\"thread\":\"t-delivery\"}"
@@ -90,13 +88,13 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
     When I open the plugins panel
     Then the Google line holds 2 questions
     When I choose "Allow once" on the Google question that says "cabinets delivery"
-    And I dismiss the Google question that says "kitchen plans"
-    Then the Google line holds 1 question
-    # Dismissing sent nothing to Google: two calls so far, one per question.
-    And the fake Google received 2 trash_thread calls
-    When I close the plugins panel
-    And I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
+    And I close the plugins panel
     Then the Google mail_trash story says "moved to Trash · cabinets delivery"
+    When I open the plugins panel
+    Then the Google line holds 1 question
+    When I dismiss the Google question that says "kitchen plans"
+    # Dismissing sent nothing to Google: three calls, two of them asked about and one carrying the yes.
+    Then the fake Google received 3 trash_thread calls
     And the fake mailbox thread "t-delivery" carries the labels "TRASH"
     And the fake mailbox thread "t-plans" carries the labels "INBOX, UNREAD"
     When I open the plugins panel

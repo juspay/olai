@@ -49,7 +49,6 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And the Google question about "google_mail_thread" shows Google's words "fitting date"
     When I choose "Allow once" on the Google question about "google_mail_thread"
     And I close the plugins panel
-    And I ask the agent "call tool google_mail_thread with {\"thread\":\"t-joiner\"}"
     Then the Google mail_thread story says "fitting date · joiner@example.org · 1 message"
     And the fake Google received 2 get_thread calls
     And there should be no page errors

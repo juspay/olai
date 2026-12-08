@@ -30,7 +30,7 @@ export const ACCEPTS = {
 
 /** ONE CALL of Google's Gmail tool `name`, for the olai tool the context names. */
 export const gmail = (context: ToolContext, name: string, args: Readonly<Record<string, unknown>>, accepts: ReadonlyArray<string>): Effect.Effect<Result, Refused> =>
-  context.google.call({ tool: context.tool, host: context.service.host, name, arguments: args, accepts, service: context.service.label })
+  context.google.call({ tool: context.tool, caller: context.caller, host: context.service.host, name, arguments: args, accepts, service: context.service.label })
 
 interface Label {
   readonly id: string

@@ -49,6 +49,9 @@ import type { AccountMachine } from "./account.ts"
 import { answerOf, callRequest, contentOf, rejectedSaid, type Answer, type Choice, sentenceOf } from "./caller.ts"
 import type { Google as Endpoints } from "./oauth.ts"
 import { DEADLINE, DOWNLOAD, type Poster, sent, type Unreached } from "./post.ts"
+import { type AgentItem, itemKey } from "@olai/format"
+import type { CalledFrom } from "@olai/ops"
+
 import type { Account, Question, ServerRefusal } from "./wire.ts"
 
 /** How many questions may wait at once. */
@@ -76,6 +79,10 @@ export interface Asking {
   /** A FILE'S BYTES: the request has {@link DOWNLOAD}, not thirty seconds, and
    *  running out of it is {@link SAID.slow}. */
   readonly download?: true
+  /** The conversation the agent's call came from, told when the person answers
+   *  Google's question about it; absent or `null` for a call from none (the
+   *  loopback door, the mail alert's own look). */
+  readonly caller?: CalledFrom | null
 }
 
 /** The sentences a call can be refused with, so tests and faces read one spelling. */
@@ -83,9 +90,21 @@ export const SAID = {
   noAccount: "No Google account is connected. The person connects one on the Google line in olai's Plugins panel.",
   asked: "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn; once they have answered, make the same call again with the same arguments.",
   waiting: "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn; once they have answered, make the same call again with the same arguments.",
+  /** The same two, for a call from a conversation, which olai tells once the person answers. */
+  askedWillTell: "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn: olai will tell you in this conversation, naming this answer's `question`, once they have answered.",
+  waitingWillTell: "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn: olai will tell you in this conversation, naming this answer's `question`, once they have answered.",
   tooMany: `${MAX_QUESTIONS} of Google's questions are already waiting for the person on the Google line in olai's Plugins panel. Ask them to answer those first.`,
   expired: "Google did not accept olai's sign-in for this call. The person presses Reconnect on the Google line in olai's Plugins panel.",
   slow: "The file took longer than five minutes to arrive from Google, so olai stopped and saved nothing.",
+} as const
+
+/** WHAT A CONVERSATION IS TOLD when the person settles Google's question about
+ *  its call: the agent then makes the call again, or leaves it. */
+export const TOLD = {
+  answered: (id: string, tool: string, label: string): string =>
+    `The person answered Google's question \`${id}\` about \`${tool}\`: ${label}. Make the same call again now, with the same arguments.`,
+  dismissed: (id: string, tool: string): string =>
+    `The person dismissed Google's question \`${id}\` about \`${tool}\`. The call did not run; do not repeat it unless they ask.`,
 } as const
 
 /** A request with no whole answer, said: a download past its five minutes took
@@ -132,6 +151,13 @@ interface Waiting {
   readonly choices: ReadonlyArray<Choice>
   readonly requestState: string
   chosen: string | null
+  /** The conversations whose calls this question stopped, one each, by item. */
+  readonly askers: Map<string, AgentItem>
+}
+
+/** Add the conversation a call came from to those a question stopped. */
+const asker = (askers: Map<string, AgentItem>, caller: CalledFrom | null | undefined): void => {
+  if (caller != null) askers.set(itemKey(caller.about), caller.about)
 }
 
 export interface Google {
@@ -172,8 +198,14 @@ export const makeGoogle = (inputs: {
   readonly post: Poster
   readonly paint: (questions: ReadonlyArray<Question>) => void
   readonly report: (refusals: ReadonlyArray<ServerRefusal>) => void
+  /** Say `text` in the conversation seated on `about`; a conversation that is
+   *  gone is an ordinary absence, not a failure. */
+  readonly tell: (about: AgentItem, text: string) => Effect.Effect<void>
 }): Google => {
-  const { machine, endpoints, post, paint, report } = inputs
+  const { machine, endpoints, post, paint, report, tell } = inputs
+  /** Tell every conversation the question stopped. */
+  const told = (one: Waiting, text: string): Effect.Effect<void> =>
+    Effect.forEach([...one.askers.values()], (about) => tell(about, text), { discard: true })
   const waiting: Waiting[] = []
   /** Google's refusal of a server, by its host label, until a call there goes through. */
   const rejected = new Map<string, ServerRefusal>()
@@ -243,9 +275,12 @@ export const makeGoogle = (inputs: {
       case "complete":
         return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
       case "question": {
-        // ASKED AGAIN ABOUT A CALL THAT ALREADY WAITS: the newer state replaces the older.
+        // ASKED AGAIN ABOUT A CALL THAT ALREADY WAITS: the newer state replaces
+        // the older, and keeps the conversations the older one stopped.
         const older = waiting.find((one) => one.key === key)
         if (older !== undefined) drop(older)
+        const askers = new Map(older?.askers)
+        asker(askers, asking.caller)
         if (waiting.length >= MAX_QUESTIONS) {
           publish()
           return Effect.fail(new Refused(SAID.tooMany))
@@ -260,9 +295,10 @@ export const makeGoogle = (inputs: {
           choices: answer.asked.choices,
           requestState: answer.asked.requestState,
           chosen: null,
+          askers,
         })
         publish()
-        return Effect.fail(new Refused(SAID.asked, "all", id))
+        return Effect.fail(new Refused(asking.caller == null ? SAID.asked : SAID.askedWillTell, "all", id))
       }
       case "rejected":
         rejectedBy(asking.host, { service: asking.service, status: answer.status, message: answer.message })
@@ -288,7 +324,10 @@ export const makeGoogle = (inputs: {
       const key = callKey(asking)
       const held = waiting.find((one) => one.key === key)
       if (held !== undefined) {
-        if (held.chosen === null) return yield* Effect.fail(new Refused(SAID.waiting, "all", held.id))
+        if (held.chosen === null) {
+          asker(held.askers, asking.caller)
+          return yield* Effect.fail(new Refused(asking.caller == null ? SAID.waiting : SAID.waitingWillTell, "all", held.id))
+        }
         // CARRIED, AND SPENT: the question leaves before the call goes out, so
         // two identical calls in flight cannot both carry the one answer.
         drop(held)
@@ -343,11 +382,15 @@ export const makeGoogle = (inputs: {
     get,
     answer: (id, choice) =>
       Effect.flatMap(find(id), (one) => {
-        if (!one.choices.some((offered) => offered.value === choice)) return Effect.fail(new Refused("Google did not offer that choice."))
-        return Effect.sync(() => {
-          one.chosen = choice
-          publish()
-        })
+        const offered = one.choices.find((each) => each.value === choice)
+        if (offered === undefined) return Effect.fail(new Refused("Google did not offer that choice."))
+        return Effect.andThen(
+          Effect.sync(() => {
+            one.chosen = choice
+            publish()
+          }),
+          told(one, TOLD.answered(one.id, one.asking.tool, offered.label)),
+        )
       }),
     withdraw: (id) =>
       Effect.flatMap(find(id), (one) =>
@@ -366,10 +409,13 @@ export const makeGoogle = (inputs: {
     },
     dismiss: (id) =>
       Effect.flatMap(find(id), (one) =>
-        Effect.sync(() => {
-          drop(one)
-          publish()
-        })),
+        Effect.andThen(
+          Effect.sync(() => {
+            drop(one)
+            publish()
+          }),
+          told(one, TOLD.dismissed(one.id, one.asking.tool)),
+        )),
     current: shown,
     refusals,
   }

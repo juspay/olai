@@ -89,7 +89,7 @@ const rig = async (binary: string | undefined): Promise<Rig> => {
       const tool = tools.find((one) => one.name === name)
       if (tool === undefined || tool.kind !== "surface") throw new Error(`no tool ${name}`)
       return Schema.decodeUnknownEffect(tool.schema as unknown as Schema.Codec<unknown>)(args).pipe(
-        Effect.flatMap((decoded) => tool.call(undefined as never, decoded as never)),
+        Effect.flatMap((decoded) => tool.call(undefined as never, decoded as never, null)),
       )
     },
   }

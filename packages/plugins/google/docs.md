@@ -36,7 +36,7 @@ An agent can read, search and change your calendar,[^tools] read, file and draft
 
 ## When Google asks you first
 
-Google may ask you about a call first: the question stands under it, and the health dot turns amber.[^asks] Choose there or from the dot, then ask the agent to go on.[^carried]
+Google may ask you about a call first: the question stands under it, and the health dot turns amber.[^asks] Choose there or from the dot, and the agent goes on by itself.[^carried]
 
 ## When something goes wrong
 
@@ -82,7 +82,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
-[^carried]: Each call Google asks about is its own question; the same call made twice is one. Pressing a choice sends nothing to Google: the question under the call and on the `google` line are the same one, and both then show **Withdraw**, which takes the choice back. **Dismiss** removes a question and sends nothing. **Don't allow** reaches the agent as Google's own sentence. Once answered or dismissed, the call says `Google asked before this call ran.` At most twenty wait, forgotten when the plugin stops.
+[^carried]: Each call Google asks about is its own question, shown under the call and on the `google` line alike. Your choice is not sent to Google: olai tells the conversation, marked **G**, and the agent makes the same call again, which carries it. **Withdraw** takes a choice back before then. **Dismiss** removes the question and tells the agent the call did not run. **Don't allow** reaches the agent as Google's own sentence. At most twenty wait, until the plugin stops.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes.
 

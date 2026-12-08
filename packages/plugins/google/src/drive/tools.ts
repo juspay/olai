@@ -51,6 +51,7 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
   Effect.gen(function*() {
     const about = yield* context.google.call({
       tool: context.tool,
+      caller: context.caller,
       host: context.service.host,
       name: "get_file_metadata",
       arguments: { fileId: input.file, excludeContentSnippets: true },
@@ -60,6 +61,7 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
     if (Number(about["fileSize"] ?? 0) > MAX_FILE) return yield* Effect.fail(new Refused("This file is over 50 MB, so olai did not download it."))
     const got = yield* context.google.call({
       tool: context.tool,
+      caller: context.caller,
       host: context.service.host,
       name: "download_file_content",
       arguments: { fileId: input.file, ...optional("exportMimeType", input.as) },
