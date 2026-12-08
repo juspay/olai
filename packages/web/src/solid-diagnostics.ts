@@ -70,17 +70,18 @@ export const ALLOWANCES: ReadonlyArray<Allowance> = [
     // read: one relay per opened menu, `Array(n) → Array(n + 1)`, from inside
     // the library's component, at every olai menu alike. Named down to the
     // menu item, so the polymorphic element of any other Kobalte part (where
-    // olai's own ref and props are applied too) is not passed by it.
+    // olai's own ref and props are applied too) is not passed by it. That
+    // effect is the `<div>`'s attribute effect, which Solid names `div.spread`.
     kind: "third-party",
     code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
     issue: "kobaltedev/kobalte#824",
   },
   {
     // The same registration, from a submenu's trigger.
     kind: "third-party",
     code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
     issue: "kobaltedev/kobalte#824",
   },
   {
@@ -88,7 +89,7 @@ export const ALLOWANCES: ReadonlyArray<Allowance> = [
     // another of Kobalte's own effects relays the item list it registers into.
     kind: "third-party",
     code: "EFFECT_RELAY_TEAR",
-    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"],
+    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
     issue: "kobaltedev/kobalte#824",
   },
   {

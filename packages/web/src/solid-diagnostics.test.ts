@@ -14,18 +14,18 @@ import { ALLOWANCES, isAllowed } from "./solid-diagnostics.ts"
 
 describe("the allowance ledger", () => {
   test("Kobalte's item registration passes from a menu item and a submenu trigger", () => {
-    const item = ["<DropdownMenu.Item>", "<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    const item = ["<DropdownMenu.Item>", "<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"]
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: item })).toBe(true)
     expect(isAllowed({ code: "EFFECT_RELAY_TEAR", severity: "info", ownerPath: item })).toBe(true)
-    const trigger = ["<provider>", "computed", "<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    const trigger = ["<provider>", "computed", "<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"]
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: trigger })).toBe(true)
   })
 
   test("the same effect under any other Kobalte element fails", () => {
-    const popper = ["<PopperRoot>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    const popper = ["<PopperRoot>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"]
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: popper })).toBe(false)
     expect(isAllowed({ code: "EFFECT_RELAY_TEAR", severity: "info", ownerPath: popper })).toBe(false)
-    const bare = ["<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    const bare = ["<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"]
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: bare })).toBe(false)
   })
 
@@ -48,7 +48,7 @@ describe("the allowance ledger", () => {
   test("the same code from olai's own effect, or another code from Kobalte's, fails", () => {
     const olai = ["<AgentLine>", "<Show>", "value", "<StripChips>", "effect"]
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: olai })).toBe(false)
-    const kobalte = ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
+    const kobalte = ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"]
     expect(isAllowed({ code: "STRICT_READ_UNTRACKED", severity: "warn", ownerPath: kobalte })).toBe(false)
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: kobalte.slice(2) })).toBe(false)
   })
