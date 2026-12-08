@@ -10,6 +10,7 @@
  */
 
 import * as assert from "node:assert"
+import { readFileSync } from "node:fs"
 
 import { Given, Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
@@ -23,6 +24,13 @@ const ZONE = "Europe/Zurich"
 
 Given("the Google setting {string} is {string}", function (this: OlaiWorld, key: string, value: string) {
   writeGoogleSetting(this, key, value)
+})
+
+/** THE SCRIPTED AGENT'S ANSWER for Now's next sort, from this plugin's own
+ *  recordings (`../recorded/`): widget calls naming Google's lines by label,
+ *  put where the stand-in reads a Now answer (`packages/tests/agent/scripted-acp.ts`). */
+Given("the agent answers Now with the Google recording {string}", function (this: OlaiWorld, recording: string) {
+  this.writeServed(".olai-now-answer.json", readFileSync(new URL(`../recorded/${recording}.json`, import.meta.url), "utf8"))
 })
 
 /** Two events today: alice's own, and an invitation from outside she has not
