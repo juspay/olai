@@ -15,10 +15,16 @@
   --wk-size-line: var(--text-body);
   --wk-size-small: var(--text-label);
   --wk-size-caption: var(--text-caption);
-  --wk-size-lead: 1.2rem;
-  --wk-size-large: 1.35rem;
-  --wk-size-count: 1.7rem;
+  --wk-size-lead: 1.45rem;
+  --wk-size-large: 1.5rem;
+  --wk-size-count: 2.3rem;
   --wk-radius: var(--radius-control);
+  --wk-radius-box: var(--radius-surface);
   --wk-accent: var(--color-accent);
-  --wk-paper: var(--color-paper);
+  --wk-paper: var(--color-panel);
+  --wk-card: var(--color-panel);
+  --wk-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
+
+.now-page .wk-board { margin: 0 0 0.875rem; }
+.now-page .now-card { box-shadow: var(--wk-shadow); }

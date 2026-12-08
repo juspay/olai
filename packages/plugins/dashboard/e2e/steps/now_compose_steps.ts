@@ -16,7 +16,7 @@ import { showPreferences } from "@olai/tests/harness/preferences.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_HELD, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE } from "../selectors.ts";
 
 const WIDGET = `${NOW_PAGE} [data-widget]`;
 
@@ -41,16 +41,36 @@ When("the agent holds its next sort of Now", function (this: OlaiWorld) {
   writeFileSync(join(this.scratch(), MARKER.holdNow), "");
 });
 
-/** The widgets, in page order, each as `kind width`. */
+/** The widgets, in the agent's order (its place in the page is another
+ *  fact: `data-at`), each as `kind width`. */
 Then("Now's widgets are {string}", async function (this: OlaiWorld, wanted: string) {
   const want = wanted.split(",").map((one) => one.trim());
   const widgets = this.wholeWindow().locator(WIDGET);
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    seen = await widgets.evaluateAll((all) => all.map((one) => `${one.getAttribute("data-widget")} ${one.getAttribute("data-width")}`));
+    seen = (await widgets.evaluateAll((all) => all.map((one) => ({
+      at: Number(one.getAttribute("data-at")),
+      said: `${one.getAttribute("data-widget")} ${one.getAttribute("data-width")}`,
+    })))).sort((one, two) => one.at - two.at).map((one) => one.said);
     return JSON.stringify(seen) === JSON.stringify(want);
   }, `Now's widgets to be ${wanted}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; they are ${JSON.stringify(seen)}`);
+  });
+});
+
+/** The kinds in one place of the board (top, main or side), in the agent's order. */
+Then("Now's {word} holds {string}", async function (this: OlaiWorld, seat: string, wanted: string) {
+  const want = wanted.split(",").map((one) => one.trim());
+  const cells = this.wholeWindow().locator(`${NOW_PAGE} [data-widget]${attr("data-seat", seat)}`);
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    seen = (await cells.evaluateAll((all) => all.map((one) => ({
+      at: Number(one.getAttribute("data-at")),
+      kind: one.getAttribute("data-widget") ?? "",
+    })))).sort((one, two) => one.at - two.at).map((one) => one.kind);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `Now's ${seat} to hold ${wanted}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it holds ${JSON.stringify(seen)}`);
   });
 });
 
@@ -62,7 +82,7 @@ Then("Now shows no widget", async function (this: OlaiWorld) {
 /** The labels of the lines widget `n` (from 1) holds, in order. */
 Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: number, labels: string) {
   const want = labels.split(",").map((one) => one.trim());
-  const widget = this.wholeWindow().locator(WIDGET).nth(n - 1);
+  const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
   await this.waitUntil(async () =>
     JSON.stringify((await widget.locator(".wk-label").allInnerTexts()).map(oneLine)) === JSON.stringify(want),
   `widget ${n} on Now to hold ${labels}`);
@@ -70,16 +90,57 @@ Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: n
 
 /** ...and the words in it (a headline, a reason, a caption, a count). */
 Then("widget {int} on Now says {string}", async function (this: OlaiWorld, n: number, said: string) {
-  const widget = this.wholeWindow().locator(WIDGET).nth(n - 1);
+  const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
   // The words as read, whatever case a stylesheet draws them in.
   await this.waitUntil(async () => oneLine(await widget.innerText()).toLowerCase().includes(said.toLowerCase()), `widget ${n} on Now to say ${said}`);
 });
 
+/** How many items the day pins on its strip of hours. */
+Then("Now's day has {int} pin(s)", async function (this: OlaiWorld, count: number) {
+  const pins = this.wholeWindow().locator(`${WIDGET}[data-widget="day"] .wk-pin`);
+  await this.waitUntil(async () => (await pins.count()) === count, `Now's day to have ${count} pins`);
+});
+
+/** Every word of every widget is inside its widget's box, and the page does not scroll sideways. */
+Then("nothing on Now runs past its box", async function (this: OlaiWorld) {
+  const past = await this.wholeWindow().locator(WIDGET).evaluateAll((cells) => {
+    const out: string[] = [];
+    for (const cell of cells) {
+      const box = cell.getBoundingClientRect();
+      for (const one of cell.querySelectorAll("*")) {
+        const worded = [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+        const own = one.getBoundingClientRect();
+        if (worded && own.width > 0 && (own.right > box.right + 1 || own.left < box.left - 1)) out.push(`${cell.getAttribute("data-widget")}: ${(one.textContent ?? "").trim()}`);
+      }
+    }
+    if (document.documentElement.scrollWidth > window.innerWidth) out.push(`the page is ${document.documentElement.scrollWidth} wide in a window of ${window.innerWidth}`);
+    return out;
+  });
+  assert.deepStrictEqual(past, []);
+});
+
+/** No pin's tag covers another's, and none covers now's clock. */
+Then("no pin on Now's day covers another", async function (this: OlaiWorld) {
+  const covered = await this.wholeWindow().locator(`${WIDGET}[data-widget="day"]`).evaluateAll((days) => days.flatMap((day) => {
+    const boxes = [...day.querySelectorAll(".wk-pin-tag, .wk-day-now > span")].map((one) => ({ said: (one.textContent ?? "").trim(), box: one.getBoundingClientRect() }));
+    return boxes.flatMap((one, index) => boxes.slice(index + 1)
+      .filter((two) => one.box.left < two.box.right - 1 && two.box.left < one.box.right - 1 && one.box.top < two.box.bottom - 1 && two.box.top < one.box.bottom - 1)
+      .map((two) => `${one.said} / ${two.said}`));
+  }));
+  assert.deepStrictEqual(covered, []);
+});
+
+/** A number tile, by its caption, and the tone it wears. */
+Then("Now's tile {string} is marked {string}", async function (this: OlaiWorld, caption: string, tone: string) {
+  const tile = this.wholeWindow().locator(`${WIDGET}[data-widget="tally"] .wk-tile`)
+    .filter({ has: this.wholeWindow().locator(`.wk-caption:text-is(${JSON.stringify(caption)})`) });
+  await this.waitUntil(async () => (await tile.getAttribute("data-tone")) === tone, `the tile ${caption} to be marked ${tone}`);
+});
+
 /** Two widgets side by side, or one above the other, read off where they are. */
 const boxes = async (world: OlaiWorld, a: number, b: number) => {
-  const widgets = world.wholeWindow().locator(WIDGET);
-  const one = await widgets.nth(a - 1).boundingBox();
-  const two = await widgets.nth(b - 1).boundingBox();
+  const one = await world.wholeWindow().locator(`${WIDGET}${attr("data-at", String(a - 1))}`).boundingBox();
+  const two = await world.wholeWindow().locator(`${WIDGET}${attr("data-at", String(b - 1))}`).boundingBox();
   assert.ok(one && two, "both widgets to be drawn");
   return { one, two };
 };
@@ -95,12 +156,11 @@ Then("widget {int} on Now is above widget {int}", async function (this: OlaiWorl
 });
 
 const FRAME: Record<string, string> = {
-  "Waiting on your answer": NOW_HELD,
   "Also waiting": NOW_ALSO,
 };
 /** A section of the frame and its count lines, in order, each as
  *  `<list>: <count>` and separated by `;`, such as
- *  `Chats: 1; Mail: 17 waiting, 3 new`. */
+ *  `Mail: 17 waiting, 3 new; Calendar: 1 waiting`. */
 Then("Now's frame counts {string} under {string}", async function (this: OlaiWorld, counts: string, said: string) {
   const want = counts.split(";").map((one) => one.trim());
   const section = this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`);
@@ -114,13 +174,6 @@ Then("Now's frame counts {string} under {string}", async function (this: OlaiWor
     const page = this.wholeWindow().locator(NOW_PAGE);
     throw new Error(`${String(error)}; it counts ${JSON.stringify(seen)}, and the page reads: ${oneLine((await page.count()) === 0 ? "(no Now page)" : await page.first().innerText())}`);
   });
-});
-/** A section of the frame stands above every widget, read off where each is. */
-Then("{string} stands above Now's widgets", async function (this: OlaiWorld, said: string) {
-  const section = await this.wholeWindow().locator(`${NOW_PAGE} ${FRAME[said]}`).boundingBox({ timeout: POLL_TIMEOUT });
-  const first = await this.wholeWindow().locator(WIDGET).first().boundingBox({ timeout: POLL_TIMEOUT });
-  assert.ok(section && first, `${said} and a widget to be drawn`);
-  assert.ok(first.y >= section.y + section.height - 1, `${said} to end above the first widget`);
 });
 Then("Now's frame has no {string}", async function (this: OlaiWorld, said: string) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });

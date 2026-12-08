@@ -1,5 +1,12 @@
-.wk-focus { border-left: 3px solid var(--wk-rule, #dbdbd4); padding: 12px 8px; }
-.wk-focus[data-tone="alarm"] { border-left-color: var(--wk-alarm, #c0313f); }
-.wk-focus[data-tone="notice"] { border-left-color: var(--wk-notice, #8a5800); }
-.wk-focus-line .wk-label { font-size: var(--wk-size-large, 1.35rem); font-weight: 600; letter-spacing: -0.01em; }
+/* One item, large: its tone is the box's top edge, and its name may wrap. */
+.wk-focus { position: relative; overflow: hidden; padding: 18px 14px 12px; }
+.wk-focus::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--wk-rule, #dbdbd4); }
+.wk-focus[data-tone="alarm"]::before { background: var(--wk-alarm, #c0313f); }
+.wk-focus[data-tone="notice"]::before { background: var(--wk-notice, #8a5800); }
+.wk-focus-line { flex-wrap: wrap; row-gap: 0; padding-left: 0; }
+.wk-focus-line .wk-label { flex-basis: 100%; max-width: 100%; white-space: normal; font-size: var(--wk-size-large, 1.35rem); font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
 .wk-focus-line .wk-mark { display: none; }
+.wk-focus-line .wk-detail { flex: 0 1 auto; }
+.wk-focus-line .wk-detail:empty { display: none; }
+.wk-focus .wk-trail { padding-left: 0; }
+.wk-focus .wk-why { padding: 8px 0 0; font-size: var(--wk-size-line, 0.875rem); color: var(--wk-ink, #1b1b18); }

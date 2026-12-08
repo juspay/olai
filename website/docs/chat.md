@@ -59,8 +59,6 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 - **Working…**, **Waiting on you** or **Ready**
 - chips for the plan, tools, running tasks and sleep[^chips]
 
-Chats waiting on your answer, and unread ones, are on [Now](plugins/dashboard.md), olai's front page.
-
 ![Session settings](images/acp/acp-session-settings.png)
 
 ## Type while the agent works

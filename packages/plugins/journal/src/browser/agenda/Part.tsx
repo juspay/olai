@@ -232,7 +232,6 @@ export function AgendaPart(props: PartProps) {
   return (
     <section
       ref={box}
-      class="mt-4 mb-6"
       data-testid={TESTID.agendaPart}
       data-folded={String(agendaPartFolded())}
     >

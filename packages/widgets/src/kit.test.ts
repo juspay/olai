@@ -5,20 +5,21 @@ import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, place
 import { DRAWINGS } from "./solid/catalogue.ts"
 import { drawnBadge, badge } from "./testlib/badge.ts"
 import { rungsOf } from "./timeline/spine.ts"
+import type { TallyView } from "./tally/model.ts"
 import type { TimelineView } from "./timeline/model.ts"
 
 const ITEMS: ReadonlyArray<Item> = [
   { id: "a", label: "order the worktop", source: "Agenda", tone: "alarm", at: "2026-08-09" },
   { id: "b", label: "measure the alcove", source: "Agenda", tone: "quiet", at: "2026-08-12" },
   { id: "c", label: "Alice", detail: "cabinets", source: "Letters", at: "2026-08-14" },
-  { id: "d", label: "kitchen", source: "Chats" },
+  { id: "d", label: "kitchen", source: "Errands" },
   ...Array.from({ length: 30 }, (_, n) => ({ id: `n${n}`, label: `row ${n}`, source: "Agenda" })),
 ]
 const lookupOver = (items: ReadonlyArray<Item>): Lookup => ({
   item: (id) => items.find((one) => one.id === id),
   waiting: (source) => {
     const count = items.filter((one) => one.source === source).length
-    return count === 0 && !["Agenda", "Letters", "Chats"].includes(source) ? undefined : count
+    return count === 0 && !["Agenda", "Letters", "Errands"].includes(source) ? undefined : count
   },
   today: "2026-08-12",
 })
@@ -118,6 +119,17 @@ describe("tally", () => {
     const draft = draftOf(["tally", { tiles: [{ title: "Kitchen", ids: ["a", "b"] }, { source: "Letters" }] }])
     expect(draft[0]!.data).toEqual({ tiles: [{ title: "Kitchen", ids: ["a", "b"] }, { source: "Letters" }] })
   })
+  test("a tile over items that are all late wears the alarm ink; a mixed tile, a tile left with none and a tile over a list wear none", () => {
+    const draft = draftOf(["tally", { tiles: [{ title: "late", ids: ["a"] }, { title: "mixed", ids: ["a", "b"] }, { source: "Agenda" }] }])
+    expect((shownOf(CATALOGUE, draft, LOOKUP)[0]!.view as TallyView).tiles).toEqual([
+      { count: 1, caption: "late", tone: "alarm" },
+      { count: 2, caption: "mixed" },
+      { count: 32, caption: "Agenda" },
+    ])
+    const later = lookupOver(ITEMS.filter((item) => item.id !== "a"))
+    const left = draftOf(["tally", { tiles: [{ title: "late", ids: ["a"] }, { source: "Agenda" }] }])
+    expect((shownOf(CATALOGUE, left, later)[0]!.view as TallyView).tiles).toEqual([{ count: 0, caption: "late" }, { count: 31, caption: "Agenda" }])
+  })
   test("refuses one tile, five, an unknown source, an empty tile and a bad caption", () => {
     refused([], "tally", { tiles: [{ source: "Letters" }] }, /at least 2 tiles/)
     refused([], "tally", { tiles: Array.from({ length: 5 }, () => ({ source: "Letters" })) }, /at most 4 tiles/)
@@ -214,7 +226,7 @@ test("a sixth widget is its own directory handed to the generic parts", () => {
   expect(shown).toEqual([{ kind: "badge", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
   expect(reportOf(catalogue, shown, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
   const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
-  expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never })).toBe("measure the alcove")
+  expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never, now: undefined, nth: 1 })).toBe("measure the alcove")
 })
 
 test("the sixth widget can supply the page's sentence, and the first one to does", () => {

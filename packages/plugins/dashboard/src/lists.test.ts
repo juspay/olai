@@ -42,5 +42,5 @@ test("the outside reading counts each list under its own heading", () => {
     ...NOTHING_READ, read: true, sources: HOME, agent: { engine: "claude", name: "Claude Code" },
     sorted: { widgets: [{ kind: "focus", width: "full" as const, data: { id: "home.bins:a", why: "Tonight." } }], at: "2026-08-12T09:00:00Z", known: ["home.bins:a", "home.calendar:a"], count: 2 },
   }
-  expect(outsideOf(now, CATALOGUE, "2026-08-12", null).waiting).toEqual([{ source: "Calendar", count: 1, answers: 0, new: 0 }])
+  expect(outsideOf(now, CATALOGUE, "2026-08-12", null).waiting).toEqual([{ source: "Calendar", count: 1, new: 0 }])
 })

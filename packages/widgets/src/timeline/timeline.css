@@ -14,7 +14,7 @@
  * first thing a day draws, the day itself. */
 .wk-away { display: flex; min-width: 0; flex-direction: column; align-items: flex-end; padding-right: 6px; text-align: right; }
 .wk-far { font-size: var(--wk-size-small, 0.75rem); font-variant-numeric: tabular-nums; color: var(--wk-ink-quiet, #5d5f57); }
-.wk-date { margin: 0; font-size: var(--wk-size-caption, 0.6875rem); font-weight: 600; color: var(--wk-ink-quiet, #5d5f57); }
+.wk-date { margin: 0; font-size: var(--wk-size-caption, 0.6875rem); font-weight: 600; white-space: nowrap; color: var(--wk-ink-quiet, #5d5f57); }
 .wk-date-link { color: inherit; text-decoration: none; }
 .wk-date-link:hover { text-decoration: underline; }
 
@@ -45,3 +45,16 @@
 .wk-tail { position: relative; height: 2.5rem; }
 
 .wk-empty { margin: 0; padding: 0.25rem 0.5rem; font-size: var(--wk-size-line, 0.875rem); font-style: italic; color: var(--wk-ink-quiet, #5d5f57); }
+
+/* A NARROW RUNG — in the board's side column, or on a board under 40rem — lets
+ * a line that does not fit break onto a second row, and never run past its box. */
+.wk-side .wk-line-of-time .wk-line { flex-wrap: wrap; row-gap: 0; }
+.wk-side .wk-line-of-time .wk-label { flex-shrink: 1; max-width: 100%; }
+.wk-side .wk-line-of-time .wk-detail { flex-basis: 0; }
+.wk-side .wk-line-of-time .wk-source { margin-left: auto; }
+@container (max-width: 40rem) {
+  .wk-line-of-time .wk-line { flex-wrap: wrap; row-gap: 0; }
+  .wk-line-of-time .wk-label { flex-shrink: 1; max-width: 100%; }
+  .wk-line-of-time .wk-detail { flex-basis: 0; }
+  .wk-line-of-time .wk-source { margin-left: auto; }
+}

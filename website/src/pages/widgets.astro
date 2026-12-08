@@ -1,0 +1,66 @@
+---
+import preview from "../generated/widgets.json"
+import Base from "../layouts/Base.astro"
+import { hrefOf } from "../markdown.ts"
+import "../styles/home.css"
+import "../../../packages/widgets/src/all.css"
+import "../styles/widgets.css"
+
+/** A call as the agent makes it: the tool's name, then its arguments. */
+const callOf = (kind: string, call: unknown): string => `dashboard_${kind}(${JSON.stringify(call, null, 2)})`
+---
+
+<Base
+  title="The widgets an agent builds your Now page from"
+  description="An agent sorts olai's Now page by calling one tool per widget. This page draws each widget with olai's own code and invented data."
+>
+<main>
+
+<div class="pagehead">
+  <div class="wrap">
+    <p class="kicker">generated UI</p>
+    <h1>An agent builds your Now page from a few widgets</h1>
+    <p>The Now page is sorted by an agent that you pick. The agent writes no
+    HTML. It calls one tool for each widget and names your lines by their ids.
+    olai draws every widget, and every word about a line is olai's own. The
+    pictures on this page are drawn by the code that olai runs. The data is
+    invented.</p>
+  </div>
+</div>
+
+<section id="page">
+  <div class="wrap">
+    <h2>One page, {preview.widgets.length} calls</h2>
+    <p class="lead">The agent sent these widgets. olai chose where each stands: the day across the top, the line of time down the side.</p>
+    <div class="wk-preview" set:html={preview.page} />
+  </div>
+</section>
+
+{preview.widgets.map((one) => (
+  <section id={one.kind}>
+    <div class="wrap">
+      <h2>{one.title}</h2>
+      <p class="widget-told">What the agent is told: {one.description}</p>
+      <div class:list={["widget", { wide: one.seat === "top" }]}>
+        <div><h3>The agent sends</h3><pre><code>{callOf(one.kind, one.call)}</code></pre></div>
+        <div><h3>olai draws</h3><div class="wk-preview" set:html={one.html} /></div>
+      </div>
+    </div>
+  </section>
+))}
+
+<section id="rules">
+  <div class="wrap">
+    <h2>What an agent cannot put on your page</h2>
+    <ul class="widget-rules">
+      <li>A link, an address or a long number. A sentence of the agent's is plain text: at most {preview.lengths.sentence} characters for the headline, {preview.lengths.why} for a reason, {preview.lengths.title} for a title.</li>
+      <li>A line that olai does not hold. A widget names lines by id, and olai draws each line's words, mark, source and time itself.</li>
+      <li>A number of its own. olai counts every tile.</li>
+      <li>More than {preview.caps.widgets} widgets, or more than {preview.caps.placed} lines.</li>
+    </ul>
+    <p class="widget-told">A line that is dealt with leaves its widget, and olai counts what the agent left out. Read <a href={hrefOf("plugins/dashboard")}>how the Now page works</a>.</p>
+  </div>
+</section>
+
+</main>
+</Base>
