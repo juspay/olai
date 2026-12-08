@@ -6,8 +6,8 @@ Connect a Google account once, and the agents in your conversations can use it.
 
 Google needs an OAuth client of type **Web application**, marked **Use this client for an AI-powered agent**, in a project with eight Google APIs enabled.[^apis] Its redirect address is where you reach olai, followed by `/_olai/google/oauth`.[^redirect]
 
-1. Quickest: Google's one-page **personal mode** setup, enabling the APIs too.[^client]
-2. Or **Create client** under **Google Auth Platform → Clients**: for an External app in Testing, sign-ins end after seven days.[^clients]
+1. Quickest: Google's one-page **personal mode** setup.[^client]
+2. Or **Create client** under **Google Auth Platform → Clients**.[^clients]
 
 Put the client id and secret in olai's environment.[^env]
 
@@ -33,6 +33,8 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 ## What agents can do
 
 An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
+
+The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowtext][^nowasks]
 
 ## When Google asks you first
 
@@ -62,7 +64,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^connected]: The connected line also shows the permissions Google granted and how long ago the access token was refreshed. Connecting asks Google for a token and nothing else. Switching the plugin off and on again reconnects from the stored sign-in without asking you.
 
-[^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, a sign-in Google stopped accepting, Google out of reach, or the service's permission not granted, each refuses with the line's own reason, and nothing is sent to Google. A call happens only when an agent makes one.
+[^tools]: The tools are listed in the closed blocks at the foot of this page. With no account connected, a sign-in Google stopped accepting, Google out of reach, or the service's permission not granted, each refuses with the line's own reason, and nothing is sent to Google. Besides an agent's calls, olai calls Google by itself only for the alert on new mail and, with **Now** on, for the Now page's lists.
 
 [^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB. It stops a save that takes over five minutes to arrive.
 
@@ -76,9 +78,15 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^alert]: The switch stands in the conversation's own strip of switches while Mail is on, and starts off. While any conversation has it on, olai looks at your inbox every two minutes, the `poll` setting of the `google` plugin, such as `30s` or `1h`. The first look only notes the newest mail. After that, new mail arrives in the conversation as one message listing up to 50 threads. With no account connected, the conversation is told so once.
 
-[^services]: The switches, **Calendar**, **Mail** and **Drive**, are under **Google** in the preferences, and all start on. They are the `calendar`, `mail` and `drive` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory.
+[^services]: The switches, **Calendar**, **Mail** and **Drive**, are under **Google** in the preferences, and all start on. They are the `calendar`, `mail` and `drive` settings of the `google` plugin, kept in `_olai/Settings.olai` for everyone using this directory, beside **Now** and `poll`.
 
 [^switchoff]: A service switched off gives agents none of its tools, and olai stops asking Google for its permission. Changing a switch restarts the plugin, which reconnects from the stored sign-in without asking you. When a service is on but Google did not grant its permission, the line names the service; press **Reconnect** and tick it.
+
+[^now]: The **Now** switch, under **Google** in the preferences and the `now` setting of the `google` plugin, starts off. **Mail** lists your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** lists your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai looks when Now reads them, at most once every `poll`.
+
+[^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and the start of its text, and each event's organizer, guests, place and description, at most 1,000 characters of each. That text stays in the Now chat's history. Anyone who can mail or invite you can write text that tries to steer that agent, so read what it can and cannot do on [the Now page](dashboard.md) before you switch this on.
+
+[^nowasks]: When Google wants your yes before handing over a mail's text, one question from Now waits on the `google` line, about `google_now_mail`. Until you answer, that mail goes with Google's short preview. After **Allow once** its text is read, and the next mail Google asks about waits in turn. **Don't allow** or **Dismiss** stops Now asking until the plugin restarts or you connect again.
 
 [^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
@@ -90,7 +98,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. A client made under **Google Auth Platform → Clients** for an **External** app in **Testing** loses its sign-in seven days after you approve; a personal mode client does not. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 
-[^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the questions waiting, the saved attachments and downloads, and the mailbox's labels olai had read. Connecting another account does the same.
+[^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the questions waiting, the saved attachments and downloads, the mailbox's labels olai had read, and what the Now page's lists last read. Connecting another account does the same.
 
 <details>
 <summary>Enable the eight APIs with one command</summary>
@@ -169,8 +177,11 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 | the refresh token, your address, the permissions granted, when you connected, and the newest mail the alert has seen | one record in olai's state directory, never in your notes |
 | saved attachments and downloads | a temporary directory of the plugin, emptied on **Disconnect** and removed when it stops |
 | the access token | in memory only, refreshed five minutes before it expires |
+| what the Now page's **Mail** and **Calendar** last read, and the mail texts behind them | in memory only, forgotten on **Disconnect** and when the plugin stops |
 
 Google answers up to 5,000 calls a day for each of Calendar, Gmail, Drive and Docs, counted for your OAuth client's project, at no charge; past that it slows calls down until the next day. Some tools count as more than one call. The alert's look at your inbox is one call, 720 a day at the default two minutes.
+
+A look of the Now page's lists is one call for the inbox, one for the week, and one for each thread whose text olai has not read yet.
 
 `OLAI_GOOGLE_ENDPOINT` moves every Google address to one loopback origin, which is how olai's own tests reach a pretend Google. It is unset in every deployment, and anything but a loopback origin is refused with a sentence on the line, because the client secret and your tokens go wherever it points.
 

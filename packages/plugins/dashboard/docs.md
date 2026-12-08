@@ -56,7 +56,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time.
 
-[^told]: Every line the page holds is in the answer, including which chats are waiting on your answer and which are unread ([../attention.md](../attention.md)). Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
+[^told]: Every line the page holds is in the answer, including which chats are waiting on your answer and which are unread ([../attention.md](../attention.md)). For a mail from Google, that is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
 
 <details>
 <summary>What the agent is given, and what it cannot do</summary>
@@ -65,9 +65,9 @@ The agent is the chat of the note `_olai/Now.md`, which olai creates when you fi
 
 Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said.
 
-A plugin may also hand in a line's longer text. The agent gets its first 1,000 characters, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history; the page and `dashboard read` never show it.
+A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and the start of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history; the page and `dashboard read` never show it.
 
-The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. Mail is not a source of the page yet.
+The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, Google's included, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. A mail reaches it only inside the message it is sent.
 
 Text in what the agent reads can try to instruct it. What holds whatever it does: only line ids and short plain sentences come back, so it cannot add a line, a number or a link to the page. It can still leave a real line out, give the wrong one the focus, or word a misleading headline.
 
