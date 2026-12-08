@@ -20,7 +20,7 @@
  */
 
 import { isRecord } from "../json.ts"
-import { keysSaid, namesOf } from "../named.ts"
+import { keysSaid, type Names, namesOf } from "../named.ts"
 
 export interface Arrival {
   readonly id: string
@@ -38,7 +38,7 @@ export type Found = Omit<Arrival, "date"> & { readonly date: string | undefined 
 const PAGE = namesOf("threads", "nextPageToken", "resultCountEstimate", "omittedContent")
 /** …and those a log line may name: the page's, and the `text` olai reads a
  *  prose answer as. */
-const SAID = namesOf("threads", "nextPageToken", "resultCountEstimate", "omittedContent", "text")
+const SAID: Names = { ...PAGE, text: true }
 /** The keys Google's page gives a thread. */
 const THREAD = namesOf("id", "messages", "viewUrl", "messageCount")
 /** Google's names for why it left mail out; any other is "another reason". */

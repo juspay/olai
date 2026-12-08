@@ -102,7 +102,7 @@ export const traceOf = (said: string, info: (line: string) => void): { readonly 
           Effect.tapError((refusal) =>
             Effect.sync(() => {
               if (refusal.question !== undefined) question(`met Google's question on ${tool} (${refusal.kind})`)
-              tally("refused", `${tool} ${refusal.kind}${refusal.status === undefined ? "" : ` ${refusal.status}`}`)
+              tally("refused", `${tool} ${kindSaid(refusal)}`)
             })
           ),
           Effect.ensuring(Effect.sync(() => {
@@ -129,8 +129,8 @@ export const traceOf = (said: string, info: (line: string) => void): { readonly 
   return { trace, ended }
 }
 
-/** How a refusal ended a look, by kind and HTTP status. */
-const refusedHow = (refusal: Refused): string => `refused ${refusal.kind}${refusal.status === undefined ? "" : ` ${refusal.status}`}`
+/** A refusal by its kind and, where there is one, its HTTP status. */
+const kindSaid = (refusal: Refused): string => `${refusal.kind}${refusal.status === undefined ? "" : ` ${refusal.status}`}`
 
 export interface NowLists {
   /** What the lists read may have moved with no look of theirs: the
@@ -232,7 +232,7 @@ export const nowLists = (deps: {
           return Effect.result(Effect.suspend(() => list.look(day, trace))).pipe(
             Effect.flatMap((answer) => {
               warned = false
-              ended(answer._tag === "Success" ? "read" : refusedHow(answer.failure))
+              ended(answer._tag === "Success" ? "read" : `refused ${kindSaid(answer.failure)}`)
               const next = answer._tag === "Success"
                 ? answer.success
                 : mine.reading ?? { items: [unreadLine(list.said, mendOf(answer.failure, account(), list.said))] }

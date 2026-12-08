@@ -75,21 +75,19 @@ const bodyOf = (event: Event): string | undefined => {
   return parts.length === 0 ? undefined : parts.join("\n")
 }
 
-/** Why an event makes no line: it is no object, has no id or no start, or
- *  is cancelled; `undefined` when it makes one. */
-const droppedOf = (event: unknown): string | undefined => {
-  if (!isRecord(event)) return "object"
-  if (text(event["id"]) === undefined) return "id"
-  if (startOf(event) === undefined) return "start"
-  return event["status"] === "cancelled" ? "cancelled" : undefined
-}
-
 /** When an event starts: its time, or its day for a whole-day event. */
 const startOf = (event: Event): string | undefined =>
   isRecord(event["start"]) ? text(event["start"]["dateTime"]) ?? text(event["start"]["date"]) : undefined
 
-/** An event that {@link droppedOf} keeps, as a line. */
-const lineOf = (event: Event): AttentionItem => {
+/** An event as a line, or why it makes none: it is no object, has no id or
+ *  no start, or is cancelled. */
+const lineOf = (event: unknown): AttentionItem | string => {
+  if (!isRecord(event)) return "object"
+  const id = text(event["id"])
+  if (id === undefined) return "id"
+  const at = startOf(event)
+  if (at === undefined) return "start"
+  if (event["status"] === "cancelled") return "cancelled"
   const invited = unanswered(event)
   const organizer = whoOf(event["organizer"])
   const place = text(event["location"])
@@ -97,11 +95,11 @@ const lineOf = (event: Event): AttentionItem => {
   const link = text(event["htmlLink"])
   const body = bodyOf(event)
   return {
-    id: text(event["id"])!,
+    id,
     label: text(event["summary"]) ?? "(no title)",
     ...(detail === undefined ? {} : { detail }),
     ...(invited ? { tone: "notice" as const } : {}),
-    at: startOf(event)!,
+    at,
     ...(link !== undefined && link.startsWith("https://") ? { href: link } : {}),
     ...(body === undefined ? {} : { body }),
   }
@@ -131,9 +129,9 @@ export const calendarLook = (deps: {
     (found) => {
       const events: ReadonlyArray<unknown> = Array.isArray(found["events"]) ? found["events"] : []
       const items = events.flatMap((event) => {
-        const dropped = droppedOf(event)
-        if (dropped === undefined) return [lineOf(event as Event)]
-        trace.tally("dropped", dropped)
+        const line = lineOf(event)
+        if (typeof line !== "string") return [line]
+        trace.tally("dropped", line)
         return []
       })
       const more = typeof found["nextPageToken"] === "string"

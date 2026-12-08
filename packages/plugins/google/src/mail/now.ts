@@ -49,8 +49,7 @@ import { Effect } from "effect"
 
 import type { Held } from "../connection.ts"
 import type { NowList, Trace } from "../now.ts"
-import { choiceSaid } from "../named.ts"
-import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
+import { fateSaid, type Google, LEFT_SAID, type Met, metAgain, type Refused } from "../questions.ts"
 import { messagesOf, newestOf, type SearchPage, searchPageOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
@@ -131,7 +130,7 @@ export const mailLook = (deps: {
     /** Leave Now's question about a thread, and say so. */
     const leave = (id: string): void => {
       google.leave(NOW_MAIL, id)
-      trace.question("left its question")
+      trace.question(LEFT_SAID)
     }
     /** Asking ends for this connection, and is said. */
     const stop = (): void => {
@@ -173,20 +172,20 @@ export const mailLook = (deps: {
     // next, as Google's page asks, and at most MAIL_PAGES of them.
     const search = (pageToken?: string) =>
       ask("search_threads", { query: "in:inbox is:unread", pageSize: MAIL_PAGE, ...(pageToken === undefined ? {} : { pageToken }) })
-    /** One page, read and counted. */
+    /** One page, read and counted, with the mails Google left out of it. */
+    let omitted = 0
     const counted = (content: Readonly<Record<string, unknown>>): SearchPage => {
       const one = searchPageOf(content)
       trace.count("pages")
       trace.keys(one.keys)
-      for (const [reason, count] of Object.entries(one.omitted)) trace.tally("omitted", reason, count)
+      for (const [reason, count] of Object.entries(one.omitted)) {
+        omitted += count
+        trace.tally("omitted", reason, count)
+      }
       return one
     }
     let page = counted(yield* metAgain(google, NOW_MAIL, mine.searched, trace.question)(search()))
-    let omitted = Object.values(page.omitted).reduce((sum, one) => sum + one, 0)
-    for (let pages = 1; page.expected && page.threads === 0 && page.next !== undefined && pages < MAIL_PAGES; pages++) {
-      page = counted(yield* search(page.next))
-      omitted += Object.values(page.omitted).reduce((sum, one) => sum + one, 0)
-    }
+    for (let pages = 1; page.expected && page.threads === 0 && page.next !== undefined && pages < MAIL_PAGES; pages++) page = counted(yield* search(page.next))
     if (page.next !== undefined) trace.count("next page left unread")
     if (!page.expected) {
       warnOnce(`google: Now's Mail list could not read Google's answer to its inbox search: its keys are [${page.keys.join(", ")}], not the page Google describes`)
@@ -216,7 +215,7 @@ export const mailLook = (deps: {
     const asked = mine.asked
     if (reading && asked !== null) {
       const fate = dateOf.has(asked.thread) ? google.fate(asked.id) : "gone"
-      trace.question(`learned its question is ${fate}${fate === "chosen" ? ` (${choiceSaid(google.chosen(asked.id) ?? "")})` : ""}`)
+      trace.question(fateSaid(fate, google.chosen(asked.id) ?? ""))
       if (fate === "waiting") {
         reading = false
       } else if (fate === "chosen") {

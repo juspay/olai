@@ -273,22 +273,29 @@ export interface Met {
   question: string | null
 }
 
+/** What a look learned of its question, in words with no id: its fate and,
+ *  for one chosen whose choice is given, which choice ({@link choiceSaid}). */
+export const fateSaid = (fate: Fate, choice?: string): string =>
+  `learned its question is ${fate}${fate === "chosen" && choice !== undefined ? ` (${choiceSaid(choice)})` : ""}`
+/** A look left its question. */
+export const LEFT_SAID = "left its question"
+
 /** A CALL A LOOK MAKES ON EVERY LOOK, which leaves the question it last met
  *  once that question is settled: carried, dismissed or gone. Without it, the
  *  record of how the question went ({@link Google.fate}) would stay until the
  *  connection changed. A question still on the line is left later. `heard`
  *  is told each fate learned and each question left, in words with no id. */
-export const metAgain = (google: Pick<Google, "fate" | "chosen" | "leave">, look: string, met: Met, heard: (said: string) => void = () => undefined) =>
+export const metAgain = (google: Pick<Google, "fate" | "chosen" | "leave">, look: string, met: Met, heard: (said: string) => void) =>
 <A>(call: Effect.Effect<A, Refused>): Effect.Effect<A, Refused> => {
   const meeting = (next: string | null) =>
     Effect.sync(() => {
       const last = met.question
       if (last !== null && last !== next) {
         const fate = google.fate(last)
-        heard(`learned its question is ${fate}`)
+        heard(fateSaid(fate))
         if (fate === "waiting" || fate === "chosen") return
         google.leave(look, last)
-        heard("left its question")
+        heard(LEFT_SAID)
       }
       met.question = next
     })
