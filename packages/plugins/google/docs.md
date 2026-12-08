@@ -84,9 +84,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^now]: The **Now** switch, under **Google** in the preferences and the `now` setting of the `google` plugin, starts off. **Mail** lists your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** lists your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai looks when Now reads them, at most once every `poll`.
 
-[^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and the start of its text, and each event's organizer, guests, place and description, at most 1,000 characters of each. That text stays in the Now chat's history. Anyone who can mail or invite you can write text that tries to steer that agent, so read what it can and cannot do on [the Now page](dashboard.md) before you switch this on.
+[^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and the start of its text, and each event's organizer, guests, place and description, at most 1,000 characters of each. That text stays in the Now chat's history, and the agent's own headline and reasons can repeat it on the page. Anyone who can mail or invite you can write text that tries to steer that agent: read what it can do on [the Now page](dashboard.md).
 
-[^nowasks]: When Google wants your yes before handing over a mail's text, one question from Now waits on the `google` line, about `google_now_mail`. Until you answer, that mail goes with Google's short preview. After **Allow once** its text is read, and the next mail Google asks about waits in turn. **Don't allow** or **Dismiss** stops Now asking until the plugin restarts or you connect again.
+[^nowasks]: When Google wants your yes before handing over a mail's text, one question from Now waits on the `google` line, about `google_now_mail`. Until you answer, that mail goes with Google's short preview. After **Allow once** its text is read, and the next mail Google asks about waits in turn. A mail you read in Gmail takes its question away. **Don't allow** or **Dismiss** stops Now asking until the plugin restarts or you connect again.
 
 [^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
@@ -177,7 +177,7 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 | the refresh token, your address, the permissions granted, when you connected, and the newest mail the alert has seen | one record in olai's state directory, never in your notes |
 | saved attachments and downloads | a temporary directory of the plugin, emptied on **Disconnect** and removed when it stops |
 | the access token | in memory only, refreshed five minutes before it expires |
-| what the Now page's **Mail** and **Calendar** last read, and the mail texts behind them | in memory only, forgotten on **Disconnect** and when the plugin stops |
+| what the Now page's **Mail** and **Calendar** last read, and the mail texts behind them | in memory only, forgotten on **Disconnect** and when the plugin stops. What Now's agent was sent stays in the Now chat's history |
 
 Google answers up to 5,000 calls a day for each of Calendar, Gmail, Drive and Docs, counted for your OAuth client's project, at no charge; past that it slows calls down until the next day. Some tools count as more than one call. The alert's look at your inbox is one call, 720 a day at the default two minutes.
 

@@ -65,7 +65,9 @@ The agent is the chat of the note `_olai/Now.md`, which olai creates when you fi
 
 Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said.
 
-A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and the start of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history; the page and `dashboard read` never show it.
+A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and the start of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history, and olai puts it nowhere else.
+
+The agent's own headline, titles and reasons can still repeat that text, and those are drawn on the page, printed by `dashboard read` and kept with the dashboard.
 
 The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, Google's included, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. A mail reaches it only inside the message it is sent.
 
