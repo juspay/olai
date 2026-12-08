@@ -252,12 +252,20 @@ When(
  * It does not wait for the panel. The scenario that says a SCROLL is not a
  * press needs the same gesture without one, and an opener that waited would be
  * two steps that could drift about what "held" means.
+ *
+ * WHERE THE FINGER GOES is the row's gutter where the row draws one — on a
+ * tree row and a day's row the gutter IS the row's line. On the line of time
+ * the host draws the row and the gutter is only the controls hung at the end
+ * of it, which is `display: contents` below md and so has no box to press; the
+ * finger goes on the row itself, which is where that control put its
+ * listeners (`src/browser/DatedControl.tsx`).
  */
 When(
   "I hold a finger on the node {string}",
   async function (this: OlaiWorld, id: string) {
     this.menuNode = id;
-    await this.hold(this.within(id, NODE_GUTTER));
+    const gutter = this.within(id, NODE_GUTTER);
+    await this.hold(await gutter.isVisible() ? gutter : this.node(id));
   },
 );
 

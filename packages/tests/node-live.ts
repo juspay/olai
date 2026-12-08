@@ -213,8 +213,9 @@ const idle = async (): Promise<void> => {
 
 // ── 0. the boot, and a node that is not an agent ───────────────────────
 // There is no chat panel to open: a node's conversation folds open under its
-// own row, so the boot is the outline and nothing else.
-await p.goto(BASE)
+// own row, so the boot is the outline and nothing else. Opened at its own
+// address, since the bare one is the Now page.
+await p.goto(`${BASE}/lanes.olai`)
 ok("the app came up", await drawn("file-list"))
 ok(
   "a bare node wears no standing",

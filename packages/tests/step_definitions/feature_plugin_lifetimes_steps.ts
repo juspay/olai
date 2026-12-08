@@ -24,7 +24,9 @@ const parts: Readonly<Record<string, ReadonlyArray<string>>> = {
   capture: [selector(TESTID.inboxLink)],
   trash: [`${SIDEBAR_FOOT} ${selector(TESTID.trashLink)}`],
   chat: [selector(TESTID.agentRoster), selector(TESTID.chatNew)],
-  journal: [selector(TESTID.agendaLink), selector(TESTID.calendarRow), selector(TESTID.calendarToggle)],
+  // The **Now** row is the Now plugin's and stays either way; what the
+  // journal hangs on it is the chip, which goes with the journal.
+  journal: [selector(TESTID.agendaCount), selector(TESTID.calendarRow), selector(TESTID.calendarToggle)],
 };
 
 Then("every sidebar part of {string} is {word} in this tab", async function(this: OlaiWorld, feature: string, state: string) {

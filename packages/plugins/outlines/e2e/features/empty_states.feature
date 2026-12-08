@@ -10,12 +10,14 @@ Feature: A page with nothing on it offers the next step
   new outline is named.
 
   @scratch:empty
-  Scenario: No outlines yet, and New outline opens the sidebar's own box
+  Scenario: With no outlines yet, the first outline starts from the sidebar's own box
+    # olai opens on Now, so the first outline is named where every outline
+    # is: the sidebar's `+` › New outline.
     Given the served directory holds no file at all
     And I open the app
     And I mark the page
-    Then the empty page says "No outlines yet"
-    When I press New outline on the empty page
+    Then Now says "Nothing needs you right now."
+    When I open the new outline box
     Then the new outline box has the caret
     When I create the outline "first.olai" from the sidebar
     Then the address is "/first.olai"

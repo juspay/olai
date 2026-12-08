@@ -1,0 +1,5 @@
+[
+  { "widget": "list", "args": { "title": "One thing first", "items": [
+    { "label": "pull the permit", "why": "the rest of the build waits on it" }
+  ] } }
+]

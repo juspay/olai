@@ -17,7 +17,7 @@ Feature: Going to a place opens or brings forward a tab
   # it was.
 
   @scratch:chat
-  Scenario: Agenda opens in a tab of its own and leaves the chat's tab as it was
+  Scenario: Now opens in a tab of its own and leaves the chat's tab as it was
     Given I open the outline "house.olai"
     And I open the "claude" agent on node "install"
     And the node agent's fold is ready
@@ -25,7 +25,7 @@ Feature: Going to a place opens or brings forward a tab
     Then there are 2 tabs
     And tab 1 is in front
     When I follow the agenda link
-    Then the agenda page is open
+    Then the Now page is drawn
     And there are 3 tabs
     And tab 2 is in front
     And there are 1 panes
@@ -144,7 +144,7 @@ Feature: Going to a place opens or brings forward a tab
     And tab 1 is in front
     When I press tab 0
     And I follow the agenda link
-    Then the agenda page is open
+    Then the Now page is drawn
     And there are 2 tabs
     And tab 1 is in front
     And there should be no page errors
@@ -244,11 +244,13 @@ Feature: Going to a place opens or brings forward a tab
     Then there are 2 tabs
     And tab 1 is in front
     And pane 0 is showing "/trash"
-    When I open the Agenda from the rail
-    Then the agenda page is open
+    When I open Now from the rail
+    Then the Now page is drawn
     And there are 3 tabs
     And tab 2 is in front
-    And pane 0 is showing "/agenda"
+    # The rail's **Now** icon is the column's **Now** row folded down, so it
+    # goes where that row goes: the front page, where the agenda is a part.
+    And pane 0 is showing "/"
     When I press tab 0
     And I open the Trash from the rail
     Then there are 3 tabs
@@ -324,7 +326,10 @@ Feature: Going to a place opens or brings forward a tab
     When I press the palette shortcut
     And I type "Go to Agenda" into the palette
     And I press "Enter" in the palette
-    Then the agenda page is open
+    Then the Now page is drawn
+    # The palette's **Go to Agenda** asks for the part by name, which is the
+    # one address that unfolds it.
+    And the agenda part is unfolded
     And there are 2 tabs
     And tab 1 is in front
     When I press the palette shortcut
@@ -489,7 +494,7 @@ Feature: Going to a place opens or brings forward a tab
   # these has a chat's own tab in front when it is pressed.
 
   @scratch:journal @alerts
-  Scenario: A due reminder pressed with a chat's own tab in front opens Agenda in a tab of its own, and pressed again brings that tab forward
+  Scenario: A due reminder pressed with a chat's own tab in front opens Now in a tab of its own, and pressed again brings that tab forward
     Given every date is taken off "work.olai"
     And I open the app
     And I open the outline "work.olai"
@@ -503,7 +508,7 @@ Feature: Going to a place opens or brings forward a tab
     Then a notification says "1 due today"
     When the notification is pressed
     Then the agenda says it is today
-    And the address is "/agenda"
+    And the address is "/now/agenda"
     And there are 3 tabs
     And tab 2 is in front
     When I press tab 1
@@ -512,7 +517,7 @@ Feature: Going to a place opens or brings forward a tab
     When the notification is pressed
     Then there are 3 tabs
     And tab 2 is in front
-    And the address is "/agenda"
+    And the address is "/now/agenda"
     And there should be no page errors
 
   # The chat that needs you is a chat pressed: it comes forward in its tab, or
@@ -726,7 +731,7 @@ Feature: Going to a place opens or brings forward a tab
     Then a notification says "1 due today"
     When the notification is pressed
     Then the agenda says it is today
-    And the address is "/agenda"
+    And the address is "/now/agenda"
     When I go back
     Then the address is "/work.olai"
     And there should be no page errors
@@ -794,7 +799,7 @@ Feature: Going to a place opens or brings forward a tab
     Then a notification says "1 due today"
     When the notification is pressed
     Then the agenda says it is today
-    And the address is "/agenda"
+    And the address is "/now/agenda"
     When I go back
     Then the address is "/work.olai"
     And there should be no page errors

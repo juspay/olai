@@ -16,11 +16,13 @@
  */
 import { openTestPlugins as openPlugins } from "@olai/plugin-api/testlib"
 import { expect, test } from "bun:test"
-import { Cause, Deferred, Effect, Fiber, Layer, Logger, Queue, type Scope, Stream, SubscriptionRef } from "effect"
+import { Cause, Deferred, Effect, Exit, Fiber, Layer, Logger, Queue, Scope, Stream, SubscriptionRef } from "effect"
 
 import {
   ConfigurationSource,
   ConfigurationWatch,
+  Conversations,
+  ConversationsWatch,
   Deliveries,
   LocalState,
   Ledger,
@@ -39,6 +41,7 @@ import {
   Vault,
   vaultEvents,
   Wakes,
+  Attention,
   Watching,
 } from "./services.ts"
 import type { Configuration } from "./configuration.ts"
@@ -1226,4 +1229,174 @@ test("the configuration broker follows a reader through absence, a revision and 
     // what makes the absence safe for a follower that keeps its last value.
     yield* mountPlugin(plugins.host, reader(row("off")))
     expect((yield* Queue.take(seen))?.rows.get("git")?.config.commit).toBe("off")
+  }))))
+
+test("the conversation broker says chat going and coming, each as its own value", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const seen = yield* Queue.unbounded<"door" | "none">()
+    yield* mountPlugin(plugins.host, definePlugin({
+      name: "follower",
+      needs: [ConversationsWatch],
+      apply: Effect.gen(function*() {
+        const watch = yield* ConversationsWatch
+        yield* Effect.forkScoped(Stream.runForEach(watch.changes, (door) => Queue.offer(seen, door === undefined ? "none" : "door")))
+      }),
+    }))
+    // No chat at all: the stream starts with the absence, not a wait.
+    expect(yield* Queue.take(seen)).toBe("none")
+    const chat = definePlugin({
+      name: "chat",
+      needs: [Offers],
+      apply: Effect.gen(function*() {
+        yield* (yield* Offers).offer(Conversations, () => ({ engines: () => [] }) as unknown as Conversations)
+      }),
+    })
+    const first = yield* mountPlugin(plugins.host, chat)
+    expect(yield* Queue.take(seen)).toBe("door")
+    // CHAT OFF AND ON AGAIN with nothing read between: two values, so a
+    // follower holding a turn across it learns that the provider went.
+    yield* first.dispose
+    yield* mountPlugin(plugins.host, chat)
+    expect(yield* Queue.take(seen)).toBe("none")
+    expect(yield* Queue.take(seen)).toBe("door")
+  }))))
+
+/**
+ * WHAT IS WAITING, as a reader sees it: each source stamped with the plugin
+ * that handed it in, in `order` and then bundle order, and a pulse when one
+ * arrives, says it changed, or leaves with its plugin.
+ */
+test("an attention source is stamped, ordered, pulses, and leaves with its plugin", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const RANK: Record<string, number> = { journal: 0, chat: 1, letters: 2 }
+    const plugins = yield* runtime({ rank: (plugin) => RANK[plugin] ?? 99 })
+    let attention: Attention | undefined
+    yield* mountPlugin(plugins.host, definePlugin({
+      name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+    }))
+    const pulses = yield* Queue.unbounded<void>()
+    yield* Effect.forkScoped(Stream.runForEach(attention!.changes, () => Queue.offer(pulses, undefined)))
+    yield* Queue.take(pulses)
+    const changes: Record<string, Effect.Effect<void>> = {}
+    const source = (name: string, order: number, label: string) => definePlugin({
+      name, needs: [Attention], apply: Effect.gen(function*() {
+        const { changed } = yield* (yield* Attention).register({
+          said: name, order, read: (day) => Effect.succeed({ items: [{ id: "a", label: `${label} ${day}` }] }),
+        })
+        changes[name] = changed
+      }),
+    })
+    const letters = yield* mountPlugin(plugins.host, source("letters", 10, "unread"))
+    yield* Queue.take(pulses)
+    yield* mountPlugin(plugins.host, source("chat", 10, "waiting"))
+    yield* Queue.take(pulses)
+    yield* mountPlugin(plugins.host, source("journal", 20, "late"))
+    yield* Queue.take(pulses)
+    // Lower `order` first; equal orders in bundle order, not arrival order.
+    expect(attention!.current().map((one) => [one.plugin, one.said])).toEqual([["chat", "chat"], ["letters", "letters"], ["journal", "journal"]])
+    const held = attention!.current().find((one) => one.plugin === "letters")!
+    expect((yield* held.read("2026-08-12")).items.map((item) => item.label)).toEqual(["unread 2026-08-12"])
+    // A source saying it changed is a pulse, and the table is the same.
+    yield* changes.letters!
+    yield* Queue.take(pulses)
+    expect(attention!.current().length).toBe(3)
+    // Its plugin leaving takes the source out, and a reading of the copy a
+    // reader still holds answers nothing.
+    yield* letters.dispose
+    yield* Queue.take(pulses)
+    expect(attention!.current().map((one) => one.plugin)).toEqual(["chat", "journal"])
+    expect((yield* held.read("2026-08-12")).items).toEqual([])
+  }))))
+
+test("a plugin's second attention source is refused in words that say so", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    let attention: Attention | undefined
+    const twice = yield* mountPlugin(plugins.host, definePlugin({
+      name: "letters", needs: [Attention], apply: Effect.gen(function*() {
+        attention = yield* Attention
+        const reading = { said: "Letters", order: 1, read: () => Effect.succeed({ items: [] }) }
+        yield* attention.register(reading)
+        yield* attention.register({ ...reading, said: "Letters again" })
+      }),
+    }))
+    const [state, fault] = yield* rowOf(twice)
+    expect(state).toBe("failed")
+    expect(fault).toContain("registered a second attention source")
+  }))))
+
+/** A PLUGIN MAY HAND IN SEVERAL NAMED LISTS: each is its own entry, keyed
+ *  `<plugin>.<list>`, beside the plugin's unnamed one keyed by its name. */
+const lists = (body: (attention: Attention) => Effect.Effect<void, never, Scope.Scope>) => definePlugin({
+  name: "home", needs: [Attention], apply: Effect.gen(function*() { yield* body(yield* Attention) }),
+})
+const listOf = (list: string | undefined, said: string, order: number) => ({
+  ...(list === undefined ? {} : { list }), said, order, read: () => Effect.succeed({ items: [{ id: "a", label: said }] }),
+})
+const readerOf = (plugins: { readonly host: Parameters<typeof mountPlugin>[0] }) => Effect.gen(function*() {
+  let attention: Attention | undefined
+  yield* mountPlugin(plugins.host, definePlugin({
+    name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+  }))
+  return attention!
+})
+
+test("a plugin's named lists are each in the table, keyed and ordered, beside its unnamed one", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      yield* door.register(listOf("calendar", "Calendar", 30))
+      yield* door.register(listOf(undefined, "Home", 5))
+      yield* door.register(listOf("bins", "Bins", 10))
+    })))
+    expect(attention.current().map((one) => [one.key, one.plugin, one.said])).toEqual([
+      ["home", "home", "Home"], ["home.bins", "home", "Bins"], ["home.calendar", "home", "Calendar"],
+    ])
+  }))))
+
+test("a list name used twice, or outside the grammar, is refused in words that say which", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const twice = yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      yield* door.register(listOf("bins", "Bins", 10))
+      yield* door.register(listOf("bins", "Bins again", 10))
+    })))
+    const [twiceState, twiceFault] = yield* rowOf(twice)
+    expect(twiceState).toBe("failed")
+    expect(twiceFault).toContain(`registered the attention list "bins" twice`)
+    const plugins2 = yield* runtime()
+    const badly = yield* mountPlugin(plugins2.host, lists((door) => Effect.asVoid(door.register(listOf("Bins!", "Bins", 10)))))
+    const [badState, badFault] = yield* rowOf(badly)
+    expect(badState).toBe("failed")
+    expect(badFault).toContain(`named an attention list "Bins!"`)
+  }))))
+
+test("one list's change is one pulse, and one list leaving leaves the plugin's others", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    const pulses = yield* Queue.unbounded<void>()
+    yield* Effect.forkScoped(Stream.runForEach(attention.changes, () => Queue.offer(pulses, undefined)))
+    yield* Queue.take(pulses)
+    let bins: Effect.Effect<void> | undefined
+    let calendar: Scope.Closeable | undefined
+    yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      bins = (yield* door.register(listOf("bins", "Bins", 10))).changed
+      calendar = yield* Scope.make()
+      yield* Scope.provide(calendar)(door.register(listOf("calendar", "Calendar", 30)))
+    })))
+    while (attention.current().length < 2) yield* Queue.take(pulses)
+    expect(attention.current().map((one) => one.key)).toEqual(["home.bins", "home.calendar"])
+    // A fresh subscriber's first pulse, then exactly the one `changed` said.
+    const after = yield* Queue.unbounded<void>()
+    yield* Effect.forkScoped(Stream.runForEach(attention.changes, () => Queue.offer(after, undefined)))
+    yield* Queue.take(after)
+    yield* bins!
+    yield* Queue.take(after)
+    expect(attention.current().map((one) => one.key)).toEqual(["home.bins", "home.calendar"])
+    yield* Scope.close(calendar!, Exit.void)
+    yield* Queue.take(after)
+    expect(attention.current().map((one) => one.key)).toEqual(["home.bins"])
   }))))

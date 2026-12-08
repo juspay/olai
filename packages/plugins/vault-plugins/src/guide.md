@@ -61,9 +61,9 @@ A file imports another file of its own folder by a relative path with its suffix
 - a `.tsx` file imported, directly or through others, by `server.ts`;
 - `export … from`, which re-exports another file: import what you need, then export it.
 
-A file both entries import is built once for each, so in each it reaches the services of the entry that imported it.
+A file both entries import is built once for each, so in each it reaches the importing entry's services.
 
-Both files import the bare `@olai/plugin-api`, and olai gives each different services: the server file `Kinds`, `Vault`, `Ops`, `Surfaces` and `Deliveries`, the browser file `Slots`, `Clocks` and `Wired`. The browser file calls its own server file through a surface the two share, as [dynamic-plugins-faces.md](dynamic-plugins-faces.md) shows.
+Both files import the bare `@olai/plugin-api`, and olai gives each different services: the server file `Kinds`, `Vault`, `Ops`, `Surfaces`, `Deliveries` and `Attention`, the browser file `Slots`, `Clocks` and `Wired`. The browser file calls its own server file through a surface the two share, as [dynamic-plugins-faces.md](dynamic-plugins-faces.md) shows.
 
 ## Give it settings
 
@@ -200,6 +200,8 @@ A slot keyed by plugin holds one face per plugin, and a slot keyed by nothing is
 - `app.viewer` holds one face in all: while another plugin holds it, a second registration fails the plugin that asked.
 - `app.command`'s key follows `app.keys`' rule, and its line in the shortcut list is the command's label.
 
+The Now page is no slot at all: a list there is handed in by the plugin's server file, as *Put a list on the Now page* below shows. A browser file draws nothing for it.
+
 ### A page of its own, and a command
 
 `plugin.page` takes one component per plugin. It is drawn at `/plugins/<word>/app`, handed `{ rest: "" }`, and at `/plugins/<word>/app/<rest>`, handed the rest. A reload draws it again.
@@ -296,6 +298,35 @@ A browser file asks its own server file for things through a surface: a list of 
 - A call the `faces` map grants to `agent` must be listed in `writes`, even a call that only reads; otherwise the plugin does not start, and its page says which call and how to fix it. So such a plugin cannot grant an agent a cell or a stream. The check is made when the server file registers its surface, which is the first start after you turn it on.
 - Each call an agent may make is listed on the plugin's page under **What it uses**.
 - The gate's types come with `@olai/plugin-api`: `Gate`, `WriteRequest`, `Writer`, `WriteResult`, and `OpFailure` as a schema too.
+
+## Put a list on the Now page
+
+The front page, Now, draws what is waiting on the person, one heading per plugin, and a plugin in your directory gets a heading there like any other. The server file names `Attention` in `needs` and hands in one source:
+
+```ts
+import { Attention, definePlugin } from "@olai/plugin-api"
+import { Effect } from "effect"
+export default definePlugin({
+  name: "bin-day", needs: [Attention],
+  apply: Effect.gen(function*() {
+    yield* (yield* Attention).register({
+      said: "Bin day",
+      order: 50,
+      read: (day) => Effect.succeed({
+        items: [{ id: "green", label: "Put the green bin out", detail: "Garden waste", tone: "notice", at: day }],
+      }),
+    })
+  }),
+})
+```
+
+- `said` is the heading, `order` where the list stands among the others (chat hands its list in at 10, the agenda at 20), and `href`, if you give one, is the address of the whole list.
+- `read` is handed the day the page is drawn for, such as `2026-08-12`, and is called again every time the page is read. It cannot fail: answer `{ items: [] }` with nothing waiting, and one `notice` item saying so when you cannot read what you need.
+- An item's `id` is stable within your own list. `label` is the line, `detail` the quieter words beside it, `href` where it opens, `tone` one of `alarm`, `notice` or `quiet`, and `at` a day or an instant. `held: true` keeps a line on the page whatever the agent sorting it composed.
+- The first five lines are drawn, then `rest`, your own words for what is left, which opens the source's `href`.
+- A plugin hands in one list, or several named ones (`list: "bins"`). A second unnamed list, or a name used twice, faults the plugin.
+- `register` answers `{ changed }`. Run that effect when your reading has moved, and the page reads you again.
+- The registration ends with the plugin, so switching it off takes the heading away with no reload.
 
 ## The morning agenda
 

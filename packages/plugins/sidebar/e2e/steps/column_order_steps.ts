@@ -24,7 +24,7 @@ import { selector } from "@olai/web/testlib";
 /** The column's parts, by the word on screen. A plugin section with no word of
  *  the app's own is named `the "<plugin>" section`. */
 const PART: Readonly<Record<string, string>> = {
-  Agenda: selector(PLUGIN_TESTID.agendaLink),
+  Now: selector(PLUGIN_TESTID.nowLink),
   Today: selector(PLUGIN_TESTID.calendarToday),
   Inbox: selector(PLUGIN_TESTID.inboxLink),
   Files: selector(PLUGIN_TESTID.sidebarFiles),

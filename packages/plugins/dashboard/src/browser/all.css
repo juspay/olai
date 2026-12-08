@@ -1,0 +1,24 @@
+/* The Now page's sheet: the widget kit's own sheet, its tokens set from
+ * olai's, and Tailwind pointed at this plugin's own classes. */
+@import "@olai/ui-primitives/all.css";
+@import "@olai/widgets/all.css";
+@source "./";
+@source "../";
+
+.now-page {
+  --wk-ink: var(--color-ink);
+  --wk-ink-quiet: var(--color-muted);
+  --wk-rule: var(--color-rule);
+  --wk-alarm: var(--color-alarm);
+  --wk-notice: var(--color-doing);
+  --wk-wash: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  --wk-size-line: var(--text-body);
+  --wk-size-small: var(--text-label);
+  --wk-size-caption: var(--text-caption);
+  --wk-size-lead: 1.2rem;
+  --wk-size-large: 1.35rem;
+  --wk-size-count: 1.7rem;
+  --wk-radius: var(--radius-control);
+  --wk-accent: var(--color-accent);
+  --wk-paper: var(--color-paper);
+}

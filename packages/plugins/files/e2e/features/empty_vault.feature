@@ -21,17 +21,16 @@ Feature: A new vault can become useful through the browser
     Then the outline list links to "sdf.olai"
     And there should be no page errors
 
-  Scenario: An empty directory says so, and New outline opens the sidebar's box
-    # The page's one button is the next step, and the box it opens is the
-    # sidebar's own `+` › New outline box — not a second one on the page.
+  Scenario: An empty directory opens on Now, and the + under Files makes the first outline
+    # Nothing is waiting in a directory with nothing in it, so olai opens on
+    # Now, and the first outline starts where every outline does: the
+    # sidebar's `+` › New outline.
     Given the served directory holds no file at all
     And I open the app
-    Then the empty page says "No outlines yet" and nothing more
-    And the empty page "No outlines yet" offers "New outline"
+    Then Now says "Nothing needs you right now."
     When I mark the page
-    And I press "New outline" on the empty page "No outlines yet"
-    Then the sidebar is open with the new outline box in it
-    And the new outline box has the caret
+    And I open the new outline box
+    Then the new outline box has the caret
     When I type "first"
     And I press "Enter"
     Then the address is "/first.olai"
@@ -39,29 +38,31 @@ Feature: A new vault can become useful through the browser
     And the page has not reloaded
     And there should be no page errors
 
-  Scenario: With the sidebar collapsed to its rail, New outline brings the column back
+  Scenario: With the sidebar collapsed to its rail, the first outline starts from the column
     Given the served directory holds no file at all
     And I open the app
     When I collapse the sidebar
-    And I press "New outline" on the empty page "No outlines yet"
+    And I expand the sidebar from the rail
+    And I open the new outline box
     Then the sidebar is open with the new outline box in it
     And the new outline box has the caret
     And there should be no page errors
 
   @phone
-  Scenario: On a phone, New outline opens the drawer with the box in it
-    # The box lives in the sidebar, which on a phone is a drawer that starts
-    # shut. Opening the box in a shut drawer would be a press that did nothing
-    # anyone could see, so the drawer opens with it.
+  Scenario: On a phone, the first outline starts from the drawer
+    # The `+` under Files lives in the sidebar, which on a phone is a drawer
+    # that starts shut.
     Given the served directory holds no file at all
     And I open the app
-    When I press "New outline" on the empty page "No outlines yet"
+    When I tap the burger
+    And I open the new outline box
     Then the sidebar is open with the new outline box in it
     And the new outline box has the caret
     When I type "from-the-phone"
     And I press "Enter"
     Then the address is "/from-the-phone.olai"
     And there should be no page errors
+
   Scenario: Create the first outline, write its first row, and return after reload
     Given I open the app
     And I mark the page
@@ -101,7 +102,8 @@ Feature: A new vault can become useful through the browser
       {"id":"arrival","ord":"a0","title":"the first external row"}
       """
     Then the outline list links to "arrival.olai"
-    And the node "arrival" is shown
+    When I click the outline "arrival.olai"
+    Then the node "arrival" is shown
     When I click the title of "arrival"
     And I select all and type "edited after first arrival"
     And I press "Enter"

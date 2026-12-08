@@ -102,6 +102,7 @@ import {
 } from "@olai/plugin-api/services"
 import {
   AgentFetching,
+  Attention,
   Agents as AgentsDoor,
   Conversations,
   Deliveries,
@@ -115,6 +116,7 @@ import { Deferred, Duration, Effect, Scope, Semaphore, Stream } from "effect"
 import type { PanelAddress } from "./wire/session.ts"
 import { forLocalState as modelsIn } from "./models.ts"
 import { applyMoves } from "./server/move.ts"
+import { chatsAttention } from "./server/now.ts"
 import type { Forecast } from "./wire.ts"
 import { type Asked, makeSleeper, START } from "./server/sleep.ts"
 import { readings } from "./server/readings.ts"
@@ -138,7 +140,8 @@ import { kinds } from "./kinds.ts"
 // composed). One word, one answer.
 import { SEATS } from "./policy.ts"
 import { roster as agentsRoster, type RosterReading } from "./server/agents.ts"
-import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setSleeping, startAgentSession } from "./server/binding.ts"
+import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, restricted, retie, setSleeping, startAgentSession } from "./server/binding.ts"
+import { restrictionIn } from "./binding.ts"
 import { scopeThrough } from "./server/doorbell.ts"
 import { inBundleOrder } from "./server/order.ts"
 import { contextFor } from "./server/context.ts"
@@ -208,9 +211,22 @@ const MEMO =
 const SLEEPING_MARK =
   "it is whether olai may tidy this chat on its own, which is a person's choice at the chat's own controls"
 
+/**
+ * ...AND WHY IT MAY NOT TAKE ITS OWN RESTRICTION OFF, which is the fourth.
+ *
+ * A read-only conversation is one a plugin opened to READ something and report
+ * on it (`@olai/plugin-api`'s `Conversations.open`), and the key saying so is
+ * what every door on this session is judged against. A session that could
+ * rewrite it would be a restricted chat deciding it is not one — and because
+ * the key is on the ITEM, it would stay unrestricted for every later start
+ * too.
+ */
+const RESTRICTION =
+  "it is what makes this conversation one that reads and changes nothing, so a session that rewrote it would be lifting its own restriction"
+
 export default definePlugin({
   name,
-  needs: [Bundle, Env, FileKinds, Kinds, LocalState, Offers, Ops, Surfaces, Tools, Vault, Wakes],
+  needs: [Attention, Bundle, Env, FileKinds, Kinds, LocalState, Offers, Ops, Surfaces, Tools, Vault, Wakes],
   config: Config,
   apply: (settings) => Effect.gen(function*() {
     // EVERY SERVICE THIS PLUGIN NAMED, YIELDED ONCE, at the top — the same list
@@ -596,6 +612,12 @@ export default definePlugin({
     /** THE VAULT'S HALF OF THE AGENTS ROSTER, held across revisions: which node
      *  and which note carries a tie, what it is called, how big its memory is. */
     const nodeAgents = agentsRoster()
+    // A RESTRICTION THIS ACTIVATION WROTE holds from the moment it is written,
+    // not from the revision that brings it back: the chat it restricts starts
+    // in the same breath, and its first seat and first ticket must already be
+    // read-only. The vault's own key is read first; this only covers the gap.
+    const written = new Map<string, string>()
+    const restrictionAt = (node: string): string | null => nodeAgents.readOnlyAt(node) ?? written.get(node) ?? null
     /** THE ROSTER, LEVELLED WITH A REVISION — the records and the documents
      *  both, because half the roster is read off a note's front matter
      *  (`./server/agents.ts`'s `RosterReading`). */
@@ -623,17 +645,15 @@ export default definePlugin({
      * three rows.
      */
     const republishAgents = (): void => {
-      const cell = mine?.cells.agents
-      if (cell === undefined) return
-      cell.set(
-        nodeAgents.rowsWith(
-          chat === null ? [] : chat.overheard(),
-          chat === null ? new Map() : chat.live(),
-          // THE FORECAST RIDES THE ROW, from the one judgement the loop picks
-          // with — `null` while there is no sleeper, which is `sleep: off` here.
-          (node) => sleeper?.forecast(node) ?? null,
-        ),
+      const rows = nodeAgents.rowsWith(
+        chat === null ? [] : chat.overheard(),
+        chat === null ? new Map() : chat.live(),
+        // THE FORECAST RIDES THE ROW, from the one judgement the loop picks
+        // with — `null` while there is no sleeper, which is `sleep: off` here.
+        (node) => sleeper?.forecast(node) ?? null,
       )
+      tellNow(rows)
+      mine?.cells.agents.set(rows)
     }
 
     const whoOf = (state: ChatState): { agent: string; session: string } | null =>
@@ -658,6 +678,33 @@ export default definePlugin({
      * dropped it with nothing anywhere saying so.
      */
     const ring = yield* detached
+
+    /**
+     * WHAT CHAT HANDS THE NOW PAGE through core's `Attention` door: chats
+     * waiting on an answer, then unread ones (`./server/now.ts`). Read off the
+     * same rows the roster publishes, and said `changed` only when what it
+     * would hand in moved, so a chat frame that changed no line costs the page
+     * no read. Core's door is always there, so registering waits on nobody.
+     */
+    let toldNow = ""
+    const { changed: nowMoved } = yield* (yield* Attention).register({
+      said: "Chats",
+      order: 10,
+      read: () => Effect.sync(() => {
+        const reading = chatsAttention(nodeAgents.rowsWith(
+          chat === null ? [] : chat.overheard(),
+          chat === null ? new Map() : chat.live(),
+        ))
+        toldNow = JSON.stringify(reading.items)
+        return reading
+      }),
+    })
+    const tellNow = (rows: Parameters<typeof chatsAttention>[0]): void => {
+      const said = JSON.stringify(chatsAttention(rows).items)
+      if (said === toldNow) return
+      toldNow = said
+      ring(nowMoved)
+    }
 
     const publishState = (state: ChatState, entries: ReadonlyMap<string, ChatEntry>): void => {
       // Node bindings move behind conversation frames: a session opening,
@@ -751,6 +798,9 @@ export default definePlugin({
         Effect.mapError(ops.prop({ node, key: nodeAgents.key(), value: "" }), asFailure),
       mark: (node, value) =>
         Effect.mapError(ops.prop({ node, key: nodeAgents.sleepKey(), value }), asFailure),
+      readOnlyKey: () => nodeAgents.readOnlyKey(),
+      restrict: (node, value) =>
+        Effect.mapError(ops.prop({ node, key: nodeAgents.readOnlyKey(), value }), asFailure),
       // THE TEXT AS THE GATE HOLDS IT, read afresh per gesture rather than off
       // the roster's revision: a note the person has just saved is a note this
       // write must not compose its edit from an older copy of.
@@ -804,6 +854,11 @@ export default definePlugin({
         // reading (`./seating.ts`'s `rosterIn`) — never by moving the carrier,
         // which is the revision handler's alone.
         chats: (reading) => rosterIn(reading),
+        // ...AND THE ONE DOOR ONLY A MACHINE CALLER REACHES: the key beside the
+        // tie saying this chat reads and changes nothing. Under the same
+        // creation permit as the start it precedes, through this row's own
+        // write gate (`./server/binding.ts`'s `restricted`).
+        restrict: (item, value) => Effect.tap(restricted(binding, item, value), () => Effect.sync(() => { written.set(item, value) })),
       }, input))
 
     /** WHICH PLUGINS RING AT ALL — core's registry, read afresh at every use.
@@ -1403,6 +1458,10 @@ export default definePlugin({
         compactAt: compactingPolicy(settings),
         nodeAt: (node) => nodeAgents.nodeAt(node),
         seatableAt: (node) => nodeAgents.seatableAt(node),
+        // WHOSE TOOLS THIS ITEM'S CHAT KEEPS, read per opening: the seat's
+        // credential carries it to the write door, and the seat is handed no
+        // other host's tool server at all (`./scoped.ts`'s `handedProbes`).
+        readOnlyAt: restrictionAt,
         nodes: () => nodeAgents.nodes(),
         nearestAt: (node, candidates) => nodeAgents.nearestAt(node, candidates),
         // EVERY KEY THIS VAULT DECLARES THE BINDING KIND ON, not the one a write
@@ -1419,15 +1478,16 @@ export default definePlugin({
             // package owns — invisible while there was one forbidden key and
             // untrue of half its subjects the moment there were two.
             //
-            // THREE KINDS, THREE CLAUSES: the binding, the sleep memo and the
-            // sleep mark are forbidden for different reasons, and a table (a
-            // MAP on the rule) rather than a set is what lets each carry the
-            // reason it is one
+            // FOUR KINDS, FOUR CLAUSES: the binding, the sleep memo, the
+            // sleep mark and the restriction are forbidden for different
+            // reasons, and a table (a MAP on the rule) rather than a set is
+            // what lets each carry the reason it is one
             // (`@olai/ops`' `door.ts` argues the shape).
             () => [
               ...nodeAgents.keys().map((key) => ({ key, says: SEATS })),
               ...nodeAgents.sleptKeys().map((key) => ({ key, says: MEMO })),
               ...nodeAgents.sleepKeys().map((key) => ({ key, says: SLEEPING_MARK })),
+              ...nodeAgents.readOnlyKeys().map((key) => ({ key, says: RESTRICTION })),
             ],
             "chat-agent",
             // ...AND WHERE IT MAY WRITE WHILE A PASS IS TIDYING THIS NODE. The
@@ -1453,6 +1513,15 @@ export default definePlugin({
                 stop: othersOf(nodeAgents.nodes(), node),
               }
               : null,
+            // ...AND WHETHER THIS CONVERSATION CHANGES ANYTHING AT ALL, read
+            // per call off the vault exactly as the fence is. The item's own
+            // key is the one source — so the answer survives this process, and
+            // a fresh start of this chat is restricted because the ITEM is
+            // (`./server/agents.ts`'s `readOnlyAt`).
+            () => {
+              const said = restrictionAt(node)
+              return said === null ? null : restrictionIn(said)
+            },
           ),
         onState: () => {},
         onConversationState: publishState,

@@ -70,6 +70,7 @@
 import type { Conversing, LiveSession, Overheard } from "olai-plugin-chat"
 import {
   declarationsOf,
+  documentAt,
   isRegular,
   type Derived,
   itemOf,
@@ -87,7 +88,8 @@ import { type Agents, NO_AGENT_ROSTER } from "olai-plugin-chat/wire"
 
 import { rosterIn } from "../seating.ts"
 import type { Forecast } from "../wire/agents.ts"
-import { ownKinds, SLEEPING_TYPE, SLEPT_TYPE, SESSION_TYPE } from "../kinds.ts"
+import { ownKinds, SLEEPING_TYPE, SLEPT_TYPE, SESSION_TYPE, READ_ONLY_TYPE } from "../kinds.ts"
+import { restrictionIn } from "../binding.ts"
 
 /** AS MUCH OF A REVISION AS THE ROSTER READS — the records (a node's tie is a
  *  property on its row) and the documents (a note's is in its front matter).
@@ -224,6 +226,28 @@ export interface Roster {
    */
   readonly sleepKeys: () => ReadonlyArray<string>
   /**
+   * WHICH KEY A CHAT'S RESTRICTION IS WRITTEN UNDER — {@link key}'s rule read
+   * for the fourth kind this plugin teaches: the vault's own column where it
+   * declared one, and the word this kind claims where it has not.
+   */
+  readonly readOnlyKey: () => string
+  /** ...AND EVERY KEY IT COULD BE READ FROM, which is what a session may not
+   *  write, for {@link keys}' reason word for word: a board mid-migration
+   *  declares two, and a door that forbade only one would leave the other as
+   *  the way a restricted chat takes its own restriction off. */
+  readonly readOnlyKeys: () => ReadonlyArray<string>
+  /**
+   * WHOSE TOOLS THIS CHAT KEEPS, or `null` for an ordinary one — the plugin
+   * named by the restriction on this item, read off whichever of this vault's
+   * keys for that kind carries it.
+   *
+   * BY ITEM KEY and over BOTH carriers, unlike the sleeping mark beside it: a
+   * restriction is the one thing here a NOTE wears as often as a node, because
+   * the conversations a row opens are the conversations of notes it has just
+   * written (`@olai/plugin-api`'s `Conversations.open`).
+   */
+  readonly readOnlyAt: (item: string) => string | null
+  /**
    * WHETHER THIS CHAT IS TIDIED ON ITS OWN CLOCK — a person's answer, read off
    * whichever of this vault's keys for that kind carries one.
    *
@@ -262,12 +286,12 @@ export const roster = (): Roster => {
   // ...and the keys this revision declares each of this plugin's kinds on,
   // resolved in the same breath as the rows and off the same fold.
   //
-  // ONE MAP OVER THE THREE WORDS, because the kind was the only thing that
-  // varied: a paragraph per kind is how a fourth word would cost a fourth copy
+  // ONE MAP OVER THE FOUR WORDS, because the kind was the only thing that
+  // varied: a paragraph per kind is how a fifth word would cost a fifth copy
   // of a rule that is written here once. The claimed word is what a store
   // that has never loaded answers with, and what a vault that declared
   // nothing folds to anyway — see {@link Roster.keys}.
-  const OWN_WORDS = [SESSION_TYPE, SLEPT_TYPE, SLEEPING_TYPE] as const
+  const OWN_WORDS = [SESSION_TYPE, SLEPT_TYPE, SLEEPING_TYPE, READ_ONLY_TYPE] as const
   const claimedOnly = (): ReadonlyMap<string, ReadonlyArray<string>> =>
     new Map(OWN_WORDS.map((word) => [word, [word]]))
   let declaredKeys: ReadonlyMap<string, ReadonlyArray<string>> = claimedOnly()
@@ -285,6 +309,28 @@ export const roster = (): Roster => {
     const at = read.derived.byId.get(node)
     if (at === undefined || !isRegular(at)) return false
     return textDeclaredAs(declarationsOf(read.derived, ownKinds), at.node, SLEEPING_TYPE)?.trim() === "on"
+  }
+  /**
+   * See {@link Roster.readOnlyAt} — and over BOTH carriers, which is the one
+   * way this reading differs from the sleeping mark above it.
+   *
+   * A node's restriction is a property on its row and a note's is a key in its
+   * front matter, exactly as the TIE is on each, so this is the tie's own
+   * branch read for a second word (`@olai/format`'s `agentsIn` and `notesIn`
+   * are the same two readings one layer down).
+   */
+  const restricted = (item: string): string | null => {
+    if (read === null) return null
+    const declarations = declarationsOf(read.derived, ownKinds)
+    const at = itemOf(item)
+    if (at.kind === "node") {
+      const located = read.derived.byId.get(at.id)
+      if (located === undefined || !isRegular(located)) return null
+      return textDeclaredAs(declarations, located.node, READ_ONLY_TYPE)?.trim() || null
+    }
+    const document = documentAt(read.set, at.path)
+    if (document === undefined) return null
+    return textDeclaredAs(declarations, { custom: document.props }, READ_ONLY_TYPE)?.trim() || null
   }
   return {
     seen: (reading) => {
@@ -321,7 +367,7 @@ export const roster = (): Roster => {
     },
     nodes: () => held,
     reading: () => read?.derived ?? null,
-    // The three declared-key members, each a thin alias over the one map: the
+    // The declared-key members, each a thin alias over the one map: the
     // names are what a caller asks by, the rule is written once above.
     key: () => keyOf(SESSION_TYPE),
     keys: () => keysOf(SESSION_TYPE),
@@ -336,16 +382,24 @@ export const roster = (): Roster => {
     sleepKey: () => keyOf(SLEEPING_TYPE),
     sleepKeys: () => keysOf(SLEEPING_TYPE),
     sleeps: sleeping,
+    readOnlyKey: () => keyOf(READ_ONLY_TYPE),
+    readOnlyKeys: () => keysOf(READ_ONLY_TYPE),
+    readOnlyAt: restricted,
     nearestAt: nearest,
     rowsWith: (overheard, live, sleep) => joined(held, overheard, live).map(row => {
       const located = read?.derived.byId.get(row.id)
       const changed = located !== undefined && isRegular(located) ? located.node.changed : undefined
+      const keeps = restricted(row.id)
       // ...AND WHETHER THIS ONE IS TIDIED ON ITS OWN CLOCK, joined here for
       // {@link Roster.sleeps}'s reason: the row is what a verb labels itself
       // off, and a browser cannot ask the vault's declarations.
       return {
         ...row,
         sleeps: sleeping(row.id),
+        // ...AND WHOSE TOOLS IT KEEPS, for the same reason one field over: the
+        // page draws the line off the row it is on, and a browser cannot ask
+        // the vault's declarations. Absent for the ordinary chat.
+        ...(keeps === null ? {} : { readOnly: restrictionIn(keeps).keeps }),
         sleep: sleep?.(row.id) ?? null,
         ...(changed === undefined ? {} : { changed }),
       }
@@ -376,11 +430,12 @@ export const joined = (
   agents: NodeAgents,
   overheard: ReadonlyArray<Overheard>,
   live: ReadonlyMap<string, LiveSession> = new Map(),
-  /** THE ROW AS THE VAULT AND THIS MACHINE KNOW IT, minus the TWO fields only the
-   *  caller can answer: whether this chat is tidied on its own clock is a fact
-   *  about the vault's DECLARATIONS, and what its sleep is doing is the pass's own
-   *  judgement — neither of which this walk is handed ({@link Roster.sleeps} and
-   *  the sleeper are, and {@link Roster.rowsWith} joins both on). */
+  /** THE ROW AS THE VAULT AND THIS MACHINE KNOW IT, minus the THREE fields only
+   *  the caller can answer: whether this chat is tidied on its own clock and
+   *  whose tools it keeps are facts about the vault's DECLARATIONS, and what its
+   *  sleep is doing is the pass's own judgement — none of which this walk is
+   *  handed ({@link Roster.sleeps}, {@link Roster.readOnlyAt} and the sleeper
+   *  are, and {@link Roster.rowsWith} joins all three on). */
 ): ReadonlyArray<Omit<Agents[number], "sleeps" | "sleep">> => {
   if (agents.length === 0) return NO_AGENT_ROSTER
   return agents.map((agent) => {

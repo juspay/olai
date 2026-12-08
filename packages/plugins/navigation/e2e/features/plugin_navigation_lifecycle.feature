@@ -23,7 +23,9 @@ Feature: Plugin changes preserve working navigation and editing
     And the page has not reloaded
     And there should be no page errors
 
-  @scratch:agenda @rows:vault,olai,chat,ws,web-app,mcp,ui-renderer,layout,sidebar,preferences,theme,plugin-inspector,navigation,outlines,markdown,files,capture,trash,vault-plugins
+  # `dashboard` is served here because the agenda is a PART of the Now page
+  # now: a journal switched on with no Now row has nowhere to draw it.
+  @scratch:agenda @rows:vault,olai,chat,ws,web-app,mcp,ui-renderer,layout,sidebar,preferences,theme,plugin-inspector,navigation,outlines,markdown,files,capture,trash,vault-plugins,dashboard
   Scenario: A journal enabled for the first time serves its agenda
     Given I open the app
     And I mark the page
@@ -31,7 +33,11 @@ Feature: Plugin changes preserve working navigation and editing
     When I open the plugins panel
     And I switch the plugin "journal" on
     And I close the plugins panel
+    # IN PLACE, which is what this scenario is about: the agenda is reached
+    # through the column's own **Now** row and unfolded where it is drawn, so
+    # a journal that arrived mid-session serves it without the tab reloading.
     And I follow the agenda link
+    And I unfold the agenda part
     Then the spine's "late" rows are "permit, visas, posts"
     And the node "permit" has status "doing"
     And the page has not reloaded

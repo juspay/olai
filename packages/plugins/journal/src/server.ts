@@ -3,6 +3,7 @@
 
 import { type ImplementSurfaceDeps, inMemoryChannel } from "@kolu/surface/server"
 import {
+  Attention,
   definePlugin,
   Offers,
   Ops,
@@ -13,6 +14,8 @@ import {
   dailyNotePathFor,
   isDay,
   markdownIn,
+  owedReading,
+  type OwedReading,
   sameDated,
   sameOwedReading,
   samePageReading,
@@ -23,9 +26,11 @@ import {
 } from "@olai/format"
 import { Effect } from "effect"
 
+import { agendaAttention, ATTENTION_CAP } from "./attention.ts"
 import { door as agendaDoor, WORD as AGENDA_WORD } from "./agenda.ts"
-import { dated, owed } from "./readings.ts"
+import { coming, dated, owed } from "./readings.ts"
 import { faces, name, surface } from "./wire.ts"
+import { nowPartHref } from "olai-plugin-dashboard/contract"
 
 export { faces, name, surface } from "./wire.ts"
 
@@ -40,7 +45,7 @@ interface VaultRevision {
 
 export default definePlugin({
   name,
-  needs: [Offers, Ops, Surfaces, Vault],
+  needs: [Attention, Offers, Ops, Surfaces, Vault],
   apply: Effect.gen(function*() {
     const offers = yield* Offers
     const ops = yield* Ops
@@ -59,10 +64,40 @@ export default definePlugin({
     }
     const install = (_input: unknown, onEvent: () => void): (() => void) =>
       revisions.consume({ onEvent, onError: () => {} })
+
+    /**
+     * WHAT IS OWED, HANDED TO THE NOW PAGE through core's `Attention` door:
+     * overdue rows, then today's, for the day the reader asked about. It says
+     * `changed` when a revision moves that reading, and only then: the last
+     * answer is kept and compared, so a revision that touched nothing owed
+     * costs the page no read.
+     */
+    let asked: string | undefined
+    let told: OwedReading | undefined
+    const owedFor = (day: string): OwedReading | undefined =>
+      current === undefined ? undefined : owedReading(current.derived, day, ATTENTION_CAP)
+    const { changed } = yield* (yield* Attention).register({
+      said: "Agenda",
+      order: 20,
+      // THE PART, not a page: the agenda is drawn as the Now page's Agenda
+      // part, and the source's own line is the way to it.
+      href: nowPartHref("agenda"),
+      read: (day) => Effect.sync(() => {
+        asked = day
+        told = owedFor(day)
+        if (told === undefined || current === undefined) return { items: [] }
+        return agendaAttention(told, day, coming(current.derived, day))
+      }),
+    })
+    const moved = Effect.suspend(() => {
+      if (asked === undefined) return Effect.void
+      const next = owedFor(asked)
+      return told !== undefined && next !== undefined && sameOwedReading(told, next) ? Effect.void : changed
+    })
     yield* vault.revision((revision: VaultRevision) =>
-      Effect.sync(() => replace(revision.value))
+      Effect.andThen(Effect.sync(() => replace(revision.value)), moved)
     )
-    yield* vault.unloaded(Effect.sync(() => replace(undefined)))
+    yield* vault.unloaded(Effect.andThen(Effect.sync(() => replace(undefined)), moved))
 
     const reading: Effect.Effect<Reading, OpFailure> = Effect.suspend(() =>
       current === undefined ? Effect.fail(noReading()) : Effect.succeed(current)

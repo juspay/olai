@@ -1,0 +1,7 @@
+/* `@olai/widgets`, whole: the kit's sheet and each widget's own rules. Needs
+ * no other sheet; the host sets the `--wk-*` tokens `kit.css` names. */
+@import "./kit.css";
+@import "./headline/headline.css";
+@import "./focus/focus.css";
+@import "./timeline/timeline.css";
+@import "./tally/tally.css";

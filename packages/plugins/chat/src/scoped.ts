@@ -7,7 +7,7 @@ import { BusyFailure, type NodeAgent, type NodeAgents, UsageFailure } from "@ola
 import type { OpFailure } from "@olai/format"
 import { Deferred, Duration, Effect, Exit, Fiber, Scope, Semaphore } from "effect"
 
-import { AgentGone, type StopReason } from "@kolu/acp-client"
+import { AgentGone, type Probe, type StopReason } from "@kolu/acp-client"
 import type { Panel, PanelOptions, WakeScope } from "./chat.ts"
 export type { Prepared } from "./chat.ts"
 import { makePanel } from "./chat.ts"
@@ -210,6 +210,17 @@ export interface Options extends Omit<PanelOptions, "memory"> {
   readonly nodes: () => NodeAgents
   /** Mint the MCP credential acquired and released with a node scope. */
   readonly ticket: (node: string) => ToolTicket
+  /** WHOSE TOOLS THIS ITEM'S CHAT KEEPS, or `null` for an ordinary one — the
+   *  vault's own restriction (`./server/agents.ts`'s `readOnlyAt`), asked per
+   *  opening rather than captured, because a restriction is written just
+   *  before the chat it is about is started. The seat reads it twice: its
+   *  credential carries it to the write door, and {@link handedProbes} is why
+   *  it is handed no tool server of anybody else's.
+   *
+   *  OPTIONAL, and absent is NOTHING RESTRICTED: a scheduler stood up without
+   *  a vault behind it (every bench here) has no key to read, which is the
+   *  state it was already in. */
+  readonly readOnlyAt?: (node: string) => string | null
   /** The nearest candidate node at or above an arbitrary claim node. The
    * server answers from its current derived vault reading. */
   readonly nearestAt: (node: string, candidates: ReadonlySet<string>) => string | null
@@ -313,6 +324,29 @@ const empty: Change<ChatEntry> = { upserts: [], removes: [], appends: [] }
 const whole = (panel: Panel, gone: ReadonlyArray<string> = []): Change<ChatEntry> =>
   ({ ...empty, removes: gone, upserts: [...panel.entries().values()] })
 
+/**
+ * WHAT A SEAT IS HANDED BESIDE OLAI'S OWN SERVER — this host's other MCP
+ * servers, and NONE OF THEM for a conversation that reads and changes nothing.
+ *
+ * A thunk over a thunk, and both halves matter. The outer one is read when a
+ * session is OPENED (`./chat.ts` asks it there and at a listing), so a seat
+ * acquired before its restriction landed still opens under it; the inner one
+ * is the composition root's own roster, asked afresh per opening so a plugin
+ * that unloaded contributes nothing.
+ *
+ * SEPARATE AND EXPORTED because it is the whole of one of this feature's three
+ * rules and the only one with no door of its own to be tested at: the other
+ * two are a ticket and a tool call.
+ */
+export const handedProbes = (
+  readOnly: () => string | null,
+  probes: () => Effect.Effect<ReadonlyArray<Probe>>,
+): () => Effect.Effect<ReadonlyArray<Probe>> =>
+() => readOnly() === null ? probes() : Effect.succeed(NO_PROBES)
+
+/** One value for every restricted seat: nothing of anybody else's. */
+const NO_PROBES: ReadonlyArray<Probe> = []
+
 /** Build the scheduler. Focused state-machine tests call `makePanel` directly;
  * package consumers always get the node-scoped lifecycle. */
 export const make = (options: Options): Effect.Effect<Chat, never, never> =>
@@ -328,6 +362,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       onLive,
       seatableAt,
       ticket: mintTicket,
+      readOnlyAt = () => null,
       fork,
       ...givenPanelOptions
     } = options
@@ -769,6 +804,24 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                 if (server === null || ticket.bearer === "") return null
                 return { ...server, token: ticket.bearer }
               },
+              // ...AND WHATEVER ELSE THIS HOST IS RUNNING, WHICH A RESTRICTED
+              // SEAT IS HANDED NONE OF.
+              //
+              // A read-only conversation's restriction is olai's to keep, and
+              // olai keeps it on the tools it hands over: a terminal, a CI
+              // runner or a browser on somebody else's MCP server is a way to
+              // change the world that no rule of this build's reaches
+              // (`olai-plugin-mcp`'s refusal is about OLAI's own tools). So the
+              // honest restriction is not to hand them over at all — and the
+              // one server that is still handed is olai's own, above, which
+              // this seat's own credential has already narrowed.
+              //
+              // READ WHEN THE SESSION IS OPENED, like the ticket beside it, so
+              // a restriction that arrives before a conversation is opened is
+              // one this conversation was opened under ({@link handedProbes}).
+              ...(panelOptions.probes === undefined ? {} : {
+                probes: handedProbes(() => readOnlyAt(node), panelOptions.probes),
+              }),
               onState: (state) => {
                 const before = slot.state
                 // A FRAME BETWEEN TWO QUIET STATES OF THE SAME CONVERSATION IS

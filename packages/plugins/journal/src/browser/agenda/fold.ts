@@ -27,3 +27,23 @@ const preference = createPreference(AGENDA_ROWS_FOLDED_KEY, boolCodec(true))
 export const agendaRowsFolded = preference.value
 export const setAgendaRowsFolded = (folded: boolean): void => preference.set(folded)
 export const followAgendaRows = preference.follow
+
+/**
+ * ...AND WHETHER THE AGENDA PART ON THE NOW PAGE IS FOLDED — the same kind of
+ * preference, with a key of its own, because they are two different folds a
+ * reader sets for two different reasons: the list under the **Now** row is a
+ * glance from wherever they are standing, and the part is the whole agenda on
+ * the page that collects it.
+ *
+ * FOLDED BY DEFAULT for the list's reason: the count beside **Now** already
+ * says something is owed, and the part's own one line says how much. Arriving
+ * through `/agenda`, **Go to Agenda** or a reminder unfolds it
+ * (`./Part.tsx`), which is a reader asking for it rather than a default.
+ */
+export const AGENDA_PART_FOLDED_KEY = "olai.now.agenda-part"
+
+const part = createPreference(AGENDA_PART_FOLDED_KEY, boolCodec(true))
+
+export const agendaPartFolded = part.value
+export const setAgendaPartFolded = (folded: boolean): void => part.set(folded)
+export const followAgendaPart = part.follow

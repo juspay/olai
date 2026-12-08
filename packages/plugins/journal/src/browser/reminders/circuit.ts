@@ -6,7 +6,7 @@ import { type Accessor, createEffect, getOwner, runWithOwner, until } from "soli
 import type { Owed } from "@olai/format"
 import type { Channel } from "olai-plugin-alerts/contract"
 import type { Navigation } from "olai-plugin-navigation/contract"
-import { agendaRoute } from "../routes.ts"
+import { agendaRoute, dayRoute } from "../routes.ts"
 import type { RemindersState } from "./said.ts"
 import { remind } from "./rule.ts"
 import { noticeOf } from "./notice.ts"
@@ -20,11 +20,14 @@ export const createReminders = (input: {
   readonly today: Accessor<string>
   readonly owed: Accessor<Owed | undefined>
   readonly state: RemindersState
-  /** Whether the agenda can be NAMED yet. Registration finishes before
+  /** Whether this row can NAME a page yet. Registration finishes before
    *  navigation publishes the route face, and both halves wait on it: a press
-   *  answered before `goTo` knows the agenda prints as the home address, and a
+   *  answered before `goTo` knows a page prints as the home address, and a
    *  notice nobody can follow is the same cold press one gesture later. */
   readonly ready: Accessor<boolean>
+  /** Whether the Now page — which hosts the agenda — is served at all. With
+   *  it off there is no agenda to open, and the press opens the day instead. */
+  readonly served: Accessor<boolean>
   readonly channel: Pick<Channel, "alertsOn" | "notify" | "chime">
   readonly called: Accessor<string | undefined>
   /** Navigation's door for going to a place: a notification is pressed
@@ -78,13 +81,22 @@ export const createReminders = (input: {
      * effect's own, and everything the workspace write reached ran twice for
      * it.
      *
-     * A press that arrives before the agenda can be NAMED waits for the route
-     * face under this circuit's owner rather than going somewhere wrong.
+     * A press that arrives before this row can NAME a page waits for it under
+     * this circuit's owner rather than going somewhere wrong.
+     *
+     * WHERE IT GOES is the agenda where there is one: the Now page with its
+     * Agenda part unfolded (`../routes.ts`). With the Now row switched off
+     * there is no part and no page to send anybody to, so the press opens the
+     * day the notice is about — which is where the work it named lives, and
+     * the one door this row always has.
      */
     openAgenda: () => {
-      if (input.ready()) { input.goTo({ page: agendaRoute }); return }
+      const open = (): void => {
+        input.goTo({ page: input.served() ? agendaRoute : dayRoute(input.today()) })
+      }
+      if (input.ready()) { open(); return }
       void runWithOwner(owner, () => until(input.ready, { timeout: NAMEABLE_WITHIN }))
-        .then(() => { input.goTo({ page: agendaRoute }) }, () => {})
+        .then(open, () => {})
     },
   }
 }

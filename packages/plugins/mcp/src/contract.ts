@@ -2,6 +2,8 @@
  * withdraws new credentials and reload supplies a fresh table. */
 import { serviceTag } from "@olai/plugin-api/contracts"
 import type { Confinement } from "@olai/ops"
+import type { ReadOnly } from "@olai/plugin-api/services"
+
 export interface TicketMint {
   readonly mint: (
     forbidden: () => readonly { readonly key: string; readonly says: string }[],
@@ -11,6 +13,9 @@ export interface TicketMint {
      *  structural copy of a shape that grows a field is a copy that stops
      *  matching it. */
     confined?: () => Confinement | null,
+    /** ...and whether this session changes anything at all, read the same way
+     *  — see `@olai/plugin-api`'s `Tools.ticket` and `ReadOnly`. */
+    readOnly?: () => ReadOnly | null,
   ) => { readonly bearer: string; readonly release: () => void }
 }
 export const ticketMint = serviceTag<TicketMint>("mcp.ticket-mint")

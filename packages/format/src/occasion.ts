@@ -77,10 +77,10 @@ export const monthOf = (value: string): string => value.slice(0, MONTH)
  * somebody wrote down. Seconds and an offset are past
  * them and are not a time of day a page has any business printing.
  *
- * It exists because the agenda's spine drops the date pill on a future row —
- * the day it is under has already said the date — and keeps it for the one
- * thing the heading cannot say, which is that this one is at two o'clock
- * (./agenda.ts's `owedFact`).
+ * It exists because a line of time drops the date pill on a future row — the
+ * day it is under has already said the date — and keeps it for the one thing
+ * the heading cannot say, which is that this one is at two o'clock
+ * (`@olai/widgets`' `pillOn`).
  */
 export const timeOf = (value: string): string | undefined =>
   value.length > DAY && (value[DAY] === "T" || value[DAY] === " ")

@@ -5,13 +5,13 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
   them, write a thought down — was a burger, a scroll and a tap away. The
   frame pins a bar to the foot of a phone's screen (`layout.thumbs`, in
   `src/Frame.tsx`) and the plugins that own those four doors put a thumb in
-  it: journal's Today and Agenda, chat's Chats, capture's `+`. A desktop has
+  it: journal's Today, the Now row's own door, chat's Chats, capture's `+`. A desktop has
   the sidebar and the palette and draws no bar.
 
   @phone
   Scenario: A phone draws the four thumbs at the foot of the screen
     Given I open the outline "house.olai"
-    Then the thumb bar holds "Today Agenda Chats Capture"
+    Then the thumb bar holds "Today Now Chats Capture"
     And the thumb bar is a finger's height at the foot of the screen
     And the frame reserves the thumb bar's height under the page
     And there should be no page errors
@@ -22,16 +22,16 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And there should be no page errors
 
   @phone
-  Scenario: Today and Agenda are one tap away, and the one open is lit
+  Scenario: Today and Now are one tap away, and the one open is lit
     Given I open the outline "house.olai"
     Then no thumb is current
     When I tap the thumb "Today"
     Then the day open is today
     And the thumb "Today" is current
-    And the thumb "Agenda" is not current
-    When I tap the thumb "Agenda"
-    Then the agenda page is open
-    And the thumb "Agenda" is current
+    And the thumb "Now" is not current
+    When I tap the thumb "Now"
+    Then the Now page is open from the bar
+    And the thumb "Now" is current
     And the thumb "Today" is not current
     And there should be no page errors
 

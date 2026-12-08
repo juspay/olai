@@ -124,6 +124,55 @@ test("a released retained ticket remains closed when a provider returns with fre
   }
 })
 
+/**
+ * A READ-ONLY CONVERSATION'S TICKET IS `closed` FOR EVERY VAULT WRITE, and it
+ * is READ PER CALL.
+ *
+ * The rule is the whole of this feature's vault half: a conversation a plugin
+ * opened to READ something holds a credential whose answer at the write gate
+ * is the same one a released ticket gives — not a list of forbidden keys,
+ * which would be a fence with the rest of the directory beside it. Per call,
+ * because the restriction is written just before the chat is started and the
+ * ticket outlives both.
+ *
+ * The same registry answers `readOnlyAt` for the bearer the route resolved,
+ * which is what `./tools.ts` turns a mutating tool down on.
+ */
+test("a read-only ticket is closed for every write, and names the plugin it keeps", async () => {
+  const only = generation("only", true)
+  let bearer: string | null = null
+  let keeps: string | null = null
+  const tickets = ticketing({
+    reservations: [],
+    bound: () => only.bound(),
+    face: () => only.bound().expose,
+    ops: liveOps(() => undefined),
+    token: "operator",
+    currentTicket: () => bearer,
+    rows: () => only.rows(),
+  })
+  const panel = () => clientsFor(only.rows(), () => only.bound(), { writer: "mcp" })
+  const ticket = tickets.mint(() => [], "chat-agent", undefined, () => keeps === null ? null : { keeps })
+  bearer = ticket.bearer
+  try {
+    // Unrestricted while the vault says nothing: the credential is an ordinary
+    // session's.
+    await Effect.runPromise(run(tickets.doorAt(panel()), "change"))
+    expect(tickets.readOnlyAt()).toBe(null)
+
+    keeps = "dashboard"
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+    expect(tickets.readOnlyAt()).toEqual({ keeps: "dashboard" })
+    expect(only.invoked).toEqual(["only:chat-agent"])
+
+    // ...and the bearer is forgotten with the seat, so nothing resolves it.
+    ticket.release()
+    expect(tickets.readOnlyAt()).toBe(null)
+  } finally {
+    await only.close()
+  }
+})
+
 test("a ticket minted before a row was switched on reaches that row once it stands", async () => {
   const absent = generation("absent", false)
   const arrived = generation("arrived", true)

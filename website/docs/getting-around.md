@@ -8,14 +8,15 @@ The sidebar lists the files olai serves, tabs keep several pages open, and the p
 
 | Section | What it lists |
 | --- | --- |
-| **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
+| **Now** | What is waiting on you, and what is owed ([Now](plugins/dashboard.md)) |
+| **Today**, **Inbox** | Today, captured lines[^inbox] |
 | **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
 | **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
 | **olai** | Files olai keeps for itself, in `_olai/`[^olai] |
 | **Plugins** | The plugins this directory has |
 | **Trash** | Rows you put away |
 
-`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings forward the tab showing it.[^places]
+`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings its tab forward.[^places]
 
 ## Move between panes
 
@@ -23,7 +24,7 @@ A pane is one page beside another. `Alt` + click a link opens it in the pane to 
 
 ## Keep several pages open
 
-On a desktop, tabs stand in the header and `Cmd` + `Shift` + `O` opens a new one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
+On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
 
 ## Use the palette, and capture a line
 

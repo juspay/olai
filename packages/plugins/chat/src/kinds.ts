@@ -66,8 +66,8 @@
 import { canonicalDate, sessionIn } from "@olai/format"
 
 /** Internal words; other plugins ask chat.seating for the reading. */
-export { SESSION_KIND, SESSION_TYPE, SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE } from "./binding.ts"
-import { SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, SESSION_KIND, SESSION_TYPE } from "./binding.ts"
+export { SESSION_KIND, SESSION_TYPE, SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, READ_ONLY_KIND, READ_ONLY_TYPE } from "./binding.ts"
+import { SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, SESSION_KIND, SESSION_TYPE, READ_ONLY_KIND, READ_ONLY_TYPE } from "./binding.ts"
 
 /**
  * The contribution, as `@olai/plugin-api`'s registry reads it — spent by the
@@ -134,7 +134,28 @@ const SLEEPING = {
   },
 } as const
 
-export const kinds = [SESSION, SLEPT, SLEEPING] as const
+/**
+ * WHETHER THIS CHAT CHANGES ANYTHING, as a kind — the fourth word this plugin
+ * contributes, and the only one no person and no agent writes: the provider
+ * writes it where a row asked for a read-only conversation
+ * (`@olai/plugin-api`'s `Conversations.open`), and a session's own door refuses
+ * it like the tie.
+ *
+ * A VALUE IS A PLUGIN'S NAME — the row whose own changing tools this chat keeps
+ * — optionally followed by ` reads directory` where the chat reads only the
+ * served directory besides (`./binding.ts`'s `restrictionText`, the one writer),
+ * so the admission is the shape of those words and nothing more: this
+ * package cannot ask whether that row is installed, and a vault carrying a
+ * restriction for a plugin this machine has not got is a restriction, not a
+ * licence. The key being ABSENT is the ordinary chat.
+ */
+const READ_ONLY = {
+  kind: READ_ONLY_KIND,
+  takes: `\`${READ_ONLY_TYPE}\` (the name of the plugin whose own tools this chat keeps, then \` reads directory\` if it reads only the served directory)`,
+  admits: (value: string) => /^[a-z][a-z0-9-]*(?: reads directory)?$/.test(value.trim()),
+} as const
+
+export const kinds = [SESSION, SLEPT, SLEEPING, READ_ONLY] as const
 
 /**
  * THIS PLUGIN'S OWN VOCABULARY, as `@olai/format` takes one — for the readings
@@ -158,5 +179,6 @@ const OWN = new Map([
   [SESSION_TYPE, { ...SESSION, kind: SESSION_TYPE, claims: SESSION_TYPE }],
   [SLEPT_TYPE, { ...SLEPT, kind: SLEPT_TYPE, claims: SLEPT_TYPE }],
   [SLEEPING_TYPE, { ...SLEEPING, kind: SLEEPING_TYPE, claims: SLEEPING_TYPE }],
+  [READ_ONLY_TYPE, { ...READ_ONLY, kind: READ_ONLY_TYPE, claims: READ_ONLY_TYPE }],
 ])
 export const ownKinds = { built: OWN, enabled: OWN }

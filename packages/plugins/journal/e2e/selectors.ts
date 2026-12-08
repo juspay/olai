@@ -21,30 +21,63 @@
 
 import { selector } from "@olai/web/testlib";
 
+import { TESTID as NOW_TESTID } from "olai-plugin-dashboard/testids";
 import { TESTID } from "../src/testids.ts";
 
-/** The rail's way to the agenda — the collapsed column's face of the entry,
- *  carrying the same `data-owed` as a dot. */
-export const RAIL_AGENDA = selector(TESTID.railAgenda);
-/** The agenda: the same dates read forward. `data-date` is the day it was
- *  answered for, which `/agenda` does not spell. */
+/** The rail's way to the agenda — the collapsed column's face of the **Now**
+ *  row, carrying the same `data-owed` as a dot. It is the Now plugin's icon:
+ *  what is owed is drawn on it out of the seat this row fills. */
+export const RAIL_AGENDA = selector(NOW_TESTID.nowRail);
+/** The `/agenda` face that stands when the Now row is off — the only thing
+ *  left at that address, since the page it named was retired. */
 export const AGENDA_PAGE = selector(TESTID.agendaPage);
-/** THE LINE, drawn exactly when something is owed — so its absence is a claim
- *  the page makes and not a layout accident. */
-export const AGENDA_SPINE = selector(TESTID.agendaSpine);
-/** One day ON that line. `data-date` is which day, `data-when` is which side of
- *  now it sits on, and its heading is the link to that day's own page. */
-export const AGENDA_DAY = selector(TESTID.agendaDay);
+/** THE AGENDA PART on the Now page: the whole part, `data-folded` saying which
+ *  way it is; its one line; and the chevron that folds it. */
+export const AGENDA_PART = selector(TESTID.agendaPart);
+export const AGENDA_PART_LINE = selector(TESTID.agendaPartLine);
+export const AGENDA_PART_FOLD = selector(TESTID.agendaPartFold);
+/** THE LINE OF TIME, which the kit draws exactly when something is on it —
+ *  so its absence is a claim the drawing makes (a lone today dot over an
+ *  empty page is a diagram of nothing) and not a layout accident. A class,
+ *  like the four below: the line is the kit's and the kit spells no testid. */
+export const AGENDA_SPINE = ".wk-line-of-time";
+/**
+ * WHAT THE WIDGET KIT DRAWS, by the classes it draws it with
+ * (`@olai/widgets`' `solid/Spine.tsx`). The kit spells no testids — it is a
+ * standalone package and knows nothing of this app — so the four things a
+ * scenario asks about on a line of time are named here, once, beside the ids
+ * this row owns. The FACTS on them are this row's own: `data-when`,
+ * `data-date`, `data-days`, and the `data-` facts a row carries.
+ */
+export const AGENDA_DAY = ".wk-rung";
 /** A silence worth naming beside the line; `data-days` is how long the wait
  *  was. Absent wherever a gap is too short to be worth a word. */
-export const AGENDA_QUIET = selector(TESTID.agendaQuiet);
+export const AGENDA_QUIET = ".wk-quiet";
 /** Said in place of the line when nothing is due. */
-export const AGENDA_EMPTY = selector(TESTID.agendaEmpty);
-/** What that entry REPORTS, wrapped round the door and — while anything is
- *  owed — the chevron and the rows under it: `data-owed` is the face it wears
- *  (`overdue` / `today` / `quiet`) and `data-overdue` / `data-today` are the two
- *  counts, whichever of them is on screen. */
-export const AGENDA_OWED = selector(TESTID.agendaOwed);
+export const AGENDA_EMPTY = ".wk-empty";
+/** The pill a row wears where its day cannot say what it says — `data-late` is
+ *  present on a lateness pill and absent on a time. */
+export const AGENDA_PILL = ".wk-pill";
+/** The row's own words on the line of time: the node's title, drawn by the
+ *  kit's line rather than by the tree's row. */
+export const AGENDA_LABEL = ".wk-label";
+/** The quiet second line under a row: what a task torn out of its outline is
+ *  about. One string in the trail's own order — the kit holds one `trail` per
+ *  item, where a day page draws a crumb per ancestor. */
+export const AGENDA_TRAIL = ".wk-trail";
+/** WHAT THE **Now** ROW REPORTS about what is owed: the Now plugin's own
+ *  wrapper, wearing the facts this row hands it through `now.entry-mark` —
+ *  `data-owed` is the face (`overdue` / `today` / `quiet`) and
+ *  `data-overdue` / `data-today` are the two counts, whichever is on screen. */
+export const AGENDA_OWED = selector(NOW_TESTID.nowEntry);
+/** The row's own link, which says both counts out loud. */
+export const AGENDA_LINK = selector(NOW_TESTID.nowLink);
+/** ...and the word inside it, whose colour is what "on fire" means. */
+export const AGENDA_WORD = selector(NOW_TESTID.nowWord);
+/** The phone's **Now** button, carrying the same count. */
+export const THUMB_NOW = selector(NOW_TESTID.nowThumb);
+/** The day the Now page stands on, carried as `data-date` beside its heading. */
+export const NOW_DAY = selector(NOW_TESTID.nowDay);
 /** The number on it. Absent when nothing is owed — a quiet entry wears no chip
  *  rather than a zero. */
 export const AGENDA_COUNT = selector(TESTID.agendaCount);

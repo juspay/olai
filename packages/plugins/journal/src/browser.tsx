@@ -20,15 +20,19 @@ import { defineAppPage } from "olai-plugin-navigation/routes"
 import type { Shown } from "@olai/format"
 import { Effect } from "effect"
 
-import { AgendaPage } from "./browser/agenda/AgendaPage.tsx"
 import { DayPage } from "./browser/day/DayPage.tsx"
-import { AgendaEntry, JournalRail, TodayEntry } from "./browser/sidebar.tsx"
-import { AgendaThumb, TodayThumb } from "./browser/thumbs.tsx"
+import { JournalRail, TodayEntry } from "./browser/sidebar.tsx"
+import { TodayThumb } from "./browser/thumbs.tsx"
 import { thumbs } from "olai-plugin-layout/contract"
 import { followCalendar } from "./browser/calendar/fold.ts"
-import { followAgendaRows } from "./browser/agenda/fold.ts"
-import { agenda as agendaKind, agendaRoute, day as dayKind, dayRoute } from "./browser/routes.ts"
+import { followAgendaPart, followAgendaRows } from "./browser/agenda/fold.ts"
+import { agenda as agendaKind, day as dayKind, dayRoute } from "./browser/routes.ts"
+import { entryMark, name as nowRow, nowPart, nowPartHref, nowRunning } from "olai-plugin-dashboard/contract"
+import { AgendaPart } from "./browser/agenda/Part.tsx"
+import { createEntryMark } from "./browser/agenda/entry.tsx"
 import { type JournalClient, holdJournalWire } from "./browser/wire.ts"
+import { TESTID } from "./testids.ts"
+import { holdNow, nowServed } from "./browser/now.ts"
 import { name, surface } from "./wire.ts"
 
 export { name, surface } from "./wire.ts"
@@ -50,14 +54,17 @@ function DayFace(props: {
   )
 }
 
-function AgendaFace(props: {
-  readonly page: Extract<Shown, { readonly kind: "agenda" }>
-  readonly drawn: Drawn
-  readonly today: string
-}) {
-  const drawn = () => only(props.drawn, "agenda")?.agenda
-  const present = () => { const directory = servedDirectory(), row = directory?.outlineRow(); return row === undefined || directory?.claims().byKind.has(row) === true }
-  return <Show when={present()} fallback={<section><h1>Agenda</h1><p>the {servedDirectory()?.outlineRow()} row is off.</p></section>}>{drawn() === undefined ? null : <AgendaPage agenda={drawn()!} today={props.page.date} />}</Show>
+/**
+ * WHAT `/agenda` DRAWS WHEN NOTHING CAN ANSWER IT.
+ *
+ * The address keeps its claim and hands its reader to the Now page's Agenda
+ * part, filter and all (`./browser/routes.ts`'s `answersWith`) — but only
+ * while that page is served. With the Now row switched off there is no part,
+ * navigation lets the claim's own face stand, and this says so in the words
+ * this app says about any absent row.
+ */
+function AgendaFace() {
+  return <section data-testid={TESTID.agendaPage}><h1>Agenda</h1><p>the {nowRow} row is off.</p></section>
 }
 
 export default definePlugin({
@@ -87,39 +94,32 @@ export default definePlugin({
 
     yield* slots.register("app.route", defineAppPage(dayKind, DayFace))
     yield* slots.register("app.route", defineAppPage(agendaKind, AgendaFace))
-    yield* slots.register("sidebar.entry", {
-      place: "top",
-      body: AgendaEntry,
-      rail: JournalRail,
-    })
-    // TODAY, directly under Agenda: one row that goes to today's page, with the
-    // month folded under a chevron (`./browser/sidebar.tsx`). A `top` entry and
-    // not a section, so it stands among the column's first doors rather than
-    // after the plugin sections. Whether the month is open is this browser's
-    // preference, followed for as long as this activation stands.
-    yield* slots.register("sidebar.entry", { place: "top", body: TodayEntry })
-    // ...AND THE SAME TWO DOORS UNDER A THUMB, on a phone (`./browser/thumbs.tsx`).
+    // TODAY, the column's one journal door: a row that goes to today's page,
+    // with the month folded under a chevron (`./browser/sidebar.tsx`). A `top`
+    // entry and not a section, so it stands among the column's first doors
+    // rather than after the plugin sections. Whether the month is open is this
+    // browser's preference, followed for as long as this activation stands.
+    //
+    // THE AGENDA'S DOOR IS NOT HERE ANY MORE: what is owed hangs on the **Now**
+    // row, out of the seat that row offers (`./browser/agenda/entry.tsx`), and
+    // the rail icon and the phone button go with it.
+    yield* slots.register("sidebar.entry", { place: "top", body: TodayEntry, rail: JournalRail })
+    // ...AND THE SAME DOOR UNDER A THUMB, on a phone (`./browser/thumbs.tsx`).
     yield* locations.contribute(thumbs, { order: 10, body: TodayThumb })
-    yield* locations.contribute(thumbs, { order: 20, body: AgendaThumb })
     yield* Effect.acquireRelease(Effect.sync(followCalendar), stop => Effect.sync(stop))
-    // ...and whether the owed rows under Agenda are folded away
-    // (`./browser/agenda/fold.ts`), followed across this browser's tabs for as
+    // ...and the two folds what is owed is drawn under — the list beneath the
+    // **Now** row and the Agenda part on the page itself
+    // (`./browser/agenda/fold.ts`) — followed across this browser's tabs for as
     // long as this activation stands. Folding is drawing, never the reading:
     // the owed stream above keeps running either way.
     yield* Effect.acquireRelease(Effect.sync(followAgendaRows), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(followAgendaPart), stop => Effect.sync(stop))
     yield* slots.register("app.palette", {
       id: "nav-today",
       label: "Go to today",
       hint: "Today's page",
       search: "go to today journal day calendar",
       href: dayKind.href({ today: true }),
-    })
-    yield* slots.register("app.palette", {
-      id: "nav-agenda",
-      label: "Go to Agenda",
-      hint: "What's due",
-      search: "go to agenda due overdue upcoming owed",
-      href: agendaKind.href({}),
     })
     yield* Effect.acquireRelease(Effect.sync(holdReady), stop => Effect.sync(stop))
   }),
@@ -137,6 +137,44 @@ import { ReminderRow } from "./browser/reminders/ReminderRow.tsx"
 
 /** Date-property navigation is an integration, independent of journal readings. */
 export const components = {
+  /**
+   * WHAT THE JOURNAL PUTS ON THE NOW PAGE, declared as one component so that
+   * all of it comes and goes with that page's row.
+   *
+   * Three things, and each is the agenda read from a different distance: the
+   * **Agenda part** on the page itself, the **mark on the page's row** in the
+   * directory column (its words, its chip, its ink, its rail dot, the number
+   * on the phone's button, the fold and the five rows under it), and the
+   * palette's **Go to Agenda**. With the Now row switched off there is no
+   * page to draw a part on, no row to mark and nowhere for the palette to go
+   * — so the component does not run and none of the three exists: one
+   * condition rather than three.
+   *
+   * The journal does NOT import the Now plugin's drawing: what it names is
+   * that plugin's contract — two seats, the spelling of a part's address, and
+   * the service that stands for as long as the page does.
+   */
+  now: definePlugin({ name: "now", needs: [Slots, nowRunning, rendererSlots], apply: Effect.gen(function*() {
+    const running = yield* nowRunning
+    yield* Effect.acquireRelease(Effect.sync(() => holdNow(running)), stop => Effect.sync(stop))
+    const locations = yield* rendererSlots
+    yield* locations.contribute(nowPart, { key: "journal", word: "agenda", Part: AgendaPart })
+    // THE MARK IS A READING and is built in a root this component owns, so the
+    // memo behind its six answers is created once and disposed with the row
+    // rather than rebuilt by whatever draws it.
+    const mark = yield* Effect.acquireRelease(
+      Effect.sync(() => runWithOwner(null, () => createRoot(dispose => ({ value: createEntryMark(), dispose })))),
+      (held) => Effect.sync(held.dispose),
+    )
+    yield* locations.contribute(entryMark, mark.value)
+    yield* (yield* Slots).register("app.palette", {
+      id: "nav-agenda",
+      label: "Go to Agenda",
+      hint: "What's due",
+      search: "go to agenda due overdue upcoming owed",
+      href: nowPartHref("agenda"),
+    })
+  }) }),
   reminders: definePlugin({ name: "reminders", needs: [alertsChannel, navigation, deployment], apply: Effect.gen(function*() {
     const channel = yield* alertsChannel
     const route = yield* navigation
@@ -149,11 +187,15 @@ export const components = {
       // readiness is handed to the circuit rather than gating its creation:
       // a press answered before goTo can name the agenda prints as the home
       // address.
-      const ready = createMemo(() => !!journalReady() && !!route.routes.face(agendaRoute), { name: "journalRemindersReady" })
+      const ready = createMemo(() => !!journalReady(), { name: "journalRemindersReady" })
       // The services this activation was handed, as values: the hold above
       // publishes them to the faces, and is not read back here, where its
       // write has not been applied yet.
       return { dispose, ...createReminders({ today: useToday(), owed: owedToday, state, ready,
+        // WHERE A PRESS GOES depends on whether the page that hosts the agenda
+        // is served at all (`./browser/now.ts`), asked at the moment of the
+        // press rather than when this circuit was built.
+        served: nowServed,
         channel, called: named.called, goTo: route.goTo }) }
     }))), ({ dispose }) => Effect.sync(dispose))
     // THE PRESS ON A DUE NOTICE IS THIS ACTIVATION'S CLAIM, held here rather

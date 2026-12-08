@@ -31,7 +31,7 @@ import { drawingOf } from "./drawings.ts"
 import { ancestorDirs,dirsIn,type FileRow,fileTree,listed } from "olai-plugin-files/fileTree.ts"
 import { openFolders,toggleFolder } from "olai-plugin-files/fold/folders.ts"
 
-import { ENTRY_SHAPE,HEAD_ACTION,REGION,REGION_HEAD,REGION_LABEL,ROW_GAP } from "olai-plugin-layout/entry"
+import { ENTRY_INK,ENTRY_SHAPE,HEAD_ACTION,QUIET_INK,REGION,REGION_HEAD,REGION_LABEL,ROW_GAP } from "olai-plugin-layout/entry"
 import { atFile,type Route } from "olai-plugin-navigation/routes"
 import { Link } from "olai-plugin-navigation/routing"
 import { useServed } from "./vault.ts"
@@ -44,14 +44,14 @@ import { openNewFile } from "./file/NewFile.tsx"
 import { listen } from "@olai/ui-primitives/listen.ts"
 const NewMenu = lazy(() => import("./NewMenu.tsx"))
 
-const ENTRY = `${ENTRY_SHAPE} ${ROW_GAP}`
-const DOOR = `${ENTRY} text-muted`
+const ENTRY = `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`
+const DOOR = `${ENTRY_SHAPE} ${QUIET_INK} ${ROW_GAP}`
 
 /** A directory row: folds, does not navigate. Same SHAPE and ink as a file —
  *  the padding, the gap, the type — because a muted folder in a column of
  *  files was two lists. Current-page wash is a file's, and a button does not
  *  carry it. */
-const DIR = `${ENTRY_SHAPE} ${ROW_GAP}`
+const DIR = `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`
 
 const NO_BROKEN: ReadonlyMap<string, BrokenFile> = new Map()
 

@@ -31,7 +31,7 @@ import { NewChat, NewChatSaid } from "./NewChat.tsx"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
-import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
+import { ENTRY_INK, ENTRY_SHAPE, QUIET_INK, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
 import { isCurrentHere } from "./here.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -118,7 +118,7 @@ function ChatRow(props: {
   return <li class="group/chat relative">
     {/* THE WHOLE TITLE under the pointer, because the row truncates it. */}
     <Tip text={agents.named(props.row).name}>
-    <a href={href()} class={`${ENTRY_SHAPE} w-full gap-2 text-left`}
+    <a href={href()} class={`${ENTRY_SHAPE} ${ENTRY_INK} w-full gap-2 text-left`}
       data-testid={TESTID.agentRow} data-agent={props.row.id} data-engine={props.row.engine}
       data-standing={props.row.standing} aria-current={props.current ? "page" : undefined}
       data-unread={props.row.unread ? "true" : undefined}
@@ -207,7 +207,7 @@ export function Chats() {
           summed over all of them (`./chats-order.ts`), in the weight an
           unread row's name has. The ten drawn when open may not be all of
           them, so the line says it either way. None unread, nothing said. */}
-      <button type="button" class={`${ENTRY_SHAPE} w-full gap-2 text-left text-muted`} data-testid={TESTID.agentAsleepFold}
+      <button type="button" class={`${ENTRY_SHAPE} ${QUIET_INK} w-full gap-2 text-left`} data-testid={TESTID.agentAsleepFold}
         data-count={list().asleepCount} data-unread={list().asleepUnread > 0 ? list().asleepUnread : undefined}
         aria-expanded={asleepFolded() ? "false" : "true"}
         onClick={(event) => { event.stopPropagation(); setAsleepFolded(!asleepFolded()) }}>

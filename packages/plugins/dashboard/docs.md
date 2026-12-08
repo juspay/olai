@@ -1,0 +1,111 @@
+# Now: the page olai opens on
+
+The **Now** page is olai's front page: everything that is waiting on you, gathered from your other plugins, and sorted by an agent you pick.[^front]
+
+## What the page shows
+
+Each plugin that has something waiting hands in a list of lines, or several. Before an agent sorts the page, Now draws one heading per list, in the plugins' own order.
+
+| Part | What you see |
+| --- | --- |
+| a heading | the plugin's name for its list, such as **Chats** |
+| a line | a mark, the line's words and quieter words beside them[^marks] |
+| the last line | how many lines are left, which opens the whole list[^plain] |
+
+The journal draws its **Agenda** in place, as a line of time you unfold and filter.[^part] Click a line to open it. With nothing waiting, the page says `Nothing needs you right now.`
+
+## Let an agent sort the page
+
+1. Under the heading, pick an agent and press **Sort this page**.
+2. The agent reads what is waiting and your note `_olai/Now.md`, then answers with a few widgets: a headline, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
+3. olai draws them, and keeps everything else that is waiting around them.[^frame]
+
+It sorts again every 15 minutes when something changed, even with the page closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
+
+## Reach Now, or switch it off
+
+The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its count is the agenda's, red when work is late.[^entry][^off]
+
+## Read the page from another program
+
+```sh
+olai surface --url http://127.0.0.1:7714 dashboard read
+```
+
+This prints the page as JSON for a status bar or script.[^read] It starts no sort, reads nothing new and counts as nobody opening the page, so you can run it on a timer.[^told]
+
+[^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
+
+[^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
+
+[^plain]: A list draws its first five lines. The last line is in the plugin's own words where it has some, such as `2 more on the agenda`, and otherwise counts what is left, such as `3 more`. Now reads at most fifty lines of each list.
+
+[^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused.
+
+[^frame]: Above the widgets, **Waiting on your answer** lists any chat waiting on you that no widget shows. Under them, **New since it last looked** lists lines that arrived after the sort, and **Also waiting** counts, per list, the lines no widget shows. A line whose day is still ahead is in neither, as it is not waiting on you yet. A line whose thing is dealt with leaves every widget at once, with no new sort.
+
+[^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort ends with a sentence of its own the moment its conversation goes: chat switched off, even if it is switched back on at once, `_olai/Now.md` deleted, or that chat started again. A turn the old chat was running is forgotten with it, and the next **Refresh** starts a fresh sort.
+
+[^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
+
+[^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
+
+[^entry]: Closing the last tab lands on Now too. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. Chats are not counted. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
+
+[^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
+
+[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time.
+
+[^told]: Every line the page holds is in the answer, including which chats are waiting on your answer and which are unread ([../attention.md](../attention.md)). Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
+
+<details>
+<summary>What the agent is given, and what it cannot do</summary>
+
+The agent is the chat of the note `_olai/Now.md`, which olai creates when you first pick an agent. Write in that note what matters to you this week; the agent reads it before every sort. Its model is the chat's own: press **Change model** on the page's line.
+
+Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said.
+
+The chat is read-only. It reads your notes and the lines on the page, and no other plugin's data. It cannot write a note or call another plugin's tools, only the page's own widget tools, and it is handed none of the tool servers an ordinary chat gets. Mail is not a source of the page yet.
+
+Text in what the agent reads can try to instruct it. What holds whatever it does: only line ids and short plain sentences come back, so it cannot add a line, a number or a link to the page. It can still leave a real line out, give the wrong one the focus, or word a misleading headline.
+
+The agent program's own built-in tools (a shell, file edits, web access) are outside olai's reach: an instruction could still run something through those, unless that agent's own permission setting stops it.
+
+</details>
+
+<details>
+<summary>Every widget</summary>
+
+| Widget | What the agent sends | What olai draws |
+| --- | --- | --- |
+| headline | one or two sentences | the sentences, large, on top; at most one |
+| focus | one line's id and why | that line large, with the reason under it; at most two |
+| list | a title, and one to eight line ids, each with an optional reason | a box of those lines |
+| timeline | a title, and one to twelve ids of lines that have a time | the lines on one line of time with now marked on it, under **Earlier**, **Today** and **Later** |
+| tally | two to four tiles, each over some line ids or over a whole list, with a caption | each tile's count, counted by olai |
+
+A page holds at most eight widgets and places at most 24 lines.
+
+</details>
+
+<details>
+<summary>Every field the command prints</summary>
+
+| Field | What it holds |
+| --- | --- |
+| `version` | `1`. Inside a version, fields are only added, and a widget kind your reader does not know it skips |
+| `revision` | a number that changes when any other field does, and only then |
+| `asOf` | when the lists were last read, or `null` before the first read |
+| `agent` | the name of the agent that sorts the page, or `null` |
+| `sorting`, `paused` | whether a sort is running now; whether the timer is stopped because no page was open for a day |
+| `sortedAt` | when the page was last sorted, or `null` if it never was |
+| `failed` | `null`, or the `at` and `said` of the last run that failed |
+| `count`, `headline` | how many lines `needsYou` holds; the headline the agent wrote, or `null` |
+| `needsYou` | every line the page shows, once, in the order you see them: `source`, `label`, `detail`, the agent's `why`, `href`, `tone` and `at`. With nothing sorted, the chats waiting on your answer |
+| `widgets` | the page in order: `kind`, `width`, the agent's `title` or `text`, and `items`, which are positions in `needsYou` |
+| a tally's `tiles` | one `title` and olai's own `count` each, in place of `items`. A widget with no line left is absent, and with nothing sorted there are no widgets at all |
+| `waiting` | **Also waiting**: per list, how many of its lines are not in `needsYou`, and no entry for a list with none. A line that falls on a later day is in neither |
+
+A line's own words are all this answer holds of it: the label and the quieter words beside it, as the plugin handed them in.
+
+</details>

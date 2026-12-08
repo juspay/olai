@@ -1,0 +1,256 @@
+import { expect, test } from "bun:test"
+import { UsageFailure } from "@olai/format"
+import type { AttentionEntry, AttentionItem } from "@olai/plugin-api/services"
+import type { Tool } from "@olai/ops"
+import { CATALOGUE } from "@olai/widgets"
+import { Effect } from "effect"
+
+import { type Outside, outsideOf, VERSION } from "./outside.ts"
+import { NOT_SERVING, readToolFor, tools } from "./read-tool.ts"
+import { type Kept, makeSorter, PAUSE_AFTER, type Tie } from "./sorter.ts"
+import { NOTHING_READ, type Now } from "./wire.ts"
+
+const TODAY = "2026-08-12"
+const AS_OF = "2026-08-12T09:14:10Z"
+const reading = (now: Now) => outsideOf(now, CATALOGUE, TODAY, AS_OF)
+
+/** The verb's own answer, called the way a surface tool is called. */
+const answerOf = (tool: Tool) =>
+  tool.kind === "surface" ? tool.call(undefined as never, {} as never) : Effect.die(`${tool.name} is not a surface verb`)
+
+const SOURCES: Now["sources"] = [
+  { plugin: "chat", key: "chat", said: "Chats", items: [
+    { id: "kitchen", label: "cabinets", detail: "waiting on your answer", href: "/cabinets.md", tone: "notice", at: "2026-08-12T09:02:00Z", held: true },
+    { id: "budget", label: "budget", held: true },
+    { id: "plan", label: "plan" },
+  ] },
+  { plugin: "journal", key: "journal", said: "Agenda", items: [
+    { id: "worktop", label: "order the worktop", detail: "3 days ago", href: "/house.olai#a1b2c3", tone: "alarm", at: "2026-08-09" },
+    { id: "alcove", label: "measure the alcove", at: "2026-08-12" },
+  ] },
+  { plugin: "letters", key: "letters", said: "Letters", items: [{ id: "quote", label: "the worktop quote", at: "2026-08-12T08:40:00Z" }] },
+]
+
+const KNOWN = ["chat:kitchen", "chat:budget", "chat:plan", "journal:worktop", "journal:alcove", "letters:quote"]
+
+/** One dashboard holding a widget of every kind in the catalogue. */
+const SORTED: NonNullable<Now["sorted"]> = {
+  widgets: [
+    { kind: "headline", width: "full", data: { text: "The worktop quote came in this morning." } },
+    { kind: "focus", width: "full", data: { id: "journal:worktop", why: "Three days late, and no longer blocked." } },
+    { kind: "list", width: "half", data: { title: "Kitchen", items: [{ id: "chat:kitchen", why: "It is waiting on your answer." }, { id: "letters:quote" }] } },
+    { kind: "timeline", width: "half", data: { ids: ["journal:alcove"] } },
+    { kind: "tally", width: "full", data: { tiles: [{ source: "Agenda" }, { title: "unread letters", ids: ["letters:quote"] }] } },
+  ],
+  at: "2026-08-12T09:12:00Z",
+  known: KNOWN,
+  count: KNOWN.length,
+}
+
+const READ: Now = { ...NOTHING_READ, read: true, sources: SOURCES }
+const PICKED: Now = { ...READ, agent: { engine: "claude", name: "Claude Code" } }
+const WHOLE: Now = { ...PICKED, sorted: SORTED }
+
+test("with no agent nothing is sorted, and only the chats waiting on your answer need you", () => {
+  const said = reading(READ)
+  expect(said.version).toBe(VERSION)
+  expect(said.agent).toBeNull()
+  expect(said.sorting).toBe(false)
+  expect(said.sortedAt).toBeNull()
+  expect(said.failed).toBeNull()
+  expect(said.headline).toBeNull()
+  expect(said.widgets).toEqual([])
+  expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
+  expect(said.count).toBe(2)
+  // Every other line the page draws plainly is counted, list by list.
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 2 }, { source: "Letters", count: 1 }])
+  expect(said.asOf).toBe(AS_OF)
+})
+
+/** The same lines, with one that falls on a later day. */
+const SOON: Now = {
+  ...READ,
+  sources: SOURCES.map((source) => source.said === "Agenda"
+    ? { ...source, items: [...source.items, { id: "joiner", label: "the joiner starts", at: "2026-08-20" }] }
+    : source),
+}
+
+test("a line that is only coming up is neither waiting on you nor counted", () => {
+  const said = reading(SOON)
+  expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 2 }, { source: "Letters", count: 1 }])
+  // On the day it falls on, the same line is waiting like any other.
+  expect(outsideOf(SOON, CATALOGUE, "2026-08-20", AS_OF).waiting)
+    .toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 3 }, { source: "Letters", count: 1 }])
+})
+
+test("a coming-up line the agent put on the page is on it, and counted nowhere else", () => {
+  const placed: Now = {
+    ...SOON,
+    agent: { engine: "claude", name: "Claude Code" },
+    sorted: {
+      ...SORTED,
+      widgets: SORTED.widgets.map((widget) =>
+        widget.kind === "timeline" ? { ...widget, data: { ids: ["journal:alcove", "journal:joiner"] } } : widget),
+      known: [...KNOWN, "journal:joiner"],
+    },
+  }
+  const said = reading(placed)
+  expect(said.needsYou.map((line) => line.label)).toEqual([
+    "budget", "order the worktop", "cabinets", "the worktop quote", "measure the alcove", "the joiner starts",
+  ])
+  expect(said.count).toBe(6)
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }])
+})
+
+test("the first sort is running, with nothing sorted yet", () => {
+  const said = reading({ ...PICKED, sorting: "2026-08-12T09:10:00Z" })
+  expect(said.agent).toBe("Claude Code")
+  expect(said.sorting).toBe(true)
+  expect(said.sortedAt).toBeNull()
+  expect(said.widgets).toEqual([])
+  expect(said.count).toBe(2)
+})
+
+test("a dashboard of every widget kind reads back in page order, each widget pointing into needsYou", () => {
+  const said = reading(WHOLE)
+  // Held lines no widget shows first, then widget by widget, each line once.
+  expect(said.needsYou.map((line) => line.label)).toEqual([
+    "budget", "order the worktop", "cabinets", "the worktop quote", "measure the alcove",
+  ])
+  expect(said.count).toBe(5)
+  expect(said.headline).toBe("The worktop quote came in this morning.")
+  expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
+  expect(said.needsYou[1]).toEqual({
+    source: "Agenda", label: "order the worktop", detail: "3 days ago",
+    why: "Three days late, and no longer blocked.", href: "/house.olai#a1b2c3", tone: "alarm", at: "2026-08-09",
+  })
+  expect(said.needsYou[2]!.why).toBe("It is waiting on your answer.")
+  // A held line no widget shows has no reason: the agent never placed it.
+  expect(said.needsYou[0]!.why).toBeUndefined()
+  expect(said.widgets).toEqual([
+    { kind: "headline", width: "full", text: "The worktop quote came in this morning." },
+    { kind: "focus", width: "full", items: [1] },
+    { kind: "list", width: "half", title: "Kitchen", items: [2, 3] },
+    { kind: "timeline", width: "half", items: [4] },
+    { kind: "tally", width: "full", tiles: [{ title: "Agenda", count: 2 }, { title: "unread letters", count: 1 }] },
+  ])
+  // Also waiting: the lines of a source that are not in needsYou, and no entry
+  // for a source with none.
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }])
+})
+
+test("sorting again keeps the dashboard it has, and says a sort is running", () => {
+  const said = reading({ ...WHOLE, sorting: "2026-08-12T09:20:00Z" })
+  expect(said.sorting).toBe(true)
+  expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
+  expect(said.widgets).toHaveLength(5)
+  expect(said.count).toBe(5)
+})
+
+test("paused and failed are each said, and a failure keeps the dashboard", () => {
+  const paused = reading({ ...WHOLE, paused: true })
+  expect(paused.paused).toBe(true)
+  expect(paused.count).toBe(5)
+  const failed = reading({ ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "The agent finished without sending a widget olai could show." } })
+  expect(failed.failed).toEqual({ at: "2026-08-12T09:18:00Z", said: "The agent finished without sending a widget olai could show." })
+  expect(failed.widgets).toHaveLength(5)
+})
+
+test("a widget with no line left is absent, and the lines after it move up", () => {
+  const dealt: Now = {
+    ...WHOLE,
+    sources: SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "alcove") })),
+  }
+  const said = reading(dealt)
+  expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally"])
+  expect(said.needsYou.map((line) => line.label)).toEqual(["budget", "order the worktop", "cabinets", "the worktop quote"])
+  expect(said.count).toBe(4)
+  expect(said.widgets[3]).toEqual({ kind: "tally", width: "full", tiles: [{ title: "Agenda", count: 1 }, { title: "unread letters", count: 1 }] })
+})
+
+test("revision moves on each change, and not otherwise", () => {
+  const same = [reading(WHOLE), reading(WHOLE), reading({ ...WHOLE })]
+  expect(new Set(same.map((one) => one.revision)).size).toBe(1)
+  const changes: ReadonlyArray<Now> = [
+    READ,
+    PICKED,
+    { ...PICKED, sorting: "2026-08-12T09:10:00Z" },
+    WHOLE,
+    { ...WHOLE, paused: true },
+    { ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "no widget" } },
+    { ...WHOLE, sources: SOURCES.slice(0, 2) },
+    { ...WHOLE, sorted: { ...SORTED, at: "2026-08-12T10:00:00Z" } },
+  ]
+  const moved = changes.map((one) => reading(one).revision)
+  expect(new Set(moved).size).toBe(changes.length)
+  // A new reading time is a changed `asOf`, so it moves; the day a timeline is
+  // grouped from is not in the reading at all, so it does not.
+  expect(outsideOf(WHOLE, CATALOGUE, TODAY, "2026-08-12T09:15:00Z").revision).not.toBe(reading(WHOLE).revision)
+  expect(outsideOf(WHOLE, CATALOGUE, "2026-08-13", AS_OF)).toEqual(reading(WHOLE))
+})
+
+const TIE: Tie = { engine: "claude", session: "s1" }
+
+/** A world for one sorter: a clock to move, one source that counts its reads,
+ *  and a door that records what it was told. */
+const world = () => {
+  let at = Date.parse("2026-08-12T09:00:00Z")
+  let reads = 0
+  const told: Array<string> = []
+  const items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" }]
+  const entry: AttentionEntry = { plugin: "journal", key: "journal", said: "Agenda", order: 20, read: () => Effect.sync(() => { reads++; return { items } }) }
+  let saved: Kept | null = null
+  const sorter = makeSorter({
+    now: () => new Date(at).toISOString(),
+    entries: () => [entry],
+    door: () => ({
+      engines: () => [{ id: "claude", name: "Claude Code" }],
+      open: (input) => Effect.sync(() => { told.push(input.say); return { refusal: null } }),
+      say: (input) => Effect.sync(() => { told.push(input.text); return true }),
+    }),
+    kept: undefined,
+    save: (kept) => Effect.sync(() => { saved = kept }),
+    createNote: Effect.void,
+    keeps: "dashboard",
+    catalogue: CATALOGUE,
+    changed: () => {},
+    token: () => "t1",
+  })
+  return { sorter, told, saved: () => saved, reads: () => reads, pass: (ms: number) => { at += ms } }
+}
+
+test("a hundred reads start no run, read no source and do not end a pause", async () => {
+  const w = world()
+  await Effect.runPromise(w.sorter.tieTo(TIE, true))
+  await Effect.runPromise(w.sorter.pick("claude"))
+  expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+  await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
+  w.pass(PAUSE_AFTER + 60_000)
+  expect(w.sorter.view().paused).toBe(true)
+  const reads = w.reads()
+  const told = w.told.length
+  const saved = w.saved()
+  const tool = readToolFor(() => outsideOf(w.sorter.view(), CATALOGUE, TODAY, AS_OF))
+  expect("mutates" in tool && tool.mutates).toBe(false)
+  // The tool's answer is `unknown` to the ops layer, and this one is the value
+  // this very test handed its getter.
+  const answers: Array<Outside> = []
+  for (let n = 0; n < 100; n++) answers.push(await Effect.runPromise(answerOf(tool)) as Outside)
+  expect(answers).toHaveLength(100)
+  expect(answers[0]!.count).toBe(1)
+  expect(new Set(answers.map((one) => one.revision)).size).toBe(1)
+  expect(w.reads()).toBe(reads)
+  expect(w.told).toHaveLength(told)
+  expect(w.saved()).toEqual(saved)
+  expect(w.sorter.view().paused).toBe(true)
+})
+
+test("the verb takes nothing, and with no dashboard to read it says so", async () => {
+  expect(tools.map((tool) => tool.name)).toEqual(["read"])
+  const declared = tools[0]!
+  expect(declared.kind === "surface" && declared.mutates).toBe(false)
+  const failure = await Effect.runPromise(Effect.flip(answerOf(declared)))
+  expect(failure).toBeInstanceOf(UsageFailure)
+  expect((failure as UsageFailure).reason).toBe(NOT_SERVING)
+})
