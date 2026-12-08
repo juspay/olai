@@ -30,6 +30,15 @@ export const QUERY = " Gmail's query syntax is passed as written: from:, newer_t
 /** A body cut to {@link BODY_LIMIT} bytes on a character boundary, with the notice. */
 export const capped = (body: string): string => cutTo(body, BODY_LIMIT, NOTICE)
 
+/** A message's or a draft's texts, each cut to {@link BODY_LIMIT}. */
+const cappedBodies = (one: Readonly<Record<string, unknown>>) => ({
+  ...(typeof one["plaintextBody"] === "string" ? { plaintextBody: capped(one["plaintextBody"]) } : {}),
+  ...(typeof one["htmlBody"] === "string" ? { htmlBody: capped(one["htmlBody"]) } : {}),
+})
+
+/** The permissions the draft list accepts (the foot of its page); olai asks for `gmail.modify`. */
+const DRAFT_READ = ["https://mail.google.com/", MODIFY, "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.readonly"]
+
 /** THE ARGUMENTS OF A WHOLE THREAD'S READ, the agent's `google_mail_thread`
  *  and Now's Mail list alike. */
 export const wholeThread = (thread: string): Readonly<Record<string, unknown>> => ({ threadId: thread, messageFormat: "FULL_CONTENT" })
@@ -48,11 +57,7 @@ const capThread = (thread: Readonly<Record<string, unknown>>, remember: (message
           ? [{ id: one["id"], filename: typeof one["filename"] === "string" ? one["filename"] : "", mimeType: typeof one["mimeType"] === "string" ? one["mimeType"] : "application/octet-stream" }]
           : []))
     }
-    return {
-      ...message,
-      ...(typeof message["plaintextBody"] === "string" ? { plaintextBody: capped(message["plaintextBody"]) } : {}),
-      ...(typeof message["htmlBody"] === "string" ? { htmlBody: capped(message["htmlBody"]) } : {}),
-    }
+    return { ...message, ...cappedBodies(message) }
   })
   return { ...thread, messages }
 }
@@ -82,6 +87,31 @@ export const readTools = [
     google: "search_threads",
     accepts: READ,
     args: (input) => ({ query: input.query, ...optional("includeTrash", input.includeTrash), ...optional("pageSize", input.max), ...optional("pageToken", input.page) }),
+  }),
+  tool({
+    name: "mail_drafts",
+    title: "List mail drafts",
+    description: "List the drafts waiting in Gmail Drafts: each id, thread, recipients, date, subject and plain text, capped at 64 KiB. A query narrows them with Gmail's syntax (subject:, to:, from:, has:attachment, words). The `id` is what google_mail_draft_update changes.",
+    schema: Schema.Struct({
+      query: Schema.optionalKey(described("A Gmail query, passed as written, such as `subject:worktop` or `to:bob@olai.example.com`.").check(Schema.isPattern(/\S/))),
+      max,
+      page,
+    }),
+    mutates: false,
+    google: "list_drafts",
+    accepts: DRAFT_READ,
+    args: (input) => ({
+      ...optional("query", input.query),
+      ...optional("pageSize", input.max),
+      ...optional("pageToken", input.page),
+      view: "DRAFT_VIEW_FULL",
+    }),
+    after: (result) => Effect.succeed(Array.isArray(result["drafts"])
+      ? {
+        ...result,
+        drafts: result["drafts"].map((draft: unknown) => isRecord(draft) ? { ...draft, ...cappedBodies(draft) } : draft),
+      }
+      : result),
   }),
   tool({
     name: "mail_thread",

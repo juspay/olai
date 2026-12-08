@@ -114,14 +114,14 @@ const META = {
 }
 
 /** One tools/call; its `Mcp-Name` is the body's tool name unless `headers` says otherwise. */
-const toolCall = (fake: FakeGoogle, token: string, over: { headers?: Record<string, string | undefined>; params?: Record<string, unknown> } = {}) => {
+const toolCall = (fake: FakeGoogle, token: string, over: { host?: string; headers?: Record<string, string | undefined>; params?: Record<string, unknown> } = {}) => {
   const params = { name: "list_calendars", arguments: {}, _meta: META, ...over.params }
   const headers: Record<string, string | undefined> = {
     authorization: `Bearer ${token}`, "content-type": "application/json",
     accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28",
     "mcp-method": "tools/call", "mcp-name": String(params.name), ...over.headers,
   }
-  return fetch(`${fake.origin}/calendarmcp/mcp/v1`, {
+  return fetch(`${fake.origin}/${over.host ?? "calendarmcp"}/mcp/v1`, {
     method: "POST",
     headers: Object.fromEntries(Object.entries(headers).filter((entry): entry is [string, string] => entry[1] !== undefined)),
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params }),
@@ -214,4 +214,38 @@ test("a streaming fixture answers as one server-sent event", async () => {
   const answer = await toolCall(fake, token, { params: { name: "get_event", arguments: { eventId: "measure-kitchen" } } })
   expect(answer.headers.get("content-type")).toContain("text/event-stream")
   expect(await answer.text()).toMatch(/^event: message\ndata: \{.*"summary":"measure the kitchen"/s)
+})
+
+test("the fake's mail label tools make nested parents, recolour, label one message, and refuse Gmail's own labels", async () => {
+  const fake = await start()
+  const token = await signedIn(fake, "openid email https://www.googleapis.com/auth/gmail.labels https://www.googleapis.com/auth/gmail.messages")
+  const mail = async (name: string, args: Record<string, unknown>) => {
+    const answer = await toolCall(fake, token, { host: "gmailmcp", params: { name, arguments: args } })
+    return (await answer.json()) as { result: { structuredContent?: Record<string, unknown>; isError?: boolean; content: Array<{ text: string }> } }
+  }
+  const listed = await mail("list_labels", {})
+  expect((listed.result.structuredContent?.["labels"] as ReadonlyArray<unknown>).length).toBe(9)
+
+  const created = await mail("create_label", { displayName: "Projects/Alpha" })
+  expect(created.result.structuredContent).toMatchObject({ name: "Projects/Alpha", labelType: "USER" })
+  expect(fake.gmail.labels().map((label) => label.name)).toEqual(["INBOX", "UNREAD", "STARRED", "IMPORTANT", "TRASH", "SENT", "DRAFT", "waiting", "kitchen", "Projects", "Projects/Alpha"])
+  const duplicate = await mail("create_label", { displayName: "projects/alpha" })
+  expect(duplicate.result.isError).toBe(true)
+  expect(duplicate.result.content[0]?.text).toBe("A label named projects/alpha already exists.")
+
+  const system = await mail("update_label", { labelId: "INBOX", displayName: "the inbox" })
+  expect([system.result.isError, system.result.content[0]?.text]).toEqual([true, "Cannot update the system label INBOX."])
+  const held = await mail("update_label", { labelId: "Label_1", displayName: "paid", colorPreset: "LABEL_COLOR_PRESET_RED" })
+  expect(held.result.structuredContent).toMatchObject({ labelId: "Label_1", name: "paid", colorPreset: "LABEL_COLOR_PRESET_RED" })
+  const again = await mail("list_labels", {})
+  expect((again.result.structuredContent?.["labels"] as ReadonlyArray<{ name: string; colorPreset?: string }>).find((label) => label.name === "paid")?.colorPreset)
+    .toBe("LABEL_COLOR_PRESET_RED")
+
+  const labelled = await mail("update_message_labels", { messageId: "m-quote", addLabelIds: ["Label_1"] })
+  expect(labelled.result.structuredContent).toEqual({ messageId: "m-quote", labelIds: ["INBOX", "UNREAD", "Label_1"] })
+  const unknown = await mail("update_message_labels", { messageId: "m-quote", addLabelIds: ["Label_99"] })
+  expect([unknown.result.isError, unknown.result.content[0]?.text]).toEqual([true, "Invalid label: Label_99"])
+
+  const other = await start()
+  expect(other.gmail.labels().map((label) => label.name)).not.toContain("Projects/Alpha")
 })

@@ -72,3 +72,20 @@ Feature: An agent changes the calendar, and nobody is asked first
     And the fake calendar's event "joiner-visit" carries my answer "tentative" with the comment "if the worktop has come"
     And Google mailed "EXTERNAL_ONLY" about the answer to "joiner-visit"
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: An event is added with a video link and a weekly repeat
+    Given I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "call tool google_calendar_create with {\"title\":\"order the worktop\",\"start\":\"2026-08-12T10:00:00\",\"end\":\"2026-08-12T10:30:00\",\"meet\":true,\"repeat\":[\"RRULE:FREQ=WEEKLY;COUNT=4\"]}"
+    Then the Google calendar_create story says "added · order the worktop · 2026-08-12 10:00 · repeats · video link"
+    And the fake calendar's event titled "order the worktop" repeats "RRULE:FREQ=WEEKLY;COUNT=4" with a video link
+    And the fake Google received 1 create_event call
+    And there should be no page errors

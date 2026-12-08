@@ -44,6 +44,8 @@ Feature: An agent files mail, moves it to Trash, and drafts replies
     When I ask the agent "call tool google_mail_untrash with {\"thread\":\"t-delivery\"}"
     Then the Google mail_untrash story says "restored · cabinets delivery"
     And the fake mailbox thread "t-delivery" carries the labels "INBOX"
+    And the fake Google received 1 untrash_thread call
+    And the fake Google received 1 label_thread call
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
@@ -100,4 +102,71 @@ Feature: An agent files mail, moves it to Trash, and drafts replies
     Then the Google mail_bulk story says "label · 1 applied"
     And the fake Google received 1 label_thread call
     And the fake mailbox thread "t-quote" carries the labels "INBOX, UNREAD, Label_1"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Labels are listed, made, put on a thread, and found to exist
+    When I ask the agent "call tool google_mail_labels with {}"
+    Then the Google mail_labels story says "9 labels"
+    When I ask the agent "call tool google_mail_label_create with {\"name\":\"paid\"}"
+    Then the Google mail_label_create story says "made label · paid"
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-delivery\",\"add\":[\"paid\"]}"
+    Then the Google mail_label story says "labelled · cabinets delivery · +paid"
+    And the fake mailbox thread "t-delivery" carries the labels "INBOX, Label_3"
+    When I ask the agent "call tool google_mail_label_create with {\"name\":\"PAID\"}"
+    Then the Google mail_label_create story says "label exists · paid"
+    And the fake Google received 1 create_label call
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A label is renamed and recoloured, and the thread it was on finds it by the new name
+    When I ask the agent "call tool google_mail_label_create with {\"name\":\"paid\"}"
+    Then the Google mail_label_create story says "made label · paid"
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-quote\",\"add\":[\"paid\"]}"
+    Then the fake mailbox thread "t-quote" carries the labels "INBOX, UNREAD, Label_3"
+    When I ask the agent "call tool google_mail_label_update with {\"label\":\"paid\",\"name\":\"invoices\",\"colour\":\"red\"}"
+    Then the Google mail_label_update story says "renamed label · paid → invoices · red"
+    And the fake mailbox's label "invoices" is coloured "LABEL_COLOR_PRESET_RED"
+    And the fake mailbox thread "t-quote" carries the label named "invoices"
+    And the fake Google received 1 update_label call
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: One message of a two-message thread is labelled alone, then the thread write reaches both
+    Given the fake mailbox holds a thread "t-two" with messages "m-two-1" and "m-two-2"
+    When I ask the agent "call tool google_mail_label with {\"message\":\"m-two-1\",\"add\":[\"waiting\"]}"
+    Then the Google mail_label story says "labelled · one message · +waiting"
+    And the fake mailbox's message "m-two-1" carries the labels "INBOX, Label_1"
+    And the fake mailbox's message "m-two-2" carries the labels "INBOX"
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-two\",\"add\":[\"kitchen\"]}"
+    Then the fake mailbox's message "m-two-1" carries the labels "INBOX, Label_1, Label_2"
+    And the fake mailbox's message "m-two-2" carries the labels "INBOX, Label_2"
+    And the fake Google received 1 update_message_labels call
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A thread is starred, unstarred, archived, and brought back to the inbox
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-delivery\",\"add\":[\"starred\"]}"
+    Then the Google mail_label story says "labelled · cabinets delivery · +starred"
+    And the fake mailbox thread "t-delivery" carries the labels "INBOX, STARRED"
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-delivery\",\"remove\":[\"STARRED\"]}"
+    Then the fake mailbox thread "t-delivery" carries the labels "INBOX"
+    When I ask the agent "call tool google_mail_archive with {\"thread\":\"t-delivery\"}"
+    Then the fake mailbox thread "t-delivery" carries the labels "none"
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-delivery\",\"add\":[\"INBOX\"]}"
+    Then the Google mail_label story says "labelled · cabinets delivery · +INBOX"
+    And the fake mailbox thread "t-delivery" carries the labels "INBOX"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Drafts written in Gmail are listed, and a query narrows them
+    When I ask the agent "call tool google_mail_draft with {\"to\":[\"bob@olai.example.com\"],\"subject\":\"order the worktop\",\"body\":\"Please order the worktop for 2026-08-12.\"}"
+    Then the Google mail_draft story says "drafted · order the worktop · to bob@olai.example.com"
+    When I ask the agent "call tool google_mail_draft with {\"reply\":\"m-joiner\",\"body\":\"Yes, the twelfth works.\"}"
+    Then the Google mail_draft story says "drafted · Re: fitting date · to joiner@example.org"
+    When I ask the agent "call tool google_mail_drafts with {}"
+    Then the Google mail_drafts story says "2 drafts"
+    When I ask the agent "call tool google_mail_drafts with {\"query\":\"subject:order\"}"
+    Then the Google mail_drafts story says "1 draft"
+    And the fake Google received 2 list_drafts calls
     And there should be no page errors

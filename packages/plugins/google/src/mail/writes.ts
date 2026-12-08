@@ -1,8 +1,9 @@
 /**
  * MAIL'S WRITES — archive, Trash and back, labels, read and unread, many
  * threads at once, and drafts — over Google's Gmail tools (`label_thread`,
- * `unlabel_thread`, `trash_thread`, `untrash_thread`, `create_draft`,
- * `update_draft`).
+ * `unlabel_thread`, `update_message_labels`, `trash_thread`, `untrash_thread`,
+ * `create_draft`, `update_draft`). A restore is two calls: `untrash_thread`,
+ * then `label_thread` with `INBOX`.
  *
  * Nothing sends mail (`send_message`, `reply` and `forward` are not wrapped),
  * nothing deletes for good, a write refused before it is sent changes nothing,
@@ -17,7 +18,7 @@ import { Effect, Schema } from "effect"
 
 import { isRecord } from "../json.ts"
 import { Refused, type Result } from "../calls.ts"
-import { own, refused, type ToolContext } from "../service.ts"
+import { described, own, refused, type ToolContext } from "../service.ts"
 import { CONTROL, type EnclosureArgs, readEnclosures } from "./enclosures.ts"
 import { ACCEPTS, gmail, labelIdsOf, labels, serialized, type Standing, standing } from "./mailbox.ts"
 import { QUERY, threadId } from "./tools.ts"
@@ -59,11 +60,19 @@ const settled = (plan: Plan, thread: Standing): boolean =>
     : plan.add.every((id) => ids.includes(id)) && !plan.remove.some((id) => ids.includes(id))
   )
 
-/** The Gmail calls a plan makes for one thread: one, or two when a label write both adds and removes. */
+/** The Gmail calls a plan makes for one thread: one, or two when a label write both adds and removes, and two for a restore. */
 const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<void, Refused> =>
   Effect.gen(function*() {
     if (plan.action === "trash") return yield* Effect.asVoid(gmail(context, "trash_thread", { threadId: thread }, ACCEPTS.trash))
-    if (plan.action === "untrash") return yield* Effect.asVoid(gmail(context, "untrash_thread", { threadId: thread }, ACCEPTS.trash))
+    if (plan.action === "untrash") {
+      yield* gmail(context, "untrash_thread", { threadId: thread }, ACCEPTS.trash)
+      // Google's untrash_thread page: leaving Trash is not returning to the inbox.
+      yield* Effect.mapError(
+        gmail(context, "label_thread", { threadId: thread, labelIds: ["INBOX"] }, ACCEPTS.label),
+        (refused) => new Refused(`the thread left Trash, but adding INBOX failed, so it did not reach the inbox: ${refused.reason}`, refused.about),
+      )
+      return
+    }
     if (plan.add.length > 0) yield* gmail(context, "label_thread", { threadId: thread, labelIds: plan.add }, ACCEPTS.label)
     if (plan.remove.length > 0) {
       yield* Effect.mapError(
@@ -77,6 +86,10 @@ const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<v
 const writeOne = (context: ToolContext, action: Action, thread: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> } = {}) =>
   serialized(context, thread, Effect.gen(function*() {
     const plan = yield* planOf(context, action, named)
+    // A restore is for a thread in Trash: any other would only be moved to the inbox.
+    if (action === "untrash" && settled(plan, yield* standing(context, thread))) {
+      return yield* refuse("this thread is not in Trash, so there is nothing to restore")
+    }
     yield* send(context, plan, thread)
     const read = yield* Effect.result(standing(context, thread))
     if (read._tag === "Failure") {
@@ -93,12 +106,25 @@ const writeOne = (context: ToolContext, action: Action, thread: string, named: {
     } as Result
   }))
 
+/** ONE MESSAGE'S LABEL WRITE, answered from Google's answer with no read-back. */
+const labelMessage = (context: ToolContext, message: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> }) =>
+  serialized(context, `message:${message}`, Effect.gen(function*() {
+    const plan = yield* planOf(context, "label", named)
+    const answer = yield* gmail(context, "update_message_labels", {
+      messageId: message,
+      ...(plan.add.length === 0 ? {} : { addLabelIds: plan.add }),
+      ...(plan.remove.length === 0 ? {} : { removeLabelIds: plan.remove }),
+    }, ACCEPTS.messageLabel)
+    const ids = Array.isArray(answer["labelIds"]) ? answer["labelIds"].filter((one): one is string => typeof one === "string") : []
+    return { action: "label", message, labels: labels(context).names(ids), added: plan.added, removed: plan.removed } as Result
+  }))
+
 const threadArgs = Schema.Struct({ thread: threadId })
 const names = Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(Schema.isMinLength(1), Schema.isMaxLength(10))
 const NEVER = " Never deletes mail for good."
 const MANY = " For many threads use google_mail_bulk."
 
-export const BULK_DESCRIPTION = `Apply one action to up to ${BULK_LIMIT} threads in one call: archive, untrash (restore from Trash), read, unread or label. Name them by \`threads\` (ids, applied at once) or by \`query\` (a Gmail query). ` +
+export const BULK_DESCRIPTION = `Apply one action to up to ${BULK_LIMIT} threads in one call: archive, untrash (restore from Trash to the inbox), read, unread or label. Name them by \`threads\` (ids, applied at once) or by \`query\` (a Gmail query). ` +
   "A `query` call without `confirm` writes nothing: it answers how many threads it covers (`matched`), whether the query matches more (`more`), each covered thread with its subject, sender and snippet, and a `confirm` code. " +
   "Show that preview to the person; once they agree, call again with the same arguments plus `confirm`. If the matching threads changed in between, the call is refused and nothing is written. " +
   "A call that writes answers one row per thread, with its subject, its labels before the write, and an `outcome`: applied; unchanged (already in place, so not written); failed, with a `reason`; or skipped, because the run stopped on a failure that is not about one thread, which `stopped` names. " +
@@ -312,22 +338,28 @@ export const writeTools = [
   own({
     name: "mail_untrash",
     title: "Restore a mail thread from Trash",
-    description: "Restore a thread from Gmail's Trash." + NEVER + MANY,
+    description: "Restore a thread from Gmail's Trash to the inbox." + NEVER + MANY,
     schema: threadArgs,
     mutates: true,
     call: (input, context) => writeOne(context, "untrash", input.thread),
   }),
   own({
     name: "mail_label",
-    title: "Label a mail thread",
-    description: "Add or remove existing labels by the name Gmail shows. Supply at least one list; a label that does not exist refuses the whole write before anything is sent, and none is ever created." + MANY + QUERY,
+    title: "Label a mail thread or one message",
+    description: "Add or remove existing labels by the name Gmail shows, on a whole thread or on one message. Supply exactly one of `thread` or `message`, and at least one list; a label that does not exist refuses the whole write before anything is sent, and none is ever created (use google_mail_label_create)." + MANY + QUERY,
     schema: Schema.Struct({
-      thread: threadId,
-      add: Schema.optionalKey(names.annotate({ description: "Existing label names to add, 1 to 10." })),
-      remove: Schema.optionalKey(names.annotate({ description: "Existing label names to remove, 1 to 10." })),
+      thread: Schema.optionalKey(threadId),
+      message: Schema.optionalKey(described("One message's id, from google_mail_thread, to label that message alone.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/))),
+      add: Schema.optionalKey(names.annotate({ description: "Existing label names or ids to add, 1 to 10." })),
+      remove: Schema.optionalKey(names.annotate({ description: "Existing label names or ids to remove, 1 to 10." })),
     }),
     mutates: true,
-    call: (input, context) => writeOne(context, "label", input.thread, input),
+    call: (input, context) =>
+      (input.thread === undefined) === (input.message === undefined)
+        ? Effect.fail(new Refused("supply exactly one of `thread` or `message`"))
+        : input.message === undefined
+          ? writeOne(context, "label", input.thread!, input)
+          : labelMessage(context, input.message, input),
   }),
   own({
     name: "mail_read",
@@ -342,7 +374,7 @@ export const writeTools = [
     title: "Act on many mail threads",
     description: BULK_DESCRIPTION,
     schema: Schema.Struct({
-      action: Schema.Literals(["archive", "untrash", "read", "unread", "label"]).annotate({ description: "archive removes INBOX; untrash restores from Trash; read and unread mark; label adds `add` and removes `remove`." }),
+      action: Schema.Literals(["archive", "untrash", "read", "unread", "label"]).annotate({ description: "archive removes INBOX; untrash restores from Trash to the inbox; read and unread mark; label adds `add` and removes `remove`." }),
       threads: Schema.optionalKey(Schema.Array(threadId).check(Schema.isMinLength(1), Schema.isMaxLength(BULK_LIMIT)).annotate({ description: `Thread ids, 1 to ${BULK_LIMIT}; applied at once. Supply this or query.` })),
       query: Schema.optionalKey(Schema.String.check(Schema.isPattern(/\S/)).annotate({ description: "A Gmail query, passed as written. Supply this or threads." })),
       includeTrash: Schema.optionalKey(Schema.Boolean.annotate({ description: "With query only: include threads in Trash." })),
@@ -374,7 +406,7 @@ export const writeTools = [
     schema: Schema.Struct({
       ...draftFields,
       body: Schema.optionalKey(body),
-      draft: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)).annotate({ description: "The draft's id, from google_mail_draft." }),
+      draft: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)).annotate({ description: "The draft's id, from google_mail_draft or google_mail_drafts." }),
     }),
     mutates: true,
     call: draftUpdate,

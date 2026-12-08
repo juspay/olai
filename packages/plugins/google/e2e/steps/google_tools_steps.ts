@@ -76,6 +76,11 @@ Then("the fake calendar no longer holds the event {string}", async function (thi
   await this.waitUntil(async () => !fakeGoogle(this).calendar.events().some((event) => event.id === id), `the event ${id} to be gone`)
 })
 
+Then("the fake calendar's event titled {string} repeats {string} with a video link", function (this: OlaiWorld, title: string, rule: string) {
+  const event = fakeGoogle(this).calendar.events().find((one) => one.summary === title)
+  assert.deepEqual([event?.recurrence, event?.conferenceData?.videoEntryPoint?.uri], [[rule], "https://meet.google.com/olai-example"])
+})
+
 // ── the tools olai offers ─────────────────────────────────────────────
 
 /** The tools olai's MCP face lists, by name, asked the way an agent asks. */
@@ -108,6 +113,40 @@ const threadLabels = (world: OlaiWorld, thread: string): ReadonlyArray<string> =
 Then("the fake mailbox thread {string} carries the labels {string}", async function (this: OlaiWorld, thread: string, labels: string) {
   const expected = labels === "none" ? [] : labels.split(",").map((one) => one.trim())
   await this.waitUntil(async () => threadLabels(this, thread).join(",") === expected.join(","), `thread ${thread} to carry ${labels}`)
+})
+
+Given("the fake mailbox holds a thread {string} with messages {string} and {string}", function (this: OlaiWorld, thread: string, first: string, second: string) {
+  fakeGoogle(this).gmail.add({
+    id: thread,
+    labelIds: ["INBOX"],
+    messages: [
+      { id: first, subject: "first message", sender: "bob@olai.example.com", toRecipients: ["alice@olai.example.com"], date: "2026-08-12T07:00:00Z", plaintextBody: "first", attachments: [] },
+      { id: second, subject: "second message", sender: "bob@olai.example.com", toRecipients: ["alice@olai.example.com"], date: "2026-08-12T07:05:00Z", plaintextBody: "second", attachments: [] },
+    ],
+  })
+})
+
+/** A message's own labels, as Gmail keeps them: per message, not the thread's union. */
+const messageLabels = (world: OlaiWorld, message: string): ReadonlyArray<string> => {
+  const found = fakeGoogle(world).gmail.threads().flatMap((thread) => thread.messages).find((one) => one.id === message)
+  if (found === undefined) throw new Error(`the fake mailbox holds no message ${message}`)
+  return found.labelIds ?? []
+}
+
+Then("the fake mailbox's message {string} carries the labels {string}", async function (this: OlaiWorld, message: string, labels: string) {
+  const expected = labels === "none" ? [] : labels.split(",").map((one) => one.trim())
+  await this.waitUntil(async () => messageLabels(this, message).join(",") === expected.join(","), `message ${message} to carry ${labels}`)
+})
+
+/** The thread carries the label a person names, by the id the fake's labels hold for it. */
+Then("the fake mailbox thread {string} carries the label named {string}", async function (this: OlaiWorld, thread: string, name: string) {
+  const label = fakeGoogle(this).gmail.labels().find((one) => one.name === name)
+  if (label === undefined) throw new Error(`the fake mailbox holds no label ${name}`)
+  await this.waitUntil(async () => threadLabels(this, thread).includes(label.labelId), `thread ${thread} to carry the label ${name}`)
+})
+
+Then("the fake mailbox's label {string} is coloured {string}", function (this: OlaiWorld, name: string, preset: string) {
+  assert.equal(fakeGoogle(this).gmail.labels().find((one) => one.name === name)?.colorPreset, preset)
 })
 
 Then("the fake mailbox holds {int} draft(s)", function (this: OlaiWorld, count: number) {

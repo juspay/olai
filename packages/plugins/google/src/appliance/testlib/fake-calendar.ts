@@ -49,6 +49,10 @@ export interface FakeEvent {
   readonly start: { readonly dateTime?: string; readonly date?: string; readonly timeZone: string }
   readonly end: { readonly dateTime?: string; readonly date?: string; readonly timeZone: string }
   readonly attendees?: ReadonlyArray<Attendee>
+  /** Google's `recurrence`: `RRULE`, `RDATE` and `EXDATE` strings. */
+  readonly recurrence?: ReadonlyArray<string>
+  /** Google's `conferenceData`, with the video link `addGoogleMeetUrl` makes. */
+  readonly conferenceData?: { readonly videoEntryPoint?: { readonly uri?: string } }
   /** Google's page of the event (`list_events`' "an absolute link to this
    *  event in the Google Calendar Web UI"). The seeded events carry none. */
   readonly htmlLink?: string
@@ -86,12 +90,24 @@ const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 const EVENTS_READ = ["https://www.googleapis.com/auth/calendar", EVENTS, "https://www.googleapis.com/auth/calendar.events.readonly", "https://www.googleapis.com/auth/calendar.readonly"]
 const LIST_READ = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/calendar.calendarlist", "https://www.googleapis.com/auth/calendar.calendarlist.readonly"]
 const WRITE = ["https://www.googleapis.com/auth/calendar", EVENTS]
+const SUGGEST_READ = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.readonly", EVENTS, "https://www.googleapis.com/auth/calendar.events.freebusy", "https://www.googleapis.com/auth/calendar.freebusy"]
+
+/** A local `YYYY-MM-DDTHH:MM:SS` as epoch milliseconds, read as if UTC so no zone shifts it. */
+const instantOf = (local: string): number => Date.parse(`${local.slice(0, 19)}Z`)
+/** ...and back, in the same shape. */
+const localOfInstant = (ms: number): string => new Date(ms).toISOString().slice(0, 19)
+/** `HH:mm` as minutes after midnight. */
+const minutesOfHour = (hour: string): number => {
+  const [h, m] = hour.split(":").map(Number)
+  return (h ?? 0) * 60 + (m ?? 0)
+}
 
 /** The local wall time of a start or end, `YYYY-MM-DDTHH:MM:SS`, for comparing. */
 const localOf = (when: FakeEvent["start"]): string => (when.dateTime ?? `${when.date}T00:00:00`).slice(0, 19)
 
 const text = (value: unknown): string | undefined => typeof value === "string" && value !== "" ? value : undefined
 const number = (value: unknown): number | undefined => typeof value === "number" && Number.isInteger(value) ? value : undefined
+const strings = (value: unknown): ReadonlyArray<string> => Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []
 const emails = (value: unknown): ReadonlyArray<string> =>
   Array.isArray(value) ? value.flatMap((one) => typeof one === "string" ? [one] : typeof one === "object" && one !== null && "email" in one && typeof one.email === "string" ? [one.email] : []) : []
 
@@ -197,6 +213,45 @@ export const makeCalendar = (): FakeCalendar => {
         }
       },
     },
+    suggest_time: {
+      accepts: SUGGEST_READ,
+      plan: (args) => {
+        const start = text(args["startTime"])
+        const end = text(args["endTime"])
+        const guests = emails(args["attendeeEmails"])
+        if (start === undefined || end === undefined) return { run: () => ({ error: "startTime and endTime are required" }) }
+        if (guests.length === 0) return { run: () => ({ error: "attendeeEmails is required" }) }
+        return { run: () => {
+          const duration = Math.max(1, number(args["durationMinutes"]) ?? 30) * 60_000
+          const preferences = typeof args["preferences"] === "object" && args["preferences"] !== null ? args["preferences"] as Record<string, unknown> : {}
+          const opens = text(preferences["startHour"])
+          const closes = text(preferences["endHour"])
+          const skipWeekends = preferences["excludeWeekends"] === true
+          const limit = Math.max(1, number(preferences["pageSize"]) ?? 5)
+          const from = instantOf(start)
+          const until = instantOf(end)
+          const busy = (listOf(PRIMARY) ?? [])
+            .filter((event) => event.status !== "cancelled")
+            .map((event) => [instantOf(localOf(event.start)), instantOf(localOf(event.end))] as const)
+          const timeSlots: Array<{ readonly start: FakeEvent["start"]; readonly end: FakeEvent["start"] }> = []
+          for (let day = Date.parse(`${start.slice(0, 10)}T00:00:00Z`); day < until && timeSlots.length < limit; day += 24 * 60 * 60_000) {
+            const weekday = new Date(day).getUTCDay()
+            if (skipWeekends && (weekday === 0 || weekday === 6)) continue
+            const dayOpens = Math.max(from, day + (opens === undefined ? 0 : minutesOfHour(opens) * 60_000))
+            const dayCloses = Math.min(until, day + (closes === undefined ? 24 * 60 : minutesOfHour(closes)) * 60_000)
+            for (let when = dayOpens; when + duration <= dayCloses && timeSlots.length < limit; when += duration) {
+              const finish = when + duration
+              if (busy.some(([busyStart, busyEnd]) => when < busyEnd && busyStart < finish)) continue
+              timeSlots.push({
+                start: { dateTime: `${localOfInstant(when)}${OFFSET}`, timeZone: ZONE },
+                end: { dateTime: `${localOfInstant(finish)}${OFFSET}`, timeZone: ZONE },
+              })
+            }
+          }
+          return { output: { timeSlots, omittedAttendees: guests.filter((one) => !one.endsWith("@olai.example.com")) } }
+        } }
+      },
+    },
     create_event: {
       accepts: WRITE,
       plan: (args) => {
@@ -219,6 +274,8 @@ export const makeCalendar = (): FakeCalendar => {
               summary,
               ...(text(args["description"]) === undefined ? {} : { description: text(args["description"]) }),
               ...(text(args["location"]) === undefined ? {} : { location: text(args["location"]) }),
+              ...(Array.isArray(args["recurrenceData"]) ? { recurrence: strings(args["recurrenceData"]) } : {}),
+              ...(args["addGoogleMeetUrl"] === true ? { conferenceData: { videoEntryPoint: { uri: "https://meet.google.com/olai-example" } } } : {}),
               organizer: me,
               start: when(startTime),
               end: when(endTime),
@@ -255,6 +312,7 @@ export const makeCalendar = (): FakeCalendar => {
               ...(text(args["summary"]) === undefined ? {} : { summary: text(args["summary"]) as string }),
               ...(text(args["description"]) === undefined ? {} : { description: text(args["description"]) }),
               ...(text(args["location"]) === undefined ? {} : { location: text(args["location"]) }),
+              ...(args["addGoogleMeetUrl"] === true ? { conferenceData: { videoEntryPoint: { uri: "https://meet.google.com/olai-example" } } } : {}),
               start: when(text(args["startTime"]), event.start),
               end: when(text(args["endTime"]), event.end),
               ...(attendees.length > 0 || event.attendees !== undefined ? { attendees } : {}),

@@ -36,10 +36,10 @@ const subjects = (outcome: Parameters<typeof reply>[0]): ReadonlyArray<string> =
   return content.threads.map((thread) => thread.messages[0]!.subject)
 }
 
-test("Mail's read tools are the four, none of them mutating", async () => {
+test("Mail's read tools are the six, none of them mutating", async () => {
   const { tools } = await caller(asMail)
   const reads = tools.filter((each) => each.kind === "surface" && !each.mutates)
-  expect(reads.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_thread", "mail_attachment"])
+  expect(reads.map((each) => each.name)).toEqual(["mail_inbox", "mail_search", "mail_drafts", "mail_thread", "mail_attachment", "mail_labels"])
 })
 
 test("the inbox is Gmail's in:inbox, and unread narrows it to is:unread", async () => {
@@ -59,6 +59,33 @@ test("a search passes Gmail's query as written, and pages with Google's token", 
   expect(content.threads).toHaveLength(3)
   expect(subjects(await call("mail_search", { query: "in:anywhere", max: 3, page: content.nextPageToken }))).toEqual(["fitting date", "old newsletter"])
   expect(storyOf(first)).toEqual({ kind: "mail_search", text: "3 threads" })
+})
+
+test("the drafts list shows what was drafted, narrows by a query, pages, and cuts a long body with the notice", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_draft", { to: ["bob@olai.example.com"], subject: "order the worktop", body: "Please order it." }))
+  reply(await call("mail_draft", { to: ["carol@olai.example.com"], subject: "tiles", body: "Which tiles?" }))
+  const all = reply(await call("mail_drafts"))
+  const drafts = (all as { drafts: ReadonlyArray<{ id: string; subject: string; plaintextBody: string }> }).drafts
+  expect(drafts.map((draft) => [draft.id, draft.subject, draft.plaintextBody])).toEqual([
+    ["d-1", "order the worktop", "Please order it."],
+    ["d-2", "tiles", "Which tiles?"],
+  ])
+  expect(storyOf(all)).toEqual({ kind: "mail_drafts", text: "2 drafts" })
+  const narrowed = reply(await call("mail_drafts", { query: "subject:tiles" }))
+  expect((narrowed as { drafts: ReadonlyArray<{ id: string }> }).drafts.map((draft) => draft.id)).toEqual(["d-2"])
+  const first = reply(await call("mail_drafts", { max: 1 }))
+  expect((first as { drafts: ReadonlyArray<{ id: string }> }).drafts.map((draft) => draft.id)).toEqual(["d-1"])
+  const second = reply(await call("mail_drafts", { max: 1, page: (first as { nextPageToken: string }).nextPageToken }))
+  expect((second as { drafts: ReadonlyArray<{ id: string }> }).drafts.map((draft) => draft.id)).toEqual(["d-2"])
+  expect(one.fake.calls()["list_drafts"]).toBe(4)
+  expect(one.fake.calls()["send_message"]).toBeUndefined()
+
+  const long = "é".repeat(BODY_LIMIT)
+  reply(await call("mail_draft", { to: ["bob@olai.example.com"], subject: "the long one", body: long }))
+  const cut = reply(await call("mail_drafts", { query: "subject:long" }))
+  const [message] = (cut as { drafts: ReadonlyArray<{ plaintextBody: string }> }).drafts
+  expect(message?.plaintextBody).toBe("é".repeat(BODY_LIMIT / 2) + NOTICE)
 })
 
 test("reading a thread answers its messages and the attachments they list", async () => {
