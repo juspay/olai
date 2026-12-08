@@ -95,7 +95,11 @@ export const nowPartHref = (word: string): `/now/${string}` => `/now/${word}`
 /**
  * NOW IS RUNNING — offered by the Now plugin's browser half for as long as it
  * runs, so a component that `needs` it comes and goes with Now: the journal's
- * part, what it hangs on Now's entry, and its **Go to Agenda** row.
+ * part, what it hangs on Now's entry, its **Go to Agenda** row, and chat's
+ * half of the line under the page's heading. A contribution to a seat above
+ * is made from such a component rather than unconditionally: with Now off the
+ * seat is not declared at all, and a contribution left waiting for it reads
+ * as a part of the contributing row that never started.
  */
 export interface NowRunning {}
 export const nowRunning = serviceTag<NowRunning>("dashboard.running")

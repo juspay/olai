@@ -30,9 +30,24 @@
  * door is a press on the ROW and the panel hangs off it: a control that went
  * looking for its own container by class name would be reaching out of its
  * subtree and into the drawing of whatever drew it.
+ *
+ * That element is also what this control FILES in the pane's row index
+ * (`./row-elements.ts`), and what it marks when the row is the selected one.
+ * Both are about the node rather than about the drawing, and both are the
+ * reason a press on a link to a row on this page lands on that row where it
+ * stands instead of opening the outline it lives in (`./focus.ts`'s
+ * `revealNode`): a page that drew rows and filed none would be telling
+ * navigation it holds nothing.
+ *
+ * THE READING THE ROW CAME OUT OF is the HOST'S to provide, around everything
+ * it draws (`../index.ts`'s `pageReadings`): what the ids this node points at
+ * are CALLED is the one thing the `•••`'s **Wait for…** panel needs and an
+ * entry cannot say, and a table derived per row would copy every name for
+ * every row. A pane provides the same contexts to its own descendants
+ * (`./reading.tsx`), so the panel draws the same either way.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import type { DayEntry, PageReading } from "@olai/format"
+import type { DayEntry } from "@olai/format"
 import { type Accessor, createEffect, onCleanup, Show } from "solid-js"
 
 import { WITHIN } from "@olai/web/client/layer.ts"
@@ -49,7 +64,8 @@ import { createMenuDoor } from "./menu/door.ts"
 import { NodeMenu } from "./menu/NodeMenu.tsx"
 import { subjectOfSituated } from "./menu/verbs.ts"
 import { RepeatBadge } from "./RepeatBadge.tsx"
-import { PropertyReading } from "./reading.tsx"
+import { useRowElement } from "./row-elements.ts"
+import { useFocused } from "./focus.ts"
 
 /**
  * WHAT THIS CONTROL NEEDS OF THE ROW IT IS HUNG ON, as classes it writes onto
@@ -68,12 +84,6 @@ export function DatedControl(props: {
   /** The element the host drew this row as — what a finger is held on, and
    *  what the panel hangs off. */
   readonly row: Accessor<HTMLElement | undefined>
-  /** The reading the row came out of: what the ids this node points at are
-   *  called, which is the one thing the **Wait for…** panel needs and an
-   *  entry cannot say. A pane hands its own descendants that table
-   *  (`./reading.tsx`'s `ReadingProvider`); a control drawn on somebody
-   *  else's page is handed it here, and draws the same panel either way. */
-  readonly page: Accessor<PageReading | undefined>
 }) {
   const node = () => props.dated.shows.node
   const blocked = () => props.dated.blocked
@@ -89,6 +99,24 @@ export function DatedControl(props: {
   const go = useGo()
   const routes = useRouter().routes
   const undo = useUndo()
+  /**
+   * THIS ROW IN THE PANE'S INDEX, which is how a press LANDS on it.
+   *
+   * A link to a node the pane already draws selects that row where it stands
+   * rather than opening the node's outline (`./focus.ts`'s `revealNode`, asked
+   * by navigation's reveal), and the index is what "already draws" means. A
+   * host that drew rows and filed none would be telling the pane it holds
+   * nothing: every link, permalink and address-bar reveal to a row on the
+   * screen would navigate away from the page it is already on.
+   *
+   * Filed under the node's id twice — as the record and as what is shown —
+   * because a row collected from all over the set is a record and no
+   * placement, which is the same pair `./DatedRow.tsx` files.
+   */
+  const filed = useRowElement(() => node().id, () => node().id)
+  /** ...and whether this row is the one so selected — said on the host's row,
+   *  in the spelling a dated row's own line says it in. */
+  const isFocused = useFocused()
 
   // THE PHONE'S DOOR, on the host's row — and the two things a POINTER needs
   // of that row, which the kit's line cannot spell: it is the hover group the
@@ -112,17 +140,28 @@ export function DatedControl(props: {
     attached.removeEventListener("pointerdown", menu.hold.onPointerDown)
     attached.removeEventListener("contextmenu", menu.hold.onContextMenu)
     attached.classList.remove(...ROW_MARKS)
+    attached.removeAttribute("data-active")
     attached = undefined
   }
   onCleanup(unhook)
   createEffect(props.row, (line) => {
     unhook()
+    filed(line)
     if (line === undefined) return
     menu.line(line)
     line.addEventListener("pointerdown", menu.hold.onPointerDown)
     line.addEventListener("contextmenu", menu.hold.onContextMenu)
     line.classList.add(...ROW_MARKS)
     attached = line
+  })
+  // THIS IS THE ONE, said on the host's row: a reveal SELECTS a row, and a
+  // reader who followed a link to it has to see which row they landed on. The
+  // attribute rather than a class for the reason `./DatedRow.tsx` writes the
+  // same one on its line — it is a fact about the row, not a treatment.
+  createEffect(() => ({ line: props.row(), active: isFocused(node().id) }), ({ line, active }) => {
+    if (line === undefined) return
+    if (active) line.setAttribute("data-active", "")
+    else line.removeAttribute("data-active")
   })
 
   return (
@@ -169,17 +208,15 @@ export function DatedControl(props: {
           })}
         />
       </div>
-      {/* The panels the `•••` opens, and whatever its writes came to — under
-          the host's reading, which is what the edge panel resolves the ids a
-          node already points at against. */}
-      <PropertyReading page={props.page}>
-        <dates.Panels class={`absolute left-0 top-full ${WITHIN.pop}`} />
-        <Show when={edges.showing()}>
-          <div class={`absolute left-0 top-full ${WITHIN.pop}`}>
-            <edges.Panel />
-          </div>
-        </Show>
-      </PropertyReading>
+      {/* The panels the `•••` opens, and whatever its writes came to. What
+          the edge panel resolves the ids a node already points at against is
+          the reading around this control — the host's, or the pane's. */}
+      <dates.Panels class={`absolute left-0 top-full ${WITHIN.pop}`} />
+      <Show when={edges.showing()}>
+        <div class={`absolute left-0 top-full ${WITHIN.pop}`}>
+          <edges.Panel />
+        </div>
+      </Show>
     </>
   )
 }

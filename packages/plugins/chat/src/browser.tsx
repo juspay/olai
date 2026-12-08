@@ -1,6 +1,6 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
-import { agentLine } from "olai-plugin-dashboard/contract"
+import { agentLine, nowRunning } from "olai-plugin-dashboard/contract"
 import { NowSeat } from "./browser/agents/NowSeat.tsx"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
@@ -231,13 +231,6 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
-    // ...AND ITS PART OF THE NOW PAGE'S LINE, both halves of it: which agent
-    // sorts that page, how its chat stands and its model, and the way into
-    // that chat, whose address is this plugin's own. Chat off, and the page
-    // says no agent is set up (`olai-plugin-dashboard/contract`'s
-    // `agentLine`).
-    yield* (yield* rendererSlots).contribute(agentLine,
-      props => <AgentsProvider value={state.agents}><NowSeat item={props.item} draws={props.draws} /></AgentsProvider>)
     // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
     // chat IS, and it is already on screen as itself — the row's own face.
     // Drawn as a chip as well it is the same fact twice, spelled as machinery
@@ -297,6 +290,27 @@ export const components = {
       // activation installs one — which is what a new context value is.
       body: () => <Show when={roster()} keyed>{agents => <AgentsProvider value={agents}><ChatsThumb reveal={geometry.revealSidebar} /></AgentsProvider>}</Show>,
     })
+  }) }),
+  /** THIS ROW'S PART OF THE NOW PAGE'S LINE, DECLARED — both halves of it:
+   *  which agent sorts that page, how its chat stands and its model, and the
+   *  way into that chat, whose address is this plugin's own
+   *  (`./browser/agents/NowSeat.tsx`).
+   *
+   *  A component of its own, on the service Now stands behind for as long as
+   *  it runs (`olai-plugin-dashboard/contract`'s `nowRunning`), because the
+   *  seat is that page's: with the Now row off there is no page and no
+   *  `agentLine` to sit in, and a contribution made anyway waits in the
+   *  renderer for a location nobody declares — which the tab reads as a part
+   *  of chat that never started. Chat off instead, and the page says no agent
+   *  is set up. The roster is read the way the thumb's is, and keyed for the
+   *  same reason. */
+  now: definePlugin({ name: "now", needs: [nowRunning, rendererSlots], apply: Effect.gen(function*() {
+    yield* nowRunning
+    const renderer = yield* rendererSlots
+    const roster = () => agentReadings()?.agents
+    yield* renderer.contribute(agentLine, props =>
+      <Show when={roster()} keyed>{agents =>
+        <AgentsProvider value={agents}><NowSeat item={props.item} draws={props.draws} /></AgentsProvider>}</Show>)
   }) }),
   /** THE SHELL'S BREAKPOINT, DECLARED — a component of its own, so the chat
    *  page keeps drawing under another layout (`./browser/shell.ts`). Below

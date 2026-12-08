@@ -929,7 +929,8 @@ test("no edge is drawn as a shadow", () => {
 // meanings in this tree and a regex cannot tell them apart honestly:
 //
 //   - a PROP named `title` that is content. `NodeTitle`, `NodeLine`,
-//     `DropRef` and `TrashPage`'s row all take the node's own words under
+//     `DropRef`, `TrashPage`'s row and the journal's Agenda part (handing
+//     outlines' title seat a row's words) all take the node's own words under
 //     that name, which is what the records call them.
 //   - `<iframe title>`, which is a frame's ACCESSIBLE NAME rather than a
 //     tooltip, and is required (`hypertext`).
@@ -945,6 +946,7 @@ test("the title attribute is left only where it is not a tooltip", () => {
   expect(filesSpelling(/\stitle=/)).toEqual([
     "plugins/chat/src/browser/chat/Model.tsx",
     "plugins/hypertext/src/browser/Hypertext.tsx",
+    "plugins/journal/src/browser/agenda/Part.tsx",
     "plugins/outlines/src/browser/Breadcrumbs.tsx",
     "plugins/outlines/src/browser/DatedRow.tsx",
     "plugins/outlines/src/browser/LinkPreview.tsx",

@@ -44,7 +44,7 @@ import { NewOutline, outlineMaking } from "./browser/outline/NewOutline.tsx"
 import { sections } from "olai-plugin-preferences/contract"
 import { referrerMemory } from "olai-plugin-markdown/contract"
 import { backlinksMemory } from "./browser/backlinks/memory.ts"
-import { name, browserState, datedMenus, datedRows, pageView, titles, propertyRoutes, type OutlinesBrowser } from "./index.ts"
+import { name, browserState, datedMenus, datedRows, pageReadings, pageView, titles, propertyRoutes, type OutlinesBrowser } from "./index.ts"
 import { filterBox } from "./contracts/filter-box.ts"
 import { DatedControl } from "./browser/DatedControl.tsx"
 import { FilterBox } from "./browser/filter/Box.tsx"
@@ -54,7 +54,7 @@ import { createDeclared, declaringFailure, createDeclarations, holdDeclarations 
 import { clearNode, focusedNode, revealNode } from "./browser/focus.ts"
 import { nodeHome } from "./browser/home.ts"
 import { createUndo, holdUndo } from "./browser/edit/undoing.ts"
-import { createReadings, holdReadings } from "./browser/reading.tsx"
+import { createReadings, holdReadings, PropertyReading } from "./browser/reading.tsx"
 import { createAir, holdAir } from "./browser/drag/air.ts"
 import { createFields, holdFields } from "./browser/drag/fields.ts"
 
@@ -188,7 +188,7 @@ export const components = {
     yield* slots.contribute(content, {
       matches: route => (route.kind === "plugin" && route.source.kind === "node") || (route.kind === "at" && (route.address === null || route.address.kind === "node" || (served.kindOf(route.address.path) === null || served.claims().byKind.get(served.kindOf(route.address.path)!)?.holds === "nodes"))),
       Page,
-    }, { children: [...Object.values(slotContracts), datedRows, datedMenus, filterBox, pageView, titles, propertyRoutes] })
+    }, { children: [...Object.values(slotContracts), datedRows, datedMenus, filterBox, pageView, pageReadings, titles, propertyRoutes] })
     yield* slots.contribute(linkPreviews, {
       priority: 0,
       matches: route => route.kind === "at" && route.address !== null &&
@@ -201,6 +201,7 @@ export const components = {
     yield* slots.contribute(filterBox, FilterBox)
     yield* slots.contribute(pageView, OutlinePageView)
     yield* slots.contribute(titles, NodeTitle)
+    yield* slots.contribute(pageReadings, PropertyReading)
     yield* slots.contribute(propertyRoutes, meaning => meaning.kind === "document" && served.claims().byKind.get(served.kindOf(meaning.file) ?? "")?.holds === "nodes" ? atFile(meaning.file) : undefined)
   }) }),
   /** The file controls this row draws, DECLARED — a component of its own so a

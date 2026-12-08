@@ -41,12 +41,18 @@
  *
  * ## What a row keeps
  *
- * The kit's line draws the title, the day, the distance and the pill. Three
- * things are this part's and ride the kit's two seats: the trail of ancestors
- * as the quiet second line (a task torn out of its outline still says what it
- * is about), and — in the one control seat — the waiting mark and the `•••`
- * with the row's own verbs, which is outlines' own control over the same node
- * (`olai-plugin-outlines`' `datedMenus`). A held finger on a phone opens it.
+ * The kit's line places the title, the day, the distance and the pill. What
+ * those places HOLD is this part's wherever the kit's own reading of a row is
+ * too plain, and each rides one of the kit's three seats: the title is drawn
+ * by outlines (`olai-plugin-outlines`' `titles`), because a title is markdown
+ * and `#tags` rather than a string — a row written `[Dated target](/#abc123)`
+ * is a link on this page as it is in its outline; the trail of ancestors is
+ * the quiet second line (a task torn out of its outline still says what it is
+ * about); and the control seat holds the waiting mark and the `•••` with the
+ * row's own verbs, which is outlines' own control over the same node
+ * (`olai-plugin-outlines`' `datedMenus`). A held finger on a phone opens it —
+ * and never on the title, which is a link to follow (`./menu/door.ts` leaves
+ * one to the browser).
  */
 import { Spine } from "@olai/widgets/solid"
 import { feltOn, type Item } from "@olai/widgets"
@@ -54,7 +60,9 @@ import type { DayEntry } from "@olai/format"
 import type { PartProps } from "olai-plugin-dashboard/contract"
 import type { Drawn } from "olai-plugin-outlines/page"
 import { filterBox } from "olai-plugin-outlines/filter-box"
-import { datedMenus } from "olai-plugin-outlines/contract"
+import { datedMenus, pageReadings, titles } from "olai-plugin-outlines/contract"
+import { useNarrowed } from "olai-plugin-outlines/filter"
+import { lighting } from "olai-plugin-outlines/filter-values"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { Dynamic } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, Show } from "solid-js"
@@ -140,12 +148,43 @@ export function AgendaPart(props: PartProps) {
       <Show when={control()}>
         {(Control) => (
           <Show when={entries().get(seat.item.id)}>
-            {(dated) => <Dynamic component={Control()} dated={dated()} row={seat.row} page={answer} />}
+            {(dated) => <Dynamic component={Control()} dated={dated()} row={seat.row} />}
           </Show>
         )}
       </Show>
     )
-    return (
+    /**
+     * WHAT THE KIT'S LABEL SEAT HOLDS: the node's TITLE, drawn by whoever
+     * occupies `outlines.title` — markdown and `#tags`, so a task written
+     * `[Dated target](/#abc123)` is the link it was written as here exactly
+     * as it is in the outline it lives in and on the day's own page. The kit
+     * draws words, and a title is not words.
+     *
+     * The query's words are lit in it for the same reason: the box above
+     * narrows these rows, so a row it selected says WHERE the words landed
+     * (`olai-plugin-outlines`' `lighting`). With the outlines row switched
+     * off there is nobody in the seat and the kit draws the title as the text
+     * it is.
+     */
+    const title = () => readLocation(titles)[0]?.value
+    const narrowed = useNarrowed()
+    const Words = (words: { readonly item: Item }) => (
+      <Show when={title()} fallback={<>{words.item.label}</>}>
+        {(Title) => (
+          <Show when={entries().get(words.item.id)}>
+            {(dated) => (
+              <Dynamic
+                component={Title()}
+                title={dated().shows.node.title}
+                from={dated().shows.file}
+                needles={lighting(narrowed, dated().shows.node.id)}
+              />
+            )}
+          </Show>
+        )}
+      </Show>
+    )
+    const Line = () => (
       <Spine
         items={items()}
         today={today()}
@@ -168,8 +207,23 @@ export function AgendaPart(props: PartProps) {
           </Dynamic>
         )}
         dayHref={(date) => router.routes.href(dayRoute(date))}
+        Label={Words}
         Control={Seat}
       />
+    )
+    // THE READING THESE ROWS CAME OUT OF, around the whole line and ONCE
+    // (`olai-plugin-outlines`' `pageReadings`): a title that is nothing but an
+    // address is drawn as the page it names, and the `•••`'s **Wait for…**
+    // panel names what a node already points at — both out of what this
+    // page's ids are called, a table derived per reading rather than per row.
+    //
+    // The line is made INSIDE it — a component rather than an element built
+    // here — because a context is resolved where a component is created.
+    const reading = () => readLocation(pageReadings)[0]?.value
+    return (
+      <Show when={reading()} fallback={<Line />}>
+        {(Reading) => <Dynamic component={Reading()} page={answer}><Line /></Dynamic>}
+      </Show>
     )
   }
 

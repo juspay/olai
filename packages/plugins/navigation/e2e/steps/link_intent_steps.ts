@@ -60,21 +60,24 @@ When("I open the unified {string} link menu", async function(this: OlaiWorld, su
 Then("the unified link menu offers Open in new tab", async function(this: OlaiWorld) {
   await this.wholeWindow().getByRole("menuitem", { name: "Open in new tab", exact: true }).waitFor({ state: "visible" })
 })
+/** THE ROW ITSELF, asked wherever it is drawn: a tree row says it is the one
+ *  with `data-focused`, and a dated row — on a day's page or on the Agenda
+ *  part of **Now**, where a row has no bullet to zoom from — says it with
+ *  `data-active` on its line. Found by the node it shows rather than by a
+ *  link inside it, which is what makes the question the same question on
+ *  every surface. */
 Then("the unified destination row {string} is selected", async function(this: OlaiWorld, id: string) {
-  const links = () => this.frontLane().locator(`a${attr("href", `/zoom/#${encodeURIComponent(id)}`)}`)
-  await this.waitUntil(
-    async () => links().evaluateAll(found => found.some(el => el.closest("[data-node-id]")?.getAttribute("data-focused") === "true" || el.closest("[data-active]") !== null)),
-    "destination row selected",
-  ).catch(async () => {
-    // WHAT IT FOUND, because "the link is not there" and "the row it is in is
-    // not marked" are different failures and the message decided which one
+  const rows = () => this.frontLane().locator(attr("data-node-id", id))
+  const selected = (found: ReadonlyArray<Element>) => found.some(el =>
+    el.getAttribute("data-focused") === "true" || el.hasAttribute("data-active") || el.querySelector("[data-active]") !== null)
+  await this.waitUntil(async () => rows().evaluateAll(selected), "destination row selected").catch(async () => {
+    // WHAT IT FOUND, because "the row is not drawn" and "the row is not
+    // marked" are different failures and the message decided which one
     // somebody went looking for.
-    const seen = await links().evaluateAll(found => found.map(el => {
-      const row = el.closest("[data-node-id]")
-      return `${row?.getAttribute("data-node-id") ?? "no row"}:focused=${row?.getAttribute("data-focused") ?? "-"}`
-    }))
+    const seen = await rows().evaluateAll(found => found.map(el =>
+      `${el.tagName}:focused=${el.getAttribute("data-focused") ?? "-"}:active=${el.hasAttribute("data-active") || el.querySelector("[data-active]") !== null}`))
     const focused = await this.frontLane().locator("[data-node-id][data-focused='true']").evaluateAll(rows => rows.map(row => row.getAttribute("data-node-id")))
-    assert.fail(`no destination row for ${JSON.stringify(id)} is selected — links in rows [${seen.join(", ")}], rows marked focused [${focused.join(", ")}]`)
+    assert.fail(`no destination row for ${JSON.stringify(id)} is selected — rows drawn [${seen.join(", ")}], rows marked focused [${focused.join(", ")}]`)
   })
 })
 Then("the unified destination row {string} is selected in pane {int}", async function(this: OlaiWorld, id: string, pane: number) {

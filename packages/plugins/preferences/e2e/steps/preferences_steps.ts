@@ -1570,13 +1570,24 @@ Then("the plugin {string} has no browser warning", async function (this: OlaiWor
   // afresh on every try, its group and its detail opened: a recovery moves it
   // out of Needs attention into its own group, which starts shut, and a row
   // read through a shut group reads as nothing at all.
-  await this.waitUntil(async () => {
-    try {
-      return !/in this tab/i.test(await (await shownRow(this, plugin)).innerText());
-    } catch {
-      return false;
-    }
-  }, `${plugin}'s browser components to recover`);
+  //
+  // ...AND WHAT IT STILL SAYS travels with the timeout, for the reason the
+  // row's own step gives: the part that did not come back is named in that
+  // sentence, and a failure without it says only that something did not.
+  let said = "";
+  try {
+    await this.waitUntil(async () => {
+      try {
+        said = await (await shownRow(this, plugin)).innerText();
+        return !/in this tab/i.test(said);
+      } catch (error) {
+        said = `unreadable: ${error instanceof Error ? error.message : String(error)}`;
+        return false;
+      }
+    }, `${plugin}'s browser components to recover`);
+  } catch (error) {
+    assert.fail(`${error instanceof Error ? error.message : String(error)}; the row says ${JSON.stringify(said)}`);
+  }
 });
 
 Then("the plugins panel shows no refusal", async function (this: OlaiWorld) {

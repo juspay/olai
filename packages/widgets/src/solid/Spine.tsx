@@ -11,9 +11,9 @@
  * makes the stretches read as one line.
  *
  * The HOST supplies the words and the places: the items, the way to open an
- * address (`Link`), the way to a day's own page (`dayHref`) and whatever
- * control hangs off a row (`Control`). A widget the agent composed hands in no
- * control at all.
+ * address (`Link`), the way to a day's own page (`dayHref`), how a row's
+ * words are SET (`Label`) and whatever control hangs off a row (`Control`). A
+ * widget the agent composed hands in neither of the last two.
  */
 import { Dynamic, type JSX } from "@solidjs/web"
 import { type Accessor, createMemo, createSignal, For, Show } from "solid-js"
@@ -47,6 +47,19 @@ import type { LinkComponent } from "./Line.tsx"
  *  the verbs over a thing belong to the list it came from. */
 export type ControlComponent = (props: { readonly item: Item; readonly row: Accessor<HTMLElement | undefined> }) => JSX.Element
 
+/** How a row's words are SET, where plain text is not what they are — a node's
+ *  title is markdown, and the host that owns that title is the one that can
+ *  draw it. The item rather than the string, so a host may ask its own
+ *  question about the row it came from.
+ *
+ *  A COMPONENT for {@link ControlComponent}'s reason, and absent on a widget
+ *  the agent composed: a label it placed is the words it was given. */
+export type LabelComponent = (props: { readonly item: Item }) => JSX.Element
+
+/** The label as the text it is — what a host with nothing to say about its own
+ *  words gets, and the kit's only reading of a label. */
+const Words: LabelComponent = (props) => <>{props.item.label}</>
+
 /** Which side of now a run of days is on, said once over the run. */
 const BAND: Record<Rung["felt"]["standing"], string> = { late: "Earlier", today: "Today", ahead: "Later" }
 
@@ -69,6 +82,8 @@ export function Spine(props: {
    *  stands among today's rows rather than above them. */
   readonly now?: string
   readonly Control?: ControlComponent
+  /** How a row's words are set, where the host sets them itself. */
+  readonly Label?: LabelComponent
   /** The way to a day's own page, where the host has one. */
   readonly dayHref?: (date: string) => string | undefined
   /** What is said instead of a line when nothing is waiting at all. */
@@ -101,6 +116,7 @@ export function Spine(props: {
               band={one().band}
               Link={props.Link}
               now={props.now}
+              Label={props.Label}
               Control={props.Control}
               dayHref={props.dayHref}
             />
@@ -121,6 +137,7 @@ function Day(props: {
   readonly band: string | undefined
   readonly Link: LinkComponent
   readonly now: string | undefined
+  readonly Label: LabelComponent | undefined
   readonly Control: ControlComponent | undefined
   readonly dayHref: ((date: string) => string | undefined) | undefined
 }) {
@@ -189,6 +206,7 @@ function Day(props: {
                 rung={props.rung}
                 first={index() === 0}
                 Link={props.Link}
+                Label={props.Label}
                 Control={props.Control}
                 dayHref={props.dayHref}
               />
@@ -205,6 +223,7 @@ function Row(props: {
   readonly rung: Rung
   readonly first: boolean
   readonly Link: LinkComponent
+  readonly Label: LabelComponent | undefined
   readonly Control: ControlComponent | undefined
   readonly dayHref: ((date: string) => string | undefined) | undefined
 }) {
@@ -238,7 +257,11 @@ function Row(props: {
             class: "wk-line",
             get children() {
               return <>
-                <span class="wk-label">{props.item.label}</span>
+                {/* The words, SET BY THE HOST where it sets its own — the
+                    seat's default is the label as the text it is, so the
+                    component is read here rather than branched on and no row
+                    draws its words two different ways. */}
+                <span class="wk-label"><Dynamic component={props.Label ?? Words} item={props.item} /></span>
                 <Show when={pill()}>
                   {(said) => (
                     <span class="wk-pill" data-tone={late() ? "alarm" : undefined} data-late={late() ? "" : undefined}>
