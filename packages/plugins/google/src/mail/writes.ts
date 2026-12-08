@@ -73,13 +73,24 @@ const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<v
     }
   })
 
+/** What the agent is told when its write was sent and Google asks before the read back. */
+export const READ_BACK_ASKED = "The write was sent. Google asks the person before olai reads the thread back, so its labels are not shown; the question stands under this call. Do not make this call again."
+
 /** ONE THREAD'S WRITE, answered with the thread's labels after it. */
 const writeOne = (context: ToolContext, action: Action, thread: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> } = {}) =>
   serialized(context, thread, Effect.gen(function*() {
     const plan = yield* planOf(context, action, named)
     yield* send(context, plan, thread)
-    const after = yield* Effect.mapError(standing(context, thread), (refused) =>
-      new Refused(`the write was sent, but the thread could not be read after it; check it before trying again: ${refused.reason}`))
+    // THE READ BACK COMES FROM NO CONVERSATION: if Google asks about it, the
+    // person's answer must not tell the agent to make the call again, which
+    // would send the write twice.
+    const read = yield* Effect.result(standing({ ...context, caller: null }, thread))
+    if (read._tag === "Failure") {
+      const { question, reason } = read.failure
+      if (question !== undefined) return { action, thread, sent: true, added: plan.added, removed: plan.removed, question, said: READ_BACK_ASKED } as Result
+      return yield* Effect.fail(new Refused(`the write was sent, but the thread could not be read after it; check it before trying again: ${reason}`))
+    }
+    const after = read.success
     return {
       action,
       thread,
@@ -119,10 +130,14 @@ interface BulkArgs {
  *  threads not started are skipped. */
 const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
   Effect.gen(function*() {
-    const halt: { reason: string | null } = { reason: null }
+    const halt: { reason: string | null; question?: string } = { reason: null }
     const book = labels(context)
     const failed = (refused: Refused) => {
-      if (refused.about === "all") halt.reason ??= refused.reason
+      if (refused.about === "all" && halt.reason === null) {
+        halt.reason = refused.reason
+        // Google's question stopped the run: the reply names it, so it stands under the call.
+        if (refused.question !== undefined) halt.question = refused.question
+      }
       return { outcome: "failed" as const, reason: refused.reason }
     }
     type Row = { readonly id: string; readonly outcome: "applied" | "unchanged" | "failed" | "skipped"; readonly subject?: string; readonly labels?: ReadonlyArray<string>; readonly reason?: string }
@@ -142,7 +157,7 @@ const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
     const threads = yield* Effect.forEach(ids, one, { concurrency: 4 })
     const counts = { applied: 0, unchanged: 0, failed: 0, skipped: 0 }
     for (const row of threads) counts[row.outcome] += 1
-    return { action: plan.action, threads, counts, stopped: halt.reason }
+    return { action: plan.action, threads, counts, stopped: halt.reason, ...(halt.question === undefined ? {} : { question: halt.question }) }
   })
 
 const summaries = (content: Result) => {

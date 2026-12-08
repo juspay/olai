@@ -1468,19 +1468,20 @@ const completed = (toolCallId: string): void => {
 /** Announce a tool call, run it, and report how it went — the shape a real
  *  agent's `tool_call` / `tool_call_update` pair has. */
 /** The calls a plugin answered by naming a question of its own (the Google
- *  plugin's `{ google: "asked", question }`), by that question's id: told later
- *  that the question was answered, this agent makes that same call again, which
- *  is what a real agent does with "make the same call again". */
+ *  plugin's `question`, on a call Google asked about or a run of many it
+ *  stopped), by that question's id: told later that the question was answered,
+ *  this agent makes that same call again, which is what a real agent does with
+ *  "make the same call again". */
 const askedCalls = new Map<string, { readonly name: string; readonly args: Record<string, unknown> }>()
 
 /** The question a tool's answer names, from its structured content or the JSON in its text. */
 const questionOf = (result: Record<string, unknown>): string | undefined => {
-  const structured = result["structuredContent"] as { readonly google?: unknown; readonly question?: unknown } | undefined
-  if (structured?.google === "asked" && typeof structured.question === "string") return structured.question
+  const structured = result["structuredContent"] as { readonly question?: unknown } | undefined
+  if (typeof structured?.question === "string") return structured.question
   const text = (result["content"] as ReadonlyArray<{ readonly text?: unknown }> | undefined)?.[0]?.text
   try {
-    const parsed = typeof text === "string" ? JSON.parse(text) as { readonly google?: unknown; readonly question?: unknown } : undefined
-    return parsed?.google === "asked" && typeof parsed.question === "string" ? parsed.question : undefined
+    const parsed = typeof text === "string" ? JSON.parse(text) as { readonly question?: unknown } : undefined
+    return typeof parsed?.question === "string" ? parsed.question : undefined
   } catch {
     return undefined
   }

@@ -292,6 +292,24 @@ test("a refusal of one call is not Google refusing the service, and a changed co
   expect(one.google.refusals()).toEqual([])
 })
 
+test("a 503 or a 429 from a tool server is that call's failure and leaves nothing on the line; a 403 still does", async () => {
+  for (const status of [503, 429]) {
+    const one = await start({ fixture: { failing: { calendarmcp: status } } })
+    expect(failure(await run(one.google.call(LIST)))).toStartWith(`Google answered HTTP ${status}`)
+    expect([one.google.refusals(), one.reported]).toEqual([[], []])
+  }
+  const shut = await start({ fixture: { failing: { calendarmcp: 403 } } })
+  await run(shut.google.call(LIST))
+  expect(shut.google.refusals().map((refusal) => refusal.status)).toEqual([403])
+})
+
+test("a question's id is one no other start of the plugin hands out, so an old call never names a new question", async () => {
+  const [first, second] = [await start(), await start()]
+  await run(first.google.call(create(WITH_GUEST)))
+  await run(second.google.call(create(WITH_GUEST)))
+  expect(first.google.current()[0]!.id).not.toBe(second.google.current()[0]!.id)
+})
+
 const KITCHEN = { about: { kind: "node", id: "kitchen" } } as const
 const PLAN = { about: { kind: "note", path: "notes/plan.md" } } as const
 

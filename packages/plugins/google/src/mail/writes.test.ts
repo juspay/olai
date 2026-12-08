@@ -11,10 +11,11 @@ import { join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { Effect } from "effect"
 
-import { storyOf } from "../browser/story.ts"
+import { questionOf, storyOf } from "../browser/story.ts"
 import { asked, refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { mail } from "./index.ts"
+import { READ_BACK_ASKED } from "./writes.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []
@@ -132,6 +133,33 @@ test("a failure that is not about one thread stops the run, and the threads not 
   expect(done["stopped"]).toBe(SAID.noAccount)
   expect(done["counts"]).toEqual({ applied: 0, unchanged: 0, failed: 1, skipped: 4 })
   expect(one.fake.calls()).toEqual({})
+})
+
+const KITCHEN = { about: { kind: "node", id: "kitchen" } } as const
+
+test("a write sent before Google asks about reading the thread back is answered as sent, names the question, and answering it sends nothing again", async () => {
+  const { one, call } = await caller(asMail)
+  one.fake.gmail.askOnEveryRead("t-quote")
+  const sent = reply(await call("mail_label", { thread: "t-quote", add: ["waiting"] }, KITCHEN))
+  const [question] = one.google.current()
+  expect(sent).toEqual({ google: "mail_label", action: "label", thread: "t-quote", sent: true, added: ["waiting"], removed: [], question: question!.id, said: READ_BACK_ASKED })
+  expect(storyOf(sent)).toEqual({ kind: "mail_label", text: "labelled · t-quote · +waiting" })
+  expect(question!.tool).toBe("google_mail_label")
+  expect(one.fake.calls()["label_thread"]).toBe(1)
+  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_ONCE"))
+  // Nobody is told to make the write again: the read back came from no conversation.
+  expect(one.told).toEqual([])
+  expect(one.fake.calls()["label_thread"]).toBe(1)
+})
+
+test("many at once stopped by Google's question names that question, so it stands under the call", async () => {
+  const { one, call } = await caller(asMail)
+  one.fake.gmail.askOnEveryRead("t-quote")
+  const done = reply(await call("mail_bulk", { action: "label", threads: ["t-quote"], add: ["waiting"] }, KITCHEN))
+  const [question] = one.google.current()
+  expect([done["stopped"], done["question"], question!.tool]).toEqual([SAID.askedWillTell, question!.id, "google_mail_bulk"])
+  expect(questionOf(done)).toBe(question!.id)
+  expect(one.fake.calls()["label_thread"]).toBeUndefined()
 })
 
 test("many at once has no Trash: the schema refuses it and nothing is called", async () => {

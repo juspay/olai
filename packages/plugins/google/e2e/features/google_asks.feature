@@ -110,9 +110,13 @@ Feature: Google asks first, and the conversation goes on by itself
     When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
     Then Google's question about "google_calendar_event" stands under the call
     When I open the outline "house.olai"
+    And I open the health popover
     And I choose "Allow once" in the Google header line's panel on the question about "google_calendar_event"
     Then the fake Google received 2 get_event calls
+    And the Google header line's panel is shut
     And the Google header line says "Google alice@olai.example.com" in tone healthy
+    When I press Escape on the health dot
+    Then the health popover is shut
     When I open the "claude" agent on node "kitchen"
     Then the Google calendar_event story says "fitting with the joiner · 2026-08-12 16:00"
     And every call Google asked about says Google asked before it ran

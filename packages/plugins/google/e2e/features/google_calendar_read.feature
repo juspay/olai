@@ -91,7 +91,7 @@ Feature: An agent reads the calendar, and Google's questions wait on the Google 
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: After the plugin restarts, a call Google asked about says so quietly, and asking again brings a new question
+  Scenario: After the plugin restarts, a call Google asked about says so quietly, and a new question stands under the new call only
     Given I open the app
     When I open the plugins panel
     And I press Connect in the Google row
@@ -110,9 +110,10 @@ Feature: An agent reads the calendar, and Google's questions wait on the Google 
     Then the Google line reads connected
     And every call Google asked about says Google asked before it ran
     When I close the plugins panel
-    And I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then Google's question about "google_calendar_event" stands under the call
-    And the fake Google received 2 get_event calls
+    And I ask the agent "call tool google_mail_thread with {\"thread\":\"t-joiner\"}"
+    Then Google's question about "google_mail_thread" stands under the call
+    And the one question under a call is Google's question about "google_mail_thread", and every other call Google asked about says Google asked before it ran
+    And the fake Google received 1 get_event call
     And there should be no page errors
 
   @phone @scratch:google @rows-on:google @google:granted @google-doors

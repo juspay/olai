@@ -1,13 +1,13 @@
 # Google
 
-Connect a Google account to olai once, and the agents in your conversations can use it.
+Connect a Google account once, and the agents in your conversations can use it.
 
 ## Make a Google OAuth client
 
 Google needs an OAuth client of type **Web application**, marked **Use this client for an AI-powered agent**, in a project with eight Google APIs enabled.[^apis] Its redirect address is where you reach olai, followed by `/_olai/google/oauth`.[^redirect]
 
-1. Quickest: Google's one-page **personal mode** setup, which enables the APIs too.[^client]
-2. Or **Create client** under **Google Auth Platform → Clients**: sign-ins end after seven days.[^clients]
+1. Quickest: Google's one-page **personal mode** setup, enabling the APIs too.[^client]
+2. Or **Create client** under **Google Auth Platform → Clients**: for an External app in Testing, sign-ins end after seven days.[^clients]
 
 Put the client id and secret in olai's environment.[^env]
 
@@ -36,7 +36,7 @@ An agent can read, search and change your calendar,[^tools] read, file and draft
 
 ## When Google asks you first
 
-Google may ask you about a call first: the question stands under it, and the health dot turns amber.[^asks] Choose there or from the dot, and the agent goes on by itself.[^carried]
+Google may ask you about a call first: the question stands under it, and the health dot turns amber.[^asks] Choose there or from the dot, and the agent goes on.[^carried]
 
 ## When something goes wrong
 
@@ -84,7 +84,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^carried]: Each call Google asks about is its own question, shown under the call and on the `google` line alike. Your choice is not sent to Google: olai tells the conversation, marked **G**, and the agent makes the same call again, which carries it. **Withdraw** takes a choice back before then. **Dismiss** removes the question and tells the agent the call did not run. **Don't allow** reaches the agent as Google's own sentence. At most twenty wait, until the plugin stops.
 
-[^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes.
+[^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
 [^retry]: A brief outage at Google or on the network keeps your connection, and so does a request Google leaves unanswered for thirty seconds: olai retries by itself after thirty seconds, doubling the wait up to ten minutes. While the old token is still valid the line stays connected and says what it is retrying.
 

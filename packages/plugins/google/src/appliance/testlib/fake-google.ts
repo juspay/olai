@@ -55,6 +55,8 @@ export interface FakeGoogleInput {
   readonly withhold?: ReadonlyArray<string>
   /** Tool servers (by host label, `calendarmcp`) whose MCP API the client's project has not enabled. */
   readonly disabled?: ReadonlyArray<string>
+  /** Tool servers (by host label) answering every call with this HTTP failure, such as 503 or 429. */
+  readonly failing?: Readonly<Record<string, number>>
   /** Tool servers answer as one server-sent event instead of JSON. */
   readonly sse?: boolean
   /** `false`: no always-allow choice is offered, as under an administrator's rule. */
@@ -150,6 +152,7 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     persistent: () => fixture.persistent !== false,
     textOnly: () => fixture.textOnly === true,
     disabled: () => fixture.disabled ?? [],
+    failing: () => fixture.failing ?? {},
   })
 
   const refuses = (said: string): Response =>

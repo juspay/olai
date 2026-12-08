@@ -139,6 +139,8 @@ export interface FakeGmail {
   readonly drafts: () => ReadonlyArray<FakeDraft>
   /** Gmail no longer holds this attachment: the route answers 404 for it. */
   readonly lose: (message: string, attachment: string) => void
+  /** Google asks before every read of this thread, its subject and labels too, as its own rules may. */
+  readonly askOnEveryRead: (thread: string) => void
   /** The attachments route, as `/gmail/v1/users/me/messages/{m}/attachments/{a}`. */
   readonly attachment: (message: string, id: string) => { readonly size: number; readonly data: string } | undefined
   /** The permissions the attachments route accepts. */
@@ -163,6 +165,7 @@ export const makeGmail = (): FakeGmail => {
   const threads = seedThreads()
   const drafts: Array<FakeDraft> = []
   const lost = new Set<string>()
+  const askEvery = new Set<string>()
   const threadOf = (args: Readonly<Record<string, unknown>>) => threads.find((one) => one.id === text(args["threadId"]))
   const missing = { run: () => ({ error: "Requested entity was not found." }) }
   /** A label write: every id must be a label the mailbox has. */
@@ -236,8 +239,10 @@ export const makeGmail = (): FakeGmail => {
         const thread = threadOf(args)
         if (thread === undefined) return missing
         // Only a read of the mail itself asks; a subject and labels do not.
-        if (args["messageFormat"] === "MINIMAL" || args["messageFormat"] === "METADATA_ONLY") return { run: () => ({ output: minimal(thread) }) }
         const sender = thread.messages[0]?.sender ?? ""
+        if (args["messageFormat"] === "MINIMAL" || args["messageFormat"] === "METADATA_ONLY") {
+          return { ...(askEvery.has(thread.id) ? { ask: { message: `**${thread.messages[0]?.subject ?? ""}**  \nFrom ${sender}`, owner: sender, verb: "to read mail from this sender" } } : {}), run: () => ({ output: minimal(thread) }) }
+        }
         return {
           ...(outside(sender) ? { ask: { message: `**${thread.messages[0]?.subject ?? ""}**  \nFrom ${sender}`, owner: sender, verb: "to read mail from this sender" } } : {}),
           run: () => ({ output: fullOf(thread) }),
@@ -325,6 +330,9 @@ export const makeGmail = (): FakeGmail => {
     drafts: () => drafts,
     lose: (message, attachment) => {
       lost.add(`${message}/${attachment}`)
+    },
+    askOnEveryRead: (thread) => {
+      askEvery.add(thread)
     },
     attachment: (messageId, id) => {
       if (lost.has(`${messageId}/${id}`)) return undefined

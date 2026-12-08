@@ -83,6 +83,8 @@ export interface ToolServerOptions {
   readonly textOnly: () => boolean
   /** Tool servers (by host label) whose MCP API the client's project has not enabled. */
   readonly disabled: () => ReadonlyArray<string>
+  /** Tool servers (by host label) answering every call with this HTTP failure, such as 503 or 429. */
+  readonly failing: () => Readonly<Record<string, number>>
 }
 
 /** The API a tool server's host label is, by the name Google's console gives it. */
@@ -206,6 +208,10 @@ export const makeToolServer = (servers: Readonly<Record<string, ToolTable>>, tok
     }
     // AN API THE PROJECT HAS NOT ENABLED: Google refuses every call to it, in
     // its own words, naming the API and where to enable it. The project is invented.
+    const failing = options.failing()[host]
+    if (failing !== undefined) {
+      return json(failing, { error: { code: failing, message: failing === 429 ? "Resource has been exhausted (e.g. check quota)." : "The service is currently unavailable." } })
+    }
     if (options.disabled().includes(host)) {
       const api = API_NAMES[host] ?? host
       return json(403, {

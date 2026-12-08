@@ -1625,7 +1625,7 @@ export interface Tools {
    *
    * `about` is the item the session is seated on: the conversation a call
    * under this bearer comes from. A tool is handed it with each call, in the
-   * open (`@olai/ops`' `Caller`), so a plugin can say something back to the
+   * open (`@olai/ops`' `CalledFrom`), so a plugin can say something back to the
    * conversation that asked; it is forgotten with the ticket.
    *
    * `release` is the session's own teardown, and it is the whole point of the

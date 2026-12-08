@@ -10,7 +10,7 @@
 
 import * as assert from "node:assert"
 
-import { After, Then, When } from "@olai/tests/harness/runner.ts"
+import { After, Given, Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
 import type { Locator } from "@olai/tests/harness/playwright.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
@@ -103,6 +103,25 @@ When("I choose {string} under the call on Google's question about {string}", asy
 
 When("I dismiss Google's question about {string} under the call", async function (this: OlaiWorld, tool: string) {
   await this.press(askedAbout(this, tool).last().locator(attr("data-testid", TESTID.googleDismiss)))
+})
+
+Then("the one question under a call is Google's question about {string}, and every other call Google asked about says Google asked before it ran", async function (this: OlaiWorld, tool: string) {
+  await this.waitUntil(async () => {
+    const blocks = await asked(this).all()
+    const said = await Promise.all(blocks.map(async (block) => {
+      const tools = await block.locator(attr("data-testid", TESTID.googleQuestion)).evaluateAll((all) => all.map((one) => one.getAttribute("data-google-tool")))
+      return tools.length === 0 ? (await block.innerText()).trim() : tools.join(" ")
+    }))
+    return said.filter((one) => one === tool).length === 1 && said.length > 1 && said.every((one) => one === tool || one === ASKED_BEFORE)
+  }, `one question under a call, about ${tool}, and every other call to say ${JSON.stringify(ASKED_BEFORE)}`)
+})
+
+Then("the Google header line's panel is shut", async function (this: OlaiWorld) {
+  await this.page.locator(attr("data-testid", TESTID.googlePanel)).waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+})
+
+Given("the fake Google asks before every read of the thread {string}", function (this: OlaiWorld, thread: string) {
+  fakeGoogle(this).gmail.askOnEveryRead(thread)
 })
 
 Then("every call Google asked about says Google asked before it ran", async function (this: OlaiWorld) {

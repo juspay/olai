@@ -7,7 +7,7 @@
  * matching words.
  */
 
-import { createMemo, Show, type Accessor } from "solid-js"
+import { createEffect, createMemo, Show, type Accessor } from "solid-js"
 
 import type { Bar } from "@olai/plugin-api"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -33,6 +33,11 @@ export function GoogleReadout(props: {
   const open = () => props.questions().length > 0 || props.refusals().length > 0
   const pill = props.app.pill
   const popover = props.app.popover()
+  // NOTHING LEFT TO SHOW, nothing left open: the panel's trigger goes back to
+  // plain text, and a panel left open would hang off a button no longer drawn.
+  createEffect(open, (now) => {
+    if (!now) popover.close()
+  })
   const face = () => (
     <>
       <span class={`${pill.DOT} ${TONE[said().tone].dot}`} data-health={said().tone} aria-hidden="true" />

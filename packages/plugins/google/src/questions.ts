@@ -31,17 +31,20 @@
  *
  * ## Google refusing a service
  *
- * An HTTP refusal from a tool server (an MCP API the client's project has not
- * enabled, a quota, a malformed request), or a 403 from a Google API, is about
- * the service, not the call. It is kept by server, in Google's own words, and
- * published for the Google line, until a call to that server is answered or
- * the connection changes. The call itself is refused with the same words.
+ * A 403 from a tool server (an MCP API the client's project has not enabled, a
+ * quota) or from a Google API is about the service, not the call. It is kept
+ * by server, in Google's own words, and published for the Google line, until a
+ * call to that server is answered or the connection changes. Any other HTTP
+ * failure (a 503, a 429, a malformed request) is that call's alone and leaves
+ * nothing behind. Either way the call is refused with Google's words.
  *
  * ## Tokens
  *
  * The access token comes from the account machine. An answer of HTTP 401 is
  * one refresh and one repeat; a second 401 is a refusal.
  */
+
+import { randomUUID } from "node:crypto"
 
 import { Effect, Semaphore } from "effect"
 
@@ -219,7 +222,6 @@ export const makeGoogle = (inputs: {
   }
   const running = Semaphore.makeUnsafe(CONCURRENT_CALLS)
   let serial = 0
-  let minted = 0
 
   const shown = (): ReadonlyArray<Question> =>
     waiting.map((one) => ({
@@ -285,7 +287,10 @@ export const makeGoogle = (inputs: {
           publish()
           return Effect.fail(new Refused(SAID.tooMany))
         }
-        const id = `q${++minted}`
+        // AN ID NO OTHER QUESTION EVER HAD: a reply stored under an old call
+        // names its question by this id, and after a restart a counter would
+        // hand the same id to another call's question.
+        const id = `q-${randomUUID()}`
         waiting.push({
           id,
           asking,
@@ -301,7 +306,10 @@ export const makeGoogle = (inputs: {
         return Effect.fail(new Refused(asking.caller == null ? SAID.asked : SAID.askedWillTell, "all", id))
       }
       case "rejected":
-        rejectedBy(asking.host, { service: asking.service, status: answer.status, message: answer.message })
+        // ONLY A 403 SAYS THE SERVICE IS CLOSED TO THIS CLIENT (an API not
+        // enabled, a quota): anything else, such as a 503 or a 429, is this
+        // call's failure and leaves nothing behind.
+        if (answer.status === 403) rejectedBy(asking.host, { service: asking.service, status: answer.status, message: answer.message })
         return Effect.fail(new Refused(rejectedSaid(answer.status, answer.message)))
       case "expired":
         return Effect.fail(new Refused(SAID.expired))

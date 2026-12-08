@@ -32,8 +32,10 @@ export const mailStory = (word: string, reply: Record<string, unknown>): Story |
   }
   if (["mail_archive", "mail_trash", "mail_untrash", "mail_label", "mail_read"].includes(word)) {
     const verb = typeof reply["action"] === "string" ? VERBS[reply["action"]] : undefined
-    if (verb === undefined || typeof reply["subject"] !== "string") return null
-    return { kind: word, text: [verb, reply["subject"], word === "mail_label" ? changes(reply) : ""].filter(Boolean).join(" · ") }
+    // A write sent before Google asked about reading the thread back has no subject: its thread's id stands in.
+    const named = typeof reply["subject"] === "string" ? reply["subject"] : reply["sent"] === true && typeof reply["thread"] === "string" ? reply["thread"] : undefined
+    if (verb === undefined || named === undefined) return null
+    return { kind: word, text: [verb, named, word === "mail_label" ? changes(reply) : ""].filter(Boolean).join(" · ") }
   }
   if (word === "mail_bulk") {
     if (typeof reply["action"] !== "string") return null

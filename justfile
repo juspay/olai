@@ -797,7 +797,7 @@ bench: install
 # host-dependent on exactly the loop the README hands developers. The
 # generated file therefore re-spells default.nix's own shape: OLAI_DIST_DIR
 # spelled once, then the fold's `.#plugin-env` sourced — which carries every
-# declared knob (the pins' `-` defaults, the PATH splices, the mail face)
+# declared knob (the pins' `-` defaults, the PATH splices, the Google row's)
 # — so the wrapper defaults read off one manifest rather than three places
 # each writing their own.
 [doc("Create a worktree-local binary wrapper for e2e tests")]
@@ -809,7 +809,7 @@ dev-bin:
     # The wrapper the dev loop's e2e suite spawns: `OLAI_DIST_DIR` answers the
     # built client, every OTHER knob the fold declares is `export
     # VAR="${VAR-default}"` from the same `plugin-env` `serve` and `run`
-    # source. Every declared knob — the ACP adapters' and the mail plugin's
+    # source. Every declared knob — the ACP adapters' and the Google plugin's
     # alike — arrives from the same `plugin-env`.
     plugin_env="$(sh scripts/nix-out.sh .#plugin-env)"
     printf '#!/usr/bin/env bash\n' > "$dir/bin"

@@ -100,3 +100,27 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
     When I open the plugins panel
     Then the Google line asks nothing
     And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: A label sent before Google asks about reading the thread back stands as sent, with the question under it, and is sent once
+    Given the fake Google asks before every read of the thread "t-quote"
+    When I ask the agent "call tool google_mail_label with {\"thread\":\"t-quote\",\"add\":[\"waiting\"]}"
+    Then the Google mail_label story says "labelled · t-quote · +waiting"
+    And Google's question about "google_mail_label" stands under the call
+    When I choose "Allow once" under the call on Google's question about "google_mail_label"
+    Then the fake Google received 1 label_thread call
+    And the fake mailbox thread "t-quote" carries the labels "INBOX, UNREAD, Label_1"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Many at once stopped by Google's question shows it under the call, and answered, the agent goes on
+    Given the fake Google asks before every read of the thread "t-quote"
+    When I ask the agent "call tool google_mail_bulk with {\"action\":\"label\",\"threads\":[\"t-quote\"],\"add\":[\"waiting\"]}"
+    Then the Google mail_bulk story says "label · 1 failed"
+    And Google's question about "google_mail_bulk" stands under the call
+    And the fake Google received 0 label_thread calls
+    When I choose "Allow once" under the call on Google's question about "google_mail_bulk"
+    Then the Google mail_bulk story says "label · 1 applied"
+    And the fake Google received 1 label_thread call
+    And the fake mailbox thread "t-quote" carries the labels "INBOX, UNREAD, Label_1"
+    And there should be no page errors

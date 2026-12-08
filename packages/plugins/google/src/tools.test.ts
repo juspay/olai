@@ -97,7 +97,6 @@ test("a call Google asks about is no failure: the reply names the question and t
   expect(question).toBeDefined()
   expect(first).toEqual({ google: ASKED, question, tool: "google_calendar_create", said: SAID.asked })
   expect(again).toEqual({ google: ASKED, question, tool: "google_calendar_create", said: SAID.waiting })
-  expect(SAID.asked).toContain("Stop here and end your turn")
   expect(one.google.current()).toHaveLength(1)
   expect(one.fake.calendar.events().filter((event) => event.id.startsWith("created-"))).toHaveLength(0)
 })
@@ -111,5 +110,4 @@ test("a call from a conversation is told olai will say there when the person has
     return yield* live.call(undefined as never, { title: "order the worktop" } as never, { about: { kind: "node", id: "kitchen" } })
   })))
   expect(reply).toMatchObject({ google: ASKED, tool: "google_calendar_create", said: SAID.askedWillTell })
-  expect(SAID.askedWillTell).toContain("olai will tell you in this conversation")
 })
