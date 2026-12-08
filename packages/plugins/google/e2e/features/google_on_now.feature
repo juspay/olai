@@ -240,7 +240,6 @@ Feature: Mail and Calendar from Google on the Now page
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: Sorted while Google asks about the inbox search; answered, the mail stands under New since it last looked
     Given the fake Google asks before every search of the mailbox
-    And Now sorts every "off"
     And the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now-calendar"
     Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
