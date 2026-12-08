@@ -131,6 +131,10 @@ import { nativeActivity } from "./native-activity.ts"
  *   plan         ask to leave plan mode, the way the adapter does
  *   permit       ask permission for an ops tool, which needs no person
  *   nameless     ask permission for a tool nothing has named
+ *   read youtube <target>, captions for youtube <target> [in <lang>]
+ *                list olai's tools, ask permission for `youtube_read` or
+ *                `youtube_captions` under its own name, and call it; says
+ *                `<tool> is not offered` when the list lacks it
  *   subagent asks     a SPAWNED agent asks permission mid-run — the request
  *                itself stamped with the `Agent` call it came out of
  *   subagent elicits  the same, as an `AskUserQuestion` elicitation, which
@@ -1906,6 +1910,54 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       ...(typeof version === "string" ? { version } : {}),
     })
     say("```json\n" + JSON.stringify(answer) + "\n```")
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+  // THE YOUTUBE READER, the way a real agent reaches it: it sees only the
+  // tools it was offered, and it asks its client before calling one, so the
+  // turn lists the tools, asks permission under the tool's own name, and
+  // calls only if both say yes. The panel answers olai's own tools by itself.
+  const youtube = /^(read|captions for) youtube (\S+)(?: in (\S+))?$/.exec(mailWords)
+  if (youtube) {
+    const name = youtube[1] === "read" ? "youtube_read" : "youtube_captions"
+    const args = { target: youtube[2], ...(youtube[3] ? { lang: youtube[3] } : {}) }
+    const offered = (await callMcp("tools/list", {}))["tools"] as ReadonlyArray<{ readonly name?: unknown }> | undefined
+    if (!(offered ?? []).some((tool) => tool.name === name)) {
+      say(`${name} is not offered`)
+      reply(id, { stopReason: "end_turn" })
+      return
+    }
+    const toolCallId = `call-${++nextMcpId}`
+    const announced = toolWire.announced("olai", name, args)
+    notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...announced, status: "pending" } })
+    const asked = await request("session/request_permission", {
+      sessionId,
+      toolCall: { toolCallId, title: announced.title ?? name },
+      options: [
+        { kind: "reject_once", name: "Deny", optionId: "reject" },
+        { kind: "allow_once", name: "Allow Once", optionId: "allow" },
+      ],
+    })
+    if (endedCancelled(id)) return
+    const outcome = (asked as { outcome?: { outcome?: string; optionId?: string } })?.outcome
+    const permitted = outcome?.optionId ?? outcome?.outcome ?? "nothing"
+    if (permitted !== "allow") {
+      notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, status: "failed" } })
+      say(`permission: ${permitted}`)
+      reply(id, { stopReason: "end_turn" })
+      return
+    }
+    const result = await callMcp("tools/call", { name, arguments: args })
+    notify("session/update", {
+      sessionId,
+      update: {
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status: result["isError"] === true ? "failed" : "completed",
+        ...toolWire.wrapped(result as unknown as CallToolResult),
+      },
+    })
+    say("permission: allow\n\n```json\n" + JSON.stringify(result) + "\n```")
     reply(id, { stopReason: "end_turn" })
     return
   }

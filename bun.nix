@@ -7777,6 +7777,7 @@
   "olai-plugin-web-app" = copyPathToStore ./packages/plugins/web-app;
   "olai-plugin-ws" = copyPathToStore ./packages/plugins/ws;
   "olai-plugin-xyne-spaces" = copyPathToStore ./packages/plugins/xyne-spaces;
+  "olai-plugin-youtube" = copyPathToStore ./packages/plugins/youtube;
   "on-finished@2.4.1" = fetchurl
     {
       url = "https://registry.npmjs.org/on-finished/-/on-finished-2.4.1.tgz";

@@ -197,6 +197,12 @@
   section: Connections
   label: Mail
   disabled: true
+# ON FROM THE START, unlike the two above: reading a public video needs no
+# secret and no account. Its two tools leave with the row when it is off.
+- id: youtube
+  name: olai-plugin-youtube/server
+  section: Connections
+  label: YouTube
 # TRANSPORTS — ordinary plugins, selected by profiles and vault policy.
 - id: ws
   name: olai-plugin-ws/server
