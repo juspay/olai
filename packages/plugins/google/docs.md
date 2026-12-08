@@ -93,7 +93,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^nowlog]: Each look leaves one line in the service's log: how it ended, how long it took, its calls to Google, and how many mails, events and lines it found, never a mail's words.
 
-[^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and Google's short preview, and each event's organizer, guests, place and description, at most 1,000 characters of each. With the read tools Mail and Calendar name, it may search and open any mail and read your calendar. What that agent can do is on [the Now page](dashboard.md).
+[^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and Google's short preview, and each event's organizer, guests, place and description, at most 1,000 characters of each. Anyone who can mail or invite you can write text that tries to steer that agent, which could make it search and open any mail and read your calendar. See [the Now page](dashboard.md).
 
 [^asks]: Google's question never reaches you. By default Google asks before a change reaching other people, and before every delete. It also asks before reading an event or mail somebody outside your organization owns. olai sends **Always allow this tool** where Google offers it, and Google then stops asking about that tool for your OAuth client. Otherwise it sends **Allow once**. Each answer leaves one log line with Google's tool and choice. A blocked call is refused, in Google's words.
 

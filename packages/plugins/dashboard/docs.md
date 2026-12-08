@@ -43,7 +43,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused. The site draws each widget: [olai.page/widgets](https://olai.page/widgets/).
 
-[^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. After the widgets, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. New means the last sort was not given it. A line whose day is ahead is in no count.
+[^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. After the widgets, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. New means the last sort was not given it. A line whose day is ahead is in no count. Now reads at most fifty lines of each list.
 
 [^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. Until then olai reads every list that often (every `every` with chat off or the page paused), and a list that says it changed at once. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own.
 
