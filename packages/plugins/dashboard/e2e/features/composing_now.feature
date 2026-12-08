@@ -40,7 +40,7 @@ Feature: The agent composes Now from the kit's widgets
     And widget 3 on Now is above widget 4
     And there should be no page errors
 
-  Scenario: Planning the day: a headline, a timeline, and two half lists
+  Scenario: Planning the day: a headline, a timeline down the side, and two half lists
     Given the agent answers Now with "plan-the-day"
     And I open the app
     When I pick "Claude Code" to sort Now
@@ -59,6 +59,30 @@ Feature: The agent composes Now from the kit's widgets
     And widget 1 on Now holds "order the worktop, measure the alcove"
     And widget 1 on Now says "Today"
     And widget 1 on Now says "late"
+    And there should be no page errors
+
+  Scenario: The board: the day across the top, a timeline down the side, the rest in the agent's order
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And Now's top holds "day"
+    And Now's main holds "headline, list, list"
+    And Now's side holds "timeline"
+    And widget 2 on Now is above widget 1
+    And widgets 1 and 5 on Now share a row
+    And widgets 3 and 4 on Now share a row
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone the board is one column: the day as a list, the timeline last
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And widget 2 on Now is above widget 1
+    And widget 3 on Now is above widget 4
+    And widget 4 on Now is above widget 5
     And there should be no page errors
 
   Scenario: Clearing the day: a chat waiting on you that the answer left out is one count above the widgets, and it opens that chat

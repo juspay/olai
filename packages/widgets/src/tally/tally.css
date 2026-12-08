@@ -1,4 +1,8 @@
-.wk-tiles { display: flex; gap: 10px; }
-.wk-tile { flex: 1; min-width: 0; border: 1px solid var(--wk-rule, #dbdbd4); border-radius: var(--wk-radius, 8px); padding: 10px 12px; }
-.wk-count { display: block; font-size: var(--wk-size-count, 1.7rem); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+/* Number tiles: each a small box of its own; one whose items are all late
+ * wears the alarm ink. */
+.wk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 14px; }
+.wk-tile { min-width: 0; border: 1px solid var(--wk-rule, #dbdbd4); border-radius: var(--wk-radius-box, 8px); padding: 10px 16px; background: var(--wk-card, transparent); box-shadow: var(--wk-shadow, none); }
+.wk-tile[data-tone="alarm"] { border-color: color-mix(in srgb, var(--wk-alarm, #c0313f) 35%, var(--wk-rule, #dbdbd4)); background: color-mix(in srgb, var(--wk-alarm, #c0313f) 9%, var(--wk-card, transparent)); }
+.wk-tile[data-tone="alarm"] .wk-count { color: var(--wk-alarm, #c0313f); }
+.wk-count { display: block; font-size: var(--wk-size-count, 1.7rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .wk-caption { font-size: var(--wk-size-small, 0.75rem); color: var(--wk-ink-quiet, #5d5f57); }

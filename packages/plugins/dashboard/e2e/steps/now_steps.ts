@@ -127,6 +127,27 @@ Then("the line {string} on Now links to {string}", async function (this: OlaiWor
   assert.strictEqual(await line.getAttribute("href"), href);
 });
 
+/** THE PLAIN LISTS ARE CARDS, and a card as wide as the pane fits beside
+ *  another: read off where the first two are. */
+const listsOn = async (world: OlaiWorld) => {
+  const lists = world.wholeWindow().locator(`${NOW_PAGE} ${NOW_SOURCE}`);
+  await lists.nth(1).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const one = await lists.nth(0).boundingBox();
+  const two = await lists.nth(1).boundingBox();
+  assert.ok(one && two, "two plain lists to be drawn");
+  return { one, two };
+};
+Then("Now's lists stand side by side", async function (this: OlaiWorld) {
+  const { one, two } = await listsOn(this);
+  assert.strictEqual(Math.round(one.y), Math.round(two.y), "the two lists to start on one line");
+  assert.ok(two.x > one.x + one.width - 1, "the second list to stand right of the first");
+});
+Then("Now's lists stand one above the other", async function (this: OlaiWorld) {
+  const { one, two } = await listsOn(this);
+  assert.ok(two.y >= one.y + one.height - 1, "the second list to start under the first");
+  assert.strictEqual(Math.round(one.x), Math.round(two.x), "the two lists to share a left edge");
+});
+
 Then("no line on Now says {string}", async function (this: OlaiWorld, detail: string) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(

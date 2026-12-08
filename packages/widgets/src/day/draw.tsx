@@ -75,4 +75,4 @@ export const drawnDay = defineDrawing<DayView>(day.kind, (props) => {
       </div>
     </div>
   )
-})
+}, "top")

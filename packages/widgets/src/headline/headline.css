@@ -1,1 +1,2 @@
-.wk-headline { margin: 0; font-size: var(--wk-size-lead, 1.2rem); line-height: 1.45; }
+/* The agent's sentence: the one tinted card of the board. */
+.wk-headline { margin: 0; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--wk-accent, #2f6f4f) 22%, var(--wk-rule, #dbdbd4)); border-radius: var(--wk-radius-box, 8px); background: color-mix(in srgb, var(--wk-accent, #2f6f4f) 7%, var(--wk-card, transparent)); box-shadow: var(--wk-shadow, none); font-size: var(--wk-size-lead, 1.2rem); font-weight: 500; line-height: 1.32; letter-spacing: -0.01em; text-wrap: pretty; }

@@ -11,4 +11,4 @@ export const drawnTimeline = defineDrawing<TimelineView>(timeline.kind, (props) 
   <div class="wk-box">
     <Show when={props.view.title}>{(title) => <h2 class="wk-title">{title()}</h2>}</Show>
     <Spine items={props.view.items} today={props.view.today} Link={props.Link} />
-  </div>)
+  </div>, "side")

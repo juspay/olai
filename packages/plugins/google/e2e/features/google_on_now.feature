@@ -43,6 +43,17 @@ Feature: Mail and Calendar from Google on the Now page
     And the fake Google received 1 search_threads call
     And the fake Google received 2 get_thread calls
     And the fake Google received 1 list_events call
+    And Now's lists stand side by side
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Narrowed to a phone's width, Now's lists are one above the other
+    When I flip the preference "plugin-google-now"
+    And I press Escape on the preferences
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When the desktop window narrows to 390 pixels
+    Then Now's lists stand one above the other
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
