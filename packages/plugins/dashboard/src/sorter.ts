@@ -21,7 +21,7 @@ import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
 import { Deferred, Effect, Schema } from "effect"
 
 import { NOTE } from "./index.ts"
-import { type ReadSource, shownOf, sourceOf } from "./lines.ts"
+import { drawnOf, type ReadSource, sourceOf } from "./lines.ts"
 import { comingUp, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
 import { clockOf, localDay } from "./reading.ts"
@@ -31,7 +31,7 @@ import { type Now } from "./wire.ts"
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
 /** How many presses the sorter remembers the answers of. */
-export const PRESSES_KEPT = 16
+const PRESSES_KEPT = 16
 export const NOTE_ITEM = { kind: "note" as const, path: NOTE }
 
 export const SAID = {
@@ -200,7 +200,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return {
       version,
       read,
-      sources: sources.map(shownOf),
+      sources: sources.map(drawnOf),
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
       sorting: run?.at ?? null,

@@ -61,7 +61,7 @@ export default definePlugin({
     )
     /** Settles once a connection newer than `epoch` stands and a question can
      *  reach the server; never, if this activation ends first. */
-    const nextConnection = (epoch: unknown): Promise<void> => {
+    const nextConnection = (epoch: number): Promise<void> => {
       const { promise, resolve } = Promise.withResolvers<void>()
       runWithOwner(null, () => createRoot((dispose) => {
         waits.add(dispose)

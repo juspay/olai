@@ -37,12 +37,13 @@
 import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
-import { isRecord } from "../json.ts"
+import type { Held } from "../connection.ts"
+import type { NowList } from "../now.ts"
 import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
-import { arrivalsOf } from "./arrivals.ts"
+import { arrivalsOf, messagesOf, newestOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
-import { capped } from "./tools.ts"
+import { capped, wholeThread } from "./tools.ts"
 
 /** The olai tool name Now's own calls go under, so its question is its own. */
 export const NOW_MAIL = "google_now_mail"
@@ -80,11 +81,8 @@ export const threadPage = (address: string | undefined, thread: string): string 
 
 /** The newest message's plain text, or `null`. */
 const textOf = (thread: Readonly<Record<string, unknown>>): string | null => {
-  const messages = (Array.isArray(thread["messages"]) ? thread["messages"] : []).filter(isRecord)
-  const newest = messages
-    .filter((one) => typeof one["date"] === "string")
-    .sort((a, b) => String(b["date"]).localeCompare(String(a["date"])))[0] ?? messages.at(-1)
-  const text = newest?.["plaintextBody"]
+  const messages = messagesOf(thread)
+  const text = (newestOf(messages) ?? messages.at(-1))?.["plaintextBody"]
   return typeof text === "string" && text.trim() !== "" ? capped(text) : null
 }
 
@@ -105,7 +103,7 @@ export const mailLook = (deps: {
      *  look reads on. A refusal of the call itself is that thread's alone,
      *  except after a choice, where it is **Don't allow**. */
     const read = (thread: string, chosen: boolean) =>
-      Effect.map(Effect.result(ask("get_thread", { threadId: thread, messageFormat: "FULL_CONTENT" })), (answer): boolean => {
+      Effect.map(Effect.result(ask("get_thread", wholeThread(thread))), (answer): boolean => {
         const date = dateOf.get(thread)
         if (answer._tag === "Success") {
           if (date !== undefined) mine.texts.set(thread, { date, text: textOf(answer.success) })
@@ -175,3 +173,17 @@ export const mailLook = (deps: {
     })
     return { items, ...(typeof found["nextPageToken"] === "string" ? { rest: MORE_MAIL } : {}) }
   })
+
+/** NOW'S MAIL LIST, as `../now.ts` takes a list: its name, heading, order,
+ *  the page its last line opens, and the look over this connection's own. */
+export const mailList = (deps: {
+  readonly google: Pick<Google, "call" | "fate" | "leave">
+  readonly held: Held
+  readonly address: () => string | undefined
+}): NowList => ({
+  list: "mail",
+  said: mail.label,
+  order: 30,
+  href: INBOX_PAGE,
+  look: mailLook({ google: deps.google, held: () => deps.held.get("now.mail.held", mailHeld), address: deps.address }),
+})

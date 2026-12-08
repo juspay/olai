@@ -1,14 +1,15 @@
 /**
- * THE ALERT ON NEW MAIL, AS A SCENARIO DRIVES IT — the poll setting, a
- * conversation's switch, the mark on disk, mail arriving in the fake's
- * mailbox, and the digests the alert rings a conversation with.
+ * THE ALERT ON NEW MAIL, AS A SCENARIO DRIVES IT — a conversation's switch,
+ * the mark on disk, mail arriving in the fake's mailbox, and the digests the
+ * alert rings a conversation with. The poll setting is the Google setting
+ * step's (`./google_now_steps.ts`).
  */
 
 import * as assert from "node:assert"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
-import { Given, Then, When } from "@olai/tests/harness/runner.ts"
+import { Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/web/testlib"
 
@@ -16,24 +17,7 @@ import { TESTID } from "../../src/testids.ts"
 import { fakeGoogle } from "./google_connect_steps.ts"
 
 const SWITCH = selector(TESTID.googleWakeSwitch)
-const SETTINGS = "_olai/Settings.olai"
 const rang = (world: OlaiWorld) => world.chat('[data-rang-by="google"]')
-
-/** ONE GOOGLE SETTING, written to the plugin's row of `_olai/Settings.olai`
- *  the way the preferences keep it, every other setting left as it is. A
- *  changed setting restarts the plugin, which reconnects from the stored
- *  sign-in. */
-export const writeGoogleSetting = (world: OlaiWorld, key: string, value: string): void => {
-  const nodes = existsSync(join(world.scratch(), SETTINGS)) ? [...world.servedNodes(SETTINGS)] : []
-  const google = nodes.find((node) => node.title === "google")
-  if (google) google.custom = { ...(google.custom as object), [key]: value }
-  else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", [key]: value } })
-  world.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
-}
-
-Given("the Google mail alert looks every {string}", function (this: OlaiWorld, poll: string) {
-  writeGoogleSetting(this, "poll", poll)
-})
 
 const flip = async (world: OlaiWorld, on: boolean) => {
   const button = world.chat(SWITCH)

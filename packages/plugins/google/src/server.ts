@@ -39,18 +39,18 @@ import { openSaved } from "./saved.ts"
 import { openMemory } from "./local.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost as post } from "./post.ts"
-import { makeGoogle, type Met, type Refused } from "./questions.ts"
+import { makeGoogle, type Refused } from "./questions.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
 import { Config, pollMillis } from "./settings.ts"
 import { calendar } from "./calendar/index.ts"
-import { calendarLook, WEEK_PAGE } from "./calendar/now.ts"
+import { calendarList } from "./calendar/now.ts"
 import { mail } from "./mail/index.ts"
 import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
-import { INBOX_PAGE, mailHeld, mailLook } from "./mail/now.ts"
+import { mailList } from "./mail/now.ts"
 import { type NowList, nowLists } from "./now.ts"
 import { makeTools } from "./tools.ts"
-import { type Account, faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
+import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
 export { Config } from "./settings.ts"
@@ -124,7 +124,7 @@ export default definePlugin({
       paint: (next) => {
         account.paint(next)
         connectionSeen(memory.current()?.connectedAt)
-        standingSeen(next)
+        if (now?.moved(next) === true) run(now.changed)
       },
       warn,
     })
@@ -145,33 +145,14 @@ export default definePlugin({
     // what this activation holds for the connection.
     const lists: ReadonlyArray<NowList> = config.now
       ? [
-        ...(services.includes(mail)
-          ? [{
-            list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, service: mail.label,
-            look: mailLook({ google: calls, held: () => held.get("now.mail.held", mailHeld), address: () => memory.current()?.address ?? undefined }),
-          }]
-          : []),
-        ...(services.includes(calendar)
-          ? [{
-            list: "calendar", said: "Calendar", order: 40, href: WEEK_PAGE, service: calendar.label,
-            look: calendarLook({ google: calls, held: () => held.get("now.calendar.held", (): Met => ({ question: null })) }),
-          }]
-          : []),
+        ...(services.includes(mail) ? [mailList({ google: calls, held, address: () => memory.current()?.address ?? undefined })] : []),
+        ...(services.includes(calendar) ? [calendarList({ google: calls, held })] : []),
       ]
       : []
     const now = lists.length === 0
       ? undefined
       : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, account: machine.current, warn, lists })
     const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, forgotten: now?.changed ?? Effect.void, run })
-    /** The account's standing as the lists care about it: whether there is
-     *  one, and whether olai is waiting out a failure. */
-    const standingOf = (one: Account): string => `${one.status}:${one.retrying}`
-    let standing = standingOf(machine.current())
-    const standingSeen = (next: Account): void => {
-      if (standingOf(next) === standing) return
-      standing = standingOf(next)
-      if (now !== undefined) run(now.changed)
-    }
 
     yield* surfaces.register({
       surface,

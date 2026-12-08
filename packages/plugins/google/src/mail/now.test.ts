@@ -277,7 +277,7 @@ const onNow = async (first: Session) => {
     held,
     account: () => present ? { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS } : GOOGLE_UNCONNECTED,
     warn: () => undefined,
-    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, service: mail.label, look: (day) => Effect.ensuring(look(day), Effect.sync(() => { looks++ })) }],
+    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, look: (day) => Effect.ensuring(look(day), Effect.sync(() => { looks++ })) }],
   }).pipe(Scope.provide(scope)))
   return {
     read: () => Effect.runSync(sources[0]!.read(DAY)),

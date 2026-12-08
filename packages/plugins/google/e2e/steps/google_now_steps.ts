@@ -10,20 +10,29 @@
  */
 
 import * as assert from "node:assert"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 
 import { Given, Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { isoDayOf } from "@olai/web/testlib"
 
-import { writeGoogleSetting } from "./google_alert_steps.ts"
 import { fakeGoogle } from "./google_connect_steps.ts"
 
 const ME = "alice@olai.example.com"
 const ZONE = "Europe/Zurich"
+const SETTINGS = "_olai/Settings.olai"
 
+/** ONE GOOGLE SETTING, written to the plugin's row of `_olai/Settings.olai`
+ *  the way the preferences keep it, every other setting left as it is. A
+ *  changed setting restarts the plugin, which reconnects from the stored
+ *  sign-in. */
 Given("the Google setting {string} is {string}", function (this: OlaiWorld, key: string, value: string) {
-  writeGoogleSetting(this, key, value)
+  const nodes = existsSync(join(this.scratch(), SETTINGS)) ? [...this.servedNodes(SETTINGS)] : []
+  const google = nodes.find((node) => node.title === "google")
+  if (google) google.custom = { ...(google.custom as object), [key]: value }
+  else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", [key]: value } })
+  this.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
 })
 
 /** THE SCRIPTED AGENT'S ANSWER for Now's next sort, from this plugin's own

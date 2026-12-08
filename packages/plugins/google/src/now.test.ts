@@ -48,7 +48,7 @@ const bench = async (look: NowList["look"], over: { readonly account?: () => Acc
     held,
     account: over.account ?? (() => CONNECTED),
     warn: (line) => { warned.push(line) },
-    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", service: "Mail", look }],
+    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", look }],
   }).pipe(Scope.provide(scope)))
   return {
     lists,

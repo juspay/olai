@@ -36,12 +36,12 @@ import type { Account } from "./wire.ts"
 export interface NowList {
   /** The list's name, its key on Now being `google.<list>`. */
   readonly list: string
+  /** The heading, which is also the service's word a refusal names it with
+   *  (`Mail`). */
   readonly said: string
   readonly order: number
   /** Where the whole list is: the address the list's last line opens. */
   readonly href: string
-  /** The service the list reads, in the words a refusal names it with (`Mail`). */
-  readonly service: string
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It never
    *  waits on the person. */
   readonly look: (day: string) => Effect.Effect<AttentionReading, Refused>
@@ -53,7 +53,14 @@ export interface NowLists {
    *  went, broke or healed. Says every list changed, and looks again whatever
    *  `poll` says. */
   readonly changed: Effect.Effect<void>
+  /** Whether the account `next` came, went, broke or healed since the last
+   *  one seen, which is when {@link changed} is due; takes note of it. */
+  readonly moved: (next: Account) => boolean
 }
+
+/** The account as the lists care about it: whether there is one, and
+ *  whether olai is waiting out a failure. */
+const stateOf = (account: Account): string => `${account.status}:${account.retrying}`
 
 /** One list's standing for one connection. */
 interface Standing {
@@ -96,6 +103,7 @@ export const nowLists = (deps: {
     const wake = Queue.offer(wakes, undefined)
     const millis = (): number => Date.parse(clock.now())
     const present = (): boolean => account().status !== "absent"
+    let seen = stateOf(account())
 
     const lanes = yield* Effect.forEach(deps.lists, (list) =>
       Effect.gen(function*() {
@@ -135,7 +143,7 @@ export const nowLists = (deps: {
               warned = false
               const next = answer._tag === "Success"
                 ? answer.success
-                : mine.reading ?? { items: [unreadLine(list.said, mendOf(answer.failure, account(), list.service))] }
+                : mine.reading ?? { items: [unreadLine(list.said, mendOf(answer.failure, account(), list.said))] }
               const moved = JSON.stringify(next) !== JSON.stringify(mine.reading)
               mine.reading = next
               mine.day = day
@@ -158,5 +166,13 @@ export const nowLists = (deps: {
 
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(wakes), Effect.forEach(lanes, (lane) => lane.refresh, { discard: true }))))
 
-    return { changed: Effect.andThen(Effect.forEach(lanes, (lane) => lane.again, { discard: true }), wake) }
+    return {
+      changed: Effect.andThen(Effect.forEach(lanes, (lane) => lane.again, { discard: true }), wake),
+      moved: (next) => {
+        const state = stateOf(next)
+        if (state === seen) return false
+        seen = state
+        return true
+      },
+    }
   })

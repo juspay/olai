@@ -23,7 +23,7 @@ const atOf = (at: string): string => {
 
 /** A line as the plugin read it: the page's line and, for the sorting agent
  *  alone, the item's body. Only the agent's message reads `body`
- *  (`./message.ts`); {@link shownOf} is what everyone else is handed. */
+ *  (`./message.ts`); {@link drawnOf} is what everyone else is handed. */
 export type ReadLine = Line & { readonly body?: string }
 export type ReadSource = Omit<Source, "items"> & { readonly items: ReadonlyArray<ReadLine> }
 
@@ -54,7 +54,7 @@ export const sourceOf = (
 
 /** A source as the page and every outside reader receive it: the same lines
  *  with no body. A source none of whose lines has one is handed on as it is. */
-export const shownOf = (source: ReadSource): Source =>
+export const drawnOf = (source: ReadSource): Source =>
   source.items.every((line) => line.body === undefined)
     ? source
     : { ...source, items: source.items.map(({ body: _body, ...line }) => line) }
