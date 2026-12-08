@@ -20,7 +20,8 @@
  * reading lives in the activation's `Held`, so Disconnect or a new connection
  * forgets it with the labels and the questions. A refresh still running for
  * the old connection writes into what was forgotten, never into the new one.
- * {@link NowLists.forgotten} then says every list changed and wakes the fiber.
+ * {@link NowLists.changed} then says every list changed and wakes the fiber,
+ * as it does when an account arrives or leaves.
  */
 
 import type { Attention, AttentionReading, Clock } from "@olai/plugin-api/services"
@@ -41,8 +42,10 @@ export interface NowList {
 }
 
 export interface NowLists {
-  /** The connection changed and its readings were forgotten: say so, and look again. */
-  readonly forgotten: Effect.Effect<void>
+  /** What the lists read may have moved with no look of theirs: the
+   *  connection changed and its readings were forgotten, or an account came
+   *  or went. Says every list changed, and looks again. */
+  readonly changed: Effect.Effect<void>
 }
 
 /** One list's standing for one connection. */
@@ -116,5 +119,5 @@ export const nowLists = (deps: {
 
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(wakes), Effect.forEach(lanes, (lane) => lane.refresh, { discard: true }))))
 
-    return { forgotten: Effect.andThen(Effect.forEach(lanes, (lane) => lane.changed, { discard: true }), wake) }
+    return { changed: Effect.andThen(Effect.forEach(lanes, (lane) => lane.changed, { discard: true }), wake) }
   })

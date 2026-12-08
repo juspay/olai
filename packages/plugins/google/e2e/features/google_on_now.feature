@@ -1,0 +1,174 @@
+Feature: Mail and Calendar from Google on the Now page
+
+  With the Google setting `now` on, Now lists the unread inbox threads under
+  **Mail** and the events of today and the six days after under **Calendar**,
+  and the agent that sorts the page is handed each mail's text and each
+  event's. The fake Google's inbox has two unread threads from inside
+  (`worktop quote`, `kitchen plans`); today's two events are put in its
+  calendar, one of them an invitation from outside alice has not answered.
+  Reading mail from a sender outside `olai.example.com` asks first, and Now
+  asks one such question at a time.
+
+  Background:
+    Given the fake calendar holds today's events
+    And I open the app
+    When I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line reads connected
+    When I close the plugins panel
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: With the switch off, Now has no Mail and no Calendar, and olai asks Google nothing
+    When I open the address "/"
+    Then Now says "Nothing needs you right now."
+    And Now has no heading "Mail"
+    And Now has no heading "Calendar"
+    And the fake Google received no calls at all
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Switched on, Now lists the unread mail and today's events, and marks the invitation
+    When I flip the preference "plugin-google-now"
+    Then file "_olai/Settings.olai" has namespace "google" setting "now" as "yes"
+    When I press Escape on the preferences
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And the line "worktop quote" on Now says "bob@olai.example.com"
+    And the line "kitchen plans" on Now says "carol@olai.example.com"
+    And the line "worktop quote" on Now links to "https://mail.google.com/mail/u/alice%40olai.example.com/#inbox/t-quote"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And the line "measure the kitchen" on Now says "house"
+    And the line "fitting with the joiner" on Now is marked "notice"
+    And the line "fitting with the joiner" on Now says "invitation from joiner@example.org"
+    # One look: the inbox once, each thread's text once, the week once.
+    And the fake Google received 1 search_threads call
+    And the fake Google received 2 get_thread calls
+    And the fake Google received 1 list_events call
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Sorted, the Now chat's message holds the mail's text and the event's, and the page draws neither
+    Given the Google setting "now" is "yes"
+    And the agent answers Now with "google-on-now"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    # The restart the setting made has redialled the tab's connection; a page
+    # opened after it sorts on a connection that stays.
+    When I open the address "/"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And widget 1 on Now holds "worktop quote, fitting with the joiner"
+    And the Now page does not say "The quote for the worktop is attached."
+    And the Now page does not say "Bring the worktop template."
+    When I read Now from a terminal
+    Then the terminal was given the line "worktop quote" and not the words "The quote for the worktop is attached."
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    Then the chat shows my message "label: worktop quote | detail: bob@olai.example.com"
+    And the chat shows my message "body: The quote for the worktop is attached."
+    And the chat shows my message "Place: house. Bring the worktop template."
+    And there should be no page errors
+
+  # Now looks at Google every time the page reads it here (`poll` 1ms).
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Mail from outside waits on one question of Now's, and Allow once hands its text to the agent
+    Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
+    And the Google setting "poll" is "1ms"
+    And the Google setting "now" is "yes"
+    And the agent answers Now with "google-on-now"
+    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
+    And the line "fitting date" on Now says "joiner@example.org"
+    And the Google header line says "Google asks · 1" in tone notice
+    When I open the plugins panel
+    Then the Google line asks about "google_now_mail" with the choices "Allow once | Always allow for this owner | Always allow this tool | Don't allow"
+    # A second sender from outside, while the first question waits: no second question.
+    When the fake mailbox receives thread "t-tiles" titled "tile samples" from "tiler@example.org" at "2026-08-12T10:30:00Z" saying "The tile samples are in, white and green; I can bring both on the day of the fitting if that suits you."
+    And I close the plugins panel
+    And I open the address "/"
+    Then Now lists "tile samples, fitting date, worktop quote, kitchen plans" under "Mail"
+    When I open the plugins panel
+    Then the Google line holds 1 question
+    And the Google question about "google_now_mail" shows Google's words "joiner@example.org"
+    When I choose "Allow once" on the Google question about "google_now_mail"
+    And I close the plugins panel
+    And I open the address "/"
+    # That mail's text is read first, carrying the answer; the next sender
+    # from outside is then asked about.
+    And I open the plugins panel
+    Then the Google question about "google_now_mail" shows Google's words "tiler@example.org"
+    And the Google line holds 1 question
+    When I close the plugins panel
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    Then the chat shows my message "so the kitchen must be clear by eight."
+    And the chat does not show my message "if that suits you."
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Don't allow leaves no question, and none comes back when Now looks again
+    Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
+    And the Google setting "poll" is "1ms"
+    And the Google setting "now" is "yes"
+    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
+    When I open the plugins panel
+    Then the Google line holds 1 question
+    When I choose "Don't allow" on the Google question about "google_now_mail"
+    And I close the plugins panel
+    And I open the address "/"
+    And I open the plugins panel
+    Then the Google line asks nothing
+    When the fake mailbox receives thread "t-tiles" titled "tile samples" from "tiler@example.org" at "2026-08-12T10:30:00Z" saying "The tile samples are in, white and green; I can bring both on the day of the fitting if that suits you."
+    And I close the plugins panel
+    And I open the address "/"
+    Then Now lists "tile samples, fitting date, worktop quote, kitchen plans" under "Mail"
+    When I open the plugins panel
+    Then the Google line asks nothing
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Mail switched off takes its heading, Disconnect takes both, and a second account shows only its own
+    Given the Google setting "now" is "yes"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When I flip the preference "plugin-google-mail"
+    Then file "_olai/Settings.olai" has namespace "google" setting "mail" as "no"
+    When I press Escape on the preferences
+    Then Now has no heading "Mail"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    When I flip the preference "plugin-google-mail"
+    And I press Escape on the preferences
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I open the plugins panel
+    And I press Disconnect in the Google row
+    Then the Google line reads absent
+    When I close the plugins panel
+    Then Now has no heading "Mail"
+    And Now has no heading "Calendar"
+    When the fake mailbox thread "t-quote" is read in Gmail
+    And the Google fixture is second
+    And I open the plugins panel
+    And I press Connect in the Google row
+    Then the Google line names the address "carol@olai.example.com"
+    When I close the plugins panel
+    Then Now lists "kitchen plans" under "Mail"
+    And the line "kitchen plans" on Now links to "https://mail.google.com/mail/u/carol%40olai.example.com/#inbox/t-plans"
+    And Now lists "measure the kitchen, fitting with the joiner" under "Calendar"
+    And there should be no page errors
+
+  @scratch:google @rows-on:google @google:granted @google-doors
+  Scenario: Switched off again, olai asks Google nothing more
+    Given the Google setting "poll" is "1ms"
+    And the Google setting "now" is "yes"
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    When I flip the preference "plugin-google-now"
+    Then file "_olai/Settings.olai" has namespace "google" setting "now" as "no"
+    When I press Escape on the preferences
+    Then Now has no heading "Mail"
+    And Now has no heading "Calendar"
+    When I note the fake Google's calls
+    And I open the address "/"
+    Then Now says "Nothing needs you right now."
+    And the fake Google received no call since
+    And there should be no page errors

@@ -1,8 +1,10 @@
 /**
  * THE CALLS, AND GOOGLE'S QUESTIONS WAITING FOR THE PERSON.
  *
- * Every tool call passes through {@link Google.call}. A call happens only when
- * an agent calls a tool: connecting, refreshing and idling make none.
+ * Every call to Google passes through {@link Google.call}: an agent's tool
+ * call, and the looks olai makes by itself, which are the alert on new mail
+ * (`./mail/alert.ts`) and, with the `now` setting on, Now's Mail and Calendar
+ * lists (`./now.ts`). Connecting, refreshing and idling make none.
  *
  * ## A question
  *
@@ -84,7 +86,7 @@ export interface Asking {
   readonly download?: true
   /** The conversation the agent's call came from, told when the person answers
    *  Google's question about it; absent or `null` for a call from none (the
-   *  loopback door, the mail alert's own look). */
+   *  loopback door, the mail alert's own look, Now's lists). */
   readonly caller?: CalledFrom | null
 }
 

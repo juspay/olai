@@ -196,7 +196,7 @@ const onNow = async (first: Session) => {
     reconnect: (next: Session) => {
       one = next
       held.forget()
-      return Effect.runPromise(lists.forgotten)
+      return Effect.runPromise(lists.changed)
     },
   }
 }

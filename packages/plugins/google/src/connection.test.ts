@@ -24,15 +24,17 @@ afterEach(async () => {
 
 const caller = toolCaller([mail], opened)
 
-test("a changed connection forgets labels, seen attachments, saved files and questions", async () => {
+test("a changed connection forgets labels, seen attachments, saved files and questions, and says so once", async () => {
   const held = makeHeld()
   const { one, call } = await caller({ scopes: [MODIFY], held })
   const pending: Array<Promise<void>> = []
+  let said = 0
   const seen = forgetOnChange({
     initial: "2026-08-12T07:00:00.000Z",
     held,
     questions: one.google,
     saved: one.saved,
+    forgotten: Effect.sync(() => { said++ }),
     run: (work) => {
       pending.push(Effect.runPromise(work))
     },
@@ -47,12 +49,14 @@ test("a changed connection forgets labels, seen attachments, saved files and que
   // A refresh keeps the connection: nothing is forgotten.
   seen("2026-08-12T07:00:00.000Z")
   expect(one.google.current()).toHaveLength(1)
+  expect(said).toBe(0)
 
   // Disconnect: no question, no saved file, the directory itself kept for the next.
   seen(undefined)
   await Promise.all(pending)
   expect(one.google.current()).toEqual([])
   expect(readdirSync(one.saved.root)).toEqual([])
+  expect(said).toBe(1)
 
   // A second account: the labels are read again, and the old attachment was never seen here.
   seen("2026-08-13T09:00:00.000Z")

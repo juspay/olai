@@ -19,12 +19,20 @@ const SWITCH = selector(TESTID.googleWakeSwitch)
 const SETTINGS = "_olai/Settings.olai"
 const rang = (world: OlaiWorld) => world.chat('[data-rang-by="google"]')
 
-Given("the Google mail alert looks every {string}", function (this: OlaiWorld, poll: string) {
-  const nodes = existsSync(join(this.scratch(), SETTINGS)) ? [...this.servedNodes(SETTINGS)] : []
+/** ONE GOOGLE SETTING, written to the plugin's row of `_olai/Settings.olai`
+ *  the way the preferences keep it, every other setting left as it is. A
+ *  changed setting restarts the plugin, which reconnects from the stored
+ *  sign-in. */
+export const writeGoogleSetting = (world: OlaiWorld, key: string, value: string): void => {
+  const nodes = existsSync(join(world.scratch(), SETTINGS)) ? [...world.servedNodes(SETTINGS)] : []
   const google = nodes.find((node) => node.title === "google")
-  if (google) google.custom = { ...(google.custom as object), poll }
-  else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", poll } })
-  this.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
+  if (google) google.custom = { ...(google.custom as object), [key]: value }
+  else nodes.push({ id: "google-settings", ord: "a9", title: "google", custom: { on: "yes", [key]: value } })
+  world.writeServed(SETTINGS, nodes.map((node) => JSON.stringify(node)).join("\n"))
+}
+
+Given("the Google mail alert looks every {string}", function (this: OlaiWorld, poll: string) {
+  writeGoogleSetting(this, "poll", poll)
 })
 
 const flip = async (world: OlaiWorld, on: boolean) => {

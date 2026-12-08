@@ -178,7 +178,7 @@ test("a forgotten connection reads nothing of the old one, says changed and look
   b.held.forget()
   reading = { items: [{ id: "b", label: "kitchen plans" }] }
   expect(b.read()).toEqual({ items: [] })
-  await Effect.runPromise(b.lists.forgotten)
+  await Effect.runPromise(b.lists.changed)
   await Effect.runPromise(until(() => c.looks() === 2 && b.changes() === 3))
   expect(b.read()).toEqual(reading)
 })

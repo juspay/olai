@@ -8,21 +8,25 @@
  *      token in memory only;
  *   3. the questions cell and the calls (`./questions.ts`): Google's questions
  *      waiting for the person, in memory, and a bound of four calls at once;
- *   4. the tools (`./tools.ts`) behind one gate, and the browser-only
+ *   4. with the `now` setting on, Mail's and Calendar's lists on the Now page
+ *      (`./now.ts`), each registered with core's `Attention` while its service
+ *      is on, and the one fiber that reads them again;
+ *   5. the tools (`./tools.ts`) behind one gate, and the browser-only
  *      procedures, on its surface registration;
- *   5. the redirect route `/_olai/google/oauth`, passive, on the listener the
+ *   6. the redirect route `/_olai/google/oauth`, passive, on the listener the
  *      serve already has;
- *   6. the boot and the refresh fiber, forked onto this scope.
+ *   7. the boot and the refresh fiber, forked onto this scope.
  *
  * It lets go in this order: the activation first shuts the tools' gate and
  * cuts every running call (aborting its request), before anything else closes;
- * then the fibers are interrupted, the route and the surface are withdrawn, and
- * the waiting questions and the access token go with the closure. Nothing is
- * offered to another plugin.
+ * then the fibers are interrupted (Now's refresh and its request with them),
+ * the route, the surface and the lists are withdrawn, and the waiting
+ * questions, what the lists read and the access token go with the closure.
+ * Nothing is offered to another plugin: the lists go through core's door.
  */
 
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
-import { Clock, ConversationsWatch, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
+import { Attention, Clock, ConversationsWatch, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
 import { TransportSurface } from "@olai/plugin-api/transport"
 import { Effect } from "effect"
 
@@ -38,8 +42,12 @@ import { makeGoogle, type Refused } from "./questions.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
 import { Config, pollMillis } from "./settings.ts"
+import { calendar } from "./calendar/index.ts"
+import { calendarLook } from "./calendar/now.ts"
 import { mail } from "./mail/index.ts"
 import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
+import { mailHeld, mailLook } from "./mail/now.ts"
+import { type NowList, nowLists } from "./now.ts"
 import { makeTools } from "./tools.ts"
 import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
 
@@ -53,7 +61,7 @@ const doorOf = (vars: Record<string, string | undefined>, key: string): string |
   return value === undefined || value.trim() === "" ? undefined : value.trim()
 }
 
-/** The alert's period when the setting holds nothing it can use. */
+/** How often olai looks by itself when the setting holds nothing it can use. */
 const DEFAULT_POLL_MS = 120_000
 
 /** A refusal of the calls' own, as the procedures' declared error. */
@@ -79,7 +87,7 @@ export default definePlugin({
     },
   ],
   name,
-  needs: [Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes, ConversationsWatch],
+  needs: [Attention, Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes, ConversationsWatch],
   config: Config,
   apply: (config: Config) => Effect.gen(function*() {
     const clock = yield* Clock
@@ -109,10 +117,12 @@ export default definePlugin({
       memory,
       post,
       // EVERY PUBLISH ALSO ASKS WHETHER THE CONNECTION CHANGED: what belonged
-      // to the old one (labels, seen attachments, saved files, questions) goes.
+      // to the old one (labels, seen attachments, saved files, questions,
+      // Now's lists) goes. An account arriving or leaving moves Now's lists.
       paint: (next) => {
         account.paint(next)
         connectionSeen(memory.current()?.connectedAt)
+        presenceSeen(next.status !== "absent")
       },
       warn,
     })
@@ -128,7 +138,30 @@ export default definePlugin({
       tell: (about, text) => Effect.asVoid(chats.current()?.say({ about, text }) ?? Effect.void),
     })
     const held = makeHeld()
-    const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, run })
+    const pollMs = pollMillis(config.poll) ?? DEFAULT_POLL_MS
+    // NOW'S LISTS, with the switch on: one per service that is on, read off
+    // what this activation holds for the connection.
+    const lists: ReadonlyArray<NowList> = config.now
+      ? [
+        ...(services.includes(mail)
+          ? [{
+            list: "mail", said: "Mail", order: 30,
+            look: mailLook({ google: calls, held: () => held.get("now.mail.held", mailHeld), address: () => memory.current()?.address ?? undefined }),
+          }]
+          : []),
+        ...(services.includes(calendar) ? [{ list: "calendar", said: "Calendar", order: 40, look: calendarLook({ google: calls }) }] : []),
+      ]
+      : []
+    const now = lists.length === 0
+      ? undefined
+      : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, present: () => machine.current().status !== "absent", lists })
+    const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, forgotten: now?.changed ?? Effect.void, run })
+    let present = machine.current().status !== "absent"
+    const presenceSeen = (next: boolean): void => {
+      if (next === present) return
+      present = next
+      if (now !== undefined) run(now.changed)
+    }
 
     yield* surfaces.register({
       surface,
@@ -167,7 +200,7 @@ export default definePlugin({
     if (services.includes(mail)) {
       yield* (yield* Wakes).register(wake)
       const alert = makeAlert({ google: calls, memory, signedIn: () => machine.bearer() !== undefined, deliveries: yield* Deliveries, clock, warn })
-      yield* Effect.forkScoped(alertLoop(alert.check, pollMillis(config.poll) ?? DEFAULT_POLL_MS))
+      yield* Effect.forkScoped(alertLoop(alert.check, pollMs))
     }
   }),
 })
