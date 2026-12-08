@@ -20,7 +20,7 @@ Feature: A plugin's own settings can be marked as this panel's preferences
   Scenario: A promoted leaf is drawn under its plugin's heading, after the fixed ones, and writes the shared file
     Given I open the app
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
     And the preference "plugin-git-commit" is drawn under the heading "Git"
     And the preference "plugin-git-push" is drawn under the heading "Git"
     And the preference "plugin-git-commit" shows "manual"
@@ -57,17 +57,17 @@ Feature: A plugin's own settings can be marked as this panel's preferences
     Given I open the app
     And I mark the page
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
     When I open another browser tab
     And I open the plugins panel
     And I switch the plugin "git" off
     And I use the original browser tab
     Then the preferences have no "Git" heading
-    And the preferences are headed "Appearance, Outlines, Notifications"
+    And the preferences are headed "Appearance, Outlines, Notifications, Now"
     When I use the other browser tab
     And I switch the plugin "git" on
     And I use the original browser tab
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
     And the page has not reloaded
     And there should be no page errors
 
@@ -203,29 +203,29 @@ Feature: A plugin's own settings can be marked as this panel's preferences
 
   @scratch:good @rows-on:mail @mail-himalaya:mailbox
   Scenario: A stopped plugin gives the shared scope line back
-    # THE SHARED RUN, WITH TWO PLUGINS IN IT: one line closes a run of one
-    # scope, and the line belongs to the RUN — so with both up there is exactly
-    # one, under the last group. When `mail` stops, its heading is GONE and
-    # `Git` keeps the run and its line. (A plugin's heading is withdrawn when it
+    # THE SHARED RUN, WITH SEVERAL PLUGINS IN IT (Git, Mail and Now): one line
+    # closes a run of one scope, and the line belongs to the RUN — so with all
+    # of them up there is exactly one, under the last group. When `mail` stops,
+    # its heading is GONE and the others keep the run and its line. (A plugin's heading is withdrawn when it
     # stops — that claim's regression test is `promoted.test.ts`, which holds a
     # key of its own per heading. `mail` is `disabled: true` by default, so this
     # scenario turns it on.)
     Given I open the app
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Mail"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Mail, Now"
     And the preferences run that holds "Git" carries one scope line
     And the preferences run that holds "Mail" carries the scope line "Saved in Settings.olai, for everyone using this directory."
     When I open the plugins panel
     And I switch the plugin "mail" off
     And I open the preferences
     Then the preferences have no "Mail" heading
-    And the preferences are headed "Appearance, Outlines, Notifications, Git"
+    And the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
     And the preferences run that holds "Git" carries the scope line "Saved in Settings.olai, for everyone using this directory."
     # ...AND BACK ON: the key was given back, so the second claim is free.
     When I open the plugins panel
     And I switch the plugin "mail" on
     And I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Mail"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Mail, Now"
     And the preferences run that holds "Git" carries one scope line
     And the preference "plugin-mail-poll" is drawn under the heading "Mail"
     And there should be no page errors
