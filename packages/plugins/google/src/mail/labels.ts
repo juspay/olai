@@ -12,7 +12,8 @@ import { Effect, Schema } from "effect"
 
 import { Refused } from "../calls.ts"
 import { described, optional, own, refused } from "../service.ts"
-import { ACCEPTS, gmail, labels } from "./mailbox.ts"
+import { CONTROL } from "./enclosures.ts"
+import { ACCEPTS, gmail, isSystem, labels } from "./mailbox.ts"
 
 /** Gmail's 21 contrast-safe colour tiles, named as a person would. */
 const COLOURS = [
@@ -23,8 +24,8 @@ const COLOURS = [
 /** A label's name: at least one visible character, and no control characters. */
 const labelName = (description: string) =>
   described(description).check(
-    Schema.isPattern(/^[^\r\n\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+$/),
     Schema.isPattern(/\S/),
+    Schema.makeFilter((value: string) => !CONTROL.test(value), { expected: "a name with no control characters" }),
   )
 
 export const labelTools = [
@@ -51,7 +52,7 @@ export const labelTools = [
         yield* book.read
         const existing = book.list()?.find((one) => one.name.toLowerCase() === input.name.toLowerCase())
         if (existing !== undefined) {
-          return { created: false, labelId: existing.id, name: existing.name, labelType: existing.type }
+          return { created: false, labelId: existing.id, name: existing.name, ...optional("labelType", existing.type) }
         }
         const made = yield* gmail(context, "create_label", { displayName: input.name }, ACCEPTS.create)
         book.forget()
@@ -76,8 +77,11 @@ export const labelTools = [
         }
         const book = labels(context)
         const found = yield* book.lookup(input.label)
-        if (found.type === "SYSTEM") {
+        if (isSystem(found)) {
           return yield* Effect.fail(new Refused(`"${found.name}" is one of Gmail's system labels; olai renames or recolours only a label the person made`))
+        }
+        if (input.name !== undefined && input.name === found.name && input.colour === undefined) {
+          return yield* Effect.fail(new Refused(`the label is already named ${JSON.stringify(found.name)}; supply a different name or a colour`))
         }
         if (input.name !== undefined) {
           const held = book.list()?.find((one) => one.name.toLowerCase() === input.name!.toLowerCase() && one.id !== found.id)
@@ -89,7 +93,7 @@ export const labelTools = [
           ...optional("colorPreset", input.colour === undefined ? undefined : `LABEL_COLOR_PRESET_${input.colour.toUpperCase()}`),
         }, ACCEPTS.labelUpdate)
         book.forget()
-        return { ...changed, was: found.name }
+        return { ...changed, was: found.name, ...optional("colour", input.colour) }
       }),
   }),
 ]

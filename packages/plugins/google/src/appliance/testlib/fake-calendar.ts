@@ -107,7 +107,7 @@ const localOf = (when: FakeEvent["start"]): string => (when.dateTime ?? `${when.
 
 const text = (value: unknown): string | undefined => typeof value === "string" && value !== "" ? value : undefined
 const number = (value: unknown): number | undefined => typeof value === "number" && Number.isInteger(value) ? value : undefined
-const list = (value: unknown): ReadonlyArray<string> => Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []
+const strings = (value: unknown): ReadonlyArray<string> => Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []
 const emails = (value: unknown): ReadonlyArray<string> =>
   Array.isArray(value) ? value.flatMap((one) => typeof one === "string" ? [one] : typeof one === "object" && one !== null && "email" in one && typeof one.email === "string" ? [one.email] : []) : []
 
@@ -266,15 +266,15 @@ export const makeCalendar = (): FakeCalendar => {
         return {
           ...(guests.length > 0 ? { ask: { message: preview({ summary, start: when(startTime), guests }), audience: guests, verb: "for these recipients" } } : {}),
           run: () => {
-            const events = listOf(args["calendarId"])
-            if (events === undefined) return { error: "Not Found: no such calendar." }
+            const list = listOf(args["calendarId"])
+            if (list === undefined) return { error: "Not Found: no such calendar." }
             const event: FakeEvent = {
               id: `created-${++created}`,
               status: "confirmed",
               summary,
               ...(text(args["description"]) === undefined ? {} : { description: text(args["description"]) }),
               ...(text(args["location"]) === undefined ? {} : { location: text(args["location"]) }),
-              ...(Array.isArray(args["recurrenceData"]) ? { recurrence: list(args["recurrenceData"]) } : {}),
+              ...(Array.isArray(args["recurrenceData"]) ? { recurrence: strings(args["recurrenceData"]) } : {}),
               ...(args["addGoogleMeetUrl"] === true ? { conferenceData: { videoEntryPoint: { uri: "https://meet.google.com/olai-example" } } } : {}),
               organizer: me,
               start: when(startTime),
@@ -283,7 +283,7 @@ export const makeCalendar = (): FakeCalendar => {
               // current user is added as an attendee too.
               ...(guests.length > 0 ? { attendees: [{ email: PRIMARY, self: true, organizer: true, responseStatus: "accepted" }, ...guests.map((email) => ({ email, responseStatus: "needsAction" }))] } : {}),
             }
-            events.push(event)
+            list.push(event)
             notified.push({ tool: "create_event", event: event.id, level: text(args["notificationLevel"]) ?? "ALL" })
             return { output: event }
           },
@@ -293,9 +293,9 @@ export const makeCalendar = (): FakeCalendar => {
     update_event: {
       accepts: WRITE,
       plan: (args) => {
-        const events = listOf(args["calendarId"])
-        const event = events?.find((one) => one.id === text(args["eventId"]))
-        if (events === undefined || event === undefined) return notFound
+        const list = listOf(args["calendarId"])
+        const event = list?.find((one) => one.id === text(args["eventId"]))
+        if (list === undefined || event === undefined) return notFound
         const added = emails(args["addedAttendees"])
         const reaching = [...others(event), ...added]
         return {
@@ -317,7 +317,7 @@ export const makeCalendar = (): FakeCalendar => {
               end: when(text(args["endTime"]), event.end),
               ...(attendees.length > 0 || event.attendees !== undefined ? { attendees } : {}),
             }
-            events.splice(events.indexOf(event), 1, next)
+            list.splice(list.indexOf(event), 1, next)
             notified.push({ tool: "update_event", event: event.id, level: text(args["notificationLevel"]) ?? "ALL" })
             return { output: next }
           },
@@ -327,13 +327,13 @@ export const makeCalendar = (): FakeCalendar => {
     delete_event: {
       accepts: WRITE,
       plan: (args) => {
-        const events = listOf(args["calendarId"])
-        const event = events?.find((one) => one.id === text(args["eventId"]))
-        if (events === undefined || event === undefined) return notFound
+        const list = listOf(args["calendarId"])
+        const event = list?.find((one) => one.id === text(args["eventId"]))
+        if (list === undefined || event === undefined) return notFound
         return {
           ask: { message: preview({ summary: event.summary, start: event.start, guests: others(event) }), destructive: true, verb: "to delete this event" },
           run: () => {
-            events.splice(events.indexOf(event), 1)
+            list.splice(list.indexOf(event), 1)
             notified.push({ tool: "delete_event", event: event.id, level: text(args["notificationLevel"]) ?? "ALL" })
             return { output: { ...event, status: "cancelled" } }
           },
@@ -343,9 +343,9 @@ export const makeCalendar = (): FakeCalendar => {
     respond_to_event: {
       accepts: WRITE,
       plan: (args) => {
-        const events = listOf(args["calendarId"])
-        const event = events?.find((one) => one.id === text(args["eventId"]))
-        if (events === undefined || event === undefined) return notFound
+        const list = listOf(args["calendarId"])
+        const event = list?.find((one) => one.id === text(args["eventId"]))
+        if (list === undefined || event === undefined) return notFound
         if (!event.attendees?.some((one) => one.self === true)) return { run: () => ({ error: "You are not an attendee of this event." }) }
         const status = text(args["responseStatus"])
         if (status === undefined || !["accepted", "tentative", "declined"].includes(status)) return { run: () => ({ error: `Invalid responseStatus: ${String(status)}` }) }
@@ -356,7 +356,7 @@ export const makeCalendar = (): FakeCalendar => {
               ...event,
               attendees: event.attendees?.map((one) => one.self === true ? { ...one, responseStatus: status, ...(comment === undefined ? {} : { comment }) } : one),
             }
-            events.splice(events.indexOf(event), 1, answered)
+            list.splice(list.indexOf(event), 1, answered)
             // respond_to_event's page: EXTERNAL_ONLY when the call says nothing.
             notified.push({ tool: "respond_to_event", event: event.id, level: text(args["notificationLevel"]) ?? "EXTERNAL_ONLY" })
             return { output: answered }

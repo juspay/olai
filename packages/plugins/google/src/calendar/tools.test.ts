@@ -66,12 +66,30 @@ test("a window with no free time answers none, and a bad hour or an end before t
   expect(one.fake.calls()).toEqual({ suggest_time: 1 })
 })
 
-test("without the calendar permission calendar_suggest refuses naming Calendar, with no call", async () => {
-  const narrow = await caller({ scopes: ["https://www.googleapis.com/auth/calendar.calendarlist.readonly"] })
-  expect(refusal(await narrow.call("calendar_suggest", {
-    guests: ["alice@olai.example.com"], start: "2026-08-12T09:00:00", end: "2026-08-12T18:00:00",
-  }))).toBe(notGranted("Calendar"))
-  expect(narrow.one.fake.calls()).toEqual({})
+test("without a permission Google's page lists for suggest_time it refuses naming Calendar, with no call", async () => {
+  for (const scopes of [["https://www.googleapis.com/auth/calendar.calendarlist.readonly"], ["https://www.googleapis.com/auth/calendar.events.readonly"]]) {
+    const narrow = await caller({ scopes })
+    expect(refusal(await narrow.call("calendar_suggest", {
+      guests: ["alice@olai.example.com"], start: "2026-08-12T09:00:00", end: "2026-08-12T18:00:00",
+    })), JSON.stringify(scopes)).toBe(notGranted("Calendar"))
+    expect(narrow.one.fake.calls()).toEqual({})
+  }
+})
+
+test("skipWeekends leaves Saturday and Sunday out", async () => {
+  const { call } = await caller()
+  const answer = reply(await call("calendar_suggest", {
+    guests: ["alice@olai.example.com"],
+    start: "2026-08-14T09:00:00",
+    end: "2026-08-17T18:00:00",
+    fromHour: "09:00",
+    toHour: "10:00",
+    minutes: 60,
+    skipWeekends: true,
+    max: 10,
+  }))
+  const days = (answer as { timeSlots: ReadonlyArray<{ start: { dateTime: string } }> }).timeSlots.map((slot) => slot.start.dateTime.slice(0, 10))
+  expect(days).toEqual(["2026-08-14", "2026-08-17"])
 })
 
 test("listing calendars answers Google's own result", async () => {

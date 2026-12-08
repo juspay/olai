@@ -37,7 +37,7 @@ The **Now** switch puts your unread mail and this week's calendar on the Now pag
 
 ## Google's own questions
 
-Google's servers ask before some calls. olai answers yes for you, so nothing waits and you see no question.[^asks] Read what that leaves unasked.[^unasked]
+Google's servers ask before some calls. olai answers yes for you, so nothing waits and you see no question.[^asks] Read what that leaves unasked.[^unasked][^unasked2]
 
 ## When something goes wrong
 
@@ -95,7 +95,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^asks]: Google's question never reaches you. By default Google asks before a change reaching other people, and before every delete. It also asks before reading an event or mail somebody outside your organization owns. olai sends **Always allow this tool** where Google offers it, and Google then stops asking about that tool for your OAuth client. Otherwise it sends **Allow once**. Each answer leaves one log line with Google's tool and choice. A blocked call is refused, in Google's words.
 
-[^unasked]: Nothing asks you about these now. An agent's call can make, rename or recolour a label, put one on a message, and restore a thread from Trash. It can invite a guest, add a video link or a repeat, change or delete an event that has guests, and read mail or an event somebody outside your organization owns. A change you did not want shows in the conversation and in Google, and olai cannot undo it.
+[^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, add a video link or a repeat, and change or delete an event that has guests. It can move a thread to Trash or restore one, make, rename or recolour a label, and read mail or an event somebody outside your organization owns.
+
+[^unasked2]: The agent that sorts the Now page is handed outside mail's text like any other. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
@@ -104,6 +106,8 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. A client made under **Google Auth Platform → Clients** for an **External** app in **Testing** loses its sign-in seven days after you approve; a personal mode client does not. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 
 [^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the saved attachments and downloads, the mailbox's labels olai had read, and what the Now page's lists last read. Connecting another account does the same.
+
+[^repeats]: `repeat` takes lines such as `RRULE:FREQ=WEEKLY;COUNT=4`. Google's pages do not say whether an agent's later change or delete of a repeating event reaches one day or the whole series, so change or delete one in Google Calendar.
 
 <details>
 <summary>Enable the eight APIs with one command</summary>
@@ -127,11 +131,11 @@ gcloud services enable calendarmcp.googleapis.com gmailmcp.googleapis.com drivem
 | `google_calendar_search` | searches your primary calendar by words | `text`, `max` (at most 50), `page` |
 | `google_calendar_suggest` | finds times when your guests are free | `guests`, `start`, `end`, `zone`, `minutes`, `fromHour`, `toHour`, `skipWeekends`, `max` (at most 20) |
 | `google_calendar_create` | adds an event | `calendar`, `title`, `start`, `end`, `allDay`, `zone`, `place`, `text`, `guests`, `notify`, `meet`, `repeat` |
-| `google_calendar_update` | changes only the fields given | `calendar`, `event`, the same fields, `addGuests`, `removeGuests`, `notify`, `meet` |
+| `google_calendar_update` | changes only the fields given | `calendar`, `event`, the same fields but `guests` and `repeat`, `addGuests`, `removeGuests`, `notify`, `meet` |
 | `google_calendar_delete` | deletes an event | `calendar`, `event`, `notify` |
 | `google_calendar_respond` | answers an invitation | `calendar`, `event`, `answer` (`accepted`, `tentative` or `declined`), `comment`, `notify` |
 
-Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. A new event may carry a video link (`meet`) or repeat (`repeat`); a change may add a video link, and a repeat is changed in Google Calendar.[^repeats] Nothing else outside this table reaches Google: attachments, reminders, visibility, colours and guest permissions are refused.
+Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time zone you name goes in `zone`, such as `Europe/Zurich`. `calendar` is a calendar's id from `google_calendar_list`, and your primary calendar when left out. A new event may carry a video link (`meet`) or a repeat (`repeat`).[^repeats] Nothing else outside this table reaches Google: attachments, reminders, visibility, colours and guest permissions are refused.
 
 </details>
 
@@ -158,6 +162,8 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 | `google_mail_draft_update` | changes a draft; attachments must be given again | `draft`, the same fields but `reply` |
 
 Labels go by the names Gmail shows or by their id; the system ones are `INBOX`, `UNREAD`, `STARRED` and `IMPORTANT`, in any case. Gmail's `TRASH`, `SPAM`, `DRAFT` and `SENT` are refused, and a missing label refuses the write; make it with `google_mail_label_create`.
+
+Adding `STARRED` stars a thread, and adding `INBOX` returns an archived one to the inbox. `colour` is one of black, dark_gray, gray, light_gray, white, red, orange, yellow, green, mint, teal, blue, purple, pink, dark_red, dark_orange, dark_green, dark_blue, dark_purple, dark_pink or brown.
 
 `thread` comes from the inbox or a search, and `message` and `attachment` from a thread read. Recipients are plain addresses, such as `bob@olai.example.com`, and the text is plain, never HTML. A reply goes to the message's sender unless `to` says otherwise. Attachments are absolute paths, at most 10 and 25 MB.
 
@@ -198,5 +204,3 @@ A look of the Now page's lists is one call for the inbox, one for the week, and 
 `OLAI_GOOGLE_ENDPOINT` moves every Google address to one loopback origin, which is how olai's own tests reach a pretend Google. It is unset in every deployment, and anything but a loopback origin is refused with a sentence on the line, because the client secret and your tokens go wherever it points.
 
 </details>
-
-[^repeats]: A new event may carry a Google Meet link (`meet`) or repeat (`repeat`, such as `RRULE:FREQ=WEEKLY;COUNT=4`). A change may add a video link, but a repeat is changed in Google Calendar: Google's pages do not say whether a change there touches one day or the series.

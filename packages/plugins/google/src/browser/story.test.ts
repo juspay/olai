@@ -48,9 +48,9 @@ test("a label read, made, renamed and recoloured has one line each", () => {
     .toEqual({ kind: "mail_label_create", text: "label exists · paid" })
   expect(storyOf({ google: "mail_label_update", was: "paid", name: "invoices" }))
     .toEqual({ kind: "mail_label_update", text: "renamed label · paid → invoices" })
-  expect(storyOf({ google: "mail_label_update", was: "paid", name: "invoices", colorPreset: "LABEL_COLOR_PRESET_RED" }))
+  expect(storyOf({ google: "mail_label_update", was: "paid", name: "invoices", colour: "red" }))
     .toEqual({ kind: "mail_label_update", text: "renamed label · paid → invoices · red" })
-  expect(storyOf({ google: "mail_label_update", was: "paid", name: "paid", colorPreset: "LABEL_COLOR_PRESET_RED" }))
+  expect(storyOf({ google: "mail_label_update", was: "paid", name: "paid", colour: "red" }))
     .toEqual({ kind: "mail_label_update", text: "recoloured label · paid · red" })
 })
 

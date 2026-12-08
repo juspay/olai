@@ -1,8 +1,9 @@
 /**
  * MAIL'S WRITES — archive, Trash and back, labels, read and unread, many
  * threads at once, and drafts — over Google's Gmail tools (`label_thread`,
- * `unlabel_thread`, `trash_thread`, `untrash_thread`, `create_draft`,
- * `update_draft`).
+ * `unlabel_thread`, `update_message_labels`, `trash_thread`, `untrash_thread`,
+ * `create_draft`, `update_draft`). A restore is two calls: `untrash_thread`,
+ * then `label_thread` with `INBOX`.
  *
  * Nothing sends mail (`send_message`, `reply` and `forward` are not wrapped),
  * nothing deletes for good, a write refused before it is sent changes nothing,
@@ -85,6 +86,10 @@ const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<v
 const writeOne = (context: ToolContext, action: Action, thread: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> } = {}) =>
   serialized(context, thread, Effect.gen(function*() {
     const plan = yield* planOf(context, action, named)
+    // A restore is for a thread in Trash: any other would only be moved to the inbox.
+    if (action === "untrash" && settled(plan, yield* standing(context, thread))) {
+      return yield* refuse("this thread is not in Trash, so there is nothing to restore")
+    }
     yield* send(context, plan, thread)
     const read = yield* Effect.result(standing(context, thread))
     if (read._tag === "Failure") {

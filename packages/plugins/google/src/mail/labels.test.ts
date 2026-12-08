@@ -8,6 +8,7 @@ import { afterEach, expect, test } from "bun:test"
 
 import { storyOf } from "../browser/story.ts"
 import { refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
+import { isSystem } from "./mailbox.ts"
 import { mail } from "./index.ts"
 import { MODIFY } from "./tools.ts"
 
@@ -96,6 +97,14 @@ test("exactly one of thread or message: both or neither is refused with no call"
   expect(one.fake.calls()).toEqual({})
 })
 
+test("isSystem reads Gmail's reserved ids when labelType is absent", () => {
+  expect(isSystem({ id: "INBOX" })).toBe(true)
+  expect(isSystem({ id: "Label_7", type: "SYSTEM" })).toBe(true)
+  expect(isSystem({ id: "Label_7" })).toBe(false)
+  expect(isSystem({ id: "CHAT" })).toBe(true)
+  expect(isSystem({ id: "SPAM" })).toBe(true)
+})
+
 test("one message of a two-message thread carries the label and the other does not; a thread write then reaches both", async () => {
   const { one, call } = await caller(asMail)
   one.fake.gmail.add({
@@ -117,6 +126,11 @@ test("one message of a two-message thread carries the label and the other does n
   expect(messageLabels(one, "m-two-1")).toEqual(["INBOX", "Label_1", "Label_2"])
   expect(messageLabels(one, "m-two-2")).toEqual(["INBOX", "Label_2"])
   expect(threadLabels(one, "t-two")).toEqual(["INBOX", "Label_1", "Label_2"])
+  reply(await call("mail_trash", { thread: "t-two" }))
+  reply(await call("mail_untrash", { thread: "t-two" }))
+  expect(messageLabels(one, "m-two-1")).toEqual(["Label_1", "Label_2", "INBOX"])
+  expect(messageLabels(one, "m-two-2")).toEqual(["Label_2", "INBOX"])
+  expect(messageLabels(one, "m-two-2")).not.toContain("Label_1")
 })
 
 test("a rename reaches the label the mail already carries, and the old name is refused as missing", async () => {
@@ -153,6 +167,16 @@ test("a colour reaches Gmail as its own preset name, list_labels shows it, and a
     .toBe("LABEL_COLOR_PRESET_DARK_GREEN")
   expect(refusal(await call("mail_label_update", { label: "waiting", colour: "chartreuse" }))).toContain("colour")
   expect(one.fake.calls()["update_label"]).toBe(1)
+})
+
+test("a same-name call with no colour is refused, and a rename-only line says nothing about a colour already there", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_label_update", { label: "waiting", colour: "red" }))
+  const renamed = reply(await call("mail_label_update", { label: "waiting", name: "invoices" }))
+  expect(storyOf(renamed)).toEqual({ kind: "mail_label_update", text: "renamed label · waiting → invoices" })
+  expect(renamed["colour"]).toBeUndefined()
+  expect(refusal(await call("mail_label_update", { label: "invoices", name: "invoices" }))).toBe('the label is already named "invoices"; supply a different name or a colour')
+  expect(one.fake.calls()["update_label"]).toBe(2)
 })
 
 test("both a rename and a colour are one call, and its line says both", async () => {

@@ -78,6 +78,24 @@ test("Trash moves the thread at once, answered Allow once, and offers no always-
   expect(one.fake.calls()).toMatchObject({ trash_thread: 2, untrash_thread: 1, label_thread: 1 })
 })
 
+test("restoring a thread that is not in Trash is refused and changes nothing", async () => {
+  const { one, call } = await caller(asMail)
+  expect(refusal(await call("mail_untrash", { thread: "t-old" }))).toBe("this thread is not in Trash, so there is nothing to restore")
+  expect(labelsOf(one, "t-old")).toEqual([])
+  expect(one.fake.calls()["untrash_thread"]).toBeUndefined()
+  expect(one.fake.calls()["label_thread"]).toBeUndefined()
+})
+
+test("many at once restores only the thread in Trash and leaves the other unchanged", async () => {
+  const { one, call } = await caller(asMail)
+  reply(await call("mail_trash", { thread: "t-delivery" }))
+  const done = reply(await call("mail_bulk", { action: "untrash", threads: ["t-delivery", "t-plans"] }))
+  expect(done["counts"]).toEqual({ applied: 1, unchanged: 1, failed: 0, skipped: 0 })
+  expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
+  expect(labelsOf(one, "t-plans")).toEqual(["INBOX", "UNREAD"])
+  expect(one.fake.calls()).toMatchObject({ untrash_thread: 1, label_thread: 1 })
+})
+
 test("a restore whose second call fails says the thread left Trash but did not reach the inbox", async () => {
   const failing: Poster = (request, signal) =>
     request.body.includes('"name":"label_thread"')

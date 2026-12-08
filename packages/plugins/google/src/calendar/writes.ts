@@ -13,11 +13,9 @@
 import { Schema } from "effect"
 
 import { described, optional, refused, tool } from "../service.ts"
-import { fields, TIMES } from "./tools.ts"
+import { EMAIL, fields, TIMES } from "./tools.ts"
 
 const WRITE = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.events"]
-
-const email = described("An email address.").check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/))
 
 /** WHO IS MAILED, in Google's own words and passed to Google unchanged. */
 const notify = Schema.optionalKey(Schema.Literals(["ALL", "EXTERNAL_ONLY", "NONE"]).annotate({
@@ -38,14 +36,14 @@ const eventFields = {
 const runs = "olai asks nothing before this call and answers Google's own question about it by itself, so it runs at once."
 
 const NOT_ACCEPTED = refused(
-  "recurrenceData", "addGoogleMeetUrl", "overrideReminders", "attachments", "addedAttachments", "removedAttachmentFileUrls",
+  "recurrenceData", "overrideReminders", "attachments", "addedAttachments", "removedAttachmentFileUrls", "addGoogleMeetUrl",
   "googleMeetUrl", "visibility", "colorId", "guestPermissions", "availability", "eventType", "workingLocationProperties",
   "useDefaultReminders", "attendees", "attendeeEmails", "addedAttendees", "addedAttendeeEmails", "removedAttendeeEmails",
 )
 /** A change repeats only as Google stored it: a repeat is set on the add, and changed in Google Calendar. */
 const UPDATE_NOT_ACCEPTED = { ...NOT_ACCEPTED, ...refused("repeat") }
 
-const REPEAT = /^(RRULE|RDATE|EXDATE)[:;]/
+const REPEAT = /^(RRULE|RDATE|EXDATE)[:;][\x21-\x7e]+$/
 
 export const writeTools = [
   tool({
@@ -57,7 +55,7 @@ export const writeTools = [
       title: described("The event's title.").check(Schema.isPattern(/\S/)),
       start: fields.time("When it starts"),
       end: fields.time("When it ends"),
-      guests: Schema.optionalKey(Schema.Array(email).check(Schema.isMaxLength(50)).annotate({ description: "Guests' email addresses, at most 50." })),
+      guests: Schema.optionalKey(Schema.Array(EMAIL).check(Schema.isMaxLength(50)).annotate({ description: "Guests' email addresses, at most 50." })),
       meet: Schema.optionalKey(Schema.Boolean.annotate({ description: "Add a Google Meet video link when true." })),
       repeat: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(REPEAT))).check(Schema.isMinLength(1), Schema.isMaxLength(5)).annotate({ description: "A repeat, as 1 to 5 RFC 5545 lines starting RRULE, RDATE or EXDATE, such as RRULE:FREQ=WEEKLY;COUNT=4; a later change to a repeating event is made in Google Calendar." })),
       ...NOT_ACCEPTED,
@@ -90,8 +88,8 @@ export const writeTools = [
       title: Schema.optionalKey(described("The new title.").check(Schema.isPattern(/\S/))),
       start: Schema.optionalKey(fields.time("The new start; the event keeps its length if no end is given")),
       end: Schema.optionalKey(fields.time("The new end")),
-      addGuests: Schema.optionalKey(Schema.Array(email).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "Guests to add, by email address." })),
-      removeGuests: Schema.optionalKey(Schema.Array(email).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "Guests to remove, by email address." })),
+      addGuests: Schema.optionalKey(Schema.Array(EMAIL).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "Guests to add, by email address." })),
+      removeGuests: Schema.optionalKey(Schema.Array(EMAIL).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "Guests to remove, by email address." })),
       meet: Schema.optionalKey(Schema.Boolean.annotate({ description: "Add a Google Meet video link when true." })),
       ...UPDATE_NOT_ACCEPTED,
     }),

@@ -89,7 +89,7 @@ export const readTools = [
   tool({
     name: "mail_drafts",
     title: "List mail drafts",
-    description: "List the drafts waiting in Gmail Drafts, newest last: each id, thread, recipients, date, subject and plain text, capped at 64 KiB. A query narrows them with Gmail's syntax (subject:, to:, from:, has:attachment, words). The `id` is what google_mail_draft_update changes.",
+    description: "List the drafts waiting in Gmail Drafts: each id, thread, recipients, date, subject and plain text, capped at 64 KiB. A query narrows them with Gmail's syntax (subject:, to:, from:, has:attachment, words). The `id` is what google_mail_draft_update changes.",
     schema: Schema.Struct({
       query: Schema.optionalKey(described("A Gmail query, passed as written, such as `subject:worktop` or `to:bob@olai.example.com`.").check(Schema.isPattern(/\S/))),
       max,
@@ -108,7 +108,13 @@ export const readTools = [
       ? {
         ...result,
         drafts: result["drafts"].map((draft: unknown) =>
-          isRecord(draft) && typeof draft["plaintextBody"] === "string" ? { ...draft, plaintextBody: capped(draft["plaintextBody"]) } : draft),
+          isRecord(draft)
+            ? {
+              ...draft,
+              ...(typeof draft["plaintextBody"] === "string" ? { plaintextBody: capped(draft["plaintextBody"]) } : {}),
+              ...(typeof draft["htmlBody"] === "string" ? { htmlBody: capped(draft["htmlBody"]) } : {}),
+            }
+            : draft),
       }
       : result),
   }),

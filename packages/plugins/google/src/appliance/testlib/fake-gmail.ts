@@ -42,9 +42,8 @@ export interface FakeMessage {
 
 export interface FakeThread {
   readonly id: string
-  /** Every label any message carries, once each, in first-seen order. Setting
-   *  it puts the same labels on every message, as Gmail's thread tools do. */
-  labelIds: Array<string>
+  /** Every label any message carries, once each, in first-seen order. */
+  readonly labelIds: ReadonlyArray<string>
   readonly messages: Array<FakeMessage>
 }
 
@@ -68,11 +67,8 @@ const asThread = (seed: { readonly id: string; readonly labelIds: ReadonlyArray<
   return {
     id: seed.id,
     messages,
-    get labelIds(): Array<string> {
+    get labelIds(): ReadonlyArray<string> {
       return [...new Set(messages.flatMap((one) => one.labelIds ?? []))]
-    },
-    set labelIds(ids: Array<string>) {
-      for (const one of messages) one.labelIds = [...ids]
     },
   }
 }
@@ -188,7 +184,7 @@ export interface FakeGmail {
   readonly tools: ToolTable
   readonly threads: () => ReadonlyArray<FakeThread>
   /** Put one more thread in the mailbox, as mail arriving. */
-  readonly add: (thread: FakeThread) => void
+  readonly add: (thread: { readonly id: string; readonly labelIds: ReadonlyArray<string>; readonly messages: ReadonlyArray<FakeMessage> }) => void
   /** The drafts written, in order. */
   readonly drafts: () => ReadonlyArray<FakeDraft>
   /** The labels the mailbox has now, as Google's `list_labels` shows them. */
@@ -412,7 +408,7 @@ export const makeGmail = (): FakeGmail => {
         return {
           ask: { message: `**${thread.messages[0]?.subject ?? ""}**  \nMove this thread to Trash`, destructive: true, verb: "to move this thread to Trash" },
           run: () => {
-            thread.labelIds = [...thread.labelIds.filter((id) => id !== "INBOX"), "TRASH"]
+            for (const one of thread.messages) one.labelIds = [...(one.labelIds ?? []).filter((id) => id !== "INBOX" && id !== "TRASH"), "TRASH"]
             return { output: {} }
           },
         }
@@ -424,7 +420,7 @@ export const makeGmail = (): FakeGmail => {
         const thread = threadOf(args)
         if (thread === undefined) return missing
         return { run: () => {
-          thread.labelIds = thread.labelIds.filter((id) => id !== "TRASH")
+          for (const one of thread.messages) one.labelIds = (one.labelIds ?? []).filter((id) => id !== "TRASH")
           return { output: {} }
         } }
       },

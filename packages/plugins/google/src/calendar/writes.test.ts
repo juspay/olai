@@ -41,6 +41,19 @@ test("an event with a guest is added at once", async () => {
   expect(one.fake.calls()["create_event"]).toBe(2)
 })
 
+test("a repeat line must be printable text with the prefix, 1 to 5 lines", async () => {
+  const { one, call } = await caller()
+  for (const repeat of [
+    ["FREQ=WEEKLY"],
+    ["RRULE:FREQ=WEEKLY\nATTENDEE:someone"],
+    [],
+    ["RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY"],
+  ]) {
+    expect(Result.isFailure(await call("calendar_create", { ...WORKTOP, repeat })), JSON.stringify(repeat)).toBe(true)
+  }
+  expect(one.fake.calls()).toEqual({})
+})
+
 test("a new event keeps its repeat and carries a video link", async () => {
   const { one, call } = await caller()
   const answer = reply(await call("calendar_create", { ...WORKTOP, meet: true, repeat: ["RRULE:FREQ=WEEKLY;COUNT=4"] }))

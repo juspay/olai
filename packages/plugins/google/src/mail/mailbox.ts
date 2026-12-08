@@ -15,7 +15,7 @@ import { Effect, Semaphore } from "effect"
 import { isRecord } from "../json.ts"
 import { Refused, type Result } from "../calls.ts"
 import type { ToolContext } from "../service.ts"
-import { DRAFT_READ, MODIFY } from "./tools.ts"
+import { MODIFY } from "./tools.ts"
 
 const scope = (word: string) => `https://www.googleapis.com/auth/gmail.${word}`
 
@@ -29,7 +29,6 @@ export const ACCEPTS = {
   messageLabel: ["https://mail.google.com/", scope("messages"), scope("messages.modify"), MODIFY],
   trash: [scope("messages"), scope("messages.delete"), MODIFY],
   draft: [scope("compose"), scope("drafts"), scope("drafts.create"), MODIFY],
-  drafts: DRAFT_READ,
   update: [scope("compose"), scope("drafts"), MODIFY],
 } as const
 
@@ -40,14 +39,18 @@ export const gmail = (context: ToolContext, name: string, args: Readonly<Record<
 interface Label {
   readonly id: string
   readonly name: string
-  /** Google's `labelType`: `SYSTEM` or `USER`. */
-  readonly type: string
+  /** Google's `labelType`, `SYSTEM` or `USER`, when Google says it. */
+  readonly type?: string
 }
 
 const labelsOf = (content: Readonly<Record<string, unknown>>): ReadonlyArray<Label> =>
   (Array.isArray(content["labels"]) ? content["labels"] : []).flatMap((one: unknown) =>
     isRecord(one) && typeof one["labelId"] === "string" && typeof one["name"] === "string"
-      ? [{ id: one["labelId"], name: one["name"], type: typeof one["labelType"] === "string" ? one["labelType"] : "USER" }]
+      ? [{
+        id: one["labelId"],
+        name: one["name"],
+        ...(typeof one["labelType"] === "string" ? { type: one["labelType"] } : {}),
+      }]
       : []
   )
 
@@ -56,6 +59,10 @@ const SYSTEM = new Set([
   "INBOX", "UNREAD", "STARRED", "IMPORTANT",
   "CATEGORY_PERSONAL", "CATEGORY_SOCIAL", "CATEGORY_PROMOTIONS", "CATEGORY_UPDATES", "CATEGORY_FORUMS",
 ])
+
+/** Is this one of Gmail's own labels? `labelType` is optional on Google's page, so Gmail's reserved ids count too. */
+export const isSystem = (label: { readonly id: string; readonly type?: string }): boolean =>
+  label.type === "SYSTEM" || SYSTEM.has(label.id) || Object.hasOwn(REFUSALS, label.id) || label.id === "CHAT"
 
 /** The ids Gmail owns and no label write may set, each with what to do instead. */
 const REFUSALS: Readonly<Record<string, string>> = {

@@ -38,11 +38,10 @@ export const mailStory = (word: string, reply: Record<string, unknown>): Story |
     return reply["created"] === false ? { kind: word, text: `label exists · ${name}` } : { kind: word, text: `made label · ${name}` }
   }
   if (word === "mail_label_update") {
-    const name = typeof reply["name"] === "string" ? reply["name"] : ""
-    const was = typeof reply["was"] === "string" ? reply["was"] : name
-    const colour = typeof reply["colorPreset"] === "string" ? reply["colorPreset"].replace("LABEL_COLOR_PRESET_", "").toLowerCase() : undefined
-    const renamed = was !== name ? `${was} → ${name}` : name
-    if (was !== name) return { kind: word, text: ["renamed label", renamed, colour ?? ""].filter(Boolean).join(" · ") }
+    const was = typeof reply["was"] === "string" ? reply["was"] : ""
+    const name = typeof reply["name"] === "string" ? reply["name"] : was
+    const colour = typeof reply["colour"] === "string" ? reply["colour"] : undefined
+    if (was !== name) return { kind: word, text: ["renamed label", `${was} → ${name}`, colour ?? ""].filter(Boolean).join(" · ") }
     return colour === undefined ? null : { kind: word, text: `recoloured label · ${name} · ${colour}` }
   }
   if (["mail_archive", "mail_trash", "mail_untrash", "mail_label", "mail_read"].includes(word)) {

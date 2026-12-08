@@ -21,9 +21,11 @@ export const READ_EVENTS = [
   "https://www.googleapis.com/auth/calendar.events.readonly",
   "https://www.googleapis.com/auth/calendar.readonly",
 ]
-/** `suggest_time`'s own foot, which adds the free/busy scopes. */
+/** `suggest_time`'s own foot. */
 export const SUGGEST_EVENTS = [
-  ...READ_EVENTS,
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.events.freebusy",
   "https://www.googleapis.com/auth/calendar.freebusy",
 ]
@@ -39,7 +41,9 @@ export const TIMES = "Times are the person's local time with no UTC offset and n
 
 const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?([+-]\d{2}:\d{2})?$/
 const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/
-const EMAIL = /^[^\s@]+@[^\s@]+$/
+
+/** A plain email address, as Google's pages ask for guests. */
+export const EMAIL = described("An email address.").check(Schema.isPattern(/^[^\s@]+@[^\s@]+$/))
 
 export const fields = {
   calendar: Schema.optionalKey(described("The calendar's id, an email address from google_calendar_list. Default: the person's primary calendar.").check(Schema.isMinLength(1))),
@@ -120,7 +124,7 @@ export const readTools = [
     title: "Find a free time",
     description: `Suggest times when every guest is free, up to \`max\` of them, each at least \`minutes\` long, inside the window from \`start\` to \`end\`. Guests whose calendar Google cannot check are answered in \`omittedAttendees\`. To list what is already booked, use google_calendar_events. ${TIMES}`,
     schema: Schema.Struct({
-      guests: Schema.Array(described("A guest's email address.").check(Schema.isPattern(EMAIL))).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "The people to find a free time for, 1 to 50 email addresses." }),
+      guests: Schema.Array(EMAIL).check(Schema.isMinLength(1), Schema.isMaxLength(50)).annotate({ description: "The people to find a free time for, 1 to 50 email addresses." }),
       start: fields.time("The window's start"),
       end: fields.time("The window's end"),
       zone: fields.zone,
