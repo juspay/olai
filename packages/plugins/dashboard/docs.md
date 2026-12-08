@@ -44,7 +44,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. Above the widgets, **Waiting on your answer** counts, per list, the chats waiting on you that no widget shows; with one, it opens that chat. Under them, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list. New means the last sort was not given it. A line whose day is ahead is in no count.
 
-[^soon]: The setting `soon`, beside `every`: a duration such as `2m`, the default, or `off`. Lines the agent has not seen start a sort that long after the last one began, and olai reads the lists that often while it may sort, so new mail from Google is seen too. A sort `soon` started that failed is not started again until a list changes. With `every` set to `off`, nothing starts by itself.
+[^soon]: The setting `soon`, beside `every`: a duration such as `2m`, the default, or `off`. Lines the agent has not seen start a sort that long after the last one began. While a sort can start, olai also reads the lists that often, so new mail from Google is seen; with chat off, no agent or the page paused, every `every`. A failed sort `soon` started waits until a list changes. With `every` off, nothing starts by itself.
 
 [^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort ends with a sentence of its own the moment its conversation goes: chat switched off, even if it is switched back on at once, `_olai/Now.md` deleted, or that chat started again. A turn the old chat was running is forgotten with it, and the next **Refresh** starts a fresh sort.
 
@@ -67,7 +67,7 @@ The agent is the chat of the note `_olai/Now.md`, which olai creates when you fi
 
 Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said. A line the last sort was not given is marked `(new)`, and a chat waiting on your answer is marked so.
 
-Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like. It says nothing about what it leaves out, and sends one headline when nothing needs you.
+Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like. A list's own `notice` or `alarm` line is marked as such, and the agent is told to place it unless your note says otherwise. It says nothing about what it leaves out, and sends one headline when nothing needs you.
 
 A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and the start of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history, and olai puts it nowhere else.
 

@@ -84,7 +84,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^now]: The **Now** switch, under **Google** in the preferences (the `google` plugin's `now` setting), starts off. **Mail** lists your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** lists your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai looks when Now reads them, at most once every `poll`, and at once when you answer Google's question.
 
-[^nowagent]: With an agent picked to sort the Now page, a mail or an event shows on it only where that agent puts it, and the rest of each list is a count ([the Now page](dashboard.md)).
+[^nowagent]: With an agent picked to sort the Now page, a mail or an event shows on it only where that agent puts it, and the rest of each list is a count ([the Now page](dashboard.md)). With an agent picked and Now opened within a day, olai looks at Gmail and Calendar every `poll`, two minutes, also with the page closed.
 
 [^nowlast]: A list longer than the page shows ends in a line opening the rest in a new tab: your unread mail in Gmail, or the week in Google Calendar. That address names no account, so with two Google accounts signed in to one browser it can open the other account's mail or calendar.
 
