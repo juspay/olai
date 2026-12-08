@@ -152,6 +152,40 @@ Then("Now's model is {string}", async function (this: OlaiWorld, model: string) 
   await this.waitUntil(async () => (await picker.count()) === 1 && oneLine(await picker.innerText()).includes(model), `Now's model to be ${model}`);
 });
 
+/** THE NEWEST SORT IN THE NOW CHAT, read line by line: the last row in the
+ *  person's lane. The first sort opens the chat and is drawn as the person's
+ *  own; a later one is said into it by Now and drawn as a machine's row,
+ *  folded to its first line, so it is opened first. */
+const lastSort = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  const lane = world.wholeWindow().locator(`${selector(PLUGIN_TESTID.chatMine)}, ${selector(PLUGIN_TESTID.chatRang)}`);
+  const row = world.chat(selector(PLUGIN_TESTID.chatEntry)).filter({ has: lane }).last();
+  const fold = row.locator(selector(PLUGIN_TESTID.chatRangFold));
+  if ((await fold.count()) === 1 && (await row.locator(selector(PLUGIN_TESTID.chatRangBody)).count()) === 0) await world.press(fold);
+  return (await row.innerText({ timeout: POLL_TIMEOUT })).split("\n").map((line) => line.trim());
+};
+Then("the Now chat's newest sort holds the line {string}", async function (this: OlaiWorld, said: string) {
+  let lines: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    lines = await lastSort(this);
+    return lines.filter((line) => line === said).length === 1;
+  }, `the Now chat's newest sort to hold the line ${said} once`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it reads ${JSON.stringify(lines)}`);
+  });
+});
+/** The labels of the lines it marks `(new)`, in order. */
+Then("the Now chat's newest sort marks {string} new, and no other line", async function (this: OlaiWorld, labels: string) {
+  const want = labels.split(",").map((one) => one.trim());
+  let lines: ReadonlyArray<string> = [];
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    lines = await lastSort(this);
+    seen = lines.filter((line) => line.includes(" | (new)")).map((line) => /label: (.*?) \|/.exec(line)?.[1] ?? line);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the Now chat's newest sort to mark ${labels} new`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it marks ${JSON.stringify(seen)} in the lines ${JSON.stringify(lines.filter((line) => line.includes("label:")))}`);
+  });
+});
+
 When("I press Now's every", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_EVERY}`).click({ timeout: POLL_TIMEOUT });
 });

@@ -318,7 +318,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       stop(SAID.chatOff)
       return SAID.chatOff
     }
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources)
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, sources, sorted?.known ?? null)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "directory" } }))

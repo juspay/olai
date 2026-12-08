@@ -276,6 +276,13 @@ Feature: Mail and Calendar from Google on the Now page
     Then Now's frame counts "Mail: 6 waiting; Calendar: 1 waiting" under "Also waiting"
     And widget 1 on Now holds "worktop quote, fitting with the joiner"
     And the Now page does not say "more mail 1"
+    # The second sort was said into the Now chat that was there: it carries the
+    # standing lines and marks the arrivals new.
+    And the note "_olai/Now.md" carries a chat as "now"
+    When I open the Now chat
+    Then the Now chat's newest sort holds the line "When nothing needs the person, send one headline saying so and nothing else."
+    And the Now chat's newest sort holds the line "Say nothing about what you leave out: no widget, title, tile or sentence about it, and no tile counting a whole list. olai shows the person how many lines are not on the page."
+    And the Now chat's newest sort marks "more mail 1, more mail 2, more mail 3, more mail 4, more mail 5" new, and no other line
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
