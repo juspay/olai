@@ -89,13 +89,20 @@ export interface Asking {
 }
 
 /** The sentences a call can be refused with, so tests and faces read one spelling. */
+/** A call Google asks about, newly or still: where the question is, and that the agent stops. */
+const ASKING = "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn"
+const STILL = "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn"
+/** What comes next: the agent calls again by itself, or a conversation is told (`TOLD`). */
+const AGAIN = "; once they have answered, make the same call again with the same arguments."
+const WILL_TELL = ": olai will tell you in this conversation, naming this answer's `question`, once they have answered."
+
 export const SAID = {
   noAccount: "No Google account is connected. The person connects one on the Google line in olai's Plugins panel.",
-  asked: "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn; once they have answered, make the same call again with the same arguments.",
-  waiting: "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn; once they have answered, make the same call again with the same arguments.",
+  asked: `${ASKING}${AGAIN}`,
+  waiting: `${STILL}${AGAIN}`,
   /** The same two, for a call from a conversation, which olai tells once the person answers. */
-  askedWillTell: "Google is asking the person to confirm this call; it has not run. The question is shown under this call and on the Google line. Stop here and end your turn: olai will tell you in this conversation, naming this answer's `question`, once they have answered.",
-  waitingWillTell: "Google's question about this call is still waiting for the person; the call has not run. It is shown under this call and on the Google line. Stop here and end your turn: olai will tell you in this conversation, naming this answer's `question`, once they have answered.",
+  askedWillTell: `${ASKING}${WILL_TELL}`,
+  waitingWillTell: `${STILL}${WILL_TELL}`,
   tooMany: `${MAX_QUESTIONS} of Google's questions are already waiting for the person on the Google line in olai's Plugins panel. Ask them to answer those first.`,
   expired: "Google did not accept olai's sign-in for this call. The person presses Reconnect on the Google line in olai's Plugins panel.",
   slow: "The file took longer than five minutes to arrive from Google, so olai stopped and saved nothing.",
@@ -213,8 +220,12 @@ export const makeGoogle = (inputs: {
   /** Google's refusal of a server, by its host label, until a call there goes through. */
   const rejected = new Map<string, ServerRefusal>()
   const refusals = (): ReadonlyArray<ServerRefusal> => [...rejected.values()]
-  const rejectedBy = (host: string, refusal: ServerRefusal): void => {
-    rejected.set(host, refusal)
+  /** ONLY A 403 SAYS THE SERVICE IS CLOSED TO THIS CLIENT (an API not enabled,
+   *  a quota): anything else, such as a 503, a 429 or a 404 for a vanished
+   *  attachment, is that call's failure and leaves nothing behind. */
+  const rejectedBy = (asking: Pick<Asking, "host" | "service">, status: number, message: string): void => {
+    if (status !== 403) return
+    rejected.set(asking.host, { service: asking.service, status, message })
     report(refusals())
   }
   const heard = (host: string): void => {
@@ -306,10 +317,7 @@ export const makeGoogle = (inputs: {
         return Effect.fail(new Refused(asking.caller == null ? SAID.asked : SAID.askedWillTell, "all", id))
       }
       case "rejected":
-        // ONLY A 403 SAYS THE SERVICE IS CLOSED TO THIS CLIENT (an API not
-        // enabled, a quota): anything else, such as a 503 or a 429, is this
-        // call's failure and leaves nothing behind.
-        if (answer.status === 403) rejectedBy(asking.host, { service: asking.service, status: answer.status, message: answer.message })
+        rejectedBy(asking, answer.status, answer.message)
         return Effect.fail(new Refused(rejectedSaid(answer.status, answer.message)))
       case "expired":
         return Effect.fail(new Refused(SAID.expired))
@@ -370,9 +378,7 @@ export const makeGoogle = (inputs: {
       if (answered.status < 200 || answered.status >= 300) {
         const error = typeof body === "object" && body !== null && "error" in body ? body.error : undefined
         const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : `HTTP ${answered.status}`
-        // A 403 is the API refusing this client (not enabled, a quota); any other
-        // refusal is about the one thing asked for, such as a 404 for a vanished attachment.
-        if (answered.status === 403) rejectedBy(asking.host, { service: asking.service, status: 403, message })
+        rejectedBy(asking, answered.status, message)
         return yield* Effect.fail(new Refused(`Google refused: ${message}`))
       }
       heard(asking.host)

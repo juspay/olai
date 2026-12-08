@@ -76,7 +76,7 @@ export default definePlugin({
      *  comes on it is hung in a scope of its own, closed when it goes off
      *  (nobody waits there) and, waited for, inside this activation's own
      *  shutdown. */
-    const alertFaces = slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
+    const alertFace = slots.register("conversation.wake", (context) => <GoogleWake {...context} />)
     const hung = { scope: undefined as Scope.Closeable | undefined }
     const taken = (): Effect.Effect<void> => {
       const scope = hung.scope
@@ -95,7 +95,7 @@ export default definePlugin({
           if (hung.scope !== undefined) return
           const scope = Effect.runSync(Scope.make())
           hung.scope = scope
-          Effect.runFork(Scope.provide(scope)(alertFaces))
+          Effect.runFork(Scope.provide(scope)(alertFace))
         })
         return dispose
       }))),

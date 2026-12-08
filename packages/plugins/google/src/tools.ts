@@ -12,8 +12,11 @@
  * person. It is answered `{ google: "asked", question, tool, said }`, where
  * `said` tells the agent to stop and what comes next, and chat draws the
  * question itself under the call (`./browser/story.tsx`). This is the one
- * place the typed failure inside the plugin becomes that reply. A reply is what Google answered, read once
- * (`contentOf`), plus the word its story line reads: `google: "calendar_events"`.
+ * place a call's own failure becomes that reply; a mail write whose read back
+ * Google asked about names its question itself (`./mail/writes.ts`).
+ *
+ * A reply is what Google answered, read once (`contentOf`), plus the word its
+ * story line reads: `google: "calendar_events"`.
  */
 
 import { gate } from "@olai/effect-cordis"
@@ -25,10 +28,7 @@ import { type Held, makeHeld } from "./connection.ts"
 import type { Saved } from "./saved.ts"
 import { type Google, Refused } from "./questions.ts"
 import type { Service } from "./service.ts"
-import { name } from "./wire.ts"
-
-/** The word a reply carries when Google asked the person before the call ran. */
-export const ASKED = "asked"
+import { ASKED, name } from "./wire.ts"
 
 /** The sentence a call cut by the plugin stopping answers with. */
 export const STOPPED = "Google is no longer running in olai: the plugin was switched off or replaced while this call ran."

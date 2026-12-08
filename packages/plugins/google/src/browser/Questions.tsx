@@ -1,8 +1,10 @@
 /**
- * GOOGLE'S QUESTIONS ON THE GOOGLE LINE — each one as Google sent it: which
+ * GOOGLE'S QUESTIONS, drawn alike on the Google line, in the header line's
+ * panel and under the call each stopped — each one as Google sent it: which
  * tool, Google's message, Google's question, and one button for each choice
- * Google offered, in Google's words. After a choice the line shows it and
- * **Withdraw**, until the agent's next identical call carries it to Google.
+ * Google offered, in Google's words. A choice is told to the conversations the
+ * question stopped, and until the agent's next identical call carries it to
+ * Google the question shows it and **Withdraw**.
  * **Dismiss** removes a question and sends nothing: more than one can wait,
  * one for each call Google asked about, and each leaves only when its call
  * comes back or the person dismisses it.
@@ -21,6 +23,7 @@ import { TESTID } from "../testids.ts"
 import { plural } from "../lines.ts"
 import type { Account, Question, ServerRefusal } from "../wire.ts"
 import { connectNeeded, pressing } from "./Row.tsx"
+import { refusedLabel, unanswered } from "./said.ts"
 
 export interface QuestionClient {
   readonly procedures: {
@@ -36,8 +39,8 @@ export interface QuestionClient {
  *  of Connect, a service Google refuses, or questions nobody has answered. */
 export const rowNeeds = (account: Account, refusals: ReadonlyArray<ServerRefusal>, questions: ReadonlyArray<Question>): string | null => {
   if (connectNeeded(account)) return account.status === "absent" ? "Connect" : "Reconnect"
-  if (refusals.length > 0) return `Google refused ${refusals.map((refusal) => refusal.service).join(", ")}`
-  const waiting = questions.filter((question) => question.chosen === null).length
+  if (refusals.length > 0) return refusedLabel(refusals)
+  const waiting = unanswered(questions).length
   return waiting === 0 ? null : plural(waiting, "question")
 }
 

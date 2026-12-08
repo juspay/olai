@@ -10,12 +10,12 @@
 import { Show, type Accessor } from "solid-js"
 
 import { TESTID } from "../testids.ts"
-import type { Question } from "../wire.ts"
+import { ASKED, type Question } from "../wire.ts"
 import { OneQuestion, type QuestionClient } from "./Questions.tsx"
 import { askedBefore, questionOf, storyOf } from "./story.ts"
 
 /** The words left under a call once its question is gone. */
-export const ASKED_BEFORE = "Google asked before this call ran."
+const ASKED_BEFORE = "Google asked before this call ran."
 
 export const story = (questions: Accessor<ReadonlyArray<Question>>, client: QuestionClient) =>
   (props: { reply: unknown }) => {
@@ -29,7 +29,7 @@ export const story = (questions: Accessor<ReadonlyArray<Question>>, client: Ques
           {(line) => <div class="border-t border-rule px-2 py-1 text-label" data-testid={TESTID.googleStory} data-google-story={line().kind}>{line().text}</div>}
         </Show>
         <Show when={named !== null && (asked || waiting() !== undefined)}>
-          <div class="border-t border-rule px-2 py-1" data-testid={TESTID.googleStory} data-google-story="asked" data-google-question={named ?? undefined}>
+          <div class="border-t border-rule px-2 py-1" data-testid={TESTID.googleStory} data-google-story={ASKED} data-google-question={named ?? undefined}>
             <Show when={waiting()} fallback={<p class="text-label text-muted">{ASKED_BEFORE}</p>}>
               {(question) => <OneQuestion question={question()} client={client} />}
             </Show>

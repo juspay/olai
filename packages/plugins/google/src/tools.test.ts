@@ -5,7 +5,8 @@ import { EVENTS, type Session, session } from "./google.testlib.ts"
 import type { Poster } from "./post.ts"
 import { type Service, tool } from "./service.ts"
 import { SAID } from "./questions.ts"
-import { ASKED, makeTools, STOPPED } from "./tools.ts"
+import { makeTools, STOPPED } from "./tools.ts"
+import { ASKED } from "./wire.ts"
 
 const opened: Session[] = []
 afterEach(async () => {

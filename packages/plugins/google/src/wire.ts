@@ -22,6 +22,9 @@ import { Schema } from "effect"
 /** The row id, the docs slug and the prefix of every tool. Spelled once. */
 export const name = "google"
 
+/** The word a tool's reply carries when Google asked the person before the call ran (`./tools.ts`). */
+export const ASKED = "asked"
+
 /** THE PATH GOOGLE REDIRECTS TO, on this serve's own listener. */
 export const REDIRECT_PATH = "/_olai/google/oauth"
 

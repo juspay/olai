@@ -15,7 +15,10 @@ import type { BarStatus } from "olai-plugin-layout/slots"
 import type { Account, Question, ServerRefusal } from "../wire.ts"
 
 /** The questions nobody has answered yet: a chosen one waits on the agent, not the person. */
-const unanswered = (questions: ReadonlyArray<Question>): ReadonlyArray<Question> => questions.filter((question) => question.chosen === null)
+export const unanswered = (questions: ReadonlyArray<Question>): ReadonlyArray<Question> => questions.filter((question) => question.chosen === null)
+
+/** The services Google refuses, as the dot's label and the Plugins row both say them. */
+export const refusedLabel = (refusals: ReadonlyArray<ServerRefusal>): string => `Google refused ${refusals.map((refusal) => refusal.service).join(", ")}`
 
 export const googleSaid = (account: Account, questions: ReadonlyArray<Question>, refusals: ReadonlyArray<ServerRefusal>): BarStatus => {
   switch (account.status) {
@@ -37,11 +40,10 @@ export const googleSaid = (account: Account, questions: ReadonlyArray<Question>,
         account.missing.length > 0 ? "Google did not grant every permission olai asked for." : "",
         account.retrying ? (account.reason ?? "Retrying sign-in…") : "",
       ].filter(Boolean).join(". ")
-      const first = refusals[0]
-      if (first !== undefined) {
+      if (refusals.length > 0) {
         return {
           tone: "alarm",
-          label: `Google refused ${refusals.map((refusal) => refusal.service).join(", ")}`,
+          label: refusedLabel(refusals),
           detail: [...refusals.map((refusal) => `Google refused ${refusal.service}: ${refusal.message}`), connected].join(". "),
         }
       }

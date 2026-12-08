@@ -161,7 +161,7 @@ header stays green.[^off][^door]
 | `Starting…`, `Starting in this tab` | still coming up |
 | `Can't start` | it is waiting on a service nobody provides, named on the row |
 | `Failed in this tab` | the browser half did not load; the detail offers **Try again** or **Reload** |
-| `Needs setup` | it is running and wants something from you |
+| the plugin's own words, such as `Needs a look` | it is running and wants something from you |
 
 A row that is simply running says nothing extra: the switch has already said
 it. The label on a setting comes from the setting's own key, and its

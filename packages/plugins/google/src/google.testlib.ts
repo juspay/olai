@@ -15,6 +15,7 @@ import { Effect, Exit, Result, Schema, Scope } from "effect"
 
 import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
+import { askedBefore, questionOf } from "./browser/story.ts"
 import { CALENDAR_LIST, EVENTS } from "./calendar/index.ts"
 import { DOOR } from "./doors.ts"
 import { googleOf } from "./oauth.ts"
@@ -156,7 +157,7 @@ export const reply = (outcome: Result.Result<unknown, unknown>): Record<string, 
 export const asked = (outcome: Result.Result<unknown, unknown>): string => {
   if (Result.isFailure(outcome)) return `refused: ${refusal(outcome)}`
   const reply = outcome.success as Record<string, unknown>
-  return reply["google"] === "asked" && typeof reply["question"] === "string" && typeof reply["said"] === "string" ? reply["said"] : `not asked: ${JSON.stringify(reply)}`
+  return askedBefore(reply) && questionOf(reply) !== null && typeof reply["said"] === "string" ? reply["said"] : `not asked: ${JSON.stringify(reply)}`
 }
 
 /** A call's refusal sentence, a schema's message, or `it succeeded`. */
