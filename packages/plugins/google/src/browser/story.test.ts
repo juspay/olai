@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { askedBefore, questionOf, storyOf } from "./story.ts"
+import { storyOf } from "./story.ts"
 
 const at = (local: string) => ({ dateTime: `${local}+02:00`, timeZone: "Europe/Zurich" })
 const event = (summary: string, local: string) => ({ id: summary, summary, start: at(local), end: at(local) })
@@ -33,14 +33,4 @@ test("a refusal is its own sentence, and a reply it cannot read draws nothing", 
   expect(storyOf({ google: "calendar_events", events: "x" })).toBeNull()
   expect(storyOf({ google: "drive_read" })).toBeNull()
   expect(storyOf("text")).toBeNull()
-})
-
-test("a reply names Google's question whether the call did not run, a run of many stopped at it, or a sent write's read back was asked about", () => {
-  const asked = { google: "asked", question: "q-1", tool: "google_mail_trash", said: "Stop here." }
-  expect([questionOf(asked), askedBefore(asked), storyOf(asked)]).toEqual(["q-1", true, null])
-  const bulk = result("mail_bulk", { action: "label", threads: [], counts: { applied: 1, unchanged: 0, failed: 1, skipped: 2 }, stopped: "Google is asking", question: "q-2" })
-  expect([questionOf(bulk), askedBefore(bulk), storyOf(bulk)?.text]).toEqual(["q-2", false, "label · 1 applied · 1 failed · 2 skipped"])
-  const sent = result("mail_label", { action: "label", thread: "t-joiner", sent: true, question: "q-3" })
-  expect([questionOf(sent), askedBefore(sent)]).toEqual(["q-3", false])
-  expect(questionOf(result("calendar_events", { events: [] }))).toBeNull()
 })

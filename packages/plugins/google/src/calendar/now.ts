@@ -13,16 +13,13 @@
 import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
-import type { Held } from "../connection.ts"
 import { isRecord } from "../json.ts"
 import { keysSaid, namesOf } from "../named.ts"
 import type { NowList, Trace } from "../now.ts"
-import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
+import type { Google, Refused } from "../questions.ts"
 import { calendar } from "./index.ts"
 import { READ_EVENTS } from "./tools.ts"
 
-/** The olai tool name Now's own calls go under. */
-const NOW_CALENDAR = "google_now_calendar"
 /** How many events the list holds. */
 const EVENTS_PAGE = 50
 /** The list's last line when the week holds more events than that. */
@@ -109,23 +106,19 @@ const lineOf = (event: unknown): AttentionItem | string => {
 const NO_DAY: AttentionReading = { items: [] }
 
 export const calendarLook = (deps: {
-  readonly google: Pick<Google, "call" | "fate" | "chosen" | "leave">
-  /** The question the week's call last met, this connection's own. */
-  readonly held: () => Met
+  readonly google: Pick<Google, "call">
 }) =>
 (day: string, trace: Trace): Effect.Effect<AttentionReading, Refused> => {
   const week = weekOf(day)
   if (week === undefined) return Effect.succeed(NO_DAY)
   return Effect.map(
-    metAgain(deps.google, NOW_CALENDAR, deps.held(), trace.question)(trace.call("list_events", deps.google.call({
-      tool: NOW_CALENDAR,
-      look: NOW_CALENDAR,
+    trace.call("list_events", deps.google.call({
       host: calendar.host,
       name: "list_events",
       arguments: { startTime: week.start, endTime: week.end, orderBy: "startTime", pageSize: EVENTS_PAGE },
       accepts: READ_EVENTS,
       service: calendar.label,
-    }))),
+    })),
     (found) => {
       const events: ReadonlyArray<unknown> = Array.isArray(found["events"]) ? found["events"] : []
       const items = events.flatMap((event) => {
@@ -145,13 +138,11 @@ export const calendarLook = (deps: {
 }
 
 /** NOW'S CALENDAR LIST, as `../now.ts` takes a list: its name, heading,
- *  order, the page its last line opens, and the look over this connection's
- *  own question. */
-export const calendarList = (deps: { readonly google: Pick<Google, "call" | "fate" | "chosen" | "leave">; readonly held: Held }): NowList => ({
+ *  order, the page its last line opens, and the look. */
+export const calendarList = (deps: { readonly google: Pick<Google, "call"> }): NowList => ({
   list: "calendar",
   said: calendar.label,
   order: 40,
   href: WEEK_PAGE,
-  asks: NOW_CALENDAR,
-  look: calendarLook({ google: deps.google, held: () => deps.held.get("now.calendar.held", (): Met => ({ question: null })) }),
+  look: calendarLook({ google: deps.google }),
 })

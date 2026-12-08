@@ -6,7 +6,7 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "//exports": "`./wire` is the account cell, the waiting questions and the browser-only procedures; `./server` is the Cordis plugin (the sign-in, the token in memory, the calls to Google's tool servers and the tools that make them); `./browser` is the Plugins line, the header line and the story line, a CHUNK fetched only when the roster names this row; `./testids` is names only; `./all.css` is the Tailwind source; `./appliance/testlib` is the fake Google the e2e harness starts, with the variable names the harness sets and strips.",
+  "//exports": "`./wire` is the account cell, Google's refusals of a service and the browser-only procedures; `./server` is the Cordis plugin (the sign-in, the token in memory, the calls to Google's tool servers and the tools that make them); `./browser` is the Plugins line, the header line and the story line, a CHUNK fetched only when the roster names this row; `./testids` is names only; `./all.css` is the Tailwind source; `./appliance/testlib` is the fake Google the e2e harness starts, with the variable names the harness sets and strips.",
   "exports": {
     ".": "./src/index.ts",
     "./wire": "./src/wire.ts",
@@ -19,12 +19,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
-  "//dependencies": "Effect and plugin-api provide declared services and activation lifetimes. The Effect bridge gate owns tool calls; ops supplies tool contracts and format supplies its refusal. Solid, ui-primitives, web and markdown-ui are the browser face (markdown-ui draws Google's own question text through olai's sanitising renderer). Runtime capabilities are acquired in server apply, never imported from another plugin.",
+  "//dependencies": "Effect and plugin-api provide declared services and activation lifetimes. The Effect bridge gate owns tool calls; ops supplies tool contracts and format supplies its refusal. Solid, ui-primitives and web are the browser face. Runtime capabilities are acquired in server apply, never imported from another plugin.",
   "dependencies": {
     "@olai/plugin-api": "workspace:*",
     "@olai/ui-primitives": "workspace:*",
     "@olai/web": "workspace:*",
-    "@olai/markdown-ui": "workspace:*",
     "effect": "4.1.5",
     "solid-js": "^2.0.4",
     "@solidjs/web": "^2.0.4",

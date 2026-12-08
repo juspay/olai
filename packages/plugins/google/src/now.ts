@@ -19,19 +19,15 @@
  *
  * EVERY LOOK LEAVES ONE LINE AT INFO when it ends ({@link Trace}): how it
  * ended, how long it took, its calls by Google's tool name, its counts and the
- * answer's key names; a question's events are said as they happen. A read
- * that starts no look says nothing, and no line holds a word Google gave.
+ * answer's key names. A read that starts no look says nothing, and no line
+ * holds a word Google gave.
  *
  * WHAT IS HELD BELONGS TO THE CONNECTION (`./connection.ts`): each list's
  * reading lives in the activation's `Held`, so Disconnect or a new connection
- * forgets it with the labels and the questions. A refresh still running for
- * the old connection writes into what was forgotten, never into the new one.
+ * forgets it with the labels. A refresh still running for the old connection
+ * writes into what was forgotten, never into the new one.
  * {@link NowLists.changed} then says every list changed and looks again at
  * once, as it does when the account comes, goes, breaks or heals.
- *
- * A QUESTION ANSWERED LOOKS AGAIN AT ONCE ({@link NowLists.ready}): the list
- * whose look waited on it looks whatever `poll` says, and says `changed` only
- * if its reading moved. An answer during a look gives one look after it.
  */
 
 import type { Attention, AttentionItem, AttentionReading, Clock } from "@olai/plugin-api/services"
@@ -51,22 +47,18 @@ export interface NowList {
   readonly order: number
   /** Where the whole list is: the address the list's last line opens. */
   readonly href: string
-  /** The name the list's calls go under to Google's questions
-   *  (`Asking.look`), by which it is told its question may be carried. */
-  readonly asks: string
-  /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It never
-   *  waits on the person, and says what it did on `trace`. */
+  /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It says
+   *  what it did on `trace`. */
   readonly look: (day: string, trace: Trace) => Effect.Effect<AttentionReading, Refused>
 }
 
 /** WHAT ONE LOOK DID, in names and counts only, for the line it leaves in
  *  the log when it ends. Never a subject, sender, address, id, text, snippet,
- *  Google's question or Google's own sentence: Google's tool names, the
- *  answer's key names, Google's names for a choice and for why it left mail
- *  out, and counts. */
+ *  Google's own sentence: Google's tool names, the answer's key names,
+ *  Google's names for why it left mail out, and counts. */
 export interface Trace {
-  /** One call to Google under Google's tool name `tool`: counted and timed;
-   *  a question it meets is said at once, and a refusal is counted by kind. */
+  /** One call to Google under Google's tool name `tool`: counted and timed,
+   *  and a refusal is counted by kind. */
   readonly call: <A>(tool: string, work: Effect.Effect<A, Refused>) => Effect.Effect<A, Refused>
   /** Adds `by` to the count `name`: `pages`, `threads`, `lines`. */
   readonly count: (name: string, by?: number) => void
@@ -75,9 +67,6 @@ export interface Trace {
   readonly tally: (group: string, name: string, by?: number) => void
   /** The key names of Google's answer. */
   readonly keys: (names: ReadonlyArray<string>) => void
-  /** Said at once about the look's question: a fate learned, the question
-   *  left, asking ended. */
-  readonly question: (said: string) => void
 }
 
 /** A look's trace, and the line it ends in: how the look ended, how long it
@@ -93,7 +82,6 @@ export const traceOf = (said: string, info: (line: string) => void): { readonly 
     one.set(name, (one.get(name) ?? 0) + by)
     groups.set(group, one)
   }
-  const question = (what: string): void => info(`google: Now's ${said} look ${what}`)
   const trace: Trace = {
     call: (tool, work) =>
       Effect.suspend(() => {
@@ -101,7 +89,6 @@ export const traceOf = (said: string, info: (line: string) => void): { readonly 
         return work.pipe(
           Effect.tapError((refusal) =>
             Effect.sync(() => {
-              if (refusal.question !== undefined) question(`met Google's question on ${tool} (${refusal.kind})`)
               tally("refused", `${tool} ${kindSaid(refusal)}`)
             })
           ),
@@ -114,7 +101,6 @@ export const traceOf = (said: string, info: (line: string) => void): { readonly 
     count: (name, by = 1) => { counts.set(name, (counts.get(name) ?? 0) + by) },
     tally,
     keys: (names) => { keys = [...new Set([...keys, ...names])] },
-    question,
   }
   const ms = (value: number): string => `${Math.round(value)}ms`
   const ended = (how: string): void => {
@@ -141,9 +127,6 @@ export interface NowLists {
   /** Whether the account `next` came, went, broke or healed since the last
    *  one seen, which is when {@link changed} is due; takes note of it. */
   readonly moved: (next: Account) => boolean
-  /** The list whose calls go under `look` may carry its question now: it
-   *  looks again at once, whatever `poll` says. */
-  readonly ready: (look: string) => Effect.Effect<void>
 }
 
 /** The account as the lists care about it: whether there is one, and
@@ -164,7 +147,6 @@ const NOTHING: AttentionReading = { items: [] }
 /** WHAT A LIST THAT COULD NOT BE READ SAYS, to the person and so to the agent
  *  that sorts the page: what happened, and what to do about it. */
 export const UNREAD: Readonly<Record<Mend, (what: string) => string>> = {
-  answer: (what) => `Google asks before olai reads your ${what}: answer it on the Google line.`,
   reconnect: (what) => `olai could not read your ${what}: press Reconnect on the Google line in the Plugins panel.`,
   wait: (what) => `olai could not read your ${what} just now, and tries again by itself.`,
 }
@@ -255,7 +237,7 @@ export const nowLists = (deps: {
         })
         /** The next refresh looks, whatever `poll` says. */
         const due = Effect.sync(() => { standing().tried = null })
-        return { asks: list.asks, refresh, due, again: Effect.andThen(due, changed) }
+        return { refresh, again: Effect.andThen(due, changed) }
       }))
 
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(wakes), Effect.forEach(lanes, (lane) => lane.refresh, { discard: true }))))
@@ -268,7 +250,5 @@ export const nowLists = (deps: {
         seen = state
         return true
       },
-      ready: (look) =>
-        Effect.andThen(Effect.forEach(lanes.filter((lane) => lane.asks === look), (lane) => lane.due, { discard: true }), wake),
     }
   })

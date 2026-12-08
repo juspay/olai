@@ -6,8 +6,9 @@
  *   1. the stored record (`./local.ts`), behind one write permit;
  *   2. the account cell and the machine (`./account.ts`), holding the access
  *      token in memory only;
- *   3. the questions cell and the calls (`./questions.ts`): Google's questions
- *      waiting for the person, in memory, and a bound of four calls at once;
+ *   3. the calls (`./questions.ts`), a bound of four at once, answering
+ *      Google's questions by themselves, and what Google refused a service
+ *      with;
  *   4. with the `now` setting on, Mail's and Calendar's lists on the Now page
  *      (`./now.ts`), each registered with core's `Attention` while its service
  *      is on, and the one fiber that reads them again;
@@ -21,13 +22,13 @@
  * cuts every running call (aborting its request), before anything else closes;
  * then, last acquired first, the alert, refresh and boot fibers are
  * interrupted, the route and the surface are withdrawn, Now's refresh fiber is
- * interrupted with its request and its lists are withdrawn, and the waiting
- * questions, what the lists read and the access token go with the closure.
+ * interrupted with its request and its lists are withdrawn, and what the
+ * lists read and the access token go with the closure.
  * Nothing is offered to another plugin: the lists go through core's door.
  */
 
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
-import { Attention, Clock, ConversationsWatch, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
+import { Attention, Clock, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
 import { TransportSurface } from "@olai/plugin-api/transport"
 import { Effect } from "effect"
 
@@ -39,7 +40,7 @@ import { openSaved } from "./saved.ts"
 import { openMemory } from "./local.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost as post } from "./post.ts"
-import { makeGoogle, type Refused } from "./questions.ts"
+import { makeGoogle } from "./questions.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
 import { Config, pollMillis } from "./settings.ts"
@@ -50,7 +51,7 @@ import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
 import { mailList } from "./mail/now.ts"
 import { type NowList, nowLists } from "./now.ts"
 import { makeTools } from "./tools.ts"
-import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
+import { faces, GOOGLE_UNCONNECTED, name, NO_REFUSALS, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
 export { Config } from "./settings.ts"
@@ -64,10 +65,6 @@ const doorOf = (vars: Record<string, string | undefined>, key: string): string |
 
 /** How often olai looks by itself when the setting holds nothing it can use. */
 const DEFAULT_POLL_MS = 120_000
-
-/** A refusal of the calls' own, as the procedures' declared error. */
-const asRefusal = <A>(work: Effect.Effect<A, Refused>): Effect.Effect<A, GoogleRefusal> =>
-  Effect.mapError(work, (refused) => new GoogleRefusal({ reason: refused.reason }))
 
 export default definePlugin({
   environment: [
@@ -88,7 +85,7 @@ export default definePlugin({
     },
   ],
   name,
-  needs: [Attention, Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes, ConversationsWatch],
+  needs: [Attention, Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes],
   config: Config,
   apply: (config: Config) => Effect.gen(function*() {
     const clock = yield* Clock
@@ -119,8 +116,8 @@ export default definePlugin({
       memory,
       post,
       // EVERY PUBLISH ALSO ASKS WHETHER THE CONNECTION CHANGED: what belonged
-      // to the old one (labels, seen attachments, saved files, questions,
-      // Now's lists) goes. The account coming, going, breaking or healing
+      // to the old one (labels, seen attachments, saved files, Now's lists)
+      // goes. The account coming, going, breaking or healing
       // moves Now's lists too.
       paint: (next) => {
         account.paint(next)
@@ -130,19 +127,8 @@ export default definePlugin({
       warn,
     })
 
-    const questions = ownedCell(NO_QUESTIONS)
     const refusals = ownedCell(NO_REFUSALS)
-    // THE CONVERSATIONS A QUESTION STOPPED are told when the person settles
-    // it, through chat's door as this activation sees it: once the plugin
-    // stops, `current()` answers nothing and nothing more is said. A look of
-    // Now's that may carry its question looks again at once, on this
-    // activation's runner, which runs nothing once it has stopped.
-    const chats = yield* ConversationsWatch
-    const calls = makeGoogle({
-      machine, endpoints: google, post, paint: questions.paint, report: refusals.paint,
-      tell: (about, text) => Effect.asVoid(chats.current()?.say({ about, text }) ?? Effect.void),
-      ready: (look) => { if (now !== undefined) run(now.ready(look)) },
-    })
+    const calls = makeGoogle({ machine, endpoints: google, post, report: refusals.paint, info })
     const held = makeHeld()
     const pollMs = pollMillis(config.poll) ?? DEFAULT_POLL_MS
     // NOW'S LISTS, with the switch on: one per service that is on, read off
@@ -150,13 +136,13 @@ export default definePlugin({
     const lists: ReadonlyArray<NowList> = config.now
       ? [
         ...(services.includes(mail) ? [mailList({ google: calls, held, address: () => memory.current()?.address ?? undefined, warn })] : []),
-        ...(services.includes(calendar) ? [calendarList({ google: calls, held })] : []),
+        ...(services.includes(calendar) ? [calendarList({ google: calls })] : []),
       ]
       : []
     const now = lists.length === 0
       ? undefined
       : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, account: machine.current, warn, info, lists })
-    const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, forgotten: now?.changed ?? Effect.void, run })
+    const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, calls, saved, forgotten: now?.changed ?? Effect.void, run })
 
     yield* surfaces.register({
       surface,
@@ -165,18 +151,12 @@ export default definePlugin({
       deps: {
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },
-          questions: { store: questions.store, connect: questions.connect(calls.current) },
           refusals: { store: refusals.store, connect: refusals.connect(calls.refusals) },
         },
         procedures: {
           connect: {
             begin: ({ input }) => machine.begin(input.origin),
             disconnect: () => machine.disconnect().pipe(Effect.as({})),
-          },
-          question: {
-            answer: ({ input }) => asRefusal(calls.answer(input.id, input.choice)).pipe(Effect.as({})),
-            withdraw: ({ input }) => asRefusal(calls.withdraw(input.id)).pipe(Effect.as({})),
-            dismiss: ({ input }) => asRefusal(calls.dismiss(input.id)).pipe(Effect.as({})),
           },
         },
       } satisfies ImplementSurfaceDeps<typeof surface.spec>,

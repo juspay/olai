@@ -1,26 +1,21 @@
 /**
- * WHAT THE HEADER LINE SAYS — the account, Google's refusals of a service and
- * its questions waiting for the person, as words, for the line and the bar's
- * health dot alike (`olai-plugin-layout`'s `BarStatus`), so the two cannot
- * disagree.
+ * WHAT THE HEADER LINE SAYS — the account and Google's refusals of a service,
+ * as words, for the line and the bar's health dot alike
+ * (`olai-plugin-layout`'s `BarStatus`), so the two cannot disagree.
  *
  * The worst comes first: an account Google stopped accepting, then a service
- * Google refuses, then questions waiting (the count is in the words, `Google
- * asks · 2`), then a permission not granted. The dot wears the tone and its
- * name and tip say these words.
+ * Google refuses, then a permission not granted. The dot wears the tone and
+ * its name and tip say these words.
  */
 
 import type { BarStatus } from "olai-plugin-layout/slots"
 
-import type { Account, Question, ServerRefusal } from "../wire.ts"
-
-/** The questions nobody has answered yet: a chosen one waits on the agent, not the person. */
-export const unanswered = (questions: ReadonlyArray<Question>): ReadonlyArray<Question> => questions.filter((question) => question.chosen === null)
+import type { Account, ServerRefusal } from "../wire.ts"
 
 /** The services Google refuses, as the dot's label and the Plugins row both say them. */
 export const refusedLabel = (refusals: ReadonlyArray<ServerRefusal>): string => `Google refused ${refusals.map((refusal) => refusal.service).join(", ")}`
 
-export const googleSaid = (account: Account, questions: ReadonlyArray<Question>, refusals: ReadonlyArray<ServerRefusal>): BarStatus => {
+export const googleSaid = (account: Account, refusals: ReadonlyArray<ServerRefusal>): BarStatus => {
   switch (account.status) {
     case "absent":
       return {
@@ -45,14 +40,6 @@ export const googleSaid = (account: Account, questions: ReadonlyArray<Question>,
           tone: "alarm",
           label: refusedLabel(refusals),
           detail: [...refusals.map((refusal) => `Google refused ${refusal.service}: ${refusal.message}`), connected].join(". "),
-        }
-      }
-      const asking = unanswered(questions)
-      if (asking.length > 0) {
-        return {
-          tone: "notice",
-          label: `Google asks · ${asking.length}`,
-          detail: `Google asks you first about ${[...new Set(asking.map((question) => question.tool))].join(", ")}. ${connected}`,
         }
       }
       return {

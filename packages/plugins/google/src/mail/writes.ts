@@ -7,8 +7,8 @@
  * Nothing sends mail (`send_message`, `reply` and `forward` are not wrapped),
  * nothing deletes for good, a write refused before it is sent changes nothing,
  * a label that does not exist refuses the write, and writes to one thread run
- * one at a time. Many at once has no Trash: Google asks the person before
- * every thread it moves there.
+ * one at a time. Many at once has no Trash: use google_mail_trash, one thread
+ * at a time.
  */
 
 import { createHash } from "node:crypto"
@@ -68,27 +68,19 @@ const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<v
     if (plan.remove.length > 0) {
       yield* Effect.mapError(
         gmail(context, "unlabel_thread", { threadId: thread, labelIds: plan.remove }, ACCEPTS.label),
-        (refused) => plan.add.length > 0 ? new Refused(`the labels were added, but removing failed: ${refused.reason}`, refused.about, refused.question) : refused,
+        (refused) => plan.add.length > 0 ? new Refused(`the labels were added, but removing failed: ${refused.reason}`, refused.about) : refused,
       )
     }
   })
-
-/** What the agent is told when its write was sent and Google asks before the read back. */
-export const READ_BACK_ASKED = "The write was sent. Google asks the person before olai reads the thread back, so its labels are not shown; the question stands under this call. Do not make this call again."
 
 /** ONE THREAD'S WRITE, answered with the thread's labels after it. */
 const writeOne = (context: ToolContext, action: Action, thread: string, named: { readonly add?: ReadonlyArray<string>; readonly remove?: ReadonlyArray<string> } = {}) =>
   serialized(context, thread, Effect.gen(function*() {
     const plan = yield* planOf(context, action, named)
     yield* send(context, plan, thread)
-    // THE READ BACK COMES FROM NO CONVERSATION: if Google asks about it, the
-    // person's answer must not tell the agent to make the call again, which
-    // would send the write twice.
-    const read = yield* Effect.result(standing({ ...context, caller: null }, thread))
+    const read = yield* Effect.result(standing(context, thread))
     if (read._tag === "Failure") {
-      const { question, reason } = read.failure
-      if (question !== undefined) return { action, thread, sent: true, added: plan.added, removed: plan.removed, question, said: READ_BACK_ASKED } as Result
-      return yield* Effect.fail(new Refused(`the write was sent, but the thread could not be read after it; check it before trying again: ${reason}`))
+      return yield* Effect.fail(new Refused(`the write was sent, but the thread could not be read after it; check it before trying again: ${read.failure.reason}`))
     }
     const after = read.success
     return {
@@ -111,7 +103,7 @@ export const BULK_DESCRIPTION = `Apply one action to up to ${BULK_LIMIT} threads
   "Show that preview to the person; once they agree, call again with the same arguments plus `confirm`. If the matching threads changed in between, the call is refused and nothing is written. " +
   "A call that writes answers one row per thread, with its subject, its labels before the write, and an `outcome`: applied; unchanged (already in place, so not written); failed, with a `reason`; or skipped, because the run stopped on a failure that is not about one thread, which `stopped` names. " +
   "When `more` is true, preview again; for an action that leaves threads matching, such as adding a label, make the query exclude what is done (-label:waiting, in:inbox, is:unread). " +
-  "Moving to Trash is not here, because Google asks the person before each thread: use google_mail_trash, one thread at a time." + NEVER + QUERY
+  "Moving to Trash is not here: use google_mail_trash, one thread at a time." + NEVER + QUERY
 
 interface BulkArgs {
   readonly action: Exclude<Action, "trash">
@@ -130,14 +122,10 @@ interface BulkArgs {
  *  threads not started are skipped. */
 const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
   Effect.gen(function*() {
-    const halt: { reason: string | null; question?: string } = { reason: null }
+    const halt: { reason: string | null } = { reason: null }
     const book = labels(context)
     const failed = (refused: Refused) => {
-      if (refused.about === "all" && halt.reason === null) {
-        halt.reason = refused.reason
-        // Google's question stopped the run: the reply names it, so it stands under the call.
-        if (refused.question !== undefined) halt.question = refused.question
-      }
+      if (refused.about === "all" && halt.reason === null) halt.reason = refused.reason
       return { outcome: "failed" as const, reason: refused.reason }
     }
     type Row = { readonly id: string; readonly outcome: "applied" | "unchanged" | "failed" | "skipped"; readonly subject?: string; readonly labels?: ReadonlyArray<string>; readonly reason?: string }
@@ -157,7 +145,7 @@ const apply = (context: ToolContext, ids: ReadonlyArray<string>, plan: Plan) =>
     const threads = yield* Effect.forEach(ids, one, { concurrency: 4 })
     const counts = { applied: 0, unchanged: 0, failed: 0, skipped: 0 }
     for (const row of threads) counts[row.outcome] += 1
-    return { action: plan.action, threads, counts, stopped: halt.reason, ...(halt.question === undefined ? {} : { question: halt.question }) }
+    return { action: plan.action, threads, counts, stopped: halt.reason }
   })
 
 const summaries = (content: Result) => {
@@ -316,7 +304,7 @@ export const writeTools = [
   own({
     name: "mail_trash",
     title: "Move a mail thread to Trash",
-    description: "Move a thread to Gmail's Trash, from where google_mail_untrash restores it. Google asks the person before every one." + NEVER,
+    description: "Move a thread to Gmail's Trash, from where google_mail_untrash restores it. It moves at once." + NEVER,
     schema: threadArgs,
     mutates: true,
     call: (input, context) => writeOne(context, "trash", input.thread),

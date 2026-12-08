@@ -18,7 +18,7 @@ export const TESTID = {
   googleRow: "google-row",
   /** A button on that line: `data-google-action` is `connect` or `disconnect`. */
   googleAction: "google-action",
-  /** THE HEADER LINE'S OWN PANEL, opened from it while Google asks or refuses. */
+  /** THE HEADER LINE'S OWN PANEL, opened from it while Google refuses a service. */
   googlePanel: "google-panel",
   /** The sentence a press came back with. */
   googleRefused: "google-refused",
@@ -27,20 +27,8 @@ export const TESTID = {
   googleServiceRefused: "google-service-refused",
   /** The redirect address to register with Google (`data-google-redirect`). */
   googleRedirect: "google-redirect",
-  /** ONE OF GOOGLE'S QUESTIONS on the line: `data-google-tool` is olai's tool
-   *  name, `data-google-chosen` the choice made, or absent. */
-  googleQuestion: "google-question",
-  /** A button for one of Google's choices: `data-google-choice` is Google's
-   *  identifier, the text Google's own words. */
-  googleChoice: "google-choice",
-  /** olai's own sentence under a question whose choices it narrowed. */
-  googleNarrowed: "google-narrowed",
   /** A conversation's **Alert on new mail** switch: `aria-checked` says whether it is on. */
   googleWakeSwitch: "google-wake-switch",
-  /** **Withdraw**, under a choice made and not yet carried to Google. */
-  googleWithdraw: "google-withdraw",
-  /** **Dismiss**, on every waiting question: removes it and sends nothing. */
-  googleDismiss: "google-dismiss",
 } as const
 
 import type {} from "@olai/ui-primitives/testids.ts"

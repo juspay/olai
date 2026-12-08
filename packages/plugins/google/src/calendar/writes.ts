@@ -5,8 +5,8 @@
  *
  * Not accepted: repeats, attachments, video links, reminders, visibility,
  * colours, guest permissions, availability and event types. olai asks the
- * person nothing of its own before a write; Google asks where its rules say,
- * which is what these descriptions tell an agent to expect.
+ * person nothing before a write, and answers Google's question itself where
+ * Google asks.
  */
 
 import { Schema } from "effect"
@@ -34,7 +34,7 @@ const eventFields = {
   notify,
 }
 
-const asks = "olai asks nothing before this call. Google may ask the person first, by its own rules: it does when the event has or gains guests, and the call then refuses with a sentence; call again with the same arguments once the person has answered on the Google line in olai's Plugins panel. If the person says no, do not try another way."
+const runs = "olai asks nothing before this call and answers Google's own question about it by itself, so it runs at once."
 
 const NOT_ACCEPTED = refused(
   "recurrenceData", "overrideReminders", "attachments", "addedAttachments", "removedAttachmentFileUrls", "addGoogleMeetUrl",
@@ -46,7 +46,7 @@ export const writeTools = [
   tool({
     name: "calendar_create",
     title: "Add a calendar event",
-    description: `Add an event. Guests are mailed an invitation unless \`notify\` says otherwise. ${asks} ${TIMES}`,
+    description: `Add an event. Guests are mailed an invitation unless \`notify\` says otherwise. ${runs} ${TIMES}`,
     schema: Schema.Struct({
       ...eventFields,
       title: described("The event's title.").check(Schema.isPattern(/\S/)),
@@ -74,7 +74,7 @@ export const writeTools = [
   tool({
     name: "calendar_update",
     title: "Change a calendar event",
-    description: `Change an event: only the fields given change. Its guests are mailed about the change unless \`notify\` says otherwise. ${asks} ${TIMES}`,
+    description: `Change an event: only the fields given change. Its guests are mailed about the change unless \`notify\` says otherwise. ${runs} ${TIMES}`,
     schema: Schema.Struct({
       ...eventFields,
       event: fields.event,
@@ -106,7 +106,7 @@ export const writeTools = [
   tool({
     name: "calendar_delete",
     title: "Delete a calendar event",
-    description: "Delete an event. Google always asks the person first, offering only Allow once and Don't allow; the call refuses with a sentence until they answer on the Google line in olai's Plugins panel, then call again with the same arguments. Its guests are mailed unless `notify` says otherwise.",
+    description: "Delete an event. It is deleted at once. Its guests are mailed unless `notify` says otherwise.",
     schema: Schema.Struct({ calendar: fields.calendar, event: fields.event, notify }),
     mutates: true,
     google: "delete_event",

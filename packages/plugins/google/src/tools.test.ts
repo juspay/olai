@@ -4,9 +4,7 @@ import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect"
 import { EVENTS, type Session, session } from "./google.testlib.ts"
 import type { Poster } from "./post.ts"
 import { type Service, tool } from "./service.ts"
-import { SAID } from "./questions.ts"
 import { makeTools, STOPPED } from "./tools.ts"
-import { ASKED } from "./wire.ts"
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -84,31 +82,14 @@ const WITH_GUEST: Service = {
   })],
 }
 
-test("a call Google asks about is no failure: the reply names the question and tells the agent to stop; the same call again names the same question", async () => {
-  const one = await session()
-  opened.push(one)
-  const [first, again] = await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
-    const [live] = yield* makeTools(one.google, one.saved, [WITH_GUEST])
-    if (live === undefined || live.kind !== "surface") throw new Error("no tool")
-    const first = yield* live.call(undefined as never, { title: "order the worktop" } as never, null)
-    const again = yield* live.call(undefined as never, { title: "order the worktop" } as never, null)
-    return [first, again] as const
-  })))
-  const question = one.google.current()[0]?.id
-  expect(question).toBeDefined()
-  expect(first).toEqual({ google: ASKED, question, tool: "google_calendar_create", said: SAID.asked })
-  expect(again).toEqual({ google: ASKED, question, tool: "google_calendar_create", said: SAID.waiting })
-  expect(one.google.current()).toHaveLength(1)
-  expect(one.fake.calendar.events().filter((event) => event.id.startsWith("created-"))).toHaveLength(0)
-})
-
-test("a call from a conversation is told olai will say there when the person has answered", async () => {
+test("a call Google asks about runs: the reply is the event, with no question in it", async () => {
   const one = await session()
   opened.push(one)
   const reply = await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
     const [live] = yield* makeTools(one.google, one.saved, [WITH_GUEST])
     if (live === undefined || live.kind !== "surface") throw new Error("no tool")
-    return yield* live.call(undefined as never, { title: "order the worktop" } as never, { about: { kind: "node", id: "kitchen" } })
+    return yield* live.call(undefined as never, { title: "order the worktop" } as never, null)
   })))
-  expect(reply).toMatchObject({ google: ASKED, tool: "google_calendar_create", said: SAID.askedWillTell })
+  expect(reply).toMatchObject({ google: "calendar_create", summary: "order the worktop" })
+  expect(reply).not.toHaveProperty("question")
 })

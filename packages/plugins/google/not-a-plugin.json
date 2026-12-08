@@ -7,10 +7,9 @@
     "src/caller.ts": 3,
     "src/oauth.ts": 2
   },
-  "//markdown": "Google's question text is drawn with `Markdown`, the sanitising renderer of the general package `@olai/markdown-ui`; a draft's attachment and the fake Drive's `cabinets.md` of type `text/markdown`, and the draft tool telling an agent not to write Markdown: a component's name and a file type, not the markdown row.",
+  "//markdown": "A draft's attachment and the fake Drive's `cabinets.md` of type `text/markdown`, and the draft tool telling an agent not to write Markdown: a file type and a word in a sentence, not the markdown row.",
   "markdown": {
     "src/appliance/testlib/fake-drive.ts": 1,
-    "src/browser/Questions.tsx": 2,
     "src/mail/enclosures.ts": 1,
     "src/mail/writes.ts": 1
   },

@@ -31,7 +31,7 @@ export const QUERY = " Gmail's query syntax is passed as written: from:, newer_t
 export const capped = (body: string): string => cutTo(body, BODY_LIMIT, NOTICE)
 
 /** THE ARGUMENTS OF A WHOLE THREAD'S READ, the agent's `google_mail_thread`
- *  and Now's Mail list alike: Google's question about one is the other's. */
+ *  and Now's Mail list alike. */
 export const wholeThread = (thread: string): Readonly<Record<string, unknown>> => ({ threadId: thread, messageFormat: "FULL_CONTENT" })
 
 /** A thread read, capped and its attachments seen. The capped thread is what the

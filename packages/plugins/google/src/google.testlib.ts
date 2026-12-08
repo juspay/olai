@@ -8,20 +8,16 @@
 
 import { createHash } from "node:crypto"
 
-import type { AgentItem } from "@olai/format"
-import type { CalledFrom } from "@olai/ops"
-
 import { Effect, Exit, Result, Schema, Scope } from "effect"
 
 import { type FakeGoogle, type FakeGoogleInput, startFakeGoogleFor } from "./appliance/testlib/fake-google.ts"
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
-import { askedBefore, questionOf } from "./browser/story.ts"
 import { CALENDAR_LIST, EVENTS } from "./calendar/index.ts"
 import { DOOR } from "./doors.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost, type Posted, type Poster } from "./post.ts"
 import { type Google, makeGoogle } from "./questions.ts"
-import { type Account, GOOGLE_UNCONNECTED, type Question, type ServerRefusal } from "./wire.ts"
+import { type Account, GOOGLE_UNCONNECTED, type ServerRefusal } from "./wire.ts"
 import type { Service } from "./service.ts"
 import { makeTools } from "./tools.ts"
 import type { Held } from "./connection.ts"
@@ -33,16 +29,10 @@ const VERIFIER = "v".repeat(43)
 export interface Session {
   readonly fake: FakeGoogle
   readonly google: Google
-  /** Every publish of the questions, in order. */
-  readonly painted: ReadonlyArray<ReadonlyArray<Question>>
   /** Every publish of Google's refusals of a server, in order. */
   readonly reported: ReadonlyArray<ReadonlyArray<ServerRefusal>>
-  /** Every sentence said to a conversation, in order. */
-  readonly told: ReadonlyArray<{ readonly about: AgentItem; readonly text: string }>
-  /** Every look the questions said may carry its question, in order. */
-  readonly readied: ReadonlyArray<string>
-  /** Where `ready` goes as well, as the server hands it to Now's lists. */
-  readonly onReady: (then: (look: string) => void) => void
+  /** Every INFO line the calls said, in order. */
+  readonly logged: ReadonlyArray<string>
   /** How many refreshes the calls asked for. */
   readonly renewals: () => number
   /** Forget the token, as a disconnect does. */
@@ -85,11 +75,8 @@ export const session = async (over: {
   /** The account's reading, as the line shows it: connected while a token is held. */
   let reading: Account = { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS, scope: tokens.scope }
   let renewals = 0
-  const painted: Array<ReadonlyArray<Question>> = []
   const reported: Array<ReadonlyArray<ServerRefusal>> = []
-  const told: Array<{ readonly about: AgentItem; readonly text: string }> = []
-  const readied: string[] = []
-  let readyThen: (look: string) => void = () => undefined
+  const logged: string[] = []
   const google = makeGoogle({
     machine: {
       bearer: () => token,
@@ -108,22 +95,14 @@ export const session = async (over: {
     },
     endpoints: googleOf(over.endpoint ?? fake.origin, DOOR.endpoint),
     post: over.post?.(fake) ?? fetchPost,
-    paint: (questions) => painted.push(questions),
     report: (refusals) => reported.push(refusals),
-    tell: (about, text) => Effect.sync(() => void told.push({ about, text })),
-    ready: (look) => {
-      readied.push(look)
-      readyThen(look)
-    },
+    info: (line) => { logged.push(line) },
   })
   return {
     fake,
     google,
-    painted,
     reported,
-    told,
-    readied,
-    onReady: (then) => { readyThen = then },
+    logged,
     renewals: () => renewals,
     signOut: () => {
       token = undefined
@@ -151,14 +130,14 @@ export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Sessi
     opened.push(one)
     const tools = await Effect.runPromise(makeTools(one.google, one.saved, services, over.held).pipe(Scope.provide(one.scope)))
     /** The call as an effect, for a test that runs it on its own clock. */
-    const calling = (name: string, args: unknown = {}, caller: CalledFrom | null = null) =>
+    const calling = (name: string, args: unknown = {}) =>
       Effect.result(Effect.gen(function*() {
         const found = tools.find((each) => each.name === name)
         if (found === undefined || found.kind !== "surface") throw new Error(`no tool ${name}`)
         const decoded = yield* Schema.decodeUnknownEffect(found.schema as unknown as Schema.Codec<unknown>)(args)
-        return yield* found.call(undefined as never, decoded as never, caller)
+        return yield* found.call(undefined as never, decoded as never, null)
       }))
-    const call = (name: string, args: unknown = {}, caller: CalledFrom | null = null) => Effect.runPromise(calling(name, args, caller))
+    const call = (name: string, args: unknown = {}) => Effect.runPromise(calling(name, args))
     return { one, call, calling, tools }
   }
 
@@ -166,13 +145,6 @@ export const toolCaller = (services: ReadonlyArray<Service>, opened: Array<Sessi
 export const reply = (outcome: Result.Result<unknown, unknown>): Record<string, unknown> => {
   if (Result.isFailure(outcome)) throw new Error(`refused: ${JSON.stringify(outcome.failure)}`)
   return outcome.success as Record<string, unknown>
-}
-
-/** What a call Google asked about tells the agent (`said`), or why it was no such call. */
-export const asked = (outcome: Result.Result<unknown, unknown>): string => {
-  if (Result.isFailure(outcome)) return `refused: ${refusal(outcome)}`
-  const reply = outcome.success as Record<string, unknown>
-  return askedBefore(reply) && questionOf(reply) !== null && typeof reply["said"] === "string" ? reply["said"] : `not asked: ${JSON.stringify(reply)}`
 }
 
 /** A call's refusal sentence, a schema's message, or `it succeeded`. */

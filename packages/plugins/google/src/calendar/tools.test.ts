@@ -7,7 +7,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { Effect, Result } from "effect"
 
-import { reply, asked, refusal, type Session, toolCaller } from "../google.testlib.ts"
+import { reply, refusal, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../questions.ts"
 import { calendar } from "./index.ts"
 
@@ -45,13 +45,12 @@ test("listing events maps olai's names onto Google's: the three of 2026-08-12, i
   expect((words as { events: unknown[] }).events).toHaveLength(2)
 })
 
-test("reading one event answers it; an event someone outside owns is a question first", async () => {
-  const { one, call } = await caller()
+test("reading one event answers it; an event someone outside owns is read too", async () => {
+  const { call } = await caller()
   const mine = reply(await call("calendar_event", { event: "measure-kitchen" }))
   expect((mine as { summary: string }).summary).toBe("measure the kitchen")
-  expect(asked(await call("calendar_event", { event: "joiner-visit" }))).toBe(SAID.asked)
-  expect(one.google.current().map((question) => question.choices.map((choice) => choice.value)))
-    .toEqual([["ALLOW_ONCE", "ALLOW_OWNER_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]])
+  const outside = reply(await call("calendar_event", { event: "joiner-visit" }))
+  expect((outside as { summary: string }).summary).toBe("fitting with the joiner")
 })
 
 test("searching finds by words, and an empty search is refused by the schema with no call", async () => {

@@ -1,28 +1,25 @@
 /**
  * WHAT THE LOG SAYS OF NOW'S LOOKS — over the fake Google, with Mail and
  * Calendar as the server joins them. Each look leaves one line when it ends,
- * a question's events are said as they happen, and nothing the log holds is a
- * word Google gave: the last test sweeps every line every test saw against
- * every string of every answer, question and refusal sentence, and the
- * account's address.
+ * and nothing the log holds is a word Google gave: the last test sweeps every
+ * line every test saw against every string of every answer and refusal
+ * sentence, and the account's address.
  */
 
 import { afterEach, expect, test } from "bun:test"
 import type { AttentionSource } from "@olai/plugin-api/services"
-import { Effect, Result, Scope } from "effect"
+import { Effect, Scope } from "effect"
 
 import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { CALENDAR_LIST, EVENTS } from "./calendar/index.ts"
 import { calendarList } from "./calendar/now.ts"
 import { makeHeld } from "./connection.ts"
 import { session, type Session, until } from "./google.testlib.ts"
-import { mail } from "./mail/index.ts"
-import { ACCEPTS } from "./mail/mailbox.ts"
 import { mailList } from "./mail/now.ts"
-import { MODIFY, wholeThread } from "./mail/tools.ts"
+import { MODIFY } from "./mail/tools.ts"
 import { nowLists } from "./now.ts"
 import { fetchPost, type Poster } from "./post.ts"
-import { type Google, MAX_QUESTIONS } from "./questions.ts"
+import type { Google } from "./questions.ts"
 import { GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const DAY = "2026-08-12"
@@ -41,28 +38,21 @@ const GIVEN: unknown[] = [ADDRESS]
 const timeless = (line: string): string => line.replace(/\d+ms/g, "Nms")
 
 /** Mail and Calendar over one fake Google, as the server joins them, saying
- *  every log line into `logged`. `chosen` stands in for the stored choice, as
- *  an answer Google's page does not show might give it. */
-const watch = async (over: Parameters<typeof session>[0] & { readonly chosen?: (id: string) => string | null } = {}) => {
-  const { chosen, ...asked } = over
-  const one = await session({ scopes: [MODIFY, EVENTS, CALENDAR_LIST], ...asked })
+ *  every log line into `logged`. */
+const watch = async (over: Parameters<typeof session>[0] = {}) => {
+  const one = await session({ scopes: [MODIFY, EVENTS, CALENDAR_LIST], ...over })
   opened.push(one)
   const logged: string[] = []
   const say = (line: string) => {
     logged.push(line)
     LOGGED.push(line)
   }
-  const google: Pick<Google, "call" | "fate" | "chosen" | "leave"> = {
+  const google: Pick<Google, "call"> = {
     call: (asking) =>
       one.google.call(asking).pipe(
         Effect.tap((answer) => Effect.sync(() => { GIVEN.push(answer) })),
-        Effect.tapError((refusal) =>
-          Effect.sync(() => { GIVEN.push(refusal.reason, one.google.current().map((question) => [question.id, question.message, question.question])) })
-        ),
+        Effect.tapError((refusal) => Effect.sync(() => { GIVEN.push(refusal.reason) })),
       ),
-    fate: (id) => one.google.fate(id),
-    chosen: (id) => chosen === undefined ? one.google.chosen(id) : one.google.chosen(id) === null ? null : chosen(id),
-    leave: (look, id) => one.google.leave(look, id),
   }
   let at = Date.parse("2026-08-12T09:00:00Z")
   const sources: AttentionSource[] = []
@@ -78,9 +68,8 @@ const watch = async (over: Parameters<typeof session>[0] & { readonly chosen?: (
     account: () => ({ ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS }),
     warn: say,
     info: say,
-    lists: [mailList({ google, held, address: () => ADDRESS, warn: say }), calendarList({ google, held })],
+    lists: [mailList({ google, held, address: () => ADDRESS, warn: say }), calendarList({ google })],
   }).pipe(Scope.provide(one.scope)))
-  one.onReady((asks) => { Effect.runFork(lists.ready(asks)) })
   const ended = () => logged.filter((line) => / look (read|refused \S+(?: \d+)?|died) in /.test(line)).length
   const read = () => {
     for (const source of sources) Effect.runSync(source.read(DAY))
@@ -132,64 +121,6 @@ test("a look that reads cleanly leaves one line: how it ended, its calls, its co
   expect(w.logged).toHaveLength(2)
 })
 
-test("a look that meets a question says so at once, and counts the call it refused", async () => {
-  const w = await watch()
-  arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await w.look()
-  expect(w.of("Mail")).toEqual([
-    "google: Now's Mail look met Google's question on get_thread (asked)",
-    "google: Now's Mail look read in Nms; calls search_threads 1 (Nms), get_thread 1 (Nms); pages 1; threads 3; lines 3; refused get_thread asked 1; keys [threads, resultCountEstimate]",
-  ])
-})
-
-test("the question answered: the look learns the choice by Google's name, carries it and leaves the question", async () => {
-  const w = await watch()
-  arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await w.look()
-  await Effect.runPromise(w.one.google.answer(w.one.google.current()[0]!.id, "ALLOW_TOOL_ALWAYS"))
-  await Effect.runPromise(until(() => w.of("Mail").length === 5))
-  expect(w.of("Mail").slice(2)).toEqual([
-    "google: Now's Mail look learned its question is chosen (ALLOW_TOOL_ALWAYS)",
-    "google: Now's Mail look left its question",
-    "google: Now's Mail look read in Nms; calls search_threads 1 (Nms), get_thread 3 (Nms); pages 1; threads 3; lines 3; texts read 3, held 1; keys [threads, resultCountEstimate]",
-  ])
-})
-
-test("the question carried by an agent's call: the look learns it was carried and leaves it", async () => {
-  const w = await watch()
-  arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  /** The agent's own read of the thread; Google's answer, or the refusal's sentence, kept for the sweep. */
-  const agent = async () => {
-    const outcome = await Effect.runPromise(Effect.result(w.one.google.call({
-      tool: "google_mail_thread", host: mail.host, name: "get_thread", arguments: wholeThread("t-fitter"),
-      accepts: ACCEPTS.read, service: mail.label, caller: { about: { kind: "node", id: "kitchen" } },
-    })))
-    GIVEN.push(Result.isSuccess(outcome) ? outcome.success : outcome.failure.reason)
-  }
-  await agent()
-  await w.look()
-  await Effect.runPromise(w.one.google.answer(w.one.google.current()[0]!.id, "ALLOW_ONCE"))
-  await agent()
-  await Effect.runPromise(until(() => w.of("Mail").some((line) => line.includes("learned its question is carried"))))
-  await Effect.runPromise(until(() => w.of("Mail").filter((line) => line.includes(" look read in ")).length === 2))
-  expect(w.of("Mail")).toContain("google: Now's Mail look learned its question is carried")
-  expect(w.of("Mail")).toContain("google: Now's Mail look left its question")
-  expect(w.of("Mail")[0]).toBe("google: Now's Mail look met Google's question on get_thread (waiting)")
-})
-
-test("the question dismissed: the look learns it, leaves it and ends asking", async () => {
-  const w = await watch()
-  arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await w.look()
-  await Effect.runPromise(w.one.google.dismiss(w.one.google.current()[0]!.id))
-  await w.again()
-  expect(w.of("Mail").slice(2, 5)).toEqual([
-    "google: Now's Mail look learned its question is dismissed",
-    "google: Now's Mail look left its question",
-    "google: Now's Mail look ended asking",
-  ])
-})
-
 /** A post that answers every tool call with `status`, and everything else as Google would. */
 const answering = (status: number): Poster => (request, signal) =>
   request.body.includes("tools/call") ? Promise.resolve({ status, type: "application/json", body: "{}" }) : fetchPost(request, signal)
@@ -197,6 +128,31 @@ const answering = (status: number): Poster => (request, signal) =>
 /** A post that answers every tool call with `body`, status 200. */
 const answeringWith = (body: string): Poster => (request, signal) =>
   request.body.includes("tools/call") ? Promise.resolve({ status: 200, type: "application/json", body }) : fetchPost(request, signal)
+
+/** An answer that is Google asking, offering these choices. */
+const questionAnswer = (choices: ReadonlyArray<string>, labels: ReadonlyArray<string>): string =>
+  JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    result: {
+      resultType: "input_required",
+      inputRequests: {
+        approval_choice: {
+          method: "elicitation/create",
+          params: {
+            mode: "form",
+            message: "**the inbox**",
+            requestedSchema: {
+              type: "object",
+              required: ["approval_choice"],
+              properties: { approval_choice: { type: "string", title: "Allow olai?", enum: choices, enumNames: labels } },
+            },
+          },
+        },
+      },
+      requestState: "state-1",
+    },
+  })
 
 test("each refusal that ends a look is said by its kind and, where there is one, its HTTP status", async () => {
   const kinds: string[] = []
@@ -219,21 +175,8 @@ test("each refusal that ends a look is said by its kind and, where there is one,
   await ending(await watch({ post: () => answeringWith(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "a hidden protocol sentence for hidden.sender@example.org" } })) }))
   await ending(await watch({ post: () => answeringWith("hidden words that are no JSON-RPC answer") }))
   await ending(await watch({ endpoint: "https://hidden.example.org/" }))
-  // TWENTY QUESTIONS WAITING, each an agent's read of mail from outside: the
-  // next one Google asks, the inbox search's, is one too many.
-  const full = await watch()
-  for (let n = 1; n <= MAX_QUESTIONS; n++) {
-    arrive(full.one, `t-outside-${n}`, `sender-${n}@example.org`, "2026-08-12T10:00:00Z")
-    const asked = await Effect.runPromise(Effect.result(full.one.google.call({
-      tool: "google_mail_thread", host: mail.host, name: "get_thread", arguments: wholeThread(`t-outside-${n}`),
-      accepts: ACCEPTS.read, service: mail.label, caller: { about: { kind: "node", id: `room-${n}` } },
-    })))
-    GIVEN.push(Result.isFailure(asked) ? asked.failure.reason : asked.success)
-  }
-  GIVEN.push(full.one.google.current().map((question) => [question.id, question.message, question.question]))
-  expect(full.one.google.current()).toHaveLength(MAX_QUESTIONS)
-  full.one.fake.gmail.askOnEverySearch()
-  await ending(full)
+  await ending(await watch({ post: () => answeringWith(questionAnswer(["DENY_ONCE"], ["Don't allow"])) }))
+  await ending(await watch({ post: () => answeringWith(questionAnswer(["ALLOW_ONCE", "DENY_ONCE"], ["Allow once", "Don't allow"])) }))
   expect(kinds).toEqual([
     "refused account",
     "refused not-granted",
@@ -244,7 +187,8 @@ test("each refusal that ends a look is said by its kind and, where there is one,
     "refused protocol",
     "refused unreadable",
     "refused unavailable",
-    "refused too-many",
+    "refused no-allow",
+    "refused asked-again",
   ])
 })
 
@@ -285,20 +229,6 @@ test("a reason for left-out mail that is not one of Google's eight names is anot
   await w.look()
   expect(w.of("Mail")[0]).toBe("google: Now's Mail look read in Nms; calls search_threads 1 (Nms); pages 1; threads 0; lines 0; omitted another reason 2, SPAM 1; keys [threads, omittedContent]")
 })
-
-for (const odd of ["ALLOW_ONCE hidden.sender@example.org", "A19B2C3D4E5F6071"]) {
-  test(`a choice that is not one of Google's six is another choice, for Mail's question and Calendar's: ${odd === "A19B2C3D4E5F6071" ? "an upper-case id" : "a name and an address"}`, async () => {
-    GIVEN.push(odd)
-    const w = await watch({ chosen: () => odd })
-    arrive(w.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-    w.one.fake.calendar.askOnEveryList()
-    await w.look()
-    for (const question of w.one.google.current()) await Effect.runPromise(w.one.google.answer(question.id, "ALLOW_TOOL_ALWAYS"))
-    await Effect.runPromise(until(() => w.of("Mail").some((line) => line.includes("learned its question")) && w.of("Calendar").some((line) => line.includes("carries"))))
-    expect(w.of("Mail")).toContain("google: Now's Mail look learned its question is chosen (another choice)")
-    expect(w.of("Calendar")).toContain("google: Now's Calendar look carries the choice another choice")
-  })
-}
 
 test("a calendar answer keyed by an address: the key is counted by what it holds, never named", async () => {
   const w = await watch()

@@ -22,9 +22,6 @@ import { Schema } from "effect"
 /** The row id, the docs slug and the prefix of every tool. Spelled once. */
 export const name = "google"
 
-/** The word a tool's reply carries when Google asked the person before the call ran (`./tools.ts`). */
-export const ASKED = "asked"
-
 /** THE PATH GOOGLE REDIRECTS TO, on this serve's own listener. */
 export const REDIRECT_PATH = "/_olai/google/oauth"
 
@@ -107,29 +104,6 @@ export class GoogleRefusal extends Schema.TaggedError<GoogleRefusal>(
 export const ConnectBegun = Schema.Struct({ url: Schema.String })
 
 /**
- * ONE OF GOOGLE'S QUESTIONS, as the browser sees it. The tool's arguments and
- * Google's `requestState` stay on the server; the browser gets only what the
- * person needs to answer: which tool, Google's own Markdown message, Google's
- * question, the choices offered in Google's words, and the choice made.
- */
-export const Question = Schema.Struct({
-  id: Schema.String,
-  /** olai's tool name: `google_calendar_create`. */
-  tool: Schema.String,
-  /** Google's message, Markdown somebody else wrote: drawn sanitised, never as HTML. */
-  message: Schema.String,
-  question: Schema.String,
-  /** Google's choices, in Google's order, that olai offers: all of them, but
-   *  for a question only Now's own looks wait on. */
-  choices: Schema.Array(Schema.Struct({ value: Schema.String, label: Schema.String })),
-  /** olai's own sentence, on a question whose choices it narrowed, saying why. */
-  narrowed: Schema.optionalKey(Schema.String),
-  /** The choice the person made, not yet carried to Google; `null` until then. */
-  chosen: Schema.NullOr(Schema.String),
-})
-export type Question = typeof Question.Type
-
-/**
  * GOOGLE REFUSED A SERVICE, NOT ONE CALL: a 403 from a tool server (an MCP
  * API the client's project has not enabled, a quota) or from a Google API, in
  * Google's own words. Held until a call to the same server goes through, or
@@ -148,10 +122,6 @@ export const ServerRefusals = Schema.Array(ServerRefusal)
 export const sameRefusals: (a: ReadonlyArray<ServerRefusal>, b: ReadonlyArray<ServerRefusal>) => boolean = Schema.toEquivalence(ServerRefusals)
 export const NO_REFUSALS: ReadonlyArray<ServerRefusal> = []
 
-export const Questions = Schema.Array(Question)
-export const sameQuestions: (a: ReadonlyArray<Question>, b: ReadonlyArray<Question>) => boolean = Schema.toEquivalence(Questions)
-export const NO_QUESTIONS: ReadonlyArray<Question> = []
-
 export const surface = defineSurface({
   cells: {
     account: {
@@ -159,12 +129,6 @@ export const surface = defineSurface({
       default: GOOGLE_UNCONNECTED,
       verbs: ["get"],
       equals: sameAccount,
-    },
-    questions: {
-      schema: Questions,
-      default: NO_QUESTIONS,
-      verbs: ["get"],
-      equals: sameQuestions,
     },
     refusals: {
       schema: ServerRefusals,
@@ -187,47 +151,21 @@ export const surface = defineSurface({
         error: GoogleRefusal,
       },
     },
-    question: {
-      /** Store the person's choice. Nothing is sent to Google until the agent
-       *  makes the same call again. */
-      answer: {
-        input: Schema.Struct({ id: Schema.String, choice: Schema.String }),
-        output: Schema.Struct({}),
-        error: GoogleRefusal,
-      },
-      /** Clear a stored choice. */
-      withdraw: {
-        input: Schema.Struct({ id: Schema.String }),
-        output: Schema.Struct({}),
-        error: GoogleRefusal,
-      },
-      /** Remove a question; nothing is sent to Google. */
-      dismiss: {
-        input: Schema.Struct({ id: Schema.String }),
-        output: Schema.Struct({}),
-        error: GoogleRefusal,
-      },
-    },
   },
 })
 
 /**
  * THE BROWSER'S ALONE. The cells are readings of what this serve holds, and
  * the procedures would be worse than private if an agent could call them:
- * `begin` hands out an authorization address, `disconnect` would let a
- * conversation sign the account out, and an agent that could answer Google's
- * questions would be answering them for the person. `mutates: true` on all
- * five, because none is a read.
+ * `begin` hands out an authorization address, and `disconnect` would let a
+ * conversation sign the account out. `mutates: true` on both, because neither
+ * is a read.
  */
 export const faces = {
   browser: {
     account: "resource",
-    questions: "resource",
     refusals: "resource",
     "connect.begin": { tool: { mutates: true } },
     "connect.disconnect": { tool: { mutates: true } },
-    "question.answer": { tool: { mutates: true } },
-    "question.withdraw": { tool: { mutates: true } },
-    "question.dismiss": { tool: { mutates: true } },
   },
 } as const

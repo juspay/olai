@@ -1,13 +1,12 @@
 /**
  * WHAT A LOG LINE MAY SAY OF GOOGLE'S ANSWER — the names Google's own pages
  * give an answer's parts, the one key olai makes itself (`text`, an answer that
- * was prose), Google's names for a reason or a choice, and counts.
+ * was prose), Google's names for a reason, and counts.
  *
  * An answer that is not what Google's page shows is exactly when a key or a
  * value is least known: it may be keyed by an address, an id or a subject. So
- * any other key is counted by what it holds and never named, a reason that is
- * not one of Google's names is "another reason", and a choice that is not one
- * of Google's six is "another choice".
+ * any other key is counted by what it holds and never named, and a reason that
+ * is not one of Google's names is "another reason".
  */
 
 /** A set of names a line may print. */
@@ -39,11 +38,3 @@ export const keysSaid = (records: ReadonlyArray<Readonly<Record<string, unknown>
   }
   return [...named, ...[...others].map(([what, count]) => `${count} other ${count === 1 ? "key" : "keys"} holding ${what}`)]
 }
-
-/** The six choices Google's page "Handle user approvals with form
- *  elicitation" names. */
-const CHOICES = namesOf("ALLOW_ONCE", "DENY_ONCE", "ALLOW_TOOL_ALWAYS", "ALLOW_RESOURCE_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_OWNER_ALWAYS")
-
-/** A choice by Google's own name for it, such as `ALLOW_ONCE`; anything else,
- *  an upper-case id or word included, is "another choice". */
-export const choiceSaid = (choice: string): string => Object.hasOwn(CHOICES, choice) ? choice : "another choice"
