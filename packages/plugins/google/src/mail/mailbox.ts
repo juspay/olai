@@ -12,7 +12,7 @@
 import { Effect, Semaphore } from "effect"
 
 import { isRecord } from "../json.ts"
-import { Refused, type Result } from "../questions.ts"
+import { Refused, type Result } from "../calls.ts"
 import type { ToolContext } from "../service.ts"
 import { MODIFY } from "./tools.ts"
 
@@ -28,9 +28,9 @@ export const ACCEPTS = {
   update: [scope("compose"), scope("drafts"), MODIFY],
 } as const
 
-/** ONE CALL of Google's Gmail tool `name`, for the olai tool the context names. */
+/** ONE CALL of Google's Gmail tool `name`, for the context's service. */
 export const gmail = (context: ToolContext, name: string, args: Readonly<Record<string, unknown>>, accepts: ReadonlyArray<string>): Effect.Effect<Result, Refused> =>
-  context.google.call({ tool: context.tool, caller: context.caller, host: context.service.host, name, arguments: args, accepts, service: context.service.label })
+  context.google.call({ host: context.service.host, name, arguments: args, accepts, service: context.service.label })
 
 interface Label {
   readonly id: string

@@ -9,16 +9,6 @@ import type { Story } from "../lines.ts"
 import { isRecord } from "../json.ts"
 import { driveStory } from "../drive/story.ts"
 import { mailStory } from "../mail/story.ts"
-import { ASKED } from "../wire.ts"
-
-/** THE QUESTION OF GOOGLE'S THAT A REPLY NAMES, by id: a call Google asked about
- *  before it ran (`../tools.ts`), a run of many it stopped, or a write sent
- *  before Google asked about reading the thread back; `null` for none. */
-export const questionOf = (reply: unknown): string | null =>
-  isRecord(reply) && typeof reply["question"] === "string" ? reply["question"] : null
-
-/** Whether the call itself did not run: Google asked before it (`../tools.ts`). */
-export const askedBefore = (reply: unknown): boolean => isRecord(reply) && reply["google"] === ASKED
 
 export const storyOf = (reply: unknown): Story | null => {
   if (!isRecord(reply)) return null

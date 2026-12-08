@@ -14,7 +14,7 @@ import { holding, session, type Session, until } from "./google.testlib.ts"
 import { mailHeld, mailLook } from "./mail/now.ts"
 import { MODIFY } from "./mail/tools.ts"
 import { type NowList, nowLists, UNREAD, unreadLine } from "./now.ts"
-import { Refused, SAID } from "./questions.ts"
+import { Refused, SAID } from "./calls.ts"
 import { type Account, GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const POLL = 120_000
@@ -50,7 +50,7 @@ const bench = async (look: NowList["look"], over: { readonly account?: () => Acc
     account: over.account ?? (() => CONNECTED),
     warn: (line) => { warned.push(line) },
     info: (line) => { logged.push(line) },
-    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", asks: "google_now_mail", look }],
+    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", look }],
   }).pipe(Scope.provide(scope)))
   return {
     lists,
@@ -168,7 +168,6 @@ test("a refusal's line names the person's mend, never an agent's instruction", a
     await Effect.runPromise(until(() => b.changes() === 1))
     return b.read().items[0]!.label
   }
-  expect(await lineFor(new Refused(SAID.asked, "all", "q-1"))).toBe(UNREAD.answer("mail"))
   expect(await lineFor(new Refused(SAID.expired))).toBe(UNREAD.reconnect("mail"))
   expect(await lineFor(new Refused("Google stopped accepting olai's sign-in."), { ...CONNECTED, status: "fault", retrying: false })).toBe(UNREAD.reconnect("mail"))
   for (const said of Object.values(UNREAD).map((one) => one("mail"))) {
@@ -235,36 +234,6 @@ test("a look that throws as it is called is warned of once, and the next look st
   expect(b.read()).toEqual(ONE)
   expect(b.warned).toHaveLength(1)
   expect(b.warned[0]).toContain("RangeError: Invalid time value")
-})
-
-test("a question answered looks again at once, inside poll and with no read, and only for the list that asked", async () => {
-  const c = counted(() => ONE)
-  const b = await bench(c.look)
-  b.read()
-  await Effect.runPromise(until(() => c.looks() === 1))
-  await Effect.runPromise(b.lists.ready("google_now_calendar"))
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-  expect(c.looks()).toBe(1)
-  await Effect.runPromise(b.lists.ready("google_now_mail"))
-  await Effect.runPromise(until(() => c.looks() === 2))
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-  expect(c.looks()).toBe(2)
-  // The reading did not move, so no change is said for it.
-  expect(b.changes()).toBe(1)
-})
-
-test("answers that arrive while a look runs give one more look after it, not one each", async () => {
-  let looks = 0
-  const gate = Effect.runSync(Deferred.make<void>())
-  const b = await bench(() => Effect.andThen(Effect.sync(() => { looks++ }), Effect.suspend(() => Effect.as(looks === 1 ? Deferred.await(gate) : Effect.void, ONE))))
-  b.read()
-  await Effect.runPromise(until(() => looks === 1))
-  await Effect.runPromise(b.lists.ready("google_now_mail"))
-  await Effect.runPromise(b.lists.ready("google_now_mail"))
-  Effect.runSync(Deferred.succeed(gate, undefined))
-  await Effect.runPromise(until(() => looks === 2))
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-  expect(looks).toBe(2)
 })
 
 test("a read answers while Google never does", async () => {

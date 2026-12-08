@@ -128,12 +128,12 @@ describe("the message", () => {
   })
   test("a list's own notice or alarm line is marked by its tone, before new, and a quiet line is not", () => {
     const toned = [{ key: "letters", said: "Mail", items: [
-      { id: "asks", label: "Google asks before olai reads your mail", tone: "notice" as const },
+      { id: "asks", label: "olai could not read your mail just now", tone: "notice" as const },
       { id: "late", label: "order the worktop", tone: "alarm" as const, at: "2026-08-09" },
       { id: "news", label: "The weekly digest", tone: "quiet" as const },
     ] }]
     expect(itemLines(messageOf("tok", W, toned, []))).toEqual([
-      "- [Mail] id=letters:asks | label: Google asks before olai reads your mail | (notice) | (new)",
+      "- [Mail] id=letters:asks | label: olai could not read your mail just now | (notice) | (new)",
       "- [Mail] id=letters:late | label: order the worktop | at: 2026-08-09 | (alarm) | (new)",
       "- [Mail] id=letters:news | label: The weekly digest | (new)",
     ])

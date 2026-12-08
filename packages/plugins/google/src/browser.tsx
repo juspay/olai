@@ -22,23 +22,21 @@ import type {} from "olai-plugin-layout/slots"
 import type {} from "olai-plugin-chat/slots"
 import type {} from "olai-plugin-plugin-inspector/slots"
 
-import { GoogleQuestions, type QuestionClient, rowNeeds } from "./browser/Questions.tsx"
 import { GoogleReadout } from "./browser/Readout.tsx"
 import { GoogleWake } from "./browser/Wake.tsx"
-import { type GoogleClient, GoogleRow } from "./browser/Row.tsx"
+import { type GoogleClient, GoogleRow, rowNeeds } from "./browser/Row.tsx"
 import { googleSaid } from "./browser/said.ts"
 import { story } from "./browser/story.tsx"
-import { type Account, GOOGLE_UNCONNECTED, name, NO_QUESTIONS, NO_REFUSALS, type Question, type ServerRefusal, surface } from "./wire.ts"
+import { type Account, GOOGLE_UNCONNECTED, name, NO_REFUSALS, type ServerRefusal, surface } from "./wire.ts"
 
 export { name, surface }
 
 interface SiblingClient {
   readonly cells: {
     readonly account: { use: () => { readonly value: Accessor<Account | undefined> } }
-    readonly questions: { use: () => { readonly value: Accessor<ReadonlyArray<Question> | undefined> } }
     readonly refusals: { use: () => { readonly value: Accessor<ReadonlyArray<ServerRefusal> | undefined> } }
   }
-  readonly procedures: GoogleClient["procedures"] & QuestionClient["procedures"]
+  readonly procedures: GoogleClient["procedures"]
 }
 
 export default definePlugin({
@@ -53,12 +51,10 @@ export default definePlugin({
     const owned = yield* Effect.acquireRelease(
       Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
         const account = client.cells.account.use().value
-        const questions = client.cells.questions.use().value
         const refusals = client.cells.refusals.use().value
         return {
           dispose,
           account: (): Account => account() ?? GOOGLE_UNCONNECTED,
-          questions: (): ReadonlyArray<Question> => questions() ?? NO_QUESTIONS,
           refusals: (): ReadonlyArray<ServerRefusal> => refusals() ?? NO_REFUSALS,
         }
       }))),
@@ -67,8 +63,8 @@ export default definePlugin({
 
     yield* slots.register("app.header", {
       place: "cluster",
-      body: () => <GoogleReadout app={bar} account={owned.account} questions={owned.questions} refusals={owned.refusals} client={client} />,
-      status: () => googleSaid(owned.account(), owned.questions(), owned.refusals()),
+      body: () => <GoogleReadout app={bar} account={owned.account} refusals={owned.refusals} />,
+      status: () => googleSaid(owned.account(), owned.refusals()),
     })
 
     /** A CONVERSATION'S **Alert on new mail** switch — hung only while Mail is
@@ -103,23 +99,18 @@ export default definePlugin({
     )
 
     /** THE MARK beside every message this plugin delivers into a conversation:
-     *  the mail alert's digest, and the word that the person answered Google. */
+     *  the mail alert's digest. */
     yield* slots.register("delivery.mark", () => <span class="font-semibold" aria-label="Google">G</span>)
 
     /** THE STORY LINE under each call of this plugin's tools in a conversation. */
-    yield* slots.register("tool.reply", { fileOf: () => null, story: story(owned.questions, client) })
+    yield* slots.register("tool.reply", { fileOf: () => null, story })
 
     /** THE ROW'S OWN FACE: filed under **Needs attention**, in its own few
-     *  words, while a press of Connect is what the account needs, Google
-     *  refuses a service, or a question of Google's waits for an answer. */
+     *  words, while a press of Connect is what the account needs or Google
+     *  refuses a service. */
     yield* slots.register("plugins.row", {
-      needs: () => rowNeeds(owned.account(), owned.refusals(), owned.questions()),
-      body: () => (
-        <div class="flex flex-col gap-2">
-          <GoogleRow account={owned.account} refusals={owned.refusals} client={client} />
-          <GoogleQuestions questions={owned.questions} client={client} />
-        </div>
-      ),
+      needs: () => rowNeeds(owned.account(), owned.refusals()),
+      body: () => <GoogleRow account={owned.account} refusals={owned.refusals} client={client} />,
     })
   }),
 })

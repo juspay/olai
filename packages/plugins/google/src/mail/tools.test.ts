@@ -14,8 +14,8 @@ import { TestClock } from "effect/testing"
 import { QUOTE_PDF } from "../appliance/testlib/fake-gmail.ts"
 import { storyOf } from "../browser/story.ts"
 import { calendar } from "../calendar/index.ts"
-import { CALENDAR_LIST, EVENTS, holding, asked, refusal, reply, type Session, toolCaller, until } from "../google.testlib.ts"
-import { CONCURRENT_CALLS, notGranted, SAID } from "../questions.ts"
+import { CALENDAR_LIST, EVENTS, holding, refusal, reply, type Session, toolCaller, until } from "../google.testlib.ts"
+import { CONCURRENT_CALLS, notGranted, SAID } from "../calls.ts"
 import { permissionsOf, servicesFor } from "../services.ts"
 import { NOT_SEEN, TOO_BIG } from "./attachment.ts"
 import { mail } from "./index.ts"
@@ -88,13 +88,10 @@ test("a body over 64 KiB is cut on a character boundary with the notice, in the 
   expect(capped("short")).toBe("short")
 })
 
-test("a thread from somebody outside the organization is a question first", async () => {
+test("a thread from somebody outside the organization is read at once", async () => {
   const { one, call } = await caller(asMail)
-  expect(asked(await call("mail_thread", { thread: "t-joiner" }))).toBe(SAID.asked)
-  expect(one.google.current().map((question) => question.choices.map((choice) => choice.value)))
-    .toEqual([["ALLOW_ONCE", "ALLOW_OWNER_ALWAYS", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]])
-  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
   const thread = reply(await call("mail_thread", { thread: "t-joiner" }))
+  expect(one.fake.calls()["get_thread"]).toBe(2)
   expect(storyOf(thread)).toEqual({ kind: "mail_thread", text: "fitting date · joiner@example.org · 1 message" })
 })
 

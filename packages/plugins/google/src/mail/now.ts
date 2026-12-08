@@ -19,29 +19,12 @@
  * keys the page does not name are one WARN, said again only after a look that
  * reads cleanly, in the names and counts `../named.ts` allows.
  *
- * GOOGLE'S QUESTION, ONE AT A TIME, asked under the tool name
- * {@link NOW_MAIL}, which is also the look's name to the questions
- * (`../questions.ts`, `Asking.look`), so what became of it is learned, never
- * guessed:
- *
- *   - a read Google asks about ends the look's reading of text: the question
- *     waits on the Google line, and that thread shows its preview;
- *   - while it waits unanswered, no text is read at all;
- *   - once it is answered, that thread is read first, carrying the choice,
- *     unless a conversation was told to repeat that call: then the look waits
- *     for that conversation's call to carry it;
- *   - carried by somebody else's call, Now goes on reading;
- *   - **Don't allow** (a refusal of that call after Now carried a choice), or
- *     the question dismissed, ends asking for this connection: previews from
- *     then on;
- *   - the thread asked about leaving the inbox's unread mail (read in Gmail,
- *     say) ends Now's wait on it, and the question goes unless a conversation
- *     waits on it too;
- *   - a refusal of everything (no account, Google out of reach) ends only this
- *     look's reading of text.
+ * A READ GOOGLE REFUSES FOR ONE THREAD leaves that thread with its preview; a
+ * refusal of everything (no account, Google out of reach) ends only this
+ * look's reading of text.
  *
  * All of it is the connection's (`../connection.ts`), so Disconnect forgets the
- * texts and the question with the readings.
+ * texts with the readings.
  */
 
 import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
@@ -49,14 +32,12 @@ import { Effect } from "effect"
 
 import type { Held } from "../connection.ts"
 import type { NowList, Trace } from "../now.ts"
-import { fateSaid, type Google, LEFT_SAID, type Met, metAgain, type Refused } from "../questions.ts"
+import type { Google, Refused } from "../calls.ts"
 import { messagesOf, newestOf, type SearchPage, searchPageOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
 import { capped, wholeThread } from "./tools.ts"
 
-/** The olai tool name Now's own calls go under, so its question is its own. */
-export const NOW_MAIL = "google_now_mail"
 /** How many unread threads the list holds. */
 export const MAIL_PAGE = 20
 /** How many search pages one look reads, when Google answers pages that hold
@@ -90,17 +71,11 @@ interface Kept {
 /** What the list holds for one connection. */
 export interface MailHeld {
   readonly texts: Map<string, Kept>
-  /** Now's own question waiting on the Google line, and the thread it is about. */
-  asked: { readonly id: string; readonly thread: string } | null
-  /** Asking ended for this connection: no text is read any more. */
-  stopped: boolean
-  /** The question the inbox search last met. */
-  readonly searched: Met
   /** The last warning of an answer olai could not read, until a look reads cleanly. */
   warned: string | null
 }
 
-export const mailHeld = (): MailHeld => ({ texts: new Map(), asked: null, stopped: false, searched: { question: null }, warned: null })
+export const mailHeld = (): MailHeld => ({ texts: new Map(), warned: null })
 
 /** Gmail's own page of a thread, under the connected address. */
 export const threadPage = (address: string | undefined, thread: string): string =>
@@ -114,7 +89,7 @@ const textOf = (thread: Readonly<Record<string, unknown>>): string | null => {
 }
 
 export const mailLook = (deps: {
-  readonly google: Pick<Google, "call" | "fate" | "chosen" | "leave">
+  readonly google: Pick<Google, "call">
   /** This connection's own, made on first use. */
   readonly held: () => MailHeld
   readonly address: () => string | undefined
@@ -126,45 +101,27 @@ export const mailLook = (deps: {
     const { google } = deps
     const mine = deps.held()
     const ask = (name: string, args: Readonly<Record<string, unknown>>) =>
-      trace.call(name, google.call({ tool: NOW_MAIL, look: NOW_MAIL, host: mail.host, name, arguments: args, accepts: ACCEPTS.read, service: mail.label }))
-    /** Leave Now's question about a thread, and say so. */
-    const leave = (id: string): void => {
-      google.leave(NOW_MAIL, id)
-      trace.question(LEFT_SAID)
-    }
-    /** Asking ends for this connection, and is said. */
-    const stop = (): void => {
-      mine.stopped = true
-      trace.question("ended asking")
-    }
+      trace.call(name, google.call({ host: mail.host, name, arguments: args, accepts: ACCEPTS.read, service: mail.label }))
     /** An answer olai could not read, said once while it stays the same. */
     const warnOnce = (said: string | null): void => {
       if (said !== null && said !== mine.warned) deps.warn(said)
       mine.warned = said
     }
-    /** ONE READ OF A THREAD'S TEXT, one after another, and what it leaves:
-     *  the text kept, Now's question, or asking ended. Answers whether the
-     *  look reads on. A refusal of the call itself is that thread's alone,
-     *  except after a choice, where it is **Don't allow**. */
-    const read = (thread: string, chosen: boolean) =>
+    /** ONE READ OF A THREAD'S TEXT, and whether the look reads on: Google
+     *  refusing that one call leaves that thread with its preview, and any
+     *  other refusal (no account, Google out of reach) ends this look's
+     *  reading of text. */
+    const read = (thread: string) =>
       Effect.map(Effect.result(ask("get_thread", wholeThread(thread))), (answer): boolean => {
         const date = dateOf.get(thread)
         if (answer._tag === "Success") {
           const text = textOf(answer.success)
           trace.tally("texts", text === null ? "no plain text" : "read")
-          if (dateOf.has(thread)) mine.texts.set(thread, { date, text })
+          mine.texts.set(thread, { date, text })
           return true
         }
-        if (answer.failure.question !== undefined) {
-          mine.asked = { id: answer.failure.question, thread }
-          return false
-        }
         if (answer.failure.about !== "call") return false
-        if (chosen) {
-          stop()
-          return false
-        }
-        if (dateOf.has(thread)) mine.texts.set(thread, { date, text: null })
+        mine.texts.set(thread, { date, text: null })
         return true
       })
 
@@ -184,7 +141,7 @@ export const mailLook = (deps: {
       }
       return one
     }
-    let page = counted(yield* metAgain(google, NOW_MAIL, mine.searched, trace.question)(search()))
+    let page = counted(yield* search())
     for (let pages = 1; page.expected && page.threads === 0 && page.next !== undefined && pages < MAIL_PAGES; pages++) page = counted(yield* search(page.next))
     if (page.next !== undefined) trace.count("next page left unread")
     if (!page.expected) {
@@ -207,36 +164,11 @@ export const mailLook = (deps: {
     for (const id of mine.texts.keys()) if (!dateOf.has(id)) mine.texts.delete(id)
 
     /** Whether the look may go on reading text. */
-    let reading = !mine.stopped
-    // NOW'S QUESTION, by what became of it: its thread gone from the list,
-    // Now stops waiting; still unanswered, nothing is read; answered, its
-    // thread goes first; carried by another's call, reading goes on;
-    // dismissed, asking ends.
-    const asked = mine.asked
-    if (reading && asked !== null) {
-      const fate = dateOf.has(asked.thread) ? google.fate(asked.id) : "gone"
-      trace.question(fateSaid(fate, google.chosen(asked.id) ?? ""))
-      if (fate === "waiting") {
-        reading = false
-      } else if (fate === "chosen") {
-        reading = yield* read(asked.thread, true)
-        // Carried, or refused: Now's wait on this question is over unless the
-        // read met it again, still waiting on a conversation's own call.
-        if (mine.asked === asked) mine.asked = null
-        if (mine.asked?.id !== asked.id) leave(asked.id)
-      } else {
-        mine.asked = null
-        leave(asked.id)
-        if (fate === "dismissed") {
-          stop()
-          reading = false
-        }
-      }
-    }
+    let reading = true
     for (const thread of threads) {
       if (!reading) break
       const kept = mine.texts.get(thread.id)
-      if (kept === undefined || kept.date !== thread.date) reading = yield* read(thread.id, false)
+      if (kept === undefined || kept.date !== thread.date) reading = yield* read(thread.id)
       else trace.tally("texts", "held")
     }
 
@@ -266,7 +198,7 @@ export const mailLook = (deps: {
 /** NOW'S MAIL LIST, as `../now.ts` takes a list: its name, heading, order,
  *  the page its last line opens, and the look over this connection's own. */
 export const mailList = (deps: {
-  readonly google: Pick<Google, "call" | "fate" | "chosen" | "leave">
+  readonly google: Pick<Google, "call">
   readonly held: Held
   readonly address: () => string | undefined
   readonly warn: (line: string) => void
@@ -275,6 +207,5 @@ export const mailList = (deps: {
   said: mail.label,
   order: 30,
   href: INBOX_PAGE,
-  asks: NOW_MAIL,
   look: mailLook({ google: deps.google, held: () => deps.held.get("now.mail.held", mailHeld), address: deps.address, warn: deps.warn }),
 })

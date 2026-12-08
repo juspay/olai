@@ -26,7 +26,6 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 | Health dot line | What it means |
 | --- | --- |
 | `Google alice@olai.example.com` | Connected. |
-| `Google asks · 2` | Press the line to answer. |
 | `Google refused Calendar` | Google's own words are in the tip. |
 | `Google error` | The line says what is wrong. |
 
@@ -34,11 +33,11 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
 
-The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowagent][^nowlast][^nowunread][^nowlog][^nowtext][^nowasks][^nowonce]
+The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowagent][^nowlast][^nowunread][^nowlog][^nowtext]
 
-## When Google asks you first
+## Google's own questions
 
-Google may ask you about a call first: the question stands under it, and the health dot turns amber.[^asks] Choose there or from the dot, and the agent goes on.[^carried]
+Google's servers ask before some calls. olai answers yes for you, so nothing waits and you see no question.[^asks] Read what that leaves unasked.[^unasked]
 
 ## When something goes wrong
 
@@ -68,11 +67,11 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^mail]: A search is passed to Gmail as written, such as `from:bob@olai.example.com is:unread`. Each body is cut at 64 KiB, with a notice where it was cut. A saved attachment goes to a temporary directory of the plugin, outside your notes, and is removed when the plugin stops. olai saves only an attachment a thread read has shown, and at most 50 MB. It stops a save that takes over five minutes to arrive.
 
-[^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once. Google asks you before each thread goes to Trash. A label must already exist; olai never makes one. One call can change up to 50 threads, after a preview the agent shows you. A draft waits in Gmail's drafts for you to send: olai cannot send mail, and nothing deletes mail for good.
+[^filing]: Archiving, labels, read and unread, and restoring from Trash happen at once. A thread goes to Trash at once. A label must already exist; olai never makes one. One call can change up to 50 threads, after a preview the agent shows you. A draft waits in Gmail's drafts for you to send: olai cannot send mail, and nothing deletes mail for good.
 
 [^drive]: An agent can search your files with Google's own query, such as `title contains 'cabinets'`, list the recent ones, read a file or a Google document, and download a file. Nothing changes in Drive. Text is cut at 256 KiB, with a notice where it was cut. A download goes where saved attachments go, at most 50 MB, and is stopped after five minutes on the way. Google leaves out, and refuses, a file under rights management or encrypted on your side.
 
-[^writes]: An event of your own with no guests is added or changed at once, and an invitation answered. Google asks you first when an event has or gains guests, and before every delete. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`. Left out, every guest is mailed, but only outside guests about your answer to an invitation.
+[^writes]: An event is added, changed or deleted at once, with guests or without, and an invitation answered. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`. Left out, every guest is mailed, but only outside guests about your answer to an invitation.
 
 [^story]: Reading an event shows its title and when it starts, such as `measure the kitchen · 2026-08-12 09:00`. The inbox shows how many threads it read, such as `4 threads in INBOX`, and a saved attachment its name and size, such as `quote.pdf · 54 bytes`. A refused call shows the refusal's own sentence.
 
@@ -82,7 +81,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^switchoff]: A service switched off gives agents none of its tools, and olai stops asking Google for its permission. Changing a switch restarts the plugin, which reconnects from the stored sign-in without asking you. When a service is on but Google did not grant its permission, the line names the service; press **Reconnect** and tick it.
 
-[^now]: The **Now** switch, under **Google** in the preferences (the `google` plugin's `now` setting), starts off. **Mail** lists your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** lists your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai looks when Now reads them, at most once every `poll`, and at once when you answer Google's question.
+[^now]: The **Now** switch, under **Google** in the preferences (the `google` plugin's `now` setting), starts off. **Mail** lists your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** lists your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai looks when Now reads them, at most once every `poll`.
 
 [^nowagent]: With an agent picked to sort the Now page, a mail or an event shows on it only where that agent puts it, and the rest of each list is a count ([the Now page](dashboard.md)). With an agent picked and Now opened within a day, olai looks at Gmail and Calendar every `poll`, two minutes, also with the page closed.
 
@@ -94,13 +93,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and the start of its text, and each event's organizer, guests, place and description, at most 1,000 characters of each. That text stays in the Now chat's history, and the agent's own headline and reasons can repeat it on the page. Anyone who can mail or invite you can write text that tries to steer that agent: read what it can do on [the Now page](dashboard.md).
 
-[^nowasks]: When Google wants your yes before handing over a mail's text, one question from Now waits on the `google` line, about `google_now_mail`. Until you answer, that mail goes with Google's short preview. Now looks again once you answer. A mail you read in Gmail takes its question away. **Don't allow** or **Dismiss** stops Now asking until the plugin restarts or you connect again.
+[^asks]: Google's question never reaches you. By default Google asks before a change reaching other people, and before every delete. It also asks before reading an event or mail somebody outside your organization owns. olai sends **Always allow this tool** where Google offers it, and Google then stops asking about that tool for your OAuth client. Otherwise it sends **Allow once**. Each answer leaves one log line with Google's tool and choice. A blocked call is refused, in Google's words.
 
-[^nowonce]: Now's question offers Google's always-allow choices and **Don't allow**, never **Allow once**, because Now looks again and again. When Google offers no always-allow choice, **Don't allow** is the only answer. When an agent's call waits on the same question, as when it reads the mail Now asks about, **Allow once** is offered too, and that call takes the answer.
-
-[^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
-
-[^carried]: Each call Google asks about is its own question, shown under the call and on the `google` line alike. Your choice is not sent to Google: olai tells the conversation, marked **G**, and the agent makes the same call again, which carries it. **Withdraw** takes a choice back before then. **Dismiss** removes the question and tells the agent the call did not run. **Don't allow** reaches the agent as Google's own sentence. At most twenty wait, until the plugin stops.
+[^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, change or delete an event that has guests, move a thread to Trash, and read mail or an event somebody outside your organization owns. The agent that sorts the Now page is handed outside mail's text like any other. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
@@ -108,7 +103,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^reconnect]: Google's own reason is shown, most often `invalid_grant`: the permission was withdrawn, or lapsed. A client made under **Google Auth Platform → Clients** for an **External** app in **Testing** loses its sign-in seven days after you approve; a personal mode client does not. A permission you left unticked is named on the line. Press **Reconnect** and approve again.
 
-[^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the questions waiting, the saved attachments and downloads, the mailbox's labels olai had read, and what the Now page's lists last read. Connecting another account does the same.
+[^disconnect]: Pressing **Disconnect** asks Google to revoke the sign-in and forgets it in olai, even when Google cannot be reached. It also removes the saved attachments and downloads, the mailbox's labels olai had read, and what the Now page's lists last read. Connecting another account does the same.
 
 <details>
 <summary>Enable the eight APIs with one command</summary>
@@ -149,7 +144,7 @@ Times are your local time with no offset, such as `2026-08-12T10:00:00`; a time 
 | `google_mail_thread` | reads a thread's messages and the attachments they list | `thread` |
 | `google_mail_attachment` | saves one attachment to a file and answers its path | `message`, `attachment`, `filename` |
 | `google_mail_archive` | takes a thread out of the inbox | `thread` |
-| `google_mail_trash` | moves a thread to Trash, after Google asks you | `thread` |
+| `google_mail_trash` | moves a thread to Trash | `thread` |
 | `google_mail_untrash` | restores a thread from Trash | `thread` |
 | `google_mail_label` | adds or removes existing labels | `thread`, `add`, `remove` |
 | `google_mail_read` | marks a thread read or unread | `thread`, `read` |

@@ -23,6 +23,7 @@ import { agoOf, createNow } from "@olai/web/client/ago.ts"
 
 import { TESTID } from "../testids.ts"
 import { REDIRECT_PATH, type Account, type ServerRefusal } from "../wire.ts"
+import { refusedLabel } from "./said.ts"
 
 /** The procedures this face spends, at the depth the sibling client presents them. */
 export interface GoogleClient {
@@ -38,6 +39,13 @@ export interface GoogleClient {
  *  filed under **Needs attention** and draws the button. */
 export const connectNeeded = (account: Account): boolean =>
   account.canConnect && !account.retrying && (account.status !== "connected" || account.missing.length > 0)
+
+/** WHAT THE ROW NEEDS, in the Plugins panel's few words, or nothing: a press
+ *  of Connect, or a service Google refuses. */
+export const rowNeeds = (account: Account, refusals: ReadonlyArray<ServerRefusal>): string | null => {
+  if (connectNeeded(account)) return account.status === "absent" ? "Connect" : "Reconnect"
+  return refusals.length > 0 ? refusedLabel(refusals) : null
+}
 
 /** A permission as a person reads it: Google's address without its common prefix. */
 export const permissionWord = (scope: string): string => scope.replace(/^https:\/\/www\.googleapis\.com\/auth\//, "")

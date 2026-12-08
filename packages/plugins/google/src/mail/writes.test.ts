@@ -9,13 +9,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, expect, test } from "bun:test"
-import { Effect } from "effect"
 
-import { questionOf, storyOf } from "../browser/story.ts"
-import { asked, refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
-import { notGranted, SAID } from "../questions.ts"
+import { storyOf } from "../browser/story.ts"
+import { refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
+import { notGranted, SAID } from "../calls.ts"
 import { mail } from "./index.ts"
-import { READ_BACK_ASKED } from "./writes.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []
@@ -54,7 +52,6 @@ test("archive, label, mark read and restore ask nothing and leave exactly the la
   expect(labelsOf(one, "t-plans")).toEqual(["INBOX"])
   reply(await call("mail_read", { thread: "t-plans", read: false }))
   expect(labelsOf(one, "t-plans")).toEqual(["INBOX", "UNREAD"])
-  expect(one.google.current()).toEqual([])
   expect(one.fake.calls()).toMatchObject({ list_labels: 1, label_thread: 2, unlabel_thread: 3 })
   neverSent(one)
 })
@@ -68,35 +65,23 @@ test("a label that does not exist refuses the write before anything is sent, and
   expect(one.fake.calls()["label_thread"]).toBeUndefined()
 })
 
-test("Trash is always a question with no always-allow; the thread stays in the inbox until the yes is used", async () => {
+test("Trash moves the thread at once, answered Allow once, and offers no always-allow", async () => {
   const { one, call } = await caller(asMail)
-  expect(asked(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
-  expect(one.google.current().map((question) => question.choices.map((choice) => choice.value))).toEqual([["ALLOW_ONCE", "DENY_ONCE"]])
-  expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
-  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
-  expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
   const trashed = reply(await call("mail_trash", { thread: "t-delivery" }))
   expect(labelsOf(one, "t-delivery")).toEqual(["TRASH"])
   expect(storyOf(trashed)).toEqual({ kind: "mail_trash", text: "moved to Trash · cabinets delivery" })
+  expect(one.fake.answers()).toEqual([{ tool: "trash_thread", choice: "ALLOW_ONCE" }])
   reply(await call("mail_untrash", { thread: "t-delivery" }))
   expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
 })
 
-test("Trash for two threads is two questions; each answer moves its own thread, and neither is lost", async () => {
+test("Trash for two threads moves both, each on its own answer", async () => {
   const { one, call } = await caller(asMail)
-  expect(asked(await call("mail_trash", { thread: "t-delivery" }))).toBe(SAID.asked)
-  expect(asked(await call("mail_trash", { thread: "t-plans" }))).toBe(SAID.asked)
-  const [forA, forB] = one.google.current()
-  expect(one.google.current()).toHaveLength(2)
-  await Effect.runPromise(one.google.answer(forA!.id, "ALLOW_ONCE"))
-  await Effect.runPromise(one.google.answer(forB!.id, "ALLOW_ONCE"))
   reply(await call("mail_trash", { thread: "t-delivery" }))
   expect(labelsOf(one, "t-delivery")).toEqual(["TRASH"])
   expect(labelsOf(one, "t-plans")).toEqual(["INBOX", "UNREAD"])
-  expect(one.google.current().map((question) => [question.id, question.chosen])).toEqual([[forB!.id, "ALLOW_ONCE"]])
   reply(await call("mail_trash", { thread: "t-plans" }))
   expect(labelsOf(one, "t-plans")).toEqual(["UNREAD", "TRASH"])
-  expect(one.google.current()).toEqual([])
   expect(one.fake.calls()["trash_thread"]).toBe(4)
 })
 
@@ -135,31 +120,23 @@ test("a failure that is not about one thread stops the run, and the threads not 
   expect(one.fake.calls()).toEqual({})
 })
 
-const KITCHEN = { about: { kind: "node", id: "kitchen" } } as const
-
-test("a write sent before Google asks about reading the thread back is answered as sent, names the question, and answering it sends nothing again", async () => {
+test("a write on a thread Google asks about reading back is sent once and answers the thread's labels", async () => {
   const { one, call } = await caller(asMail)
   one.fake.gmail.askOnEveryRead("t-quote")
-  const sent = reply(await call("mail_label", { thread: "t-quote", add: ["waiting"] }, KITCHEN))
-  const [question] = one.google.current()
-  expect(sent).toEqual({ google: "mail_label", action: "label", thread: "t-quote", sent: true, added: ["waiting"], removed: [], question: question!.id, said: READ_BACK_ASKED })
-  expect(storyOf(sent)).toEqual({ kind: "mail_label", text: "labelled · t-quote · +waiting" })
-  expect(question!.tool).toBe("google_mail_label")
-  expect(one.fake.calls()["label_thread"]).toBe(1)
-  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_ONCE"))
-  // Nobody is told to make the write again: the read back came from no conversation.
-  expect(one.told).toEqual([])
+  const sent = reply(await call("mail_label", { thread: "t-quote", add: ["waiting"] }))
+  expect(sent).toMatchObject({ google: "mail_label", action: "label", thread: "t-quote", labels: ["INBOX", "UNREAD", "waiting"], added: ["waiting"], removed: [] })
+  expect(sent).not.toHaveProperty("question")
+  expect(storyOf(sent)).toEqual({ kind: "mail_label", text: "labelled · worktop quote · +waiting" })
   expect(one.fake.calls()["label_thread"]).toBe(1)
 })
 
-test("many at once stopped by Google's question names that question, so it stands under the call", async () => {
+test("many at once on a thread Google asks about reading is applied", async () => {
   const { one, call } = await caller(asMail)
   one.fake.gmail.askOnEveryRead("t-quote")
-  const done = reply(await call("mail_bulk", { action: "label", threads: ["t-quote"], add: ["waiting"] }, KITCHEN))
-  const [question] = one.google.current()
-  expect([done["stopped"], done["question"], question!.tool]).toEqual([SAID.askedWillTell, question!.id, "google_mail_bulk"])
-  expect(questionOf(done)).toBe(question!.id)
-  expect(one.fake.calls()["label_thread"]).toBeUndefined()
+  const done = reply(await call("mail_bulk", { action: "label", threads: ["t-quote"], add: ["waiting"] }))
+  expect((done["counts"] as Record<string, number>)["applied"]).toBe(1)
+  expect(done["stopped"]).toBeNull()
+  expect(one.fake.calls()["label_thread"]).toBe(1)
 })
 
 test("many at once has no Trash: the schema refuses it and nothing is called", async () => {

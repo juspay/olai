@@ -529,7 +529,6 @@
       "dependencies": {
         "@olai/effect-cordis": "workspace:*",
         "@olai/format": "workspace:*",
-        "@olai/markdown-ui": "workspace:*",
         "@olai/ops": "workspace:*",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",

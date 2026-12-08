@@ -14,7 +14,7 @@ import type { ToolTable } from "../appliance/testlib/fake-mcp.ts"
 import { session, type Session } from "../google.testlib.ts"
 import { openMemory } from "../local.ts"
 import { doorOver } from "../local.testlib.ts"
-import { ALERT, alertLoop, digest, makeAlert, NO_ACCOUNT } from "./alert.ts"
+import { alertLoop, digest, makeAlert, NO_ACCOUNT } from "./alert.ts"
 import type { Arrival } from "./arrivals.ts"
 import { MODIFY } from "./tools.ts"
 
@@ -112,18 +112,13 @@ test("with no conversation switched on there is no call at all, period after per
   expect(b.said).toEqual([])
 })
 
-test("a question from Google about the check waits on the line, and the check after the answer carries it", async () => {
+test("Google asking about the check is answered by olai, and the check sets the mark", async () => {
   const b = await bench()
   const tools = b.one.fake.gmail.tools as Record<string, ToolTable[string]>
   const plain = tools["search_threads"]!
   tools["search_threads"] = { ...plain, plan: (args) => ({ ...plain.plan(args), ask: { message: "**the inbox**", verb: "to search your mail" } }) }
   await b.check()
-  expect(b.one.google.current().map((question) => question.tool)).toEqual([ALERT])
-  expect(b.memory.current()?.mark).toBeNull()
-  await Effect.runPromise(b.one.google.answer(b.one.google.current()[0]!.id, "ALLOW_ONCE"))
-  await b.check()
   expect(b.memory.current()?.mark).toBe("2026-08-12T08:15:00Z")
-  expect(b.one.google.current()).toEqual([])
   expect(b.one.fake.calls()).toEqual({ search_threads: 2 })
 })
 

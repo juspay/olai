@@ -90,6 +90,8 @@ export interface FakeGoogle {
   readonly issued: () => ReadonlyArray<string>
   /** Tool calls received, by Google's tool name, refused ones included. */
   readonly calls: () => Readonly<Record<string, number>>
+  /** Every choice a question was answered with, in order, by Google's tool name. */
+  readonly answers: () => ReadonlyArray<{ readonly tool: string; readonly choice: string }>
   /** The invented calendar as it stands. */
   readonly calendar: FakeCalendar
   /** The invented mailbox as it stands. */
@@ -276,6 +278,7 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     revoked: () => revoked,
     issued: () => issued,
     calls: () => ({ ...toolServer.calls(), ...(attachmentGets === 0 ? {} : { "attachments.get": attachmentGets }) }),
+    answers: toolServer.answers,
     gmail,
     drive,
     calendar,

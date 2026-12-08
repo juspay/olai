@@ -1468,26 +1468,6 @@ const completed = (toolCallId: string): void => {
 
 /** Announce a tool call, run it, and report how it went — the shape a real
  *  agent's `tool_call` / `tool_call_update` pair has. */
-/** The calls a plugin answered by naming a question of its own (the Google
- *  plugin's `question`, on a call Google asked about or a run of many it
- *  stopped), by that question's id: told later that the question was answered,
- *  this agent makes that same call again, which is what a real agent does with
- *  "make the same call again". */
-const askedCalls = new Map<string, { readonly name: string; readonly args: Record<string, unknown> }>()
-
-/** The question a tool's answer names, from its structured content or the JSON in its text. */
-const questionOf = (result: Record<string, unknown>): string | undefined => {
-  const structured = result["structuredContent"] as { readonly question?: unknown } | undefined
-  if (typeof structured?.question === "string") return structured.question
-  const text = (result["content"] as ReadonlyArray<{ readonly text?: unknown }> | undefined)?.[0]?.text
-  try {
-    const parsed = typeof text === "string" ? JSON.parse(text) as { readonly question?: unknown } : undefined
-    return typeof parsed?.question === "string" ? parsed.question : undefined
-  } catch {
-    return undefined
-  }
-}
-
 const useTool = async (
   name: string,
   args: Record<string, unknown>,
@@ -1517,8 +1497,6 @@ const useTool = async (
       ...toolWire.wrapped(result as unknown as CallToolResult),
     },
   })
-  const question = questionOf(result)
-  if (question !== undefined) askedCalls.set(question, { name, args })
   return result
 }
 
@@ -1970,25 +1948,6 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     reply(id, { stopReason: "end_turn" })
     return
   }
-  // TOLD BY A PLUGIN TO MAKE A CALL AGAIN (the Google plugin, once the person
-  // answers Google's question, naming it): it makes the call that question
-  // stopped, exactly as before, and reports the answer the way `call tool`
-  // does. Told the call did not run, it says so and makes none.
-  const answered = /question `([^`]+)`[^\n]*Make the same call again now/.exec(text)
-  const again = answered === null ? undefined : askedCalls.get(answered[1]!)
-  if (again !== undefined) {
-    askedCalls.delete(answered![1]!)
-    const answer = await useTool(again.name, again.args)
-    say("again:\n```json\n" + JSON.stringify(answer) + "\n```")
-    reply(id, { stopReason: "end_turn" })
-    return
-  }
-  if (text.includes("The call did not run; do not repeat it")) {
-    say("Understood: that call did not run, and I will not make it again.")
-    reply(id, { stopReason: "end_turn" })
-    return
-  }
-
   /**
    * THE SLEEP PASS — olai's own turn over a node agent's memory, recognised by
    * the sentence the row opens with (`olai-plugin-chat`'s `sleep.ts` authors

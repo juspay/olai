@@ -136,6 +136,39 @@ test("the tool server answers a call made the way Google's page says, and counts
   expect(fake.calls()).toEqual({ list_calendars: 1 })
 })
 
+test("the tool server records the choice each question was answered with", async () => {
+  const fake = await start()
+  const token = await signedIn(fake)
+  const asked = await toolCall(fake, token, {
+    params: {
+      name: "create_event",
+      arguments: {
+        calendarId: "primary",
+        summary: "order the worktop",
+        startTime: "2026-08-12T10:00:00",
+        endTime: "2026-08-12T10:30:00",
+        attendees: ["bob@olai.example.com"],
+      },
+    },
+  })
+  const requestState = ((await asked.json()) as { result: { requestState: string } }).result.requestState
+  await toolCall(fake, token, {
+    params: {
+      name: "create_event",
+      arguments: {
+        calendarId: "primary",
+        summary: "order the worktop",
+        startTime: "2026-08-12T10:00:00",
+        endTime: "2026-08-12T10:30:00",
+        attendees: ["bob@olai.example.com"],
+      },
+      requestState,
+      inputResponses: { approval_choice: { action: "accept", content: { approval_choice: "ALLOW_ONCE" } } },
+    },
+  })
+  expect(fake.answers()).toEqual([{ tool: "create_event", choice: "ALLOW_ONCE" }])
+})
+
 test("the tool server refuses a token it did not mint, and a token without the tool's permission", async () => {
   const fake = await start()
   expect((await toolCall(fake, "ya29.somebody-elses")).status).toBe(401)

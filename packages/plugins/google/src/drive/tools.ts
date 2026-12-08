@@ -13,7 +13,7 @@
 import { Effect, Schema } from "effect"
 
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
-import { Refused, type Result } from "../questions.ts"
+import { Refused, type Result } from "../calls.ts"
 import { cutTo, described, optional, own, page, tool, type ToolContext } from "../service.ts"
 
 /** The one permission olai asks for Drive and Docs. */
@@ -50,8 +50,6 @@ const NOT_FOR_AGENTS = " Google leaves out, or refuses, a file it will not hand 
 const download = (input: { readonly file: string; readonly as?: string; readonly filename?: string }, context: ToolContext) =>
   Effect.gen(function*() {
     const about = yield* context.google.call({
-      tool: context.tool,
-      caller: context.caller,
       host: context.service.host,
       name: "get_file_metadata",
       arguments: { fileId: input.file, excludeContentSnippets: true },
@@ -60,8 +58,6 @@ const download = (input: { readonly file: string; readonly as?: string; readonly
     })
     if (Number(about["fileSize"] ?? 0) > MAX_FILE) return yield* Effect.fail(new Refused("This file is over 50 MB, so olai did not download it."))
     const got = yield* context.google.call({
-      tool: context.tool,
-      caller: context.caller,
       host: context.service.host,
       name: "download_file_content",
       arguments: { fileId: input.file, ...optional("exportMimeType", input.as) },

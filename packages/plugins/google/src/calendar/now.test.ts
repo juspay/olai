@@ -5,15 +5,11 @@
  */
 
 import { afterEach, expect, test } from "bun:test"
-import type { AttentionReading } from "@olai/plugin-api/services"
-import { Effect, Scope } from "effect"
+import { Effect } from "effect"
 
 import type { FakeEvent } from "../appliance/testlib/fake-calendar.ts"
-import { makeHeld } from "../connection.ts"
-import { session, type Session, until } from "../google.testlib.ts"
-import { nowLists, traceOf } from "../now.ts"
-import type { Met } from "../questions.ts"
-import { GOOGLE_UNCONNECTED } from "../wire.ts"
+import { session, type Session } from "../google.testlib.ts"
+import { traceOf } from "../now.ts"
 import { calendarList, calendarLook, MORE_EVENTS, weekOf } from "./now.ts"
 
 const opened: Session[] = []
@@ -27,10 +23,9 @@ const ME = "alice@olai.example.com"
 const bench = async () => {
   const one = await session()
   opened.push(one)
-  const met: Met = { question: null }
-  const look = calendarLook({ google: one.google, held: () => met })
+  const look = calendarLook({ google: one.google })
   const raw = (day: string) => look(day, traceOf("Calendar", () => undefined).trace)
-  return { one, met, raw, look: (day: string) => Effect.runPromise(raw(day)) }
+  return { one, raw, look: (day: string) => Effect.runPromise(raw(day)) }
 }
 
 /** An event of alice's own at a local time. */
@@ -50,53 +45,11 @@ test("a day that is no day asks Google nothing", async () => {
   expect(b.one.fake.calls()).toEqual({})
 })
 
-test("the week's question, once dismissed or carried, is left by the next look and leaves no record", async () => {
+test("Google asking about the week is answered, and Calendar lists it", async () => {
   const b = await bench()
   b.one.fake.calendar.askOnEveryList()
-  const first = await Effect.runPromise(Effect.flip(b.raw("2026-08-12")))
-  const dismissed = first.question!
-  expect(b.one.google.fate(dismissed)).toBe("waiting")
-  await Effect.runPromise(b.one.google.dismiss(dismissed))
-  expect(b.one.google.fate(dismissed)).toBe("dismissed")
-  const second = await Effect.runPromise(Effect.flip(b.raw("2026-08-12")))
-  const carried = second.question!
-  expect(carried).not.toBe(dismissed)
-  expect(b.one.google.fate(dismissed)).toBe("gone")
-  await Effect.runPromise(b.one.google.answer(carried, "ALLOW_TOOL_ALWAYS"))
-  expect((await b.look("2026-08-12")).items.length).toBeGreaterThan(0)
-  expect(b.met.question).toBeNull()
-  expect(b.one.google.fate(carried)).toBe("gone")
-  expect(b.one.google.current()).toEqual([])
-})
-
-test("the week's question answered: Calendar looks again at once, and lists the week", async () => {
-  const one = await session()
-  opened.push(one)
-  one.fake.calendar.askOnEveryList()
-  let changes = 0
-  const read: Array<(day: string) => Effect.Effect<AttentionReading>> = []
-  const held = makeHeld()
-  const lists = await Effect.runPromise(nowLists({
-    attention: { register: (source) => Effect.sync(() => {
-      read.push(source.read)
-      return { changed: Effect.sync(() => { changes++ }) }
-    }) },
-    clock: { now: () => "2026-08-12T09:00:00Z" },
-    pollMs: 120_000,
-    held,
-    account: () => ({ ...GOOGLE_UNCONNECTED, status: "connected", address: ME }),
-    warn: () => undefined,
-    info: () => undefined,
-    lists: [calendarList({ google: one.google, held })],
-  }).pipe(Scope.provide(one.scope)))
-  one.onReady((asks) => { Effect.runFork(lists.ready(asks)) })
-  Effect.runSync(read[0]!("2026-08-12"))
-  await Effect.runPromise(until(() => changes === 1))
-  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_TOOL_ALWAYS"))
-  await Effect.runPromise(until(() => changes === 2))
-  expect(Effect.runSync(read[0]!("2026-08-12")).items.map((item) => item.id)).toEqual(["measure-kitchen", "cabinets-delivery", "joiner-visit", "worktop-quote"])
-  expect(one.readied).toEqual(["google_now_calendar"])
-  expect(one.fake.calls()).toEqual({ list_events: 2 })
+  expect((await b.look("2026-08-12")).items.map((item) => item.id)).toEqual(["measure-kitchen", "cabinets-delivery", "joiner-visit", "worktop-quote"])
+  expect(b.one.fake.calls()["list_events"]).toBe(2)
 })
 
 test("the asked day and the six after, in time order, and nothing either side", async () => {

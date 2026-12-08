@@ -3,14 +3,14 @@
  * every `poll` while any conversation has it on.
  *
  * The check asks Google's `search_threads` with arguments that never change
- * (the inbox, one page of fifty), so a question Google asks about it waits on
- * the Google line like any other, and the check after the person answers
- * carries the answer. It counts on that page being the newest fifty: Google's
- * page for `search_threads` does not say so, and that is not known until a real
- * account is tried. New mail is mail newer than the mark; the mark
- * is kept in the record on disk, so it survives a restart. The first check
- * after the switch goes on only sets the mark, and switching the last
- * conversation off clears it, so turning it on again never replays the gap.
+ * (the inbox, one page of fifty), and a question Google asks about it is
+ * answered by olai like any other (`../calls.ts`). It counts on that page
+ * being the newest fifty: Google's page for `search_threads` does not say so,
+ * and that is not known until a real account is tried. New mail is mail newer
+ * than the mark; the mark is kept in the record on disk, so it survives a
+ * restart. The first check after the switch goes on only sets the mark, and
+ * switching the last conversation off clears it, so turning it on again never
+ * replays the gap.
  *
  * A conversation whose words are not yet delivered collects every new thread
  * into one digest, of at most fifty threads. With no conversation switched on,
@@ -22,7 +22,7 @@ import { Duration, Effect } from "effect"
 
 import { plural } from "../lines.ts"
 import type { Memory } from "../local.ts"
-import type { Google } from "../questions.ts"
+import type { Google } from "../calls.ts"
 import { type Arrival, arrivalsOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
@@ -30,8 +30,6 @@ import { ACCEPTS } from "./mailbox.ts"
 /** The conversation switch's declaration. */
 export const wake = { subject: "wake on new mail", waiting: { one: "mail event waiting", many: "mail events waiting" } }
 
-/** The olai tool name the check asks under, so its question is its own. */
-export const ALERT = "google_mail_alert"
 /** The digest's cap. */
 const DIGEST_MAX = 50
 
@@ -97,7 +95,6 @@ export const makeAlert = (deps: {
       return
     }
     const answer = yield* Effect.result(google.call({
-      tool: ALERT,
       host: mail.host,
       name: "search_threads",
       arguments: { query: "in:inbox", pageSize: DIGEST_MAX },

@@ -1,9 +1,9 @@
 /**
  * NOW'S MAIL LIST, against the fake Google's mailbox over a real socket. The
  * mailbox starts with two unread inbox threads from inside (`t-quote`,
- * `t-plans`); a sender on `example.org` is outside, and reading their mail
- * asks. What each test holds is the list's lines, the questions waiting and
- * the fake's exact call counts.
+ * `t-plans`); a sender on `example.org` is outside, and Google asks about
+ * reading their mail. What each test holds is the list's lines and the fake's
+ * exact call counts.
  */
 
 import { afterEach, expect, test } from "bun:test"
@@ -14,12 +14,9 @@ import { ADDRESS } from "../appliance/testlib/fixtures.ts"
 import type { FakeMessage } from "../appliance/testlib/fake-gmail.ts"
 import { makeHeld } from "../connection.ts"
 import { session, type Session, until } from "../google.testlib.ts"
-import { nowLists, traceOf, UNREAD } from "../now.ts"
-import { TOLD } from "../questions.ts"
+import { nowLists, traceOf } from "../now.ts"
 import { GOOGLE_UNCONNECTED } from "../wire.ts"
-import { mail } from "./index.ts"
-import { ACCEPTS } from "./mailbox.ts"
-import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailLook, MORE_MAIL, NOW_MAIL, threadPage } from "./now.ts"
+import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailLook, MORE_MAIL, threadPage } from "./now.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []
@@ -38,8 +35,9 @@ const connect = async () => {
 }
 
 /** The list's look over one mailbox, holding what one connection holds. */
-const bench = async () => {
-  const one = await connect()
+const bench = async (over: Parameters<typeof session>[0] = { scopes: [MODIFY] }) => {
+  const one = await session(over)
+  opened.push(one)
   const held = mailHeld()
   const warned: string[] = []
   const look = mailLook({ google: one.google, held: () => held, address: () => ADDRESS, warn: (line) => { warned.push(line) } })
@@ -101,153 +99,30 @@ test("a newest message with no plain text carries Google's preview", async () =>
   expect(reading.items[0]).toMatchObject({ id: "t-photo", body: "A photo of the splashback" })
 })
 
-test("a sender from outside leaves one question under Now's own name; its line carries the preview, and no text is read while it waits", async () => {
+test("a sender from outside is read like any other: its line carries its text, and no question is left", async () => {
   const b = await bench()
   arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "Can we fit the worktop on the twelfth? The van is booked.", snippet: "Can we fit the worktop" })
+  const reading = await b.look()
+  expect(reading.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop on the twelfth? The van is booked.")
+  expect(b.one.fake.answers()).toEqual([{ tool: "get_thread", choice: "ALLOW_TOOL_ALWAYS" }])
+})
+
+test("where Google offers no always-allow, each outside mail is answered Allow once, once, and its text is held", async () => {
+  const b = await bench({ scopes: [MODIFY], fixture: { persistent: false } })
+  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "Can we fit the worktop on the twelfth? The van is booked." })
   const first = await b.look()
-  expect(b.one.google.current().map((one) => one.tool)).toEqual([NOW_MAIL])
-  expect(first.items.map((one) => [one.id, one.body])).toEqual([
-    ["t-fitter", "Can we fit the worktop"],
-    ["t-quote", "The quote for the worktop is attached."],
-    ["t-plans", "Plans attached; see cabinets.md for the widths."],
-  ])
-  // The read of the outside mail asked; the two after it were not read at
-  // all, and carry their previews, which this fake makes their whole text.
-  expect(b.one.fake.calls()).toEqual({ search_threads: 1, get_thread: 1 })
-  arrive(b.one, "t-tiler", "tiler@example.org", "2026-08-12T10:30:00Z")
-  await b.look()
-  expect(b.one.fake.calls()).toEqual({ search_threads: 2, get_thread: 1 })
-  expect(b.one.google.current()).toHaveLength(1)
+  expect(first.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop on the twelfth? The van is booked.")
+  const second = await b.look()
+  expect(second.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop on the twelfth? The van is booked.")
+  expect(b.one.fake.answers().map((answer) => answer.choice)).toEqual(["ALLOW_ONCE"])
 })
 
-test("Always allow for that sender hands over that mail's text first, and the next sender from outside is asked", async () => {
+test("Google asking about the inbox search is answered, and Mail lists the mail", async () => {
   const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "Can we fit the worktop on the twelfth? The van is booked for the morning.", snippet: "Can we fit the worktop" })
-  arrive(b.one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { snippet: "Tiles are in" })
-  await b.look()
-  const [question] = b.one.google.current()
-  await Effect.runPromise(b.one.google.answer(question!.id, "ALLOW_OWNER_ALWAYS"))
+  b.one.fake.gmail.askOnEverySearch()
   const reading = await b.look()
-  expect(reading.items.slice(0, 2).map((one) => [one.id, one.body])).toEqual([
-    ["t-fitter", "Can we fit the worktop on the twelfth? The van is booked for the morning."],
-    ["t-tiler", "Tiles are in"],
-  ])
-  const waiting = b.one.google.current()
-  expect(waiting.map((one) => one.tool)).toEqual([NOW_MAIL])
-  expect(waiting[0]!.id).not.toBe(question!.id)
-  expect(waiting[0]!.message).toContain("tiler@example.org")
-  expect(b.one.fake.calls()).toEqual({ search_threads: 2, get_thread: 3 })
-})
-
-test("Don't allow ends asking for this connection: previews from then on, and no question comes back", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { snippet: "Can we fit the worktop" })
-  arrive(b.one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { snippet: "Tiles are in" })
-  await b.look()
-  await Effect.runPromise(b.one.google.answer(b.one.google.current()[0]!.id, "DENY_ONCE"))
-  const reading = await b.look()
-  expect(b.one.google.current()).toEqual([])
-  expect(reading.items.slice(0, 2).map((one) => one.body)).toEqual(["Can we fit the worktop", "Tiles are in"])
-  expect(b.one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
-  arrive(b.one, "t-fresh", "bob@olai.example.com", "2026-08-12T11:00:00Z", { snippet: "Fresh" })
-  await b.look()
-  expect(b.one.google.current()).toEqual([])
-  expect(b.one.fake.calls()).toEqual({ search_threads: 3, get_thread: 2 })
-})
-
-test("the question dismissed ends asking too", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await b.look()
-  await Effect.runPromise(b.one.google.dismiss(b.one.google.current()[0]!.id))
-  await b.look()
-  await b.look()
-  expect(b.held.stopped).toBe(true)
-  expect(b.one.google.current()).toEqual([])
-  expect(b.one.fake.calls()).toEqual({ search_threads: 3, get_thread: 1 })
-})
-
-/** A conversation's agent reading a thread with `google_mail_thread`: the same
- *  call to Google Now's look makes. */
-const KITCHEN = { about: { kind: "node", id: "kitchen" } } as const
-const agentReads = (one: Session, thread: string) =>
-  Effect.runPromise(Effect.result(one.google.call({
-    tool: "google_mail_thread", host: mail.host, name: "get_thread", arguments: { threadId: thread, messageFormat: "FULL_CONTENT" },
-    accepts: ACCEPTS.read, service: mail.label, caller: KITCHEN,
-  })))
-
-test("an agent stopped by Now's question, then carrying the answer, does not end Now's asking", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await b.look()
-  const [question] = b.one.google.current()
-  expect((await agentReads(b.one, "t-fitter"))._tag).toBe("Failure")
-  await Effect.runPromise(b.one.google.answer(question!.id, "ALLOW_ONCE"))
-  // The conversation is told about its own tool, never Now's.
-  expect(b.one.told.map((one) => one.text)).toEqual([TOLD.answered(question!.id, "google_mail_thread", "Allow once")])
-  expect((await agentReads(b.one, "t-fitter"))._tag).toBe("Success")
-  arrive(b.one, "t-tiler", "tiler@example.org", "2026-08-12T11:00:00Z")
-  await b.look()
-  expect(b.held.stopped).toBe(false)
-  const waiting = b.one.google.current()
-  expect(waiting.map((one) => one.tool)).toEqual([NOW_MAIL])
-  expect(waiting[0]!.message).toContain("tiler@example.org")
-})
-
-test("Now never spends an answer a conversation was told to carry: the agent's repeat goes through, asked once", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "The van is booked." })
-  const first = await agentReads(b.one, "t-fitter")
-  expect(first._tag === "Failure" && first.failure.question !== undefined).toBe(true)
-  await b.look()
-  const [question] = b.one.google.current()
-  expect(b.one.google.current()).toHaveLength(1)
-  await Effect.runPromise(b.one.google.answer(question!.id, "ALLOW_ONCE"))
-  await b.look()
-  // Now did not carry it: the answer still waits for the agent's own call.
-  expect(b.one.google.current().map((one) => [one.id, one.chosen])).toEqual([[question!.id, "ALLOW_ONCE"]])
-  expect(b.one.fake.calls()["get_thread"]).toBe(1)
-  expect((await agentReads(b.one, "t-fitter"))._tag).toBe("Success")
-  expect(b.one.fake.calls()["get_thread"]).toBe(2)
-  await b.look()
-  expect(b.held.stopped).toBe(false)
-})
-
-test("a mail read in Gmail while Now's question about it waits: the question goes, and the next mail's text is read", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await b.look()
-  expect(b.one.google.current()).toHaveLength(1)
-  b.one.fake.gmail.threads().find((one) => one.id === "t-fitter")!.labelIds = ["INBOX"]
-  arrive(b.one, "t-oak", "bob@olai.example.com", "2026-08-12T11:00:00Z", { plaintextBody: "The oak samples came." })
-  const reading = await b.look()
-  expect(b.one.google.current()).toEqual([])
-  expect(reading.items.find((one) => one.id === "t-oak")?.body).toBe("The oak samples came.")
-  expect(b.one.fake.calls()).toEqual({ search_threads: 2, get_thread: 4 })
-})
-
-test("a mail read in Gmail leaves the question standing while a conversation still waits on it", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  await b.look()
-  await agentReads(b.one, "t-fitter")
-  b.one.fake.gmail.threads().find((one) => one.id === "t-fitter")!.labelIds = ["INBOX"]
-  await b.look()
-  expect(b.one.google.current()).toHaveLength(1)
-})
-
-test("Always allow this tool: the next look reads every outside mail's text, and no question waits", async () => {
-  const b = await bench()
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "The van is booked." })
-  arrive(b.one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { plaintextBody: "The tiles are in." })
-  await b.look()
-  const [question] = b.one.google.current()
-  expect(question!.choices.map((one) => one.value)).toContain("ALLOW_TOOL_ALWAYS")
-  await Effect.runPromise(b.one.google.answer(question!.id, "ALLOW_TOOL_ALWAYS"))
-  const reading = await b.look()
-  expect(b.one.google.current()).toEqual([])
-  expect(reading.items.slice(0, 2).map((one) => [one.id, one.body])).toEqual([["t-fitter", "The van is booked."], ["t-tiler", "The tiles are in."]])
-  expect(b.held.stopped).toBe(false)
+  expect(reading.items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
+  expect(b.one.fake.calls()["search_threads"]).toBe(2)
 })
 
 /** The list as Now reads it, over a mailbox that may be swapped for another
@@ -262,12 +137,7 @@ const onNow = async (first: Session) => {
   let at = Date.parse("2026-08-12T09:00:00Z")
   const scope = Effect.runSync(Scope.make())
   scopes.push(scope)
-  const google = {
-    call: (asking: Parameters<Session["google"]["call"]>[0]) => one.google.call(asking),
-    fate: (id: string) => one.google.fate(id),
-    chosen: (id: string) => one.google.chosen(id),
-    leave: (look: string, id: string) => one.google.leave(look, id),
-  }
+  const google = { call: (asking: Parameters<Session["google"]["call"]>[0]) => one.google.call(asking) }
   const look = mailLook({ google, held: () => held.get("now.mail.held", mailHeld), address: () => ADDRESS, warn: () => undefined })
   const lists = await Effect.runPromise(nowLists({
     attention: { register: (source) => Effect.sync(() => {
@@ -280,11 +150,8 @@ const onNow = async (first: Session) => {
     account: () => present ? { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS } : GOOGLE_UNCONNECTED,
     warn: () => undefined,
     info: () => undefined,
-    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, asks: NOW_MAIL, look: (day, trace) => Effect.ensuring(look(day, trace), Effect.sync(() => { looks++ })) }],
+    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, look: (day, trace) => Effect.ensuring(look(day, trace), Effect.sync(() => { looks++ })) }],
   }).pipe(Scope.provide(scope)))
-  // AS THE SERVER JOINS THEM: a question answered wakes the list at once.
-  const joined = (session: Session) => session.onReady((asks) => { Effect.runFork(lists.ready(asks)) })
-  joined(first)
   return {
     read: () => Effect.runSync(sources[0]!.read(DAY)),
     changes: () => changes,
@@ -296,7 +163,6 @@ const onNow = async (first: Session) => {
     /** A new connection: another mailbox, what the old one held forgotten. */
     reconnect: (next: Session) => {
       one = next
-      joined(next)
       held.forget()
       return Effect.runPromise(lists.changed)
     },
@@ -308,118 +174,6 @@ const onNow = async (first: Session) => {
 const settled = async () => {
   for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
 }
-
-test("the inbox search answered Always allow this tool: Now looks once more at once, and Mail holds the mail", async () => {
-  const one = await connect()
-  one.fake.gmail.askOnEverySearch()
-  const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  const [question] = one.google.current()
-  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_TOOL_ALWAYS"))
-  await Effect.runPromise(until(() => now.changes() === 2))
-  expect(now.read().items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
-  await settled()
-  expect(now.looks()).toBe(2)
-  expect(one.google.current()).toEqual([])
-  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
-})
-
-test("one mail asked, always allowed for its sender: Now looks once more at once, reads that mail's text and asks about the next sender from outside", async () => {
-  const one = await connect()
-  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "The van is booked." })
-  arrive(one, "t-tiler", "tiler@example.org", "2026-08-12T09:45:00Z", { plaintextBody: "The tiles are in." })
-  const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  const [question] = one.google.current()
-  expect(question!.message).toContain("joiner@example.org")
-  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_OWNER_ALWAYS"))
-  await Effect.runPromise(until(() => now.looks() === 2 && one.google.current()[0]?.id !== question!.id))
-  // Google's preview of so short a text is the text itself, so the reading
-  // need not move: what was read is what the list holds.
-  expect(now.mail().texts.get("t-fitter")?.text).toBe("The van is booked.")
-  expect(now.read().items.find((item) => item.id === "t-fitter")?.body).toBe("The van is booked.")
-  const waiting = one.google.current()
-  expect(waiting).toHaveLength(1)
-  expect(waiting[0]!.message).toContain("tiler@example.org")
-  await settled()
-  expect(now.looks()).toBe(2)
-  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 3 })
-})
-
-test("Don't allow: Now looks once more at once, asking ends, no question is left, and nothing looks after it", async () => {
-  const one = await connect()
-  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "DENY_ONCE"))
-  await Effect.runPromise(until(() => now.looks() === 2))
-  await settled()
-  expect(now.mail().stopped).toBe(true)
-  expect(one.google.current()).toEqual([])
-  expect(now.looks()).toBe(2)
-  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
-})
-
-test("a question only an agent's call waits on, answered, starts no look", async () => {
-  const one = await connect()
-  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  one.fake.gmail.threads().find((thread) => thread.id === "t-fitter")!.labelIds = ["INBOX"]
-  const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  expect((await agentReads(one, "t-fitter"))._tag).toBe("Failure")
-  await Effect.runPromise(one.google.answer(one.google.current()[0]!.id, "ALLOW_ONCE"))
-  await settled()
-  expect(one.readied).toEqual([])
-  expect(now.looks()).toBe(1)
-  expect(one.fake.calls()).toEqual({ search_threads: 1, get_thread: 3 })
-})
-
-test("a question an agent's call and Now both wait on: the answer starts no look; the agent's repeat carries it, and Now looks at once after it", async () => {
-  const one = await connect()
-  arrive(one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z")
-  expect((await agentReads(one, "t-fitter"))._tag).toBe("Failure")
-  const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.looks() === 1))
-  const [question] = one.google.current()
-  await Effect.runPromise(one.google.answer(question!.id, "ALLOW_ONCE"))
-  await settled()
-  expect(now.looks()).toBe(1)
-  expect(one.google.current().map((waiting) => [waiting.id, waiting.chosen])).toEqual([[question!.id, "ALLOW_ONCE"]])
-  expect((await agentReads(one, "t-fitter"))._tag).toBe("Success")
-  await Effect.runPromise(until(() => now.looks() === 2))
-  await settled()
-  expect(now.looks()).toBe(2)
-  expect(one.readied).toEqual([NOW_MAIL])
-  expect(one.fake.calls()).toEqual({ search_threads: 2, get_thread: 3 })
-})
-
-test("Google asking about the inbox search itself: Mail is one line saying to answer on the Google line", async () => {
-  const one = await connect()
-  one.fake.gmail.askOnEverySearch()
-  const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  expect(now.read()).toEqual({ items: [{ id: "unread", label: UNREAD.answer("mail"), tone: "notice" }] })
-  expect(one.google.current().map((question) => question.tool)).toEqual([NOW_MAIL])
-  expect(one.fake.calls()).toEqual({ search_threads: 1 })
-})
-
-test("the inbox search's question, once dismissed, is left by the next look and leaves no record", async () => {
-  const b = await bench()
-  b.one.fake.gmail.askOnEverySearch()
-  await expect(b.look()).rejects.toBeDefined()
-  const dismissed = b.held.searched.question!
-  await Effect.runPromise(b.one.google.dismiss(dismissed))
-  expect(b.one.google.fate(dismissed)).toBe("dismissed")
-  await expect(b.look()).rejects.toBeDefined()
-  expect(b.held.searched.question).not.toBe(dismissed)
-  expect(b.one.google.fate(dismissed)).toBe("gone")
-})
 
 test("Google out of reach keeps the last reading on Now", async () => {
   const one = await connect()

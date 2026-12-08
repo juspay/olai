@@ -18,7 +18,7 @@ import { basename, extname, isAbsolute } from "node:path"
 
 import { Effect, Result } from "effect"
 
-import { Refused } from "../questions.ts"
+import { Refused } from "../calls.ts"
 
 /** How many files one draft may carry. */
 const MAX_ENCLOSURES = 10

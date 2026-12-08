@@ -38,7 +38,7 @@ export interface Call {
   /** Google's own tool name, such as `list_events`. */
   readonly name: string
   readonly arguments: Readonly<Record<string, unknown>>
-  /** The person's choice and the state Google bound it to, on a repeat. */
+  /** The choice and the state Google bound it to, on a repeat. */
   readonly answer?: { readonly requestState: string; readonly choice: string }
 }
 
@@ -101,7 +101,7 @@ export interface Asked {
 export type Answer =
   /** A result, Google's own object as it came, `isError` and all. */
   | { readonly kind: "complete"; readonly result: Readonly<Record<string, unknown>> }
-  /** Google asks the person first. */
+  /** Google asks before it runs the call. */
   | { readonly kind: "question"; readonly asked: Asked }
   /** HTTP 401: the access token is missing, expired or not accepted. */
   | { readonly kind: "expired" }
