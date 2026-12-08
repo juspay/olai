@@ -21,7 +21,7 @@ Feature: Choosing a node agent's engine
     When opencode is no longer installed
     And the server stops
     And the server starts again on the same port
-    And I open the app
+    And I open the outline "house.olai"
     Then node agent "kitchen" is folded
     And node "kitchen" still binds remembered conversation "opencode kitchen" in "house.olai"
     When I open the "claude" agent on node "order"

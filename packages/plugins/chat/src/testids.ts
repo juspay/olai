@@ -692,6 +692,16 @@ export const TESTID = {
    *  (`Strips.tsx` argues it). Exactly one of these per conversation, and
    *  absent when there is nothing to put on it. */
   chatStanding: "chat-standing",
+  /** THE ONE LINE A RESTRICTED CHAT WEARS, on the standing line: this
+   *  conversation reads and changes nothing, and the plugin whose tools it
+   *  keeps is in `data-keeps`. Absent on every ordinary chat. */
+  /** The agent's part of the Now page's line (`./browser/agents/NowSeat.tsx`),
+   *  the press that brings its model list, and the way into its chat at the
+   *  end of that line. */
+  chatNowSeat: "chat-now-seat",
+  chatNowModel: "chat-now-model",
+  chatNowOpen: "chat-now-open",
+  chatReadOnly: "chat-read-only",
   /** THE SLEEP ITEM ON THAT LINE: `Sleep`, the switch, when this chat last slept
    *  and when it will next. Chat’s own, per node, and already a vault property —
    *  not a plugin face, which is why it is an item beside them rather than one of

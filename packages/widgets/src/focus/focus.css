@@ -1,0 +1,5 @@
+.wk-focus { border-left: 3px solid var(--wk-rule, #dbdbd4); padding: 12px 8px; }
+.wk-focus[data-tone="alarm"] { border-left-color: var(--wk-alarm, #c0313f); }
+.wk-focus[data-tone="notice"] { border-left-color: var(--wk-notice, #8a5800); }
+.wk-focus-line .wk-label { font-size: var(--wk-size-large, 1.35rem); font-weight: 600; letter-spacing: -0.01em; }
+.wk-focus-line .wk-mark { display: none; }

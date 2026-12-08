@@ -56,6 +56,14 @@ answer is already JSON on stdout. A refusal goes to stderr, also as JSON.
 | `3` | nothing is serving at `--url` |
 | `130` | `Ctrl` + `C` |
 
+### Read the Now page
+
+```sh
+olai surface --url http://127.0.0.1:7714 dashboard read
+```
+
+This prints the **Now** page as JSON, for a status bar to poll.[^now]
+
 ## Capture a line from a terminal
 
 ```sh
@@ -107,8 +115,8 @@ once.[^recipes]
     to. A page open in a browser is what watches a directory for changes.
 
 [^help]: `olai surface --help` lists the plugins, in the groups **Capture**,
-    **Outlines and documents**, **Search**, **Files**, **The vault itself** and
-    **This face**. `olai surface <plugin> --help` lists that plugin's
+    **Outlines and documents**, **Search**, **Files**, **The Now page**, **The
+    vault itself** and **This face**. `olai surface <plugin> --help` lists that plugin's
     subcommands with an example each, and
     `olai surface <plugin> <verb> --help` gives one subcommand's flags.
 
@@ -116,6 +124,14 @@ once.[^recipes]
     answers from what the command itself knows. The flag is the same
     everywhere, so a script that loops over the subcommands does not break on
     the one that would have refused it.
+
+[^now]: The answer holds the lines waiting on you, the dashboard the agent
+    composed over them, and how the sorting stands. Anyone who may call the
+    server may read it, under the same rule as every other subcommand. A bar
+    compares `revision`, which changes only when something else in the answer
+    does. Reading it starts no sort and counts as nobody opening the page.
+    Every field is on the plugin's own page
+    ([plugins/dashboard.md](plugins/dashboard.md)).
 
 [^capture]: `title` is the row's text. It is required, and it is the only
     argument you give without a flag. `--text` becomes the note under the row.

@@ -37,7 +37,7 @@ Feature: A `.pdf`, a `.csv` and a picture in the vault
 
   @corpus:good
   Scenario: The three kinds are listed in the sidebar, each with its own glyph
-    When I open the app
+    When I open the outline "Daily/2026-08.olai"
     # Folders start collapsed; these three sit in folders of their own.
     When I expand the folder "art"
     And I expand the folder "data"

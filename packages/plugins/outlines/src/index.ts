@@ -43,16 +43,48 @@ export interface OutlinesBrowser {
 }
 export const browserState = serviceTag<OutlinesBrowser>("outlines.browser-state")
 
-import type { DayEntry } from "@olai/format"
+import type { DayEntry, PageReading } from "@olai/format"
 import type { JSX } from "@solidjs/web"
 export interface DatedRowProps { readonly dated: DayEntry; readonly trail: "over" | "under"; readonly pill?: string }
 export const datedRows = location<(props: DatedRowProps) => JSX.Element>("outlines.dated-row", "one")
+/** WHAT A DATED ROW CAN DO, where the host draws its own row and wants only
+ *  the verbs: the waiting mark and the `•••`, about the node the entry
+ *  situates, hung on the element the host drew it as. The Agenda part on the
+ *  Now page draws its rows with the widget kit's line of time and fills the
+ *  kit's one control seat with this (`./browser/DatedControl.tsx`).
+ *
+ *  WHAT THE READING IS FOR is one seam along: the `•••`'s **Wait for…** panel
+ *  draws what the ids this node points at are CALLED, and a host hands that
+ *  table over by wrapping what it draws in {@link pageReadings} — once for
+ *  its whole list rather than once per row. */
+export interface DatedControlProps {
+  readonly dated: DayEntry
+  readonly row: () => HTMLElement | undefined
+}
+export const datedMenus = location<(props: DatedControlProps) => JSX.Element>("outlines.dated-menu", "one")
 import type { Shown } from "@olai/format"
 import type { Drawn } from "./contracts/page.ts"
 export interface PageBodyProps { readonly page: Shown; readonly drawn: Drawn; readonly held: Drawn; readonly today: string }
 export const pageView = location<(props: {readonly render: (props: PageBodyProps) => JSX.Element}) => JSX.Element>("outlines.page-view", "one")
 export interface TitleProps { readonly title: string; readonly from: string; readonly needles?: ReadonlyArray<string>; readonly links?: boolean }
 export const titles = location<(props: TitleProps) => JSX.Element>("outlines.title", "one")
+/**
+ * THE READING A HOST'S OWN PAGE CAME OUT OF, around everything it draws from
+ * it.
+ *
+ * A pane hands its descendants what its page's ids are CALLED
+ * (`./browser/reading.tsx`): a title that is nothing but an address is drawn
+ * as the page it names out of that table, and the `•••`'s **Wait for…** panel
+ * names what a node already points at out of it. A host that composes its own
+ * page — the Agenda part on the Now page — has the reading and no pane, so it
+ * wraps what it draws in this ONCE: the table is derived per reading, and a
+ * provider per row would copy every name for every row.
+ *
+ * A host that wraps nothing draws rows that name no ids, which is what a list
+ * with no reading behind it honestly holds.
+ */
+export interface ReadingProps { readonly page: () => PageReading | undefined; readonly children: JSX.Element }
+export const pageReadings = location<(props: ReadingProps) => JSX.Element>("outlines.reading", "one")
 import type { Meaning } from "@olai/format"
 import type { Route } from "olai-plugin-navigation/contract"
 /** Capabilities contribute only the meanings whose destinations they own. */

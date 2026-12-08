@@ -67,7 +67,7 @@ test("work on today is the quiet face — a nudge, and the row is untouched", ()
   expect(mark.face).toBe("today")
   expect(mark.count).toBe(1)
   expect(mark.entry).toBe("")
-  expect(mark.said).toBe("Agenda — 1 due today")
+  expect(mark.said).toBe("Now — 1 due today")
 })
 
 test("late work is the loud face, and takes the row with it", () => {
@@ -77,7 +77,7 @@ test("late work is the loud face, and takes the row with it", () => {
   expect(mark.count).toBe(2)
   // The row is marked too, so the two faces are still two sights without one.
   expect(mark.entry).not.toBe("")
-  expect(mark.said).toBe("Agenda — 2 overdue")
+  expect(mark.said).toBe("Now — 2 overdue")
 })
 
 test("both at once: the alarm wins the row, and the count is the LATE one", () => {
@@ -86,7 +86,7 @@ test("both at once: the alarm wins the row, and the count is the LATE one", () =
   expect(mark.count).toBe(1)
   // Not lost, and said rather than shown: the number that decides whether to
   // press is the late one, and the other rides the sentence.
-  expect(mark.said).toBe("Agenda — 1 overdue, 1 due today")
+  expect(mark.said).toBe("Now — 1 overdue, 1 due today")
 })
 
 test("an occurrence on today is not a row this mark counts", () => {
@@ -143,7 +143,7 @@ test("a mark is a VALUE: the counts are copied, not held by reference", () => {
 })
 
 
-import { phraseOf } from "./owed.ts"
+import { partPhrase, phraseOf } from "./owed.ts"
 test("the entry and reminder share the exact count phrase", () => {
   for (const [owed, phrase] of [
     [{ overdue: 2, today: 0 }, "2 overdue"],
@@ -151,8 +151,22 @@ test("the entry and reminder share the exact count phrase", () => {
     [{ overdue: 2, today: 3 }, "2 overdue, 3 due today"],
   ] as const) {
     expect(phraseOf(owed)).toBe(phrase)
-    expect(markOf(owed).said).toBe(`Agenda — ${phrase}`)
+    expect(markOf(owed).said).toBe(`Now — ${phrase}`)
   }
   expect(phraseOf({ overdue: 0, today: 0 })).toBe("")
   expect(markOf({ overdue: 0, today: 0 }).said).toBeUndefined()
+})
+
+/**
+ * THE PART'S OWN ONE LINE, which says one thing more than the row does: what
+ * is COMING. The row in the column has no room for a third number and the
+ * part — being the whole agenda — has nothing else to say when it is folded.
+ */
+test("the folded part says what is owed and what is coming, and `Nothing due` for neither", () => {
+  expect(partPhrase({ overdue: 3, today: 2 }, 4)).toBe("3 overdue, 2 due today, 4 coming up")
+  expect(partPhrase({ overdue: 3, today: 0 }, 0)).toBe("3 overdue")
+  // Nothing owed and something ahead is not an empty agenda: a part that said
+  // `Nothing due` over four rows it was about to draw would be lying.
+  expect(partPhrase({ overdue: 0, today: 0 }, 1)).toBe("1 coming up")
+  expect(partPhrase({ overdue: 0, today: 0 }, 0)).toBe("Nothing due")
 })

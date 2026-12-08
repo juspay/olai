@@ -6,7 +6,7 @@ Feature: Signing in to Claude from inside olai
   only step that does, and it is a link a person clicks.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
 

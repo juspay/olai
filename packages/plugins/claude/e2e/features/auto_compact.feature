@@ -23,7 +23,7 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
   opened. Pressing `custom` saves nothing, so it restarts nothing.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"

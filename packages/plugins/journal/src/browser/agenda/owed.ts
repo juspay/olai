@@ -161,7 +161,10 @@ export const markOf = (counted: Owed | undefined): Mark => {
     owed,
     count: face === "overdue" ? owed.overdue : owed.today,
     ...PAINT[face],
-    said: face === "quiet" ? undefined : `Agenda — ${phraseOf(owed)}`,
+    // THE ROW THIS MARK HANGS ON IS **Now**, since the Agenda page was retired
+    // and its entry with it: the count, the paint and the words are the same
+    // reading, said on the row that now leads to it.
+    said: face === "quiet" ? undefined : `Now — ${phraseOf(owed)}`,
   }
 }
 
@@ -195,4 +198,15 @@ export const phraseOf = (owed: Owed): string => {
   const late = owed.overdue > 0 ? [`${owed.overdue} overdue`] : []
   const on = owed.today > 0 ? [`${owed.today} due today`] : []
   return [...late, ...on].join(", ")
+}
+
+/** ...AND THE PART'S OWN ONE LINE, which says the same two numbers and one
+ *  more: how much is COMING, which the row in the column has no room for and
+ *  the part — being the whole agenda — does. `Nothing due` when the three are
+ *  zero, said here rather than by the part so that the empty case and the
+ *  full one are one sentence. */
+export const partPhrase = (owed: Owed, coming: number): string => {
+  const ahead = coming > 0 ? [`${coming} coming up`] : []
+  const said = [...(phraseOf(owed) === "" ? [] : [phraseOf(owed)]), ...ahead].join(", ")
+  return said === "" ? "Nothing due" : said
 }

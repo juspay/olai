@@ -10,6 +10,7 @@ import { type Bound } from "./authority.ts"
 import type { RootedSurfaceClients } from "@kolu/surface/client"
 import { clientsFor, type Row } from "./bundle.ts"
 import type { Reading } from "./live-client.ts"
+import type { ReadOnly } from "@olai/plugin-api/services"
 
 /**
  * THE WORDS NO SESSION MAY WRITE, whatever node it is on.
@@ -67,12 +68,30 @@ export interface Tickets {
     about: AgentItem,
     /** The fence, read per call — see `@olai/plugin-api`'s `Tools.ticket`. */
     confined?: () => Confinement | null,
+    /** ...AND WHETHER THIS SESSION CHANGES ANYTHING AT ALL, read per call
+     *  beside the fence. A read-only ticket's rule is `closed` for every vault
+     *  write — there is no key-by-key arm to this one, because the whole write
+     *  door is the thing being withheld — and `./tools.ts` reads the same
+     *  answer back off {@link Tickets.readOnlyAt} to refuse another row's
+     *  mutating tool, which never reaches that door at all. */
+    readOnly?: () => ReadOnly | null,
   ) => Ticket
   readonly doorAt: (held: RootedSurfaceClients) => RootedSurfaceClients
   /** WHICH CONVERSATION THIS REQUEST COMES FROM: the item its ticket was minted
    *  for, or `null` for the loopback door, a released ticket and any token this
    *  mint did not issue. Read on the request's own stack, as `doorAt` is. */
   readonly callerAt: () => CalledFrom | null
+  /**
+   * WHAT THE CALLER OF THIS REQUEST MAY NOT CHANGE — the restriction on the
+   * bearer the route resolved, or `null` for every other caller.
+   *
+   * BESIDE {@link doorAt} AND NOT INSIDE IT, because the two rules land in
+   * different places: the vault's is enforced by `@olai/ops` behind the bundle
+   * this hands out, and a mail archive or a terminal is a tool call that never
+   * touches a write gate — so the one place both can be judged is the tool
+   * handler, and it asks this.
+   */
+  readonly readOnlyAt: () => ReadOnly | null
 }
 
 export const ticketing = (options: {
@@ -90,6 +109,12 @@ export const ticketing = (options: {
   const prefix = "olai-node-"
   /** A live ticket: its bundle, and the item it was minted for. Released, it is gone. */
   const tickets = new Map<string, { readonly at: () => RootedSurfaceClients; readonly about: AgentItem }>()
+  /** ...AND WHAT EACH OF THEM MAY NOT CHANGE OUTSIDE THE VAULT, keyed the same
+   *  way and dropped in the same breath. A second map rather than a field on
+   *  the bundle above, because what a tool handler asks is a question about the
+   *  CALLER and not about the clients: the bundle is the write face, and a
+   *  mutating tool that writes nothing in the vault never reaches it. */
+  const restrictions = new Map<string, () => ReadOnly | null>()
 
   /** ONE BUNDLE PER RULE, and every sibling client in it carries that rule. It
    *  was one flat client until juspay/kolu#2234 gave the adapter a rooted
@@ -133,12 +158,22 @@ export const ticketing = (options: {
   const closed = perGeneration({ _tag: "closed" }, "mcp")
 
   return {
-    mint: (forbidden, writer, about, confined) => {
+    mint: (forbidden, writer, about, confined, readOnly) => {
       const bearer = `${prefix}${randomBytes(24).toString("hex")}`
       let released = false
+      /** The restriction as it stands right now — read per call like the fence
+       *  beside it, and `null` once the ticket is released, which is a bearer
+       *  nothing resolves any more. */
+      const restriction = (): ReadOnly | null =>
+        released || readOnly === undefined ? null : readOnly()
       const rule = {
+        // ...AND A READ-ONLY CONVERSATION IS `closed` FOR THE WHOLE VAULT, which
+        // is the same arm a released ticket takes and is deliberately not a
+        // forbidden-key table: what a read-only chat may not do is WRITE, not
+        // write these words, so a rule listing keys would be a fence with the
+        // whole directory beside it.
         get _tag(): SessionRule["_tag"] {
-          return released ? "closed" : "open"
+          return released || restriction() !== null ? "closed" : "open"
         },
         // READ PER CALL, like the table above it: the fence is up exactly while
         // the caller's own work is, and the ticket outlives that.
@@ -152,14 +187,20 @@ export const ticketing = (options: {
         },
       } as SessionRule
       tickets.set(bearer, { at: perGeneration(rule, Schema.decodeUnknownSync(Writer)(writer)), about })
+      restrictions.set(bearer, restriction)
       return {
         bearer,
         release: () => {
           if (released) return
           released = true
           tickets.delete(bearer)
+          restrictions.delete(bearer)
         },
       }
+    },
+    readOnlyAt: () => {
+      const bearer = options.currentTicket()
+      return bearer === null ? null : restrictions.get(bearer)?.() ?? null
     },
     doorAt: (held) => {
       const bearer = options.currentTicket()

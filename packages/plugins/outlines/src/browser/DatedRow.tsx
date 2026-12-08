@@ -43,7 +43,7 @@ import { useRowElement } from "./row-elements.ts"
  *     stored date. A day on the spine has already said its own date in its
  *     heading, so the pill is dropped there and kept only for what the heading
  *     cannot say: how late the work is, and the time on a datetime
- *     (`@olai/format`'s `owedFact`).
+ *     (`@olai/widgets`' `pillOn`).
  *
  * Two props rather than one `surface` flag: what differs is named by what it
  * is, so a third page that wants a trail under its rows says that rather than

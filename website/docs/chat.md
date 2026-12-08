@@ -41,11 +41,11 @@ Each agent's own page says what else it supports. What a conversation does with 
 
 ## Sign in
 
-An agent not signed in cannot answer, so olai shows the ways it offers. Type `/login` to sign in first.[^methods] There are three kinds:
+An agent not signed in cannot answer. Type `/login` to sign in.[^methods] There are three kinds:
 
 - a command olai runs for you[^command]
 - a sign-in page the agent opens[^card]
-- a command you type in a terminal on the server[^wizard]
+- a command you type in a terminal[^wizard]
 
 One sign-in runs at a time per agent.[^one]
 
@@ -59,11 +59,13 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 - **Working…**, **Waiting on you** or **Ready**
 - chips for the plan, tools, running tasks and sleep[^chips]
 
+Chats waiting on your answer, and unread ones, are on [Now](plugins/dashboard.md), olai's front page.
+
 ![Session settings](images/acp/acp-session-settings.png)
 
 ## Type while the agent works
 
-Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a turn that is running.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
+Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a running turn.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
 
 <details>
 <summary>What the word under your message means</summary>

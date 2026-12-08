@@ -1,97 +1,22 @@
 import { createMemo, Show } from "solid-js"
 
-import { CountChip } from "@olai/ui-primitives/CountChip.tsx"
-import { ENTRY_SHAPE, HEAD_ACTION } from "olai-plugin-layout/entry"
+import { ENTRY_INK, ENTRY_SHAPE, HEAD_ACTION } from "olai-plugin-layout/entry"
 import { RailButton } from "@olai/ui-primitives/RailButton.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { Link, useRouter } from "olai-plugin-navigation/routing"
 import { useToday } from "./clock.ts"
 
 import { TESTID } from "../testids.ts"
-import { agendaRowsFolded } from "./agenda/fold.ts"
-import { markOf, unchanged } from "./agenda/owed.ts"
-import { AgendaFold, AgendaRows } from "./agenda/rows.tsx"
 import { Calendar } from "./calendar/Calendar.tsx"
 import { calendarOpen, setCalendarOpen } from "./calendar/fold.ts"
 import { shortDay } from "./calendar/month.ts"
-import { owedToday } from "./owed.ts"
-import { agenda, agendaRoute, day, dayRoute, todayRoute } from "./routes.ts"
+import { day, dayRoute, todayRoute } from "./routes.ts"
 
-const createAgendaMark = (today: () => string) => {
-  const owed = owedToday
-  return createMemo(() => markOf(owed()), { equals: unchanged })
-}
-
-/**
- * THE `Agenda` DOOR, and what is owed folded under it.
- *
- * The door is the chip and the way to the page; the list under it is the same
- * reading as rows, so a reader working in an outline sees WHAT slipped without
- * leaving the page (`./agenda/rows.tsx`). Three things decide whether the list
- * is drawn, and each is a different fact:
- *
- *   - IS ANYTHING OWED — nothing late and nothing on today is the plain door it
- *     has always been, with no list and no chevron;
- *   - IS THE AGENDA IN FRONT — the page is the fuller answer to the same
- *     question, so the column does not repeat it; the count stays, because the
- *     door is still a door;
- *   - HAS THE READER FOLDED IT — this browser's preference
- *     (`./agenda/fold.ts`), followed across tabs by the activation. Folding
- *     never stops the reading, which is what keeps the count live while shut.
- *
- * The chevron is a control of its own, beside the link rather than inside it,
- * for the reason the month's is: "go to the agenda" and "put the list away" are
- * two wishes, and a row that did both would spend the second on everybody who
- * wanted the first.
- */
-export function AgendaEntry() {
-  const router = useRouter()
-  const today = useToday()
-  const mark = createAgendaMark(today)
-  const reading = owedToday
-  const current = () => agenda.value(router.route()) !== null
-  /** The list is drawn exactly when the mark is not quiet and the page is not
-   *  the one in front — one condition, before the fold, so the chevron and the
-   *  region it controls cannot come apart. */
-  const shown = () => mark().face !== "quiet" && !current()
-  return (
-    <div
-      class="mb-1"
-      data-testid={TESTID.agendaOwed}
-      data-owed={mark().face}
-      data-overdue={String(mark().owed.overdue)}
-      data-today={String(mark().owed.today)}
-    >
-      <div class="flex items-center gap-1">
-        <Link
-          route={agendaRoute}
-          class={`${ENTRY_SHAPE} ${mark().entry} min-w-0 flex-1`}
-          testid={TESTID.agendaLink}
-          current={current()}
-          label={mark().said}
-          tip={mark().said}
-        >
-          Agenda
-          <CountChip count={mark().count} paint={mark().chip} testid={TESTID.agendaCount} />
-        </Link>
-        <Show when={shown()}>
-          <AgendaFold />
-        </Show>
-      </div>
-      {/* The list is drawn exactly when the reading exists and the two facts
-          above allow it; `shown()` cannot be true without one, so the
-          condition is also what makes the prop a reading rather than a maybe. */}
-      <Show when={shown() && !agendaRowsFolded() ? reading() : undefined}>
-        {(owed) => <AgendaRows reading={owed()} today={today()} />}
-      </Show>
-    </div>
-  )
-}
 
 /**
  * THE `Today` ROW, and the month folded under it.
  *
- * One row in the column's first doors, under Agenda: `Today` on the left and
+ * One row in the column's first doors, under **Now**: `Today` on the left and
  * the date on the right, a link to today's page — where today's cell in the
  * month goes. The chevron beside it is a separate button that opens the month
  * in place below the row and shuts it again; whether it is open is this
@@ -115,7 +40,7 @@ export function TodayEntry() {
       <div class="flex items-center gap-1">
         <Link
           route={dayRoute(today())}
-          class={`${ENTRY_SHAPE} min-w-0 flex-1`}
+          class={`${ENTRY_SHAPE} ${ENTRY_INK} min-w-0 flex-1`}
           testid={TESTID.calendarToday}
           current={open() === today()}
           tip={today()}
@@ -160,10 +85,16 @@ export function TodayEntry() {
   )
 }
 
+/**
+ * THE JOURNAL'S ICON ON THE RAIL — today, and only today.
+ *
+ * It drew two: today's page and the agenda, with the owed mark as a dot on the
+ * second. The agenda's door is the **Now** row's now, dot and all
+ * (`./agenda/entry.tsx` fills the seat that row offers), so what is left here
+ * is the one door this row still owns.
+ */
 export function JournalRail() {
   const router = useRouter()
-  const today = useToday()
-  const mark = createAgendaMark(today)
   return (
     <>
       {/* The rail is glyphs alone, so each tip is where the word is drawn —
@@ -178,21 +109,6 @@ export function JournalRail() {
           <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true" fill="currentColor">
             <path d="M3.5 2A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14h9a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 12.5 2h-1V1a.75.75 0 0 0-1.5 0v1h-4V1A.75.75 0 0 0 4.5 1v1h-1zM3.5 6h9v6.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5V6z" />
           </svg>
-        </RailButton>
-      </Tip>
-      <Tip text={mark().said ?? "Agenda"}>
-        <RailButton
-          testid={TESTID.railAgenda}
-          label={mark().said ?? "Open Agenda"}
-          data={{ get "data-owed"() { return mark().face } }}
-          href={router.routes.href(agendaRoute)}
-        >
-          <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true" fill="currentColor">
-            <path d="M6.25 3.5a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 0 1.5H7a.75.75 0 0 1-.75-.75zm0 5a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 0 1.5H7a.75.75 0 0 1-.75-.75zm0 5a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 0 1.5H7a.75.75 0 0 1-.75-.75z" />
-          </svg>
-          <Show when={mark().dot !== ""}>
-            <span class={`absolute right-1 top-1 size-2 rounded-full ${mark().dot}`} aria-hidden="true" />
-          </Show>
         </RailButton>
       </Tip>
     </>

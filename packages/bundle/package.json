@@ -43,6 +43,7 @@
     "olai-plugin-claude": "workspace:*",
     "olai-plugin-codex": "workspace:*",
     "olai-plugin-kolu": "workspace:*",
+    "olai-plugin-dashboard": "workspace:*",
     "olai-plugin-journal": "workspace:*",
     "olai-plugin-google": "workspace:*",
     "olai-plugin-odu": "workspace:*",

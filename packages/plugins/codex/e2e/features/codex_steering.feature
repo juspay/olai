@@ -4,7 +4,7 @@ Feature: Messages sent while Codex works steer its current turn
   overlapping ordinary prompts. Mid-turn delivery must use steering.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "codex" agent on node "kitchen"

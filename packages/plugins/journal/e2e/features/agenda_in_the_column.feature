@@ -1,5 +1,5 @@
-Feature: What is owed, listed under the door
-  The Agenda door says something slipped; the list under it says WHAT, without
+Feature: What is owed, listed under the Now row
+  The **Now** row says something slipped; the list under it says WHAT, without
   leaving the page a reader is on. Under the door is a short list of the owed
   rows — late work first, oldest day first, then today's — so a reader working
   in an outline can see the two things that are late and finish one of them
@@ -27,17 +27,17 @@ Feature: What is owed, listed under the door
     # How long ago its day was, in the spine's own words — "Yesterday" means
     # here what it means on the page one click away.
     And every late row says how far away its day feels
-    And the agenda entry says "Agenda — 3 overdue"
+    And the agenda entry says "Now — 3 overdue"
     And there should be no page errors
 
   @corpus:agenda
-  Scenario: The list is absent while the agenda is in front, and back on leaving
+  Scenario: The list is absent on Now and present on an outline
     Given I open the outline "work.olai"
     And I mark the page
     When I unfold the agenda rows
     Then the column's agenda rows are "permit, visas, posts"
     When I open the agenda
-    # The page is the fuller answer; the door keeps its count.
+    # Now draws the agenda in full; the row keeps its count.
     Then the column draws no agenda rows
     And the column draws no fold
     And the agenda entry is on fire with 3 late
@@ -70,7 +70,7 @@ Feature: What is owed, listed under the door
     # said it is a word spent on no news.
     And the column's row "due-today" says "call the surveyor"
     And the column's row "due-today" is not late
-    And the agenda entry says "Agenda — 3 overdue, 1 due today"
+    And the agenda entry says "Now — 3 overdue, 1 due today"
     And the page has not reloaded
     And there should be no page errors
 
@@ -104,7 +104,8 @@ Feature: What is owed, listed under the door
     And the column's row "more-1" says "the 1 thing left over Yesterday"
     And the column says "2 more on the agenda"
     When I follow the more line
-    Then the address is "/agenda"
+    Then the address is "/now/agenda"
+    And the agenda part is unfolded
     And the page has not reloaded
     And there should be no page errors
 
@@ -157,14 +158,53 @@ Feature: What is owed, listed under the door
     And the page has not reloaded
 
   @scratch:agenda
-  Scenario: Switching the journal row off takes the rows with it
+  Scenario: Switching the journal row off takes the count, the red and the rows with it
     Given I open the outline "work.olai"
     When I unfold the agenda rows
     Then the column's agenda rows are "permit, visas, posts"
+    And the word Now is drawn in the alarm colour
     When I open the plugins panel
     And I switch the plugin "journal" off
     And I press Escape on the preferences
     Then the journal chrome is absent
+    # The **Now** row is the Now plugin's and stays; what the journal hung on
+    # it leaves with the journal — the seat is simply empty.
+    And the sidebar's first entry is Now
+    And the Now row carries nothing of the agenda
+    And the word Now is not drawn in the alarm colour
+    And there should be no page errors
+
+  @corpus:agenda
+  Scenario: The row is red on another page and on Now itself
+    # The colour is read as the reader gets it — computed, not the class that
+    # asked for it: the class was there and the colour was not, because the
+    # row's base ink came later in the stylesheet and won.
+    Given I open the outline "work.olai"
+    Then the agenda entry is on fire with 3 late
+    And the word Now is drawn in the alarm colour
+    When I open the agenda
+    Then the word Now is drawn in the alarm colour
+    And there should be no page errors
+
+  @scratch:now-plugin
+  Scenario: The count stands still while another plugin's list comes and goes
+    # The count beside **Now** is the agenda's own arithmetic and nothing
+    # else's: a plugin somebody wrote into the directory arrives with a list of
+    # its own, and the number on this row does not move for it.
+    Given I open the app
+    And I mark the page
+    Then the agenda entry is on fire with 1 late
+    When I open another browser tab
+    And I approve the plugin "bin-day"
+    And I use the original browser tab
+    Then Now lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
+    And the agenda entry is on fire with 1 late
+    When I use the other browser tab
+    And I switch the plugin "bin-day" off on its page
+    And I use the original browser tab
+    Then Now has no heading "Bin day"
+    And the agenda entry is on fire with 1 late
+    And the page has not reloaded
     And there should be no page errors
 
   @scratch:agenda @phone

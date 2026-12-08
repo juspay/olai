@@ -9,6 +9,7 @@ import type { Reading } from "./live-client.ts"
 import type { Vintage } from "@olai/store"
 import { Effect } from "effect"
 import { ticketing, type Tickets } from "./tickets.ts"
+import type { ReadOnly } from "@olai/plugin-api/services"
 
 export interface AgentBinding {
   readonly client: () => RootedSurfaceClients
@@ -17,6 +18,9 @@ export interface AgentBinding {
   readonly doorAt: () => RootedSurfaceClients
   /** Which conversation this request comes from (`./tickets.ts`'s `callerAt`). */
   readonly callerAt: () => CalledFrom | null
+  /** WHAT THIS REQUEST'S CALLER MAY NOT CHANGE — `./tickets.ts`'s
+   *  `readOnlyAt`, read on the request's own stack for `doorAt`'s reason. */
+  readonly readOnly: () => ReadOnly | null
   readonly record: (request: CommitRequest) => Effect.Effect<CommitResult>
   readonly push: Effect.Effect<PushResult>
 }
@@ -67,6 +71,7 @@ export const bindAgent = (options: {
     }),
     doorAt: () => tickets.doorAt(panel()),
     callerAt: () => tickets.callerAt(),
+    readOnly: tickets.readOnlyAt,
     record: request => ops.commit(request, "mcp"),
     push: ops.push,
   }

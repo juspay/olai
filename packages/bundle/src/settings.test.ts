@@ -137,8 +137,8 @@ const spelledKeys = (source: string, keys: ReadonlySet<string>): string[] => {
     // Package paths and type contracts are not configuration lookups.
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return
     if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) {
-      // Array.push is generic collection construction, not a policy key.
-      const collectionAppend = ts.isIdentifier(node) && node.text === "push" &&
+      // Array.push and Array.every are generic collection methods, not policy keys.
+      const collectionAppend = ts.isIdentifier(node) && (node.text === "push" || node.text === "every") &&
         ts.isPropertyAccessExpression(node.parent) && node.parent.name === node &&
         ts.isCallExpression(node.parent.parent) && node.parent.parent.expression === node.parent
       if (!collectionAppend && keys.has(node.text)) found.add(node.text)
@@ -195,5 +195,5 @@ test("only person-facing leaves are promoted, and no operator row promotes one",
     for (const value of decodePolicy(plugin.config, [], undefined, () => {}).values)
       if (value.preference === true) promoted.push(`${row.id}.${value.key}`)
   }
-  expect(promoted).toEqual(["git.commit", "git.push", "google.calendar", "google.mail", "google.drive", "google.poll"])
+  expect(promoted).toEqual(["git.commit", "git.push", "dashboard.every", "google.calendar", "google.mail", "google.drive", "google.poll"])
 })

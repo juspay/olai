@@ -4,7 +4,7 @@ Feature: Codex subagents and background terminals are visible
   They deliberately reuse tool IDs across sessions and carry no Claude metadata.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "codex" agent on node "kitchen"

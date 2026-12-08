@@ -60,16 +60,42 @@ export const wakingOf = (chat: Chat): boolean => {
   return to !== undefined && faces().hung("conversation.wake").length > 0
 }
 
+/**
+ * ...AND WHOSE TOOLS THIS CONVERSATION KEEPS, or `undefined` for the ordinary
+ * chat every person opens.
+ *
+ * NOT {@link sleepRowOf}, deliberately, and the difference is the one fact
+ * that separates the two: a sleep item is a NODE's, because a note has no
+ * subtree to tidy, while a restriction is as often a note's as a node's — the
+ * conversations a plugin opens are the conversations of notes it has just
+ * written (`@olai/plugin-api`'s `Conversations.open`).
+ */
+export const readOnlyOf = (chat: Chat): string | undefined => {
+  const roster = agentReadings()?.agents
+  const to = addressOf(chat.state())
+  if (roster === undefined || to === undefined) return undefined
+  return roster.rows().find((row) => row.engine === to.agent && row.session === to.session)?.readOnly
+}
+
 export function Standing(props: { readonly chat: Chat }) {
   const sleep = createMemo(() => sleepRowOf(props.chat))
   const waking = createMemo(() => wakingOf(props.chat))
+  const keeps = createMemo(() => readOnlyOf(props.chat))
   return (
-    <Show when={sleep() !== undefined || waking()}>
+    <Show when={sleep() !== undefined || waking() || keeps() !== undefined}>
       <section
         class="relative shrink-0 border-b border-rule bg-desk/40 px-3 py-1.5 text-caption leading-snug"
         data-testid={TESTID.chatStanding}
         aria-label="Standing"
       >
+        {/* WHAT THIS CHAT CANNOT DO, in chat's own words and first on the line:
+            a person reading a transcript where a tool was turned down should
+            find the reason above it rather than in the refusal. */}
+        <Show when={keeps()}>{(held) => (
+          <p class="text-muted" data-testid={TESTID.chatReadOnly} data-keeps={held()}>
+            This chat can read your notes and change nothing.
+          </p>
+        )}</Show>
         <p class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <Sleeping chat={props.chat} row={sleep()} />
           <Show when={sleep() !== undefined && waking()}>

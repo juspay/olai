@@ -763,25 +763,10 @@ export {
   owedReading,
   owedRows,
   sameOwedReading,
-  /** THE SPINE'S OWN ARITHMETIC (`agenda-spine`, 2026-08-18). The agenda draws
-   *  one line of time, and everything it says about a day past the day itself is
-   *  counted here rather than in a component: where a day sits and how far away
-   *  it feels ({@link feltOn}), how long the silence before it is
-   *  ({@link quietBetween}), and what a row's date pill still has to say
-   *  ({@link owedFact}). Public for the reason `isOverdue` is — the words on
-   *  the page are this package's reading of the files, and a badge doing its own
-   *  date arithmetic would be a second reading of them. */
-  feltOn,
-  owedFact,
-  quietBetween,
 } from "./agenda.ts"
 export type {
   Agenda,
   AgendaDay,
-  Felt,
-  Quiet,
-  Standing,
-  Tone,
 } from "./agenda.ts"
 /**
  * The repeat grammar (./repeat.ts): the small closed vocabulary a dated node

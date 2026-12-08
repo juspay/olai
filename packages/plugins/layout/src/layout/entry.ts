@@ -10,11 +10,17 @@
  * this directory owns the column's own chrome, and no one feature is the
  * natural home for what they share.
  *
- * THE INK IS SPLIT OUT, and that is the part to keep: the agenda's entry
- * changes it (`../agenda/owed.ts`), and two utilities setting one property are
- * settled by the order Tailwind emitted its rules in rather than by the order
- * they were written. The ordinary row is ink at near strength on the desk;
- * the alarm names its own. The trap `../calendar/Day.tsx` composes
+ * THE INK IS A SECOND CLASS, {@link ENTRY_INK}, and not part of the shape:
+ * the agenda's entry paints its row with the alarm (the journal's
+ * `agenda/owed.ts`), and two utilities setting one property are settled by
+ * the order Tailwind emitted its rules in rather than by the order they were
+ * written — so a row that wants its own colour may not be handed ours as
+ * well. A caller writes `${ENTRY_SHAPE} ${ENTRY_INK}` for the ordinary row,
+ * or `${ENTRY_SHAPE}` and its own ink instead; never both. The ordinary row
+ * is ink at near strength on the desk; the alarm names its own; a door onto
+ * a page of the app's own wears {@link QUIET_INK}. The ground is not in the
+ * quarrel — a hover wash and a current-page wash are the shape's, and every
+ * row wears the same ones. The trap `../calendar/Day.tsx` composes
  * per-property to avoid.
  *
  * THE CURRENT-PAGE ROW IS A WASH OF INK, not of the accent. On one surface
@@ -31,8 +37,24 @@ import { SHOWN_WITHOUT_HOVER, TARGET } from "@olai/ui-primitives/touch.ts"
 
 export const ENTRY_SHAPE =
   `flex min-w-0 ${TARGET} items-center rounded-control px-2 py-1 text-body leading-snug ` +
-  "text-ink/85 no-underline hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-ink/8 " +
-  "aria-[current=page]:text-ink aria-[current=page]:font-medium md:min-h-7 md:py-0.5"
+  "no-underline hover:bg-ink/5 aria-[current=page]:bg-ink/8 " +
+  "aria-[current=page]:font-medium md:min-h-7 md:py-0.5"
+
+/** WHAT COLOUR AN ORDINARY ROW'S WORDS ARE, at rest, under the pointer and on
+ *  the page it opens — the three together, because a row that takes one of
+ *  them takes all three: a row painted the alarm stays the alarm while the
+ *  pointer is on it. Compose it with {@link ENTRY_SHAPE} unless the row has a
+ *  colour of its own to name. */
+export const ENTRY_INK = "text-ink/85 hover:text-ink aria-[current=page]:text-ink"
+
+/** THE QUIET DOOR'S INK: muted at rest, the row's full ink under the pointer
+ *  and on the page it opens. Trash, a vault's door and chat's asleep line are
+ *  not files or chats of the reader's own, and the muted word says so without
+ *  a second list's worth of chrome — but a door being pressed or stood on is
+ *  as present as any other row, so the hover and the current-page ink are the
+ *  ordinary ones. Composes with {@link ENTRY_SHAPE} in place of
+ *  {@link ENTRY_INK}, never beside it. */
+export const QUIET_INK = "text-muted hover:text-ink aria-[current=page]:text-ink"
 
 /** The space between the things ON a row — a glyph, a name, and whatever the
  *  row has to say after it.

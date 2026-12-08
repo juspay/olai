@@ -120,8 +120,10 @@ const changed = async (name: Named, from: string | null, ms = 30_000): Promise<s
 }
 
 // The boot, reported like everything else: an app that does not come up, or a
-// panel with no door on it, is a finding about the panel and not a crash.
-await p.goto(BASE)
+// panel with no door on it, is a finding about the panel and not a crash. The
+// driver's outline at its own address, since the bare one is the Now page and
+// the chat below is about what the focused pane shows.
+await p.goto(`${BASE}/plan.olai`)
 ok("the app came up", await drawn("file-list"))
 // New conversations start from the `+` on the sidebar's Chats heading, which
 // opens the palette at New chat: its rows are the ITEMS a chat can be about,

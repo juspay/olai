@@ -18,7 +18,7 @@ Feature: A shell command is a terminal pane, named by its command
   WRAP. The fold is inside a conversation that scrolls the other way.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"

@@ -1,0 +1,4 @@
+[
+  { "widget": "list", "args": { "title": "On the way", "items": [{ "label": "Bread" }, { "label": "Return the wrong cabinet doors" }] } },
+  { "widget": "tally", "args": { "tiles": [{ "source": "Shopping" }, { "source": "To post" }] } }
+]

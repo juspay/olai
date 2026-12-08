@@ -1,7 +1,10 @@
-/** Dispatch file pages by the current claim, then ordinary content routes. */
+/** Dispatch the front page's seat, then file pages by the current claim, then
+ *  ordinary content routes. */
 
 import { type Address, fileKind } from "@olai/format"
-import { content, pages } from "./index.ts"
+import { content, frontPage, pages } from "./index.ts"
+import { frontPageFor } from "./front.ts"
+import { FrontPageHost } from "./FrontPage.tsx"
 import { useHere, useHereRoute, useRouter } from "./routing.tsx"
 import { HOME_ROUTE } from "./routes.ts"
 import { readLocation } from "./locations.ts"
@@ -73,6 +76,9 @@ export function PageView() {
   ], { equals: sameList, name: "page.contributions" })
   const page = createMemo(() => forFileClaim(claim(), contributions()), { name: "page.forClaim" })
   const handler = createMemo(() => readLocation(content).find(({ value }) => value.matches(route()))?.value, { name: "page.handler" })
+  // THE SEAT FIRST, and only for the bare `/` (`./front.ts`): one occupant,
+  // so which page the front page is never depends on bundle order.
+  const front = createMemo(() => frontPageFor(route(), readLocation(frontPage)[0]?.value), { name: "page.front" })
   // Both locations dispatch through one component identity. A file-to-node
   // zoom owned by the same renderer must keep that renderer's undo scope.
   type Props = Address & { readonly route: ReturnType<typeof route>; readonly index: number }
@@ -124,7 +130,7 @@ export function PageView() {
       ? { line: "This page can't be opened", detail: `The plugin that opens ${kind.noun}s is turned off.` }
       : { line: "Page not found", detail: `There is no ${kind.noun} named ${path}.` }
   }
-  return <Show when={draw()} keyed fallback={
+  const dispatched = () => <Show when={draw()} keyed fallback={
     <main class={`min-w-0 flex-1 ${PAGE_INSET} pb-8`} data-testid={TESTID.pane} data-pane={String(here())} data-href={router.routes.href(route())}>
       <Empty
         testid={UI.nothing}
@@ -134,6 +140,7 @@ export function PageView() {
       />
     </main>
   }>{Page => <Page {...address()!} route={route()} index={here()} />}</Show>
+  return <Show when={front()} keyed fallback={dispatched()}>{seat => <FrontPageHost seat={seat} />}</Show>
 }
 
 /** A plugin's face for one file, handed the file's revision so it can read the

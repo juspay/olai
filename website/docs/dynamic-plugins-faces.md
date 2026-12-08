@@ -15,18 +15,21 @@ A plugin in your directory draws the same places a built-in plugin does, and its
 | a file of its own kind | the whole page of every file with a suffix the plugin claims |
 | a Markdown note | something above its text, or under it |
 | the header | a readout, a banner, or a row of the health popover |
+| the Now page | a list of what is waiting on you[^now] |
 
-Each of these is a slot, a named place a plugin registers a component in.[^slot] What a plugin draws there stays only while the plugin is running: switch it off and every one of them goes.[^off]
+Each of these but the last is a slot, a named place a plugin registers a component in.[^slot] What a plugin draws there stays only while the plugin is running: switch it off and every one of them goes.[^off]
 
-A plugin's own page is always under its own name, and `/plugins/<name>` stays the page where you read its code and turn it on. While the plugin is off, its page's address says so and links there.
+A plugin's own page is always under its own name, and `/plugins/<name>` stays the page where you read its code and turn it on.
 
 ## Buttons that change your files
 
 A button the plugin draws can ask the plugin's own server file to write, and that write goes through the same checks as your own typing. It shows in the commit panel like any other change.[^write]
 
+[^now]: The Now page is olai's front page, which gathers what is waiting on you from every plugin ([Now](plugins/dashboard.md)). A list there is not a slot: the plugin's server file hands it in, and a browser file draws nothing for it.
+
 [^slot]: An agent writing a plugin calls `vault-plugins_inspect`, which lists every slot this server has. Each entry names the slot, says how many plugins may fill it, and carries one sentence from the plugin that owns the slot saying what a component there is handed.
 
-[^off]: A plugin is drawn only while it is approved at the version on disk, switched on and not failing. Turning it off, editing its code, or a fault takes away everything it drew, with no reload.
+[^off]: A plugin is drawn only while it is approved at the version on disk, switched on and not failing. Turning it off, editing its code, or a fault takes away everything it drew, with no reload. While the plugin is off, its own page's address says so and links there.
 
 [^write]: The reading companion in [dynamic-plugins-examples.md](dynamic-plugins-examples.md) does this twice: a word you click in a sentence becomes a row of your vocabulary, and **Again**, **Good** and **Easy** write when a word is next due.
 
@@ -65,6 +68,8 @@ A slot keyed by plugin holds one face per plugin, and a slot keyed by nothing is
 - `app.keys` refuses a key the app already answers, such as `Cmd` + `K`, and a key an earlier plugin took. That key is not listened for, and the browser's console says which plugin asked for it.
 - `app.viewer` holds one face in all: while another plugin holds it, a second registration fails the plugin that asked.
 - `app.command`'s key follows `app.keys`' rule, and its line in the shortcut list is the command's label.
+
+The Now page is no slot at all: a list there is handed in by the plugin's server file, as *Put a list on the Now page* below shows. A browser file draws nothing for it.
 
 ### A page of its own, and a command
 
@@ -162,6 +167,35 @@ A browser file asks its own server file for things through a surface: a list of 
 - A call the `faces` map grants to `agent` must be listed in `writes`, even a call that only reads; otherwise the plugin does not start, and its page says which call and how to fix it. So such a plugin cannot grant an agent a cell or a stream. The check is made when the server file registers its surface, which is the first start after you turn it on.
 - Each call an agent may make is listed on the plugin's page under **What it uses**.
 - The gate's types come with `@olai/plugin-api`: `Gate`, `WriteRequest`, `Writer`, `WriteResult`, and `OpFailure` as a schema too.
+
+## Put a list on the Now page
+
+The front page, Now, draws what is waiting on the person, one heading per plugin, and a plugin in your directory gets a heading there like any other. The server file names `Attention` in `needs` and hands in one source:
+
+```ts
+import { Attention, definePlugin } from "@olai/plugin-api"
+import { Effect } from "effect"
+export default definePlugin({
+  name: "bin-day", needs: [Attention],
+  apply: Effect.gen(function*() {
+    yield* (yield* Attention).register({
+      said: "Bin day",
+      order: 50,
+      read: (day) => Effect.succeed({
+        items: [{ id: "green", label: "Put the green bin out", detail: "Garden waste", tone: "notice", at: day }],
+      }),
+    })
+  }),
+})
+```
+
+- `said` is the heading, `order` where the list stands among the others (chat hands its list in at 10, the agenda at 20), and `href`, if you give one, is the address of the whole list.
+- `read` is handed the day the page is drawn for, such as `2026-08-12`, and is called again every time the page is read. It cannot fail: answer `{ items: [] }` with nothing waiting, and one `notice` item saying so when you cannot read what you need.
+- An item's `id` is stable within your own list. `label` is the line, `detail` the quieter words beside it, `href` where it opens, `tone` one of `alarm`, `notice` or `quiet`, and `at` a day or an instant. `held: true` keeps a line on the page whatever the agent sorting it composed.
+- The first five lines are drawn, then `rest`, your own words for what is left, which opens the source's `href`.
+- A plugin hands in one list, or several named ones (`list: "bins"`). A second unnamed list, or a name used twice, faults the plugin.
+- `register` answers `{ changed }`. Run that effect when your reading has moved, and the page reads you again.
+- The registration ends with the plugin, so switching it off takes the heading away with no reload.
 
 <!-- guide:end -->
 

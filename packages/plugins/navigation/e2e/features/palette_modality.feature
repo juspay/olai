@@ -89,6 +89,7 @@ Feature: The palette is a modal the browser owns
     And I type "hinges" into the palette
     And I pick the palette item "hinges"
     Then the unified destination row "hinges" is selected
+    And the unified destination row "install" is not selected
     And the caret is not back in the row editor
 
   Scenario: The shortcuts sheet is a modal of its own

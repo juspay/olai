@@ -41,6 +41,7 @@ import { nativeActivity } from "./native-activity.ts"
  *                optimistic block, then the PostToolUse report the real
  *                adapter builds out of `structuredPatch`: one `diff` block per
  *                hunk, every one of them under the same path
+ *   olai <tool> [json]  call that olai tool with those arguments, and say its answer
  *   servers      name the MCP servers this session was handed
  *   compaction <label>  say where the last session open was told to compact
  *                (`_meta.claudeCode.options.settings`), which call opened it,
@@ -1810,6 +1811,65 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
 
   const [verb, ...rest] = commandWords(text)
   const argument = rest.join(" ")
+
+  // A NOW SORT — a message the Now page sends, opening `Run: <token>`. The
+  // agent plays back the recorded answer the scenario put at
+  // `.olai-now-answer.json` in the vault: a list of widget calls naming items
+  // by their label, which it turns into the run's ids the way a reading agent
+  // would. With no recording, it lists the first eight items; a recording that
+  // is the word "error" fails the turn. A label the
+  // message does not carry stays a label, so the plugin's refusal is seen.
+  const nowRun = /^Run: (\S+)$/m.exec(text)
+  if (nowRun) {
+    const token = nowRun[1]!
+    const ids = new Map<string, string>()
+    for (const line of text.split("\n")) {
+      const item = /^- \[[^\]]*\] id=(\S+) \| label: (.*?)(?: \| |$)/.exec(line)
+      if (item) ids.set(item[2]!, item[1]!)
+    }
+    const idOf = (label: unknown): string => typeof label === "string" ? ids.get(label) ?? label : String(label)
+    const recorded = `${cwd}/.olai-now-answer.json`
+    type Call = { readonly widget: string; readonly args: Record<string, unknown> }
+    // EACH SORT IT WAS ASKED FOR, one line per run, so a scenario can count
+    // the messages Now said (`.olai-now-runs` in the vault).
+    appendFileSync(`${cwd}/.olai-now-runs`, `${token}\n`)
+    const played: unknown = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : null
+    // A recording that is the word `error` is the stand-in's failing turn.
+    if (played === "error") {
+      refuse(id, -32603, "this turn cannot be run in the mode this session is in")
+      return
+    }
+    const answer: ReadonlyArray<Call> = Array.isArray(played)
+      ? played as ReadonlyArray<Call>
+      : [{ widget: "list", args: { title: "Waiting", items: [...ids.keys()].slice(0, 8).map((label) => ({ label })) } }]
+    const resolved = (args: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(args).map(([key, value]) => {
+      if (key === "label") return ["id", idOf(value)]
+      if (key === "labels") return ["ids", (value as ReadonlyArray<unknown>).map(idOf)]
+      if (key === "items" || key === "tiles") {
+        return [key, (value as ReadonlyArray<Record<string, unknown>>).map(resolved)]
+      }
+      return [key, value]
+    }))
+    const refusals: string[] = []
+    for (const call of answer) {
+      const result = await useTool(`dashboard_${call.widget}`, { run: token, ...resolved(call.args) })
+      if (result["isError"] === true) refusals.push(JSON.stringify(result["content"]))
+    }
+    say(refusals.length === 0 ? `Sorted with ${answer.length} widgets.` : `Sorted; refused: ${refusals.join("; ")}`)
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
+
+  // `olai <tool> [json]` — call any olai tool by its served name, with the
+  // arguments given, and report what it answered: a scenario about which tools
+  // a conversation may call names the tool rather than a verb per tool.
+  const olaiCall = /^olai (\S+)(?: (\{[\s\S]*\}))?$/.exec(text.trim())
+  if (olaiCall) {
+    const answer = await useTool(olaiCall[1]!, olaiCall[2] === undefined ? {} : JSON.parse(olaiCall[2]) as Record<string, unknown>)
+    say("```json\n" + JSON.stringify(answer) + "\n```")
+    reply(id, { stopReason: "end_turn" })
+    return
+  }
 
   /** THE PROMPT AS ONE LINE OF WORDS, which the whole-phrase verbs below are matched against. */
   const spoken = [verb, ...rest].join(" ")

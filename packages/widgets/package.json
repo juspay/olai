@@ -1,0 +1,20 @@
+{
+  "name": "@olai/widgets",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./solid": "./src/solid.ts",
+    "./all.css": "./src/all.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "effect": "4.1.5",
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4"
+  }
+}

@@ -127,7 +127,16 @@ export const conversationsProvision = (
      */
     open: (input) =>
       Effect.gen(function*() {
-        const made = yield* owner.mint({ agent: input.engine, item: input.about })
+        // THE RESTRICTION RIDES THE START, because that is where it is
+        // written: the mark lands on the item before the seat does, so the
+        // first turn this call delivers is already a turn that changes nothing
+        // (`./new-chat.ts`). `undefined` is the ordinary conversation, and the
+        // spread keeps it off the input rather than carrying an absent field.
+        const made = yield* owner.mint({
+          agent: input.engine,
+          item: input.about,
+          ...(input.readOnly === undefined ? {} : { readOnly: input.readOnly }),
+        })
         if (made.to === null) return { refusal: made.refusal }
         // THE SENTENCES BECOME LINES HERE and nowhere else — the one seam
         // `[olai] ` is spelled on (`../teaching.ts`), so what this caller

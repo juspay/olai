@@ -30,7 +30,6 @@ import { shiftDay } from "@olai/format";
 import { isoDayOf } from "@olai/web/testlib";
 
 import {
-  AGENDA_LINK,
   attr,
   DATE,
   DAY_GROUP,
@@ -39,21 +38,31 @@ import {
   expectDrawn,
   HYDRATION_TIMEOUT,
   NODE,
-  NODE_GUTTER,
   NODE_MENU,
   nodeSelector,
   POLL_TIMEOUT,
-  ZOOM,
+  readable,
+  SIDEBAR_BODY,
 } from "@olai/tests/harness/world.ts";
 import {
   AGENDA_COUNT,
   AGENDA_DAY,
   AGENDA_EMPTY,
+  AGENDA_LABEL,
+  AGENDA_LINK,
   AGENDA_OWED,
   AGENDA_PAGE,
+  AGENDA_PART,
+  AGENDA_PART_FOLD,
+  AGENDA_PART_LINE,
+  AGENDA_PILL,
   AGENDA_QUIET,
   AGENDA_SPINE,
+  AGENDA_TRAIL,
+  AGENDA_WORD,
+  NOW_DAY,
   RAIL_AGENDA,
+  THUMB_NOW,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
@@ -77,10 +86,47 @@ export const standingSelector = (when: string): string =>
 
 When("I open the agenda", async function (this: OlaiWorld) {
   await this.openAgenda();
+  await this.frontLane().locator(AGENDA_PART).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
-/** The way in from the directory column — one link, above the month, because
- *  the agenda and the calendar are the journal's two questions. */
+/** The OLDER address, which the journal still claims and answers by going to
+ *  the part — the link somebody bookmarked before the page was retired. */
+When("I open the old agenda address", async function (this: OlaiWorld) {
+  await this.openOldAgenda();
+});
+
+When(
+  "I open the old agenda address narrowed by {string}",
+  async function (this: OlaiWorld, filter: string) {
+    await this.openOldAgenda(filter);
+  },
+);
+
+/**
+ * WHAT `/agenda` DRAWS WITH NOTHING TO HAND ITS READER TO — the claim's own
+ * face, which is the journal's and stands only while the Now row is away
+ * (`src/browser.tsx`'s `AgendaFace`). A page rather than a redirect, because
+ * the address is still claimed: letting it fall through would answer somebody
+ * else's page for it.
+ */
+Then("the agenda page says the Now row is off", async function (this: OlaiWorld) {
+  const face = this.frontLane().locator(AGENDA_PAGE);
+  await face.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(
+    async () => readable(await face.innerText()).includes("row is off"),
+    "the /agenda face to say which row is off",
+  );
+});
+
+/** ...and the column with no Now row at all, which is what the count, the
+ *  chevron and the owed rows hang on. */
+Then("the column has no Now row", async function (this: OlaiWorld) {
+  await this.showSidebar();
+  await expectAbsent(this, SIDEBAR_BODY, AGENDA_OWED, "the column still draws a Now row");
+});
+
+/** The way in from the directory column — the **Now** row, which carries what
+ *  is owed since the Agenda entry was retired. */
 When("I follow the agenda link", async function (this: OlaiWorld) {
   // On a phone the column is behind the burger; on a laptop this does nothing.
   await this.showSidebar();
@@ -88,20 +134,61 @@ When("I follow the agenda link", async function (this: OlaiWorld) {
 });
 
 /** ...and the same door on the folded strip of icons, landed in the tab in
- *  front. */
-When("I open the Agenda from the rail", async function (this: OlaiWorld) {
+ *  front: the rail's **Now** icon, which goes where the row it folds down
+ *  goes. */
+When("I open Now from the rail", async function (this: OlaiWorld) {
   await this.press(this.wholeWindow().locator(RAIL_AGENDA));
-  await this.frontLane().locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().locator(AGENDA_PART).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
-/** `/agenda` names no date, so the page has to say which day it turned out to
- *  be answering for — the same promise `/today` keeps. */
+/** The part, unfolded or folded — the one fact the fold is, read off the part
+ *  rather than off whether a line of time happens to be on screen. */
+const expectFolded = async (world: OlaiWorld, folded: boolean): Promise<void> => {
+  await world.expectAttribute(AGENDA_PART, "data-folded", String(folded), "the agenda part", HYDRATION_TIMEOUT);
+};
+
+Then("the agenda part is unfolded", async function (this: OlaiWorld) {
+  await expectFolded(this, false);
+});
+
+Then("the agenda part is folded away", async function (this: OlaiWorld) {
+  await expectFolded(this, true);
+  await expectAbsent(this, AGENDA_PART, AGENDA_SPINE, "the folded agenda part draws its line of time");
+});
+
+When("I fold the agenda part", async function (this: OlaiWorld) {
+  await this.press(this.frontLane().locator(AGENDA_PART_FOLD));
+  await expectFolded(this, true);
+});
+
+When("I unfold the agenda part", async function (this: OlaiWorld) {
+  await this.press(this.frontLane().locator(AGENDA_PART_FOLD));
+  await expectFolded(this, false);
+});
+
+/** What the ONE LINE says when the part is folded: what is owed and what is
+ *  coming, in the words the row in the column says the first half in. */
+Then(
+  "the agenda part says {string}",
+  async function (this: OlaiWorld, said: string) {
+    const line = this.frontLane().locator(AGENDA_PART_LINE).first();
+    await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.waitUntil(
+      async () => (await line.innerText().catch(() => "")).includes(said),
+      `the agenda part to say "${said}"`,
+    );
+  },
+);
+
+/** `/now/agenda` names no date, so the part has to be answering for the day the
+ *  reader is standing on — the same promise `/today` keeps. The day is the Now
+ *  page's own, drawn beside its heading. */
 Then("the agenda says it is today", async function (this: OlaiWorld) {
   await this.expectAttribute(
-    AGENDA_PAGE,
+    NOW_DAY,
     "data-date",
     isoDayOf(new Date()),
-    "the agenda",
+    "the Now page",
     HYDRATION_TIMEOUT,
   );
 });
@@ -141,7 +228,7 @@ Then(
 Then("the agenda draws no spine", async function (this: OlaiWorld) {
   await expectAbsent(
     this,
-    AGENDA_PAGE,
+    AGENDA_PART,
     AGENDA_SPINE,
     "the agenda draws a line of time with nothing on it",
   );
@@ -155,7 +242,7 @@ Then("the agenda draws no file headings", async function (this: OlaiWorld) {
     .locator(AGENDA_SPINE)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
-    await this.wholeWindow().locator(`${AGENDA_PAGE} ${DAY_GROUP}`).count(),
+    await this.wholeWindow().locator(`${AGENDA_PART} ${DAY_GROUP}`).count(),
     0,
     "the agenda heads a day with the outline its rows came from",
   );
@@ -171,6 +258,45 @@ Then(
       this.frontLane().locator(`${standingSelector(when)} ${NODE}`),
       "data-node-id",
       expected,
+    );
+  },
+);
+
+/**
+ * WHAT A ROW IS ABOUT — its trail of ancestors, drawn as the quiet second
+ * line under it.
+ *
+ * A day page says the same thing as a crumb per ancestor (`the ancestors of
+ * …`), and this says it as the one string the kit holds per line
+ * (`@olai/widgets`' `Item.trail`). The CLAIM is the one the old page made and
+ * the table keeps — a task torn out of its outline still says what it is
+ * about — read as the words the reader gets rather than as the markup two
+ * different drawings happen to use.
+ */
+Then(
+  "the agenda row {string} is about {string}",
+  async function (this: OlaiWorld, id: string, said: string) {
+    const trail = this.node(id).locator(AGENDA_TRAIL);
+    await trail.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    await this.waitUntil(
+      async () => readable(await trail.innerText()) === readable(said),
+      `the row "${id}" to say it is about ${JSON.stringify(said)}`,
+    );
+  },
+);
+
+/** ...and the WORDS OF THE ROW ITSELF on the line of time, which are the
+ *  node's own title drawn by the kit's line (`.wk-label`) rather than by the
+ *  tree's row — the same claim a tree page makes with `the node … has the
+ *  title …`, read where this drawing says it. */
+Then(
+  "the agenda row {string} is titled {string}",
+  async function (this: OlaiWorld, id: string, title: string) {
+    const label = this.node(id).locator(AGENDA_LABEL);
+    await label.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    await this.waitUntil(
+      async () => readable(await label.innerText()) === readable(title),
+      `the row "${id}" to be titled ${JSON.stringify(title)}`,
     );
   },
 );
@@ -204,7 +330,7 @@ const expectSays = async (
   said: string,
 ): Promise<void> => {
   await world.frontLane()
-    .locator(`${AGENDA_DAY}${attr("data-date", date)} h2`)
+    .locator(`${AGENDA_DAY}${attr("data-date", date)} h2, ${AGENDA_DAY}${attr("data-date", date)} .wk-away`)
     .filter({ hasText: said })
     .first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -254,16 +380,16 @@ Then(
 Then(
   "the agenda does not list {string}",
   async function (this: OlaiWorld, id: string) {
-    // The PAGE first, then its rows: an absence read off a page that has not
+    // The PART first, then its rows: an absence read off a part that has not
     // drawn its answer yet is an absence of everything.
     await this.frontLane()
-      .locator(AGENDA_PAGE)
+      .locator(AGENDA_PART)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await drawn(this.frontLane().locator(`${AGENDA_PAGE} ${NODE}`));
+    await drawn(this.frontLane().locator(`${AGENDA_PART} ${NODE}`));
     // A menu write returns before its server revision reaches this page.
     // Wait for the promised absence, not just for the previous frame to draw.
     await this.waitUntil(
-      async () => (await this.wholeWindow().locator(`${AGENDA_PAGE} ${nodeSelector(id)}`).count()) === 0,
+      async () => (await this.wholeWindow().locator(`${AGENDA_PART} ${nodeSelector(id)}`).count()) === 0,
       `the node "${id}" to leave the agenda`,
     );
   },
@@ -282,9 +408,9 @@ Then("the agenda is empty", async function (this: OlaiWorld) {
 Then("the agenda does not say it is empty", async function (this: OlaiWorld) {
   await expectAbsent(
     this,
-    AGENDA_PAGE,
+    AGENDA_PART,
     AGENDA_EMPTY,
-    "the agenda says nothing is due over a page a filter narrowed to nothing",
+    "the agenda says nothing is due over a part a filter narrowed to nothing",
   );
 });
 
@@ -323,12 +449,19 @@ const expectOverdue = async (
   id: string,
   overdue: boolean,
 ): Promise<void> => {
-  await world.expectAttribute(
-    `${nodeSelector(id)} ${DATE}`,
-    "data-overdue",
-    String(overdue),
-    `the date badge on "${id}"`,
-  );
+  // ON A DAY PAGE AND IN A TREE the badge is the row's own date pill, which
+  // says so in `data-overdue`. ON THE AGENDA the row is a line on the widget
+  // kit's line of time, and lateness is the row's TONE and the pill's — the
+  // same fact, read where the row is drawn. Whichever is on screen is asked,
+  // and asked IN THE LANE IN FRONT, which is the page this claim is about:
+  // the same row is drawn in every tab left open behind it, and the assertion
+  // below reads the front one.
+  const badge = world.frontLane().locator(`${nodeSelector(id)} ${DATE}`);
+  if (await badge.count() > 0) {
+    await world.expectAttribute(`${nodeSelector(id)} ${DATE}`, "data-overdue", String(overdue), `the date badge on "${id}"`);
+    return;
+  }
+  await world.expectAttribute(nodeSelector(id), "data-tone", overdue ? "alarm" : "quiet", `the row "${id}"`);
 };
 
 Then("the date on {string} is overdue", async function (this: OlaiWorld, id: string) {
@@ -341,7 +474,7 @@ Then("the date on {string} is overdue", async function (this: OlaiWorld, id: str
 Then(
   "the pill on {string} says {string}",
   async function (this: OlaiWorld, id: string, said: string) {
-    const pill = this.frontLane().locator(`${nodeSelector(id)} ${DATE}`).first();
+    const pill = this.frontLane().locator(`${nodeSelector(id)} ${AGENDA_PILL}, ${nodeSelector(id)} ${DATE}`).first();
     await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     await this.waitUntil(
       async () => (await pill.innerText().catch(() => "")).trim() === said,
@@ -358,7 +491,7 @@ Then(
     await expectAbsent(
       this,
       nodeSelector(id),
-      `${nodeSelector(id)} ${DATE}`,
+      `${nodeSelector(id)} ${AGENDA_PILL}, ${nodeSelector(id)} ${DATE}`,
       `the row "${id}" repeats a date its day heading already gave`,
     );
   },
@@ -464,14 +597,99 @@ Then("the agenda entry wears no count", async function (this: OlaiWorld) {
   );
 });
 
+/**
+ * ...AND THE ROW WITH NOBODY IN ITS SEAT, which is a different claim: a quiet
+ * entry is the journal saying nothing is owed, and this is the journal not
+ * being there to say anything at all. The **Now** row is the Now plugin's and
+ * stays; the face, the two counts and the chip leave whole with the row that
+ * hung them there.
+ */
+Then("the Now row carries nothing of the agenda", async function (this: OlaiWorld) {
+  await this.showSidebar();
+  const row = this.wholeWindow().locator(AGENDA_OWED);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(
+    async () => (await row.getAttribute("data-owed")) === null,
+    "the Now row to report nothing about what is owed",
+  );
+  assert.strictEqual(
+    await this.wholeWindow().locator(AGENDA_COUNT).count(),
+    0,
+    "the Now row wears a count with no journal behind it",
+  );
+});
+
 /** What it says OUT LOUD, which is where both numbers always are — a colour is
  *  silence to a screen reader, and the loud face prints only one of them. */
 Then(
   "the agenda entry says {string}",
   async function (this: OlaiWorld, said: string) {
-    await this.expectChromeAttribute(AGENDA_LINK, "aria-label", said, "the agenda entry");
+    await this.expectChromeAttribute(AGENDA_LINK, "aria-label", said, "the Now row");
   },
 );
+
+/**
+ * THE ALARM, as the reader's eye gets it — the COMPUTED colour of the word
+ * **Now**, not the class that asked for it.
+ *
+ * Asked this way because the class was there and the colour was not: the row's
+ * base ink came later in the stylesheet and won, so a scenario reading the
+ * class would have passed over a row nobody could see was red. What is
+ * compared is the word against a row that is NOT on fire, which is a
+ * comparison a palette change cannot break.
+ */
+const inkOfWord = async (world: OlaiWorld): Promise<string> => {
+  const word = world.wholeWindow().locator(AGENDA_WORD).first();
+  await word.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  return await word.evaluate((el) => getComputedStyle(el).color);
+};
+
+Then("the word Now is drawn in the alarm colour", async function (this: OlaiWorld) {
+  const alarm = await this.wholeWindow().locator("body").evaluate((el) => {
+    const probe = el.ownerDocument.createElement("span");
+    probe.className = "text-alarm";
+    el.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await this.waitUntil(
+    async () => (await inkOfWord(this)) === alarm,
+    `the word Now to be drawn in the alarm colour (${alarm})`,
+  );
+});
+
+Then("the word Now is not drawn in the alarm colour", async function (this: OlaiWorld) {
+  const alarm = await this.wholeWindow().locator("body").evaluate((el) => {
+    const probe = el.ownerDocument.createElement("span");
+    probe.className = "text-alarm";
+    el.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  assert.notStrictEqual(await inkOfWord(this), alarm, "the word Now is on fire with nothing late");
+});
+
+/** The phone's **Now** button, and the number on it — the same reading as the
+ *  row's chip, drawn where a thumb can reach it. */
+Then(
+  "the Now button carries {int}",
+  async function (this: OlaiWorld, count: number) {
+    const thumb = this.wholeWindow().locator(THUMB_NOW).first();
+    await thumb.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    await this.waitUntil(
+      async () => (await thumb.innerText().catch(() => "")).includes(String(count)),
+      `the Now button to carry "${count}"`,
+    );
+  },
+);
+
+Then("the Now button carries no count", async function (this: OlaiWorld) {
+  const thumb = this.wholeWindow().locator(THUMB_NOW).first();
+  await thumb.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.expectChromeAttribute(THUMB_NOW, "data-owed", "quiet", "the Now button");
+});
 
 /** The collapsed column: the same reading, as a dot — three rem has no room for
  *  a number, and news that went out when the sidebar was put away would be news
@@ -578,19 +796,38 @@ When(
  * this page would still pass. Asked while the `•••` is transparent, which is
  * still a laid-out box.
  */
+/**
+ * Where a row's `•••` is LAID OUT on the line of time — at the END of the row,
+ * past its title — and that the title still starts where every other row's
+ * does.
+ *
+ * Geometry rather than a class, because the promise is about what MOVED: a
+ * control given a cell before the title would push the titles off the column
+ * the day's heading lines up with, and every other step on this part would
+ * still pass. Asked while the `•••` is transparent, which is still a laid-out
+ * box.
+ *
+ * It is the other end of the row from the day page's, and deliberately: there
+ * the `•••` hangs left of the bullet, because there is a bullet and a gutter
+ * to hang it off. On the line of time the kit owns the gutter, and a host's
+ * control sits in the one seat the kit offers.
+ */
 Then(
-  "the ••• of {string} hangs left of its bullet",
+  "the ••• of {string} hangs at the end of its row",
   async function (this: OlaiWorld, id: string) {
     const dots = await this.box(this.within(id, NODE_MENU), `the ••• of "${id}"`);
-    const bullet = await this.box(this.within(id, ZOOM), `the bullet of "${id}"`);
-    const line = await this.box(this.within(id, NODE_GUTTER), `the line of "${id}"`);
-    assert.ok(
-      dots.x + dots.width <= bullet.x + 0.5,
-      `the ••• of "${id}" (right edge ${dots.x + dots.width}) overlaps its bullet (left edge ${bullet.x})`,
+    const row = await this.box(this.wholeWindow().locator(nodeSelector(id)).first(), `the row "${id}"`);
+    const label = await this.box(
+      this.wholeWindow().locator(`${nodeSelector(id)} .wk-label`).first(),
+      `the title of "${id}"`,
     );
     assert.ok(
-      Math.abs(bullet.x - line.x) <= 0.5,
-      `the bullet of "${id}" sits at ${bullet.x}, off its line's left edge at ${line.x} — the ••• took a cell`,
+      dots.x >= label.x + label.width - 0.5,
+      `the ••• of "${id}" (left edge ${dots.x}) sits inside its title (ending at ${label.x + label.width})`,
+    );
+    assert.ok(
+      dots.x + dots.width <= row.x + row.width + 0.5,
+      `the ••• of "${id}" runs past the end of its row`,
     );
   },
 );

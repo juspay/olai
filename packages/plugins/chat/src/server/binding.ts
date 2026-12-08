@@ -103,6 +103,15 @@ export interface Binding {
    * off, which is what "off" means (`./agents.ts`'s `sleeps` reads the absence).
    */
   readonly mark: (node: string, value: string) => Effect.Effect<void, OpFailure>
+  /**
+   * WHICH KEY THIS VAULT KEEPS A CHAT'S RESTRICTION UNDER — {@link Binding.key}'s
+   * rule for the fourth kind, read per gesture for its reason.
+   */
+  readonly readOnlyKey: () => string
+  /** THE RESTRICTION, WRITTEN on a NODE — one property, the same door the tie
+   *  takes. A note's goes through {@link matterWritten}, which is the branch
+   *  {@link restricted} spells once. */
+  readonly restrict: (node: string, value: string) => Effect.Effect<void, OpFailure>
   /** A NOTE'S TEXT AS THE GATE HOLDS IT NOW, or `null` for a path the
    *  directory no longer holds — a FRESH read, which is what makes the one
    *  retry below see the write that beat it. */
@@ -137,6 +146,28 @@ const tied = (
   const at = itemOf(item)
   if (at.kind === "node") return value === null ? binding.remove(at.id) : binding.write(at.id, value)
   return matterWritten(binding, at.path, [[binding.key(), value]])
+}
+
+/**
+ * THE RESTRICTION, WRITTEN on whichever of the two things carries it — {@link
+ * tied}'s branch for the fourth key, and here beside it so the two cannot come
+ * to disagree about where a note keeps its properties.
+ *
+ * WRITTEN BEFORE THE START, by the one caller there is
+ * (`./new-chat.ts`): a conversation whose first turn ran before its
+ * restriction landed is a conversation that was briefly not restricted, and
+ * the turn is the thing being restricted. A start the engine then refuses
+ * leaves the mark on the item, which is the same shape the tie's own retry has
+ * — pressing again starts THAT item, still read-only.
+ */
+export const restricted = (
+  binding: Binding,
+  item: string,
+  keeps: string,
+): Effect.Effect<void, OpFailure> => {
+  const at = itemOf(item)
+  if (at.kind === "node") return binding.restrict(at.id, keeps)
+  return matterWritten(binding, at.path, [[binding.readOnlyKey(), keeps]])
 }
 
 /**

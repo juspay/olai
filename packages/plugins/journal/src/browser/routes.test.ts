@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
 
+import { nowPartRoute } from "olai-plugin-dashboard/route"
+
 import { agenda, agendaRoute, day, dayRoute, todayRoute } from "./routes.ts"
 
 test("journal owns the day address grammar", () => {
@@ -30,6 +32,11 @@ test("journal owns the agenda address grammar", () => {
 test("one route value owns journal navigation identity", () => {
   expect(day.value(dayRoute("2026-09-04"))).toEqual({ date: "2026-09-04" })
   expect(day.value(todayRoute)).toEqual({ today: true })
-  expect(agenda.value(agendaRoute)).toEqual({})
+  expect(agenda.value(agenda.to({}))).toEqual({})
   expect(agenda.value(todayRoute)).toBeNull()
+})
+
+test("the agenda is the Now page's Agenda part, not the old address", () => {
+  expect(agendaRoute).toEqual(nowPartRoute("agenda"))
+  expect(agenda.value(agendaRoute)).toBeNull()
 })
