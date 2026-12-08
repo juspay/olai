@@ -1,30 +1,30 @@
 # Now: the page olai opens on
 
-The **Now** page is olai's front page: everything that is waiting on you, gathered from your other plugins, and sorted by an agent you pick.[^front]
+The **Now** page is olai's front page: what is waiting on you, gathered from your plugins, and sorted by an agent you pick.[^front]
 
 ## What the page shows
 
-Each plugin that has something waiting hands in a list of lines, or several. With no agent picked, Now draws one heading per list, in the plugins' own order.
+Each plugin with something waiting hands in a list of lines, or several. The page is a board of cards as wide as its pane; with no agent picked, each list is a card, in the plugins' own order.
 
 | Part | What you see |
 | --- | --- |
 | a heading | the plugin's name for its list, such as **Chats** |
-| a line | a mark, the line's words and quieter words beside them[^marks] |
+| a line | a mark, its words and quieter words beside them[^marks] |
 | the last line | how many lines are left, which opens the whole list[^plain] |
 
-The journal draws its **Agenda** in place, as a line of time you unfold and filter.[^part] Click a line to open it. With nothing waiting, the page says `Nothing needs you right now.`
+The journal draws its **Agenda** in place, as a line of time you unfold and filter.[^part] With nothing waiting, it says `Nothing needs you right now.`
 
 ## Let an agent sort the page
 
 1. Under the heading, pick an agent and press **Sort this page**.
-2. The agent reads what is waiting and your note `_olai/Now.md`, then answers with a few widgets: a headline, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
-3. olai draws them, and counts everything else per list.[^frame]
+2. The agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
+3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
 
-New lines start a sort within two minutes[^soon], and any other change every 15 minutes, even with the page closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
+New lines start a sort within two minutes[^soon], any other change every 15 minutes, even while closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
 
 ## Reach Now, or switch it off
 
-The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its count is the agenda's, red when work is late.[^entry][^off]
+The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its count is the agenda's.[^entry][^off]
 
 ## Read the page from another program
 
@@ -32,7 +32,7 @@ The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its 
 olai surface --url http://127.0.0.1:7714 dashboard read
 ```
 
-This prints the page as JSON for a status bar or script.[^read] It starts no sort, reads nothing new and counts as nobody opening the page, so you can run it on a timer.[^told]
+This prints the page as JSON for a status bar or script.[^read] It starts no sort and reads nothing new: run it on a timer.[^told]
 
 [^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
@@ -40,17 +40,17 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^plain]: A list draws its first five lines. The last line is in the plugin's own words where it has some, such as `2 more on the agenda`, and otherwise counts what is left, such as `3 more`. An address outside olai, such as Gmail's, opens in a new tab. Now reads at most fifty lines of each list.
 
-[^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused.
+[^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused. The site draws each widget: [olai.page/widgets](https://olai.page/widgets/).
 
-[^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. Above the widgets, **Waiting on your answer** counts, per list, the chats waiting on you that no widget shows; with one, it opens that chat. Under them, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list. New means the last sort was not given it. A line whose day is ahead is in no count.
+[^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. Above the widgets, **Waiting on your answer** counts, per list, the chats waiting on you that no widget shows; with one, it opens that chat. After them, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list. New means the last sort was not given it. A line whose day is ahead is in no count.
 
-[^soon]: The setting `soon`, beside `every`: a duration such as `2m`, the default, or `off`. Lines the agent has not seen start a sort that long after the last one began. While a sort can start, olai also reads the lists that often, so new mail from Google is seen; with chat off, no agent or the page paused, every `every`. A failed sort `soon` started waits until a list changes. With `every` off, nothing starts by itself.
+[^soon]: The setting `soon`, beside `every`: a duration such as `2m`, the default, or `off`. Lines the agent has not seen start a sort that long after the last one began. While a sort can start, olai reads the lists that often, so new mail from Google is seen; with chat off, no agent or the page paused, every `every`. A failed `soon` sort waits until a list changes. With `every` off, nothing starts on its own.
 
 [^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort ends with a sentence of its own the moment its conversation goes: chat switched off, even if it is switched back on at once, `_olai/Now.md` deleted, or that chat started again. A turn the old chat was running is forgotten with it, and the next **Refresh** starts a fresh sort.
 
 [^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
 
-[^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
+[^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. Click a line to open it. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
 [^entry]: Closing the last tab lands on Now too. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. Chats are not counted. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
 
@@ -67,7 +67,11 @@ The agent is the chat of the note `_olai/Now.md`, which olai creates when you fi
 
 Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. For a chat that is unread, that is the chat's name and when its agent last spoke, never what was said. A line the last sort was not given is marked `(new)`, and a chat waiting on your answer is marked so.
 
-Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like. A list's own `notice` or `alarm` line is marked as such, and the agent is told to place it unless your note says otherwise. It says nothing about what it leaves out, and sends one headline when nothing needs you.
+Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like.
+
+A list's own `notice` or `alarm` line is marked as such, and the agent is told to place it unless your note says otherwise. When something today has a clock time, it is told to lay today out with the day widget, and to send none on a day with no clock time.
+
+It says nothing about what it leaves out, and sends one headline when nothing needs you.
 
 A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and the start of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history, and olai puts it nowhere else.
 
@@ -87,10 +91,11 @@ The agent program's own built-in tools (a shell, file edits, web access) are out
 | Widget | What the agent sends | What olai draws |
 | --- | --- | --- |
 | headline | one or two sentences | the sentences, large, on top; at most one |
-| focus | one line's id and why | that line large, with the reason under it; at most two |
+| day | one to twelve ids of lines of today or earlier | today as a strip of hours with now marked: a clock time pinned at its hour, a bare day beside the strip, a late one saying how late; a list on a narrow screen; at most one |
+| focus | one line's id and why | that line large, under **First** or **Then**, with the reason under it; at most two |
 | list | a title, and one to eight line ids, each with an optional reason | a box of those lines |
-| timeline | a title, and one to twelve ids of lines that have a time | the lines on one line of time with now marked on it, under **Earlier**, **Today** and **Later** |
-| tally | two to four tiles, each over some line ids or over a whole list, with a caption | each tile's count, counted by olai |
+| timeline | a title, and one to twelve ids of lines that have a time | the lines on one line of time with now marked on it, under **Earlier**, **Today** and **Later**, down the side of a wide page |
+| tally | two to four tiles, each over some line ids or over a whole list, with a caption | each tile's count, counted by olai; a tile whose lines are all late is red |
 
 A page holds at most eight widgets and places at most 24 lines.
 
