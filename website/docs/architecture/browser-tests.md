@@ -129,7 +129,7 @@ One row per group of feature files.
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
 | Questions and attention | 30 | A question with choices or free text, drafts kept per node, unread conversations and the **Asleep** line's count of them, and what rings and what does not. |
 | Node agents | 313 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
-| Tool servers | 15 | Which servers a conversation names, one that fails to start, a chat that may read only the directory, and an agent outside olai reaching it over `/mcp`. |
+| Tool servers | 15 | Which servers a conversation names, one that fails to start, a chat that may read only the directory and the lists' read tools, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
 | Plugins, settings and transports | 66 | Plugins switched off and on, settings files and their policy, transports, and failures. |
@@ -138,7 +138,7 @@ One row per group of feature files.
 | The shell, on a desk and on a phone | 67 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |
 | Link previews | 45 | The hover card for a node, a document and a conversation link, a hover that wakes no sleeping chat, and the kinds that offer none. |
-| The Now page | 40 | The front page and its plain lists, what chats, the agenda and a plugin hand in, the agent picked and its widgets drawn from recorded answers, its timer, a failed sort, its read-only chat, and a plugin with two lists. |
+| The Now page | 40 | The front page before an agent is picked, what chats, the agenda and a plugin hand its agent, the widgets it sends from recorded answers, its timer, a failed sort, its read-only chat, and a plugin with two lists. |
 
 </details>
 
