@@ -37,6 +37,12 @@ test("the week is the asked day at midnight to seven days on, in local time", ()
   expect(weekOf("2026-12-29")).toEqual({ start: "2026-12-29T00:00:00", end: "2027-01-05T00:00:00" })
 })
 
+test("a day that is no day asks Google nothing", async () => {
+  const b = await bench()
+  for (const day of ["2026-13-45", "2026-02-30", "someday"]) expect(await b.look(day)).toEqual({ items: [] })
+  expect(b.one.fake.calls()).toEqual({})
+})
+
 test("the asked day and the six after, in time order, and nothing either side", async () => {
   const b = await bench()
   b.one.fake.calendar.add(event("before", "2026-08-11T23:30:00"))

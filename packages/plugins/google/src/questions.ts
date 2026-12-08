@@ -88,6 +88,12 @@ export interface Asking {
    *  Google's question about it; absent or `null` for a call from none (the
    *  loopback door, the mail alert's own look, Now's lists). */
   readonly caller?: CalledFrom | null
+  /** OLAI'S OWN LOOK this call is part of, such as Now's Mail list
+   *  (`google_now_mail`), for a call no conversation made. A look is never
+   *  told to repeat a call, never carries a choice a conversation was told to
+   *  repeat, and learns what became of its question from {@link Google.fate}
+   *  rather than from the question's absence. */
+  readonly look?: string
 }
 
 /** The sentences a call can be refused with, so tests and faces read one spelling. */
@@ -153,6 +159,24 @@ export class Refused {
   constructor(readonly reason: string, readonly about: "call" | "all" = "all", readonly question?: string) {}
 }
 
+/** WHAT TO DO ABOUT A REFUSAL, for a person: answer Google's question on the
+ *  line, reconnect, or nothing while olai tries again by itself. */
+export type Mend = "answer" | "reconnect" | "wait"
+
+/** The mend for `refused`, read off the refusal and the account, for a call
+ *  to `service` (the words {@link notGranted} names it with). */
+export const mendOf = (refused: Refused, account: Account, service: string): Mend => {
+  if (refused.question !== undefined) return "answer"
+  if (refused.reason === SAID.expired || refused.reason === notGranted(service)) return "reconnect"
+  return account.status === "fault" && !account.retrying ? "reconnect" : "wait"
+}
+
+/** WHAT BECAME OF A QUESTION a look waits on: still waiting, answered and not
+ *  yet carried, carried by a call other than the look's own, dismissed, or
+ *  gone some other way (the connection changed, Google asked again under a
+ *  new id, the look left it). */
+export type Fate = "waiting" | "chosen" | "carried" | "dismissed" | "gone"
+
 interface Waiting {
   readonly id: string
   readonly asking: Asking
@@ -163,13 +187,17 @@ interface Waiting {
   readonly choices: ReadonlyArray<Choice>
   readonly requestState: string
   chosen: string | null
-  /** The conversations whose calls this question stopped, one each, by item. */
-  readonly askers: Map<string, AgentItem>
+  /** The conversations whose calls this question stopped, one each, by item,
+   *  with the olai tool each called. */
+  readonly askers: Map<string, { readonly about: AgentItem; readonly tool: string }>
+  /** olai's own looks waiting on it ({@link Asking.look}). */
+  readonly lookers: Set<string>
 }
 
-/** Add the conversation a call came from to those a question stopped. */
-const asker = (askers: Map<string, AgentItem>, caller: CalledFrom | null | undefined): void => {
-  if (caller != null) askers.set(itemKey(caller.about), caller.about)
+/** Add the conversation or the look a call came from to those a question stopped. */
+const stopped = (one: Pick<Waiting, "askers" | "lookers">, asking: Asking): void => {
+  if (asking.caller != null) one.askers.set(itemKey(asking.caller.about), { about: asking.caller.about, tool: asking.tool })
+  if (asking.look !== undefined) one.lookers.add(asking.look)
 }
 
 export interface Google {
@@ -191,6 +219,11 @@ export interface Google {
   readonly current: () => ReadonlyArray<Question>
   /** What Google refused a service with, one per server, in Google's words. */
   readonly refusals: () => ReadonlyArray<ServerRefusal>
+  /** What became of question `id`, for a look that waits on it. */
+  readonly fate: (id: string) => Fate
+  /** The look `look` waits on question `id` no longer: the question goes when
+   *  no conversation waits on it either. */
+  readonly leave: (look: string, id: string) => void
 }
 
 /** The same JSON whatever order the keys were written in. */
@@ -215,10 +248,17 @@ export const makeGoogle = (inputs: {
   readonly tell: (about: AgentItem, text: string) => Effect.Effect<void>
 }): Google => {
   const { machine, endpoints, post, paint, report, tell } = inputs
-  /** Tell every conversation the question stopped. */
-  const told = (one: Waiting, text: string): Effect.Effect<void> =>
-    Effect.forEach([...one.askers.values()], (about) => tell(about, text), { discard: true })
+  /** Tell every conversation the question stopped, each about its own tool. */
+  const told = (one: Waiting, text: (tool: string) => string): Effect.Effect<void> =>
+    Effect.forEach([...one.askers.values()], (asker) => tell(asker.about, text(asker.tool)), { discard: true })
   const waiting: Waiting[] = []
+  /** WHAT BECAME OF A QUESTION A LOOK WAITED ON, once it left `waiting` by a
+   *  carry or a dismissal, until the look leaves it. */
+  const outcomes = new Map<string, "carried" | "dismissed">()
+  /** The question leaves: a look other than `by` that waited on it is told how. */
+  const settled = (one: Waiting, how: "carried" | "dismissed", by?: string): void => {
+    if ([...one.lookers].some((look) => look !== by)) outcomes.set(one.id, how)
+  }
   /** Google's refusal of a server, by its host label, until a call there goes through. */
   const rejected = new Map<string, ServerRefusal>()
   const refusals = (): ReadonlyArray<ServerRefusal> => [...rejected.values()]
@@ -291,11 +331,12 @@ export const makeGoogle = (inputs: {
         return answer.result["isError"] === true ? Effect.fail(new Refused(sentenceOf(answer.result), "call")) : Effect.succeed(contentOf(answer.result))
       case "question": {
         // ASKED AGAIN ABOUT A CALL THAT ALREADY WAITS: the newer state replaces
-        // the older, and keeps the conversations the older one stopped.
+        // the older, and keeps the conversations and looks the older one stopped.
         const older = waiting.find((one) => one.key === key)
         if (older !== undefined) drop(older)
         const askers = new Map(older?.askers)
-        asker(askers, asking.caller)
+        const lookers = new Set(older?.lookers)
+        stopped({ askers, lookers }, asking)
         if (waiting.length >= MAX_QUESTIONS) {
           publish()
           return Effect.fail(new Refused(SAID.tooMany))
@@ -314,6 +355,7 @@ export const makeGoogle = (inputs: {
           requestState: answer.asked.requestState,
           chosen: null,
           askers,
+          lookers,
         })
         publish()
         return Effect.fail(new Refused(asking.caller == null ? SAID.asked : SAID.askedWillTell, "all", id))
@@ -342,13 +384,16 @@ export const makeGoogle = (inputs: {
       const key = callKey(asking)
       const held = waiting.find((one) => one.key === key)
       if (held !== undefined) {
-        if (held.chosen === null) {
-          asker(held.askers, asking.caller)
+        // A LOOK NEVER CARRIES A CHOICE A CONVERSATION WAS TOLD TO REPEAT: that
+        // conversation's own call carries it, and the look waits until then.
+        if (held.chosen === null || (asking.look !== undefined && held.askers.size > 0)) {
+          stopped(held, asking)
           return yield* Effect.fail(new Refused(asking.caller == null ? SAID.waiting : SAID.waitingWillTell, "all", held.id))
         }
         // CARRIED, AND SPENT: the question leaves before the call goes out, so
         // two identical calls in flight cannot both carry the one answer.
         drop(held)
+        settled(held, "carried", asking.look)
         publish()
         const carried = yield* sendFresh(asking, { requestState: held.requestState, choice: held.chosen })
         // A lapsed or refused state: call again without it, which shows Google's new question.
@@ -405,7 +450,7 @@ export const makeGoogle = (inputs: {
             one.chosen = choice
             publish()
           }),
-          told(one, TOLD.answered(one.id, one.asking.tool, offered.label)),
+          told(one, (tool) => TOLD.answered(one.id, tool, offered.label)),
         )
       }),
     withdraw: (id) =>
@@ -415,6 +460,7 @@ export const makeGoogle = (inputs: {
           publish()
         })),
     forget: () => {
+      outcomes.clear()
       if (rejected.size > 0) {
         rejected.clear()
         report(refusals())
@@ -428,10 +474,23 @@ export const makeGoogle = (inputs: {
         Effect.andThen(
           Effect.sync(() => {
             drop(one)
+            settled(one, "dismissed")
             publish()
           }),
-          told(one, TOLD.dismissed(one.id, one.asking.tool)),
+          told(one, (tool) => TOLD.dismissed(one.id, tool)),
         )),
+    fate: (id) => {
+      const one = waiting.find((held) => held.id === id)
+      if (one !== undefined) return one.chosen === null ? "waiting" : "chosen"
+      return outcomes.get(id) ?? "gone"
+    },
+    leave: (look, id) => {
+      outcomes.delete(id)
+      const one = waiting.find((held) => held.id === id)
+      if (one === undefined || !one.lookers.delete(look) || one.lookers.size > 0 || one.askers.size > 0) return
+      drop(one)
+      publish()
+    },
     current: shown,
     refusals,
   }

@@ -10,14 +10,23 @@
  * preview instead.
  *
  * GOOGLE'S QUESTION, ONE AT A TIME, asked under the tool name
- * {@link NOW_MAIL}:
+ * {@link NOW_MAIL}, which is also the look's name to the questions
+ * (`../questions.ts`, `Asking.look`), so what became of it is learned, never
+ * guessed:
  *
  *   - a read Google asks about ends the look's reading of text: the question
  *     waits on the Google line, and that thread shows its preview;
  *   - while it waits unanswered, no text is read at all;
- *   - once it is answered, that thread is read first, carrying the choice;
- *   - **Don't allow** (a refusal of that call after a choice), or the question
- *     dismissed, ends asking for this connection: previews from then on;
+ *   - once it is answered, that thread is read first, carrying the choice,
+ *     unless a conversation was told to repeat that call: then the look waits
+ *     for that conversation's call to carry it;
+ *   - carried by somebody else's call, Now goes on reading;
+ *   - **Don't allow** (a refusal of that call after Now carried a choice), or
+ *     the question dismissed, ends asking for this connection: previews from
+ *     then on;
+ *   - the thread asked about leaving the inbox's unread mail (read in Gmail,
+ *     say) ends Now's wait on it, and the question goes unless a conversation
+ *     waits on it too;
  *   - a refusal of everything (no account, Google out of reach) ends only this
  *     look's reading of text.
  *
@@ -41,6 +50,9 @@ export const NOW_MAIL = "google_now_mail"
 export const MAIL_PAGE = 20
 /** The list's last line when Google holds more unread mail than that. */
 export const MORE_MAIL = "More unread mail is in Gmail"
+/** Gmail's page of the inbox's unread mail, which the list's last line opens.
+ *  It names no account: the connection can change under one registration. */
+export const INBOX_PAGE = "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
 
 /** A thread's text as read at its newest date; `null` when the newest message
  *  has no plain text, or Google refused that thread's read itself. */
@@ -75,7 +87,7 @@ const textOf = (thread: Readonly<Record<string, unknown>>): string | null => {
 }
 
 export const mailLook = (deps: {
-  readonly google: Pick<Google, "call" | "current">
+  readonly google: Pick<Google, "call" | "fate" | "leave">
   /** This connection's own, made on first use. */
   readonly held: () => MailHeld
   readonly address: () => string | undefined
@@ -85,7 +97,7 @@ export const mailLook = (deps: {
     const { google } = deps
     const mine = deps.held()
     const ask = (name: string, args: Readonly<Record<string, unknown>>) =>
-      google.call({ tool: NOW_MAIL, host: mail.host, name, arguments: args, accepts: ACCEPTS.read, service: mail.label })
+      google.call({ tool: NOW_MAIL, look: NOW_MAIL, host: mail.host, name, arguments: args, accepts: ACCEPTS.read, service: mail.label })
     /** ONE READ OF A THREAD'S TEXT, one after another, and what it leaves:
      *  the text kept, Now's question, or asking ended. Answers whether the
      *  look reads on. A refusal of the call itself is that thread's alone,
@@ -117,20 +129,28 @@ export const mailLook = (deps: {
 
     /** Whether the look may go on reading text. */
     let reading = !mine.stopped
-    // NOW'S QUESTION: still unanswered, nothing is read; answered, its thread
-    // goes first and carries the choice; gone unanswered, asking ends.
+    // NOW'S QUESTION, by what became of it: its thread gone from the list,
+    // Now stops waiting; still unanswered, nothing is read; answered, its
+    // thread goes first; carried by another's call, reading goes on;
+    // dismissed, asking ends.
     const asked = mine.asked
     if (reading && asked !== null) {
-      const question = google.current().find((one) => one.id === asked.id)
-      if (question === undefined) {
-        mine.asked = null
-        mine.stopped = true
+      const fate = dateOf.has(asked.thread) ? google.fate(asked.id) : "gone"
+      if (fate === "waiting") {
         reading = false
-      } else if (question.chosen === null) {
-        reading = false
+      } else if (fate === "chosen") {
+        reading = yield* read(asked.thread, true)
+        // Carried, or refused: Now's wait on this question is over unless the
+        // read met it again, still waiting on a conversation's own call.
+        if (mine.asked === asked) mine.asked = null
+        if (mine.asked?.id !== asked.id) google.leave(NOW_MAIL, asked.id)
       } else {
         mine.asked = null
-        reading = yield* read(asked.thread, true)
+        google.leave(NOW_MAIL, asked.id)
+        if (fate === "dismissed") {
+          mine.stopped = true
+          reading = false
+        }
       }
     }
     for (const thread of threads) {

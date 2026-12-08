@@ -19,8 +19,9 @@
  *
  * It lets go in this order: the activation first shuts the tools' gate and
  * cuts every running call (aborting its request), before anything else closes;
- * then the fibers are interrupted (Now's refresh and its request with them),
- * the route, the surface and the lists are withdrawn, and the waiting
+ * then, last acquired first, the alert, refresh and boot fibers are
+ * interrupted, the route and the surface are withdrawn, Now's refresh fiber is
+ * interrupted with its request and its lists are withdrawn, and the waiting
  * questions, what the lists read and the access token go with the closure.
  * Nothing is offered to another plugin: the lists go through core's door.
  */
@@ -43,13 +44,13 @@ import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
 import { Config, pollMillis } from "./settings.ts"
 import { calendar } from "./calendar/index.ts"
-import { calendarLook } from "./calendar/now.ts"
+import { calendarLook, WEEK_PAGE } from "./calendar/now.ts"
 import { mail } from "./mail/index.ts"
 import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
-import { mailHeld, mailLook } from "./mail/now.ts"
+import { INBOX_PAGE, mailHeld, mailLook } from "./mail/now.ts"
 import { type NowList, nowLists } from "./now.ts"
 import { makeTools } from "./tools.ts"
-import { faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
+import { type Account, faces, GOOGLE_UNCONNECTED, GoogleRefusal, name, NO_QUESTIONS, NO_REFUSALS, surface } from "./wire.ts"
 
 export { faces, name, surface } from "./wire.ts"
 export { Config } from "./settings.ts"
@@ -118,11 +119,12 @@ export default definePlugin({
       post,
       // EVERY PUBLISH ALSO ASKS WHETHER THE CONNECTION CHANGED: what belonged
       // to the old one (labels, seen attachments, saved files, questions,
-      // Now's lists) goes. An account arriving or leaving moves Now's lists.
+      // Now's lists) goes. The account coming, going, breaking or healing
+      // moves Now's lists too.
       paint: (next) => {
         account.paint(next)
         connectionSeen(memory.current()?.connectedAt)
-        presenceSeen(next.status !== "absent")
+        standingSeen(next)
       },
       warn,
     })
@@ -145,21 +147,26 @@ export default definePlugin({
       ? [
         ...(services.includes(mail)
           ? [{
-            list: "mail", said: "Mail", order: 30,
+            list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, service: mail.label,
             look: mailLook({ google: calls, held: () => held.get("now.mail.held", mailHeld), address: () => memory.current()?.address ?? undefined }),
           }]
           : []),
-        ...(services.includes(calendar) ? [{ list: "calendar", said: "Calendar", order: 40, look: calendarLook({ google: calls }) }] : []),
+        ...(services.includes(calendar)
+          ? [{ list: "calendar", said: "Calendar", order: 40, href: WEEK_PAGE, service: calendar.label, look: calendarLook({ google: calls }) }]
+          : []),
       ]
       : []
     const now = lists.length === 0
       ? undefined
-      : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, present: () => machine.current().status !== "absent", lists })
+      : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, account: machine.current, warn, lists })
     const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, questions: calls, saved, forgotten: now?.changed ?? Effect.void, run })
-    let present = machine.current().status !== "absent"
-    const presenceSeen = (next: boolean): void => {
-      if (next === present) return
-      present = next
+    /** The account's standing as the lists care about it: whether there is
+     *  one, and whether olai is waiting out a failure. */
+    const standingOf = (one: Account): string => `${one.status}:${one.retrying}`
+    let standing = standingOf(machine.current())
+    const standingSeen = (next: Account): void => {
+      if (standingOf(next) === standing) return
+      standing = standingOf(next)
       if (now !== undefined) run(now.changed)
     }
 

@@ -13,8 +13,9 @@ import { makeHeld } from "./connection.ts"
 import { holding, session, type Session, until } from "./google.testlib.ts"
 import { mailHeld, mailLook } from "./mail/now.ts"
 import { MODIFY } from "./mail/tools.ts"
-import { type NowList, nowLists, refusedReading } from "./now.ts"
-import { Refused } from "./questions.ts"
+import { type NowList, nowLists, UNREAD, unreadLine } from "./now.ts"
+import { Refused, SAID } from "./questions.ts"
+import { type Account, GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const POLL = 120_000
 const DAY = "2026-08-12"
@@ -25,11 +26,14 @@ afterEach(async () => {
   await Promise.all(opened.splice(0).map((one) => one.stop()))
 })
 
+const CONNECTED: Account = { ...GOOGLE_UNCONNECTED, status: "connected", address: "alice@olai.example.com" }
+
 /** One activation's lists over `look`: what each list hands the door, how many
- *  times it said `changed`, and the clock. */
-const bench = async (look: NowList["look"], over: { readonly present?: () => boolean } = {}) => {
+ *  times it said `changed`, the warnings, and the clock. */
+const bench = async (look: NowList["look"], over: { readonly account?: () => Account } = {}) => {
   let at = Date.parse("2026-08-12T09:00:00Z")
   const sources: AttentionSource[] = []
+  const warned: string[] = []
   let changes = 0
   const held = makeHeld()
   const scope = Effect.runSync(Scope.make())
@@ -42,13 +46,15 @@ const bench = async (look: NowList["look"], over: { readonly present?: () => boo
     clock: { now: () => new Date(at).toISOString() },
     pollMs: POLL,
     held,
-    present: over.present ?? (() => true),
-    lists: [{ list: "mail", said: "Mail", order: 30, look }],
+    account: over.account ?? (() => CONNECTED),
+    warn: (line) => { warned.push(line) },
+    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", service: "Mail", look }],
   }).pipe(Scope.provide(scope)))
   return {
     lists,
     held,
     scope,
+    warned,
     read: (day = DAY) => Effect.runSync(sources[0]!.read(day)),
     source: () => sources[0]!,
     changes: () => changes,
@@ -65,9 +71,9 @@ const counted = (reading: () => AttentionReading) => {
 
 const ONE: AttentionReading = { items: [{ id: "a", label: "worktop quote" }] }
 
-test("the list is handed in under its own name, heading and order", async () => {
+test("the list is handed in under its own name, heading, order and the address of the whole list", async () => {
   const b = await bench(counted(() => ONE).look)
-  expect(b.source()).toMatchObject({ list: "mail", said: "Mail", order: 30 })
+  expect(b.source()).toMatchObject({ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/" })
 })
 
 test("a read answers what is held at once; one younger than poll calls nothing", async () => {
@@ -127,7 +133,7 @@ test("changed is said only when a reading moved", async () => {
   expect(c.looks()).toBe(3)
 })
 
-test("a refusal keeps the last reading; with none, the list is one notice line in its words", async () => {
+test("a refusal keeps the last reading; with none, the list is one notice line saying what to do, for the person", async () => {
   let refuse = true
   let looks = 0
   const b = await bench(() => Effect.suspend(() => {
@@ -136,7 +142,8 @@ test("a refusal keeps the last reading; with none, the list is one notice line i
   }))
   b.read()
   await Effect.runPromise(until(() => b.changes() === 1))
-  expect(b.read()).toEqual(refusedReading("Google could not be reached: offline"))
+  expect(b.read()).toEqual({ items: [unreadLine("Mail", "wait")] })
+  expect(unreadLine("Mail", "wait").label).toBe("olai could not read your mail just now, and tries again by itself.")
   b.pass(POLL)
   refuse = false
   b.read()
@@ -151,6 +158,60 @@ test("a refusal keeps the last reading; with none, the list is one notice line i
   expect(b.changes()).toBe(2)
 })
 
+test("a refusal's line names the person's mend, never an agent's instruction", async () => {
+  const lineFor = async (refused: Refused, account: Account = CONNECTED) => {
+    const b = await bench(() => Effect.fail(refused), { account: () => account })
+    b.read()
+    await Effect.runPromise(until(() => b.changes() === 1))
+    return b.read().items[0]!.label
+  }
+  expect(await lineFor(new Refused(SAID.asked, "all", "q-1"))).toBe(UNREAD.answer("mail"))
+  expect(await lineFor(new Refused(SAID.expired))).toBe(UNREAD.reconnect("mail"))
+  expect(await lineFor(new Refused("Google stopped accepting olai's sign-in."), { ...CONNECTED, status: "fault", retrying: false })).toBe(UNREAD.reconnect("mail"))
+  for (const said of Object.values(UNREAD).map((one) => one("mail"))) {
+    expect(said).not.toContain("end your turn")
+    expect(said).not.toContain("same call")
+  }
+})
+
+test("once the account heals, the list looks again at once, whatever poll says", async () => {
+  let refuse = true
+  let looks = 0
+  const b = await bench(() => Effect.suspend(() => {
+    looks++
+    return refuse ? Effect.fail(new Refused("Google could not be reached: offline")) : Effect.succeed(ONE)
+  }))
+  b.read()
+  await Effect.runPromise(until(() => b.changes() === 1))
+  refuse = false
+  await Effect.runPromise(b.lists.changed)
+  b.read()
+  await Effect.runPromise(until(() => b.changes() === 3))
+  expect(b.read()).toEqual(ONE)
+  expect(looks).toBe(2)
+})
+
+test("a look that dies is warned of once, and the next look still runs", async () => {
+  let dies = true
+  let looks = 0
+  const b = await bench(() => Effect.suspend(() => {
+    looks++
+    return dies ? Effect.die(new RangeError("Invalid Date")) : Effect.succeed(ONE)
+  }))
+  b.read()
+  await Effect.runPromise(until(() => looks === 1))
+  b.pass(POLL)
+  b.read()
+  await Effect.runPromise(until(() => looks === 2))
+  dies = false
+  b.pass(POLL)
+  b.read()
+  await Effect.runPromise(until(() => b.changes() === 1))
+  expect(b.read()).toEqual(ONE)
+  expect(b.warned).toHaveLength(1)
+  expect(b.warned[0]).toContain("RangeError: Invalid Date")
+})
+
 test("a read answers while Google never does", async () => {
   let looks = 0
   const b = await bench(() => Effect.andThen(Effect.sync(() => { looks++ }), Effect.never))
@@ -163,7 +224,7 @@ test("a read answers while Google never does", async () => {
 
 test("with no account, a read holds nothing and wakes nothing", async () => {
   const c = counted(() => ONE)
-  const b = await bench(c.look, { present: () => false })
+  const b = await bench(c.look, { account: () => GOOGLE_UNCONNECTED })
   expect(b.read()).toEqual({ items: [] })
   for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
   expect(c.looks()).toBe(0)

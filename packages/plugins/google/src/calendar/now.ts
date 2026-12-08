@@ -24,6 +24,8 @@ export const NOW_CALENDAR = "google_now_calendar"
 export const EVENTS_PAGE = 50
 /** The list's last line when the week holds more events than that. */
 export const MORE_EVENTS = "More events this week are in Google Calendar"
+/** Google Calendar's week, which the list's last line opens. */
+export const WEEK_PAGE = "https://calendar.google.com/calendar/r/week"
 
 /** An event as Google answers it. */
 type Event = Readonly<Record<string, unknown>>
@@ -34,11 +36,13 @@ const text = (value: unknown): string | undefined => typeof value === "string" &
 const whoOf = (person: unknown): string | undefined =>
   isRecord(person) ? text(person["displayName"]) ?? text(person["email"]) : undefined
 
-/** `day` and the day seven days after it, both `YYYY-MM-DD`. */
-export const weekOf = (day: string): { readonly start: string; readonly end: string } => ({
-  start: `${day}T00:00:00`,
-  end: `${new Date(Date.parse(`${day}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10)}T00:00:00`,
-})
+/** `day` and the day seven days after it, both `YYYY-MM-DD`, or `undefined`
+ *  for text that is no day, such as `2026-13-45`. */
+export const weekOf = (day: string): { readonly start: string; readonly end: string } | undefined => {
+  const midnight = Date.parse(`${day}T00:00:00Z`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return undefined
+  return { start: `${day}T00:00:00`, end: `${new Date(midnight + 7 * 86_400_000).toISOString().slice(0, 10)}T00:00:00` }
+}
 
 /** The person's own guest entry, still waiting on their answer. */
 const unanswered = (event: Event): boolean =>
@@ -87,12 +91,17 @@ const lineOf = (event: Event): ReadonlyArray<AttentionItem> => {
   }]
 }
 
+/** A look for a day that is no day: Google is asked nothing. */
+const NO_DAY: AttentionReading = { items: [] }
+
 export const calendarLook = (deps: { readonly google: Pick<Google, "call"> }) =>
 (day: string): Effect.Effect<AttentionReading, Refused> => {
   const week = weekOf(day)
+  if (week === undefined) return Effect.succeed(NO_DAY)
   return Effect.map(
     deps.google.call({
       tool: NOW_CALENDAR,
+      look: NOW_CALENDAR,
       host: calendar.host,
       name: "list_events",
       arguments: { startTime: week.start, endTime: week.end, orderBy: "startTime", pageSize: EVENTS_PAGE },

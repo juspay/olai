@@ -14,21 +14,23 @@
  * ONE REFRESH AT A TIME, on one fiber forked on the activation's scope: a stop
  * interrupts it and the request it is waiting on. Google refusing, or out of
  * reach, leaves the last reading standing; with none, the list is one `notice`
- * line in the refusal's own words.
+ * line saying, for the person, what to do ({@link unreadLine}). A look that
+ * dies is warned of once and leaves the fiber standing for the next one.
  *
  * WHAT IS HELD BELONGS TO THE CONNECTION (`./connection.ts`): each list's
  * reading lives in the activation's `Held`, so Disconnect or a new connection
  * forgets it with the labels and the questions. A refresh still running for
  * the old connection writes into what was forgotten, never into the new one.
- * {@link NowLists.changed} then says every list changed and wakes the fiber,
- * as it does when an account arrives or leaves.
+ * {@link NowLists.changed} then says every list changed and looks again at
+ * once, as it does when the account comes, goes, breaks or heals.
  */
 
-import type { Attention, AttentionReading, Clock } from "@olai/plugin-api/services"
+import type { Attention, AttentionItem, AttentionReading, Clock } from "@olai/plugin-api/services"
 import { Effect, Queue, type Scope } from "effect"
 
 import type { Held } from "./connection.ts"
-import type { Refused } from "./questions.ts"
+import { type Mend, mendOf, type Refused } from "./questions.ts"
+import type { Account } from "./wire.ts"
 
 /** One list Google hands Now. */
 export interface NowList {
@@ -36,6 +38,10 @@ export interface NowList {
   readonly list: string
   readonly said: string
   readonly order: number
+  /** Where the whole list is: the address the list's last line opens. */
+  readonly href: string
+  /** The service the list reads, in the words a refusal names it with (`Mail`). */
+  readonly service: string
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It never
    *  waits on the person. */
   readonly look: (day: string) => Effect.Effect<AttentionReading, Refused>
@@ -43,8 +49,9 @@ export interface NowList {
 
 export interface NowLists {
   /** What the lists read may have moved with no look of theirs: the
-   *  connection changed and its readings were forgotten, or an account came
-   *  or went. Says every list changed, and looks again. */
+   *  connection changed and its readings were forgotten, or the account came,
+   *  went, broke or healed. Says every list changed, and looks again whatever
+   *  `poll` says. */
   readonly changed: Effect.Effect<void>
 }
 
@@ -59,8 +66,18 @@ interface Standing {
 
 const NOTHING: AttentionReading = { items: [] }
 
-/** A refusal with no reading to keep: one `notice` line in its words. */
-export const refusedReading = (reason: string): AttentionReading => ({ items: [{ id: "refused", label: reason, tone: "notice" }] })
+/** WHAT A LIST THAT COULD NOT BE READ SAYS, to the person and so to the agent
+ *  that sorts the page: what happened, and what to do about it. */
+export const UNREAD: Readonly<Record<Mend, (what: string) => string>> = {
+  answer: (what) => `Google asks before olai reads your ${what}: answer it on the Google line.`,
+  reconnect: (what) => `olai could not read your ${what}: press Reconnect on the Google line in the Plugins panel.`,
+  wait: (what) => `olai could not read your ${what} just now, and tries again by itself.`,
+}
+
+/** A list that could not be read and holds no earlier reading: one `notice`
+ *  line in {@link UNREAD}'s words. */
+export const unreadLine = (said: string, mend: Mend): AttentionItem =>
+  ({ id: "unread", label: UNREAD[mend](said.toLowerCase()), tone: "notice" })
 
 export const nowLists = (deps: {
   readonly attention: Pick<Attention, "register">
@@ -68,20 +85,24 @@ export const nowLists = (deps: {
   /** The `poll` setting: the youngest a reading is asked for again. */
   readonly pollMs: number
   readonly held: Held
-  /** Whether an account is connected at all, working or not. */
-  readonly present: () => boolean
+  /** The account as the line reads it: absent is no lines and no call. */
+  readonly account: () => Account
+  readonly warn: (line: string) => void
   readonly lists: ReadonlyArray<NowList>
 }): Effect.Effect<NowLists, never, Scope.Scope> =>
   Effect.gen(function*() {
-    const { attention, clock, pollMs, held, present } = deps
+    const { attention, clock, pollMs, held, account, warn } = deps
     const wakes = yield* Queue.sliding<void>(1)
     const wake = Queue.offer(wakes, undefined)
     const millis = (): number => Date.parse(clock.now())
+    const present = (): boolean => account().status !== "absent"
 
     const lanes = yield* Effect.forEach(deps.lists, (list) =>
       Effect.gen(function*() {
         /** The day the page last asked for: the page's, not the account's. */
         let wanted: string | null = null
+        /** Whether the last look died and was warned of. */
+        let warned = false
         const standing = (): Standing => held.get(`now.${list.list}`, (): Standing => ({ reading: null, day: null, tried: null }))
         const stale = (day: string): boolean => {
           const now = standing()
@@ -91,6 +112,7 @@ export const nowLists = (deps: {
           list: list.list,
           said: list.said,
           order: list.order,
+          href: list.href,
           read: (day) =>
             Effect.suspend(() => {
               if (!present()) return Effect.succeed(NOTHING)
@@ -106,18 +128,33 @@ export const nowLists = (deps: {
           // changes meanwhile has a standing of its own.
           const mine = standing()
           mine.tried = millis()
-          return Effect.flatMap(Effect.result(list.look(day)), (answer) => {
-            const next = answer._tag === "Success" ? answer.success : mine.reading ?? refusedReading(answer.failure.reason)
-            const moved = JSON.stringify(next) !== JSON.stringify(mine.reading)
-            mine.reading = next
-            mine.day = day
-            return moved && standing() === mine ? changed : Effect.void
-          })
+          return Effect.result(list.look(day)).pipe(
+            Effect.flatMap((answer) => {
+              warned = false
+              const next = answer._tag === "Success"
+                ? answer.success
+                : mine.reading ?? { items: [unreadLine(list.said, mendOf(answer.failure, account(), list.service))] }
+              const moved = JSON.stringify(next) !== JSON.stringify(mine.reading)
+              mine.reading = next
+              mine.day = day
+              return moved && standing() === mine ? changed : Effect.void
+            }),
+            // A LOOK THAT DIES is a bug, said once, and the fiber stays for the
+            // next look; what was read before stands.
+            Effect.catchDefect((defect) =>
+              Effect.sync(() => {
+                if (warned) return
+                warned = true
+                warn(`google: Now's ${list.said} list failed to read; it tries again next time: ${String(defect)}`)
+              })
+            ),
+          )
         })
-        return { refresh, changed }
+        const again = Effect.andThen(Effect.sync(() => { standing().tried = null }), changed)
+        return { refresh, again }
       }))
 
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(wakes), Effect.forEach(lanes, (lane) => lane.refresh, { discard: true }))))
 
-    return { changed: Effect.andThen(Effect.forEach(lanes, (lane) => lane.changed, { discard: true }), wake) }
+    return { changed: Effect.andThen(Effect.forEach(lanes, (lane) => lane.again, { discard: true }), wake) }
   })
