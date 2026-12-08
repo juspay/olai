@@ -14,7 +14,7 @@ import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
 import { isRecord } from "../json.ts"
-import type { Google, Refused } from "../questions.ts"
+import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
 import { calendar } from "./index.ts"
 import { READ_EVENTS } from "./tools.ts"
 
@@ -94,12 +94,16 @@ const lineOf = (event: Event): ReadonlyArray<AttentionItem> => {
 /** A look for a day that is no day: Google is asked nothing. */
 const NO_DAY: AttentionReading = { items: [] }
 
-export const calendarLook = (deps: { readonly google: Pick<Google, "call"> }) =>
+export const calendarLook = (deps: {
+  readonly google: Pick<Google, "call" | "fate" | "leave">
+  /** The question the week's call last met, this connection's own. */
+  readonly held: () => Met
+}) =>
 (day: string): Effect.Effect<AttentionReading, Refused> => {
   const week = weekOf(day)
   if (week === undefined) return Effect.succeed(NO_DAY)
   return Effect.map(
-    deps.google.call({
+    metAgain(deps.google, NOW_CALENDAR, deps.held())(deps.google.call({
       tool: NOW_CALENDAR,
       look: NOW_CALENDAR,
       host: calendar.host,
@@ -107,7 +111,7 @@ export const calendarLook = (deps: { readonly google: Pick<Google, "call"> }) =>
       arguments: { startTime: week.start, endTime: week.end, orderBy: "startTime", pageSize: EVENTS_PAGE },
       accepts: READ_EVENTS,
       service: calendar.label,
-    }),
+    })),
     (found) => ({
       items: (Array.isArray(found["events"]) ? found["events"] : []).filter(isRecord).flatMap(lineOf),
       ...(typeof found["nextPageToken"] === "string" ? { rest: MORE_EVENTS } : {}),

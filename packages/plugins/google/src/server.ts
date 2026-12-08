@@ -39,7 +39,7 @@ import { openSaved } from "./saved.ts"
 import { openMemory } from "./local.ts"
 import { googleOf } from "./oauth.ts"
 import { fetchPost as post } from "./post.ts"
-import { makeGoogle, type Refused } from "./questions.ts"
+import { makeGoogle, type Met, type Refused } from "./questions.ts"
 import { googleRoute } from "./route.ts"
 import { permissionsOf, servicesFor } from "./services.ts"
 import { Config, pollMillis } from "./settings.ts"
@@ -152,7 +152,10 @@ export default definePlugin({
           }]
           : []),
         ...(services.includes(calendar)
-          ? [{ list: "calendar", said: "Calendar", order: 40, href: WEEK_PAGE, service: calendar.label, look: calendarLook({ google: calls }) }]
+          ? [{
+            list: "calendar", said: "Calendar", order: 40, href: WEEK_PAGE, service: calendar.label,
+            look: calendarLook({ google: calls, held: () => held.get("now.calendar.held", (): Met => ({ question: null })) }),
+          }]
           : []),
       ]
       : []

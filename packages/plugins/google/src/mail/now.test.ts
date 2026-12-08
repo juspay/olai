@@ -305,6 +305,18 @@ test("Google asking about the inbox search itself: Mail is one line saying to an
   expect(one.fake.calls()).toEqual({ search_threads: 1 })
 })
 
+test("the inbox search's question, once dismissed, is left by the next look and leaves no record", async () => {
+  const b = await bench()
+  b.one.fake.gmail.askOnEverySearch()
+  await expect(b.look()).rejects.toBeDefined()
+  const dismissed = b.held.searched.question!
+  await Effect.runPromise(b.one.google.dismiss(dismissed))
+  expect(b.one.google.fate(dismissed)).toBe("dismissed")
+  await expect(b.look()).rejects.toBeDefined()
+  expect(b.held.searched.question).not.toBe(dismissed)
+  expect(b.one.google.fate(dismissed)).toBe("gone")
+})
+
 test("Google out of reach keeps the last reading on Now", async () => {
   const one = await connect()
   const now = await onNow(one)

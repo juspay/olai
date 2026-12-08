@@ -128,7 +128,9 @@ export const nowLists = (deps: {
           // changes meanwhile has a standing of its own.
           const mine = standing()
           mine.tried = millis()
-          return Effect.result(list.look(day)).pipe(
+          // The look is called inside the guarded effect: one that throws as it
+          // is called is the same bug as one that dies while it runs.
+          return Effect.result(Effect.suspend(() => list.look(day))).pipe(
             Effect.flatMap((answer) => {
               warned = false
               const next = answer._tag === "Success"

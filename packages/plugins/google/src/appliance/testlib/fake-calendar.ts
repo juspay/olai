@@ -121,12 +121,15 @@ export interface FakeCalendar {
   /** Put one more event on a calendar (the primary one by default), as
    *  somebody else's invitation or another device's entry arriving. */
   readonly add: (event: FakeEvent, calendar?: string) => void
+  /** Google asks before every listing of events, as its own rules may. */
+  readonly askOnEveryList: () => void
 }
 
 export const makeCalendar = (): FakeCalendar => {
   const calendars = seedEvents()
   const notified: Notified[] = []
   let created = 0
+  let askList = false
 
   const listOf = (calendar: unknown): FakeEvent[] | undefined => calendars.get(text(calendar) ?? PRIMARY)
   const others = (event: FakeEvent): ReadonlyArray<string> => (event.attendees ?? []).filter((one) => one.self !== true).map((one) => one.email)
@@ -145,6 +148,7 @@ export const makeCalendar = (): FakeCalendar => {
     list_events: {
       accepts: EVENTS_READ,
       plan: (args) => ({
+        ...(askList ? { ask: { message: "**List your events**", verb: "to list your events" } } : {}),
         run: () => {
           const list = listOf(args["calendarId"])
           if (list === undefined) return { error: "Not Found: no such calendar." }
@@ -306,6 +310,9 @@ export const makeCalendar = (): FakeCalendar => {
     notified: (): ReadonlyArray<Notified> => notified,
     add: (event: FakeEvent, calendar: string = PRIMARY) => {
       calendars.get(calendar)?.push(event)
+    },
+    askOnEveryList: () => {
+      askList = true
     },
   }
 }

@@ -212,6 +212,28 @@ test("a look that dies is warned of once, and the next look still runs", async (
   expect(b.warned[0]).toContain("RangeError: Invalid Date")
 })
 
+test("a look that throws as it is called is warned of once, and the next look still runs", async () => {
+  let throws = true
+  let looks = 0
+  const b = await bench(() => {
+    looks++
+    if (throws) throw new RangeError("Invalid time value")
+    return Effect.succeed(ONE)
+  })
+  b.read()
+  await Effect.runPromise(until(() => looks === 1))
+  b.pass(POLL)
+  b.read()
+  await Effect.runPromise(until(() => looks === 2))
+  throws = false
+  b.pass(POLL)
+  b.read()
+  await Effect.runPromise(until(() => b.changes() === 1))
+  expect(b.read()).toEqual(ONE)
+  expect(b.warned).toHaveLength(1)
+  expect(b.warned[0]).toContain("RangeError: Invalid time value")
+})
+
 test("a read answers while Google never does", async () => {
   let looks = 0
   const b = await bench(() => Effect.andThen(Effect.sync(() => { looks++ }), Effect.never))

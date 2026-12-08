@@ -226,6 +226,31 @@ export interface Google {
   readonly leave: (look: string, id: string) => void
 }
 
+/** WHAT A LOOK HOLDS OF ITS QUESTION ABOUT A CALL IT MAKES ON EVERY LOOK (a
+ *  list's search, a week's events), one per connection. */
+export interface Met {
+  question: string | null
+}
+
+/** A CALL A LOOK MAKES ON EVERY LOOK, which leaves the question it last met
+ *  once that question is settled: carried, dismissed or gone. Without it, the
+ *  record of how the question went ({@link Google.fate}) would stay until the
+ *  connection changed. A question still on the line is left later. */
+export const metAgain = (google: Pick<Google, "fate" | "leave">, look: string, met: Met) =>
+<A>(call: Effect.Effect<A, Refused>): Effect.Effect<A, Refused> => {
+  const meeting = (next: string | null) =>
+    Effect.sync(() => {
+      const last = met.question
+      if (last !== null && last !== next) {
+        const fate = google.fate(last)
+        if (fate === "waiting" || fate === "chosen") return
+        google.leave(look, last)
+      }
+      met.question = next
+    })
+  return call.pipe(Effect.tap(() => meeting(null)), Effect.tapError((refused) => meeting(refused.question ?? null)))
+}
+
 /** The same JSON whatever order the keys were written in. */
 const canonical = (value: unknown): string =>
   JSON.stringify(value, (_key, held: unknown) =>

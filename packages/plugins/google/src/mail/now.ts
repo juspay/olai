@@ -38,7 +38,7 @@ import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
 import { isRecord } from "../json.ts"
-import type { Google, Refused } from "../questions.ts"
+import { type Google, type Met, metAgain, type Refused } from "../questions.ts"
 import { arrivalsOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
@@ -68,9 +68,11 @@ export interface MailHeld {
   asked: { readonly id: string; readonly thread: string } | null
   /** Asking ended for this connection: no text is read any more. */
   stopped: boolean
+  /** The question the inbox search last met. */
+  readonly searched: Met
 }
 
-export const mailHeld = (): MailHeld => ({ texts: new Map(), asked: null, stopped: false })
+export const mailHeld = (): MailHeld => ({ texts: new Map(), asked: null, stopped: false, searched: { question: null } })
 
 /** Gmail's own page of a thread, under the connected address. */
 export const threadPage = (address: string | undefined, thread: string): string =>
@@ -122,7 +124,7 @@ export const mailLook = (deps: {
         return true
       })
 
-    const found = yield* ask("search_threads", { query: "in:inbox is:unread", pageSize: MAIL_PAGE })
+    const found = yield* metAgain(google, NOW_MAIL, mine.searched)(ask("search_threads", { query: "in:inbox is:unread", pageSize: MAIL_PAGE }))
     const threads = [...arrivalsOf(found)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAIL_PAGE)
     const dateOf = new Map(threads.map((one) => [one.id, one.date]))
     for (const id of mine.texts.keys()) if (!dateOf.has(id)) mine.texts.delete(id)

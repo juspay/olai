@@ -9,6 +9,7 @@ import { Effect } from "effect"
 
 import type { FakeEvent } from "../appliance/testlib/fake-calendar.ts"
 import { session, type Session } from "../google.testlib.ts"
+import type { Met } from "../questions.ts"
 import { calendarLook, MORE_EVENTS, weekOf } from "./now.ts"
 
 const opened: Session[] = []
@@ -22,8 +23,9 @@ const ME = "alice@olai.example.com"
 const bench = async () => {
   const one = await session()
   opened.push(one)
-  const look = calendarLook({ google: one.google })
-  return { one, look: (day: string) => Effect.runPromise(look(day)) }
+  const met: Met = { question: null }
+  const look = calendarLook({ google: one.google, held: () => met })
+  return { one, met, raw: look, look: (day: string) => Effect.runPromise(look(day)) }
 }
 
 /** An event of alice's own at a local time. */
@@ -41,6 +43,25 @@ test("a day that is no day asks Google nothing", async () => {
   const b = await bench()
   for (const day of ["2026-13-45", "2026-02-30", "someday"]) expect(await b.look(day)).toEqual({ items: [] })
   expect(b.one.fake.calls()).toEqual({})
+})
+
+test("the week's question, once dismissed or carried, is left by the next look and leaves no record", async () => {
+  const b = await bench()
+  b.one.fake.calendar.askOnEveryList()
+  const first = await Effect.runPromise(Effect.flip(b.raw("2026-08-12")))
+  const dismissed = first.question!
+  expect(b.one.google.fate(dismissed)).toBe("waiting")
+  await Effect.runPromise(b.one.google.dismiss(dismissed))
+  expect(b.one.google.fate(dismissed)).toBe("dismissed")
+  const second = await Effect.runPromise(Effect.flip(b.raw("2026-08-12")))
+  const carried = second.question!
+  expect(carried).not.toBe(dismissed)
+  expect(b.one.google.fate(dismissed)).toBe("gone")
+  await Effect.runPromise(b.one.google.answer(carried, "ALLOW_ONCE"))
+  expect((await b.look("2026-08-12")).items.length).toBeGreaterThan(0)
+  expect(b.met.question).toBeNull()
+  expect(b.one.google.fate(carried)).toBe("gone")
+  expect(b.one.google.current()).toEqual([])
 })
 
 test("the asked day and the six after, in time order, and nothing either side", async () => {
