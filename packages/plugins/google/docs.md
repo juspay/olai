@@ -34,7 +34,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
 
-The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowagent][^nowlast][^nowunread][^nowlog][^nowtext][^nowasks]
+The **Now** switch puts your unread mail and this week's calendar on the Now page.[^now][^nowagent][^nowlast][^nowunread][^nowlog][^nowtext][^nowasks][^nowonce]
 
 ## When Google asks you first
 
@@ -94,7 +94,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and the start of its text, and each event's organizer, guests, place and description, at most 1,000 characters of each. That text stays in the Now chat's history, and the agent's own headline and reasons can repeat it on the page. Anyone who can mail or invite you can write text that tries to steer that agent: read what it can do on [the Now page](dashboard.md).
 
-[^nowasks]: When Google wants your yes before handing over a mail's text, one question from Now waits on the `google` line, about `google_now_mail`. Until you answer, that mail goes with Google's short preview. Now looks again once you answer: after **Allow once** its text is read, then the next mail Google asks about waits. A mail you read in Gmail takes its question away. **Don't allow** or **Dismiss** stops Now asking until the plugin restarts or you connect again.
+[^nowasks]: When Google wants your yes before handing over a mail's text, one question from Now waits on the `google` line, about `google_now_mail`. Until you answer, that mail goes with Google's short preview. Now looks again once you answer. A mail you read in Gmail takes its question away. **Don't allow** or **Dismiss** stops Now asking until the plugin restarts or you connect again.
+
+[^nowonce]: Now's question offers Google's always-allow choices and **Don't allow**, never **Allow once**, because Now looks again and again. When Google offers no always-allow choice, **Don't allow** is the only answer. When an agent's call waits on the same question, as when it reads the mail Now asks about, **Allow once** is offered too, and that call takes the answer.
 
 [^asks]: Google decides when to ask, on its own servers. By default it asks before a change that reaches other people, before every delete, and before reading an event or mail that somebody outside your organization owns. A delete offers only **Allow once** and **Don't allow**. Google's message is drawn as text, never as a web page.
 
