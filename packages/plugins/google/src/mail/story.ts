@@ -68,6 +68,10 @@ export const mailStory = (word: string, reply: Record<string, unknown>): Story |
       const to = strings(reply["toRecipients"])
       return { kind: word, text: [word === "mail_draft" ? "drafted" : "draft changed", subject, to.length > 0 ? `to ${to.join(", ")}` : ""].filter(Boolean).join(" · ") }
     }
+    case "mail_drafts": {
+      const drafts = reply["drafts"]
+      return Array.isArray(drafts) ? { kind: word, text: plural(drafts.length, "draft") } : null
+    }
     case "mail_inbox":
     case "mail_search": {
       const threads = reply["threads"]

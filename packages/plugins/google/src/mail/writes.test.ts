@@ -13,6 +13,7 @@ import { afterEach, expect, test } from "bun:test"
 import { storyOf } from "../browser/story.ts"
 import { refusal, reply, type Session, toolCaller } from "../google.testlib.ts"
 import { notGranted, SAID } from "../calls.ts"
+import { fetchPost, type Poster } from "../post.ts"
 import { mail } from "./index.ts"
 import { MODIFY } from "./tools.ts"
 
@@ -31,13 +32,13 @@ const neverSent = (one: Session) => {
   expect([calls["send_message"], calls["reply"], calls["forward"]]).toEqual([undefined, undefined, undefined])
 }
 
-test("Mail's tools are the fifteen, and the ten writes are the mutating ones", async () => {
+test("Mail's tools are the sixteen, and the ten writes are the mutating ones", async () => {
   const { tools } = await caller(asMail)
   expect(tools.filter((each) => each.kind === "surface" && each.mutates).map((each) => each.name)).toEqual([
     "mail_archive", "mail_trash", "mail_untrash", "mail_label", "mail_read", "mail_bulk", "mail_draft", "mail_draft_update",
     "mail_label_create", "mail_label_update",
   ])
-  expect(tools).toHaveLength(15)
+  expect(tools).toHaveLength(16)
 })
 
 test("archive, label, mark read and restore ask nothing and leave exactly the labels expected", async () => {
@@ -74,6 +75,20 @@ test("Trash moves the thread at once, answered Allow once, and offers no always-
   expect(one.fake.answers()).toEqual([{ tool: "trash_thread", choice: "ALLOW_ONCE" }])
   reply(await call("mail_untrash", { thread: "t-delivery" }))
   expect(labelsOf(one, "t-delivery")).toEqual(["INBOX"])
+  expect(one.fake.calls()).toMatchObject({ trash_thread: 2, untrash_thread: 1, label_thread: 1 })
+})
+
+test("a restore whose second call fails says the thread left Trash but did not reach the inbox", async () => {
+  const failing: Poster = (request, signal) =>
+    request.body.includes('"name":"label_thread"')
+      ? Promise.resolve({ status: 500, type: "application/json", body: JSON.stringify({ error: { code: 500, message: "the inbox label was refused" } }) })
+      : fetchPost(request, signal)
+  const { one, call } = await caller({ ...asMail, post: () => failing })
+  reply(await call("mail_trash", { thread: "t-delivery" }))
+  expect(labelsOf(one, "t-delivery")).toEqual(["TRASH"])
+  expect(refusal(await call("mail_untrash", { thread: "t-delivery" }))).toBe("the thread left Trash, but adding INBOX failed, so it did not reach the inbox: Google answered HTTP 500: the inbox label was refused")
+  expect(labelsOf(one, "t-delivery")).toEqual([])
+  expect(one.fake.calls()).toMatchObject({ trash_thread: 2, untrash_thread: 1 })
 })
 
 test("Trash for two threads moves both, each on its own answer", async () => {

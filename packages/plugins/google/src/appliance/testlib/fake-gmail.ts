@@ -168,6 +168,22 @@ export interface FakeDraft {
   readonly attachments: ReadonlyArray<{ readonly filename: string; readonly mimeType: string; readonly bytes: Uint8Array }>
 }
 
+/** Does a draft match one term of a Gmail query: `subject:`, `to:`, `cc:`,
+ *  `bcc:`, `has:attachment`, or words in its subject and body. */
+const draftMatches = (draft: FakeDraft, term: string): boolean => {
+  if (term.startsWith("-")) return !draftMatches(draft, term.slice(1))
+  const [key, value] = term.includes(":") ? [term.slice(0, term.indexOf(":")), term.slice(term.indexOf(":") + 1)] : ["", term]
+  switch (key.toLowerCase()) {
+    case "subject": return draft.subject.toLowerCase().includes(value.toLowerCase())
+    case "to": return draft.to.some((one) => one.toLowerCase().includes(value.toLowerCase()))
+    case "cc": return draft.cc.some((one) => one.toLowerCase().includes(value.toLowerCase()))
+    case "bcc": return draft.bcc.some((one) => one.toLowerCase().includes(value.toLowerCase()))
+    case "from": return ME.toLowerCase().includes(value.toLowerCase())
+    case "has": return value.toLowerCase() === "attachment" && draft.attachments.length > 0
+    default: return [draft.subject, draft.body, ...draft.to, ...draft.cc, ...draft.bcc].join(" ").toLowerCase().includes(term.toLowerCase())
+  }
+}
+
 export interface FakeGmail {
   readonly tools: ToolTable
   readonly threads: () => ReadonlyArray<FakeThread>
@@ -196,6 +212,7 @@ export interface FakeGmail {
 const MODIFY_LABELS = ["https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.modify", "https://www.googleapis.com/auth/gmail.modify"]
 const TRASH_SCOPES = ["https://www.googleapis.com/auth/gmail.messages", "https://www.googleapis.com/auth/gmail.messages.delete", "https://www.googleapis.com/auth/gmail.modify"]
 const DRAFT_SCOPES = ["https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.create", "https://www.googleapis.com/auth/gmail.modify"]
+const LIST_DRAFT_SCOPES = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.compose", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.drafts", "https://www.googleapis.com/auth/gmail.drafts.readonly"]
 const LABEL_SCOPES = ["https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.labels.readonly", "https://www.googleapis.com/auth/gmail.metadata", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.readonly"]
 const CREATE_LABEL_SCOPES = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.labels.create", "https://www.googleapis.com/auth/gmail.modify"]
 const UPDATE_LABEL_SCOPES = ["https://mail.google.com/", "https://www.googleapis.com/auth/gmail.labels", "https://www.googleapis.com/auth/gmail.modify"]
@@ -407,7 +424,7 @@ export const makeGmail = (): FakeGmail => {
         const thread = threadOf(args)
         if (thread === undefined) return missing
         return { run: () => {
-          thread.labelIds = [...thread.labelIds.filter((id) => id !== "TRASH"), ...thread.labelIds.includes("INBOX") ? [] : ["INBOX"]]
+          thread.labelIds = thread.labelIds.filter((id) => id !== "TRASH")
           return { output: {} }
         } }
       },
@@ -438,6 +455,27 @@ export const makeGmail = (): FakeGmail => {
           return { output: draftOutput(draft) }
         } }
       },
+    },
+    list_drafts: {
+      accepts: LIST_DRAFT_SCOPES,
+      plan: (args) => ({
+        run: () => {
+          const terms = (text(args["query"]) ?? "").split(/\s+/).filter(Boolean)
+          const matching = drafts.filter((draft) => terms.every((term) => draftMatches(draft, term)))
+          const size = Math.min(typeof args["pageSize"] === "number" ? args["pageSize"] : 20, 50)
+          const from = Number(text(args["pageToken"]) ?? "0") || 0
+          const slice = matching.slice(from, from + size)
+          const full = args["view"] === "DRAFT_VIEW_FULL"
+          return { output: {
+            drafts: slice.map((draft) => ({
+              id: draft.id, threadId: draft.threadId, toRecipients: draft.to, ccRecipients: draft.cc, bccRecipients: draft.bcc,
+              date: "2026-08-12T10:00:00Z",
+              ...(full ? { subject: draft.subject, plaintextBody: draft.body } : {}),
+            })),
+            ...(from + size < matching.length ? { nextPageToken: String(from + size) } : {}),
+          } }
+        },
+      }),
     },
     send_message: never,
     reply: never,

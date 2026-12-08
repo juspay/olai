@@ -15,7 +15,7 @@ import { Effect, Semaphore } from "effect"
 import { isRecord } from "../json.ts"
 import { Refused, type Result } from "../calls.ts"
 import type { ToolContext } from "../service.ts"
-import { MODIFY } from "./tools.ts"
+import { DRAFT_READ, MODIFY } from "./tools.ts"
 
 const scope = (word: string) => `https://www.googleapis.com/auth/gmail.${word}`
 
@@ -29,7 +29,7 @@ export const ACCEPTS = {
   messageLabel: ["https://mail.google.com/", scope("messages"), scope("messages.modify"), MODIFY],
   trash: [scope("messages"), scope("messages.delete"), MODIFY],
   draft: [scope("compose"), scope("drafts"), scope("drafts.create"), MODIFY],
-  drafts: ["https://mail.google.com/", MODIFY, scope("compose"), scope("readonly"), scope("drafts"), scope("drafts.readonly")],
+  drafts: DRAFT_READ,
   update: [scope("compose"), scope("drafts"), MODIFY],
 } as const
 

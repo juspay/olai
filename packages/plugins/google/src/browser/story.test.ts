@@ -29,6 +29,8 @@ test("a write says what it did to which event, and when", () => {
 test("a label read, made, renamed and recoloured has one line each", () => {
   expect(storyOf({ google: "mail_labels", labels: [{ labelId: "INBOX" }, { labelId: "Label_1" }] }))
     .toEqual({ kind: "mail_labels", text: "2 labels" })
+  expect(storyOf({ google: "mail_drafts", drafts: [{ id: "d-1" }, { id: "d-2" }] }))
+    .toEqual({ kind: "mail_drafts", text: "2 drafts" })
   expect(storyOf({ google: "mail_label_create", created: true, name: "paid" }))
     .toEqual({ kind: "mail_label_create", text: "made label · paid" })
   expect(storyOf({ google: "mail_label_create", created: false, name: "paid" }))

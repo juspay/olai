@@ -59,11 +59,19 @@ const settled = (plan: Plan, thread: Standing): boolean =>
     : plan.add.every((id) => ids.includes(id)) && !plan.remove.some((id) => ids.includes(id))
   )
 
-/** The Gmail calls a plan makes for one thread: one, or two when a label write both adds and removes. */
+/** The Gmail calls a plan makes for one thread: one, or two when a label write both adds and removes, and two for a restore. */
 const send = (context: ToolContext, plan: Plan, thread: string): Effect.Effect<void, Refused> =>
   Effect.gen(function*() {
     if (plan.action === "trash") return yield* Effect.asVoid(gmail(context, "trash_thread", { threadId: thread }, ACCEPTS.trash))
-    if (plan.action === "untrash") return yield* Effect.asVoid(gmail(context, "untrash_thread", { threadId: thread }, ACCEPTS.trash))
+    if (plan.action === "untrash") {
+      yield* gmail(context, "untrash_thread", { threadId: thread }, ACCEPTS.trash)
+      // Google's untrash_thread page: leaving Trash is not returning to the inbox.
+      yield* Effect.mapError(
+        gmail(context, "label_thread", { threadId: thread, labelIds: ["INBOX"] }, ACCEPTS.label),
+        (refused) => new Refused(`the thread left Trash, but adding INBOX failed, so it did not reach the inbox: ${refused.reason}`, refused.about),
+      )
+      return
+    }
     if (plan.add.length > 0) yield* gmail(context, "label_thread", { threadId: thread, labelIds: plan.add }, ACCEPTS.label)
     if (plan.remove.length > 0) {
       yield* Effect.mapError(
@@ -111,7 +119,7 @@ const names = Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(Sch
 const NEVER = " Never deletes mail for good."
 const MANY = " For many threads use google_mail_bulk."
 
-export const BULK_DESCRIPTION = `Apply one action to up to ${BULK_LIMIT} threads in one call: archive, untrash (restore from Trash), read, unread or label. Name them by \`threads\` (ids, applied at once) or by \`query\` (a Gmail query). ` +
+export const BULK_DESCRIPTION = `Apply one action to up to ${BULK_LIMIT} threads in one call: archive, untrash (restore from Trash to the inbox), read, unread or label. Name them by \`threads\` (ids, applied at once) or by \`query\` (a Gmail query). ` +
   "A `query` call without `confirm` writes nothing: it answers how many threads it covers (`matched`), whether the query matches more (`more`), each covered thread with its subject, sender and snippet, and a `confirm` code. " +
   "Show that preview to the person; once they agree, call again with the same arguments plus `confirm`. If the matching threads changed in between, the call is refused and nothing is written. " +
   "A call that writes answers one row per thread, with its subject, its labels before the write, and an `outcome`: applied; unchanged (already in place, so not written); failed, with a `reason`; or skipped, because the run stopped on a failure that is not about one thread, which `stopped` names. " +
@@ -325,7 +333,7 @@ export const writeTools = [
   own({
     name: "mail_untrash",
     title: "Restore a mail thread from Trash",
-    description: "Restore a thread from Gmail's Trash." + NEVER + MANY,
+    description: "Restore a thread from Gmail's Trash to the inbox." + NEVER + MANY,
     schema: threadArgs,
     mutates: true,
     call: (input, context) => writeOne(context, "untrash", input.thread),
@@ -361,7 +369,7 @@ export const writeTools = [
     title: "Act on many mail threads",
     description: BULK_DESCRIPTION,
     schema: Schema.Struct({
-      action: Schema.Literals(["archive", "untrash", "read", "unread", "label"]).annotate({ description: "archive removes INBOX; untrash restores from Trash; read and unread mark; label adds `add` and removes `remove`." }),
+      action: Schema.Literals(["archive", "untrash", "read", "unread", "label"]).annotate({ description: "archive removes INBOX; untrash restores from Trash to the inbox; read and unread mark; label adds `add` and removes `remove`." }),
       threads: Schema.optionalKey(Schema.Array(threadId).check(Schema.isMinLength(1), Schema.isMaxLength(BULK_LIMIT)).annotate({ description: `Thread ids, 1 to ${BULK_LIMIT}; applied at once. Supply this or query.` })),
       query: Schema.optionalKey(Schema.String.check(Schema.isPattern(/\S/)).annotate({ description: "A Gmail query, passed as written. Supply this or threads." })),
       includeTrash: Schema.optionalKey(Schema.Boolean.annotate({ description: "With query only: include threads in Trash." })),
@@ -393,7 +401,7 @@ export const writeTools = [
     schema: Schema.Struct({
       ...draftFields,
       body: Schema.optionalKey(body),
-      draft: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)).annotate({ description: "The draft's id, from google_mail_draft." }),
+      draft: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)).annotate({ description: "The draft's id, from google_mail_draft or google_mail_drafts." }),
     }),
     mutates: true,
     call: draftUpdate,
