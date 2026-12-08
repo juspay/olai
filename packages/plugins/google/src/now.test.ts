@@ -1,23 +1,24 @@
 /**
- * GOOGLE'S LISTS ON NOW, THE HOLDING AND THE REFRESH — over a list whose look
- * the test controls, a door standing in for core's `Attention`, and a clock
- * the test moves. The last test is over the fake Google, to show that a stop
- * cuts the request a refresh is waiting on.
+ * GOOGLE'S LISTS ON NOW: EACH READ IS A LOOK — over a list whose look the test
+ * controls, a door standing in for core's `Attention`, and a clock the test
+ * moves. The last tests mount the lists behind core's own door, over the fake
+ * Google, to show that the door's gate is what cuts a look and its request.
  */
 
 import { afterEach, expect, test } from "bun:test"
-import type { AttentionReading, AttentionSource } from "@olai/plugin-api/services"
-import { Deferred, Effect, Exit, Scope } from "effect"
+import { openTestPlugins as openPlugins } from "@olai/plugin-api/testlib"
+import { Attention, type AttentionEntry, type AttentionReading, type AttentionSource, definePlugin, mountPlugin } from "@olai/plugin-api/services"
+import { stampOf } from "@olai/format"
+import { Deferred, Effect, Exit, Fiber, Scope } from "effect"
 
 import { makeHeld } from "./connection.ts"
 import { holding, session, type Session, until } from "./google.testlib.ts"
-import { mailHeld, mailLook } from "./mail/now.ts"
+import { mailList } from "./mail/now.ts"
 import { MODIFY } from "./mail/tools.ts"
 import { type NowList, nowLists, UNREAD, unreadLine } from "./now.ts"
 import { Refused, SAID } from "./calls.ts"
 import { type Account, GOOGLE_UNCONNECTED } from "./wire.ts"
 
-const POLL = 120_000
 const DAY = "2026-08-12"
 const opened: Session[] = []
 const scopes: Scope.Closeable[] = []
@@ -29,7 +30,7 @@ afterEach(async () => {
 const CONNECTED: Account = { ...GOOGLE_UNCONNECTED, status: "connected", address: "alice@olai.example.com" }
 
 /** One activation's lists over `look`: what each list hands the door, how many
- *  times it said `changed`, the warnings, and the clock. */
+ *  times it said `changed`, the warnings, the log, and the clock. */
 const bench = async (look: NowList["look"], over: { readonly account?: () => Account } = {}) => {
   let at = Date.parse("2026-08-12T09:00:00Z")
   const sources: AttentionSource[] = []
@@ -45,22 +46,22 @@ const bench = async (look: NowList["look"], over: { readonly account?: () => Acc
       return { changed: Effect.sync(() => { changes++ }) }
     }) },
     clock: { now: () => new Date(at).toISOString() },
-    pollMs: POLL,
     held,
     account: over.account ?? (() => CONNECTED),
     warn: (line) => { warned.push(line) },
     info: (line) => { logged.push(line) },
-    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", look }],
+    lists: [{ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", tools: ["mail_search"], look }],
   }).pipe(Scope.provide(scope)))
   return {
     lists,
     held,
-    scope,
     warned,
     logged,
-    read: (day = DAY) => Effect.runSync(sources[0]!.read(day)),
+    read: (day = DAY) => sources[0]!.read(day),
+    look: (day = DAY) => Effect.runPromise(sources[0]!.read(day)),
     source: () => sources[0]!,
     changes: () => changes,
+    at: () => new Date(at).toISOString(),
     pass: (ms: number) => { at += ms },
   }
 }
@@ -73,100 +74,71 @@ const counted = (reading: () => AttentionReading) => {
 }
 
 const ONE: AttentionReading = { items: [{ id: "a", label: "worktop quote" }] }
+const OFFLINE = new Refused("Google could not be reached: offline")
 
-test("the list is handed in under its own name, heading, order and the address of the whole list", async () => {
+test("the list is handed in under its own name, heading, order, the address of the whole list and its read tools", async () => {
   const b = await bench(counted(() => ONE).look)
-  expect(b.source()).toMatchObject({ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/" })
+  expect(b.source()).toMatchObject({ list: "mail", said: "Mail", order: 30, href: "https://mail.google.com/", tools: ["mail_search"] })
 })
 
-test("a read answers what is held at once; one younger than poll calls nothing", async () => {
-  const c = counted(() => ONE)
-  const b = await bench(c.look)
-  expect(b.read()).toEqual({ items: [] })
-  await Effect.runPromise(until(() => b.changes() === 1))
-  expect(b.read()).toEqual(ONE)
-  b.pass(POLL - 1)
-  expect(b.read()).toEqual(ONE)
-  await Effect.runPromise(until(() => true))
-  expect(c.looks()).toBe(1)
-})
-
-test("an older reading starts exactly one refresh, however many reads arrive before and during it", async () => {
-  let looks = 0
-  let gate = Effect.runSync(Deferred.make<void>())
-  const b = await bench(() => Effect.andThen(Effect.sync(() => { looks++ }), Effect.as(Deferred.await(gate), ONE)))
-  b.read()
-  await Effect.runPromise(until(() => looks === 1))
-  Effect.runSync(Deferred.succeed(gate, undefined))
-  await Effect.runPromise(until(() => b.changes() === 1))
-  gate = Effect.runSync(Deferred.make<void>())
-  b.pass(POLL)
-  for (let n = 0; n < 10; n++) b.read()
-  await Effect.runPromise(until(() => looks === 2))
-  for (let n = 0; n < 10; n++) b.read()
-  Effect.runSync(Deferred.succeed(gate, undefined))
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-  expect(looks).toBe(2)
-})
-
-test("a read for another day refreshes for that day, inside poll", async () => {
-  const days: string[] = []
-  const b = await bench((day) => Effect.sync(() => { days.push(day); return { items: [{ id: day, label: day }] } }))
-  b.read(DAY)
-  await Effect.runPromise(until(() => b.changes() === 1))
-  b.read("2026-08-13")
-  await Effect.runPromise(until(() => b.changes() === 2))
-  expect(days).toEqual([DAY, "2026-08-13"])
-  expect(b.read("2026-08-13")).toEqual({ items: [{ id: "2026-08-13", label: "2026-08-13" }] })
-})
-
-test("changed is said only when a reading moved", async () => {
+test("each read is one look, at any clock time, and answers what Google said then", async () => {
   let reading = ONE
   const c = counted(() => reading)
   const b = await bench(c.look)
-  b.read()
-  await Effect.runPromise(until(() => c.looks() === 1 && b.changes() === 1))
-  b.pass(POLL)
-  b.read()
-  await Effect.runPromise(until(() => c.looks() === 2))
-  b.pass(POLL)
+  expect(await b.look()).toEqual(ONE)
+  expect(await b.look()).toEqual(ONE)
   reading = { items: [{ id: "b", label: "kitchen plans" }] }
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 2))
+  b.pass(1)
+  expect(await b.look()).toEqual(reading)
   expect(c.looks()).toBe(3)
+  // Reading says nothing changed: the reader asked, and was answered.
+  expect(b.changes()).toBe(0)
 })
 
-test("a refusal keeps the last reading; with none, the list is one notice line saying what to do, for the person", async () => {
-  let refuse = true
+test("two reads at once go one after the other", async () => {
   let looks = 0
-  const b = await bench(() => Effect.suspend(() => {
+  let running = 0
+  let most = 0
+  const gates = [Deferred.makeUnsafe<void>(), Deferred.makeUnsafe<void>()]
+  const b = await bench(() => Effect.gen(function*() {
+    const mine = gates[looks]!
     looks++
-    return refuse ? Effect.fail(new Refused("Google could not be reached: offline")) : Effect.succeed(ONE)
+    running++
+    most = Math.max(most, running)
+    yield* Deferred.await(mine)
+    running--
+    return ONE
   }))
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 1))
-  expect(b.read()).toEqual({ items: [unreadLine("Mail", "wait")] })
+  const both = Effect.runPromise(Effect.all([b.read(), b.read()], { concurrency: "unbounded" }))
+  await Effect.runPromise(until(() => looks === 1))
+  expect(looks).toBe(1)
+  Deferred.doneUnsafe(gates[0]!, Effect.void)
+  await Effect.runPromise(until(() => looks === 2))
+  Deferred.doneUnsafe(gates[1]!, Effect.void)
+  expect(await both).toEqual([ONE, ONE])
+  expect(most).toBe(1)
+})
+
+test("a refusal with earlier lines for the day answers the notice with their time, then those lines; with none, or for another day, the notice alone", async () => {
+  let refuse = true
+  const b = await bench((day) => refuse ? Effect.fail(OFFLINE) : Effect.succeed({ items: [{ id: day, label: `mail of ${day}` }] }))
+  expect(await b.look()).toEqual({ items: [unreadLine("Mail", "wait")] })
   expect(unreadLine("Mail", "wait").label).toBe("olai could not read your mail just now, and tries again by itself.")
-  b.pass(POLL)
   refuse = false
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 2))
-  expect(b.read()).toEqual(ONE)
-  b.pass(POLL)
+  const earlier = await b.look()
+  const readAt = b.at()
+  b.pass(5 * 60_000)
   refuse = true
-  b.read()
-  await Effect.runPromise(until(() => looks === 3))
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-  expect(b.read()).toEqual(ONE)
-  expect(b.changes()).toBe(2)
+  const answered = await b.look()
+  expect(answered).toEqual({ items: [unreadLine("Mail", "wait", readAt), ...earlier.items] })
+  expect(answered.items[0]!.label).toBe(`olai could not read your mail just now, and tries again by itself. What is listed is from ${stampOf(new Date(readAt)).slice(11, 16)}.`)
+  expect(await b.look("2026-08-13")).toEqual({ items: [unreadLine("Mail", "wait")] })
 })
 
 test("a refusal's line names the person's mend, never an agent's instruction", async () => {
   const lineFor = async (refused: Refused, account: Account = CONNECTED) => {
     const b = await bench(() => Effect.fail(refused), { account: () => account })
-    b.read()
-    await Effect.runPromise(until(() => b.changes() === 1))
-    return b.read().items[0]!.label
+    return (await b.look()).items[0]!.label
   }
   expect(await lineFor(new Refused(SAID.expired))).toBe(UNREAD.reconnect("mail"))
   expect(await lineFor(new Refused("Google stopped accepting olai's sign-in."), { ...CONNECTED, status: "fault", retrying: false })).toBe(UNREAD.reconnect("mail"))
@@ -176,107 +148,138 @@ test("a refusal's line names the person's mend, never an agent's instruction", a
   }
 })
 
-test("once the account heals, the list looks again at once, whatever poll says", async () => {
-  let refuse = true
-  let looks = 0
-  const b = await bench(() => Effect.suspend(() => {
-    looks++
-    return refuse ? Effect.fail(new Refused("Google could not be reached: offline")) : Effect.succeed(ONE)
-  }))
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 1))
-  refuse = false
-  await Effect.runPromise(b.lists.changed)
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 3))
-  expect(b.read()).toEqual(ONE)
-  expect(looks).toBe(2)
-})
-
-test("a look that dies is warned of once, and the next look still runs", async () => {
+test("a look that dies is warned of once, answers as wait, and the next read looks", async () => {
   let dies = true
   let looks = 0
   const b = await bench(() => Effect.suspend(() => {
     looks++
     return dies ? Effect.die(new RangeError("Invalid Date")) : Effect.succeed(ONE)
   }))
-  b.read()
-  await Effect.runPromise(until(() => looks === 1))
-  b.pass(POLL)
-  b.read()
-  await Effect.runPromise(until(() => looks === 2))
-  dies = false
-  b.pass(POLL)
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 1))
-  expect(b.read()).toEqual(ONE)
+  expect(await b.look()).toEqual({ items: [unreadLine("Mail", "wait")] })
+  expect(await b.look()).toEqual({ items: [unreadLine("Mail", "wait")] })
   expect(b.warned).toHaveLength(1)
   expect(b.warned[0]).toContain("RangeError: Invalid Date")
+  dies = false
+  expect(await b.look()).toEqual(ONE)
+  expect(looks).toBe(3)
+  // Warned again once a look ended without dying.
+  dies = true
+  await b.look()
+  expect(b.warned).toHaveLength(2)
 })
 
-test("a look that throws as it is called is warned of once, and the next look still runs", async () => {
+test("a look that throws as it is called is warned of once, and the next read looks", async () => {
   let throws = true
-  let looks = 0
   const b = await bench(() => {
-    looks++
     if (throws) throw new RangeError("Invalid time value")
     return Effect.succeed(ONE)
   })
-  b.read()
-  await Effect.runPromise(until(() => looks === 1))
-  b.pass(POLL)
-  b.read()
-  await Effect.runPromise(until(() => looks === 2))
+  expect(await b.look()).toEqual({ items: [unreadLine("Mail", "wait")] })
+  await b.look()
   throws = false
-  b.pass(POLL)
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 1))
-  expect(b.read()).toEqual(ONE)
+  expect(await b.look()).toEqual(ONE)
   expect(b.warned).toHaveLength(1)
   expect(b.warned[0]).toContain("RangeError: Invalid time value")
 })
 
-test("a read answers while Google never does", async () => {
-  let looks = 0
-  const b = await bench(() => Effect.andThen(Effect.sync(() => { looks++ }), Effect.never))
-  expect(b.read()).toEqual({ items: [] })
-  await Effect.runPromise(until(() => looks === 1))
-  b.pass(POLL)
-  expect(b.read()).toEqual({ items: [] })
-  expect(b.read()).toEqual({ items: [] })
-})
-
-test("with no account, a read holds nothing and wakes nothing", async () => {
+test("with no account, a read holds nothing and looks at nothing", async () => {
   const c = counted(() => ONE)
   const b = await bench(c.look, { account: () => GOOGLE_UNCONNECTED })
-  expect(b.read()).toEqual({ items: [] })
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
+  expect(await b.look()).toEqual({ items: [] })
   expect(c.looks()).toBe(0)
 })
 
-test("a forgotten connection reads nothing of the old one, says changed and looks again", async () => {
+test("a connection forgotten during a look: that read answers nothing, the list says changed, and the next read holds only the new lines", async () => {
   let reading = ONE
-  const c = counted(() => reading)
-  const b = await bench(c.look)
-  b.read()
-  await Effect.runPromise(until(() => b.changes() === 1))
+  const gate = Deferred.makeUnsafe<void>()
+  let first = true
+  const b = await bench(() => Effect.suspend(() => {
+    const answer = reading
+    if (!first) return Effect.succeed(answer)
+    first = false
+    return Effect.as(Deferred.await(gate), answer)
+  }))
+  const during = Effect.runPromise(b.read())
+  await Effect.runPromise(until(() => !first))
   b.held.forget()
-  reading = { items: [{ id: "b", label: "kitchen plans" }] }
-  expect(b.read()).toEqual({ items: [] })
   await Effect.runPromise(b.lists.changed)
-  await Effect.runPromise(until(() => c.looks() === 2 && b.changes() === 3))
-  expect(b.read()).toEqual(reading)
+  expect(b.changes()).toBe(1)
+  Deferred.doneUnsafe(gate, Effect.void)
+  expect(await during).toEqual({ items: [] })
+  reading = { items: [{ id: "b", label: "kitchen plans" }] }
+  // The old connection's lines are no earlier reading of the new one.
+  expect(await b.look()).toEqual(reading)
 })
 
-test("closing the activation's scope ends a refresh in flight, cutting its request", async () => {
-  const h = holding((request) => request.body.includes("search_threads"))
-  const one = await session({ scopes: [MODIFY], post: () => h.post })
-  opened.push(one)
-  const held = mailHeld()
-  const b = await bench(mailLook({ google: one.google, held: () => held, address: () => undefined, warn: () => undefined }))
-  b.read()
-  await Effect.runPromise(until(() => h.held() === 1))
-  await Effect.runPromise(Scope.close(b.scope, Exit.void))
-  expect(h.aborted).toEqual([1])
-  expect(b.changes()).toBe(0)
+test("every look leaves one line, a cut one too", async () => {
+  let refuse = false
+  const b = await bench(() => refuse ? Effect.fail(OFFLINE) : Effect.succeed(ONE))
+  await b.look()
+  refuse = true
+  await b.look()
+  expect(b.logged).toHaveLength(2)
+  expect(b.logged[0]!.startsWith("google: Now's Mail look read in ")).toBe(true)
+  expect(b.logged[1]!.startsWith("google: Now's Mail look refused ")).toBe(true)
+  const started = Deferred.makeUnsafe<void>()
+  const never = await bench(() => Effect.andThen(Deferred.succeed(started, undefined), Effect.never))
+  const waiting = Effect.runFork(never.read())
+  await Effect.runPromise(Deferred.await(started))
+  await Effect.runPromise(Fiber.interrupt(waiting))
+  expect(never.logged).toHaveLength(1)
+  expect(never.logged[0]!.startsWith("google: Now's Mail look cut in ")).toBe(true)
 })
+
+/** THE LISTS BEHIND CORE'S OWN DOOR: a `google` plugin registering Mail over a
+ *  fake Google whose inbox search the test holds, and a reader. */
+const behindTheDoor = (body: (parts: {
+  readonly entry: () => AttentionEntry
+  readonly held: () => number
+  readonly aborted: ReadonlyArray<number>
+  readonly stop: Effect.Effect<void>
+}) => Effect.Effect<void, never, Scope.Scope>) =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const h = holding((request) => request.body.includes("search_threads"))
+    const one = yield* Effect.promise(() => session({ scopes: [MODIFY], post: () => h.post }))
+    opened.push(one)
+    const plugins = yield* openPlugins({ vars: {}, now: () => "2026-08-12T09:00:00Z", served: "/tmp/x" })
+    let reader: { readonly current: () => ReadonlyArray<AttentionEntry> } | undefined
+    yield* mountPlugin(plugins.host, definePlugin({ name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { reader = yield* Attention }) }))
+    const google = yield* mountPlugin(plugins.host, definePlugin({
+      name: "google", needs: [Attention], apply: Effect.gen(function*() {
+        const held = makeHeld()
+        yield* nowLists({
+          attention: yield* Attention,
+          clock: { now: () => "2026-08-12T09:00:00Z" },
+          held,
+          account: () => CONNECTED,
+          warn: () => undefined,
+          info: () => undefined,
+          lists: [mailList({ google: one.google, held, address: () => CONNECTED.address ?? undefined, warn: () => undefined })],
+        })
+      }),
+    }))
+    yield* body({
+      entry: () => reader!.current().find((one) => one.key === "google.mail")!,
+      held: h.held,
+      aborted: h.aborted,
+      stop: google.dispose,
+    })
+  })))
+
+test("the activation stopping ends a look and cuts its request, and the read answers nothing", () =>
+  behindTheDoor(({ entry, held, aborted, stop }) => Effect.gen(function*() {
+    const reading = yield* Effect.forkChild(entry().read(DAY))
+    yield* until(() => held() === 1)
+    yield* stop
+    expect(aborted).toEqual([1])
+    expect(yield* Fiber.join(reading)).toEqual({ items: [] })
+  })))
+
+test("a reader interrupted while it waits cuts the look and its request", () =>
+  behindTheDoor(({ entry, held, aborted }) => Effect.gen(function*() {
+    const reading = yield* Effect.forkChild(entry().read(DAY))
+    yield* until(() => held() === 1)
+    yield* Fiber.interrupt(reading)
+    yield* until(() => aborted.length === 1)
+    expect(aborted).toEqual([1])
+  })))

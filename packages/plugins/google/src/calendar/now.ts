@@ -136,11 +136,13 @@ export const calendarLook = (deps: {
 }
 
 /** NOW'S CALENDAR LIST, as `../now.ts` takes a list: its name, heading,
- *  order, the page its last line opens, and the look. */
+ *  order, the page of the whole list, the read tools that go with it, and
+ *  the look. */
 export const calendarList = (deps: { readonly google: Pick<Google, "call"> }): NowList => ({
   list: "calendar",
   said: calendar.label,
   order: 40,
   href: WEEK_PAGE,
+  tools: ["calendar_list", "calendar_events", "calendar_event", "calendar_search"],
   look: calendarLook({ google: deps.google }),
 })

@@ -1,7 +1,7 @@
 /**
  * THE GOOGLE PLUGIN'S SETTINGS — which services are on (each starts on),
  * whether Mail and Calendar are lists on the Now page (off until the person
- * turns it on), and how often olai looks at Google by itself.
+ * turns it on), and how often the new-mail alert looks at Google by itself.
  *
  * A service that is off has no tools and its permission is not asked for. A
  * change re-applies the plugin (the default), and the new activation brings
@@ -37,7 +37,7 @@ export const Config = Schema.Struct({
     expected: "a positive duration with a unit (500ms, 30s, 2m, 1h, 1d), at most 2147483647ms",
   })).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("2m")),
-    Schema.annotate({ description: "How often olai looks at Google by itself: the alert on new mail, and Mail and Calendar on Now while the page reads them" }),
+    Schema.annotate({ description: "How often the alert on new mail in a conversation looks at Google by itself" }),
     preference,
   ),
 })

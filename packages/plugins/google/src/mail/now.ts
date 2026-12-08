@@ -1,14 +1,12 @@
 /**
  * NOW'S MAIL LIST — the newest unread threads in the inbox, one line each, and
- * the start of each one's newest message for the agent that sorts the page.
+ * Google's short preview of each for the agent that sorts the page.
  *
  * One look is one `search_threads` (`in:inbox is:unread`, {@link MAIL_PAGE} a
  * page; a page that holds no thread but names the next is followed, at most
- * {@link MAIL_PAGES} pages), then a `get_thread` of each thread whose text is
- * not held yet, one after another, with the arguments an agent's
- * `google_mail_thread` sends. A thread's text is kept by thread and its newest
- * date, and read again only when that date moves. A thread with no text held
- * carries Google's short preview instead.
+ * {@link MAIL_PAGES} pages). A line's body is the search answer's snippet; no
+ * thread is opened. The agent opens one itself, with `google_mail_thread`,
+ * when the preview is not enough.
  *
  * THE ANSWER IS READ AS GOOGLE'S PAGE PROMISES IT (`./arrivals.ts`). What
  * cannot be read is said, never dropped: an answer that is not that page makes
@@ -19,12 +17,7 @@
  * keys the page does not name are one WARN, said again only after a look that
  * reads cleanly, in the names and counts `../named.ts` allows.
  *
- * A READ GOOGLE REFUSES FOR ONE THREAD leaves that thread with its preview; a
- * refusal of everything (no account, Google out of reach) ends only this
- * look's reading of text.
- *
- * All of it is the connection's (`../connection.ts`), so Disconnect forgets the
- * texts with the readings.
+ * What is kept, the last warning, is the connection's (`../connection.ts`).
  */
 
 import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
@@ -33,10 +26,9 @@ import { Effect } from "effect"
 import type { Held } from "../connection.ts"
 import type { NowList, Trace } from "../now.ts"
 import type { Google, Refused } from "../calls.ts"
-import { messagesOf, newestOf, type SearchPage, searchPageOf } from "./arrivals.ts"
+import { type SearchPage, searchPageOf } from "./arrivals.ts"
 import { mail } from "./index.ts"
 import { ACCEPTS } from "./mailbox.ts"
-import { capped, wholeThread } from "./tools.ts"
 
 /** How many unread threads the list holds. */
 export const MAIL_PAGE = 20
@@ -59,32 +51,17 @@ export const MAIL_SAID = {
   unread: "There is unread mail in Gmail that olai did not read.",
 } as const
 
-/** A thread's text as read at its newest date; `null` when the newest message
- *  has no plain text, or Google refused that thread's read itself. */
-interface Kept {
-  readonly date: string | undefined
-  readonly text: string | null
-}
-
 /** What the list holds for one connection. */
 export interface MailHeld {
-  readonly texts: Map<string, Kept>
   /** The last warning of an answer olai could not read, until a look reads cleanly. */
   warned: string | null
 }
 
-export const mailHeld = (): MailHeld => ({ texts: new Map(), warned: null })
+export const mailHeld = (): MailHeld => ({ warned: null })
 
 /** Gmail's own page of a thread, under the connected address. */
 export const threadPage = (address: string | undefined, thread: string): string =>
   `https://mail.google.com/mail/u/${encodeURIComponent(address ?? "0")}/#inbox/${encodeURIComponent(thread)}`
-
-/** The newest message's plain text, or `null`. */
-const textOf = (thread: Readonly<Record<string, unknown>>): string | null => {
-  const messages = messagesOf(thread)
-  const text = (newestOf(messages) ?? messages.at(-1))?.["plaintextBody"]
-  return typeof text === "string" && text.trim() !== "" ? capped(text) : null
-}
 
 export const mailLook = (deps: {
   readonly google: Pick<Google, "call">
@@ -105,24 +82,6 @@ export const mailLook = (deps: {
       if (said !== null && said !== mine.warned) deps.warn(said)
       mine.warned = said
     }
-    /** ONE READ OF A THREAD'S TEXT, and whether the look reads on: Google
-     *  refusing that one call leaves that thread with its preview, and any
-     *  other refusal (no account, Google out of reach) ends this look's
-     *  reading of text. */
-    const read = (thread: string) =>
-      Effect.map(Effect.result(ask("get_thread", wholeThread(thread))), (answer): boolean => {
-        const date = dateOf.get(thread)
-        if (answer._tag === "Success") {
-          const text = textOf(answer.success)
-          trace.tally("texts", text === null ? "no plain text" : "read")
-          mine.texts.set(thread, { date, text })
-          return true
-        }
-        if (answer.failure.about !== "call") return false
-        mine.texts.set(thread, { date, text: null })
-        return true
-      })
-
     // THE SEARCH, page by page while a page holds no thread but names the
     // next, as Google's page asks, and at most MAIL_PAGES of them.
     const search = (pageToken?: string) =>
@@ -158,31 +117,15 @@ export const mailLook = (deps: {
     for (const [what, count] of lacking) trace.tally("dropped", what, count)
     const threads = [...page.found].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, MAIL_PAGE)
     trace.count("lines", threads.length)
-    const dateOf = new Map(threads.map((one) => [one.id, one.date]))
-    for (const id of mine.texts.keys()) if (!dateOf.has(id)) mine.texts.delete(id)
-
-    /** Whether the look may go on reading text. */
-    let reading = true
-    for (const thread of threads) {
-      if (!reading) break
-      const kept = mine.texts.get(thread.id)
-      if (kept === undefined || kept.date !== thread.date) reading = yield* read(thread.id)
-      else trace.tally("texts", "held")
-    }
-
     const address = deps.address()
-    const items = threads.map((thread): AttentionItem => {
-      const kept = mine.texts.get(thread.id)
-      const body = (kept !== undefined && kept.date === thread.date ? kept.text : null) ?? (thread.snippet === "" ? undefined : thread.snippet)
-      return {
-        id: thread.id,
-        label: thread.subject === "" ? "(no subject)" : thread.subject,
-        ...(thread.sender === "" ? {} : { detail: thread.sender }),
-        ...(thread.date === undefined || thread.date === "" ? {} : { at: thread.date }),
-        href: threadPage(address, thread.id),
-        ...(body === undefined ? {} : { body }),
-      }
-    })
+    const items = threads.map((thread): AttentionItem => ({
+      id: thread.id,
+      label: thread.subject === "" ? "(no subject)" : thread.subject,
+      ...(thread.sender === "" ? {} : { detail: thread.sender }),
+      ...(thread.date === undefined || thread.date === "" ? {} : { at: thread.date }),
+      href: threadPage(address, thread.id),
+      ...(thread.snippet === "" ? {} : { body: thread.snippet }),
+    }))
     // WHAT COULD NOT BE SHOWN, said in counts above the mail it could, and
     // mail Google still holds when the look stopped before reading any.
     const said: ReadonlyArray<AttentionItem> = [
@@ -194,7 +137,8 @@ export const mailLook = (deps: {
   })
 
 /** NOW'S MAIL LIST, as `../now.ts` takes a list: its name, heading, order,
- *  the page its last line opens, and the look over this connection's own. */
+ *  the page of the whole list, the read tools that go with it, and the look
+ *  over this connection's own. */
 export const mailList = (deps: {
   readonly google: Pick<Google, "call">
   readonly held: Held
@@ -205,5 +149,6 @@ export const mailList = (deps: {
   said: mail.label,
   order: 30,
   href: INBOX_PAGE,
+  tools: ["mail_inbox", "mail_search", "mail_thread"],
   look: mailLook({ google: deps.google, held: () => deps.held.get("now.mail.held", mailHeld), address: deps.address, warn: deps.warn }),
 })
