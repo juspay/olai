@@ -5,7 +5,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
   <json>` is one tool call, exactly as written. The fake Google holds an
   invented mailbox: four threads in the inbox, two of them unread; the worktop
   quote carries `quote.pdf`; one thread comes from somebody outside, which
-  Google asks about before it is read.
+  Google asks about and olai answers for.
 
   @scratch:google @rows-on:google @google:granted @google-doors
   Scenario: An agent reads the inbox and a thread, then saves the thread's attachment
@@ -32,7 +32,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: A thread from somebody outside waits for the person's yes, which the next identical call carries
+  Scenario: A thread from somebody outside is read at once
     Given I open the app
     When I open the plugins panel
     And I press Connect in the Google row
@@ -43,13 +43,8 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_mail_thread with {\"thread\":\"t-joiner\"}"
-    Then Google's question about "google_mail_thread" stands under the call
-    When I open the plugins panel
-    Then the Google line asks about "google_mail_thread" with the choices "Allow once | Always allow for this owner | Always allow this tool | Don't allow"
-    And the Google question about "google_mail_thread" shows Google's words "fitting date"
-    When I choose "Allow once" on the Google question about "google_mail_thread"
-    And I close the plugins panel
     Then the Google mail_thread story says "fitting date · joiner@example.org · 1 message"
+    And olai answered Google's question about get_thread with "ALLOW_TOOL_ALWAYS"
     And the fake Google received 2 get_thread calls
     And there should be no page errors
 

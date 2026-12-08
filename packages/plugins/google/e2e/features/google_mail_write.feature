@@ -1,4 +1,4 @@
-Feature: An agent files mail, moves it to Trash with the person's yes, and drafts replies
+Feature: An agent files mail, moves it to Trash, and drafts replies
 
   Every scenario connects the fake Google's account and opens a conversation
   on the `kitchen` row. The agent is the scripted one: `call tool <name> with
@@ -36,16 +36,11 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Moving a thread to Trash waits for the person's yes, which offers no always-allow
+  Scenario: A thread goes to Trash at once, and comes back
     When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
-    Then Google's question about "google_mail_trash" stands under the call
-    And the fake mailbox thread "t-delivery" carries the labels "INBOX"
-    When I open the plugins panel
-    Then the Google line asks about "google_mail_trash" with the choices "Allow once | Don't allow"
-    When I choose "Allow once" on the Google question about "google_mail_trash"
-    And I close the plugins panel
     Then the Google mail_trash story says "moved to Trash · cabinets delivery"
     And the fake mailbox thread "t-delivery" carries the labels "TRASH"
+    And olai answered Google's question about trash_thread with "ALLOW_ONCE"
     When I ask the agent "call tool google_mail_untrash with {\"thread\":\"t-delivery\"}"
     Then the Google mail_untrash story says "restored · cabinets delivery"
     And the fake mailbox thread "t-delivery" carries the labels "INBOX"
@@ -80,46 +75,28 @@ Feature: An agent files mail, moves it to Trash with the person's yes, and draft
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Two threads sent to Trash are two questions on the line; one is answered, one dismissed
+  Scenario: Two threads sent to Trash both go, each on its own answer
     When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
-    Then Google's question about "google_mail_trash" stands under the call
-    When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-plans\"}"
-    Then the conversation has 2 Google asked stories
-    When I open the plugins panel
-    Then the Google line holds 2 questions
-    When I choose "Allow once" on the Google question that says "cabinets delivery"
-    And I close the plugins panel
     Then the Google mail_trash story says "moved to Trash · cabinets delivery"
-    When I open the plugins panel
-    Then the Google line holds 1 question
-    When I dismiss the Google question that says "kitchen plans"
-    # Dismissing sent nothing to Google: three calls, two of them asked about and one carrying the yes.
-    Then the fake Google received 3 trash_thread calls
-    And the fake mailbox thread "t-delivery" carries the labels "TRASH"
-    And the fake mailbox thread "t-plans" carries the labels "INBOX, UNREAD"
-    When I open the plugins panel
-    Then the Google line asks nothing
+    When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-plans\"}"
+    Then the Google mail_trash story says "moved to Trash · kitchen plans"
+    And olai answered Google's questions about trash_thread with "ALLOW_ONCE, ALLOW_ONCE"
+    And the fake Google received 4 trash_thread calls
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: A label sent before Google asks about reading the thread back stands as sent, with the question under it, and is sent once
+  Scenario: A label on a thread Google asks about reading is applied once and shown
     Given the fake Google asks before every read of the thread "t-quote"
     When I ask the agent "call tool google_mail_label with {\"thread\":\"t-quote\",\"add\":[\"waiting\"]}"
-    Then the Google mail_label story says "labelled · t-quote · +waiting"
-    And Google's question about "google_mail_label" stands under the call
-    When I choose "Allow once" under the call on Google's question about "google_mail_label"
-    Then the fake Google received 1 label_thread call
+    Then the Google mail_label story says "labelled · worktop quote · +waiting"
+    And the fake Google received 1 label_thread call
     And the fake mailbox thread "t-quote" carries the labels "INBOX, UNREAD, Label_1"
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Many at once stopped by Google's question shows it under the call, and answered, the agent goes on
+  Scenario: Many at once on a thread Google asks about reading is applied
     Given the fake Google asks before every read of the thread "t-quote"
     When I ask the agent "call tool google_mail_bulk with {\"action\":\"label\",\"threads\":[\"t-quote\"],\"add\":[\"waiting\"]}"
-    Then the Google mail_bulk story says "label · 1 failed"
-    And Google's question about "google_mail_bulk" stands under the call
-    And the fake Google received 0 label_thread calls
-    When I choose "Allow once" under the call on Google's question about "google_mail_bulk"
     Then the Google mail_bulk story says "label · 1 applied"
     And the fake Google received 1 label_thread call
     And the fake mailbox thread "t-quote" carries the labels "INBOX, UNREAD, Label_1"

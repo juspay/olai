@@ -117,7 +117,7 @@ Feature: The Google line signs in, and the header says whose account it is
     And the plugins panel groups "google" under "Needs attention"
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Switching the plugin off takes its tools, its waiting question and its alert switch with it
+  Scenario: Switching the plugin off takes its tools and its alert switch with it
     Given I open the app
     When I open the plugins panel
     And I press Connect in the Google row
@@ -128,11 +128,8 @@ Feature: The Google line signs in, and the header says whose account it is
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     Then the Google mail alert is off for this conversation
-    When I ask the agent "call tool google_calendar_event with {\"event\":\"joiner-visit\"}"
-    Then Google's question about "google_calendar_event" stands under the call
     When I open the plugins panel
-    Then the plugins panel groups "google" under "Needs attention"
-    When I switch the plugin "google" off
+    And I switch the plugin "google" off
     Then olai offers 0 Google calendar tools
     And the Google mail alert switch is not drawn
     When I open the plugins panel
@@ -140,13 +137,11 @@ Feature: The Google line signs in, and the header says whose account it is
     Then the Google line reads connected
     And olai offers 8 Google calendar tools
     And the Google mail alert is off for this conversation
-    When I open the plugins panel
-    Then the Google line asks nothing
     And Google's consent screen was shown 1 time
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Disconnect takes the waiting question and the saved files with it, and a second account starts afresh
+  Scenario: Disconnect takes the saved files with it, and a second account starts afresh
     Given I open the app
     When I open the plugins panel
     And I press Connect in the Google row
@@ -160,13 +155,9 @@ Feature: The Google line signs in, and the header says whose account it is
     And I ask the agent "call tool google_mail_attachment with {\"message\":\"m-quote\",\"attachment\":\"att-quote\"}"
     Then the Google mail_attachment story says "quote.pdf"
     And the Google plugin holds 1 saved file
-    When I ask the agent "call tool google_mail_trash with {\"thread\":\"t-delivery\"}"
-    Then Google's question about "google_mail_trash" stands under the call
     When I open the plugins panel
-    Then the Google line holds 1 question
-    When I press Disconnect in the Google row
-    Then the Google line asks nothing
-    And the Google plugin holds 0 saved files
+    And I press Disconnect in the Google row
+    Then the Google plugin holds 0 saved files
     When the Google fixture is second
     And I press Connect in the Google row
     Then the Google line names the address "carol@olai.example.com"

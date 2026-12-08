@@ -6,8 +6,8 @@ Feature: Mail and Calendar from Google on the Now page
   event's. The fake Google's inbox has two unread threads from inside
   (`worktop quote`, `kitchen plans`); today's two events are put in its
   calendar, one of them an invitation from outside alice has not answered.
-  Reading mail from a sender outside `olai.example.com` asks first, and Now
-  asks one such question at a time.
+  Google asks before handing over mail from a sender outside
+  `olai.example.com`, and olai answers for the person.
 
   Background:
     Given the fake calendar holds today's events
@@ -67,116 +67,37 @@ Feature: Mail and Calendar from Google on the Now page
 
   # Now looks at Google every time the page reads it here (`poll` 1ms).
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Mail from outside waits on one question of Now's, offering no Allow once, and Always allow for this owner hands its text to the agent
+  Scenario: Mail from outside is read with no question, and its text is handed to the agent
     Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
     And the Google setting "poll" is "1ms"
     And the Google setting "now" is "yes"
     And the agent answers Now with the Google recording "google-on-now"
     Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
     And the line "fitting date" on Now says "joiner@example.org"
-    And the Google header line says "Google asks · 1" in tone notice
-    When I open the plugins panel
-    Then the Google line asks about "google_now_mail" with the choices "Always allow for this owner | Always allow this tool | Don't allow"
-    And the Google question about "google_now_mail" says "Now looks again and again, so Allow once is not offered." under Google's question
-    # A second sender from outside, while the first question waits: no second question.
-    When the fake mailbox receives thread "t-tiles" titled "tile samples" from "tiler@example.org" at "2026-08-12T10:30:00Z" saying "The tile samples are in, white and green; I can bring both on the day of the fitting if that suits you."
-    And I close the plugins panel
-    And I open the address "/"
-    Then Now lists "tile samples, fitting date, worktop quote, kitchen plans" under "Mail"
-    When I open the plugins panel
-    Then the Google line holds 1 question
-    And the Google question about "google_now_mail" shows Google's words "joiner@example.org"
-    When I choose "Always allow for this owner" on the Google question about "google_now_mail"
-    And I close the plugins panel
-    And I open the address "/"
-    # That mail's text is read first, carrying the answer; the next sender
-    # from outside is then asked about.
-    And I open the plugins panel
-    Then the Google question about "google_now_mail" shows Google's words "tiler@example.org"
-    And the Google line holds 1 question
-    When I close the plugins panel
-    And I pick "Claude Code" to sort Now
+    And olai answered Google's question about get_thread with "ALLOW_TOOL_ALWAYS"
+    And the Google header line says "Google alice@olai.example.com" in tone healthy
+    When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
     And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
     Then the chat shows my message "so the kitchen must be clear by eight."
-    And the chat does not show my message "if that suits you."
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Google asks about the inbox search: Now's question offers Always allow this tool and Don't allow, on the Google line and in the header line's panel
+  Scenario: Google asks about the inbox search, and Mail lists the mail all the same
     Given the fake Google asks before every search of the mailbox
     And the Google setting "now" is "yes"
-    Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
-    When I open the plugins panel
-    Then the Google line asks about "google_now_mail" with the choices "Always allow this tool | Don't allow"
-    And the Google question about "google_now_mail" says "Now looks again and again, so Allow once is not offered." under Google's question
-    When I close the plugins panel
-    Then the Google header line's panel asks about "google_now_mail" with the choices "Always allow this tool | Don't allow"
-    And there should be no page errors
-
-  # The agent's call and Now's look make the same call to Google, so they wait
-  # on one question; the agent's call carries the answer.
-  @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: An agent reads the mail Now asks about: the one question offers Allow once too, and the question Now is then asked offers none
-    Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
-    And the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
-    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
-    When I open the plugins panel
-    Then the Google line asks about "google_now_mail" with the choices "Always allow for this owner | Always allow this tool | Don't allow"
-    When I close the plugins panel
-    And I open the outline "house.olai"
-    And I open the "claude" agent on node "kitchen"
-    And the node agent's fold is ready
-    And I ask the agent "call tool google_mail_thread with {\"thread\":\"t-fitting\"}"
-    And I open the plugins panel
-    Then the Google line holds 1 question
-    And the Google line asks about "google_now_mail" with the choices "Allow once | Always allow for this owner | Always allow this tool | Don't allow"
-    And the Google question about "google_now_mail" carries no sentence of olai's
-    When I choose "Allow once" on the Google question about "google_now_mail"
-    And I close the plugins panel
-    Then the Google mail_thread story says "fitting date · joiner@example.org · 1 message"
-    When I open the plugins panel
-    Then the Google line asks about "google_now_mail" with the choices "Always allow for this owner | Always allow this tool | Don't allow"
-    And the Google question about "google_now_mail" says "Now looks again and again, so Allow once is not offered." under Google's question
+    Then Now lists "worktop quote, kitchen plans" under "Mail"
+    And olai answered Google's question about search_threads with "ALLOW_TOOL_ALWAYS"
+    And the fake Google received 2 search_threads calls
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:once @google-doors
-  Scenario: With Google offering no always-allow choice, Now's question offers Don't allow alone, and once pressed no question comes back
+  Scenario: With Google offering no always-allow choice, Now answers Allow once and still hands over the text
     Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
-    And the Google setting "poll" is "1ms"
     And the Google setting "now" is "yes"
     Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
-    When I open the plugins panel
-    Then the Google line asks about "google_now_mail" with the choices "Don't allow"
-    And the Google question about "google_now_mail" says "Now looks again and again, so Allow once is not offered." under Google's question
-    When I choose "Don't allow" on the Google question about "google_now_mail"
-    And I close the plugins panel
-    And I open the address "/"
-    And I open the plugins panel
-    Then the Google line asks nothing
-    And there should be no page errors
-
-  @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Don't allow leaves no question, and none comes back when Now looks again
-    Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
-    And the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
-    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
-    When I open the plugins panel
-    Then the Google line holds 1 question
-    When I choose "Don't allow" on the Google question about "google_now_mail"
-    And I close the plugins panel
-    And I open the address "/"
-    And I open the plugins panel
-    Then the Google line asks nothing
-    When the fake mailbox receives thread "t-tiles" titled "tile samples" from "tiler@example.org" at "2026-08-12T10:30:00Z" saying "The tile samples are in, white and green; I can bring both on the day of the fitting if that suits you."
-    And I close the plugins panel
-    And I open the address "/"
-    Then Now lists "tile samples, fitting date, worktop quote, kitchen plans" under "Mail"
-    When I open the plugins panel
-    Then the Google line asks nothing
+    And olai answered Google's question about get_thread with "ALLOW_ONCE"
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
@@ -228,24 +149,6 @@ Feature: Mail and Calendar from Google on the Now page
     And the fake Google received no call since
     And there should be no page errors
 
-  @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: A mail read in Gmail while Now's question about it waits takes the question away, and the next mail's text is read
-    Given the fake mailbox receives thread "t-fitting" titled "fitting date" from "joiner@example.org" at "2026-08-12T10:00:00Z" saying "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
-    And the Google setting "poll" is "1ms"
-    And the Google setting "now" is "yes"
-    Then Now lists "fitting date, worktop quote, kitchen plans" under "Mail"
-    And the Google header line says "Google asks · 1" in tone notice
-    When the fake mailbox thread "t-fitting" is read in Gmail
-    And the fake mailbox receives thread "t-oak" titled "oak samples" from "bob@olai.example.com" at "2026-08-12T11:00:00Z" saying "The oak samples came this morning."
-    And I open the address "/"
-    Then Now lists "oak samples, worktop quote, kitchen plans" under "Mail"
-    And the Google header line says "Google alice@olai.example.com" in tone healthy
-    When I open the plugins panel
-    Then the Google line asks nothing
-    # The outside mail's read that asked, then the three inside mails' texts.
-    And the fake Google received 4 get_thread calls
-    And there should be no page errors
-
   @scratch:google @rows-on:google @google:mailless @google-doors
   Scenario: With Gmail's permission not granted, Mail is one line saying to reconnect, and Calendar lists
     Given the Google setting "now" is "yes"
@@ -278,41 +181,6 @@ Feature: Mail and Calendar from Google on the Now page
     Then Now lists "worktop quote, kitchen plans, more mail 1, more mail 2, more mail 3" under "Mail"
     And the list headed "Mail" on Now ends with "2 more" linking to "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
     And pressing the last line of the list headed "Mail" on Now opens "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread" in a new tab
-    And there should be no page errors
-
-  # `poll` at its default: no look is due again, so only the answer can start one.
-  @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Google asks about the inbox search; answered on the Google line, Now looks again at once and lists the mail
-    Given the fake Google asks before every search of the mailbox
-    And the Google setting "now" is "yes"
-    Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
-    When I open the plugins panel
-    And I choose "Always allow this tool" on the Google question about "google_now_mail"
-    And I close the plugins panel
-    Then Now lists "worktop quote, kitchen plans" under "Mail"
-    And the fake Google received 2 search_threads calls
-    And there should be no page errors
-
-  @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Sorted while Google asks about the inbox search; answered, the mail is counted as new and no mail is a line
-    Given the fake Google asks before every search of the mailbox
-    And the Google setting "now" is "yes"
-    And the agent answers Now with the Google recording "google-on-now-calendar"
-    Then Now lists "Google asks before olai reads your mail: answer it on the Google line." under "Mail"
-    When I pick "Claude Code" to sort Now
-    Then Now's widgets are "list full"
-    And Now lists no source
-    And Now's frame counts "Mail: 1 waiting; Calendar: 1 waiting" under "Also waiting"
-    When I open the plugins panel
-    And I choose "Always allow this tool" on the Google question about "google_now_mail"
-    And I close the plugins panel
-    Then Now's frame counts "Mail: 2 new; Calendar: 1 waiting" under "Also waiting"
-    And the Now page does not say "worktop quote"
-    And the fake Google received 2 search_threads calls
-    # The sort was told Google's question line is Mail's own notice.
-    And the note "_olai/Now.md" carries a chat as "now"
-    When I open the Now chat
-    Then the Now chat's newest sort marks the line "Google asks before olai reads your mail: answer it on the Google line." "(notice)"
     And there should be no page errors
 
   # With no agent picked the lists are drawn plainly, whatever dashboard is
