@@ -147,8 +147,8 @@ export const components = {
    * on the phone's button, the fold and the five rows under it), and the
    * palette's **Go to Agenda**. With the Now row switched off there is no
    * page to draw a part on, no row to mark and nowhere for the palette to go
-   * — so the component does not run and none of the three exists, which is
-   * what the stage asked for and is one condition rather than three.
+   * — so the component does not run and none of the three exists: one
+   * condition rather than three.
    *
    * The journal does NOT import the Now plugin's drawing: what it names is
    * that plugin's contract — two seats and the word its address takes.

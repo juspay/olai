@@ -78,8 +78,8 @@ export default definePlugin({
     const { changed } = yield* (yield* Attention).register({
       said: "Agenda",
       order: 20,
-      // THE PART, not a page: the agenda is the Now page's Agenda part since
-      // stage 10 of PR 778, and the source's own line is the way to it.
+      // THE PART, not a page: the agenda is drawn as the Now page's Agenda
+      // part, and the source's own line is the way to it.
       href: "/now/agenda",
       read: (day) => Effect.sync(() => {
         asked = day

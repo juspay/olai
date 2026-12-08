@@ -27,8 +27,9 @@
  * and `rest` counts what is OWED and not drawn — which is the line the sidebar
  * says in the same words, about the same number.
  */
-import { feltOn, type OwedReading, type OwedRow } from "@olai/format"
+import { type OwedReading, type OwedRow } from "@olai/format"
 import { ATTENTION_PLAIN, type AttentionReading } from "@olai/plugin-api/services"
+import { feltOn } from "@olai/widgets"
 
 /** How many rows the journal reads for the Now page, owed and coming
  *  together. */

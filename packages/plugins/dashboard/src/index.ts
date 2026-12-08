@@ -3,11 +3,13 @@
  * sidebar entry offer other plugins.
  *
  * `now.agent-line` is the agent's part of the line under the page's heading:
- * one occupant, handed the item whose chat sorts the page (the note
- * `_olai/Now.md`). The chat plugin fills it with the pieces its own lines draw.
- * With nobody contributing, the page says no agent is set up. The seat is a
- * child of the page's own contribution, so it exists exactly while the page
- * does.
+ * one occupant, drawn twice and told which half it is drawing — the agent
+ * itself at the head of the line, the way into its chat at the end — and
+ * handed the item whose chat sorts the page (the note `_olai/Now.md`). The
+ * chat plugin fills it with the pieces its own lines draw, and spells that
+ * address itself. With nobody contributing, the page names the agent alone
+ * and offers no way in. The seat is a child of the page's own contribution,
+ * so it exists exactly while the page does.
  */
 import { location } from "@olai/plugin-api/contracts"
 import { serviceTag } from "@olai/plugin-api/services"
@@ -22,6 +24,8 @@ export const NOTE = "_olai/Now.md"
 export interface AgentLineProps {
   /** The item whose chat sorts the page. */
   readonly item: AgentItem
+  /** Which half of the line this is: the agent, or the way into its chat. */
+  readonly draws: "agent" | "door"
 }
 export const agentLine = location<(props: AgentLineProps) => JSX.Element>("now.agent-line", "one")
 

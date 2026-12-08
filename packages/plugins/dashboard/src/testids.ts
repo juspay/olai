@@ -31,7 +31,6 @@ export const TESTID = {
   nowRefresh: "now-refresh",
   nowEvery: "now-every",
   nowOpenPlugins: "now-open-plugins",
-  nowOpenChat: "now-open-chat",
   nowRefused: "now-refused",
   /** The frame's three sections around a dashboard. */
   nowHeld: "now-held",

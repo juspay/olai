@@ -60,6 +60,7 @@ import {
   AGENDA_SPINE,
   AGENDA_TRAIL,
   AGENDA_WORD,
+  NOW_DAY,
   RAIL_AGENDA,
   THUMB_NOW,
 } from "../selectors.ts";
@@ -184,7 +185,7 @@ Then(
  *  page's own, drawn beside its heading. */
 Then("the agenda says it is today", async function (this: OlaiWorld) {
   await this.expectAttribute(
-    '[data-testid="now-day"]',
+    NOW_DAY,
     "data-date",
     isoDayOf(new Date()),
     "the Now page",

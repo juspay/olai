@@ -76,6 +76,8 @@ export const AGENDA_LINK = selector(NOW_TESTID.nowLink);
 export const AGENDA_WORD = selector(NOW_TESTID.nowWord);
 /** The phone's **Now** button, carrying the same count. */
 export const THUMB_NOW = selector(NOW_TESTID.nowThumb);
+/** The day the Now page stands on, carried as `data-date` beside its heading. */
+export const NOW_DAY = selector(NOW_TESTID.nowDay);
 /** The number on it. Absent when nothing is owed — a quiet entry wears no chip
  *  rather than a zero. */
 export const AGENDA_COUNT = selector(TESTID.agendaCount);

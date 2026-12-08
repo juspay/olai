@@ -8,12 +8,19 @@
  * subcommand, that its verb takes nothing of its own, that it is a READ and
  * prints the answer rather than a write's one line, and that with no server
  * there is no answer at all. The printed value itself is the scenario's, over a
- * recorded sort.
+ * recorded sort: `dashboard/e2e/features/reading_now_from_a_terminal.feature`.
+ *
+ * WHICH VERBS PRINT A VALUE is wider than this row, so the last test boots a
+ * server and asks one verb of each kind: a surface verb that says it changes
+ * nothing prints its JSON answer, and a write still prints its one line.
  */
 
 import { run } from "@kolu/child"
 import { expect, test } from "bun:test"
 import * as path from "node:path"
+
+import { startWeb } from "./child.testlib.ts"
+import { served } from "./serve.testlib.ts"
 
 const MAIN = path.join(import.meta.dirname, "main.ts")
 
@@ -65,3 +72,22 @@ test("naming no server is a usage error", async () => {
   const { code } = await olai(["surface", "dashboard", "read"])
   expect(code).toBe(2)
 }, 30_000)
+
+test("a verb that changes nothing prints its JSON answer, and a write prints its one line", async () => {
+  const server = startWeb({ root: served() })
+  try {
+    const url = await server.address()
+    // A surface verb outside Now that says it changes nothing: its answer is a
+    // value, and the value is what a caller gets.
+    const read = await olai(["surface", "vault-plugins", "inspect", "--url", url])
+    expect(read.code).toBe(0)
+    expect(typeof JSON.parse(read.out)).toBe("object")
+    // ...and a verb that does change something still says where it landed, in
+    // one line a person can read.
+    const wrote = await olai(["surface", "capture", "add", "measure the alcove", "--url", url])
+    expect(wrote.code).toBe(0)
+    expect(wrote.out).toContain("captured into")
+  } finally {
+    server.kill()
+  }
+}, 60_000)

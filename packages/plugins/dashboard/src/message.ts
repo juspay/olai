@@ -30,11 +30,15 @@ export interface When {
   readonly time: string
 }
 
+/** A plugin's words on one line of the message, whatever they contain: every
+ *  run of line breaks (and the space around it) becomes one space. */
+const flat = (words: string): string => words.replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ")
+
 export const messageOf = (token: string, when: When, readings: ReadonlyArray<Reading>): string => {
   const lines = readings.flatMap((reading) => reading.items.map((item) => [
-    `- [${reading.said}] id=${runIdOf(reading.key, item.id)}`,
-    `label: ${item.label}`,
-    ...(item.detail === undefined ? [] : [`detail: ${item.detail}`]),
+    `- [${flat(reading.said)}] id=${runIdOf(reading.key, item.id)}`,
+    `label: ${flat(item.label)}`,
+    ...(item.detail === undefined ? [] : [`detail: ${flat(item.detail)}`]),
     ...(item.at === undefined ? [] : [`at: ${item.at}`]),
     ...(item.held === true ? ["(always shown)"] : []),
     ...(comingUp(item.at, when.day) ? ["(coming up)"] : []),

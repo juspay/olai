@@ -101,6 +101,7 @@ test("a day says how far away it feels, in the unit a person would use", () => {
 
 test("a day says itself in words, never as the date it was stored as", () => {
   expect(feltOn("2026-08-24", TODAY).calendar).toBe("Mon, Aug 24")
+  expect(feltOn("2026-10-30", TODAY).calendar).toBe("Fri, Oct 30")
   expect(feltOn("2019-11-05", TODAY).calendar).toBe("Tue, Nov 5")
   expect(feltOn(`${TODAY}T09:00`, TODAY).calendar).toBe("Tue, Aug 18")
 })
@@ -130,4 +131,87 @@ test("the pill says HOW late a row is, or at what time it is, and otherwise noth
   expect(pillOn("2026-08-24", feltOn("2026-08-24", TODAY))).toBeUndefined()
   // A day the heading has already said, on a row the day cannot date: silence.
   expect(pillOn(TODAY, feltOn(TODAY, TODAY))).toBeUndefined()
+})
+
+test("a day says which side of now it is on, whatever shape its value is", () => {
+  expect(feltOn("2026-08-16", TODAY).standing).toBe("late")
+  expect(feltOn(TODAY, TODAY).standing).toBe("today")
+  expect(feltOn("2026-08-20", TODAY).standing).toBe("ahead")
+  // A datetime counts for its DAY at either end of it: the standing compares
+  // days, never instants.
+  expect(feltOn(`${TODAY}T09:00`, TODAY).standing).toBe("today")
+  expect(feltOn("2026-08-17T23:50", TODAY).standing).toBe("late")
+})
+
+test("the distance is counted in whole days, and negative behind us", () => {
+  expect(feltOn("2026-08-20", TODAY).days).toBe(2)
+  expect(feltOn("2026-08-09", TODAY).days).toBe(-9)
+  // Across a month, a year and a leap day, because a subtraction that walked
+  // month lengths is exactly where those go wrong.
+  expect(feltOn("2026-09-01", "2026-08-12").days).toBe(20)
+  expect(feltOn("2028-03-01", "2028-02-28").days).toBe(2)
+  expect(feltOn("2027-08-12", "2026-08-12").days).toBe(365)
+})
+
+test("a day behind us is said in the same magnitudes, in the past tense", () => {
+  const distance = (date: string): string | undefined => feltOn(date, TODAY).distance
+  expect(distance("2026-08-15")).toBe("3 days ago")
+  expect(distance("2026-06-18")).toBe("2 months ago")
+  // Halves carry all the way out, which is what keeps the last band from
+  // flattening seven years and six and a half into one word.
+  expect(distance("2020-02-18")).toBe("6½ years ago")
+})
+
+test("the ink ramps with the distance, from alarm above now out to rule", () => {
+  // Everything behind now and everything inside a week is at full strength: a
+  // week is the horizon a person plans against.
+  expect(feltOn("2026-08-17", TODAY)).toMatchObject({ fade: 1, shade: "alarm" })
+  expect(feltOn(TODAY, TODAY)).toMatchObject({ fade: 1, shade: "accent" })
+  expect(feltOn("2026-08-24", TODAY)).toMatchObject({ fade: 1, shade: "ink" })
+  // Then it rolls off, and the far future goes to the faintest ink there is.
+  expect(feltOn("2026-09-06", TODAY)).toMatchObject({ fade: 0.8, shade: "muted" })
+  expect(feltOn("2026-09-08", TODAY)).toMatchObject({ fade: 0.78, shade: "muted" })
+  expect(feltOn("2026-10-30", TODAY)).toMatchObject({ fade: 0.53, shade: "rule" })
+})
+
+test("a value that names no calendar day is COMPARED, and never counted", () => {
+  // `2026-02-30` is day-SHAPED and is not a day. What the shape promises is
+  // that this stays total: the standing is still answerable by comparison, and
+  // the distance says NOTHING rather than the "0 days ago" a zero would print
+  // under a heading that had just said the day was late.
+  const felt = feltOn("2026-02-30", TODAY)
+  expect(felt.standing).toBe("late")
+  expect(felt.days).toBeUndefined()
+  expect(felt.distance).toBeUndefined()
+  expect(felt.calendar).toBe("2026-02-30")
+  // And it is drawn at the near end of the ramp rather than faded out of sight.
+  expect(felt.fade).toBe(1)
+  expect(felt.shade).toBe("alarm")
+})
+
+test("a silence under a fortnight says nothing, and the room one takes is clamped", () => {
+  expect(quietBetween(TODAY, "2026-08-20").label).toBeUndefined()
+  expect(quietBetween("2020-02-18", TODAY).label).toBe("6½ quiet years")
+  const space = (from: string, to: string): number => quietBetween(from, to).space
+  // Never linear: fifty days is not twenty-five times two days.
+  expect(space(TODAY, "2026-10-07")).toBeLessThan(space(TODAY, "2026-08-20") * 4)
+  // A day either way is the floor, and seven years is the ceiling — a silence
+  // has to read as longer without costing a screen.
+  expect(space(TODAY, TODAY)).toBe(1)
+  expect(space("2019-11-05", TODAY)).toBe(5)
+})
+
+test("a thirteen-day silence is two weeks where a thirteen-day distance is days", () => {
+  // The one place the two bandings differ, and it is deliberate: a distance is
+  // counted from now and somebody is planning against it, a wait is counted
+  // between two things and nobody is.
+  expect(quietBetween(TODAY, "2026-08-31").label).toBe("two quiet weeks")
+  expect(feltOn("2026-08-31", TODAY).distance).toBe("in 13 days")
+})
+
+test("a pill counts the day's own lateness, and prints a time without its seconds", () => {
+  expect(pillOn("2019-11-05", feltOn("2019-11-05", TODAY))).toBe("7 years late")
+  expect(pillOn("2026-08-15", feltOn("2026-08-15", TODAY))).toBe("3 days late")
+  // Seconds and an offset are past the time of day and are not printed.
+  expect(pillOn("2026-09-08T14:00:00-04:00", feltOn("2026-09-08", TODAY))).toBe("14:00")
 })

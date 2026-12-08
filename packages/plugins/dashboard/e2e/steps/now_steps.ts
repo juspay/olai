@@ -7,12 +7,13 @@
 import * as assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
-import { isoDayOf } from "@olai/web/testlib";
+import { isoDayOf, selector } from "@olai/web/testlib";
 
 import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_OPEN_CHAT, NOW_PAGE, NOW_REFRESH, NOW_REST, NOW_SORT, NOW_SOURCE, NOW_STANDING } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINE, NOW_LINE_DETAIL, NOW_LINK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_REST, NOW_SORT, NOW_SOURCE, NOW_STANDING, NOW_WORD } from "../selectors.ts";
 
 const sourceOf = (plugin: string): string => `${NOW_PAGE} ${NOW_SOURCE}${attr("data-plugin", plugin)}`;
 
@@ -48,7 +49,7 @@ Then("Now lists no source", async function (this: OlaiWorld) {
 });
 
 Then("the sidebar's first entry is Now", async function (this: OlaiWorld) {
-  const word = this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK} [data-testid="now-word"]`);
+  const word = this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK} ${NOW_WORD}`);
   await word.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(oneLine(await word.innerText()), "Now");
   const first = await this.wholeWindow().locator(`${SIDEBAR_BODY} a`).first().getAttribute("data-testid");
@@ -153,6 +154,23 @@ Then("the Now agent line reads {string}", async function (this: OlaiWorld, state
   await this.waitUntil(async () => (await line.getAttribute("data-state")) === state, `the agent line to read ${state}`);
 });
 
+/** WHAT THE AGENT'S LINE OFFERS — its presses and its links, by the words on
+ *  them. Which ones there are is the whole of some states: with chat off
+ *  there is no sort to refresh, no interval to open and no chat to go to. */
+const offersOn = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`).locator("a, button");
+Then("Now's line offers {string}", async function (this: OlaiWorld, said: string) {
+  await this.waitUntil(async () => (await offersOn(this).allInnerTexts()).map(oneLine).includes(said), `Now's line to offer ${JSON.stringify(said)}`);
+});
+Then("Now's line does not offer {string}", async function (this: OlaiWorld, said: string) {
+  await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => !(await offersOn(this).allInnerTexts()).map(oneLine).includes(said), `Now's line not to offer ${JSON.stringify(said)}`);
+});
+Then("Now's line does not say {string}", async function (this: OlaiWorld, said: string) {
+  const line = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => !oneLine(await line.innerText()).includes(said), `Now's line not to say ${JSON.stringify(said)}`);
+});
+
 When("I pick {string} to sort Now", async function (this: OlaiWorld, agent: string) {
   const window = this.wholeWindow();
   await window.locator(`${NOW_PAGE} ${NOW_AGENT_PICK}`).selectOption({ label: agent }, { timeout: POLL_TIMEOUT });
@@ -176,16 +194,18 @@ Then("Now shows the widgets {string}", async function (this: OlaiWorld, kinds: s
 });
 
 Then("Now's {string} widget says {string}", async function (this: OlaiWorld, kind: string, said: string) {
-  const widget = this.wholeWindow().locator(`${NOW_PAGE} [data-widget=${JSON.stringify(kind)}]`).first();
+  const widget = this.wholeWindow().locator(`${NOW_PAGE} ${attr("data-widget", kind)}`).first();
   await this.waitUntil(async () => oneLine(await widget.innerText()).includes(said), `the ${kind} widget to say ${said}`);
 });
 
+/** The way into the Now chat is chat's own, at the end of the line
+ *  (`packages/plugins/chat/src/browser/agents/NowSeat.tsx`). */
 When("I open the Now chat", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_OPEN_CHAT}`).click({ timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE} ${selector(PLUGIN_TESTID.chatNowOpen)}`).click({ timeout: POLL_TIMEOUT });
 });
 
 /** A SOURCE'S WHOLE LIST DRAWN BY ITS OWNER (`now.part`), by the source's key. */
-const partOn = (world: OlaiWorld, key: string) => world.wholeWindow().locator(`${NOW_PAGE} [data-testid="now-part"][data-key=${JSON.stringify(key)}]`);
+const partOn = (world: OlaiWorld, key: string) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_PART}${attr("data-key", key)}`);
 Then("Now has the part {string}", async function (this: OlaiWorld, key: string) {
   await partOn(this, key).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });

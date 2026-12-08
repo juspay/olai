@@ -25,7 +25,7 @@ import { expect, test } from "bun:test"
 
 import { kindWordOf } from "@olai/plugin-api"
 
-import { SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, SESSION_KIND, SESSION_TYPE, READ_ONLY_KIND, READ_ONLY_TYPE } from "./binding.ts"
+import { SLEEPING_KIND, SLEEPING_TYPE, SLEPT_KIND, SLEPT_TYPE, SESSION_KIND, SESSION_TYPE, READ_ONLY_KIND, READ_ONLY_TYPE, restrictionText } from "./binding.ts"
 import { kinds } from "./kinds.ts"
 import { name } from "./wire.ts"
 
@@ -73,6 +73,17 @@ test("the contribution names the bare word, and its clause names the composed on
   expect(readOnly.kind).toBe(READ_ONLY_KIND)
   expect(readOnly.takes).toContain(READ_ONLY_TYPE)
   expect(kinds.length).toBe(4)
+})
+
+test("the read-only mark admits every value chat writes, and refuses prose", () => {
+  const readOnly = kinds[3]
+  expect(readOnly.admits(restrictionText({ keeps: "dashboard" }))).toBe(true)
+  expect(readOnly.admits(restrictionText({ keeps: "dashboard", reads: "directory" }))).toBe(true)
+  expect(readOnly.admits("dashboard reads directory")).toBe(true)
+  expect(readOnly.admits("dashboard reads everything")).toBe(false)
+  expect(readOnly.admits("reads directory")).toBe(false)
+  expect(readOnly.admits("Dashboard")).toBe(false)
+  expect(readOnly.admits("")).toBe(false)
 })
 
 test("the sleeping mark admits the two words a person writes, and nothing else", () => {

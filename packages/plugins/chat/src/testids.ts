@@ -696,9 +696,11 @@ export const TESTID = {
    *  conversation reads and changes nothing, and the plugin whose tools it
    *  keeps is in `data-keeps`. Absent on every ordinary chat. */
   /** The agent's part of the Now page's line (`./browser/agents/NowSeat.tsx`),
-   *  and the press that brings its model list. */
+   *  the press that brings its model list, and the way into its chat at the
+   *  end of that line. */
   chatNowSeat: "chat-now-seat",
   chatNowModel: "chat-now-model",
+  chatNowOpen: "chat-now-open",
   chatReadOnly: "chat-read-only",
   /** THE SLEEP ITEM ON THAT LINE: `Sleep`, the switch, when this chat last slept
    *  and when it will next. Chat’s own, per node, and already a vault property —

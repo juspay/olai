@@ -113,10 +113,10 @@ export default definePlugin({
     yield* Effect.forkScoped(Stream.runForEach(configuration.changes, follow))
 
     /** WHICH AGENT: the note's own tie, read off each revision. */
-    yield* vault.revision((revision: { readonly value: Reading }) => Effect.sync(() => {
+    yield* vault.revision((revision: { readonly value: Reading }) => Effect.suspend(() => {
       const note = markdownIn(revision.value.set).find((one) => one.path === NOTE)
       const value = note?.props["chat-agent-session"]
-      sorter.tieTo(typeof value === "string" ? sessionIn(value) : null, note !== undefined)
+      return sorter.tieTo(typeof value === "string" ? sessionIn(value) : null, note !== undefined)
     }))
 
     yield* Effect.forkScoped(Stream.runForEach(watching.seen, sorter.seen))

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { CATALOGUE } from "./catalogue.ts"
-import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, reportOf, rowsOf, shownOf, toolsOf } from "./kit.ts"
+import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, reportOf, rowsOf, sentenceOf, shownOf, toolsOf } from "./kit.ts"
 import { DRAWINGS } from "./solid/catalogue.ts"
 import { drawnBadge, badge } from "./testlib/badge.ts"
 import { rungsOf } from "./timeline/spine.ts"
@@ -182,6 +182,11 @@ describe("a stored dashboard drawn over a later lookup", () => {
       { kind: "tally", width: "full", tiles: [{ title: "Kitchen", count: 2 }, { title: "Agenda", count: 32 }, { title: "unread letters", count: 1 }] },
     ])
   })
+  test("the page's sentence is the first widget supplying one, and a draft with none has none", () => {
+    expect(sentenceOf(CATALOGUE, draft, LOOKUP)).toBe("The worktop is late.")
+    const wordless = draftOf(["focus", { id: "a", why: "first" }])
+    expect(sentenceOf(CATALOGUE, wordless, LOOKUP)).toBeUndefined()
+  })
 })
 
 test("the rows a sequence of widths makes", () => {
@@ -210,4 +215,21 @@ test("a sixth widget is its own directory handed to the generic parts", () => {
   expect(reportOf(catalogue, answer.draft, LOOKUP, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
   const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
   expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never })).toBe("measure the alcove")
+})
+
+test("the sixth widget can supply the page's sentence, and the first one to does", () => {
+  const catalogue = [...CATALOGUE, badge]
+  const said = "The alcove is the last measurement."
+  const alone = call([], "badge", { id: "b", said }, catalogue)
+  expect(alone.ok).toBe(true)
+  if (!alone.ok) return
+  expect(sentenceOf(catalogue, alone.draft, LOOKUP)).toBe(said)
+  const both = call(draftOf(["headline", { text: "The worktop is late." }]), "badge", { id: "b", said }, catalogue)
+  expect(both.ok).toBe(true)
+  if (!both.ok) return
+  expect(sentenceOf(catalogue, both.draft, LOOKUP)).toBe("The worktop is late.")
+  // A widget's sentence is held to the same rule as every other.
+  const bad = call([], "badge", { id: "b", said: "see https://olai.example.com" }, catalogue)
+  expect(bad.ok).toBe(false)
+  if (!bad.ok) expect(bad.refused).toMatch(/address/)
 })

@@ -24,8 +24,9 @@
  * node), and everything a row can SAY beyond this is what the page is for.
  *
  * THE FELT WORD rather than the ISO date, because "5 days ago" is the answer to
- * the question a reader has, and it is `@olai/format`'s `feltOn` — the spine's
- * own vocabulary, so "Yesterday" means on the column what it means on the page.
+ * the question a reader has, and it is `@olai/widgets`' `feltOn` — the line of
+ * time's own vocabulary, so "Yesterday" means on the column what it means in
+ * the Agenda part.
  * A today row says NOTHING after its title: "Today" beside a row under a door
  * that already said it is a word spent on no news.
  *
@@ -48,8 +49,9 @@
  * list that ended at five in silence would be a list claiming there were five.
  */
 
-import { feltOn, type OwedReading, type OwedRow, owedMore } from "@olai/format"
+import { type OwedReading, type OwedRow, owedMore } from "@olai/format"
 import { Tip } from "@olai/web/client/Tip.tsx"
+import { feltOn } from "@olai/widgets"
 import { type Accessor, createMemo, For, Show } from "solid-js"
 
 import { ENTRY_INK, ENTRY_SHAPE, HEAD_ACTION, ROW_GAP } from "olai-plugin-layout/entry"

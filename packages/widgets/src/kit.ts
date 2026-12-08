@@ -1,7 +1,7 @@
 /**
  * THE WIDGET KIT — what a widget is, and everything written once against that
  * interface: the tool definitions, acceptance by tool name, the caps across a
- * draft, the rows a sequence of widths makes, the view of a stored widgets,
+ * draft, the rows a sequence of widths makes, the view of stored widgets,
  * and the outside reading.
  *
  * A widget is a value (`Widget`) whose `kind` is also its tool's name. A
@@ -91,6 +91,9 @@ export interface Widget<Input, Data, View> {
   view(data: Data, lookup: Lookup): View | undefined
   /** Its entry in the outside reading, given each placed item's position there. */
   report(data: Data, lookup: Lookup, place: (id: string) => number): Readonly<Record<string, unknown>> | undefined
+  /** The page's one sentence, where this widget supplies it. A widget that
+   *  never does leaves this out. */
+  sentence?(data: Data, lookup: Lookup): string | undefined
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a catalogue holds widgets of every input and data type
@@ -100,7 +103,7 @@ export type Catalogue = ReadonlyArray<AnyWidget>
 /** Identity, typed: what a widget's directory exports its value through. */
 export const defineWidget = <Input, Data, View>(widget: Widget<Input, Data, View>): Widget<Input, Data, View> => widget
 
-/** The caps across a whole widgets. */
+/** The caps across one draft of widgets. */
 export const CAPS = { widgets: 8, placed: 24 } as const
 
 const kindOf = (catalogue: Catalogue, kind: string): AnyWidget | undefined =>
@@ -241,3 +244,20 @@ export const reportOf = (
     const entry = widget.report(data.value, lookup, place)
     return entry === undefined ? [] : [{ kind: stored.kind, width: stored.width, ...entry }]
   })
+
+/**
+ * THE PAGE'S ONE SENTENCE: the first widget that supplies one, as it is drawn
+ * now. A widget says it supplies the sentence by answering `sentence`, so this
+ * names no kind and a catalogue where no widget does has no sentence.
+ */
+export const sentenceOf = (catalogue: Catalogue, widgets: Draft, lookup: Lookup): string | undefined => {
+  for (const stored of widgets) {
+    const widget = kindOf(catalogue, stored.kind)
+    if (widget?.sentence === undefined) continue
+    const data = Schema.decodeUnknownOption(widget.data)(stored.data)
+    if (Option.isNone(data)) continue
+    const said = widget.sentence(data.value, lookup)
+    if (said !== undefined) return said
+  }
+  return undefined
+}

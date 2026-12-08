@@ -163,23 +163,29 @@ Feature: The agent composes Now from the kit's widgets
     And Now's line says "No agent is set up"
     And Now has the part "journal"
 
-  Scenario: With chat off the page says no agent is set up, and on again the agent is back
+  Scenario: With chat off the sorted line says no agent is set up, and on again the agent is back
     Given the agent answers Now with "one-list"
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "list full"
+    And Now's line says "Sorted"
+    And Now's line offers "Open chat ›"
     When I open the plugins panel
     And I switch the plugin "chat" off
     And I close the plugins panel
-    Then Now's widgets are "list full"
-    When I refresh Now
-    Then the Now agent line reads "failed"
-    And Now's standing says "No agent is set up: the chat plugin is off."
+    Then the Now agent line reads "no-agent"
+    And Now's line says "No agent is set up"
+    And Now's line offers "Open plugins"
+    And Now's line does not say "Sorted"
+    And Now's line does not offer "Refresh"
+    And Now's line does not offer "Open chat ›"
+    And Now's widgets are "list full"
     When I open the plugins panel
     And I switch the plugin "chat" on
     And I close the plugins panel
-    And I refresh Now
     Then the Now agent line reads "sorted"
+    And Now's line says "Sorted"
+    And Now's line offers "Open chat ›"
 
   Scenario: The note deleted outside olai leaves the page asking for an agent
     Given the agent answers Now with "one-list"

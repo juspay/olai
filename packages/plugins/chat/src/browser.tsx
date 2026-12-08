@@ -231,11 +231,13 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
-    // ...AND ITS PART OF THE NOW PAGE'S LINE: which agent sorts that page, how
-    // its chat stands and its model. Chat off, and the page names the agent
-    // alone (`olai-plugin-dashboard/contract`'s `agentLine`).
+    // ...AND ITS PART OF THE NOW PAGE'S LINE, both halves of it: which agent
+    // sorts that page, how its chat stands and its model, and the way into
+    // that chat, whose address is this plugin's own. Chat off, and the page
+    // says no agent is set up (`olai-plugin-dashboard/contract`'s
+    // `agentLine`).
     yield* (yield* rendererSlots).contribute(agentLine,
-      props => <AgentsProvider value={state.agents}><NowSeat item={props.item} /></AgentsProvider>)
+      props => <AgentsProvider value={state.agents}><NowSeat item={props.item} draws={props.draws} /></AgentsProvider>)
     // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
     // chat IS, and it is already on screen as itself — the row's own face.
     // Drawn as a chip as well it is the same fact twice, spelled as machinery

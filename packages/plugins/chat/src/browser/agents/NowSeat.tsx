@@ -2,7 +2,13 @@
  * THE AGENT'S PART OF THE NOW PAGE'S LINE — what chat draws in the seat the
  * Now page keeps for it (`olai-plugin-dashboard/contract`'s `agentLine`):
  * the agent's mark and name, how its chat stands, and — once pressed — the
- * model it runs on and how full its conversation is.
+ * model it runs on and how full its conversation is, at the head of the line;
+ * the way into that chat at its end.
+ *
+ * THE WAY IN IS CHAT'S because the page it opens is, and the address is the
+ * one spelling both halves of this plugin use (`../../chat-address.ts`). The
+ * Now page draws the seat and never the link, so with chat off the line has
+ * no way into a page that is not there.
  *
  * Like the line at the top of a note, it is drawn out of the roster and wakes
  * nothing: the model list takes the conversation's lease only once somebody
@@ -12,6 +18,7 @@
 import { createMemo, createSignal, Show } from "solid-js"
 import type { AgentItem } from "@olai/format"
 
+import { chatAddressOf } from "../../chat-address.ts"
 import { TESTID } from "../../testids.ts"
 import { Model } from "../chat/Model.tsx"
 import { usageOf } from "../chat/usage.ts"
@@ -20,7 +27,21 @@ import { useAgents } from "./answered.tsx"
 import { createNodeConversation } from "./conversation.ts"
 import { StandingWords } from "./Standing.tsx"
 
-export function NowSeat(props: { readonly item: AgentItem }) {
+export function NowSeat(props: { readonly item: AgentItem; readonly draws: "agent" | "door" }) {
+  return (
+    // The way in needs the item alone, so it is drawn whether or not the
+    // roster holds a chat for the note yet.
+    <Show when={props.draws === "agent"} fallback={
+      <a class="rounded-control px-1.5 text-label text-muted no-underline hover:bg-ink/5 hover:text-ink"
+        href={chatAddressOf(props.item)} data-testid={TESTID.chatNowOpen}>Open chat ›</a>
+    }>
+      <Agent item={props.item} />
+    </Show>
+  )
+}
+
+/** The agent itself: its mark and name, how its chat stands, its model. */
+function Agent(props: { readonly item: AgentItem }) {
   const agents = useAgents()
   const row = createMemo(() => agents.chatOf(props.item))
   const [wanted, setWanted] = createSignal(false)

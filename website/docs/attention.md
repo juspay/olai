@@ -14,7 +14,7 @@ Three rows under **Notifications** in preferences decide this, and all three sta
 
 ## What you have not read yet
 
-An agent that answers while you are looking elsewhere leaves an unread mark.[^mark] Three places show it: its row in **Chats**, the **Asleep** line, and the browser tab.[^places] Looking at the conversation clears it.[^clears][^limits] Which chats are unread is told to the Now page and the agent that sorts it, and to nothing else.[^private]
+An agent that answers while you are looking elsewhere leaves an unread mark.[^mark] Three places show it: its row in **Chats**, the **Asleep** line, and the browser tab.[^places] Looking at the conversation clears it.[^clears][^limits] Which chats are unread is told to the Now page and to whatever reads that page.[^private]
 
 ## Letting a plugin interrupt a conversation
 
@@ -56,7 +56,7 @@ A plugin's message sits in the left column, as prose.[^machine] It shows one lin
 
 [^limits]: olai marks only what it heard, so a conversation driven from a terminal, and a conversation no row claims, have no line to be unread about. A turn that adds no prose of its own shows the line before it again, so an agent that repeats itself word for word does not make its row unread a second time.
 
-[^private]: The Now page reads which chats are unread, to list them. With an agent picked for Now, that agent is told each such chat's name and when its agent last spoke, never what was said. No other agent, plugin or machine is told, and with Now switched off nobody is.
+[^private]: The Now page reads which chats are unread, to list them. With an agent picked for Now, that agent is told each such chat's name and when its agent last spoke, never what was said. The command `olai surface dashboard read` prints those names as well, so any program on this machine, and any agent that calls the tool `dashboard_read`, reads them ([the Now page](plugins/dashboard.md)). With Now switched off nobody is told.
 
 [^wakes]: Every conversation starts with every plugin's messages switched off, and the row says so rather than hiding the control. Each plugin's choice is kept for that conversation across restarts. A conversation on a row may choose any outline it is offered, including one outside its own row's file, and putting a chat on a row subscribes it to nothing by itself.
 

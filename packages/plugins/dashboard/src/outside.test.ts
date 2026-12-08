@@ -51,7 +51,7 @@ const READ: Now = { ...NOTHING_READ, read: true, sources: SOURCES }
 const PICKED: Now = { ...READ, agent: { engine: "claude", name: "Claude Code" } }
 const WHOLE: Now = { ...PICKED, sorted: SORTED }
 
-test("with no agent nothing is sorted, and every line waiting needs you", () => {
+test("with no agent nothing is sorted, and only the chats waiting on your answer need you", () => {
   const said = reading(READ)
   expect(said.version).toBe(VERSION)
   expect(said.agent).toBeNull()
@@ -60,10 +60,47 @@ test("with no agent nothing is sorted, and every line waiting needs you", () => 
   expect(said.failed).toBeNull()
   expect(said.headline).toBeNull()
   expect(said.widgets).toEqual([])
-  expect(said.waiting).toEqual([])
-  expect(said.count).toBe(6)
-  expect(said.needsYou).toHaveLength(6)
+  expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
+  expect(said.count).toBe(2)
+  // Every other line the page draws plainly is counted, list by list.
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 2 }, { source: "Letters", count: 1 }])
   expect(said.asOf).toBe(AS_OF)
+})
+
+/** The same lines, with one that falls on a later day. */
+const SOON: Now = {
+  ...READ,
+  sources: SOURCES.map((source) => source.said === "Agenda"
+    ? { ...source, items: [...source.items, { id: "joiner", label: "the joiner starts", at: "2026-08-20" }] }
+    : source),
+}
+
+test("a line that is only coming up is neither waiting on you nor counted", () => {
+  const said = reading(SOON)
+  expect(said.needsYou.map((line) => line.label)).toEqual(["cabinets", "budget"])
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 2 }, { source: "Letters", count: 1 }])
+  // On the day it falls on, the same line is waiting like any other.
+  expect(outsideOf(SOON, CATALOGUE, "2026-08-20", AS_OF).waiting)
+    .toEqual([{ source: "Chats", count: 1 }, { source: "Agenda", count: 3 }, { source: "Letters", count: 1 }])
+})
+
+test("a coming-up line the agent put on the page is on it, and counted nowhere else", () => {
+  const placed: Now = {
+    ...SOON,
+    agent: { engine: "claude", name: "Claude Code" },
+    sorted: {
+      ...SORTED,
+      widgets: SORTED.widgets.map((widget) =>
+        widget.kind === "timeline" ? { ...widget, data: { ids: ["journal:alcove", "journal:joiner"] } } : widget),
+      known: [...KNOWN, "journal:joiner"],
+    },
+  }
+  const said = reading(placed)
+  expect(said.needsYou.map((line) => line.label)).toEqual([
+    "budget", "order the worktop", "cabinets", "the worktop quote", "measure the alcove", "the joiner starts",
+  ])
+  expect(said.count).toBe(6)
+  expect(said.waiting).toEqual([{ source: "Chats", count: 1 }])
 })
 
 test("the first sort is running, with nothing sorted yet", () => {
@@ -72,7 +109,7 @@ test("the first sort is running, with nothing sorted yet", () => {
   expect(said.sorting).toBe(true)
   expect(said.sortedAt).toBeNull()
   expect(said.widgets).toEqual([])
-  expect(said.count).toBe(6)
+  expect(said.count).toBe(2)
 })
 
 test("a dashboard of every widget kind reads back in page order, each widget pointing into needsYou", () => {
@@ -185,7 +222,7 @@ const world = () => {
 
 test("a hundred reads start no run, read no source and do not end a pause", async () => {
   const w = world()
-  w.sorter.tieTo(TIE, true)
+  await Effect.runPromise(w.sorter.tieTo(TIE, true))
   await Effect.runPromise(w.sorter.pick("claude"))
   expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
   await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))

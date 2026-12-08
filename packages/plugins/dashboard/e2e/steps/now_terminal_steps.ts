@@ -1,0 +1,90 @@
+/**
+ * READING NOW FROM A TERMINAL — `olai surface dashboard read`, run as a real
+ * process against the very server this scenario's browser is reading.
+ *
+ * The verb's own shape is pinned in `packages/server/src/surfaceCliNow.test.ts`
+ * with nothing serving. What only a scenario can show is the VALUE: that the
+ * lines a program is handed are the lines on the page, in the order a person
+ * reads them, over a sort the scripted agent really composed.
+ */
+
+import * as assert from "node:assert";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { Then, When } from "@olai/tests/harness/runner.ts";
+import { oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+
+import { NOW_HELD, NOW_LINE, NOW_PAGE } from "../selectors.ts";
+
+const run = promisify(execFile);
+
+/** The two fields these steps read of the verb's answer. */
+interface Reading {
+  readonly headline: string | null;
+  readonly needsYou: ReadonlyArray<{ readonly label: string }>;
+}
+
+/** What the last read answered, per scenario. A WeakMap rather than a field on
+ *  the world: this answer is this file's business. */
+const lastReading = new WeakMap<OlaiWorld, Reading>();
+
+/** The binary under test, which is the one the harness spawned the server
+ *  with, so the command and the server are one build. */
+const binary = (): string => {
+  const bin = process.env.OLAI_BIN;
+  assert.ok(
+    bin !== undefined && bin !== "",
+    "these steps run the real `olai` binary; set OLAI_BIN (the harness does)",
+  );
+  return bin;
+};
+
+When("I read Now from a terminal", async function (this: OlaiWorld) {
+  const { stdout } = await run(
+    binary(),
+    ["surface", "dashboard", "read", "--url", this.baseUrl],
+    { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 },
+  );
+  lastReading.set(this, JSON.parse(stdout) as Reading);
+});
+
+const readingIn = (world: OlaiWorld): Reading => {
+  const said = lastReading.get(world);
+  assert.ok(said !== undefined, "nothing was read from a terminal in this scenario");
+  return said;
+};
+
+/** The page's own lines, in the order it draws them: the chats it holds shown
+ *  above the widgets, then widget by widget, each line once. */
+const drawn = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  const labels = await world.wholeWindow()
+    .locator(`${NOW_PAGE} ${NOW_HELD} ${NOW_LINE} > span:nth-child(2), ${NOW_PAGE} [data-widget] .wk-label`)
+    .allInnerTexts();
+  return [...new Set(labels.map(oneLine))];
+};
+
+Then(
+  "the terminal was given the page's lines, in the page's order",
+  async function (this: OlaiWorld) {
+    const want = readingIn(this).needsYou.map((line) => line.label);
+    assert.ok(want.length > 0, "the reading to hold a line at all");
+    let seen: ReadonlyArray<string> = [];
+    await this.waitUntil(async () => {
+      seen = await drawn(this);
+      return JSON.stringify(seen) === JSON.stringify(want);
+    }, `the page to draw ${JSON.stringify(want)}`).catch((error: unknown) => {
+      throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+    });
+  },
+);
+
+Then("the terminal was given the page's headline", async function (this: OlaiWorld) {
+  const said = readingIn(this).headline;
+  assert.ok(said !== null, "the reading to carry the page's sentence");
+  const headline = this.wholeWindow().locator(`${NOW_PAGE} [data-widget="headline"]`);
+  await this.waitUntil(
+    async () => oneLine(await headline.innerText({ timeout: POLL_TIMEOUT })) === said,
+    `the page's headline to read ${JSON.stringify(said)}`,
+  );
+});

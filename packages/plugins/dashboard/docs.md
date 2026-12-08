@@ -20,7 +20,7 @@ The journal draws its **Agenda** in place, as a line of time you unfold and filt
 2. The agent reads what is waiting and your note `_olai/Now.md`, then answers with a few widgets: a headline, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them, and keeps everything else that is waiting around them.[^frame]
 
-It sorts again every 15 minutes when something changed, even with the page closed. **Refresh** sorts now; **Open chat ›** opens its conversation.[^when]
+It sorts again every 15 minutes when something changed, even with the page closed. **Refresh** sorts now[^ended]; **Open chat ›** opens its conversation.[^when]
 
 ## Reach Now, or switch it off
 
@@ -32,7 +32,7 @@ The sidebar's first entry is **Now**, where **Go home** and a new tab land. Its 
 olai surface --url http://127.0.0.1:7714 dashboard read
 ```
 
-This prints the page as JSON for a status bar or script.[^read] It starts no sort, reads nothing new and counts as nobody opening the page, so you can run it on a timer.
+This prints the page as JSON for a status bar or script.[^read] It starts no sort, reads nothing new and counts as nobody opening the page, so you can run it on a timer.[^told]
 
 [^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
@@ -42,9 +42,11 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused.
 
-[^frame]: Above the widgets, **Waiting on your answer** lists any chat waiting on you that no widget shows. Under them, **New since it last looked** lists lines that arrived after the sort, and **Also waiting** counts, per list, the lines no widget shows. A line whose thing is dealt with leaves every widget at once, with no new sort.
+[^frame]: Above the widgets, **Waiting on your answer** lists any chat waiting on you that no widget shows. Under them, **New since it last looked** lists lines that arrived after the sort, and **Also waiting** counts, per list, the lines no widget shows. A line whose day is still ahead is in neither, as it is not waiting on you yet. A line whose thing is dealt with leaves every widget at once, with no new sort.
 
-[^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**.
+[^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort whose conversation goes, because chat was switched off, `_olai/Now.md` deleted, or that chat started again, ends with a sentence of its own, and the next **Refresh** starts a fresh one.
+
+[^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
 
 [^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
@@ -53,6 +55,8 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
 [^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time.
+
+[^told]: Every line the page holds is in the answer, including which chats are waiting on your answer and which are unread ([../attention.md](../attention.md)). Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
 
 <details>
 <summary>What the agent is given, and what it cannot do</summary>
@@ -97,10 +101,10 @@ A page holds at most eight widgets and places at most 24 lines.
 | `sortedAt` | when the page was last sorted, or `null` if it never was |
 | `failed` | `null`, or the `at` and `said` of the last run that failed |
 | `count`, `headline` | how many lines `needsYou` holds; the headline the agent wrote, or `null` |
-| `needsYou` | every line the page shows, once, in the order you see them: `source`, `label`, `detail`, the agent's `why`, `href`, `tone` and `at` |
+| `needsYou` | every line the page shows, once, in the order you see them: `source`, `label`, `detail`, the agent's `why`, `href`, `tone` and `at`. With nothing sorted, the chats waiting on your answer |
 | `widgets` | the page in order: `kind`, `width`, the agent's `title` or `text`, and `items`, which are positions in `needsYou` |
 | a tally's `tiles` | one `title` and olai's own `count` each, in place of `items`. A widget with no line left is absent, and with nothing sorted there are no widgets at all |
-| `waiting` | **Also waiting**: per list, how many of its lines are not in `needsYou`, and no entry for a list with none |
+| `waiting` | **Also waiting**: per list, how many of its lines are not in `needsYou`, and no entry for a list with none. A line that falls on a later day is in neither |
 
 A line's own words are all this answer holds of it: the label and the quieter words beside it, as the plugin handed them in.
 

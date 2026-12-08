@@ -15,10 +15,10 @@
  * working; a widget kind it does not know it skips, which is why a new widget
  * is not a new version.
  */
-import { type Catalogue, reportOf } from "@olai/widgets"
+import { type Catalogue, reportOf, sentenceOf } from "@olai/widgets"
 
 import { frameOf } from "./frame.ts"
-import { itemsOf, lookupOf, runIdOf } from "./lookup.ts"
+import { comingUp, itemsOf, lookupOf, runIdOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
 export const VERSION = 1
@@ -63,8 +63,8 @@ export interface Outside {
  *  `revision` IS A FUNCTION OF THE VALUE rather than a counter the server
  *  bumps, so it cannot drift from what the same answer says: two readings that
  *  differ nowhere else carry the same number, and any change in any field
- *  changes it. The brief lets it forget a restart; this remembers, which is
- *  strictly kinder to a bar comparing across one. */
+ *  changes it, and it survives a restart, so a bar comparing across one sees
+ *  no change where there was none. */
 const revisionOf = (value: Omit<Outside, "revision">): number => {
   const said = JSON.stringify(value)
   let hash = 0x811c9dc5
@@ -81,16 +81,18 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  *
  * `needsYou` is the page's own order: the lines a source holds shown that no
  * widget shows, then widget by widget, each line once, with the first reason
- * given for it. A line new since the sort is not on the dashboard, so it is
- * counted in `waiting` like any other line no widget shows.
+ * given for it. With nothing sorted it is the held lines alone, and every
+ * other line is counted in `waiting`, as a line new since a sort is. A line
+ * that is only coming up is in neither: it is not waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
   const items = itemsOf(now.sources)
+  const lookup = lookupOf(now.sources, today)
   const frame = frameOf(now, catalogue, today)
-  // With nothing sorted the page draws every line plainly, so every line needs
-  // you and no widget reports anything.
+  // With nothing sorted the page draws every line plainly under its own
+  // heading, and the lines it holds shown are the ones waiting on your answer.
   const ids = frame === null
-    ? [...items.keys()]
+    ? [...items.values()].filter((item) => item.held === true).map((item) => item.id)
     : [...frame.held.map((item) => item.id), ...frame.shown.flatMap((widget) => widget.placed.map((one) => one.id))]
   const seen = new Set<string>()
   const order: Array<string> = []
@@ -120,10 +122,8 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     } satisfies OutsideLine]
   })
   const place = (id: string): number => order.indexOf(id)
-  const widgets = now.sorted === null
-    ? []
-    : reportOf(catalogue, now.sorted.widgets, lookupOf(now.sources, today), place)
-  const headline = widgets.find((widget) => widget["kind"] === "headline")?.["text"]
+  const widgets = now.sorted === null ? [] : reportOf(catalogue, now.sorted.widgets, lookup, place)
+  const headline = now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
   const value = {
     version: VERSION as typeof VERSION,
     asOf,
@@ -133,11 +133,12 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
     sortedAt: now.sorted?.at ?? null,
     failed: now.failed,
     count: needsYou.length,
-    headline: typeof headline === "string" ? headline : null,
+    headline: headline ?? null,
     needsYou,
     widgets,
     waiting: now.sources.flatMap((source) => {
-      const count = source.items.filter((line) => !seen.has(runIdOf(source.key, line.id))).length
+      const count = source.items.filter((line) =>
+        !seen.has(runIdOf(source.key, line.id)) && !comingUp(line.at, today)).length
       return count === 0 ? [] : [{ source: source.said, count }]
     }),
   }
