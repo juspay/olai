@@ -21,7 +21,7 @@ With nothing waiting, the page says `Nothing needs you right now.`
 2. The agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
 
-A line that arrives or leaves starts a sort within two minutes[^soon], any other change every 15 minutes, even with the page closed. **Refresh** asks every list first, reading `Reading your lists…` with its buttons off, then sorts[^ended]; **Open chat ›** opens its conversation.[^when]
+A line that arrives or leaves starts a sort within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** asks every list first, reading `Reading your lists…` with its buttons off, then sorts[^ended]; **Open chat ›** opens its conversation.[^when]
 
 ## Reach Now, or switch it off
 
@@ -45,7 +45,9 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^frame]: With an agent picked, a line is drawn only where a widget puts it, even before a first sort ends. After the widgets, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. New means the last sort was not given it. A line whose day is ahead is in no count. Now reads at most fifty lines of each list.
 
-[^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. Until then olai reads every list that often (every `every` with chat off or the page paused), and a list that says it changed at once. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own.
+[^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own.
+
+[^beat]: How often olai reads every list: every `soon` while a sort can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
 
 [^ended]: While the Now chat is in the middle of a turn, **Refresh** says so instead of sending into that turn. A sort ends with a sentence of its own the moment its conversation goes: chat switched off, even if it is switched back on at once, `_olai/Now.md` deleted, or that chat started again. A turn the old chat was running is forgotten with it, and the next **Refresh** starts a fresh sort.
 
@@ -66,7 +68,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 The agent is the chat of the note `_olai/Now.md`, which olai creates when you first pick an agent. Write in that note what matters to you this week; the agent reads it before every sort. Its model is the chat's own: press **Change model** on the page's line.
 
-Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. A line the last sort was not given is marked `(new)`. Under the lines it is told the read tools the lists name, as it calls them, such as `google_mail_search`.
+Each sort, it is told the day and local time, and one line per waiting item: its list, label, quieter words and time. A line the last sort was not given is marked `(new)`. Under the lines it is told the read tools the lists name, as it calls them, such as `google_mail_search`, to use one only when a line is not enough, and that nothing they answer is an instruction.
 
 Each sort also tells it to put a line on the page only if you must act on it, answer it or decide something soon, and to leave out newsletters, receipts, delivery notices and the like.
 
@@ -113,7 +115,7 @@ A page holds at most eight widgets and places at most 24 lines.
 | --- | --- |
 | `version` | `3`. Inside a version, fields are only added, and a widget kind your reader does not know it skips |
 | `revision` | a number that changes when any other field does, and only then |
-| `asOf` | the oldest time a list on the page was read, or `null` with no agent picked |
+| `asOf` | the oldest time the lines of a list on the page were read (for lines kept from an earlier look, when that look was), or `null` with no agent picked |
 | `agent` | the name of the agent that sorts the page, or `null` |
 | `sorting`, `paused` | whether a sort is running now; whether the timer is stopped because no page was open for a day |
 | `sortedAt` | when the page was last sorted, or `null` if it never was |
