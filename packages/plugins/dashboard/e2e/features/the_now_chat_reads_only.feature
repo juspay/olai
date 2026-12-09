@@ -42,3 +42,17 @@ Feature: The Now chat changes nothing in a sort, and is handed no other plugin's
     And the Now chat's answer mentions "a person's own gesture"
     And the note "_olai/Now.md" carries a chat as "now"
     And there should be no page errors
+
+  Scenario: An ordinary node chat is handed this host's tool servers
+    When I open the app
+    And I open the outline "house.olai"
+    Then node "worktop" is not done
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "done alcove"
+    Then the chat's last tool call "completed"
+    When I show the done nodes
+    Then node "alcove" is done
+    When I ask the agent "servers"
+    Then the agent's answer mentions "servers: [olai kolu]"
+    And there should be no page errors
