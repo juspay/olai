@@ -8,11 +8,14 @@
  * for them. The fact is cleared however a turn ends — a cancel and a failure
  * included — because it is about a turn and not about a conversation.
  *
- * A PERSON'S MESSAGE SENT WHILE A TURN RUNS OPENS NO TURN OF ITS OWN: the agent
- * queues, steers or ends the turn as its own handshake says, and the turn that
- * answers the words was opened by whoever queued it. So the mark must not move,
- * for any of the three agents `../browser/chat/mid-turn.ts` names — which is what
- * makes "nothing changes until that turn has ended" true rather than hopeful.
+ * A MESSAGE THE PERSON SENT IS THE PERSON'S, whichever turn answers it. An
+ * agent that queues it answers it in a turn of its own afterwards, and that
+ * turn is the person's; an agent that steers it into the running turn never
+ * opens one, so the answer arrives in a turn the plugin opened and changes
+ * nothing; and one whose turn the words end leaves the words in that same
+ * turn. The opener is per turn, not per conversation, so a second message
+ * behind the first is the person's too, and a plugin's message beside either
+ * keeps its own turn's answer closed.
  *
  * Driven through the real subprocess the way `./deliveries.test.ts` is, because
  * what is under test is which message opened a turn, and a fake panel would be
@@ -48,17 +51,17 @@ const STEERS: Leg = {
   },
 }
 
-const row = (leg: Leg, midTurn?: "ends"): Installed => ({
+const row = (leg: Leg, midTurn?: "ends", queue = false): Installed => ({
   id: "opencode",
   name: "opencode",
-  adapter: { command: process.execPath, args: [FIXTURE] },
+  adapter: { command: process.execPath, args: queue ? [FIXTURE, "--queue"] : [FIXTURE] },
   leg,
   prompt: { kind: "first-turn" },
   ...(midTurn === undefined ? {} : { midTurn }),
 })
 
 /** The three arms of a message sent while an agent works. */
-const KEEPS = row(QUEUES)
+const KEEPS = row(QUEUES, undefined, true)
 const TAKES = row(STEERS)
 const ENDS = row({ ...QUEUES, steering: null }, "ends")
 
@@ -146,37 +149,103 @@ describe("who opened the turn", () => {
     })
   }, 20_000)
 
-  for (const [kind, installed] of [["keeps", KEEPS], ["takes", TAKES], ["ends", ENDS]] as const) {
-    test(`a person's message while a plugin's turn runs marks nothing, for an agent that ${kind} it`, async () => {
-      const chat = await panel(installed)
-      await closing(chat, async () => {
-        // The plugin's body holds the turn open long enough for a person to
-        // write inside it.
-        await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:2000"))
-        await until("the plugin's turn", () => chat.state().status === "thinking")
-        expect(chat.personTurn()).toBe(false)
-        await run(chat.send("quick", [], []))
-        // ...AND IT IS STILL NOT THE PERSON'S while the plugin's turn runs:
-        // whatever the agent does with the words, it opened no turn.
-        expect(chat.personTurn()).toBe(false)
-      })
-    }, 25_000)
-  }
+  test("an agent that keeps the words answers them in the person's own turn, after the sort's", async () => {
+    const chat = await panel(KEEPS)
+    await closing(chat, async () => {
+      // The plugin's body holds the turn open long enough for a person to
+      // write inside it.
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:1200"))
+      await until("the plugin's turn", () => chat.state().status === "thinking")
+      expect(chat.personTurn()).toBe(false)
+      await run(chat.send("wait:900", [], []))
+      // THE PLUGIN'S TURN IS STILL THE ONE RUNNING, so the words are not.
+      expect(chat.personTurn()).toBe(false)
+      // ...and the turn the agent kept them for is the person's.
+      await until("the kept message's own turn", () => chat.personTurn(), 12_000)
+      await until("its end", () => chat.state().status !== "thinking" && !chat.personTurn())
+    })
+  }, 30_000)
 
-  test("a delivery held behind a person's turn opens its own turn, not the person's", async () => {
+  test("an agent that steers the words into its turn never makes that turn the person's", async () => {
+    const chat = await panel(TAKES)
+    await closing(chat, async () => {
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:1200"))
+      await until("the plugin's turn", () => chat.state().status === "thinking")
+      await run(chat.send("wait:900", [], []))
+      expect(chat.personTurn()).toBe(false)
+      await until("the plugin's turn's end", () => chat.state().status !== "thinking")
+      // No turn of the person's followed: the words went into the plugin's.
+      expect(chat.personTurn()).toBe(false)
+    })
+  }, 30_000)
+
+  test("an agent whose turn the words end marks nothing while the plugin's turn is open", async () => {
+    const chat = await panel(ENDS)
+    await closing(chat, async () => {
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:1200"))
+      await until("the plugin's turn", () => chat.state().status === "thinking")
+      await run(chat.send("quick", [], []))
+      expect(chat.personTurn()).toBe(false)
+      await until("the plugin's turn's end", () => chat.state().status !== "thinking")
+      expect(chat.personTurn()).toBe(false)
+    })
+  }, 30_000)
+
+  test("a second message of yours behind your first is the person's through both turns", async () => {
+    const chat = await panel(KEEPS)
+    await closing(chat, async () => {
+      await run(chat.send("wait:600", [], []))
+      await until("the first turn", () => chat.personTurn())
+      await run(chat.send("wait:1200", [], []))
+      // BOTH ARE THE PERSON'S: the second is queued behind the first, and the
+      // mark the first's end takes away is the first's own.
+      expect(chat.personTurn()).toBe(true)
+      await until("both turns' end", () => !chat.personTurn() && chat.state().status !== "thinking", 12_000)
+    })
+  }, 30_000)
+
+  test("a plugin's send through the panel is a rang row and not the person's turn", async () => {
+    const chat = await panel()
+    await closing(chat, async () => {
+      await run(chat.send("wait:900", [], [], false, [], KOLU))
+      await until("the plugin's turn", () => chat.state().status === "thinking")
+      expect(rung(chat)[0]?.rang).toBe(KOLU)
+      expect(chat.personTurn()).toBe(false)
+      await until("its end", () => chat.state().status !== "thinking")
+      expect(chat.personTurn()).toBe(false)
+    })
+  }, 30_000)
+
+  test("a resent row of yours is the person's turn again", async () => {
+    const chat = await panel()
+    await closing(chat, async () => {
+      await run(chat.send("fail-once:wait:900", [], []))
+      const mine = () => [...chat.entries()].find(([, entry]) =>
+        entry.kind === "user" && entry.text === "fail-once:wait:900")
+      await until("the failed row", () => mine() !== undefined)
+      await until("its failed end", () => chat.state().status !== "thinking")
+      await run(chat.resend(mine()![0]))
+      await until("the resent turn", () => chat.personTurn(), 8_000)
+      await until("its end", () => !chat.personTurn() && chat.state().status !== "thinking")
+    })
+  }, 30_000)
+
+  test("a delivery held behind a person's turn runs its own turn, and is not the person's while it does", async () => {
     const chat = await panel()
     await closing(chat, async () => {
       await run(chat.send("wait:900", [], []))
       await until("the person's turn", () => chat.state().status === "thinking" && chat.personTurn())
-      await run(chat.doorFor(KOLU).deliver(open(chat), () => RANG))
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:1500"))
       // Held: no row yet, and the person's turn still owns the panel.
       expect(rung(chat)).toEqual([])
       expect(chat.personTurn()).toBe(true)
-      await until("the boundary to let it in", () => rung(chat).length === 1)
-      await until("the person's turn's end", () => chat.state().status !== "thinking")
+      await until("the delivery's own turn", () => rung(chat).length === 1 && chat.state().status === "thinking", 12_000)
+      // ITS TURN, not the person's, while the body holds it open.
+      expect(chat.personTurn()).toBe(false)
+      await until("the delivery's turn's end", () => chat.state().status !== "thinking", 12_000)
       expect(chat.personTurn()).toBe(false)
     })
-  }, 25_000)
+  }, 35_000)
 
   test("a failed turn clears the mark", async () => {
     const chat = await panel()
