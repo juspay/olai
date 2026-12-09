@@ -27,6 +27,8 @@ interface Sent {
   readonly to: Conversing
   readonly text: string
   readonly preamble: ReadonlyArray<string>
+  /** The plugin whose message this is, for a restricted conversation's first. */
+  readonly rang?: string
 }
 interface Delivered {
   readonly who: string
@@ -60,9 +62,9 @@ const fixture = (over: Partial<ConversationsOwner> = {}) => {
   ]
   const owner: ConversationsOwner = {
     mint: (input) => Effect.sync(() => { minting.push(input); return minted }),
-    send: (to, text, preamble) =>
+    send: (to, text, preamble, rang) =>
       Effect.gen(function*() {
-        sends.push({ to, text, preamble })
+        sends.push({ to, text, preamble, ...(rang === undefined ? {} : { rang }) })
         if (sendRefusal !== null) return yield* new UsageFailure({ reason: sendRefusal })
       }),
     seatAt: (about) => Effect.sync(() => seated.get(itemKey(about)) ?? null),
@@ -116,6 +118,32 @@ test("open mints, then says the first message with the caller's sentences on the
     // to learn (`../teaching.ts`).
     preamble: ["[olai] The plugin's folder is plugins/timer.", "[olai] Write server.ts first."],
   }])
+})
+
+test("a restricted conversation's first message is the keeper's, and the teaching still rides it", async () => {
+  const it = fixture()
+  await Effect.runPromise(door(it).open({
+    about: ABOUT,
+    engine: "claude",
+    say: "Sort the Now page: 2 items at 09:00.",
+    teach: ["This message is a sort."],
+    readOnly: { keeps: "dashboard", reads: "lists" },
+  }))
+  // THE RANG IS THE KEEPER'S rather than the asking plugin's: the turn this
+  // message opens is one the person did not open, so a restricted chat changes
+  // nothing in it (`../chat.ts`'s `Panel.send` and its `ChatState.person`).
+  expect(it.sends).toEqual([{
+    to: SEATED,
+    text: "Sort the Now page: 2 items at 09:00.",
+    preamble: ["[olai] This message is a sort."],
+    rang: "dashboard",
+  }])
+})
+
+test("an ordinary conversation's first message carries no rang", async () => {
+  const it = fixture()
+  await Effect.runPromise(door(it).open({ about: ABOUT, engine: "claude", say: "hello", teach: [] }))
+  expect(it.sends[0]?.rang).toBeUndefined()
 })
 
 test("a conversation with nothing to teach carries no lines at all", async () => {

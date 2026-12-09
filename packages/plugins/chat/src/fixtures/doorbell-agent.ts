@@ -17,6 +17,8 @@
  * Prompt text:
  *   wait:<ms> — end_turn after that many milliseconds, so a turn can be held
  *               open for as long as a test needs to deliver into it
+ *   fail — the prompt answers with an error, so the turn FAILS rather than
+ *               ending, the arm a panel's state has to clear its mark on
  *   anything else — end_turn immediately
  *
  * `--refuse-load` makes `session/load` answer with an error instead of opening,
@@ -79,6 +81,10 @@ listen<{
     }
     case "session/prompt": {
       const text = message.params?.prompt?.[0]?.text ?? ""
+      if (text === "fail") {
+        write({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "failed on purpose" } })
+        return
+      }
       const held = /^wait:(\d+)$/.exec(text)
       if (held !== null) {
         const id = message.id

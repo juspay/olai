@@ -4,8 +4,8 @@ import { CATALOGUE } from "@olai/widgets"
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect"
 
 import { comingUp } from "./lookup.ts"
-import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, STANDING, TEACH } from "./message.ts"
-import { type Door, type Kept, makeSorter, PAUSE_AFTER, SAID, type Sorter, type Tie } from "./sorter.ts"
+import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, SORT_RULE, STANDING, TEACH } from "./message.ts"
+import { type Door, type Kept, makeSorter, PAUSE_AFTER, QUIET_AFTER, SAID, type Sorter, type Tie } from "./sorter.ts"
 import { toolsFor } from "./tools.ts"
 
 const run = <A>(effect: Effect.Effect<A>): Promise<A> => Effect.runPromise(effect)
@@ -110,6 +110,9 @@ const world = (options: {
   readonly reports?: boolean
   readonly opening?: Effect.Effect<void>
   readonly mail?: boolean
+  /** Whether the door reports the message delivered, as chat does. Off is a
+   *  sort still waiting for the event that names its turn. */
+  readonly deliver?: boolean
   /** Where a press's work is forked; apart by default. */
   readonly scope?: Scope.Scope
 } = {}) => {
@@ -126,9 +129,15 @@ const world = (options: {
    *  and how many such changes there were. */
   const readings: Array<string | null> = []
   const changes = countOf()
-  // REPORTING, the door does what chat does: the turn a message starts is
+  // REPORTING, the door does what chat does: the message it takes is reported
+  // delivered — which is what names the sort's own turn — the turn it starts is
   // reported working, and its end is reported only by a chat still standing.
   let reported = 0
+  let rows = 0
+  const delivered = (text: string) =>
+    options.deliver === false
+      ? Effect.void
+      : sorter.seen({ kind: "delivered", id: `row-${++rows}`, from: "dashboard", agent: "claude", session: "s1", body: text })
   const working = Effect.suspend(() => {
     if (options.reports !== true) return Effect.void
     reported++
@@ -136,8 +145,10 @@ const world = (options: {
   })
   const door: Door = {
     engines: () => [{ id: "claude", name: "Claude Code" }],
-    open: (input) => Effect.as(Effect.andThen(options.opening ?? Effect.void, Effect.andThen(Effect.sync(() => { told.push({ how: "open", text: input.say, readOnly: input.readOnly }) }), working)), { refusal: null }),
-    say: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "say", text: input.text }) }), working), true),
+    open: (input) => Effect.as(Effect.andThen(options.opening ?? Effect.void, Effect.andThen(Effect.sync(() => {
+      told.push({ how: "open", text: input.say, readOnly: input.readOnly })
+    }), Effect.andThen(delivered(input.say), working))), { refusal: null }),
+    say: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push({ how: "say", text: input.text }) }), Effect.andThen(delivered(input.text), working)), true),
   }
   let chatOn = options.door ?? true
   const sorter = makeSorter({
@@ -212,18 +223,21 @@ describe("the message", () => {
     plugin: "journal", key: "journal", said: "Agenda",
     items: [{ id: "worktop", label: "order the worktop", detail: "3 days late", at: "2026-08-09" }, { id: "kitchen", label: "kitchen" }],
   }]
-  test("opens with the run, the day and the time, and lists each item by its run id", () => {
+  test("opens with one plain line a person can read folded, then the run's token", () => {
     const lines = messageOf("tok", W, readings, null).split("\n")
-    expect(lines[0]).toBe("Run: tok")
-    expect(lines[1]).toBe("Today is 2026-08-12; it is 09:00 local time.")
+    expect(lines[0]).toBe("Sort the Now page: 2 items at 09:00.")
+    expect(lines[1]).toBe("Run: tok")
+    expect(lines[2]).toBe("Today is 2026-08-12; it is 09:00 local time.")
     expect(lines).toContain("- [Agenda] id=journal:worktop | label: order the worktop | detail: 3 days late | at: 2026-08-09")
     expect(lines).toContain("- [Agenda] id=journal:kitchen | label: kitchen")
   })
-  test("every message carries the standing lines once, right after its Compose line", () => {
+  test("every message carries the sort rule and the standing lines once, after its Compose line", () => {
     for (const message of [messageOf("tok", W, readings, null), messageOf("tok", W, readings, ["journal:worktop"]), messageOf("tok", W, [], [])]) {
       const lines = message.split("\n")
       const compose = lines.findIndex((line) => line.startsWith("Compose the Now page"))
-      expect(lines.slice(compose + 1, compose + 1 + STANDING.length)).toEqual([...STANDING])
+      expect(lines.slice(compose + 1, compose + 1 + SORT_RULE.length)).toEqual([...SORT_RULE])
+      const standing = compose + 1 + SORT_RULE.length
+      expect(lines.slice(standing, standing + STANDING.length)).toEqual([...STANDING])
       for (const line of STANDING) expect(lines.filter((one) => one === line)).toHaveLength(1)
     }
     // The day widget's rule is said once, like the rest.
@@ -298,8 +312,13 @@ describe("the message", () => {
     const whole = itemLines(messageOf("tok", W, mail("a".repeat(BODY_CAP)), null))[0]!
     expect(whole.endsWith(` | body: ${"a".repeat(BODY_CAP)}`)).toBe(true)
   })
-  test("a new chat is taught the same standing lines", () => {
+  test("a new chat is taught the same standing lines and the same sort rule", () => {
     for (const line of STANDING) expect(TEACH.filter((one) => one === line)).toHaveLength(1)
+    for (const line of SORT_RULE) expect(TEACH.filter((one) => one === line)).toHaveLength(1)
+  })
+  test("the line's count is what a sort is handed: a line only coming up is in none", () => {
+    const later = [{ ...readings[0]!, items: [...readings[0]!.items, { id: "tiles", label: "pick the tiles", at: "2026-08-14" }] }]
+    expect(messageOf("tok", W, later, null).split("\n")[0]).toBe("Sort the Now page: 2 items at 09:00.")
   })
 })
 
@@ -834,6 +853,46 @@ describe("the soon rule", () => {
   })
 })
 
+/** THE QUIET AFTER A TURN THAT WAS NOT A SORT'S: the timer starts no sort for
+ *  two minutes, and a press is not held by it. */
+describe("the quiet after a turn that was not a sort's", () => {
+  test("holds the timer, not Refresh, and the next wake is when it ends", async () => {
+    const w = await sortedWorld()
+    // Every list is due, and a line arrived; a person's turn ends in the Now
+    // chat, which is the quiet's clock.
+    w.pass(20 * MINUTE)
+    w.setItems([{ id: "fresh", label: "call the electrician" }])
+    await run(w.turn("working"))
+    await run(w.turn("done"))
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("quiet")
+    expect(w.told).toHaveLength(1)
+    // The timer wakes exactly when the quiet ends, and not at the beat.
+    expect(w.sorter.nextWake()).toBe(QUIET_AFTER)
+    w.pass(QUIET_AFTER - 1)
+    await run(w.sorter.tick)
+    expect(w.told).toHaveLength(1)
+    // A press is not held by the quiet.
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    await run(w.turn("done"))
+    expect(w.told).toHaveLength(2)
+    // ...and with the quiet over and the soon rule passed, the timer sorts by
+    // itself.
+    w.pass(QUIET_AFTER)
+    w.setItems([{ id: "fresher", label: "ring the plumber" }])
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("running")
+  })
+  test("a sort's own turn's end starts no quiet", async () => {
+    const w = await sortedWorld()
+    expect(w.sorter.holdOf()).not.toBe("quiet")
+    w.pass(20 * MINUTE)
+    w.setItems([{ id: "fresh", label: "call the electrician" }])
+    await run(w.sorter.tick)
+    expect(w.sorter.holdOf()).toBe("running")
+  })
+})
+
 describe("one press", () => {
   test("the same pick press twice says one message and answers the same", async () => {
     const w = world()
@@ -1044,15 +1103,30 @@ describe("a run's life", () => {
     expect(w.sorter.view().sorted?.widgets).toHaveLength(1)
     expect(w.told).toHaveLength(1)
   })
-  test("a turn that ends before the tie names the conversation is the run's own", async () => {
-    const w = world()
-    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+  test("a turn that ends before the delivered message names the conversation ends nothing", async () => {
+    const w = world({ deliver: false })
+    await run(w.tie(TIE))
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    // The Now chat's own conversation ends a turn the sort did not open.
     await run(w.turn("done"))
     expect(w.sorter.view().sorting).not.toBeNull()
-    await run(w.tie(TIE))
+    expect(w.sorter.view().sorted).toBeNull()
+    // ...and once the door names the sort's message, its turn's end is the
+    // verdict.
+    await run(w.sorter.seen({ kind: "delivered", id: "row", from: "dashboard", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
+    await run(w.turn("done"))
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().sorted?.widgets).toHaveLength(1)
+  })
+  test("a pick whose note has no tie yet ends on its own delivered turn", async () => {
+    const w = world({ deliver: false })
+    expect(await run(w.sorter.pick("claude", press()))).toBeNull()
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    await run(w.sorter.seen({ kind: "delivered", id: "row", from: "dashboard", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
+    await run(w.turn("done"))
+    expect(w.sorter.view().sorted?.widgets).toHaveLength(1)
+    expect(w.sorter.view().sorting).toBeNull()
   })
   test("no sort is said into a Now chat that is working", async () => {
     const w = await sortedWorld()

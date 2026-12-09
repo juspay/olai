@@ -47,6 +47,10 @@ export interface NowList {
   readonly href: string
   /** This plugin's read tools that go with the list, by their names. */
   readonly tools: ReadonlyArray<string>
+  /** ...AND WHAT A PERSON'S OWN TURN MAY ALSO CALL, by their names — the
+   *  tools that file this list's items. A sort changes nothing; a person who
+   *  asked does (`@olai/plugin-api`'s `AttentionSource.acts`). */
+  readonly acts?: ReadonlyArray<string>
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It says
    *  what it did on `trace`. */
   readonly look: (day: string, trace: Trace) => Effect.Effect<AttentionReading, Refused>
@@ -232,6 +236,7 @@ export const nowLists = (deps: {
           order: list.order,
           href: list.href,
           tools: list.tools,
+          ...(list.acts === undefined ? {} : { acts: list.acts }),
           read: (day) => Effect.suspend(() => present() ? one.withPermits(1)(look(day)) : Effect.succeed(NOTHING)),
         })
         return [list.list, changed] as const

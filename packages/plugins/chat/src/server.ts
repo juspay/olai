@@ -1123,8 +1123,8 @@ export default definePlugin({
       // something about a panel it knows nothing about — and every mint came
       // back saying the conversation had changed while the words landed
       // nowhere.
-      send: (to, text, preamble) =>
-        withChat(open => open.inConversation(to, undefined, panel => panel.send(text, [], [], false, preamble))),
+      send: (to, text, preamble, rang) =>
+        withChat(open => open.inConversation(to, undefined, panel => panel.send(text, [], [], false, preamble, rang))),
       // THE CHAT OF AN ITEM, read off the vault as it stands now rather
       // than off whichever revision last reached this row — a caller following
       // a revision of its own is answered about that one or a later one. One
@@ -1491,9 +1491,20 @@ export default definePlugin({
             // key is the one source — so the answer survives this process, and
             // a fresh start of this chat is restricted because the ITEM is
             // (`./server/agents.ts`'s `readOnlyAt`).
+            //
+            // ...AND WHO OPENED THE TURN IT IS IN, read in the same breath from
+            // the live panel (`../scoped.ts`'s `LiveSession.person`, which is
+            // `ChatState.person`): a restriction is what this chat may change,
+            // and this is the one turn it may change it in. The thunk is asked
+            // on every tool call and against the vault as it stands, so a turn
+            // that ends closes the door on the next call with nothing to
+            // remember here.
             () => {
               const said = restrictionAt(node)
-              return said === null ? null : restrictionIn(said)
+              if (said === null) return null
+              return chat?.live().get(node)?.person === true
+                ? { ...restrictionIn(said), open: true }
+                : restrictionIn(said)
             },
           ),
         onState: () => {},

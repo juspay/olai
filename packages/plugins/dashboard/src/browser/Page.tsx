@@ -17,7 +17,7 @@ import { agoOf, createNow } from "@olai/web/client/ago.ts"
 import { Dynamic, type JSX } from "@solidjs/web"
 import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
-import type { AgentLineProps, NowPart } from "../index.ts"
+import type { AgentLineProps, NowChatProps, NowPart } from "../index.ts"
 import { NOTE } from "../index.ts"
 import { openingOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
@@ -29,6 +29,9 @@ import { Line } from "./Line.tsx"
 import { panelDoor } from "./panel-door.ts"
 
 const CARD = "now-card rounded-surface border border-rule bg-panel p-3"
+
+/** The note the chat in the page's seat belongs to. */
+const ITEM = { kind: "note", path: NOTE } as const
 
 const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const BUTTON = "rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
@@ -78,7 +81,7 @@ function AgentLine(props: {
     }>
       <Show when={props.now.agent !== null} fallback={
         <div class={LINE} data-testid={TESTID.nowAgentLine} data-state={reading() ? "reading" : "pick"}>
-          <span class="text-ink">{reading() ? READING_SAID : "Pick an agent to sort this page"}</span>
+          <span class="text-ink">{reading() ? READING_SAID : "Pick an agent for this page"}</span>
           <select aria-label="Agent" class="bg-transparent text-caption text-muted" data-testid={TESTID.nowAgentPick}
             value={chosen()} onChange={(event) => setEngine(event.currentTarget.value)}>
             <For each={props.now.engines}>{(one) => <option value={one.id}>{one.name}</option>}</For>
@@ -86,7 +89,7 @@ function AgentLine(props: {
           <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowSort}
             class="flex h-8 shrink-0 items-center justify-center rounded-control border border-transparent bg-accent px-3 text-label font-semibold text-paper hover:opacity-90"
             onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Sort this page</button>
-          <span class="basis-full">Reads your lists and your note <span class="font-mono text-caption">{NOTE}</span>. Sorts {everySaid(props.now.every)}, also while this page is closed.</span>
+          <span class="basis-full">It sorts this page from your lists and your note <span class="font-mono text-caption">{NOTE}</span>, {everySaid(props.now.every)}, also while the page is closed. You can talk to it here; it changes your notes and mail only when you ask.</span>
         </div>
       }>
         <div class={LINE} data-testid={TESTID.nowAgentLine}
@@ -130,6 +133,8 @@ export function NowPage(props: {
   readonly now: () => Now
   readonly today: () => string
   readonly seat: () => ((props: AgentLineProps) => JSX.Element) | undefined
+  /** Chat's card for the conversation that sorts the page (`now.chat`). */
+  readonly chat: () => ((props: NowChatProps) => JSX.Element) | undefined
   /** Sources' whole lists drawn by their owners (`now.part`). */
   readonly parts: () => ReadonlyArray<NowPart>
   /** The part this address opens, by its word, and its filter. */
@@ -185,28 +190,50 @@ export function NowPage(props: {
       </header>
       <Show when={refused()}>{(said) => <p class="m-0 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
       <Show when={frame()} fallback={
+        // NO AGENT PICKED: one column, and the parts as they were — there is no
+        // chat until a sort opens one.
         <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
           <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} wide />}</For>
         </div>
       }>
-        {(shown) => <>
-          <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().sorting === null && props.now().reading === null}>
-            <Empty line="Nothing needs you right now." />
-          </Show>
-          <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
-            <Show when={shown().counts.length > 0}>
-              <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
-                <h2 class={HEADING}>Also waiting</h2>
-                <ul class="m-0 list-none p-0">
-                  <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
-                    <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
-                  </For>
-                </ul>
-              </section>
+        {(shown) => (
+          /* THE PAGE MEASURED ON ITS OWN WIDTH (a container query, `./all.css`),
+             never the window: the board and the Agenda are one column until
+             there is room for the chat beside them, and the chat is a card on
+             the right at that width only. NARROW, the DOM order is the order a
+             person reads: the board, then the chat, then the parts. */
+          <div class="now-columns">
+            <div class="now-left">
+              <div class="now-board">
+                <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().sorting === null && props.now().reading === null}>
+                  <Empty line="Nothing needs you right now." />
+                </Show>
+                <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
+                  <Show when={shown().counts.length > 0}>
+                    <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
+                      <h2 class={HEADING}>Also waiting</h2>
+                      <ul class="m-0 list-none p-0">
+                        <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
+                          <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                        </For>
+                      </ul>
+                    </section>
+                  </Show>
+                </WidgetGrid>
+              </div>
+              <div class="now-parts">
+                <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
+              </div>
+            </div>
+            <Show when={props.now().agent !== null ? props.chat() : undefined}>
+              {(chat) => (
+                <div class="now-chat" data-testid={TESTID.nowChat}>
+                  <Dynamic component={chat()} item={ITEM} />
+                </div>
+              )}
             </Show>
-          </WidgetGrid>
-          <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
-        </>}
+          </div>
+        )}
       </Show>
     </section>
   )

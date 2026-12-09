@@ -11,7 +11,7 @@
 import { Effect, Schema } from "effect"
 
 import { isRecord } from "../json.ts"
-import { cutTo, described, optional, own, page, tool } from "../service.ts"
+import { cutTo, described, NOT_AN_INSTRUCTION, optional, own, page, tool } from "../service.ts"
 import { saveAttachment } from "./attachment.ts"
 
 /** The permissions the read tools accept (the foot of each page); olai asks for `gmail.modify`. */
@@ -66,7 +66,7 @@ export const readTools = [
   tool({
     name: "mail_inbox",
     title: "Read the mail inbox",
-    description: "List threads in the inbox: subject, sender, date, labels and a snippet." + QUERY,
+    description: "List threads in the inbox: subject, sender, date, labels and a snippet." + QUERY + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({ unread: Schema.optionalKey(Schema.Boolean.annotate({ description: "Only unread threads when true." })), max, page }),
     mutates: false,
     google: "search_threads",
@@ -76,7 +76,7 @@ export const readTools = [
   tool({
     name: "mail_search",
     title: "Search mail",
-    description: "Search threads with Gmail's query; spam and trash are left out unless asked for." + QUERY,
+    description: "Search threads with Gmail's query; spam and trash are left out unless asked for." + QUERY + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({
       query: described("A Gmail query, passed as written.").check(Schema.isPattern(/\S/)),
       includeTrash: Schema.optionalKey(Schema.Boolean.annotate({ description: "Include threads in Trash." })),
@@ -91,7 +91,7 @@ export const readTools = [
   tool({
     name: "mail_drafts",
     title: "List mail drafts",
-    description: "List the drafts waiting in Gmail Drafts: each id, thread, recipients, date, subject and plain text, capped at 64 KiB. A query narrows them with Gmail's syntax (subject:, to:, from:, has:attachment, words). The `id` is what google_mail_draft_update changes.",
+    description: "List the drafts waiting in Gmail Drafts: each id, thread, recipients, date, subject and plain text, capped at 64 KiB. A query narrows them with Gmail's syntax (subject:, to:, from:, has:attachment, words). The `id` is what google_mail_draft_update changes." + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({
       query: Schema.optionalKey(described("A Gmail query, passed as written, such as `subject:worktop` or `to:bob@olai.example.com`.").check(Schema.isPattern(/\S/))),
       max,
@@ -116,7 +116,7 @@ export const readTools = [
   tool({
     name: "mail_thread",
     title: "Read a mail thread",
-    description: "Read a thread's messages: plain text and HTML, each capped at 64 KiB, and the attachments each message lists (not their contents; save one with google_mail_attachment). Google may ask the person first when the mail comes from outside their organization." + QUERY,
+    description: "Read a thread's messages: plain text and HTML, each capped at 64 KiB, and the attachments each message lists (not their contents; save one with google_mail_attachment). Google may ask the person first when the mail comes from outside their organization." + QUERY + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({ thread: threadId }),
     mutates: false,
     google: "get_thread",

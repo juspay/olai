@@ -1646,6 +1646,25 @@ export const ChatState = Schema.Struct({
    */
   sleep: Schema.Boolean,
   /**
+   * THE TURN IN FLIGHT WAS OPENED BY THE PERSON'S OWN SEND — the one fact that
+   * decides whether a restricted conversation may change anything.
+   *
+   * `true` from the moment a send from a browser starts a turn, and `false` at
+   * every other moment: before any turn, for a turn a plugin's message opened
+   * (a `rang` row, and the first message a plugin's `Conversations.open`
+   * sends), and for olai's own pass. Cleared however the turn ends, cancelled
+   * and failed included, because the fact is about a turn and not about a
+   * conversation.
+   *
+   * WHY IT IS HERE rather than inferred: the tool door asks it on every call,
+   * in another package (`olai-plugin-mcp`'s ticket), and only this panel knows
+   * which message opened the turn it is watching. A message a person sends
+   * while a turn runs is the agent's to queue, so it starts no turn of its own
+   * here and marks nothing: its words are answered when the agent takes them,
+   * and the door is closed for the turn they might join.
+   */
+  person: Schema.Boolean,
+  /**
    * THE TURN THAT JUST ENDED WAS CANCELLED, and it is on the state for the same
    * reason {@link sleep} is: the pass needs to tell a turn that ENDED from a
    * turn somebody STOPPED.
@@ -1752,6 +1771,7 @@ export const CHAT_OFF: ChatState = {
   // NO PASS IS RUNNING: a page that has not been told anything is not watching
   // a machine turn, and the panel that would start one is on the server.
   sleep: false,
+  person: false,
   cancelled: false,
   unopened: null,
   servers: [],

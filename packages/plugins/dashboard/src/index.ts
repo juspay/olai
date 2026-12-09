@@ -30,6 +30,23 @@ export interface AgentLineProps {
 export const agentLine = location<(props: AgentLineProps) => JSX.Element>("now.agent-line", "one")
 
 /**
+ * THE CHAT ITSELF, ON THE PAGE — one occupant, handed the item whose chat sorts
+ * the page (the note `_olai/Now.md`). The chat plugin fills it with the
+ * conversation drawn as a fold; with nobody contributing it, or with no chat for
+ * the item, the page draws no card and stays the one column it is today.
+ *
+ * A SEAT OF ITS OWN RATHER THAN A SECOND HALF OF `now.agent-line`: the line is a
+ * line under the heading, and this is a card in the page's layout, whose place
+ * the page decides by its own width. The page imports nothing of chat's; it
+ * hands over the item and draws whatever comes back.
+ */
+export interface NowChatProps {
+  /** The item whose chat sorts the page. */
+  readonly item: AgentItem
+}
+export const nowChat = location<(props: NowChatProps) => JSX.Element>("now.chat", "one")
+
+/**
  * A SOURCE'S WHOLE LIST, drawn in place by the plugin that owns it: many
  * occupants, each naming the source it draws by its `key` (the `Attention`
  * entry's) and the word its address takes (`/now/<word>`). The page draws

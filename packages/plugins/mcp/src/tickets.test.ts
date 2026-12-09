@@ -173,6 +173,42 @@ test("a read-only ticket is closed for every write, and names the plugin it keep
   }
 })
 
+test("a read-only ticket is open for the vault only while the person's own turn runs", async () => {
+  const only = generation("only", true)
+  let bearer: string | null = null
+  let held: { readonly keeps: string; readonly open?: boolean } | null = null
+  const tickets = ticketing({
+    reservations: [],
+    bound: () => only.bound(),
+    face: () => only.bound().expose,
+    ops: liveOps(() => undefined),
+    token: "operator",
+    currentTicket: () => bearer,
+    rows: () => only.rows(),
+  })
+  const panel = () => clientsFor(only.rows(), () => only.bound(), { writer: "mcp" })
+  const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" }, undefined, () => held)
+  bearer = ticket.bearer
+  try {
+    // A sort's turn: closed, in the same arm a released credential takes.
+    held = { keeps: "dashboard" }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+    // ...the person's own turn: open, and read on THIS call rather than at mint.
+    held = { keeps: "dashboard", open: true }
+    await Effect.runPromise(run(tickets.doorAt(panel()), "change"))
+    expect(only.invoked).toEqual(["only:chat-agent"])
+    // ...and the next call, after that turn ended, is closed again.
+    held = { keeps: "dashboard" }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+    // A released credential stays closed whatever the turn now says.
+    ticket.release()
+    held = { keeps: "dashboard", open: true }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+  } finally {
+    await only.close()
+  }
+})
+
 test("a ticket minted before a row was switched on reaches that row once it stands", async () => {
   const absent = generation("absent", false)
   const arrived = generation("arrived", true)

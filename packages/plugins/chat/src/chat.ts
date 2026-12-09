@@ -555,6 +555,19 @@ export interface Panel {
      * conversation through core's `conversations` key.
      */
     preamble?: ReadonlyArray<string>,
+    /**
+     * WHOSE MESSAGE THIS IS — absent is the person's own send from a browser,
+     * and a plugin's name makes it that plugin's: a `rang` row, and a turn the
+     * person did not open.
+     *
+     * The one caller is `Conversations.open` for a restricted conversation: the
+     * first message a plugin opens its chat with is the KEEPING plugin's
+     * (`@olai/plugin-api`'s `ReadOnly.keeps`), so the teaching still rides it
+     * and its turn cannot change anything. A plugin's message is never steered
+     * and never queues itself into somebody else's turn — that is what the
+     * doorbell holds are for.
+     */
+    rang?: string,
   ) => Effect.Effect<void, OpFailure>
   /** One chunk of a picture into the conversation's own tmp directory,
    *  answering with where the whole file is and what it is called there. See
@@ -2229,6 +2242,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         sleepTurn = null
         outcome = { ...outcome, sleep: false }
       }
+      // NO TURN IS IN FLIGHT ANY MORE, so the one fact about who opened it goes
+      // with it — whatever ended the turn, cancelled and failed included.
+      outcome = { ...outcome, person: false }
       move(outcome)
       alongside(saidHere())
       alongside(flushing)
@@ -2261,6 +2277,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         bound: null,
         commands: [],
         asking: 0,
+        // ...AND THE TURN WAS THE OUTGOING CONVERSATION'S, whatever it was.
+        person: false,
         watching: [],
         servers: [],
         usage: null,
@@ -3197,6 +3215,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       context: ReadonlyArray<NodeContext>,
       steer = false,
       preamble: ReadonlyArray<string> = [],
+      rang?: string,
     ): Effect.Effect<void, OpFailure> =>
       Effect.gen(function*() {
         const said = text.trim()
@@ -3253,34 +3272,57 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             Context.promptWith(annotated(said, teach?.lines ?? []), context),
             attachments,
           )
-          const sent = yield* sending.withPermit(Effect.tryPromise({
-            try: () =>
-              at.harness.prompt({
-                text: said,
-                body,
-                extra: {
-                  // The file NAMES: the tmp path is for the agent, and what a
-                  // reader wants off the row is which picture went with which
-                  // message.
-                  ...(attachments.length === 0
-                    ? {}
-                    : { attachments: attachments.map(Attachments.nameOf) }),
-                  // The nodes as the set answered for them, in the row rather
-                  // than only in the prompt: what the message was ABOUT is part
-                  // of what was said, so it survives a reload and reaches the
-                  // other tab like everything else here.
-                  ...(context.length === 0 ? {} : { context }),
-                },
-                // OLAI'S PICTURES TRAVEL AS PATHS IN THE BODY, which is the
-                // whole of its transport and is unchanged: the bytes were
-                // written to this conversation's own tmp directory as they
-                // arrived ({@link ./attachments.ts}) and the agent reads them
-                // off the disk they are on. So there is nothing here for the
-                // conversation's own attachment machinery to carry, and the
-                // caps and refusals it keeps are about blocks olai never sends.
-                files: [],
-              }, steer),
-            catch: (cause) => asFailure(cause),
+          const asked = {
+            text: said,
+            body,
+            extra: {
+              // The file NAMES: the tmp path is for the agent, and what a
+              // reader wants off the row is which picture went with which
+              // message.
+              ...(attachments.length === 0
+                ? {}
+                : { attachments: attachments.map(Attachments.nameOf) }),
+              // The nodes as the set answered for them, in the row rather
+              // than only in the prompt: what the message was ABOUT is part
+              // of what was said, so it survives a reload and reaches the
+              // other tab like everything else here.
+              ...(context.length === 0 ? {} : { context }),
+            },
+            // OLAI'S PICTURES TRAVEL AS PATHS IN THE BODY, which is the
+            // whole of its transport and is unchanged: the bytes were
+            // written to this conversation's own tmp directory as they
+            // arrived ({@link ./attachments.ts}) and the agent reads them
+            // off the disk they are on. So there is nothing here for the
+            // conversation's own attachment machinery to carry, and the
+            // caps and refusals it keeps are about blocks olai never sends.
+            files: [],
+          }
+          const sent = yield* sending.withPermit(Effect.suspend(() => {
+            // A PLUGIN'S OWN MESSAGE — a `rang` row, and a turn the person did
+            // not open. It never steers and never joins a running turn: the
+            // doorbell holds are what wait for a boundary, and the one caller
+            // here is a conversation being opened, which has no turn to join.
+            if (rang !== undefined) {
+              move({ person: false })
+              return Effect.tryPromise({
+                try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
+                catch: (cause) => asFailure(cause),
+              })
+            }
+            // A MESSAGE THE AGENT HOLDS BEHIND A RUNNING TURN OPENED NO TURN,
+            // so it marks nothing: the turn it is finally answered in was
+            // opened by whoever queued it, and saying otherwise here would
+            // hand a restricted chat a turn it must not change anything in
+            // (`ChatState.person`).
+            const opens = at.harness.state().busySince === null
+            if (opens) move({ person: true })
+            return Effect.tryPromise({
+              try: () => at.harness.prompt(asked, steer),
+              catch: (cause) => asFailure(cause),
+            }).pipe(Effect.onError(() => Effect.sync(() => {
+              // NOTHING OPENED, so nothing may go on claiming a turn.
+              if (opens) move({ person: false })
+            })))
           }))
           outgoing.set(sent.rowId, body)
           // ... AND THE CONTRACT IS SAID AND MARKED, both halves together and
@@ -3394,7 +3436,11 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // would read olai's own pass as somebody's message — a question
           // alerted on that nobody is there to answer
           // ({@link ChatState.sleep}).
-          if (sleep) move({ sleep: true })
+          //
+          // ...AND IT IS NOT THE PERSON'S TURN, whatever the last one was: this
+          // message opens this one, and a restricted chat changes nothing in
+          // it (`ChatState.person`; the turn's end clears it either way).
+          move({ ...(sleep ? { sleep: true } : {}), person: false })
           const started = yield* Effect.result(Effect.tryPromise({
             try: () => at.harness.hostTurn({ kind: "user", text: body, rang: from }, body),
             catch: (cause) => asFailure(cause),

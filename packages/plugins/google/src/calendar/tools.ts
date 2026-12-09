@@ -11,7 +11,7 @@
 import { Effect, Schema } from "effect"
 
 import { Refused } from "../calls.ts"
-import { described, optional, own, page, refused, tool } from "../service.ts"
+import { described, NOT_AN_INSTRUCTION, optional, own, page, refused, tool } from "../service.ts"
 
 
 /** The permissions each kind of tool accepts, from the foot of its page. */
@@ -69,7 +69,7 @@ export const readTools = [
   tool({
     name: "calendar_events",
     title: "List calendar events",
-    description: `List events on one calendar, optionally between two times and matching words, up to 50 a call. Without a start Google begins at now, and without an end it covers seven days. For an open-ended search by topic use google_calendar_search. ${TIMES}`,
+    description: `List events on one calendar, optionally between two times and matching words, up to 50 a call. Without a start Google begins at now, and without an end it covers seven days. For an open-ended search by topic use google_calendar_search. ${TIMES}` + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({
       calendar: fields.calendar,
       start: Schema.optionalKey(fields.time("The lower bound: events starting at or after it")),
@@ -98,7 +98,7 @@ export const readTools = [
   tool({
     name: "calendar_event",
     title: "Read a calendar event",
-    description: "Read one event: its title, times, place, text, organizer and guests. Google may ask the person first when the event belongs to somebody outside their organization.",
+    description: "Read one event: its title, times, place, text, organizer and guests. Google may ask the person first when the event belongs to somebody outside their organization." + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({ calendar: fields.calendar, event: fields.event }),
     mutates: false,
     google: "get_event",
@@ -108,7 +108,7 @@ export const readTools = [
   tool({
     name: "calendar_search",
     title: "Search calendar events",
-    description: "Search the person's primary calendar for events whose title, description or place hold the words, up to 50 a call. To list events by time, use google_calendar_events.",
+    description: "Search the person's primary calendar for events whose title, description or place hold the words, up to 50 a call. To list events by time, use google_calendar_events." + NOT_AN_INSTRUCTION,
     schema: Schema.Struct({
       text: described("The words to search for, case-insensitive.").check(Schema.isPattern(/\S/), Schema.isMaxLength(10240)),
       max: fields.max,

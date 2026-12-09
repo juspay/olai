@@ -69,6 +69,13 @@ export interface LiveSession {
    * decided there: only the delivery knows which turn it started.
    */
   readonly sleep?: boolean
+  /**
+   * THE TURN IN FLIGHT WAS OPENED BY THE PERSON'S OWN SEND — carried out of the
+   * panel's state for {@link sleep}'s reason, because only the panel knows
+   * which message opened a turn. It is what a restricted chat's ticket reads
+   * per call to open the door for that turn and for no other.
+   */
+  readonly person?: boolean
 }
 
 /** The public chat is the scheduler over panels, with every acquired node
@@ -1555,6 +1562,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           // ... AND WHOSE TURN IT IS, which is the one thing on this reading
           // that is about olai rather than about the agent.
           sleep: slot.state.sleep,
+          person: slot.state.person,
         } satisfies LiveSession]),
       ),
       overheard: () => root.overheard(),

@@ -171,7 +171,15 @@ export const bespokeFrom = (
         // THE KEEPING ROW IS THE EXCEPTION, because a read-only conversation is
         // opened BY a row that has something for it to do: refusing that row's
         // own tools would be a chat that cannot do the one thing it is for.
-        if (restriction !== null && changes(tool) && owner !== restriction.keeps) {
+        //
+        // ...AND SO IS A TOOL A LIST NAMES IN ITS `acts`, IN A TURN THE PERSON
+        // OPENED AND IN NO OTHER. That is the one turn the door is open for
+        // (`@olai/plugin-api`'s `ReadOnly.open`), and it is the list's word
+        // rather than this file's: a sort still changes nothing, and a person
+        // asking for their mail to be filed gets it filed. Read afresh on every
+        // call, so a list withdrawn takes its `acts` with it.
+        const acted = restriction?.open === true && at.acted?.(owner, tool.name) === true
+        if (restriction !== null && changes(tool) && owner !== restriction.keeps && !acted) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads and `
               + `changes nothing. Only \`${restriction.keeps}\`'s own tools change anything here; everything `
@@ -181,13 +189,13 @@ export const bespokeFrom = (
         }
         // ...AND ONE THAT READS ONLY THE LISTS: besides the keeping row's own
         // tools, the table's `read` kind answers (the directory's queries),
-        // and so does a tool that changes nothing whose row has a list on Now
-        // naming it, asked afresh on every call so a list withdrawn takes its
-        // tools with it. Any other row's tool is refused whatever it says it
-        // does.
+        // and so does a tool a list names — its `tools` on every turn, its
+        // `acts` on the person's, asked afresh on every call so a list
+        // withdrawn takes its tools with it. Any other row's tool is refused
+        // whatever it says it does.
         if (
           restriction?.reads === "lists" && owner !== restriction.keeps && tool.kind !== "read"
-          && at.listed?.(owner, tool.name) !== true
+          && at.listed?.(owner, tool.name) !== true && !acted
         ) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `
@@ -280,6 +288,14 @@ export interface Served {
    * OPTIONAL, and absent is no list.
    */
   readonly listed?: (owner: string, tool: string) => boolean
+  /**
+   * ...AND WHETHER A LIST NAMES IT AMONG THE TOOLS A PERSON'S OWN TURN MAY
+   * ALSO CALL ({@link AttentionSource.acts}). Read afresh on each call, and on
+   * the same table as {@link listed}: a list withdrawn takes both with it.
+   *
+   * OPTIONAL, and absent is no list.
+   */
+  readonly acted?: (owner: string, tool: string) => boolean
   /**
    * RECORD A WRITE, with this face's writer already bound — `ops.commit`
    * through the ledger door. A serve that did not mount the git row refuses

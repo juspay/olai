@@ -24,6 +24,10 @@ export interface AgentBinding {
   /** Whether a list on Now names `owner`'s `tool` among its read tools: core's
    *  `Attention` table, read afresh on each call. */
   readonly listed: (owner: string, tool: string) => boolean
+  /** Whether a list on Now names `owner`'s `tool` among the tools a person's
+   *  own turn may also call: the same table, the `acts` half, read afresh on
+   *  each call. */
+  readonly acted: (owner: string, tool: string) => boolean
   readonly record: (request: CommitRequest) => Effect.Effect<CommitResult>
   readonly push: Effect.Effect<PushResult>
 }
@@ -78,6 +82,7 @@ export const bindAgent = (options: {
     callerAt: () => tickets.callerAt(),
     readOnly: tickets.readOnlyAt,
     listed: (owner, tool) => options.lists().some((entry) => entry.plugin === owner && entry.tools?.includes(tool) === true),
+    acted: (owner, tool) => options.lists().some((entry) => entry.plugin === owner && entry.acts?.includes(tool) === true),
     record: request => ops.commit(request, "mcp"),
     push: ops.push,
   }

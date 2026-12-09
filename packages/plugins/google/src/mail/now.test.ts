@@ -319,3 +319,16 @@ test("the warning is said once while the answer stays the same, and again after 
   expect(b.warned).toHaveLength(2)
   sayNothingOf([broken], b.warned, [])
 })
+
+test("Mail names the read tools as tools and the tools that file mail as acts, and no others", () => {
+  const list = mailList({ google: null as never, held: mailHeld(), address: () => ADDRESS, warn: () => undefined })
+  expect(list.tools).toEqual(["mail_inbox", "mail_search", "mail_thread"])
+  // A person's own turn may file and label mail and keep a draft; nothing here
+  // sends or deletes for good, because olai has no tool for either.
+  expect(list.acts).toEqual([
+    "mail_archive", "mail_trash", "mail_untrash",
+    "mail_label", "mail_labels", "mail_label_create", "mail_label_update",
+    "mail_read", "mail_bulk",
+    "mail_draft", "mail_draft_update", "mail_drafts",
+  ])
+})

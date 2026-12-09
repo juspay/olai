@@ -438,6 +438,18 @@ export const Deliveries = serviceTag<Deliveries>("deliveries")
 export interface ReadOnly {
   readonly keeps: string
   readonly reads?: "lists"
+  /**
+   * WHETHER THE TURN NOW RUNNING IS THE PERSON'S OWN — never written down, and
+   * absent on the value a vault holds.
+   *
+   * A restriction says what this chat may change; this says whether the one
+   * turn it may change them in is running. The provider that keeps the turn
+   * answers it per call, beside the fence, because the ticket outlives both.
+   * With it the directory's write door is open while that turn lasts, and the
+   * tools a list names in `acts` answer; without it the rules for a turn olai
+   * started hold, which is also every turn read back from the vault.
+   */
+  readonly open?: boolean
 }
 
 /**
@@ -915,6 +927,20 @@ export interface AttentionSource {
    *  plugin registers them under (`mail_search`): a conversation that reads
    *  only the lists may call them while this list is registered. */
   readonly tools?: ReadonlyArray<string>
+  /**
+   * ...AND WHAT A PERSON'S OWN TURN MAY ALSO CALL, BESIDE THEM.
+   *
+   * A conversation that reads only the lists changes nothing in a turn olai
+   * started, and that stays true: what is named here answers ONLY in a turn
+   * the person opened themselves, which the provider reads off its own panel
+   * ({@link ReadOnly.open}). Mail's list names the tools that file mail; a
+   * sorted page still cannot archive a thread, and the person can.
+   *
+   * The same spelling {@link tools} takes, and read afresh on every call, so a
+   * list withdrawn takes its `acts` with it. A tool a list names nowhere is
+   * refused, whoever the turn belongs to.
+   */
+  readonly acts?: ReadonlyArray<string>
 }
 /** A registration as a reader sees it: stamped with its plugin's name, and its
  *  `read` gated on that registration, so a reading started after the plugin

@@ -1,7 +1,8 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
-import { agentLine, nowRunning } from "olai-plugin-dashboard/contract"
+import { agentLine, nowChat, nowRunning } from "olai-plugin-dashboard/contract"
 import { NowSeat } from "./browser/agents/NowSeat.tsx"
+import { NowChat } from "./browser/agents/NowChat.tsx"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
@@ -311,6 +312,13 @@ export const components = {
     yield* renderer.contribute(agentLine, props =>
       <Show when={roster()} keyed>{agents =>
         <AgentsProvider value={agents}><NowSeat item={props.item} draws={props.draws} /></AgentsProvider>}</Show>)
+    // ...AND THE CONVERSATION ITSELF, in the seat the page keeps for it: the
+    // card that draws and talks to the agent which sorts the page. The same
+    // roster gate and the same provider, because it is the same conversation
+    // drawn a second way.
+    yield* renderer.contribute(nowChat, props =>
+      <Show when={roster()} keyed>{agents =>
+        <AgentsProvider value={agents}><NowChat item={props.item} /></AgentsProvider>}</Show>)
   }) }),
   /** THE SHELL'S BREAKPOINT, DECLARED — a component of its own, so the chat
    *  page keeps drawing under another layout (`./browser/shell.ts`). Below

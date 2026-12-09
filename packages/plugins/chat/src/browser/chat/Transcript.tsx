@@ -86,6 +86,9 @@ import type { Faced } from "./Speaker.tsx"
 import { sentOf } from "./spawn.ts"
 import type { Chat } from "./state.ts"
 import { holdEntry } from "./held.ts"
+import { RangeLine } from "./RangeLine.tsx"
+import { type Range, type RangeRow, rangesOf } from "./ranges.ts"
+import { readOnlyOf } from "./Standing.tsx"
 
 /** A question still waiting on somebody — `./AskForm.tsx`'s row with its own
  *  flag still on. The one thing a press of the attention banner is looking
@@ -94,6 +97,9 @@ import { holdEntry } from "./held.ts"
 /** The rows a fold draws when it opens: more than its 24rem box shows at the
  *  smallest row, and no more. */
 const FOLD_WINDOW = 20
+
+/** A range's head on screen: the line and whether it is open. */
+type RangePlace = { readonly kind: "range"; readonly range: Range; readonly open: boolean }
 
 export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
@@ -109,6 +115,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   const ticketNow = () => asked() + (reveals()?.asked(props.node) ?? 0)
   let honoured = 0
   const { previewing } = useConversationUI().previewing
+  const folds = useConversationUI().folds
   const shown = useShown()
   /**
    * WHAT THIS VIEW DRAWS: the newest rows the conversation holds when the view
@@ -341,6 +348,107 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     { equals: (one, other) => one?.id === other?.id && one?.name === other?.name },
   )
 
+  /** THE ROWS AS THE RANGE RULE SEES THEM — who wrote each, and the first line
+   * of the ones a plugin rang. Read through the cell's own leaves, so a range
+   * follows the rows as they arrive. */
+  const facts = createMemo<ReadonlyArray<RangeRow>>(() => drawnRows().map((key) => {
+    const entry = props.chat.entry(key)()
+    if (entry === undefined || entry.kind !== "user") return { id: key, person: false }
+    if (entry.rang === undefined) return { id: key, person: true }
+    return { id: key, person: false, rang: entry.rang, first: entry.text.split(/\r\n|[\n\r]/)[0] ?? "" }
+  }))
+  /** ...and the ranges among them, for a conversation a plugin keeps. */
+  const ranges = createMemo(() => rangesOf(facts(), readOnlyOf(props.chat)))
+  /** The fold a range is remembered under — the NEWEST message's key, so a
+   *  range somebody opened stays open as its own turns stream in. */
+  const rangeKey = (range: Range): string => `range:${range.id}`
+  const rangeKeys = (range: Range): ReadonlyArray<string> =>
+    facts().slice(range.first, range.last + 1).map((one) => one.id)
+  /** A range whose newest turn is running says so: the last group on screen is
+   *  the conversation's own, and the panel is the one that knows it is working. */
+  const running = (range: Range): boolean =>
+    props.chat.state().status === "thinking" && range.last === facts().length - 1
+  /** WHAT IS DRAWN AT ONE POSITION: nothing inside a folded range, the line at
+   *  its head, or the row itself. */
+  const placeAt = (index: number): RangePlace | { readonly kind: "hidden" } | { readonly kind: "row" } => {
+    const one = ranges().find((range) => index >= range.first && index <= range.last)
+    if (one === undefined) return { kind: "row" }
+    if (index !== one.first) return { kind: "hidden" }
+    return { kind: "range", range: one, open: folds.isUnfolded(rangeKey(one)) }
+  }
+  /** ONE ROW, DRAWN — the same drawing for a row in the column and for one a
+   *  range opens, so a folded run and the ordinary transcript cannot drift.
+   *  Every rule it needs that a row cannot see for itself (the row above, the
+   *  lane, the rail, the speaker's face) is computed here from the LIST. */
+  const drawRow = (key: string) => {
+    // HELD while it says the same thing (`./held.ts`): a re-shipped row wakes
+    // nothing below.
+    const entry = holdEntry(props.chat.entry(key))
+    /** The row drawn directly ABOVE this one, and the only thing a
+     *  lane needs that a row cannot see for itself — which is the
+     *  whole reason the lane is decided out here rather than inside
+     *  `Entry`.
+     *
+     *  Its own memo rather than folded into the lane below, and that
+     *  is a reactivity decision rather than a stylistic one: what
+     *  comes out is the previous ENTRY. Its upserts replace the leaf,
+     *  so downstream views compare the particular values they use.
+     *  Reading the row list straight into the lane would tie every
+     *  lane to the list instead — and a lane is a fresh object every
+     *  time it is computed, so one row arriving would re-run the
+     *  attribute effects of every row already on screen. */
+    const previousKey = previousOf(key)
+    const above = createMemo(() => {
+      const previous = previousKey()
+      return previous === undefined
+        ? undefined
+        : props.chat.entry(previous)()
+    })
+    const lane = createMemo(() => laneOf(entry(), above(), titleOf), { equals: (a, b) => a?.parent === b?.parent && a?.label === b?.label })
+    /** ... and the live RAIL under this row, whichever of the two it
+     *  is: a spawned agent still out, or a background task still
+     *  running ({@link ./rail.ts}, which owns the precedence and
+     *  carries the words together with the face they belong to).
+     *
+     *  Its own equality, because the answer is an OBJECT now and a
+     *  memo over one stops nothing by default: a row that recomputes
+     *  an identical rail would notify the attributes and the words
+     *  under it on every frame of that row. */
+    const working = createMemo(() => railOf(entry()), { equals: sameRail })
+    /** WHOSE FACE GOES OVER THIS ROW, or `null` for one inside a run
+     *  ({@link ./speakers.ts}) — the same shape `lane` has, off the
+     *  same two entries, and for the same reason: whether a row is the
+     *  FIRST of its speaker's is a fact about the row above it.
+     *
+     *  Its own memo rather than folded into `lane`, though both read
+     *  `entry()` and `above()`: what comes out here is a fresh object
+     *  whenever it is computed, so joining them would tie the lane's
+     *  attributes to this one's re-runs and the other way about. The
+     *  AGENT is read off the session rather than off the row, which is
+     *  where it lives — through the list's own `agent` memo above, so
+     *  a conversation's faced rows share one subscription to a cell
+     *  that moves several times a turn rather than taking one each. */
+    const speaker = createMemo((): Faced | null => {
+      const party = facedAt(entry(), above())
+      return party === null ? null : { party, agent: agent() }
+    }, { equals: (a, b) => a?.party.of === b?.party.of &&
+      (a?.party.of !== "plugin" || b?.party.of === "plugin" && a.party.name === b.party.name) &&
+      a?.agent?.id === b?.agent?.id && a?.agent?.name === b?.agent?.name })
+    return (
+      <Show when={entry()}>
+        {(row) => (
+          <Row
+            entry={row()}
+            chat={props.chat}
+            lane={lane()}
+            rail={working()}
+            speaker={speaker()}
+          />
+        )}
+      </Show>
+    )
+  }
+
   return (
     <div
       // `min-h-0` is what makes THIS the scroller. `flex-1` with the default
@@ -404,73 +512,22 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             waited for, and the rows are drawn as source. */}
         <Show when={!markdownWaiting()}>
         <For each={drawnRows()}>
-          {(key) => {
-            // HELD while it says the same thing (`./held.ts`): a re-shipped
-            // row wakes nothing below.
-            const entry = holdEntry(props.chat.entry(key))
-            /** The row drawn directly ABOVE this one, and the only thing a
-             *  lane needs that a row cannot see for itself — which is the
-             *  whole reason the lane is decided out here rather than inside
-             *  `Entry`.
-             *
-             *  Its own memo rather than folded into the lane below, and that
-             *  is a reactivity decision rather than a stylistic one: what
-             *  comes out is the previous ENTRY. Its upserts replace the leaf,
-             *  so downstream views compare the particular values they use.
-             *  Reading the row list straight into the lane would tie every
-             *  lane to the list instead — and a lane is a fresh object every
-             *  time it is computed, so one row arriving would re-run the
-             *  attribute effects of every row already on screen. */
-            const previousKey = previousOf(key)
-            const above = createMemo(() => {
-              const previous = previousKey()
-              return previous === undefined
-                ? undefined
-                : props.chat.entry(previous)()
-            })
-            const lane = createMemo(() => laneOf(entry(), above(), titleOf), { equals: (a, b) => a?.parent === b?.parent && a?.label === b?.label })
-            /** ... and the live RAIL under this row, whichever of the two it
-             *  is: a spawned agent still out, or a background task still
-             *  running ({@link ./rail.ts}, which owns the precedence and
-             *  carries the words together with the face they belong to).
-             *
-             *  Its own equality, because the answer is an OBJECT now and a
-             *  memo over one stops nothing by default: a row that recomputes
-             *  an identical rail would notify the attributes and the words
-             *  under it on every frame of that row. */
-            const working = createMemo(() => railOf(entry()), { equals: sameRail })
-            /** WHOSE FACE GOES OVER THIS ROW, or `null` for one inside a run
-             *  ({@link ./speakers.ts}) — the same shape `lane` has, off the
-             *  same two entries, and for the same reason: whether a row is the
-             *  FIRST of its speaker's is a fact about the row above it.
-             *
-             *  Its own memo rather than folded into `lane`, though both read
-             *  `entry()` and `above()`: what comes out here is a fresh object
-             *  whenever it is computed, so joining them would tie the lane's
-             *  attributes to this one's re-runs and the other way about. The
-             *  AGENT is read off the session rather than off the row, which is
-             *  where it lives — through the list's own `agent` memo above, so
-             *  a conversation's faced rows share one subscription to a cell
-             *  that moves several times a turn rather than taking one each. */
-            const speaker = createMemo((): Faced | null => {
-              const party = facedAt(entry(), above())
-              return party === null ? null : { party, agent: agent() }
-            }, { equals: (a, b) => a?.party.of === b?.party.of &&
-              (a?.party.of !== "plugin" || b?.party.of === "plugin" && a.party.name === b.party.name) &&
-              a?.agent?.id === b?.agent?.id && a?.agent?.name === b?.agent?.name })
-            return (
-              <Show when={entry()}>
-                {(row) => (
-                  <Row
-                    entry={row()}
-                    chat={props.chat}
-                    lane={lane()}
-                    rail={working()}
-                    speaker={speaker()}
-                  />
-                )}
+          {(key, index) => {
+            const place = createMemo(() => placeAt(index()))
+            return <>
+              {/* A RANGE OF THE KEEPING PLUGIN'S MESSAGES, as one line — and,
+                  when somebody has pressed it, the rows it stands for. */}
+              <Show when={place().kind === "range" ? place() as RangePlace : undefined}>
+                {(held) => <>
+                  <RangeLine range={held().range} open={held().open} running={running(held().range)}
+                    toggle={() => folds.toggleFold(rangeKey(held().range))} />
+                  <Show when={held().open}>
+                    <For each={rangeKeys(held().range)}>{(one) => drawRow(one)}</For>
+                  </Show>
+                </>}
               </Show>
-            )
+              <Show when={place().kind === "row" ? key : undefined}>{(one) => drawRow(one())}</Show>
+            </>
           }}
         </For>
         </Show>

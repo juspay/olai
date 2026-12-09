@@ -44,6 +44,10 @@ import { type Now } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
+/** How long after a turn that was not a sort's ends the timer starts none: a
+ *  constant rather than a setting, because it is what keeps sorts out of a
+ *  person's back-and-forth. `refresh` and `pick` are not held by it. */
+export const QUIET_AFTER = 2 * 60_000
 /** How many presses the sorter remembers the answers of. */
 const PRESSES_KEPT = 16
 export const NOTE_ITEM = { kind: "note" as const, path: NOTE }
@@ -113,11 +117,14 @@ interface Run {
   readonly at: string
   /** The agent the sort was said to. */
   readonly engine: string
-  /** The conversation it landed in — `null` until the note's tie names it,
-   *  which a first sort's own turn can end before. */
+  /** The conversation the note's tie named when the sort started — `null` for
+   *  a first sort, whose tie may not be written yet. */
   session: string | null
-  /** Turns that ended while `session` was still `null`. */
-  readonly ended: Set<string>
+  /** THE CONVERSATION THE SORT'S OWN MESSAGE WAS DELIVERED INTO, named by the
+   *  `delivered` event that carried this run's `Run:` line, or `null` until
+   *  one is. Only that conversation's finished turn ends the run: a turn that
+   *  ends before the message lands is somebody else's. */
+  delivered: string | null
   /** The note held this sort's conversation when the run started, so a note
    *  going is a conversation gone rather than one not written yet. */
   readonly tied: boolean
@@ -214,6 +221,9 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let noteHeld = false
   let run: Run | null = null
   let lastRun = Number.NEGATIVE_INFINITY
+  /** WHEN THE QUIET AFTER A TURN ENDS (ms): the timer starts no sort before
+   *  it, and a press is not held by it. */
+  let quietUntil = Number.NEGATIVE_INFINITY
   let failed: { readonly at: string; readonly said: string } | null = null
 
   /** THE CONVERSATIONS WHOSE TURN IS RUNNING, as the events say, keyed by
@@ -366,7 +376,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       at: deps.now(),
       engine: who,
       session: tie !== null && tie.engine === who ? tie.session : null,
-      ended: new Set(),
+      delivered: null,
       tied: noteHeld,
       sources: now,
       fingerprint: fingerprintOf(now),
@@ -467,6 +477,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (deps.door() === undefined) return "chat off"
     if (busy()) return "working"
     if (paused()) return "paused"
+    if (Date.parse(deps.now()) < quietUntil) return "quiet"
     const left = soonLeft()
     if (Date.parse(deps.now()) - lastRun < ms && (left === null || left > 0)) return "too soon"
     if (fingerprintOf(sources()) === (sorted?.fingerprint ?? "")) return "unchanged"
@@ -492,6 +503,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       // saying it changed, a sort ending) does not put off the look at every
       // list. At 0 the beat has passed, so the next step reads every list.
       const untilBeat = Math.max(0, lookedAll + ms - Date.parse(deps.now()))
+      // THE QUIET ENDS BEFORE ANYTHING ELSE: a step then starts nothing, so
+      // this is the only moment worth waking for until it has passed.
+      const quiet = quietUntil - Date.parse(deps.now())
+      if (quiet > 0) return Math.min(quiet, untilBeat)
       const left = run === null ? soonLeft() : null
       return left !== null && left > 0 && left < untilBeat ? left : untilBeat
     },
@@ -565,11 +580,12 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       lost()
       forget()
       const mine = run
-      // THE TIE NAMES THE CONVERSATION a first sort opened, which a turn can
-      // end before the note says which one it is.
+      // THE TIE NAMES THE CONVERSATION a first sort opened, which keeps the
+      // restart rule able to see it move. What ENDS the run is the delivered
+      // message and its turn's end, not this.
       if (mine === null || mine.session !== null || next === null || next.engine !== mine.engine || next.session === null) return Effect.void
       mine.session = next.session
-      return mine.ended.has(next.session) ? settle : Effect.void
+      return Effect.void
     }),
     conversationsChanged: (present) => Effect.sync(() => {
       // GONE OR REPLACED: nobody is left to end the old provider's turns or
@@ -584,6 +600,18 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     // THE TURN'S END IS THE VERDICT — the turn of the conversation the sort
     // was said into, and of no other.
     seen: (event) => Effect.suspend(() => {
+      // THE SORT'S OWN MESSAGE LANDS: this is the one event that says which
+      // conversation the sort's turn belongs to, and until it arrives no turn
+      // can end the run — a person's turn that ends while the message waits is
+      // somebody else's (R6).
+      if (event.kind === "delivered") {
+        const mine = run
+        if (
+          mine !== null && mine.delivered === null
+          && event.body.split("\n").some((line) => line.trim() === `Run: ${mine.token}`)
+        ) mine.delivered = event.session
+        return Effect.void
+      }
       if (event.kind !== "turn") return Effect.void
       const who = `${event.agent}\n${event.session}`
       if (event.status === "working") {
@@ -591,12 +619,18 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
         return Effect.void
       }
       turning.delete(who)
-      if (run === null || event.agent !== run.engine) return Effect.void
-      if (run.session === null) {
-        run.ended.add(event.session)
-        return Effect.void
+      // THE TURN THE SORT'S OWN MESSAGE OPENED, and only that one, ends it.
+      if (run !== null && event.agent === run.engine && run.delivered === event.session) return settle
+      // A TURN THAT WAS NOT A SORT'S ENDED IN THE NOW CHAT: the timer stays off
+      // for the quiet, so a back-and-forth is not cut into (R7). `refresh` and
+      // `pick` do not ask it.
+      const nowAgent = tie?.engine ?? run?.engine ?? null
+      const nowSession = tie?.session ?? run?.session ?? null
+      if (nowAgent !== null && nowSession !== null && event.agent === nowAgent && event.session === nowSession) {
+        quietUntil = Date.parse(deps.now()) + QUIET_AFTER
+        deps.wake()
       }
-      return event.session === run.session ? settle : Effect.void
+      return Effect.void
     }),
     call: (kind, token, input) => {
       if (run === null || token !== run.token) return { ok: false, refused: SAID.token }

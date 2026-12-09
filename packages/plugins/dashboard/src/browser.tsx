@@ -28,7 +28,7 @@ import { createEffect, createRoot, runWithOwner, untrack } from "solid-js"
 import { NowEntry, NowRail, NowThumb } from "./browser/Entry.tsx"
 import { NowPage } from "./browser/Page.tsx"
 import { holdPanelDoor } from "./browser/panel-door.ts"
-import { agentLine, entryMark, nowPart, type NowRunning } from "./index.ts"
+import { agentLine, entryMark, nowChat, nowPart, type NowRunning } from "./index.ts"
 import { nowPartRoute, nowRoute } from "./route.ts"
 import { name, NOTHING_READ, surface } from "./wire.ts"
 
@@ -114,6 +114,7 @@ export default definePlugin({
         now={owned.now}
         today={clocks.today}
         seat={() => slots.read(agentLine)[0]?.value}
+        chat={() => slots.read(nowChat)[0]?.value}
         parts={parts}
         arrived={() => props.part}
         filter={() => props.filter}
@@ -125,7 +126,7 @@ export default definePlugin({
     yield* slots.contribute(frontPage, {
       title: "Now",
       Page: () => <Now filter="" />,
-    }, { children: [agentLine, nowPart, entryMark] })
+    }, { children: [agentLine, nowChat, nowPart, entryMark] })
     const registry = yield* Slots
     yield* registry.register("app.route", defineSelfDrawnPage(nowRoute, (props) =>
       <Now {...(props.value.part === undefined ? {} : { part: props.value.part })} filter={props.filter} narrow={props.narrow} />))

@@ -83,11 +83,17 @@ export interface ConversationsOwner {
   /** The FIRST message into a conversation just opened, with the caller's
    *  lines riding under it (`../chat.ts`'s `Panel.send`). Separate from
    *  {@link deliver} because it is a REQUEST: the caller is waiting, and an
-   *  agent that would not take the words is a sentence it is owed. */
+   *  agent that would not take the words is a sentence it is owed.
+   *
+   * `rang` is the plugin the message is the KEEPER's — absent for the person's
+   * own send, and named for a restricted conversation, whose first message is
+   * the one plugin whose tools it keeps (`@olai/plugin-api`'s `ReadOnly`). Its
+   * turn is then that plugin's, and changes nothing. */
   readonly send: (
     to: Conversing,
     text: string,
     preamble: ReadonlyArray<string>,
+    rang?: string,
   ) => Effect.Effect<void, OpFailure>
   /** THE CHAT OF AN ITEM — the conversation its tie names, or `null` where the
    *  item has no tie or the tie has never been started. Asked of the vault as
@@ -142,7 +148,11 @@ export const conversationsProvision = (
         // `[olai] ` is spelled on (`../teaching.ts`), so what this caller
         // asked for reaches the agent as olai's words beside olai's contract
         // rather than as a second convention.
-        const said = yield* Effect.result(owner.send(made.to, input.say, lines(input.teach)))
+        //
+        // A RESTRICTED CONVERSATION'S FIRST MESSAGE IS THE KEEPER'S, so the
+        // turn it opens is one the person did not open and the door stays
+        // closed for it (`../chat.ts`'s `Panel.send` and its `ChatState.person`).
+        const said = yield* Effect.result(owner.send(made.to, input.say, lines(input.teach), input.readOnly?.keeps))
         return { refusal: said._tag === "Failure" ? said.failure.message : null }
       }),
     /**

@@ -172,8 +172,16 @@ export const ticketing = (options: {
         // forbidden-key table: what a read-only chat may not do is WRITE, not
         // write these words, so a rule listing keys would be a fence with the
         // whole directory beside it.
+        //
+        // ...UNLESS THE TURN IS THE PERSON'S OWN, which the provider answers on
+        // the restriction itself (`@olai/plugin-api`'s `ReadOnly.open`): a
+        // sort changes nothing, and the person who opened this turn asked. The
+        // MCP face reads the same answer for the tools a list names in `acts`,
+        // and neither widens the other.
         get _tag(): SessionRule["_tag"] {
-          return released || restriction() !== null ? "closed" : "open"
+          if (released) return "closed"
+          const held = restriction()
+          return held !== null && held.open !== true ? "closed" : "open"
         },
         // READ PER CALL, like the table above it: the fence is up exactly while
         // the caller's own work is, and the ticket outlives that.

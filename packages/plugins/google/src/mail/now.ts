@@ -150,5 +150,16 @@ export const mailList = (deps: {
   order: 30,
   href: INBOX_PAGE,
   tools: ["mail_inbox", "mail_search", "mail_thread"],
+  // WHAT THE PERSON'S OWN TURN MAY DO WITH THIS LIST'S MAIL: file it, label it,
+  // read it, and keep a draft. Nothing here sends or deletes for good (Google
+  // has no tool for either in olai), and a sort keeps none of these: they
+  // answer only in a turn the person opened (`@olai/plugin-api`'s
+  // `AttentionSource.acts`).
+  acts: [
+    "mail_archive", "mail_trash", "mail_untrash",
+    "mail_label", "mail_labels", "mail_label_create", "mail_label_update",
+    "mail_read", "mail_bulk",
+    "mail_draft", "mail_draft_update", "mail_drafts",
+  ],
   look: mailLook({ google: deps.google, held: () => deps.held.get("now.mail.held", mailHeld), address: deps.address, warn: deps.warn }),
 })

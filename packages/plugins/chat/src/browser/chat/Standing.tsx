@@ -77,10 +77,21 @@ export const readOnlyOf = (chat: Chat): string | undefined => {
   return roster.rows().find((row) => row.engine === to.agent && row.session === to.session)?.readOnly
 }
 
+/** ...AND WHETHER IT READS ONLY THE LISTS, which is a different sentence about
+ *  the same chat: the one whose door is its lists' names what a person's own
+ *  turn may change, and the plain one changes nothing at all. */
+export const readsListsOf = (chat: Chat): boolean => {
+  const roster = agentReadings()?.agents
+  const to = addressOf(chat.state())
+  if (roster === undefined || to === undefined) return false
+  return roster.rows().find((row) => row.engine === to.agent && row.session === to.session)?.readsLists === true
+}
+
 export function Standing(props: { readonly chat: Chat }) {
   const sleep = createMemo(() => sleepRowOf(props.chat))
   const waking = createMemo(() => wakingOf(props.chat))
   const keeps = createMemo(() => readOnlyOf(props.chat))
+  const lists = createMemo(() => readsListsOf(props.chat))
   return (
     <Show when={sleep() !== undefined || waking() || keeps() !== undefined}>
       <section
@@ -92,8 +103,10 @@ export function Standing(props: { readonly chat: Chat }) {
             a person reading a transcript where a tool was turned down should
             find the reason above it rather than in the refusal. */}
         <Show when={keeps()}>{(held) => (
-          <p class="text-muted" data-testid={TESTID.chatReadOnly} data-keeps={held()}>
-            This chat can read your notes and change nothing.
+          <p class="text-muted" data-testid={TESTID.chatReadOnly} data-keeps={held()} data-reads-lists={String(lists())}>
+            {lists()
+              ? "This chat changes your notes and mail only in a turn you start. A sort changes nothing."
+              : "This chat can read your notes and change nothing."}
           </p>
         )}</Show>
         <p class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">

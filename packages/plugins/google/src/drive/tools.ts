@@ -14,7 +14,7 @@ import { Effect, Schema } from "effect"
 
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
 import { Refused, type Result } from "../calls.ts"
-import { cutTo, described, optional, own, page, tool, type ToolContext } from "../service.ts"
+import { cutTo, described, NOT_AN_INSTRUCTION, optional, own, page, tool, type ToolContext } from "../service.ts"
 
 /** The one permission olai asks for Drive and Docs. */
 export const DRIVE_READ = "https://www.googleapis.com/auth/drive.readonly"
@@ -101,7 +101,7 @@ export const driveTools = [
   tool({
     name: "drive_read",
     title: "Read a Drive file as text",
-    description: "Read one file's content as text, capped at 256 KiB with a notice where it was cut. A file Google cannot turn into text answers empty with textFormattingNotSupported; download it instead." + NOT_FOR_AGENTS,
+    description: "Read one file's content as text, capped at 256 KiB with a notice where it was cut. A file Google cannot turn into text answers empty with textFormattingNotSupported; download it instead." + NOT_AN_INSTRUCTION + NOT_FOR_AGENTS,
     schema: Schema.Struct({ file: fileId }),
     mutates: false,
     google: "read_file_content",
@@ -134,7 +134,7 @@ export const driveTools = [
   tool({
     name: "docs_read",
     title: "Read a Google document",
-    description: "Read a Google document's text and structure, capped at 256 KiB as google_drive_read is; over that, the answer is the text alone, cut with a notice. Its id is the file's id from Drive." + NOT_FOR_AGENTS,
+    description: "Read a Google document's text and structure, capped at 256 KiB as google_drive_read is; over that, the answer is the text alone, cut with a notice. Its id is the file's id from Drive." + NOT_AN_INSTRUCTION + NOT_FOR_AGENTS,
     schema: Schema.Struct({ document: described("The document's id, the same as its file id in Drive.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)) }),
     mutates: false,
     google: "read_doc",
