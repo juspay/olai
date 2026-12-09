@@ -298,7 +298,7 @@ yield* (yield* Attention).register({
 
 - One unnamed list per plugin, plus named ones (`list: "bins"`), keyed `<plugin>.<list>`. Each leaves with its own scope; a repeated or misspelled name is refused.
 - `read` never fails: it answers one `notice` item instead. Run `changed` when it moved.
-- `tools` are read tools any turn of the Now chat may call. `acts` are the tools a person's own turn may also call; a sort calls none of them, and a withdrawn list takes both.
+- `tools` are read tools any turn of the Now chat may call. `acts` are the tools a person's own turn may also call; an update calls none of them, and a withdrawn list takes both.
 
 ### offer
 

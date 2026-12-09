@@ -126,10 +126,10 @@ once.[^recipes]
     the one that would have refused it.
 
 [^now]: The answer holds the lines waiting on you, the dashboard the agent
-    composed over them, and how the sorting stands. Anyone who may call the
+    composed over them, and how its updates stand. Anyone who may call the
     server may read it, under the same rule as every other subcommand. A bar
     compares `revision`, which changes only when something else in the answer
-    does. Reading it starts no sort and counts as nobody opening the page.
+    does. Reading it starts no update and counts as nobody opening the page.
     Every field is on the plugin's own page
     ([plugins/dashboard.md](plugins/dashboard.md)).
 

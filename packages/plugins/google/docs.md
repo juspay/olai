@@ -33,7 +33,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] and read your Drive.[^drive] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
 
-The **Now** switch hands your unread mail and this week's calendar to the agent that sorts the Now page.[^now][^nowagent][^nowlast][^nowchange][^nowunread][^nowlog][^nowtext]
+The **Now** switch hands your unread mail and this week's calendar to the agent that updates the Now page.[^now][^nowagent][^nowlast][^nowchange][^nowunread][^nowlog][^nowtext]
 
 ## Google's own questions
 
@@ -83,7 +83,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^now]: The **Now** switch, under **Google** in the preferences (the `google` plugin's `now` setting), starts off. **Mail** is your 20 newest unread inbox threads with subject, sender and time, each opening in Gmail. **Calendar** is your primary calendar from today through six more days, and marks an invitation you have not answered with who sent it. Each list needs its service on. olai asks Google afresh at each read.
 
-[^nowagent]: Only the agent that sorts the Now page is handed these lists. A mail or an event shows on the page only where it puts one, and the rest is a count under **Also waiting** ([the Now page](dashboard.md)). With no agent picked, olai asks Google nothing for the page. **Also waiting** opens Gmail or Google Calendar at an address naming no account, which with two accounts in one browser can open the other's.
+[^nowagent]: Only the agent that updates the Now page is handed these lists. A mail or an event shows on the page only where it puts one, and the rest is a count under **Also waiting** ([the Now page](dashboard.md)). With no agent picked, olai asks Google nothing for the page. **Also waiting** opens Gmail or Google Calendar at an address naming no account, which with two accounts in one browser can open the other's.
 
 [^nowlast]: When Google cannot be reached or refuses a look, the lines read earlier that day stay, under one notice line such as `olai could not read your mail just now, and tries again by itself. What is listed is from 09:41.`
 
@@ -93,13 +93,13 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^nowlog]: Each look leaves one line in the service's log: how it ended, how long it took, its calls to Google, and how many mails, events and lines it found, never a mail's words.
 
-[^nowtext]: The agent that sorts the Now page is handed each mail's sender, subject, date and Google's short preview, and each event's organizer, guests, place and description, at most 1,000 characters of each. Anyone who can mail or invite you can try to steer that agent; [the Now page](dashboard.md) says what it may change, and that nothing leaves.
+[^nowtext]: The agent that updates the Now page is handed each mail's sender, subject, date and Google's short preview, and each event's organizer, guests, place and description, at most 1,000 characters of each. Anyone who can mail or invite you can try to steer that agent; [the Now page](dashboard.md) says what it may change, and that nothing leaves.
 
 [^asks]: Google's question never reaches you. By default Google asks before a change reaching other people, and before every delete. It also asks before reading an event or mail somebody outside your organization owns. olai sends **Always allow this tool** where Google offers it, and Google then stops asking about that tool for your OAuth client. Otherwise it sends **Allow once**. Each answer leaves one log line with Google's tool and choice. A blocked call is refused, in Google's words.
 
 [^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, add a video link or a repeat, and change or delete an event that has guests. It can move a thread to Trash or restore one, make, rename or recolour a label, and read mail or an event somebody outside your organization owns.
 
-[^unasked2]: The agent that sorts the Now page may open outside mail like any other; [the Now page](dashboard.md) says what it may change. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
+[^unasked2]: The agent that updates the Now page may open outside mail like any other; [the Now page](dashboard.md) says what it may change. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
@@ -201,7 +201,7 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 
 Google answers up to 5,000 calls a day for each of Calendar, Gmail, Drive and Docs, counted for your OAuth client's project, at no charge; past that it slows calls down until the next day. Some tools count as more than one call. The alert's look at your inbox is one call, 720 a day at the default two minutes.
 
-Each Now list's look is one call, before every sort and about every two minutes while an agent is picked.
+Each Now list's look is one call, before every update and about every two minutes while an agent is picked.
 
 `OLAI_GOOGLE_ENDPOINT` moves every Google address to one loopback origin, which is how olai's own tests reach a pretend Google. It is unset in every deployment, and anything but a loopback origin is refused with a sentence on the line, because the client secret and your tokens go wherever it points.
 
