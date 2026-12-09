@@ -1853,8 +1853,11 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
         const result = await useTool(one.tool, one.args ?? {})
         if (result["isError"] === true) refused.push(one.tool)
       }
-      if (refused.length > 0) writeFileSync(`${cwd}/.olai-now-refused.json`, JSON.stringify(refused))
     }
+    // WRITTEN ON EVERY SORT, empty too, and WITH THE RUN IT BELONGS TO: a
+    // later sort that refused nothing must not leave the last one's names
+    // where a scenario reads them.
+    writeFileSync(`${cwd}/.olai-now-refused.json`, JSON.stringify({ run: token, refused }))
     say(refusals.length === 0 && refused.length === 0
       ? `Sorted with ${answer.length} widgets.`
       : `Sorted; refused: ${[...refusals, ...refused].join("; ")}`)
