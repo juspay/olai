@@ -66,7 +66,7 @@ test("a streamed append recomputes no range", () => {
   owned.dispose()
 })
 
-test("a chat that folds nothing reads no row and answers one empty list", () => {
+test("a chat that folds nothing answers one empty list and reads each row at most once", () => {
   const [rows, setRows] = createSignal<ReadonlyArray<string>>(["s1"])
   let reads = 0
   const owned = createRoot((dispose) => {
