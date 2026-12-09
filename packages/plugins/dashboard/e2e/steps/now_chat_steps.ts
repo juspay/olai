@@ -18,7 +18,7 @@ import { selector } from "@olai/web/testlib";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { NOW_CHAT, NOW_PAGE, NOW_REFUSED } from "../selectors.ts";
-import { markRegion, regionHeld } from "../../../../tests/support/probe.ts";
+import { markRegion, regionHeld } from "@olai/tests/harness/probe.ts";
 
 const card = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_CHAT}`);
 const inCard = (world: OlaiWorld, control: string) => card(world).locator(control);
