@@ -85,10 +85,10 @@ export interface ConversationsOwner {
    *  {@link deliver} because it is a REQUEST: the caller is waiting, and an
    *  agent that would not take the words is a sentence it is owed.
    *
-   * `rang` is the plugin the message is the KEEPER's — absent for the person's
-   * own send, and named for a restricted conversation, whose first message is
-   * the one plugin whose tools it keeps (`@olai/plugin-api`'s `ReadOnly`). Its
-   * turn is then that plugin's, and changes nothing. */
+   * `rang` is the plugin the message is — absent for the person's own send,
+   * and the ASKING plugin's word for a restricted conversation's first
+   * message. Its turn is then that plugin's, and changes nothing; the word is
+   * the caller's own, stamped by the bridge, and never a name it supplies. */
   readonly send: (
     to: Conversing,
     text: string,
@@ -149,10 +149,13 @@ export const conversationsProvision = (
         // asked for reaches the agent as olai's words beside olai's contract
         // rather than as a second convention.
         //
-        // A RESTRICTED CONVERSATION'S FIRST MESSAGE IS THE KEEPER'S, so the
-        // turn it opens is one the person did not open and the door stays
-        // closed for it (`../chat.ts`'s `Panel.send` and its `ChatState.person`).
-        const said = yield* Effect.result(owner.send(made.to, input.say, lines(input.teach), input.readOnly?.keeps))
+        // A RESTRICTED CONVERSATION'S FIRST MESSAGE IS THE CALLER'S, signed by
+        // the bridge's own word, so the turn it opens is a plugin's and the
+        // door stays closed for it (`../chat.ts`'s `Panel.send` and
+        // `personTurn`). It is never `keeps`: a caller could sign another name.
+        const said = yield* Effect.result(owner.send(
+          made.to, input.say, lines(input.teach), input.readOnly === undefined ? undefined : who,
+        ))
         return { refusal: said._tag === "Failure" ? said.failure.message : null }
       }),
     /**

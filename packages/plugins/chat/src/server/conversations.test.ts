@@ -120,7 +120,7 @@ test("open mints, then says the first message with the caller's sentences on the
   }])
 })
 
-test("a restricted conversation's first message is the keeper's, and the teaching still rides it", async () => {
+test("a restricted conversation's first message is the caller's, and the teaching still rides it", async () => {
   const it = fixture()
   await Effect.runPromise(door(it).open({
     about: ABOUT,
@@ -129,14 +129,15 @@ test("a restricted conversation's first message is the keeper's, and the teachin
     teach: ["This message is a sort."],
     readOnly: { keeps: "dashboard", reads: "lists" },
   }))
-  // THE RANG IS THE KEEPER'S rather than the asking plugin's: the turn this
-  // message opens is one the person did not open, so a restricted chat changes
-  // nothing in it (`../chat.ts`'s `Panel.send` and its `ChatState.person`).
+  // THE RANG IS THE ASKING PLUGIN'S OWN, stamped by the bridge and never a
+  // name the caller supplied: the turn this message opens is a plugin's, so a
+  // restricted chat changes nothing in it (`../chat.ts`'s `Panel.send` and
+  // `personTurn`).
   expect(it.sends).toEqual([{
     to: SEATED,
     text: "Sort the Now page: 2 items at 09:00.",
     preamble: ["[olai] This message is a sort."],
-    rang: "dashboard",
+    rang: "vault-plugins",
   }])
 })
 

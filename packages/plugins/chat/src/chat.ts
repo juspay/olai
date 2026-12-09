@@ -560,12 +560,11 @@ export interface Panel {
      * and a plugin's name makes it that plugin's: a `rang` row, and a turn the
      * person did not open.
      *
-     * The one caller is `Conversations.open` for a restricted conversation: the
-     * first message a plugin opens its chat with is the KEEPING plugin's
-     * (`@olai/plugin-api`'s `ReadOnly.keeps`), so the teaching still rides it
-     * and its turn cannot change anything. A plugin's message is never steered
-     * and never queues itself into somebody else's turn — that is what the
-     * doorbell holds are for.
+     * The one caller is `Conversations.open` for a restricted conversation: its
+     * first message carries the asking plugin's own word, so the teaching still
+     * rides it and its turn cannot change anything. A plugin's message is never
+     * steered and never queues itself into somebody else's turn — that is what
+     * the doorbell holds are for.
      */
     rang?: string,
   ) => Effect.Effect<void, OpFailure>
