@@ -62,7 +62,7 @@ import { useWaitingForms } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, For, getOwner, runWithOwner, Show, untrack } from "solid-js"
 import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
@@ -87,7 +87,9 @@ import { sentOf } from "./spawn.ts"
 import type { Chat } from "./state.ts"
 import { holdEntry } from "./held.ts"
 import { RangeLine } from "./RangeLine.tsx"
-import { type Range, type RangeRow, rangesOf } from "./ranges.ts"
+import { type Range, type RangeRow } from "./ranges.ts"
+import { createRangeFacts } from "./range-facts.ts"
+import { windowStart } from "./window.ts"
 import { readOnlyOf } from "./Standing.tsx"
 
 /** A question still waiting on somebody — `./AskForm.tsx`'s row with its own
@@ -98,10 +100,9 @@ import { readOnlyOf } from "./Standing.tsx"
  *  smallest row, and no more. */
 const FOLD_WINDOW = 20
 
-/** A range's head on screen: the line and whether it is open. */
-type RangePlace = { readonly kind: "range"; readonly range: Range; readonly open: boolean }
-/** What one drawn position is: a row, a folded range's head, or nothing. */
-type Place = RangePlace | { readonly kind: "hidden" } | { readonly kind: "row" }
+/** A range's head on screen: the row that begins it. The line reads the range
+ *  through accessors, so a range that grows does not rebuild the rows under it. */
+type Place = { readonly kind: "head"; readonly first: string } | { readonly kind: "hidden" } | { readonly kind: "row" }
 
 /** The two positions with nothing in them — stable references, because
  *  `./Transcript.tsx`'s `<Show>` is keyed by the value it is handed and a fresh
@@ -109,16 +110,10 @@ type Place = RangePlace | { readonly kind: "hidden" } | { readonly kind: "row" }
 const ROW_PLACE: Place = { kind: "row" }
 const HIDDEN_PLACE: Place = { kind: "hidden" }
 
-/** The same position, for a memo's equality gate. */
+/** The same position, for a memo's equality gate. A head's identity is the row
+ *  that begins its range, not the range's moving fields. */
 const samePlace = (one: Place, other: Place): boolean =>
-  one.kind === other.kind && (one.kind !== "range" || other.kind === "range"
-    && one.range.id === other.range.id && one.range.said === other.range.said
-    && one.range.earlier === other.range.earlier && one.open === other.open)
-
-/** The same rows as the range rule saw them, field for field. */
-const sameFacts = (one: ReadonlyArray<RangeRow>, other: ReadonlyArray<RangeRow>): boolean =>
-  one.length === other.length && one.every((row, at) =>
-    row.id === other[at]!.id && row.person === other[at]!.person && row.rang === other[at]!.rang && row.first === other[at]!.first)
+  one.kind === other.kind && (one.kind !== "head" || other.kind === "head" && one.first === other.first)
 
 /** The same ranges, field for field. */
 const sameRanges = (one: ReadonlyArray<Range>, other: ReadonlyArray<Range>): boolean =>
@@ -168,7 +163,9 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     const all = props.chat.rows()
     if (all.length === 0) return undefined
     const drawn = props.page ? TRANSCRIPT_WINDOW : FOLD_WINDOW
-    return all.length > drawn ? all[all.length - drawn]! : null
+    // A KEPT CHAT OPENS ON A MESSAGE, not on the naked tail of a sort
+    // (`./window.ts`).
+    return windowStart(all, drawn, readOnlyOf(props.chat) !== undefined, (key) => props.chat.entry(key)()?.kind)
   }, { name: "transcript.from" })
   /** How many held rows are above the first one drawn. */
   const hidden = createMemo(() => {
@@ -375,56 +372,90 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     { equals: (one, other) => one?.id === other?.id && one?.name === other?.name },
   )
 
-  /** THE ROWS AS THE RANGE RULE SEES THEM — who wrote each, and the first line
-   * of the ones a plugin rang. Read through the cell's own leaves, so a range
-   * follows the rows as they arrive. */
-  const facts = createMemo<ReadonlyArray<RangeRow>>(() => drawnRows().map((key) => {
-    const entry = props.chat.entry(key)()
-    if (entry === undefined || entry.kind !== "user") return { id: key, person: false }
-    if (entry.rang === undefined) return { id: key, person: true }
-    return { id: key, person: false, rang: entry.rang, first: entry.text.split(/\r\n|[\n\r]/)[0] ?? "" }
-  }), { equals: sameFacts })
-  /** ...and the ranges among them, for a conversation a plugin keeps. */
-  const ranges = createMemo(() => rangesOf(facts(), readOnlyOf(props.chat)), { equals: sameRanges })
-  /** The fold a range is remembered under — the NEWEST message's key, so a
-   *  range somebody opened stays open as its own turns stream in. */
-  const rangeKey = (range: Range): string => `range:${range.id}`
+  /** THE ROWS AS THE RANGE RULE SEES THEM, one memo per row, and the ranges
+   *  among them (`./range-facts.ts`) — ONLY FOR A CONVERSATION A PLUGIN KEEPS.
+   *  The roster that says so lands after the transcript mounts, so the
+   *  machinery is built when it says so and disposed if it ever stops: an
+   *  ordinary chat pays for no fact, and a transcript of hundreds of rows is
+   *  not made one wide memo for a rule that folds nothing. */
+  const NO_FACTS: ReadonlyArray<RangeRow> = []
+  const NO_RANGES: ReadonlyArray<Range> = []
+  /** The machinery is built for a kept chat only, when the roster says so,
+   *  in the component's own owner so it outlives the memo that builds it: an
+   *  ordinary chat pays for no fact, and a transcript of hundreds of rows is
+   *  not made one wide memo for a rule that folds nothing. */
+  const owner = getOwner()
+  let built: { readonly keeps: string; readonly held: ReturnType<typeof createRangeFacts> } | undefined
+  const machinery = createMemo(() => {
+    const keeps = readOnlyOf(props.chat)
+    if (keeps === undefined) return undefined
+    if (built?.keeps !== keeps) {
+      built = { keeps, held: runWithOwner(owner, () => createRoot(() =>
+        createRangeFacts({ rows: drawnRows, entry: (key) => props.chat.entry(key), keeps: () => keeps }))) }
+    }
+    return built.held
+  })
+  const facts = (): ReadonlyArray<RangeRow> => machinery()?.facts() ?? NO_FACTS
+  const ranges = (): ReadonlyArray<Range> => machinery()?.ranges() ?? NO_RANGES
+  /** The fold a range is remembered under — the range's FIRST ROW, which does
+   *  not move when the range grows or the next sort lands. */
+  const rangeKey = (range: Range): string => `range:${drawnRows()[range.first] ?? range.id}`
   const rangeKeys = (range: Range): ReadonlyArray<string> =>
     facts().slice(range.first, range.last + 1).map((one) => one.id)
-  /** The two range places one range can be in, made once per range: a range
-   *  object is stable while its fields do not move (`sameRanges`), so the same
-   *  position comes back as the same value and a keyed `<Show>` keeps its
-   *  subtree. */
-  const placed = new WeakMap<Range, { readonly shut: RangePlace; readonly open: RangePlace }>()
+  /** A range is open when its fold is, or whenever it holds a question: a form
+   *  behind a fold is a turn hanging forever. */
+  const openOf = (range: Range): boolean => range.asking || folds.isUnfolded(rangeKey(range))
+  /** The positions with a range at their head, made once per range's first
+   *  row: a keyed `<Show>` keeps the subtree, and the head reads the range
+   *  through accessors as the range grows. */
+  const heads = new Map<string, Place>()
   /** WHAT IS DRAWN AT ONE POSITION: nothing inside a folded range, the line at
    *  its head, or the row itself. */
   const placeAt = (index: number): Place => {
     const one = ranges().find((range) => index >= range.first && index <= range.last)
     if (one === undefined) return ROW_PLACE
     if (index !== one.first) return HIDDEN_PLACE
-    let pair = placed.get(one)
-    if (pair === undefined) {
-      pair = { shut: { kind: "range", range: one, open: false }, open: { kind: "range", range: one, open: true } }
-      placed.set(one, pair)
+    const first = drawnRows()[index] ?? one.id
+    let place = heads.get(first)
+    if (place === undefined) {
+      place = { kind: "head", first }
+      heads.set(first, place)
     }
-    return folds.isUnfolded(rangeKey(one)) ? pair.open : pair.shut
+    return place
   }
-  /** WHAT ONE POSITION SHOWS: a row, a folded range's line, or nothing. Read
-   *  in one place so the union is narrowed once, and by a function so neither
-   *  branch is built for the other. */
+  /** The range that begins at a row, as its head's own memo reads it. */
+  const rangeOf = (first: string): Range | undefined => {
+    const keys = drawnRows()
+    return ranges().find((one) => keys[one.first] === first)
+  }
+  /** ONE RANGE, DRAWN — its line and, open, the rows under it. The rows are a
+   *  `<For>` over their keys, so one arriving appends rather than rebuilds. */
+  const headOf = (first: string) => {
+    const range = createMemo(() => rangeOf(first), {
+      equals: (one, two) => one === two || (one !== undefined && two !== undefined
+        && one.first === two.first && one.last === two.last && one.id === two.id
+        && one.said === two.said && one.earlier === two.earlier && one.asking === two.asking),
+    })
+    return (
+      <Show when={range()}>
+        {(one) => (
+          <>
+            <RangeLine range={one()} open={openOf(one())}
+              running={() => props.chat.state().status === "thinking" && one().last === facts().length - 1}
+              toggle={() => folds.toggleFold(rangeKey(one()))} />
+            <Show when={openOf(one())}>
+              <For each={rangeKeys(one())}>{(key) => drawRow(key)}</For>
+            </Show>
+          </>
+        )}
+      </Show>
+    )
+  }
+  /** WHAT ONE POSITION SHOWS: a row, a range's line, or nothing. Read in one
+   *  place so the union is narrowed once, and by a function so neither branch
+   *  is built for the other. */
   const viewOf = (at: Place, key: string) =>
-    at.kind === "row"
-      ? drawRow(key)
-      : at.kind === "range"
-        ? <>
-          <RangeLine range={at.range} open={at.open}
-            running={() => props.chat.state().status === "thinking" && at.range.last === facts().length - 1}
-            toggle={() => folds.toggleFold(rangeKey(at.range))} />
-          <Show when={at.open}>
-            <For each={rangeKeys(at.range)}>{(one) => drawRow(one)}</For>
-          </Show>
-        </>
-        : null
+    at.kind === "row" ? drawRow(key) : at.kind === "head" ? headOf(at.first) : null
 
   /** ONE ROW, DRAWN — the same drawing for a row in the column and for one a
    *  range opens, so a folded run and the ordinary transcript cannot drift.

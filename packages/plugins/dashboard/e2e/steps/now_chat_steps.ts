@@ -17,7 +17,8 @@ import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_CHAT, NOW_PAGE, NOW_REFUSED, NOW_REFRESH } from "../selectors.ts";
+import { NOW_CHAT, NOW_PAGE, NOW_REFUSED } from "../selectors.ts";
+import { markRegion, regionHeld } from "../../../../tests/support/probe.ts";
 
 const card = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_CHAT}`);
 const inCard = (world: OlaiWorld, control: string) => card(world).locator(control);
@@ -59,6 +60,10 @@ Then("the Now chat shows my message {string}", async function (this: OlaiWorld, 
   `the Now chat to show my message ${JSON.stringify(text)}`);
 });
 
+Then("the Now chat has no tool call", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await inCard(this, selector(PLUGIN_TESTID.chatTool)).count()) === 0, "the Now chat to have no tool call");
+});
+
 Then("the Now chat's last tool call {string}", async function (this: OlaiWorld, status: string) {
   const last = inCard(this, selector(PLUGIN_TESTID.chatTool)).last();
   await this.waitUntil(async () => (await last.getAttribute("data-tool-status")) === status, `the Now chat's last tool call to be ${status}`);
@@ -88,6 +93,20 @@ When("I press the Now chat's sort line", async function (this: OlaiWorld) {
   await range(this).click({ timeout: POLL_TIMEOUT });
 });
 
+Then("the Now chat's sort line is open", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await range(this).getAttribute("data-open")) === "true", "the sort line to be open");
+});
+
+/** THE ROWS AN OPEN RANGE DRAWS, marked and asked for by identity: one sort
+ *  landing must append, not rebuild what a reader was looking at. */
+const transcript = (world: OlaiWorld) => `${NOW_CHAT} ${selector(PLUGIN_TESTID.chatTranscript)}`;
+When("I mark every row of the Now chat", async function (this: OlaiWorld) {
+  await markRegion(this, transcript(this), "Now chat's rows");
+});
+Then("the Now chat kept every row it had", async function (this: OlaiWorld) {
+  await regionHeld(this, transcript(this), "Now chat's rows");
+});
+
 /** THE SORTS DRAWN IN THE CARD: a folded range's line, or a lone sort's own
  *  `rang` row — one line either way. */
 const sortLines = (world: OlaiWorld) =>
@@ -95,10 +114,6 @@ const sortLines = (world: OlaiWorld) =>
     .filter({ hasText: "Sort the Now page:" });
 Then("the Now chat draws {int} sort(s)", async function (this: OlaiWorld, count: number) {
   await this.waitUntil(async () => (await sortLines(this).count()) === count, `the Now chat to draw ${count} sorts`);
-});
-
-Then("the Now chat draws no sort row", async function (this: OlaiWorld) {
-  await this.waitUntil(async () => (await sortLines(this).count()) === 0, "the Now chat to draw no sort row");
 });
 
 /** WHERE THE CARD IS, measured against the page it is drawn in — the page's
@@ -114,6 +129,12 @@ const parts = (world: OlaiWorld) => boxOf(world, ".now-parts");
 Then("the Now chat is to the right of the board", async function (this: OlaiWorld) {
   const [one, chat] = [await board(this), await boxOf(this, `${NOW_CHAT}`)];
   assert.ok(chat.x >= one.x + one.width - 1, `the chat starts at ${chat.x}, the board ends at ${one.x + one.width}`);
+});
+
+Then("the Agenda is under the board and left of the chat", async function (this: OlaiWorld) {
+  const [one, agenda, chat] = [await board(this), await parts(this), await boxOf(this, `${NOW_CHAT}`)];
+  assert.ok(agenda.y >= one.y + one.height - 1, `the Agenda starts at ${agenda.y}, the board ends at ${one.y + one.height}`);
+  assert.ok(agenda.x + agenda.width <= chat.x + 1, `the Agenda ends at ${agenda.x + agenda.width}, the chat starts at ${chat.x}`);
 });
 
 Then("the Now chat is under the board and over the Agenda", async function (this: OlaiWorld) {
@@ -175,8 +196,13 @@ Given("the agent's sort also calls {string}", function (this: OlaiWorld, calls: 
 
 Then("the agent's newest sort was refused {string}", async function (this: OlaiWorld, tool: string) {
   const file = join(this.scratch(), ".olai-now-refused.json");
-  await this.waitUntil(async () => existsSync(file) && (JSON.parse(readFileSync(file, "utf8")) as ReadonlyArray<string>).includes(tool),
-    `the newest sort to be refused ${tool}`);
+  const runs = join(this.scratch(), ".olai-now-runs");
+  await this.waitUntil(async () => {
+    if (!existsSync(file) || !existsSync(runs)) return false;
+    const newest = readFileSync(runs, "utf8").split("\n").filter(Boolean).at(-1);
+    const seen = JSON.parse(readFileSync(file, "utf8")) as { readonly run?: string; readonly refused?: ReadonlyArray<string> };
+    return newest !== undefined && seen.run === newest && (seen.refused ?? []).includes(tool);
+  }, `the newest sort to be refused ${tool}`);
 });
 
 // ── the folds ──────────────────────────────────────────────────────────
@@ -217,12 +243,13 @@ When("I press {string} in the Now chat", async function (this: OlaiWorld, name: 
   await this.press(card(this).getByRole("button", { name, exact: false }).first());
 });
 
-/** WAIT FOR THE TURN THE CHAT IS IN TO END, by the one control the page
- *  disables while it runs: Refresh is off while a sort or a turn holds the
- *  panel, and on again when neither does. */
+/** WAIT FOR THE TURN THE CHAT IS IN TO END, by the chat's own strip: it is
+ *  drawn while a turn runs and gone when it does, whether the turn was a
+ *  person's or a sort's. Refresh is not the control to ask — a person's turn
+ *  never disables it. */
 Then("the turn ends", async function (this: OlaiWorld) {
-  const refresh = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_REFRESH}`);
-  await this.waitUntil(async () => await refresh.isEnabled(), "the turn to end", 20_000);
+  const working = inCard(this, selector(PLUGIN_TESTID.chatWorking));
+  await this.waitUntil(async () => (await working.count()) === 0, "the turn to end");
 });
 
 

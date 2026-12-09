@@ -31,3 +31,36 @@ Feature: The sorts between the person's messages are one line
     And the Now chat draws 1 sort
     And the Now chat draws no sort as my message
     And there should be no page errors
+
+  Scenario: An open range stays open under the sort that lands next
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When I refresh Now
+    Then Now's standing says "Sorted"
+    And the Now chat's sort line stands for 1 earlier sort
+    When I press the Now chat's sort line
+    Then the Now chat shows 2 sort messages
+    And the Now chat's sort line is open
+    When I refresh Now
+    Then Now's standing says "Sorted"
+    And the Now chat's sort line stands for 2 earlier sorts
+    And the Now chat's sort line is open
+    And the Now chat shows 3 sort messages
+    And there should be no page errors
+
+  Scenario: The rows an open range draws survive the sort that lands next
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When I refresh Now
+    Then Now's standing says "Sorted"
+    And the Now chat's sort line stands for 1 earlier sort
+    When I press the Now chat's sort line
+    Then the Now chat shows 2 sort messages
+    When I mark every row of the Now chat
+    And I refresh Now
+    Then Now's standing says "Sorted"
+    And the Now chat shows 3 sort messages
+    And the Now chat kept every row it had
+    And there should be no page errors

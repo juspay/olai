@@ -35,6 +35,7 @@ export function RangeLine(props: {
       data-earlier={props.range.earlier}
       data-open={String(props.open)}
       data-running={String(props.running())}
+      data-asking={String(props.range.asking)}
       data-entry-id={props.range.id}
     >
       <button
@@ -50,8 +51,12 @@ export function RangeLine(props: {
             and {props.range.earlier} earlier
           </span>
         </Show>
-        <Show when={props.running()}>
-          <span class="whitespace-nowrap text-caption text-doing">Working…</span>
+        <Show when={props.range.asking} fallback={
+          <Show when={props.running()}>
+            <span class="whitespace-nowrap text-caption text-doing">Working…</span>
+          </Show>
+        }>
+          <span class="whitespace-nowrap text-caption text-alarm" data-testid={TESTID.chatRangeAsking}>Waiting on you</span>
         </Show>
       </button>
     </div>

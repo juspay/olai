@@ -41,6 +41,9 @@ export interface RangeRow {
   readonly rang?: string
   /** The row's first line — the fold's face — for a row a plugin rang. */
   readonly first?: string
+  /** Is this row a question still waiting on the person ({@link ./agents/say-line.ts}'s
+   *  `liveAsk`)? A range holding one is drawn open, so the form has a place. */
+  readonly asks?: boolean
 }
 
 /** One range: which rows it holds, and the line that stands for them. */
@@ -54,6 +57,8 @@ export interface Range {
   readonly said: string
   /** How many sorts the newest one folds away: `and 1 earlier` for two. */
   readonly earlier: number
+  /** Does a row inside it wait on the person? Then the range cannot be shut. */
+  readonly asking: boolean
 }
 
 /**
@@ -76,12 +81,14 @@ export const rangesOf = (rows: ReadonlyArray<RangeRow>, keeps: string | undefine
     if (end === at) continue
     let newest = at
     let sorts = 0
+    let asking = false
     for (let one = at; one <= end; one++) {
+      if (rows[one]!.asks === true) asking = true
       if (rows[one]!.rang !== keeps) continue
       newest = one
       sorts++
     }
-    ranges.push({ first: at, last: end, id: rows[newest]!.id, said: rows[newest]!.first ?? "", earlier: sorts - 1 })
+    ranges.push({ first: at, last: end, id: rows[newest]!.id, said: rows[newest]!.first ?? "", earlier: sorts - 1, asking })
     at = end
   }
   return ranges
