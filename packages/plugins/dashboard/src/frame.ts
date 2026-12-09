@@ -50,11 +50,11 @@ const countsOf = (
  *  counts against `known`, what the last sort was given. */
 export const cellOf = (
   sources: ReadonlyArray<ReadSource>,
-  sorted: { readonly widgets: Draft; readonly known: ReadonlyArray<string> } | null,
+  updated: { readonly widgets: Draft; readonly known: ReadonlyArray<string> } | null,
   catalogue: Catalogue,
   today: string,
 ): { readonly items: ReadonlyArray<PlacedLine>; readonly lists: ReadonlyArray<ListCount> } => {
-  const shown = sorted === null ? [] : shownOf(catalogue, sorted.widgets, lookupOf(sources, today))
+  const shown = updated === null ? [] : shownOf(catalogue, updated.widgets, lookupOf(sources, today))
   const items = itemsOf(sources)
   const placed = placedOf(shown).flatMap((one) => {
     const item = items.get(one.id)
@@ -62,7 +62,7 @@ export const cellOf = (
   })
   return {
     items: placed,
-    lists: countsOf(sources, new Set(placed.map((one) => one.id)), new Set(sorted?.known ?? []), today),
+    lists: countsOf(sources, new Set(placed.map((one) => one.id)), new Set(updated?.known ?? []), today),
   }
 }
 
@@ -70,7 +70,7 @@ export const cellOf = (
  *  part of their own draws. */
 export const frameOf = (now: Now, catalogue: Catalogue, today: string, parted: (key: string) => boolean = () => false): Frame | null => {
   if (now.agent === null) return null
-  const shown = now.sorted === null ? [] : shownOf(catalogue, now.sorted.widgets, cellLookupOf(now, today))
+  const shown = now.updated === null ? [] : shownOf(catalogue, now.updated.widgets, cellLookupOf(now, today))
   return { shown, counts: now.lists.filter((one) => !parted(one.key) && one.waiting + one.fresh > 0) }
 }
 

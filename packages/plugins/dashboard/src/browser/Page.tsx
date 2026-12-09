@@ -63,12 +63,12 @@ function AgentLine(props: {
   const [engine, setEngine] = createSignal<string | undefined>(undefined)
   const chosen = () => engine() ?? props.now.engines[0]?.id
   /** A press is reading its lists, and no sort runs yet. */
-  const reading = () => props.now.reading !== null && props.now.sorting === null
+  const reading = () => props.now.reading !== null && props.now.updating === null
   const ticking = createNow()
   const LINE = "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-surface border border-rule bg-panel px-3 py-1 text-label text-muted"
   return (
     // THE AGENTS THIS OLAI CAN START ARE CHAT'S, so an empty list is chat off,
-    // and then there is no agent whatever was sorted before it went: the line
+    // and then there is no agent whatever was updated before it went: the line
     // says so without waiting for a press, and the timer it would name is
     // doing nothing.
     <Show when={props.now.engines.length > 0} fallback={
@@ -86,29 +86,29 @@ function AgentLine(props: {
             value={chosen()} onChange={(event) => setEngine(event.currentTarget.value)}>
             <For each={props.now.engines}>{(one) => <option value={one.id}>{one.name}</option>}</For>
           </select>
-          <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowSort}
+          <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowUpdate}
             class="flex h-8 shrink-0 items-center justify-center rounded-control border border-transparent bg-accent px-3 text-label font-semibold text-paper hover:opacity-90"
             onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Sort this page</button>
           <span class="basis-full">It sorts this page from your lists and your note <span class="font-mono text-caption">{NOTE}</span>, {everySaid(props.now.every)}, also while the page is closed. You can talk to it here; it changes your notes and mail only when you ask.</span>
         </div>
       }>
         <div class={LINE} data-testid={TESTID.nowAgentLine}
-          data-state={props.now.sorting !== null ? "sorting" : reading() ? "reading" : props.now.failed !== null ? "failed" : "sorted"}>
+          data-state={props.now.updating !== null ? "updating" : reading() ? "reading" : props.now.failed !== null ? "failed" : "updated"}>
           <Show when={props.seat} fallback={<span class="text-ink" data-testid={TESTID.nowAgentName}>{props.now.agent?.name}</span>}>
             {(seat) => <Dynamic component={seat()} item={{ kind: "note", path: NOTE }} draws="agent" />}
           </Show>
           <span data-testid={TESTID.nowStanding}>
             {/* THE COUNT DOES NOT CHANGE WHEN THE SORT ENDS: the running sort's
                 number is the one its page will say. */}
-            <Show when={props.now.sorting === null} fallback={<>Working… reading {props.now.sorting?.count} items</>}>
+            <Show when={props.now.updating === null} fallback={<>Working… reading {props.now.updating?.count} items</>}>
               <Show when={!reading()} fallback={<>{READING_SAID}</>}>
                 <Show when={props.now.failed === null} fallback={
                   // The failure's clock time is a stamp rather than an age: it
                   // says when a run gave up and does not go on counting.
                   <><span class="text-doing">Could not update at {clockOf(props.now.failed?.at ?? "")}.</span> {props.now.failed?.said}</>
                 }>
-                  <Show when={props.now.sorted !== null} fallback={<>Not sorted yet</>}>
-                    <>Sorted {agoOf(props.now.sorted?.at ?? "", ticking())} · {props.now.sorted?.count} items</>
+                  <Show when={props.now.updated !== null} fallback={<>Not updated yet</>}>
+                    <>Updated {agoOf(props.now.updated?.at ?? "", ticking())} · {props.now.updated?.count} items</>
                   </Show>
                 </Show>
               </Show>
@@ -117,7 +117,7 @@ function AgentLine(props: {
           <Show when={panelDoor()} fallback={<span class="px-1.5" data-testid={TESTID.nowEvery}>{everySaid(props.now.every)}</span>}>
             {(door) => <button type="button" class={BUTTON} data-testid={TESTID.nowEvery} onClick={() => door().open("dashboard")}>{everySaid(props.now.every)}</button>}
           </Show>
-          <button type="button" class={BUTTON} data-testid={TESTID.nowRefresh} disabled={props.asking || reading() || props.now.sorting !== null}
+          <button type="button" class={BUTTON} data-testid={TESTID.nowRefresh} disabled={props.asking || reading() || props.now.updating !== null}
             onClick={() => props.refresh()}>{props.now.failed !== null ? "Try again" : "Refresh"}</button>
           {/* THE WAY INTO THE CHAT IS THE SEAT'S OTHER HALF, so the address is
               spelled by the plugin whose page it opens and the link comes and
@@ -215,7 +215,7 @@ export function NowPage(props: {
              order a person reads and the order Tab visits are one. */
           <div class="now-columns" data-chat={card() === undefined ? undefined : ""}>
             <div class="now-board">
-                <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().sorting === null && props.now().reading === null}>
+                <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().updating === null && props.now().reading === null}>
                   <Empty line="Nothing needs you right now." />
                 </Show>
               <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>

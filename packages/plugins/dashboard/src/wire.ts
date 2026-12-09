@@ -2,7 +2,7 @@
  * THE NOW PLUGIN'S SURFACE — what a browser tab reads, and the three things it
  * may ask.
  *
- * One cell, `now`: how the sorting agent stands — which agent, whether a sort
+ * One cell, `now`: how the updating agent stands — which agent, whether a sort
  * is running or a press is reading its lists, the last dashboard it composed
  * and the last failure — and of what is waiting only the lines that dashboard
  * places and each list's counts. No line no widget places, and no line's body,
@@ -50,12 +50,12 @@ export type ListCount = typeof ListCount.Type
 /** The last dashboard the agent composed: the widgets, when, and how many
  *  lines it was handed (`./lookup.ts`'s `handedOf`). Which lines those were
  *  is the server's alone: no reader is sent a line no widget places. */
-export const Sorted = Schema.Struct({
+export const Updated = Schema.Struct({
   widgets: Schema.Array(Stored),
   at: Schema.String,
   count: Schema.Number,
 })
-export type Sorted = typeof Sorted.Type
+export type Updated = typeof Updated.Type
 
 export const Now = Schema.Struct({
   /** Moves on every change, so a page can take the value whole rather than
@@ -74,8 +74,8 @@ export const Now = Schema.Struct({
   agent: Schema.NullOr(Schema.Struct({ engine: Schema.String, name: Schema.String })),
   /** A sort is running: since when, and how many lines it was handed,
    *  counted as its finished sort's `count` will be. */
-  sorting: Schema.NullOr(Schema.Struct({ at: Schema.String, count: Schema.Number })),
-  sorted: Schema.NullOr(Sorted),
+  updating: Schema.NullOr(Schema.Struct({ at: Schema.String, count: Schema.Number })),
+  updated: Schema.NullOr(Updated),
   failed: Schema.NullOr(Schema.Struct({ at: Schema.String, said: Schema.String })),
   /** The `every` setting as written. */
   every: Schema.String,
@@ -86,7 +86,7 @@ export type Now = typeof Now.Type
 
 export const NOTHING_READ: Now = {
   version: 0,
-  items: [], lists: [], reading: null, engines: [], agent: null, sorting: null, sorted: null, failed: null, every: "15m", paused: false,
+  items: [], lists: [], reading: null, engines: [], agent: null, updating: null, updated: null, failed: null, every: "15m", paused: false,
 }
 
 export const Refused = Schema.Struct({ refused: Schema.NullOr(Schema.String) })

@@ -36,7 +36,7 @@ export const Config = Schema.Struct({
 
 /** The words the page shows for a setting: `every 15 min`. */
 export const everySaid = (value: string): string => {
-  if (value.trim() === "off") return "sorting off"
+  if (value.trim() === "off") return "updating off"
   const match = /^(\d+)(s|m|h|d)$/.exec(value.trim())
   if (match === null) return `every ${value}`
   const word = { s: "s", m: "min", h: "h", d: "d" }[match[2] as "s" | "m" | "h" | "d"]

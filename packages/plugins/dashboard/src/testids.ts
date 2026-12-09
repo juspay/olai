@@ -18,11 +18,11 @@ export const TESTID = {
   nowThumb: "now-thumb",
   nowPart: "now-part",
   /** The agent's line under the heading; `data-state` is `no-agent`, `pick`,
-   *  `reading`, `sorting`, `failed` or `sorted`. */
+   *  `reading`, `updating`, `failed` or `updated`. */
   nowAgentLine: "now-agent-line",
   nowAgentPick: "now-agent-pick",
   nowAgentName: "now-agent-name",
-  nowSort: "now-sort",
+  nowUpdate: "now-update",
   nowStanding: "now-standing",
   nowRefresh: "now-refresh",
   nowEvery: "now-every",

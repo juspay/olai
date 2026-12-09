@@ -9,7 +9,7 @@ import { cellOf } from "./frame.ts"
 import type { ReadSource } from "./lines.ts"
 import { type Outside, outsideOf, VERSION } from "./outside.ts"
 import { NOT_SERVING, readToolFor, tools } from "./read-tool.ts"
-import { type Kept, makeSorter, PAUSE_AFTER, type Tie } from "./sorter.ts"
+import { type Kept, makeUpdater, PAUSE_AFTER, type Tie } from "./updater.ts"
 import { NOTHING_READ, type Now } from "./wire.ts"
 
 const TODAY = "2026-08-12"
@@ -37,8 +37,8 @@ const KNOWN = ["post:kitchen", "post:budget", "post:plan", "journal:worktop", "j
 
 /** One dashboard holding a widget of every kind in the catalogue, as the
  *  server keeps it: with what the sort was given, which no reader is sent. */
-type KeptSort = NonNullable<Now["sorted"]> & { readonly known: ReadonlyArray<string> }
-const SORTED: KeptSort = {
+type KeptUpdate = NonNullable<Now["updated"]> & { readonly known: ReadonlyArray<string> }
+const UPDATED: KeptUpdate = {
   widgets: [
     { kind: "headline", width: "full", data: { text: "The worktop quote came in this morning." } },
     { kind: "focus", width: "full", data: { id: "journal:worktop", why: "Three days late, and no longer blocked." } },
@@ -55,24 +55,24 @@ const CLAUDE = { engine: "claude", name: "Claude Code" }
 
 /** A `Now` as the server makes it: these fields, and the lines and counts it
  *  reads off `sources`, the lists it holds, on `today`. */
-const nowOf = (fields: Partial<Omit<Now, "sorted">> & { readonly sorted?: KeptSort | null }, sources: ReadonlyArray<ReadSource> = SOURCES, today = TODAY): Now => {
-  const { sorted = null, ...rest } = fields
-  const base = { ...NOTHING_READ, ...rest, sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count } }
-  return { ...base, ...cellOf(sources, sorted, CATALOGUE, today) }
+const nowOf = (fields: Partial<Omit<Now, "updated">> & { readonly updated?: KeptUpdate | null }, sources: ReadonlyArray<ReadSource> = SOURCES, today = TODAY): Now => {
+  const { updated = null, ...rest } = fields
+  const base = { ...NOTHING_READ, ...rest, updated: updated === null ? null : { widgets: updated.widgets, at: updated.at, count: updated.count } }
+  return { ...base, ...cellOf(sources, updated, CATALOGUE, today) }
 }
 const RUNNING = { at: "2026-08-12T09:10:00Z", count: 6 }
 
 /** With no agent picked Now holds no list. */
 const NONE: Now = nowOf({}, [])
 const PICKED: Now = nowOf({ agent: CLAUDE })
-const WHOLE: Now = nowOf({ agent: CLAUDE, sorted: SORTED })
+const WHOLE: Now = nowOf({ agent: CLAUDE, updated: UPDATED })
 
 test("with no agent Now holds no list: nothing needs you, nothing is counted, and no time is said", () => {
   const said = reading(NONE)
   expect(said.version).toBe(VERSION)
   expect(said.agent).toBeNull()
-  expect(said.sorting).toBe(false)
-  expect(said.sortedAt).toBeNull()
+  expect(said.updating).toBe(false)
+  expect(said.updatedAt).toBeNull()
   expect(said.failed).toBeNull()
   expect(said.headline).toBeNull()
   expect(said.widgets).toEqual([])
@@ -83,14 +83,14 @@ test("with no agent Now holds no list: nothing needs you, nothing is counted, an
 })
 
 test("with no agent picked a stored dashboard is not read: no widget, no line, no count", () => {
-  const said = reading(nowOf({ sorted: SORTED }, []))
+  const said = reading(nowOf({ updated: UPDATED }, []))
   expect(said.agent).toBeNull()
   expect(said.widgets).toEqual([])
   expect(said.headline).toBeNull()
   expect(said.needsYou).toEqual([])
   expect(said.waiting).toEqual([])
   // Even were a list held while a first pick reads, no line and no count is said.
-  const reading2 = reading(nowOf({ sorted: SORTED }))
+  const reading2 = reading(nowOf({ updated: UPDATED }))
   expect([reading2.needsYou, reading2.widgets, reading2.waiting, reading2.asOf]).toEqual([[], [], [], null])
 })
 
@@ -111,9 +111,9 @@ test("a line that is only coming up is neither waiting on you nor counted", () =
 test("a coming-up line the agent put on the page is on it, and counted nowhere else", () => {
   const placed = nowOf({
     agent: CLAUDE,
-    sorted: {
-      ...SORTED,
-      widgets: SORTED.widgets.map((widget) =>
+    updated: {
+      ...UPDATED,
+      widgets: UPDATED.widgets.map((widget) =>
         widget.kind === "timeline" ? { ...widget, data: { ids: ["journal:alcove", "journal:joiner"] } } : widget),
       known: [...KNOWN, "journal:joiner"],
     },
@@ -127,11 +127,11 @@ test("a coming-up line the agent put on the page is on it, and counted nowhere e
   expect(said.waiting).toEqual([{ source: "Post", count: 2, new: 0 }])
 })
 
-test("the first sort is running, with nothing sorted yet: no line needs you, and every line is counted as new", () => {
-  const said = reading({ ...PICKED, sorting: RUNNING })
+test("the first sort is running, with nothing updated yet: no line needs you, and every line is counted as new", () => {
+  const said = reading({ ...PICKED, updating: RUNNING })
   expect(said.agent).toBe("Claude Code")
-  expect(said.sorting).toBe(true)
-  expect(said.sortedAt).toBeNull()
+  expect(said.updating).toBe(true)
+  expect(said.updatedAt).toBeNull()
   expect(said.widgets).toEqual([])
   expect(said.count).toBe(0)
   expect(said.waiting).toEqual([
@@ -148,7 +148,7 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
   ])
   expect(said.count).toBe(4)
   expect(said.headline).toBe("The worktop quote came in this morning.")
-  expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
+  expect(said.updatedAt).toBe("2026-08-12T09:12:00Z")
   expect(said.needsYou[0]).toEqual({
     source: "Agenda", label: "order the worktop", detail: "3 days ago",
     why: "Three days late, and no longer blocked.", href: "/house.olai#a1b2c3", tone: "alarm", at: "2026-08-09",
@@ -171,10 +171,10 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
   }
 })
 
-test("sorting again keeps the dashboard it has, and says a sort is running", () => {
-  const said = reading({ ...WHOLE, sorting: { at: "2026-08-12T09:20:00Z", count: 6 } })
-  expect(said.sorting).toBe(true)
-  expect(said.sortedAt).toBe("2026-08-12T09:12:00Z")
+test("updating again keeps the dashboard it has, and says a sort is running", () => {
+  const said = reading({ ...WHOLE, updating: { at: "2026-08-12T09:20:00Z", count: 6 } })
+  expect(said.updating).toBe(true)
+  expect(said.updatedAt).toBe("2026-08-12T09:12:00Z")
   expect(said.widgets).toHaveLength(5)
   expect(said.count).toBe(4)
 })
@@ -189,7 +189,7 @@ test("paused and failed are each said, and a failure keeps the dashboard", () =>
 })
 
 test("a widget with no line left is absent, and the lines after it move up", () => {
-  const dealt = nowOf({ agent: CLAUDE, sorted: SORTED }, SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "alcove") })))
+  const dealt = nowOf({ agent: CLAUDE, updated: UPDATED }, SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "alcove") })))
   const said = reading(dealt)
   expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally"])
   expect(said.needsYou.map((line) => line.label)).toEqual(["order the worktop", "cabinets", "the worktop quote"])
@@ -203,12 +203,12 @@ test("revision moves on each change, and not otherwise", () => {
   const changes: ReadonlyArray<Now> = [
     NONE,
     PICKED,
-    { ...PICKED, sorting: RUNNING },
+    { ...PICKED, updating: RUNNING },
     WHOLE,
     { ...WHOLE, paused: true },
     { ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "no widget" } },
-    nowOf({ agent: CLAUDE, sorted: SORTED }, SOURCES.slice(0, 2)),
-    { ...WHOLE, sorted: { widgets: SORTED.widgets, count: SORTED.count, at: "2026-08-12T10:00:00Z" } },
+    nowOf({ agent: CLAUDE, updated: UPDATED }, SOURCES.slice(0, 2)),
+    { ...WHOLE, updated: { widgets: UPDATED.widgets, count: UPDATED.count, at: "2026-08-12T10:00:00Z" } },
   ]
   const moved = changes.map((one) => reading(one).revision)
   expect(new Set(moved).size).toBe(changes.length)
@@ -220,7 +220,7 @@ test("revision moves on each change, and not otherwise", () => {
 
 const TIE: Tie = { engine: "claude", session: "s1" }
 
-/** A world for one sorter: a clock to move, one source that counts its reads,
+/** A world for one updater: a clock to move, one source that counts its reads,
  *  and a door that records what it was told. */
 const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" }]) => {
   let at = Date.parse("2026-08-12T09:00:00Z")
@@ -228,13 +228,16 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
   const told: Array<string> = []
   const entry: AttentionEntry = { plugin: "journal", key: "journal", said: "Agenda", order: 20, moved: () => 0, read: () => Effect.sync(() => { reads++; return { items } }) }
   let saved: Kept | null = null
-  const sorter = makeSorter({
+  let rows = 0
+  const delivered = (text: string) =>
+    updater.seen({ kind: "delivered", id: `row-${++rows}`, from: "dashboard", agent: "claude", session: "s1", body: text })
+  const updater = makeUpdater({
     now: () => new Date(at).toISOString(),
     entries: () => [entry],
     door: () => ({
       engines: () => [{ id: "claude", name: "Claude Code" }],
-      open: (input) => Effect.sync(() => { told.push(input.say); return { refusal: null } }),
-      say: (input) => Effect.sync(() => { told.push(input.text); return true }),
+      open: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push(input.say) }), delivered(input.say)), { refusal: null }),
+      say: (input) => Effect.as(Effect.andThen(Effect.sync(() => { told.push(input.text) }), delivered(input.text)), true),
     }),
     kept: undefined,
     save: (kept) => Effect.sync(() => { saved = kept }),
@@ -246,21 +249,21 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
     token: () => "t1",
     detach: (work) => Effect.asVoid(Effect.forkDetach(work)),
   })
-  return { sorter, told, saved: () => saved, reads: () => reads, pass: (ms: number) => { at += ms } }
+  return { updater, told, saved: () => saved, reads: () => reads, pass: (ms: number) => { at += ms } }
 }
 
 test("a hundred reads start no run, read no source and do not end a pause", async () => {
   const w = world()
-  await Effect.runPromise(w.sorter.tieTo(TIE, true))
-  await Effect.runPromise(w.sorter.pick("claude", "press-1"))
-  expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
-  await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
+  await Effect.runPromise(w.updater.tieTo(TIE, true))
+  await Effect.runPromise(w.updater.pick("claude", "press-1"))
+  expect(w.updater.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+  await Effect.runPromise(w.updater.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
   w.pass(PAUSE_AFTER + 60_000)
-  expect(w.sorter.view().paused).toBe(true)
+  expect(w.updater.view().paused).toBe(true)
   const reads = w.reads()
   const told = w.told.length
   const saved = w.saved()
-  const tool = readToolFor(() => outsideOf(w.sorter.view(), CATALOGUE, TODAY, AS_OF))
+  const tool = readToolFor(() => outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF))
   expect("mutates" in tool && tool.mutates).toBe(false)
   // The tool's answer is `unknown` to the ops layer, and this one is the value
   // this very test handed its getter.
@@ -272,17 +275,17 @@ test("a hundred reads start no run, read no source and do not end a pause", asyn
   expect(w.reads()).toBe(reads)
   expect(w.told).toHaveLength(told)
   expect(w.saved()).toEqual(saved)
-  expect(w.sorter.view().paused).toBe(true)
+  expect(w.updater.view().paused).toBe(true)
 })
 
 test("a line's body reaches the agent and no program reading Now from outside", async () => {
   const w = world([{ id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09", body: "The fitters need it by Friday." }])
-  await Effect.runPromise(w.sorter.tieTo(TIE, true))
-  await Effect.runPromise(w.sorter.pick("claude", "press-1"))
-  expect(w.sorter.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
-  await Effect.runPromise(w.sorter.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
+  await Effect.runPromise(w.updater.tieTo(TIE, true))
+  await Effect.runPromise(w.updater.pick("claude", "press-1"))
+  expect(w.updater.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+  await Effect.runPromise(w.updater.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
   expect(w.told[0]).toContain("| body: The fitters need it by Friday.")
-  const said = JSON.stringify(outsideOf(w.sorter.view(), CATALOGUE, TODAY, AS_OF))
+  const said = JSON.stringify(outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF))
   expect(said).toContain("order the worktop")
   expect(said).not.toContain("fitters")
 })

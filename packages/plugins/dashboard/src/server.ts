@@ -9,7 +9,7 @@
  * lists that are due), and starts a sort when it may; one fiber following the
  * conversation watcher for the end of a sort's turn; the work of each pick or
  * Refresh press, forked here so a call a replaced connection cut leaves its
- * press to finish; and the widget tools the sorting agent calls. A list's read
+ * press to finish; and the widget tools the updating agent calls. A list's read
  * runs on the fiber that needs it, the timer's or a press's, and the door's
  * gate cuts it when that fiber is interrupted.
  *
@@ -46,7 +46,7 @@ import { Effect, Queue, Stream } from "effect"
 
 import { NOTE } from "./index.ts"
 import { Config } from "./settings.ts"
-import { makeSorter, type Sorter } from "./sorter.ts"
+import { makeUpdater, type Updater } from "./updater.ts"
 import { outsideOf } from "./outside.ts"
 import { readToolFor } from "./read-tool.ts"
 import { toolsFor } from "./tools.ts"
@@ -83,7 +83,7 @@ export default definePlugin({
     const store = inMemoryStore<Now>(NOTHING_READ)
     let ctx: { readonly cells: { readonly now: { readonly set: (value: Now) => void } } } | undefined
     const paint = (): void => {
-      const value = sorter.view()
+      const value = updater.view()
       if (ctx === undefined) store.set(value)
       else ctx.cells.now.set(value)
     }
@@ -93,7 +93,7 @@ export default definePlugin({
      *  setting, an agent tied and a run's end. */
     const wakes = yield* Queue.sliding<void>(1)
     const wake = Queue.offer(wakes, undefined)
-    const sorter: Sorter = makeSorter({
+    const updater: Updater = makeUpdater({
       now: clock.now,
       entries: attention.current,
       door: chats.current,
@@ -108,14 +108,14 @@ export default definePlugin({
       detach: (work) => Effect.asVoid(Effect.forkIn(work, scope)),
     })
 
-    /** THE TIMER: a step, then a sleep the sorter sizes (until a beat has
+    /** THE TIMER: a step, then a sleep the updater sizes (until a beat has
      *  passed since every list was last read, or until `soon` runs out over
      *  lines that arrived or left) or a wake — one fiber, so steps never
      *  overlap. Whatever ended the sleep, the step reads every list once a
      *  beat has passed, and the lists that are due before that. */
     yield* Effect.forkScoped(Effect.forever(Effect.gen(function*() {
-      yield* sorter.tick
-      const ms = sorter.nextWake()
+      yield* updater.tick
+      const ms = updater.nextWake()
       yield* Effect.raceFirst(ms === null ? Effect.never : Effect.sleep(ms), Queue.take(wakes))
     })))
     yield* Effect.forkScoped(Stream.runForEach(attention.changes, () => wake))
@@ -124,8 +124,8 @@ export default definePlugin({
     const follow = (value: Configuration | undefined) => {
       if (value === undefined) return Effect.void
       const config = value.rows.get(name)?.config
-      const every = sorter.setEvery(config?.["every"])
-      const soon = sorter.setSoon(config?.["soon"])
+      const every = updater.setEvery(config?.["every"])
+      const soon = updater.setSoon(config?.["soon"])
       return every || soon ? wake : Effect.void
     }
     yield* follow(configuration.current())
@@ -135,27 +135,27 @@ export default definePlugin({
     yield* vault.revision((revision: { readonly value: Reading }) => Effect.suspend(() => {
       const note = markdownIn(revision.value.set).find((one) => one.path === NOTE)
       const value = note?.props["chat-agent-session"]
-      return sorter.tieTo(typeof value === "string" ? sessionIn(value) : null, note !== undefined)
+      return updater.tieTo(typeof value === "string" ? sessionIn(value) : null, note !== undefined)
     }))
 
-    yield* Effect.forkScoped(Stream.runForEach(watching.seen, sorter.seen))
+    yield* Effect.forkScoped(Stream.runForEach(watching.seen, updater.seen))
     // CHAT GOING, COMING OR REPLACED is told the moment it happens: the first
     // value is the provider standing now, and every one after is a change.
-    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) => sorter.conversationsChanged(door !== undefined)))
+    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) => updater.conversationsChanged(door !== undefined)))
 
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      tools: [...toolsFor(CATALOGUE, sorter), readToolFor(() => outsideOf(sorter.view(), CATALOGUE, sorter.today(), sorter.asOf()))],
+      tools: [...toolsFor(CATALOGUE, updater), readToolFor(() => outsideOf(updater.view(), CATALOGUE, updater.today(), updater.asOf()))],
       deps: {
         cells: { now: { store } },
         procedures: {
           agent: {
-            pick: ({ input }) => Effect.map(sorter.pick(input.engine, input.press), (refused) => ({ refused })),
-            refresh: ({ input }) => Effect.map(sorter.refresh(input.press), (refused) => ({ refused })),
+            pick: ({ input }) => Effect.map(updater.pick(input.engine, input.press), (refused) => ({ refused })),
+            refresh: ({ input }) => Effect.map(updater.refresh(input.press), (refused) => ({ refused })),
           },
           page: {
-            opened: ({ input }) => Effect.as(Effect.andThen(sorter.opened(input.day), wake), {}),
+            opened: ({ input }) => Effect.as(Effect.andThen(updater.opened(input.day), wake), {}),
           },
         },
       } satisfies ImplementSurfaceDeps<typeof surface.spec>,

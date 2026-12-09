@@ -18,7 +18,7 @@ import type { JSX } from "@solidjs/web"
 
 export const name = "dashboard"
 
-/** The note the sorting agent's chat belongs to. */
+/** The note the updating agent's chat belongs to. */
 export const NOTE = "_olai/Now.md"
 
 export interface AgentLineProps {

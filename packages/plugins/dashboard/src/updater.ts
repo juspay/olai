@@ -48,7 +48,7 @@ export const PAUSE_AFTER = 24 * 3_600_000
  *  constant rather than a setting, because it is what keeps sorts out of a
  *  person's back-and-forth. `refresh` and `pick` are not held by it. */
 export const QUIET_AFTER = 2 * 60_000
-/** How many presses the sorter remembers the answers of. */
+/** How many presses the updater remembers the answers of. */
 const PRESSES_KEPT = 16
 export const NOTE_ITEM = { kind: "note" as const, path: NOTE }
 
@@ -65,19 +65,26 @@ export const SAID = {
   token: "This is not the current Now run's token; only the run olai just sent may compose the page.",
 } as const
 
+const Dashboard = Schema.Struct({
+  widgets: Schema.Array(Stored),
+  at: Schema.String,
+  known: Schema.Array(Schema.String),
+  count: Schema.Number,
+  fingerprint: Schema.String,
+})
+
 /** What is kept between restarts: the last dashboard and when a page was
  *  last open. */
 const Kept = Schema.Struct({
-  sorted: Schema.optionalKey(Schema.NullOr(Schema.Struct({
-    widgets: Schema.Array(Stored),
-    at: Schema.String,
-    known: Schema.Array(Schema.String),
-    count: Schema.Number,
-    fingerprint: Schema.String,
-  }))),
+  updated: Schema.optionalKey(Schema.NullOr(Dashboard)),
   opened: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 export type Kept = typeof Kept.Type
+
+/** THE RECORD AS IT WAS WRITTEN WHILE THE PAGE SAID "SORT": the same dashboard
+ *  under `sorted`. Read, never written: the first save writes `updated`, and
+ *  the old key goes with the record that save replaces. */
+const KeptBefore = Schema.Struct({ sorted: Schema.optionalKey(Schema.NullOr(Dashboard)) })
 
 /** Which agent: the note's own tie. */
 export interface Tie {
@@ -87,7 +94,7 @@ export interface Tie {
 
 export type Door = Pick<Conversations, "engines" | "open" | "say">
 
-export interface SorterDeps {
+export interface UpdaterDeps {
   readonly now: () => string
   readonly entries: () => ReadonlyArray<AttentionEntry>
   /** The conversation door, while chat is on. */
@@ -141,7 +148,7 @@ const reasonOf = (failure: unknown): string =>
 
 export type Called = { readonly ok: true; readonly widgets: number } | { readonly ok: false; readonly refused: string }
 
-export interface Sorter {
+export interface Updater {
   readonly view: () => Now
   readonly every: () => string
   /** The day the lists are read for. */
@@ -194,11 +201,14 @@ export interface Sorter {
   readonly call: (kind: string, token: string, input: unknown) => Called
 }
 
-export const makeSorter = (deps: SorterDeps): Sorter => {
+export const makeUpdater = (deps: UpdaterDeps): Updater => {
   const kept = Schema.decodeUnknownOption(Kept)(deps.kept ?? {})
-  let sorted = kept._tag === "Some" ? kept.value.sorted ?? null : null
+  const before = Schema.decodeUnknownOption(KeptBefore)(deps.kept ?? {})
+  let updated = (kept._tag === "Some" ? kept.value.updated : undefined)
+    ?? (before._tag === "Some" ? before.value.sorted : undefined)
+    ?? null
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
-  const save = Effect.suspend(() => deps.save({ sorted, opened }))
+  const save = Effect.suspend(() => deps.save({ updated, opened }))
 
   /** Every list is due on the next step: the first one, and after a page
    *  opened. */
@@ -282,13 +292,13 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     const engines = deps.door()?.engines() ?? []
     return {
       version,
-      ...cellOf(sources(), sorted, deps.catalogue, dayNow()),
+      ...cellOf(sources(), updated, deps.catalogue, dayNow()),
       reading: readingSince,
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
-      sorting: run === null ? null : { at: run.at, count: handedOf(run.sources, dayNow()) },
+      updating: run === null ? null : { at: run.at, count: handedOf(run.sources, dayNow()) },
       // WHAT THE LAST SORT WAS GIVEN stays here: it is kept, never sent.
-      sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count },
+      updated: updated === null ? null : { widgets: updated.widgets, at: updated.at, count: updated.count },
       failed,
       every,
       paused: paused(),
@@ -316,7 +326,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return Effect.void
     }
     run = null
-    sorted = {
+    updated = {
       widgets: finished.draft, at: deps.now(), known: [...itemsOf(finished.sources).keys()],
       count: handedOf(finished.sources, dayNow()), fingerprint: finished.fingerprint,
     }
@@ -402,7 +412,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     // THE READ TOOLS THE HELD LISTS NAME, as an agent calls them: by the one
     // rule the MCP face serves a row's tool under (`google_mail_search`).
     const tools = looked().flatMap((one) => (one.entry.tools ?? []).map((tool) => scopedToolName(one.entry.plugin, tool)))
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, sorted?.known ?? null, tools)
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, updated?.known ?? null, tools)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "lists" } }))
@@ -416,7 +426,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
    *  made: the page mints a press id once and sends it again when a replaced
    *  connection cut the call. A press already taken is answered with its own
    *  answer, waiting for it if it is still being made, and starts nothing.
-   *  The work runs apart from the call ({@link SorterDeps.detach}), so a call
+   *  The work runs apart from the call ({@link UpdaterDeps.detach}), so a call
    *  that goes leaves the press to finish, and the answer is however the work
    *  ended: a work that dies ends every call waiting on it with that defect.
    *  The newest {@link PRESSES_KEPT} presses are kept: a call is made again
@@ -439,7 +449,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
    *  only coming up, or a line the last sort was given that no list holds
    *  now, coming up or not. */
   const unseen = (): boolean => {
-    const known = new Set(sorted?.known ?? [])
+    const known = new Set(updated?.known ?? [])
     const items = itemsOf(sources())
     return [...items.values()].some((item) => !known.has(item.id) && !comingUp(item.at, dayNow()))
       || [...known].some((id) => !items.has(id))
@@ -480,7 +490,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (Date.parse(deps.now()) < quietUntil) return "quiet"
     const left = soonLeft()
     if (Date.parse(deps.now()) - lastRun < ms && (left === null || left > 0)) return "too soon"
-    if (fingerprintOf(sources()) === (sorted?.fingerprint ?? "")) return "unchanged"
+    if (fingerprintOf(sources()) === (updated?.fingerprint ?? "")) return "unchanged"
     return null
   }
 

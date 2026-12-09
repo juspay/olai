@@ -10,7 +10,7 @@
     "src/index.ts": 1,
     "src/message.ts": 2,
     "src/server.ts": 1,
-    "src/sorter.ts": 15,
+    "src/updater.ts": 15,
     "src/testids.ts": 1
   },
   "//vault": "The server half reads the note's tie off the `Vault` door's revisions.",
