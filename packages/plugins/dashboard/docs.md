@@ -44,7 +44,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^frame]: A line is drawn only where a widget puts it, even before a first sort ends. After the widgets, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. New means the last sort was not given it. A line whose day is ahead is in no count. Now reads at most fifty lines of each list. With nothing waiting, it says `Nothing needs you right now.`
 
-[^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own.
+[^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own. A sort already claimed when your turn ends is delivered and runs; the quiet holds the next sort.
 
 [^beat]: How often olai reads every list: every `soon` while a sort can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
 
