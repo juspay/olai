@@ -532,7 +532,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
       if (all) lookedAll = Date.parse(deps.now())
       yield* readEach(all ? entries : entries.filter(looks.due), since)
       if (holdOf() !== null) return
-      // A UPDATE MAY START: every list it is handed is read in this step.
+      // AN UPDATE MAY START: every list it is handed is read in this step.
       yield* readEach(deps.entries(), since)
       if (holdOf() !== null) return
       // Started inside `every`, the update is the soon rule's: it is tried once
@@ -631,7 +631,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
       turning.delete(who)
       // THE TURN THE UPDATE'S OWN MESSAGE OPENED, and only that one, ends it.
       if (run !== null && event.agent === run.engine && run.delivered === event.session) return settle
-      // A TURN THAT WAS NOT A UPDATE'S ENDED IN THE NOW CHAT: the timer stays off
+      // A TURN THAT WAS NOT AN UPDATE'S ENDED IN THE NOW CHAT: the timer stays off
       // for the quiet, so a back-and-forth is not cut into (R7). `refresh` and
       // `pick` do not ask it.
       const nowAgent = tie?.engine ?? run?.engine ?? null

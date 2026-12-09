@@ -1,5 +1,5 @@
 /**
- * THE STEPS OF A UPDATED NOW PAGE — the widgets the agent's recorded answer
+ * THE STEPS OF AN UPDATED NOW PAGE — the widgets the agent's recorded answer
  * left, read as `data-` facts (`data-widget`, `data-width`, `data-line-id`)
  * and as the labels a person reads, never as the classes that paint them; the
  * frame around them; how many updates the stand-in was asked for; and the

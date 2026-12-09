@@ -853,7 +853,7 @@ describe("the soon rule", () => {
   })
 })
 
-/** THE QUIET AFTER A TURN THAT WAS NOT A UPDATE'S: the timer starts no update for
+/** THE QUIET AFTER A TURN THAT WAS NOT AN UPDATE'S: the timer starts no update for
  *  two minutes, and a press is not held by it. */
 describe("the quiet after a turn that was not an update's", () => {
   test("holds the timer, not Refresh, and the next wake is when it ends", async () => {

@@ -186,9 +186,9 @@ Then("the note holds {string}", async function (this: OlaiWorld, text: string) {
 
 // ── what an update may not do ─────────────────────────────────────────────
 
-/** THE CALLS A UPDATE ALSO MAKES, out of the scripted stand-in's own vocabulary:
+/** THE CALLS AN UPDATE ALSO MAKES, out of the scripted stand-in's own vocabulary:
  *  a JSON list of `{tool, args}` put where it reads for the next update. It is
- *  how a scenario asks a UPDATE to try a change no widget can, and the refusal
+ *  how a scenario asks AN UPDATE to try a change no widget can, and the refusal
  *  is olai's rather than the agent's. */
 Given("the agent's update also calls {string}", function (this: OlaiWorld, calls: string) {
   this.writeServed(".olai-now-extra.json", calls);
