@@ -20,7 +20,7 @@ With an agent picked, the page draws:
 2. That is an update: the agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
 
-A line that arrives or leaves starts an update within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** updates the page now: it asks every list first, reading `Reading your lists…` with its buttons off, then has the agent compose it again[^ended][^endupdate]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^chat][^chatlife][^chatplace][^updates]
+A line that arrives or leaves starts an update within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** updates the page now: it asks every list first, reading `Reading your lists…` with its buttons off, then has the agent compose it again[^ended][^endupdate]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^settings][^chat][^chatlife][^chatplace][^updates]
 
 ## Reach Now, or switch it off
 
@@ -29,7 +29,7 @@ The sidebar's first entry is **Now**, where **Go home** and a new tab land.[^ent
 ## Read the page from another program
 
 ```sh
-olai surface --url http://127.0.0.1:7714 now read
+olai surface now read
 ```
 
 This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
@@ -54,6 +54,8 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent updates nothing until you open one. An update that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
 
+[^settings]: A settings row titled `dashboard`, the name this plugin had, is still read, and a change you make edits that row.
+
 [^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
 [^entry]: Closing the last tab lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not on Now: the sidebar's **Chats** list has the ones waiting on you. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
@@ -62,7 +64,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
-[^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer.
+[^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer. It calls the olai on this machine, at `http://127.0.0.1:7714`, unless `--url` or `OLAI_SURFACE_URL` names another ([../connecting-agents.md](../connecting-agents.md)).
 
 [^chat]: It is the conversation of the note `_olai/Now.md`. A message you send while an update runs goes to the agent as in any chat. An agent that keeps it answers in a turn of its own, where a change you ask for is made; one that takes it into the update's turn refuses the change, and you ask again.
 

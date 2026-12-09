@@ -154,6 +154,7 @@ test("`olai surface --help` is a page, not a dump of every verb", async () => {
     "--json",
     "A write prints one line",
     "--json prints the whole",
+    "`list` prints a table",
   ]) expect(out).toContain(said)
   // The flag is OPTIONAL now, and its one description lives in the parser's own
   // FLAGS section: a second sentence in the page would be one flag told twice.

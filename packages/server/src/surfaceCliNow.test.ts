@@ -61,6 +61,20 @@ test("`read` takes nothing of its own, and still takes the endpoint's flags", as
   expect(out).not.toContain("--day")
 }, 30_000)
 
+test("`--json`'s own help says what it replaces, and a reader accepts it", async () => {
+  // The library words the flag per command: a reader prints JSON either way,
+  // and a renderer's one-line summary is what a write's `--json` puts aside.
+  const read = await olai(["surface", "now", "read", "--help"])
+  expect(read.out).toContain("either way")
+  expect(read.out).not.toContain("one-line summary")
+  const write = await olai(["surface", "capture", "add", "--help"])
+  expect(write.out).toContain("instead of the one-line summary")
+  // ...and it PARSES on a reader, which used to be a usage error: what is
+  // behind the exit is the dial, not the flag.
+  const { code } = await olai(["surface", "outlines", "keys", "outlines", "--json", "--url", "http://127.0.0.1:2"])
+  expect(code).toBe(3)
+}, 60_000)
+
 test("nothing serving is exit 3, and this side invents no reading", async () => {
   // THE WHOLE POINT: the value belongs to the server that holds the page. With
   // nothing at the address, stdout is empty rather than a reading with no

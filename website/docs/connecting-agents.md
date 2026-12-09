@@ -30,9 +30,9 @@ It calls the same tools olai's own agents do.[^panel]
 ## Call one of olai's tools from a terminal
 
 ```sh
-olai surface --url http://127.0.0.1:7714 outlines read a1b2c3
-olai surface --url http://127.0.0.1:7714 search nodes --text 'is:todo prop:pr'
-olai surface list --url http://127.0.0.1:7714   # every plugin, subcommand and value you can read
+olai surface outlines read a1b2c3
+olai surface search nodes --text 'is:todo prop:pr'
+olai surface list   # every plugin, subcommand and value you can read
 ```
 
 Each plugin brings its own subcommands, and every tool an agent can call is
@@ -40,26 +40,27 @@ one of them.[^verbs] `olai surface --help` lists them all.[^help]
 
 | Flag | What it does |
 | --- | --- |
-| `--url <server>` | which olai to call: the address you would open in a browser. Required on every call, with no default |
-| `--json` | print a write's whole record instead of its one line |
+| `--url <server>` | which olai to call: the address you would open in a browser[^url] |
+| `--json` | print JSON where a write would print its line, or `list` its table |
 
 ### What you get back
 
-A write prints one line: where the row landed, and a link to it. Every other
-answer is already JSON on stdout. A refusal goes to stderr, also as JSON.
+A write prints one line: where the row landed, and a link to it. `list` prints
+a table. Every other answer is JSON on stdout.[^spacing] A refusal goes to
+stderr, also as JSON.
 
 | Exit | Means |
 | --- | --- |
 | `0` | it worked |
 | `1` | the server refused it, and said why on stderr |
-| `2` | the command was wrong and never left this process |
-| `3` | nothing is serving at `--url` |
+| `2` | the command was wrong and never left this process, or it changes something and named no olai |
+| `3` | nothing is serving at the address it called |
 | `130` | `Ctrl` + `C` |
 
 ### Read the Now page
 
 ```sh
-olai surface --url http://127.0.0.1:7714 now read
+olai surface now read
 ```
 
 This prints the **Now** page as JSON, for a status bar to poll.[^now]
@@ -73,7 +74,7 @@ olai surface capture add "look into the new cabinets" \
 ```
 
 ```
-captured into /home/srid/vault — http://127.0.0.1:7714/_olai/Inbox.olai#a1b2c3
+captured into /home/alice/notes — http://127.0.0.1:7714/_olai/Inbox.olai#a1b2c3
 ```
 
 That line goes into the directory's inbox, the file where captured rows
@@ -120,10 +121,9 @@ once.[^recipes]
     subcommands with an example each, and
     `olai surface <plugin> <verb> --help` gives one subcommand's flags.
 
-    `--url` is on `list` as well, even though `list` calls no server and
-    answers from what the command itself knows. The flag is the same
-    everywhere, so a script that loops over the subcommands does not break on
-    the one that would have refused it.
+    `list` calls no server and answers from what the command itself knows, so
+    `--url` changes nothing there. It is still accepted, so a script that loops
+    over the subcommands does not break on it.
 
 [^now]: The answer holds the lines waiting on you, the dashboard the agent
     composed over them, and how its updates stand. Anyone who may call the
@@ -132,6 +132,16 @@ once.[^recipes]
     does. Reading it starts no update and counts as nobody opening the page.
     Every field is on the plugin's own page
     ([plugins/now.md](plugins/now.md)).
+
+[^url]: `--url` goes anywhere after `surface`. Left out, the variable
+    `OLAI_SURFACE_URL` names the olai. With neither, a subcommand that only
+    reads calls `http://127.0.0.1:7714`, where the home-manager module starts
+    olai ([deploying.md](deploying.md)), and one that changes something is
+    refused before anything is sent. An empty `--url ""` is an error.
+
+[^spacing]: JSON on stdout is indented when you run the command at a terminal,
+    and is one line when another program reads it. `--json` never changes what a
+    read prints.
 
 [^capture]: `title` is the row's text. It is required, and it is the only
     argument you give without a flag. `--text` becomes the note under the row.
@@ -175,7 +185,7 @@ olai surface --url https://olai.example.ts.net capture add "look into the new ca
 ```
 
 olai writes the `captured-by` property from the identity it has, and leaves it
-out when it has none. So a search for `prop:captured-by=srid@github` finds
+out when it has none. So a search for `prop:captured-by=alice` finds
 what you captured through the tailnet. You cannot send that property yourself:
 a capture takes a title and a note, and nothing else.
 
@@ -186,14 +196,13 @@ a capture takes a title and a note, and nothing else.
 
 There is no mail service to set up for this. An AppleScript asks Mail for the
 message you have selected, and the capture keeps what you would look for
-later: the subject, the sender and the `Message-Id`, in the note. `OLAI_URL`
-below is a variable of your own, and `--url` is what the olai command reads.
+later: the subject, the sender and the `Message-Id`, in the note.
 
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
 comment=${1:-}   # whatever you want to say about it; Raycast passes an argument
-olai_url=${OLAI_URL:-https://olai.example.ts.net}
+export OLAI_SURFACE_URL=${OLAI_SURFACE_URL:-https://olai.example.ts.net}
 
 IFS=$'\t' read -r mid subj who < <(osascript <<'APPLESCRIPT'
 tell application "Mail"
@@ -203,7 +212,7 @@ end tell
 APPLESCRIPT
 )
 
-olai surface --url "$olai_url" capture add "$subj" \
+olai surface capture add "$subj" \
   --text "$comment
 
 from: $who
@@ -222,7 +231,7 @@ To find the thread again, search for the `Message-Id` as text, since it is in
 the note ([search.md](search.md)):
 
 ```sh
-olai surface --url http://127.0.0.1:7714 search nodes --text '"<abc@mail>"'
+olai surface search nodes --text '"<abc@mail>"'
 ```
 
 > `message:` links work reliably on macOS. On iOS, a link composed by another
