@@ -92,11 +92,16 @@ Feature: olai opens on Now
     And there should be no page errors
 
   @scratch:good
-  Scenario: A settings row filed under the word the plugin had still switches Now off
+  Scenario: A settings row filed under the word the plugin had still switches Now off, and the panel switches it back on
     Given the settings file holds a row "dashboard" switched off
     And I open the app
     Then the Now page is not drawn
     And the tree is shown
+    When I open the plugins panel
+    And I switch the plugin "now" on
+    And I close the plugins panel
+    Then the Now page is drawn
+    And the settings file still holds one row titled "dashboard" switched on
     And there should be no page errors
 
   @corpus:reader @phone

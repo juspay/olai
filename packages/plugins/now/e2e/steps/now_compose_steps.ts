@@ -42,6 +42,17 @@ Given("the settings file holds a row {string} switched off", function (this: Ola
   this.writeServed("_olai/Settings.olai", JSON.stringify({ id: `${title}-settings`, ord: "a8", title, custom: { on: "no" } }));
 });
 
+/** THE FILE AFTER A PRESS still holds that one row, under the old title, and
+ *  no row for the current one: the panel's switch writes through the node the
+ *  reader answered, not by minting a row titled `now`. */
+Then("the settings file still holds one row titled {string} switched on", function (this: OlaiWorld, title: string) {
+  const nodes = this.servedNodes("_olai/Settings.olai") as ReadonlyArray<{ readonly title?: string; readonly custom?: Readonly<Record<string, string>> }>;
+  assert.strictEqual(nodes.length, 1, `the settings file holds ${nodes.length} rows, not one`);
+  assert.strictEqual(nodes[0]?.title, title);
+  assert.strictEqual(nodes[0]?.custom?.["on"], "yes");
+  assert.ok(!nodes.some((one) => one.title === "now"), "a row titled `now` was added beside the old one");
+});
+
 /** The stand-in's next update stops once asked, until `the agent is released`. */
 When("the agent holds its next update of Now", function (this: OlaiWorld) {
   writeFileSync(join(this.scratch(), MARKER.holdNow), "");

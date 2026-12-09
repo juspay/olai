@@ -82,6 +82,10 @@ test("a row filed under the word the plugin had gives its values to the current 
     nowDeclarations, 1, () => {}, formerly)
   expect(at.rows.get("now")?.on).toBe(false)
   expect(at.rows.get("now")?.config).toEqual({ every: "2h" })
+  // THE NODE IS WHAT THE PANEL'S SWITCH AND A SETTING CHANGE WRITE THROUGH: a
+  // reader that answered the old row's values but not its node would make the
+  // next press add a second row and lose `every`.
+  expect(at.rows.get("now")?.node).toEqual({ id: "dashboard-settings", file: "_olai/Settings.olai" })
 })
 
 test("with both titles the current one wins", () => {
