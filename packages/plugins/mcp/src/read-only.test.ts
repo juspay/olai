@@ -70,16 +70,16 @@ const called = async (
   }
 }
 const held = (rule: ReadOnly, person = false): Restricted => ({ rule, person })
-const RESTRICTED = () => held({ keeps: "dashboard" })
+const RESTRICTED = () => held({ keeps: "now" })
 
 test("a mutating tool is refused for a read-only conversation, naming the one plugin it keeps", async () => {
   const said = await called("letters", CHANGES, RESTRICTED)
   expect(said).toContain("`letters_archive` was refused (read-only)")
-  expect(said).toContain("`dashboard`")
+  expect(said).toContain("`now`")
 })
 
 test("...and the keeping plugin's own mutating tool is not refused", async () => {
-  expect(await called("dashboard", CHANGES, RESTRICTED)).not.toContain("read-only")
+  expect(await called("now", CHANGES, RESTRICTED)).not.toContain("read-only")
 })
 
 test("...and a read is not refused, whoever owns it", async () => {
@@ -93,7 +93,7 @@ test("an ordinary conversation's mutating tool is not refused", async () => {
 /** THE CONVERSATION THAT READS ONLY THE LISTS (`reads: "lists"`): besides the
  *  keeping plugin's tools, the directory's reads answer, and the read tools a
  *  list on Now names. */
-const LISTS = (): Restricted => held({ keeps: "dashboard", reads: "lists" })
+const LISTS = (): Restricted => held({ keeps: "now", reads: "lists" })
 /** The directory's own WRITE, as `@olai/ops` declares one: its rule is the
  *  vault's ticket, not this face. Constructed here because the builder needs a
  *  request schema, and what is under test is the decision before the bundle. */
@@ -139,8 +139,8 @@ test("...and with the list withdrawn the tool is refused again: the table is ask
 test("...while a read of the directory answers, and the keeping plugin's tools answer, changing or not", async () => {
   named = []
   expect(await called("outlines", READS, LISTS, LISTED)).not.toContain("read-only")
-  expect(await called("dashboard", CHANGES, LISTS, LISTED)).not.toContain("read-only")
-  expect(await called("dashboard", LOOKS, LISTS, LISTED)).not.toContain("read-only")
+  expect(await called("now", CHANGES, LISTS, LISTED)).not.toContain("read-only")
+  expect(await called("now", LOOKS, LISTS, LISTED)).not.toContain("read-only")
 })
 
 test("without the word, the same tool answers as it does today", async () => {
@@ -151,7 +151,7 @@ test("without the word, the same tool answers as it does today", async () => {
  *  directory's write door is the ticket's (`./tickets.test.ts`), and what this
  *  face adds is the tools a list names in its `acts`. An update's turn is a
  *  plugin's, so the same tool is refused there. */
-const MINE = (): Restricted => held({ keeps: "dashboard", reads: "lists" }, true)
+const MINE = (): Restricted => held({ keeps: "now", reads: "lists" }, true)
 /** The lists on Now, as core's table holds them: `tools` are what an update may
  *  read, `acts` what a person's own turn may also call. */
 let things: ReadonlyArray<{ readonly owner: string; readonly tool: string; readonly act: boolean }> = []
@@ -185,8 +185,8 @@ test("...and with the list withdrawn, acts is gone too: the table is asked on ev
 })
 
 test("a plain keeps chat is unchanged by open: the keeping row's tools answer, another's change does not", async () => {
-  const KEEPS = (): Restricted => held({ keeps: "dashboard" }, true)
-  expect(await called("dashboard", CHANGES, KEEPS)).not.toContain("read-only")
+  const KEEPS = (): Restricted => held({ keeps: "now" }, true)
+  expect(await called("now", CHANGES, KEEPS)).not.toContain("read-only")
   expect(await called("letters", CHANGES, KEEPS)).toContain("`letters_archive` was refused (read-only)")
 })
 
@@ -209,12 +209,12 @@ test("a lists chat says what is true of the turn it is in", async () => {
   expect(mine).toContain("in this conversation the person's own turn may change the directory")
   expect(mine).toContain("`letters_archive` is not one of them.")
   // A plain keeps chat keeps today's sentence, whatever the turn.
-  const plain = await called("letters", CHANGES, () => held({ keeps: "dashboard" }, true))
-  expect(plain).toContain("this conversation reads and changes nothing. Only `dashboard`'s own tools")
+  const plain = await called("letters", CHANGES, () => held({ keeps: "now" }, true))
+  expect(plain).toContain("this conversation reads and changes nothing. Only `now`'s own tools")
 })
 
 test("a plain read-only chat stays closed in the person's turn, for a write kind too", async () => {
-  const PLAIN = (): Restricted => held({ keeps: "dashboard" }, true)
+  const PLAIN = (): Restricted => held({ keeps: "now" }, true)
   expect(await called("outlines", WRITES, PLAIN)).toContain("`outlines_done` was refused (read-only)")
-  expect(await called("dashboard", WRITES, PLAIN)).not.toContain("read-only")
+  expect(await called("now", WRITES, PLAIN)).not.toContain("read-only")
 })

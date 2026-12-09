@@ -227,7 +227,7 @@ Feature: Mail and Calendar from Google on the Now page
     When I pick "Claude Code" to update Now
     Then the agent's newest update lists "worktop quote, kitchen plans" under "Mail"
     When I open the plugins panel
-    And I switch the plugin "dashboard" off
+    And I switch the plugin "now" off
     Then the Now page is not drawn
     When I note the fake Google's calls
     And the fake mailbox receives thread "t-oak" titled "oak samples" from "bob@olai.example.com" at "2026-08-12T11:00:00Z" saying "The oak samples came this morning."

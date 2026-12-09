@@ -1,1 +1,0 @@
-../../../packages/plugins/dashboard/docs.md

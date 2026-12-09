@@ -14,7 +14,7 @@ import { createRangeFacts } from "./range-facts.ts"
 const mine = (text: string): ChatEntry =>
   ({ kind: "user", id: "", seq: 0, since: "2020-01-01T00:00:00.000Z", text } as unknown as ChatEntry)
 const rang = (text: string): ChatEntry =>
-  ({ kind: "user", id: "", seq: 0, since: "2020-01-01T00:00:00.000Z", text, rang: "dashboard" } as unknown as ChatEntry)
+  ({ kind: "user", id: "", seq: 0, since: "2020-01-01T00:00:00.000Z", text, rang: "now" } as unknown as ChatEntry)
 const agent = (text: string): ChatEntry =>
   ({ kind: "agent", id: "", seq: 0, since: "2020-01-01T00:00:00.000Z", text } as unknown as ChatEntry)
 
@@ -38,7 +38,7 @@ test("a streamed append recomputes no range", () => {
     const { ranges } = createRangeFacts({
       rows,
       entry: (key) => cell(key)[0],
-      keeps: () => "dashboard",
+      keeps: () => "now",
     })
     createEffect(() => ranges(), () => { runs++ })
     flush()

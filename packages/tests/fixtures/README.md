@@ -294,14 +294,14 @@ accident.
 
 ## `now/` — a morning with something owed and a chat to start
 
-One outline and one note, for the Now page's features under `packages/plugins/dashboard/e2e/`. `worktop` is a `todo` dated `2026-08-09`, so it is late on every day this suite runs; the other two kitchen rows are undated until a scenario writes today's date onto one, which is how a row comes to be due today. `demo` is done and never owed. `cabinets.md` is a note a chat can belong to. Scenarios here are `@scratch:now`, because an agent and a person both write.
+One outline and one note, for the Now page's features under `packages/plugins/now/e2e/`. `worktop` is a `todo` dated `2026-08-09`, so it is late on every day this suite runs; the other two kitchen rows are undated until a scenario writes today's date onto one, which is how a row comes to be due today. `demo` is done and never owed. `cabinets.md` is a note a chat can belong to. Scenarios here are `@scratch:now`, because an agent and a person both write.
 
 ## `now-plugin/` — a plugin the vault defines, with a list of its own on Now
 
 `house.olai` is `now/`'s outline, so `worktop` is late on every day this suite
 runs and the Agenda has a line before this plugin's list does. Beside it is
 `plugins/bin-day/`, two files, for
-`packages/plugins/dashboard/e2e/features/a_plugin_in_the_served_directory.feature`,
+`packages/plugins/now/e2e/features/a_plugin_in_the_served_directory.feature`,
 and `plugins/errands/`, which hands in two named lists (`Shopping` and
 `To post`) and nothing else.
 

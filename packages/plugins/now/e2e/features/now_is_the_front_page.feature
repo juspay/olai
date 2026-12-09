@@ -74,7 +74,7 @@ Feature: olai opens on Now
     And the Now page is drawn
     And I mark the page
     When I open the plugins panel
-    And I switch the plugin "dashboard" off
+    And I switch the plugin "now" off
     And I close the plugins panel
     Then the Now page is not drawn
     And the tree is shown
@@ -84,7 +84,7 @@ Feature: olai opens on Now
     Then the palette's "Go home" row hints "Open the first outline"
     When I press "Escape"
     And I open the plugins panel
-    And I switch the plugin "dashboard" on
+    And I switch the plugin "now" on
     And I close the plugins panel
     Then the Now page is drawn
     And the sidebar's first entry is Now

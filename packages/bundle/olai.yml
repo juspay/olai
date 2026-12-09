@@ -109,8 +109,8 @@
 # plugins through core's `Attention` door. Before the journal, so its sidebar
 # entry is the first of the `top` ones. Quiet, like the rest of the app's own
 # Interface rows: running with nothing to say is its ordinary state.
-- id: dashboard
-  name: olai-plugin-dashboard/server
+- id: now
+  name: olai-plugin-now/server
   section: Interface
   label: Now
   quiet: true

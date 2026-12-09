@@ -59,7 +59,7 @@ answer is already JSON on stdout. A refusal goes to stderr, also as JSON.
 ### Read the Now page
 
 ```sh
-olai surface --url http://127.0.0.1:7714 dashboard read
+olai surface --url http://127.0.0.1:7714 now read
 ```
 
 This prints the **Now** page as JSON, for a status bar to poll.[^now]
@@ -131,7 +131,7 @@ once.[^recipes]
     compares `revision`, which changes only when something else in the answer
     does. Reading it starts no update and counts as nobody opening the page.
     Every field is on the plugin's own page
-    ([plugins/dashboard.md](plugins/dashboard.md)).
+    ([plugins/now.md](plugins/now.md)).
 
 [^capture]: `title` is the row's text. It is required, and it is the only
     argument you give without a flag. `--text` becomes the note under the row.

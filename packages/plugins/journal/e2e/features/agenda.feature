@@ -153,7 +153,7 @@ Feature: The agenda — what is owed, on one line of time
     Given I open the outline "work.olai"
     Then the agenda entry is on fire with 3 late
     When I open the plugins panel
-    And I switch the plugin "dashboard" off
+    And I switch the plugin "now" off
     And I press Escape on the preferences
     # The agenda hangs on the Now row, so it goes with it: no count in the
     # column, nothing in the palette, and no part to open.

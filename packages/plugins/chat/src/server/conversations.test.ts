@@ -127,7 +127,7 @@ test("a restricted conversation's first message is the caller's, and the teachin
     engine: "claude",
     say: "Update the Now page: 2 items at 09:00.",
     teach: ["This message is an update."],
-    readOnly: { keeps: "dashboard", reads: "lists" },
+    readOnly: { keeps: "now", reads: "lists" },
   }))
   // THE RANG IS THE ASKING PLUGIN'S OWN, stamped by the bridge and never a
   // name the caller supplied: the turn this message opens is a plugin's, so a

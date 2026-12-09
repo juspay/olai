@@ -1274,7 +1274,7 @@ test("an attention source is stamped, ordered, pulses, and leaves with its plugi
     const plugins = yield* runtime({ rank: (plugin) => RANK[plugin] ?? 99 })
     let attention: Attention | undefined
     yield* mountPlugin(plugins.host, definePlugin({
-      name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+      name: "now", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
     }))
     const pulses = yield* Queue.unbounded<void>()
     yield* Effect.forkScoped(Stream.runForEach(attention!.changes, () => Queue.offer(pulses, undefined)))
@@ -1338,7 +1338,7 @@ const listOf = (list: string | undefined, said: string, order: number) => ({
 const readerOf = (plugins: { readonly host: Parameters<typeof mountPlugin>[0] }) => Effect.gen(function*() {
   let attention: Attention | undefined
   yield* mountPlugin(plugins.host, definePlugin({
-    name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+    name: "now", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
   }))
   return attention!
 })

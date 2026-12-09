@@ -14,7 +14,7 @@
  * not, and that is a question asked at the moment of the press.
  */
 import { heldService } from "@olai/ui-primitives/held.ts"
-import type { NowRunning } from "olai-plugin-dashboard/contract"
+import type { NowRunning } from "olai-plugin-now/contract"
 
 const held = heldService<NowRunning>()
 

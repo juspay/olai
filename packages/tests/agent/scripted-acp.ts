@@ -1837,7 +1837,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     }))
     const refusals: string[] = []
     for (const call of answer) {
-      const result = await useTool(`dashboard_${call.widget}`, { run: token, ...resolved(call.args) })
+      const result = await useTool(`now_${call.widget}`, { run: token, ...resolved(call.args) })
       if (result["isError"] === true) refusals.push(JSON.stringify(result["content"]))
     }
     // WHAT THE UPDATE ALSO TRIED, out of `.olai-now-extra.json` in the vault: a

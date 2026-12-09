@@ -1,6 +1,6 @@
 @scratch:now
 Feature: A program on this machine reads what Now holds
-  `olai surface dashboard read` prints what the page holds as one JSON value.
+  `olai surface now read` prints what the page holds as one JSON value.
   It reads nothing new and starts no update, so what it hands a status bar is
   the page a person is looking at: the same lines, in the same order, with the
   agent's own sentence on top.

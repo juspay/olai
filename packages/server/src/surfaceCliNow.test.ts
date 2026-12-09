@@ -1,14 +1,14 @@
 /**
- * `olai surface dashboard read` — the Now page's one verb, as argv.
+ * `olai surface now read` — the Now page's one verb, as argv.
  *
  * The VALUE it prints is the running server's: this command opens no
  * directory, holds no dashboard and composes nothing, it POSTs one
- * `dashboard_read` to `/mcp` and prints what comes back. So what can be pinned
+ * `now_read` to `/mcp` and prints what comes back. So what can be pinned
  * here, with nothing serving, is the shape of the command — that the row is a
  * subcommand, that its verb takes nothing of its own, that it is a READ and
  * prints the answer rather than a write's one line, and that with no server
  * there is no answer at all. The printed value itself is the scenario's, over a
- * recorded update: `dashboard/e2e/features/reading_now_from_a_terminal.feature`.
+ * recorded update: `now/e2e/features/reading_now_from_a_terminal.feature`.
  *
  * WHICH VERBS PRINT A VALUE is wider than this row, so the last test boots a
  * server and asks one verb of each kind: a surface verb that says it changes
@@ -37,8 +37,8 @@ test("the Now page is a row, with `read` as its whole table", async () => {
   const page = await olai(["surface", "--help"])
   expect(page.code).toBe(0)
   expect(page.out).toContain("The Now page")
-  expect(page.out).toContain("dashboard")
-  const row = await olai(["surface", "dashboard", "--help"])
+  expect(page.out).toContain("now")
+  const row = await olai(["surface", "now", "--help"])
   expect(row.out).toContain("read")
   // The widget tools are the updating agent's, handed to one conversation while
   // a run is open. They are not a terminal's verbs, and this row does not
@@ -47,7 +47,7 @@ test("the Now page is a row, with `read` as its whole table", async () => {
 }, 30_000)
 
 test("`read` takes nothing of its own, and still takes the endpoint's flags", async () => {
-  const { out, code } = await olai(["surface", "dashboard", "read", "--help"])
+  const { out, code } = await olai(["surface", "now", "read", "--help"])
   expect(code).toBe(0)
   expect(out).toContain("--url")
   // No token, no run, no day: a reader asks for the page as it stands, and
@@ -61,7 +61,7 @@ test("nothing serving is exit 3, and this side invents no reading", async () => 
   // nothing at the address, stdout is empty rather than a reading with no
   // dashboard in it, which a bar would have drawn as if it were true.
   const nowhere = "http://127.0.0.1:1"
-  const { out, err, code } = await olai(["surface", "dashboard", "read", "--url", nowhere])
+  const { out, err, code } = await olai(["surface", "now", "read", "--url", nowhere])
   expect(code).toBe(3)
   expect(err).toContain(nowhere)
   expect(err).toContain("no surface at")
@@ -69,7 +69,12 @@ test("nothing serving is exit 3, and this side invents no reading", async () => 
 }, 30_000)
 
 test("naming no server is a usage error", async () => {
-  const { code } = await olai(["surface", "dashboard", "read"])
+  const { code } = await olai(["surface", "now", "read"])
+  expect(code).toBe(2)
+}, 30_000)
+
+test("the word the plugin had is no subcommand", async () => {
+  const { code } = await olai(["surface", "dashboard", "read", "--url", "http://127.0.0.1:1"])
   expect(code).toBe(2)
 }, 30_000)
 

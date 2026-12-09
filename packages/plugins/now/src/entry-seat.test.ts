@@ -14,7 +14,7 @@ test("the entry's seat holds one occupant and refuses a second by name; empty, t
   const store = yield* locations()
   // The seat is a child of the contribution that declares it, as Now's page
   // does in `./browser.tsx`; the root stands in for that page here.
-  yield* store.forOwner("dashboard").contribute(location("root", "one"), null, { children: [entryMark] })
+  yield* store.forOwner("now").contribute(location("root", "one"), null, { children: [entryMark] })
   yield* store.settled
   expect(store.read(entryMark)).toEqual([])
   yield* store.forOwner("journal").contribute(entryMark, markBy("Now — 2 overdue"))

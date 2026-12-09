@@ -54,7 +54,7 @@
     "olai-plugin-plugin-inspector": "workspace:*",
     "olai-plugin-files": "workspace:*",
     "olai-plugin-markdown": "workspace:*",
-    "olai-plugin-dashboard": "workspace:*"
+    "olai-plugin-now": "workspace:*"
   },
   "//kolu": "@olai/kolu-client is GONE from this list, and its absence is the whole of what the plugin wall bought here. This package used to carry a `kolu.ts` — the judgement half of a probe, and five English sentences about one appliance's ways of failing — inside a package whose subject is one conversation with one ACP agent. It is olai-plugin-kolu's now; what is left is the SHAPE of the question (`@kolu/acp-client`'s `Probe`), a list the composition root fills, and nothing on this manifest names an appliance.",
   "//devDependencies": "@types/node is for the `node:` modules the server half, its tests and the fixture agents import.",

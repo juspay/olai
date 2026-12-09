@@ -23,9 +23,9 @@ Feature: Plugin changes preserve working navigation and editing
     And the page has not reloaded
     And there should be no page errors
 
-  # `dashboard` is served here because the agenda is a PART of the Now page
+  # `now` is served here because the agenda is a PART of the Now page
   # now: a journal switched on with no Now row has nowhere to draw it.
-  @scratch:agenda @rows:vault,olai,chat,ws,web-app,mcp,ui-renderer,layout,sidebar,preferences,theme,plugin-inspector,navigation,outlines,markdown,files,capture,trash,vault-plugins,dashboard
+  @scratch:agenda @rows:vault,olai,chat,ws,web-app,mcp,ui-renderer,layout,sidebar,preferences,theme,plugin-inspector,navigation,outlines,markdown,files,capture,trash,vault-plugins,now
   Scenario: A journal enabled for the first time serves its agenda
     Given I open the app
     And I mark the page

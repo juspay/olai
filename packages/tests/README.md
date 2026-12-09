@@ -70,7 +70,7 @@ This suite is 370 features and 2914 Gherkin `Scenario`/`Scenario Outline` entrie
 | `vault-plugins` | 11 | 81 | | `theme` | 4 | 24 |
 | `tabs` | 12 | 76 | | `trash` | 3 | 21 |
 | `google` | 10 | 74 | | `settings` | 4 | 18 |
-| `dashboard` | 15 | 73 | | `sidebar` | 3 | 16 |
+| `now` | 15 | 73 | | `sidebar` | 3 | 16 |
 | `files` | 8 | 61 | | `browsing` | 2 | 16 |
 | `hypertext` | 1 | 50 | | `odu` | 1 | 11 |
 | `link-preview` | 2 | 45 | | `capture` | 3 | 11 |

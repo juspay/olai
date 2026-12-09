@@ -170,7 +170,7 @@ const annotationsFor = (row: string, tools: ReadonlyArray<Tool>) =>
   Object.fromEntries(tools.map((tool) => [tool.name, {
     ...(POSITIONALS[`${row}_${tool.name}`] === undefined ? {} : { positional: POSITIONALS[`${row}_${tool.name}`] }),
     // `changes`, and not `kind === "read"`: a surface verb says so with its own
-    // `mutates`, and `dashboard read` is one — it would otherwise print a
+    // `mutates`, and `now read` is one — it would otherwise print a
     // write's one line over an answer that wrote nothing.
     ...(changes(tool) ? { render: wrote } : {}),
   }]).filter(([, one]) => Object.keys(one as object).length > 0))
@@ -212,7 +212,7 @@ const HELP = {
     { title: "Outlines and documents", verbs: ["outlines", "markdown"] },
     { title: "Search", verbs: ["search"] },
     { title: "Files", verbs: ["files", "trash"] },
-    { title: "The Now page", verbs: ["dashboard"] },
+    { title: "The Now page", verbs: ["now"] },
     // What the vault IS, rather than what is in it: how it is recorded, what is
     // wrong with it, and the plugins it defines.
     { title: "The vault itself", verbs: ["vault", "git", "vault-plugins"] },

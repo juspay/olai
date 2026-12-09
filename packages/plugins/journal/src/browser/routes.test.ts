@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { nowPartRoute } from "olai-plugin-dashboard/route"
+import { nowPartRoute } from "olai-plugin-now/route"
 
 import { agenda, agendaRoute, day, dayRoute, todayRoute } from "./routes.ts"
 

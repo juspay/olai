@@ -230,7 +230,7 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
   let saved: Kept | null = null
   let rows = 0
   const delivered = (text: string) =>
-    updater.seen({ kind: "delivered", id: `row-${++rows}`, from: "dashboard", agent: "claude", session: "s1", body: text })
+    updater.seen({ kind: "delivered", id: `row-${++rows}`, from: "now", agent: "claude", session: "s1", body: text })
   const updater = makeUpdater({
     now: () => new Date(at).toISOString(),
     entries: () => [entry],
@@ -242,7 +242,7 @@ const world = (items: ReadonlyArray<AttentionItem> = [{ id: "worktop", label: "o
     kept: undefined,
     save: (kept) => Effect.sync(() => { saved = kept }),
     createNote: Effect.void,
-    keeps: "dashboard",
+    keeps: "now",
     catalogue: CATALOGUE,
     changed: () => {},
     wake: () => {},

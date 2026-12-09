@@ -9,7 +9,7 @@
  * retired, its entry with it, and the one door onto what is owed is **Now** —
  * which already draws a row, already has a rail icon and already has a button
  * in the phone's bottom bar. So the journal fills the seat that row offers
- * (`olai-plugin-dashboard/contract`'s `entryMark`) and the Now plugin draws
+ * (`olai-plugin-now/contract`'s `entryMark`) and the Now plugin draws
  * its row with whatever the seat hands it, knowing nothing of what it means.
  *
  * ONE READING, SIX ANSWERS. Every member below is read off the same memo, so
@@ -25,7 +25,7 @@
  * about what is owed and neither is a fact about which page is open.
  */
 import { CountChip } from "@olai/ui-primitives/CountChip.tsx"
-import type { EntryMark } from "olai-plugin-dashboard/contract"
+import type { EntryMark } from "olai-plugin-now/contract"
 import { createMemo, Show } from "solid-js"
 
 import { TESTID } from "../../testids.ts"

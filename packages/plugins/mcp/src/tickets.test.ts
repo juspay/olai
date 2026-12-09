@@ -160,9 +160,9 @@ test("a read-only ticket is closed for every write, and names the plugin it keep
     await Effect.runPromise(run(tickets.doorAt(panel()), "change"))
     expect(tickets.readOnlyAt()).toBe(null)
 
-    rule = { keeps: "dashboard" }
+    rule = { keeps: "now" }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
-    expect(tickets.readOnlyAt()).toEqual({ rule: { keeps: "dashboard" }, person: false })
+    expect(tickets.readOnlyAt()).toEqual({ rule: { keeps: "now" }, person: false })
     expect(only.invoked).toEqual(["only:chat-agent"])
 
     // ...and the bearer is forgotten with the seat, so nothing resolves it.
@@ -191,23 +191,23 @@ test("a read-only ticket is open for the vault only while the person's own turn 
   bearer = ticket.bearer
   try {
     // An update's turn: closed, in the same arm a released credential takes.
-    held = { rule: { keeps: "dashboard" }, person: false }
+    held = { rule: { keeps: "now" }, person: false }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
     // ...the person's own turn of a chat that reads the lists: open, and read
     // on THIS call rather than at mint.
-    held = { rule: { keeps: "dashboard", reads: "lists" }, person: true }
+    held = { rule: { keeps: "now", reads: "lists" }, person: true }
     await Effect.runPromise(run(tickets.doorAt(panel()), "change"))
     expect(only.invoked).toEqual(["only:chat-agent"])
     // ...and the next call, after that turn ended, is closed again.
-    held = { rule: { keeps: "dashboard" }, person: false }
+    held = { rule: { keeps: "now" }, person: false }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
     // A plain read-only chat has no turn that may change: the person's own
     // leaves its write door closed.
-    held = { rule: { keeps: "dashboard" }, person: true }
+    held = { rule: { keeps: "now" }, person: true }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
     // A released credential stays closed whatever the turn now says.
     ticket.release()
-    held = { rule: { keeps: "dashboard", reads: "lists" }, person: true }
+    held = { rule: { keeps: "now", reads: "lists" }, person: true }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
   } finally {
     await only.close()

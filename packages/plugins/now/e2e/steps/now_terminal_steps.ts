@@ -1,5 +1,5 @@
 /**
- * READING NOW FROM A TERMINAL — `olai surface dashboard read`, run as a real
+ * READING NOW FROM A TERMINAL — `olai surface now read`, run as a real
  * process against the very server this scenario's browser is reading.
  *
  * The verb's own shape is pinned in `packages/server/src/surfaceCliNow.test.ts`
@@ -47,7 +47,7 @@ const binary = (): string => {
 When("I read Now from a terminal", async function (this: OlaiWorld) {
   const { stdout } = await run(
     binary(),
-    ["surface", "dashboard", "read", "--url", this.baseUrl],
+    ["surface", "now", "read", "--url", this.baseUrl],
     { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 },
   );
   lastReading.set(this, { said: JSON.parse(stdout) as Reading, printed: stdout });
@@ -115,7 +115,7 @@ Then("the terminal was given no line and no count", function (this: OlaiWorld) {
 Then("a terminal reads {int} waiting under {string}", async function (this: OlaiWorld, count: number, source: string) {
   let printed = "";
   await this.waitUntil(async () => {
-    const { stdout } = await run(binary(), ["surface", "dashboard", "read", "--url", this.baseUrl], { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 });
+    const { stdout } = await run(binary(), ["surface", "now", "read", "--url", this.baseUrl], { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 });
     printed = stdout;
     const said = JSON.parse(stdout) as { readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }> };
     return (said.waiting.find((one) => one.source === source)?.count ?? 0) === count;

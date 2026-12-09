@@ -7737,7 +7737,6 @@
   "olai-plugin-claude" = copyPathToStore ./packages/plugins/claude;
   "olai-plugin-codex" = copyPathToStore ./packages/plugins/codex;
   "olai-plugin-csv" = copyPathToStore ./packages/plugins/csv;
-  "olai-plugin-dashboard" = copyPathToStore ./packages/plugins/dashboard;
   "olai-plugin-files" = copyPathToStore ./packages/plugins/files;
   "olai-plugin-git" = copyPathToStore ./packages/plugins/git;
   "olai-plugin-google" = copyPathToStore ./packages/plugins/google;
@@ -7752,6 +7751,7 @@
   "olai-plugin-markdown" = copyPathToStore ./packages/plugins/markdown;
   "olai-plugin-mcp" = copyPathToStore ./packages/plugins/mcp;
   "olai-plugin-navigation" = copyPathToStore ./packages/plugins/navigation;
+  "olai-plugin-now" = copyPathToStore ./packages/plugins/now;
   "olai-plugin-odu" = copyPathToStore ./packages/plugins/odu;
   "olai-plugin-omp" = copyPathToStore ./packages/plugins/omp;
   "olai-plugin-opencode" = copyPathToStore ./packages/plugins/opencode;

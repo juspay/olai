@@ -24,9 +24,9 @@ const WIDGET = `${NOW_PAGE} [data-widget]`;
 const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void => {
   const file = "_olai/Settings.olai";
   const nodes = existsSync(join(world.scratch(), file)) ? [...world.servedNodes(file)] : [];
-  const row = nodes.find((node) => node.title === "dashboard");
+  const row = nodes.find((node) => node.title === "now");
   if (row) row.custom = { ...(row.custom as object), [key]: value };
-  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", [key]: value } });
+  else nodes.push({ id: "now-settings", ord: "a8", title: "now", custom: { on: "yes", [key]: value } });
   world.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
 };
 Given("Now updates every {string}", function (this: OlaiWorld, value: string) {
@@ -333,10 +333,10 @@ When("the note {string} is deleted outside olai", function (this: OlaiWorld, not
 });
 
 /** THE `every` SETTING AS A PERSON CHANGES IT: in **Preferences**, where the
- *  plugin's promoted row is (`plugin-dashboard-every`). */
+ *  plugin's promoted row is (`plugin-now-every`). */
 When("I set Now's every to {string} in the preferences", async function (this: OlaiWorld, value: string) {
   await showPreferences(this.page);
-  const input = this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", "plugin-dashboard-every")} ${selector(PLUGIN_TESTID.pluginKnob)} input`);
+  const input = this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", "plugin-now-every")} ${selector(PLUGIN_TESTID.pluginKnob)} input`);
   await input.fill(value, { timeout: POLL_TIMEOUT });
   await input.press("Enter");
 });

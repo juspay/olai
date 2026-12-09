@@ -48,9 +48,9 @@ Feature: Now shows what your agenda says is waiting
     Given I open the app
     And the Now page is drawn
     When I open the plugins panel
-    And I switch the plugin "dashboard" off
+    And I switch the plugin "now" off
     Then the plugin "journal" is running
-    When I switch the plugin "dashboard" on
+    When I switch the plugin "now" on
     And I close the plugins panel
     Then Now has the part "journal"
     And there should be no page errors

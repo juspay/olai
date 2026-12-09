@@ -34,7 +34,7 @@ Feature: The Now chat changes no note and no mail in an update, and is handed no
     When I open the app
     And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
-    When I ask the Now chat "passage _olai/Now.md from chat-read-only: dashboard reads lists to chat-read-only: dashboard"
+    When I ask the Now chat "passage _olai/Now.md from chat-read-only: now reads lists to chat-read-only: now"
     Then the Now chat's last tool call "failed"
     And the Now chat's answer mentions "lifting its own restriction"
     When I ask the Now chat "passage _olai/Now.md from chat-agent-session to agent-session-lifted"

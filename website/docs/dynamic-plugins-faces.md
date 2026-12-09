@@ -25,7 +25,7 @@ A plugin's own page is always under its own name, and `/plugins/<name>` stays th
 
 A button the plugin draws can ask the plugin's own server file to write, and that write goes through the same checks as your own typing. It shows in the commit panel like any other change.[^write]
 
-[^now]: The Now page is olai's front page, which gathers what is waiting on you from every plugin ([Now](plugins/dashboard.md)). A list there is not a slot: the plugin's server file hands it in, and a browser file draws nothing for it.
+[^now]: The Now page is olai's front page, which gathers what is waiting on you from every plugin ([Now](plugins/now.md)). A list there is not a slot: the plugin's server file hands it in, and a browser file draws nothing for it.
 
 [^slot]: An agent writing a plugin calls `vault-plugins_inspect`, which lists every slot this server has. Each entry names the slot, says how many plugins may fill it, and carries one sentence from the plugin that owns the slot saying what a component there is handed.
 

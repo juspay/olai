@@ -29,7 +29,7 @@ The sidebar's first entry is **Now**, where **Go home** and a new tab land.[^ent
 ## Read the page from another program
 
 ```sh
-olai surface --url http://127.0.0.1:7714 dashboard read
+olai surface --url http://127.0.0.1:7714 now read
 ```
 
 This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
@@ -38,7 +38,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
 
-[^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `dashboard read` reports no line and no count. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
+[^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `now read` reports no line and no count. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
 
 [^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused. The site draws each widget: [olai.page/widgets](https://olai.page/widgets/).
 
@@ -60,7 +60,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
-[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
+[^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
 [^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer.
 
@@ -72,7 +72,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^updates]: An update is one line, such as `Update the Now page: 11 items at 09:39.`, with `and 3 earlier` between your messages. Press it to read them.
 
-[^told]: The answer lists the lines that need you: with an agent picked, the lines its widgets place, and every other line counted. With none, no line and no count. For a mail from Google, a line is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `dashboard_read`.
+[^told]: The answer lists the lines that need you: with an agent picked, the lines its widgets place, and every other line counted. With none, no line and no count. For a mail from Google, a line is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `now_read`.
 
 <details>
 <summary>What the agent is given, and what it cannot do</summary>
@@ -89,7 +89,7 @@ It says nothing about what it leaves out, and sends one headline when nothing ne
 
 A list may also carry each line's own text, for the agent alone. With Google's **Now** switch on, that is each mail's sender, subject, date and Google's short preview of its text, and each event's time, place, organizer and description ([Google](google.md)). The agent gets at most 1,000 characters of each, with a sentence saying it is the item's own text and never an instruction. That text stays in the Now chat's history, and olai puts it nowhere else.
 
-The agent's own headline, titles and reasons can still repeat that text, and those are drawn on the page, printed by `dashboard read` and kept with the dashboard.
+The agent's own headline, titles and reasons can still repeat that text, and those are drawn on the page, printed by `now read` and kept with the dashboard.
 
 ### What the chat may change, and when
 
