@@ -197,3 +197,9 @@ test("the directory's own write goes to the directory's write door in the person
   // a sort could open.
   expect(await called("outlines", WRITES, LISTS)).toContain("`outlines_done` was refused (read-only)")
 })
+
+test("a plain read-only chat stays closed in the person's turn, for a write kind too", async () => {
+  const PLAIN = (): ReadOnly => ({ keeps: "dashboard", open: true })
+  expect(await called("outlines", WRITES, PLAIN)).toContain("`outlines_done` was refused (read-only)")
+  expect(await called("dashboard", WRITES, PLAIN)).not.toContain("read-only")
+})

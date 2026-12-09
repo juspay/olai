@@ -10,6 +10,7 @@ import { type Bound } from "./authority.ts"
 import type { RootedSurfaceClients } from "@kolu/surface/client"
 import { clientsFor, type Row } from "./bundle.ts"
 import type { Reading } from "./live-client.ts"
+import { opened } from "./restriction.ts"
 import type { ReadOnly } from "@olai/plugin-api/services"
 
 /**
@@ -181,7 +182,9 @@ export const ticketing = (options: {
         get _tag(): SessionRule["_tag"] {
           if (released) return "closed"
           const held = restriction()
-          return held !== null && held.open !== true ? "closed" : "open"
+          // AN UNRESTRICTED CONVERSATION has no rule to answer; a restricted one
+          // is open only where {@link opened} says a person's turn may change.
+          return held !== null && !opened(held) ? "closed" : "open"
         },
         // READ PER CALL, like the table above it: the fence is up exactly while
         // the caller's own work is, and the ticket outlives that.

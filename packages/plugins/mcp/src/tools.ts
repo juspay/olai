@@ -63,6 +63,7 @@ import type { Request } from "@olai/ops"
 import { resolvedWrite } from "@olai/ops/resolved"
 import { clientAt, type RootedSurfaceClients, type SurfaceClientCallable } from "@kolu/surface/client"
 import { ownerIn, runnerIn, type Row } from "./bundle.ts"
+import { opened } from "./restriction.ts"
 
 /** The three ops-layer doors a tool call needs, together. `@olai/ops` names
  *  them one per tool arm; nothing but this projection ever wants all three, so
@@ -178,14 +179,15 @@ export const bespokeFrom = (
         // rather than this file's: a sort still changes nothing, and a person
         // asking for their mail to be filed gets it filed. Read afresh on every
         // call, so a list withdrawn takes its `acts` with it.
-        const acted = restriction?.open === true && at.acted?.(owner, tool.name) === true
+        const mayChange = opened(restriction)
+        const acted = mayChange && at.acted?.(owner, tool.name) === true
         // ...AND THE DIRECTORY'S OWN WRITES GO TO THE DIRECTORY'S DOOR. A
         // `write` or `plan` is a request `@olai/ops` will run against the
         // directory, so the ticket's rule — not this face — is what answers for
         // it: open in the person's turn, closed in a sort's. This face stays
         // the judge of everything whose subject is somewhere else (`surface`,
         // `act`).
-        const directory = restriction?.open === true && (tool.kind === "write" || tool.kind === "plan")
+        const directory = mayChange && (tool.kind === "write" || tool.kind === "plan")
         if (restriction !== null && changes(tool) && owner !== restriction.keeps && !acted && !directory) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads and `
