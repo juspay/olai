@@ -28,3 +28,17 @@ Feature: The Now chat changes nothing in a sort, and is handed no other plugin's
     When I ask the Now chat "servers"
     Then the Now chat's answer mentions "servers: [olai]"
     And there should be no page errors
+
+  Scenario: In the person's own turn the mark cannot be lifted
+    Given the agent answers Now with "one-list"
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When I ask the Now chat "passage _olai/Now.md from chat-read-only: dashboard reads lists to chat-read-only: dashboard"
+    Then the Now chat's last tool call "failed"
+    And the Now chat's answer mentions "lifting its own restriction"
+    When I ask the Now chat "passage _olai/Now.md from chat-agent-session to agent-session-lifted"
+    Then the Now chat's last tool call "failed"
+    And the Now chat's answer mentions "a person's own gesture"
+    And the note "_olai/Now.md" carries a chat as "now"
+    And there should be no page errors

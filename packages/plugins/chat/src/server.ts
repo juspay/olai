@@ -220,7 +220,7 @@ const SLEEPING_MARK =
  * too.
  */
 const RESTRICTION =
-  "it is what makes this conversation one that reads and changes nothing, so a session that rewrote it would be lifting its own restriction"
+  "it is what makes this conversation one whose changes are yours to start, so a session that rewrote it would be lifting its own restriction"
 
 export default definePlugin({
   name,
