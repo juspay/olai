@@ -75,7 +75,10 @@ test("every verb takes `--url`, and there is no socket anywhere", async () => {
 test("`list` opens no connection and answers from the build", async () => {
   // The one command that is the face's own table, read off the spec: it must
   // answer with no address named at all, and it is what a script loops over.
-  const { out, code } = await olai(["surface", "list"], { OLAI_SURFACE_URL: "" })
+  // The helper's DEAD address is left in place: exit 0 is then the proof that
+  // nothing was dialled, and a `list` that started dialling would fail here
+  // rather than reach whichever olai this machine runs.
+  const { out, code } = await olai(["surface", "list"])
   expect(code).toBe(0)
   expect(out).toContain("capture")
 }, 30_000)
